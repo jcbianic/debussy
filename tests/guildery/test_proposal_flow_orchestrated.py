@@ -94,7 +94,7 @@ class Reading(Case):
         self.write("blocked", why="pas de réseau")
         self.assertEqual(self.card()["why"], "calée : l'orchestrateur ne tourne plus (pas de réseau)")
 
-    def test_a_design_question_after_a_go_with_no_running_orchestrator_waits_for_the_director(self):
+    def test_a_question_after_the_go_with_the_orchestrator_stopped_is_the_directors(self):
         self.arm()
         self.frame()
         self.go()
@@ -102,7 +102,7 @@ class Reading(Case):
         self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False, topic="conception")
         c = self.card()
         self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("building", "question posée", "director", "go-sent"))
-        self.write("answer", "director", question="q1", text="la variante sobre")
+        self.write("answer", "director", question="q1", text="la B")
         self.assertEqual(self.card()["who"], "governor")
 
     def test_a_proof_and_a_validation_request_is_to_validate_a_ux_card_without_a_pair(self):

@@ -84,6 +84,3 @@ export function designOf(x: ExchangesView | undefined): { asks: DesignAsk[]; ope
   });
   return { asks, open: asks.map((d) => d.ask).filter((a) => a.status === "open").pop() };
 }
-
-// Où va le texte libre : la question de conception ouverte, s'il y en a une (commande `answer`, qui la ferme), sinon nulle part (c'est un message).
-export const replyTarget = (x: ExchangesView | undefined): string | undefined => designOf(x).open?.id;

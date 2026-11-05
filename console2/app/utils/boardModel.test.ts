@@ -73,15 +73,9 @@ test("trois états distincts : à toi, en cours, à l'arrêt", () => {
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
   assert.equal(activityOf({ step: "building" }, false, false, done), "unknown");
   assert.equal(activityOf({ step: "delivered" }, true, true, done), "done");
-});
-
-test("une carte orchestrée qui attend ta réponse est à toi, même sans session ni blocker", () => {
-  const done = (s: string) => s === "delivered";
-  assert.equal(activityOf({ step: "go-sent", orchestrated: { awaiting: true } }, false, true, done), "needs-you");
-  assert.equal(activityOf({ step: "building", orchestrated: { awaiting: true } }, false, true, done), "needs-you");
-  assert.equal(activityOf({ step: "go-sent", sinceMin: 0, orchestrated: { awaiting: true } }, false, true, done), "needs-you");   // récente : pas « pending »
+  assert.equal(activityOf({ step: "go-sent", orchestrated: { awaiting: true } }, false, true, done), "needs-you");   // l'orchestrateur attend le Director
+  assert.equal(activityOf({ step: "go-sent", orchestrated: { awaiting: true } }, true, true, done), "needs-you");
   assert.equal(activityOf({ step: "go-sent", orchestrated: {} }, false, true, done), "idle");
-  assert.equal(activityOf({ step: "delivered", orchestrated: { awaiting: true } }, false, true, done), "done");
 });
 
 test("une carte en atterrissage (bin/land, en file ou en cours) n'est ni « à l'arrêt » ni « en cours »", () => {

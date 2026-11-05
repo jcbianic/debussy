@@ -20,9 +20,12 @@ const stage = computed(() => ({ step: props.card.step, phase: props.card.orchest
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
-// Une question attend l'humain : un blocage, l'orchestrateur qui a posé la sienne (`orchestrated.awaiting`), ou une attente du Director à répondre (SUP-5).
-const asks = computed(() => !!props.card.blocker || (!!props.card.orchestrated?.awaiting && props.card.step !== "awaiting-verdict") || props.card.waitingDirector?.gesture === "answer");
-const needsYou = computed(() => props.card.step === "awaiting-verdict" || asks.value || !!props.card.waitingDirector);
+// La demande de validation (étape validation) compte dans `orchestrated.awaiting` mais garde son affichage : ni bande « À toi » ni « répondre ».
+const orchestratorAsks = computed(() => !!props.card.orchestrated?.awaiting && !props.card.orchestrated.validating && (props.card.step as string) !== "validation");
+// Une carte orchestrée qui attend le Director (SUP-5, `waitingDirector`) est à toi aussi.
+const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker || orchestratorAsks.value || !!props.card.waitingDirector);
+// Une question à répondre (et non un verdict à trancher) : un blocage, une carte orchestrée qui attend hors de l'étape de verdict, ou une attente SUP-5 à répondre.
+const question = computed(() => !!props.card.blocker || (orchestratorAsks.value && props.card.step !== "awaiting-verdict") || props.card.waitingDirector?.gesture === "answer");
 // Une carte orchestrée qui attend le Director (SUP-5) : « T'attend depuis N min », en alerte quand le cœur la dit en retard.
 const wait = computed(() => waitLine(props.card, nowMs.value));
 // La supervision d'une carte du Guildery (SUP-16) : la vue partagée de GET /api/supervision (relue par le board, jamais par une tuile) ;
@@ -58,7 +61,7 @@ const age = computed(() => {
   if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
   if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
-  if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${asks.value ? L.tile.questionWaits : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
+  if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${question.value ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
@@ -82,11 +85,9 @@ const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.car
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
 // « Faire avancer » : une carte du Guildery sans session au cadrage ou après son Go (bloquée, c'est « Relancer » qui parle).
 // Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
-const canPlay = computed(() => !canRetry.value && !live.value.length && !rf.value && props.card.context === "self" && !needsYou.value && ["framing", "go-sent"].includes(props.card.step));
+const canPlay = computed(() => !canRetry.value && !needsYou.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
-// En validation, c'est le verdict du Director : « trancher », même si une question est posée.
-const answering = computed(() => asks.value && !props.card.orchestrated?.validating && (props.card.step as string) !== "validation");
-const ask = computed(() => (answering.value ? L.tile.answer : L.tile.decide));
+const ask = computed(() => (question.value ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
 const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", pending: "i-lucide-loader-circle" })[props.card.pr?.checks ?? "pending"]);
 </script>
@@ -103,7 +104,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-if="queueLine" class="queue-dot" :title="queueLine" :aria-label="queueLine"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" /></span>
         <span v-if="card.unpublished" class="pub-dot" :title="L.tile.awaitingPublishHint" :aria-label="L.tile.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" /></span>
         <span v-if="rf" class="reframing-dot" :title="L.tile.reframingHint" :aria-label="L.tile.reframing"><UIcon name="i-lucide-loader-circle" class="size-3.5 spin" /></span>
-        <span v-if="needsYou" class="pip" :title="asks ? L.tile.questionWaits : L.tile.toYou" :aria-label="L.tile.toYou" />
+        <span v-if="needsYou" class="pip" :title="L.tile.toYou" :aria-label="L.tile.toYou" />
         <span v-if="card.unread" class="unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
@@ -160,7 +161,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" :orchestrated="!!card.orchestrated" /></div>
       <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
-      <div v-if="needsYou" class="ask" :title="asks ? L.tile.questionWaits : undefined"><UIcon :name="answering ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
+      <div v-if="needsYou" class="ask"><UIcon :name="question ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
     </div>
     <span class="sr-only" role="status">{{ copied ? L.tile.copied(card.task) : "" }}</span>
   </article>

@@ -6,7 +6,7 @@
 // le journal de la carte ; l'orchestrateur les lit à sa prochaine reprise. Les verdicts Go / Ajuster / Rejeter restent ceux de la barre du bas.
 // La note d'un superviseur de carte (SUP-6) est un aparté, en retrait et sans geste ; un bouton les masque ou les montre (OQ-14).
 import type { ExchangeAskView } from "@contract";
-import { awaitsYou, designOf, replyTarget, type ExchangeRow } from "~/utils/exchanges";
+import { awaitsYou, designOf, type ExchangeRow } from "~/utils/exchanges";
 import type { Card, CardDetail } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail; rows: ExchangeRow[] }>();
@@ -68,17 +68,15 @@ async function refuse() {
   toast.add({ title: E.refused, description: E.sentWhy, color: "success", icon: "i-lucide-check", duration: 5000 });
 }
 // Le message libre : la commande `message`, une ligne de texte seul du journal.
-// Une question de conception ouverte reçoit ce texte (commande `answer`, qui la ferme) : envoyé en message, elle resterait ouverte.
-const route = useRoute();
 const reply = ref("");
-const target = computed(() => replyTarget(x.value));
-const designQuestion = computed(() => designOf(x.value).open?.text);
-const replySending = computed(() => isSending(target.value ? `answer:${target.value}` : "message"));
-const canReply = computed(() => (target.value ? can.value.answer : can.value.message) && !closed.value);
+// Une question de conception ouverte : le texte libre lui répond (commande `answer`, qui la ferme) au lieu de partir en message.
+const design = computed(() => designOf(x.value).open);
+const replySending = computed(() => isSending(design.value ? `answer:${design.value.id}` : "message"));
+const canReply = computed(() => (design.value ? can.value.answer : can.value.message) && !closed.value);
 async function sendReply() {
   const t = reply.value.trim();
   if (!t || !canReply.value || replySending.value) return;
-  const r = target.value ? await answer(target.value, { text: t }) : await sendMessage(t);
+  const r = await (design.value ? answer(design.value.id, { text: t }) : sendMessage(t));
   if (!r.ok) { failToast(r.message); return; }
   reply.value = "";
   sentToast();
@@ -159,11 +157,8 @@ const textOf = (r: ExchangeRow): string => {
     </ol>
     <form class="reply" @submit.prevent="sendReply">
       <label for="exchanges-reply" class="rl">{{ E.replyLabel }}</label>
-      <p v-if="target" class="to-design" data-reply-design>
-        {{ E.replyToDesign(designQuestion ?? "") }}
-        <NuxtLink :to="{ query: { ...route.query, vue: 'conception' } }">{{ E.toDesign }}</NuxtLink>
-      </p>
-      <textarea id="exchanges-reply" v-model="reply" rows="3" maxlength="2000" :disabled="!canReply" :placeholder="closed ? E.replyClosed : canReply ? (target ? E.replyDesignHint : E.replyHint) : E.replyOff" @keydown.meta.enter.prevent="sendReply" @keydown.ctrl.enter.prevent="sendReply" />
+      <textarea id="exchanges-reply" v-model="reply" rows="3" maxlength="2000" :disabled="!canReply" :placeholder="closed ? E.replyClosed : canReply ? (design ? E.replyDesignHint : E.replyHint) : E.replyOff" @keydown.meta.enter.prevent="sendReply" @keydown.ctrl.enter.prevent="sendReply" />
+      <p v-if="design" class="rl">{{ E.toDesign(design.text) }} <NuxtLink :to="{ query: { ...$route.query, vue: 'conception' } }">{{ E.openDesign }}</NuxtLink></p>
       <button type="submit" class="send" :disabled="!canReply || !reply.trim() || replySending">{{ E.send }}</button>
     </form>
   </div>
@@ -226,8 +221,6 @@ const textOf = (r: ExchangeRow): string => {
 .cap { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 .raw { font-size: 12.5px; color: var(--sk-accent); }
 .reply { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--sk-line); padding-top: 10px; }
-.to-design { margin: 0; font-size: 12.5px; color: var(--sk-ink2); overflow-wrap: anywhere; }
-.to-design a { color: var(--sk-accent); margin-left: 6px; }
 .rl { font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
 .reply textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); font: inherit; font-size: 13px; resize: vertical; }
 .reply textarea:disabled, .send:disabled { opacity: .6; cursor: not-allowed; }
