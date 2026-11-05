@@ -86,6 +86,16 @@ test("une carte en atterrissage (bin/land, en file ou en cours) n'est ni « à l
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");   // sans marqueur : comme avant
 });
 
+test("une carte en atterrissage sans marqueur ni session est à venir, pas à l'arrêt", () => {
+  const done = (s: string) => s === "delivered";
+  assert.equal(activityOf({ step: "landing" }, false, true, done), "landing-soon");
+  assert.equal(activityOf({ step: "landing" }, false, false, done), "landing-soon");
+  assert.equal(activityOf({ step: "landing" }, true, true, done), "live");
+  assert.equal(activityOf({ step: "landing", landing: { phase: "queued" } }, false, true, done), "landing");
+  assert.equal(activityOf({ step: "landing", context: "production" }, false, true, done), "idle");   // la tick n'atterrit pas une PR de production
+  assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
+});
+
 test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le reste va à l'archive", () => {
   const cards = Array.from({ length: 15 }, (_, i) => ({ task: `t${i}`, sinceMin: ((i * 7) % 15) * 10 + i }));
   const { recent, archive } = splitRecent(cards);
