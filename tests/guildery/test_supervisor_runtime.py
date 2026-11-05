@@ -89,7 +89,7 @@ class WakeOpens(Sup):
         self.put("memory/log/supervision/tm-self-1.md", "c1 was stuck in bin/test last time.\n")
         self.wake()
         text = self.prompt()
-        self.assertTrue(text.startswith("[SUP-7 PLACEHOLDER ROLE PROMPT"))
+        self.assertTrue(text.startswith("[FALLBACK ROLE PROMPT"))
         heads = ["## Wake tm-self-1 · 2026-11-03T13:00:00+01:00 · reason: changed cards", "## Memo", "## Inbox",
                  "## Cards in custody", "## Your verbs and caps"]
         at = [text.index(h) for h in heads]
