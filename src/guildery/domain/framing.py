@@ -136,4 +136,6 @@ def card_faults(doc, card_id: str, theme_ids: set[str]) -> list[str]:
         out.append("proof: {types: [str], screens: [str]}")
     if "design" in p and not isinstance(p["design"], bool):
         out.append("design: a boolean")
+    if "minimal" in p and not isinstance(p["minimal"], bool):
+        out.append("minimal: a boolean")
     return [f for f in out if f] + faults(p)

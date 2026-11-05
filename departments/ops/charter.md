@@ -126,6 +126,7 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    "origin": "<only for a department's idea: its id in departments/roster.json>",
    "proof": {"types": ["tests-guildery", "smoke"], "screens": []},
    "design": "<optional boolean: true proposes the Conception phase>",
+   "minimal": "<optional boolean: false turns the smallest-diff duel off>",
    "questions": [{"id": "portee", "text": "<the question, ≤ 300 chars>", "context": "<optional, ≤ 300>",
                   "options": [{"id": "a", "label": "<≤ 120>", "hint": "<optional, ≤ 200>"}, {"id": "b", "label": "…"}],
                   "recommendation": {"option": "a", "why": "<≤ 220 chars>"}}]
@@ -170,6 +171,8 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    it (`bridge/review/improve-<id>.md`).
    `design` (optional boolean): `true` proposes the optional Conception phase (a
    design pass between build and plan) on an orchestrated card; absent = `false`.
+   `minimal` (optional boolean): absent = on; `false` turns the smallest-diff duel (a
+   second "smallest diff possible" candidate, the reviewer picks) off for the card.
    A `kind: "ux"` card always holds `capture-console` (its `required_kinds`
    in `operating/proofs.json`), with the screens it touches in `screens`, and
    its session delivers at least one before/after pair
