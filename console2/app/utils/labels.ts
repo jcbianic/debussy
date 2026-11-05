@@ -44,7 +44,7 @@ export const L = {
     conversations: "Conversations", soon: "bientôt", newTask: "Nouvelle tâche", logout: "Se déconnecter", control: "Panneau de contrôle",
     sessionsRunning: (n: number) => `${n} ${plural(n, "session", "sessions")} en cours`,
     controlTitle: (n: number) => `Panneau de contrôle · ${n} ${plural(n, "session", "sessions")} en cours`,
-    settings: "Réglages", settingsTitle: "Réglages de l'instance", behind: (n: number) => `${n} composant(s) en retard de version`,
+    settings: "Réglages", settingsTitle: "Réglages de l'instance",
     context_: (label: string) => `contexte ${label}`,
     openCard: (task: string, title: string) => `Carte ouverte ${task} : ${title}, retour en haut`,
     steps: "Étapes",

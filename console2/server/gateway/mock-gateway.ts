@@ -13,7 +13,6 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
   const now = options.now ?? Date.now;
   const born = now();
   let rev = born;
-  let behind = system.versions.core.behind > 0;
   let probedAt = born - 2 * MIN;
   const listeners = new Set<(s: Snapshot) => void>();
 
@@ -71,10 +70,10 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
       sevenDay: { percent: system.quota.sevenDay.percent, resetsAt: new Date(born + system.quota.sevenDay.resetsInMin * MIN).toISOString() },
       probedAt: new Date(probedAt).toISOString(),
     },
-    versions: { core: { running: system.versions.core.running, latest: behind ? system.versions.core.latest : system.versions.core.running, behind } },
+    versions: { core: { running: system.versions.core.running, latest: system.versions.core.latest, behind: system.versions.core.behind > 0 } },
     // Incidents simulés (« À traiter », santé de l'Accueil) avec la preuve que le cœur y joint ; le cœur réel produit les siens.
     incidents: incidents(),
-    capabilities: ["verdict", "problem", "close", "retry", "quota-refresh", "update"],
+    capabilities: ["verdict", "problem", "close", "retry", "quota-refresh"],
     // Le mock sait tout simuler côté console : rien n'est annoncé indisponible.
     unavailable: [],
     // Ni les Réglages (signal positif, ADR 0012) : la démo les simule tous.
@@ -138,11 +137,6 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
       }
       case "quota-refresh": {
         probedAt = now();
-        return { ok: true, rev: publish() };
-      }
-      case "update": {
-        if (!behind) return { ok: false, error: { code: "conflict", message: "le cœur est déjà à jour" } };
-        behind = false;
         return { ok: true, rev: publish() };
       }
       // Interactions de la fiche (ADR 0005) : la démo les simule côté console (fiche complète), le mock ne les annonce pas.

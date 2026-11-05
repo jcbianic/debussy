@@ -40,7 +40,7 @@ function sharedViews(): Views {
 
 // Le magasin de la console : tout ce que la passerelle fournit vient de son snapshot ; ce qu'elle ne fournit pas
 // (sessions, conversations, machine, contextes, interrupteur) reste local et n'apparaît que si le cœur le produit.
-// Il assemble les composables par préoccupation (agents, versions, quota, machine, filtre de contexte, board) en un seul objet.
+// Il assemble les composables par préoccupation (agents, quota, machine, filtre de contexte, board) en un seul objet.
 export function useConsole() {
   const gw = useGateway();
   const snap = gw.snapshot;
@@ -74,8 +74,7 @@ export function useConsole() {
 
   const { endTarget, account, quota, quotaBusy, refreshQuota } = useQuota();
   const { host, pressure } = useHostDisplay();
-  const { versions, drift, updating, update } = useVersions();
-  const system = computed(() => ({ account: account.value, quota: quota.value, host: host.value, versions: versions.value }));
+  const system = computed(() => ({ account: account.value, quota: quota.value, host: host.value }));
 
   const { context, contextInfo, inCtx } = useContextFilter(contexts);
   const vCards = computed(() => inCtx(cards.value));
@@ -137,5 +136,5 @@ export function useConsole() {
 
   const incidents = computed(() => snap.value?.incidents ?? []);
   const hasThemes = computed(() => cards.value.some((c) => c.theme));
-  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, drift, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, updating, pressure, update, quotaBusy, refreshQuota, cards, sessions, threads, mailLive, steps, instance: named, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
+  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, pressure, quotaBusy, refreshQuota, cards, sessions, threads, mailLive, steps, instance: named, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
 }

@@ -5,7 +5,7 @@ import { featuredOf, needsHuman } from "~/utils/home";
 import { isRunning, releasePipeline } from "~/utils/releases";
 const { openNewTask } = useOverlays();
 const cardId = useCardRoute();
-const { gw, cards, contexts, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive, drift } = useConsole();
+const { gw, cards, contexts, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
@@ -195,7 +195,6 @@ const secWaiting = (id: string) => cards.value.filter((c) => c.context === id &&
         <NuxtLink to="/instance" class="link slim" :aria-current="inSettings ? 'page' : undefined">
           <UIcon name="i-lucide-settings" class="size-[18px] ico" />
           <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.settings }}</b></span>
-          <span v-if="drift" class="alert"><span class="sr-only">{{ L.sidebar.behind(drift) }}</span></span>
         </NuxtLink>
       </UTooltip>
       <UTooltip :text="L.sidebar.logout" :content="{ side: 'right' }" :disabled="!collapsed">
@@ -242,8 +241,6 @@ const secWaiting = (id: string) => cards.value.filter((c) => c.context === id &&
 .next { display: flex; align-items: center; gap: 9px; margin: 0 0 4px; padding: 7px 10px; border: 1px solid var(--sk-rail-warn); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-rail-warn) 14%, transparent); color: var(--sk-rail-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .next:hover { background: color-mix(in oklab, var(--sk-rail-warn) 26%, transparent); }
 [data-collapsed] .next { justify-content: center; padding: 8px 0; }
-.alert { margin-left: auto; width: 8px; height: 8px; border-radius: 99px; background: var(--sk-rail-warn); }
-[data-collapsed] .alert { position: absolute; top: 5px; right: 12px; margin: 0; }
 
 .foot { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 8px; border-top: 1px solid var(--sk-rail-line); }
 .cards { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

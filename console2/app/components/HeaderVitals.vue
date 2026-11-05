@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Quota, machine et versions : toujours visibles à droite du header, détail au clic. Seuils : alerte 70 %, danger 90 %.
+// Quota et machine : toujours visibles à droite du header, détail au clic. Seuils : alerte 70 %, danger 90 %.
 // Chaque pastille n'existe que si le cœur fournit l'information.
-const { gw, system, pressure, updating, update, drift, quotaBusy, refreshQuota } = useConsole();
+const { gw, system, pressure, quotaBusy, refreshQuota } = useConsole();
 // Sur un cœur, la pastille Machine relit l'échantillon (toutes les 10 s, onglet visible) ; en démo, rien n'est lu.
 useHost();
 const toast = useToast();
@@ -16,18 +16,6 @@ const pLabel = computed(() => ({ ok: "Pression normale", warn: "Pression élevé
 async function probe() {
   const receipt = await refreshQuota();
   if (receipt && !receipt.ok) toast.add({ title: L.quota.probeFailed, description: receipt.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
-}
-
-// Ce que le bouton unique met à jour : les composants en retard, nommés.
-const behindNames = computed(() => system.value.versions.filter((v) => v.behind === true).map((v) => v.name));
-const behindLabel = computed(() => behindNames.value.join(", "));
-
-async function run() {
-  const names = behindLabel.value;
-  const receipt = await update();
-  toast.add(receipt.ok
-    ? { title: `Mise à jour : ${names}`, description: "Le cœur tire la dernière version puis redémarre.", icon: "i-lucide-download", color: "info" }
-    : { title: "Mise à jour impossible", description: receipt.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
 }
 </script>
 
@@ -69,27 +57,6 @@ async function run() {
         </div>
       </template>
     </UPopover>
-
-    <UPopover v-if="system.versions.length" :content="{ align: 'end' }">
-      <button type="button" class="chip" :data-lvl="drift ? 'warn' : 'ok'" :aria-label="drift ? `Mise à jour disponible : ${behindLabel}. Ouvrir le détail` : 'Versions à jour. Ouvrir le détail'">
-        <UIcon name="i-lucide-git-branch" class="size-4" /><span class="num"><b v-if="drift">à mettre à jour</b><template v-else>à jour</template></span>
-      </button>
-      <template #content>
-        <div class="pop">
-          <header><h2>Versions</h2><NuxtLink to="/instance/versions">Déploiement</NuxtLink></header>
-          <ul class="vl" role="list">
-            <li v-for="r in system.versions" :key="r.key">
-              <span class="vn"><b>{{ r.name }}</b><span class="mono">{{ updating[r.key] ? "…" : r.running }}</span></span>
-              <span v-if="updating[r.key]" class="vs"><UIcon name="i-lucide-loader-circle" class="size-3.5 spin" />mise à jour et redémarrage…</span>
-              <span v-else-if="r.behind === true" class="vs warn">nouvelle version : <span class="mono">{{ r.latest }}</span></span>
-              <span v-else-if="r.behind === 'unknown'" class="vs">version amont inconnue</span>
-              <span v-else class="vs ok"><UIcon name="i-lucide-check" class="size-3.5" />à jour</span>
-            </li>
-          </ul>
-          <UButton v-if="behindNames.length && !system.versions.some((r) => updating[r.key])" size="sm" color="warning" variant="soft" icon="i-lucide-download" :label="`Mettre à jour : ${behindLabel}`" block @click="run" />
-        </div>
-      </template>
-    </UPopover>
   </div>
 </template>
 
@@ -110,10 +77,6 @@ async function run() {
 .err { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 .press { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 600; } .press i { width: 8px; height: 8px; border-radius: 99px; background: var(--sk-ok); }
 .press[data-lvl="warn"] { color: var(--sk-warn); } .press[data-lvl="warn"] i { background: var(--sk-warn); } .press[data-lvl="critical"] { color: var(--sk-bad); } .press[data-lvl="critical"] i { background: var(--sk-bad); }
-.vl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.vl li { display: grid; gap: 6px; } .vn { display: flex; align-items: baseline; gap: 8px; } .vn .mono { font-size: 12px; color: var(--sk-ink2); }
-.vs { font-size: 12.5px; color: var(--sk-ink2); display: inline-flex; align-items: center; gap: 6px; } .vs.warn { color: var(--sk-warn); font-weight: 600; } .vs.ok { color: var(--sk-ok); }
-.spin { animation: sp 1.2s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
 @media (max-width: 1180px) { .chip[data-lvl="ok"] .num { display: none; } .chip { padding: 0 8px; } }
 .sens { margin: 6px 0 0; font-size: 12px; color: var(--sk-ink3); }
 </style>
