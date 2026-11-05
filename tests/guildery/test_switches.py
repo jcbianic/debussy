@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
+from guildery.domain import switches as rules  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
 from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, caller_role, supervisor_caller  # noqa: E402
 
@@ -205,6 +206,22 @@ class TurnTest(unittest.TestCase):
         (self.home / "operating").write_text("a file where the folder should be")
         with self.assertRaises(OSError):
             self.sw.turn("pause", False)
+
+    def test_the_voice_is_a_flag_but_not_one_of_the_console_switches(self):
+        self.sw.turn("voice", False)
+        flag = self.home / "operating/VOICE_OFF"
+        self.assertTrue(flag.read_text().startswith("voix coupée par le Director via la console "))
+        self.assertTrue(self.sw.on("VOICE_OFF"))
+        self.assertNotIn("VOICE_OFF", self.sw.flags())   # the limits' snapshot does not know it
+        with self.assertRaises(Already) as caught:
+            self.sw.turn("voice", False)
+        self.assertEqual(str(caught.exception), "la voix est déjà coupée")
+        self.sw.turn("voice", True)
+        self.assertFalse(flag.exists())
+        with self.assertRaises(Already) as caught:
+            self.sw.turn("voice", True)
+        self.assertEqual(str(caught.exception), "la voix est déjà allumée")
+        self.assertNotIn("voice", rules.SWITCHES)
 
     def test_the_flag_of_the_verify_worker_reads_like_the_others(self):
         self.sw.turn("verify", False)
