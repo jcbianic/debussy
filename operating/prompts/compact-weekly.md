@@ -90,12 +90,29 @@ grounds the proposal; `proof` is the change's own.
   under *Earlier proposals*, all sources, with the Director's answers):
   dropped, framed or building, or closed / put on hold by him,
   unless the evidence is new — then say what is new.
-- **Incidents.** The events `incident.*` are the week's blockages:
-  `incident.card` (a stalled card set moving again: `card`, `step`, `wait_s`,
-  `by` tick or director, `unblocked`) and `incident.core` (requests of the
-  console's gateway over 5 s, one event per minute and path: `method`,
-  `path`, `ms` the worst, `count`). Count them by cause (`incident.card` by
-  `step` and `by`, `incident.core` by `path`) in the review's numbers. A cause
+- **Incidents.** The events `incident.*` are the week's blockages, one entry
+  per episode, written when it ended (no lifecycle: what happened, not what
+  is open). `bin/guildery incidents --days 7` computes the counts below
+  (`--json` the aggregate, `--list --cause <c>` the entries); read the log
+  itself only to quote one. Three shapes live in the log:
+  - **v2** (`v: 2`), `incident.card` and `incident.board`: `cause` from a
+    fixed list (`run-silent`, `run-crashed`, `run-ended-early`,
+    `restarts-spent`, `blocked`, `budget-run`, `budget-card`, `held` with the
+    limits' cause in `detail`, `land-stuck` with bin/land's code in `detail`,
+    `director-wait`; board: `supervisor-failed`, `supervisor-capped`,
+    `custody-orphan`), `step` (the card's step when it opened), `duration_s`,
+    `remedies` (who did what: tick resume, Director retry...), `outcome`
+    (`moved`, `cleared`, `director-acted`, `closed`, `superseded`). Count an
+    `episode` once: a replayed tick may write it twice.
+  - **v1** (no `v`), `incident.card` of a stalled card set moving again
+    (`card`, `step`, `wait_s`, `by` tick or director, `unblocked`): count it
+    as cause `stall-restart`, its `wait_s` the duration, its `unblocked` the
+    remedy, outcome unknown.
+  - `incident.core`: requests of the console's gateway over 5 s, one event
+    per minute and path (`method`, `path`, `ms` the worst, `count`): cause
+    `core-slow`, by `path`.
+  In the review's numbers: the count by `cause` and by `step`, the duration
+  p50 and p90 per cause, the share with a remedy, and the outcomes. A cause
   that comes back (seen on ≥ 2 days, or ≥ 5 events) earns **one proposal**
   among the 1–4, its counts as evidence, the mechanism read in the code
   (the step that stalls, the endpoint that is slow), unless the board already
