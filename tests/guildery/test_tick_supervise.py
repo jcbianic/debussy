@@ -592,6 +592,24 @@ class BoardMasterLiveness(BoardMasterCase):
         self.tick(8)
         self.assertEqual(len(self.bms()), 2)
 
+    def test_a_stopped_wake_hands_the_escalation_it_saw_to_the_governor_and_settles_the_rest(self):
+        # review 2 P1: a stopped wake never consumes an escalation (nobody acted on it): forwarded at once, not done/
+        from guildery.domain import escalation
+        mail = "---\nfrom: cards\ncard: d1\n---\n[@cards] carte d1 bloquée\n"
+        self.post(escalation.as_bm("card-blocked", "card-blocked-d1", "d1", mail), sender="cards")
+        self.post()                      # a task-master's message: settled as before
+        self.tick(0)
+        [bm] = self.bms()
+        self.svc.stop(bm.id)
+        self.svc.wait(bm.id)
+        self.tick(1)
+        mails = sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))
+        self.assertEqual([m.name.split("-", 1)[1] for m in mails], ["card-blocked-d1.md"])
+        self.assertTrue(mails[0].read_text().startswith("---\nfrom: cards\nforwarded: boardmaster\ncard: d1\n"), mails[0].read_text())
+        self.assertEqual((self.inbox(), len(self.inbox("forwarded")), len(self.inbox("done"))), ([], 1, 1))
+        self.tick(2)
+        self.assertEqual(len(sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))), 1)
+
     def test_two_failed_wakes_raise_one_incident_and_the_down_flag_then_a_done_wake_clears_it(self):
         self.tick(0)
         self.finish_bm(rc=1, error=True)

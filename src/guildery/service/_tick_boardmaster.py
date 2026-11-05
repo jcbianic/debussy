@@ -3,7 +3,7 @@
 After the task-masters, each pass:
   liveness    the Board Master's last wake (runtime/supervision/wakes/boardmaster.json, whoever started it, whatever SUP_BM),
               once ended, counted once: done or stopped commits its pending digest, settles its inbox
-              (Supervision.settle) and clears runtime/supervision/boardmaster-down.json; failed, lost or over-budget counts one
+              (Supervision.settle; stopped hands the escalations it listed to the governor first, _tick_escalate.hand_over) and clears runtime/supervision/boardmaster-down.json; failed, lost or over-budget counts one
               failure (the same change is tried again at the next pass); the 2nd in a row is one incident.board
               supervisor-failed (instance boardmaster) and boardmaster-down.json {since, failures, run, status}, then
               SUP_FAIL_BACKOFF_MIN of hold. Nothing is posted to its own inbox. Its cost is added to the day (display only).
@@ -26,7 +26,7 @@ from pathlib import Path
 from guildery.domain import boardmaster_wake, custody, episodes, moment, supervise_caps
 from guildery.domain.custody import Registry
 from guildery.repository.state_store import PARIS
-from guildery.service import supervision
+from guildery.service import _tick_escalate, supervision
 from guildery.service._tick_pass import Pass, Ports
 
 BM = "boardmaster"
@@ -135,6 +135,8 @@ def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:
     p.write(p.home / STATE, doc)
     if status in custody.FAIL_STATUSES and doc["failures"] == boardmaster_wake.FAILURES:
         _say_failed(p, doc, run_id, status, now)   # said before the inbox is settled: settle may raise
+    if status == "stopped" and isinstance(wf.get("inbox"), list) and not wf.get("settled"):
+        _tick_escalate.hand_over(p, wf["inbox"])   # stopped: its escalations go to the governor, settle moves the rest
     x.supervision.settle(BM)
     return False
 
