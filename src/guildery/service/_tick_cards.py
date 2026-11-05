@@ -19,7 +19,7 @@ a close:
   Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
 
 `runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
-also read. The card's cap is CARD_BUDGET_USD plus every grant, and a grant dated after the last run's start lifts that run's
+also read. The card's cap is CARD_BUDGET_USD plus the grants (the first MAX_GRANTS, each CARD_RUN_BUDGET_USD at most), and a grant dated after the last run's start lifts that run's
 budget_exceeded; budget_said is reset once the card is under its cap again. A resume keeps its run's cap (Sessions.open).
 
 `runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed (renamed to <id>.retry.taken before it is read, so
@@ -52,6 +52,7 @@ STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
+MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": ""}
 
 
@@ -225,14 +226,16 @@ def _held(p: Pass, st: dict, e: SessionError) -> None:
         st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
 def _grants(p: Pass, cid: str) -> list[tuple[float, datetime | None]]:
     """The card's grants, (usd, when): runtime/cards/<id>.grant.json {"grants": [{usd, by, at, why}]}, a bare grant object
-    also read; an unreadable file, or a grant whose usd is no positive number, counts for nothing."""
+    also read; an unreadable file, or a grant whose usd is no positive number, counts for nothing. The file is writable by
+    hand: each grant counts CARD_RUN_BUDGET_USD at most and only the first MAX_GRANTS count (review 3 S1.3)."""
     doc = p.store.read(p.home / GRANT.format(cid))
     items = doc.get("grants") if isinstance(doc, dict) and "grants" in doc else [doc]
+    ceiling = p.settings.number("CARD_RUN_BUDGET_USD", 20)
     out = []
     for g in items if isinstance(items, list) else []:
         usd = g.get("usd") if isinstance(g, dict) else None
-        if isinstance(usd, (int, float)) and not isinstance(usd, bool) and usd > 0:
-            out.append((float(usd), moment.parse(g["at"]) if isinstance(g.get("at"), str) else None))
+        if isinstance(usd, (int, float)) and not isinstance(usd, bool) and usd > 0 and len(out) < MAX_GRANTS:
+            out.append((min(float(usd), ceiling), moment.parse(g["at"]) if isinstance(g.get("at"), str) else None))
     return out
 
 
