@@ -101,3 +101,20 @@ the card, what you saw, what you tried, what is needed.
 End with `supervise memo`, `-- "…"` after it (once per wake, 2000 characters at most): what you saw on each card you looked at, what
 you did and why, what you are waiting for, what to check first next time. It replaces the previous memo, so carry over
 what still matters. Then stop.
+
+## 7. Retirement
+
+When your brief opens with `## Retirement` instead of `## Cards in custody`, your instance has retired: its cards all
+ended. The tick wrote the facts of your post-mortem (memory/log/supervision/postmortems/<your id>.md, shown in the brief):
+your cards, their lead times, the incidents, your acts and refusals, and the findings `f1`, `f2`… it computed by rule. Your
+only job is to judge it, in ONE call:
+
+`supervise postmortem`, `-- '<json>'` after it: `{"worked": [...], "worked_less": [...], "lessons": [...], "suggestions":
+[...]}`, each item `{"text": "…", "evidence": ["f2", "<card>", "<episode id>"]}` (a suggestion adds `"cause"`, an incident
+cause or `other`, and `"expected_effect"`). At most 5 items per list, 300 characters a text. Every item cites the report's own
+ids as evidence: an id it does not hold is dropped, an item left with none is dropped, and a judgment with nothing left
+exits 3. Say what the facts cannot: why a remedy did not move a card, what you would do first next time.
+
+Once retired, your memo is closed: `supervise memo` exits 3 (it ends with the table of your slots). With no judgment in
+time the report is sealed `facts-only`; that is not a failure of yours, but a judgment is what the next task-masters learn
+from. Then stop.

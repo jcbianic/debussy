@@ -40,6 +40,10 @@ of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), 
 expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
 no open Board Master card on it, supervise_caps.evidence_refusal; only the ids those incidents back kept, supervise_caps.cited; dropped through the `ideas` port, ProposalFlow.idea on the
 orchestrated path with source boardmaster whatever the board's card_mode; one line of memory/log/supervision/proposals.jsonl).
+SUP-17: postmortem (both kinds, 1 per wake, passes SUP_BM_ACTS=off: it writes only the caller's own report): the judgment JSON
+of a task-master's own retired instance's post-mortem, or the Board Master's of the oldest roll-up waiting at `facts`
+(Postmortems.judge: kept where its evidence holds, once); a retired instance's `memo` is refused, so the `## Retired` table
+custody appended to its memo is never replaced.
 """
 from __future__ import annotations
 
@@ -66,6 +70,7 @@ from guildery.repository.state_store import StateStore
 from guildery.service._tick_cards import GRANT, RETRY, VERBS_LOCK
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody, slots_of
+from guildery.service.postmortems import DIR as PM_DIR, PostmortemRefused, Postmortems
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
 from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, WAKE_LOCK, Scan, Supervision, landed_cards,
@@ -330,8 +335,35 @@ class SupervisorVerbs:
         return f"note {c.card} ({c.topic}) {line['at']}\n", c.topic, None
 
     def _memo(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
+        if supervise_caps.kind_of(who) == supervise_caps.TM and self._retired(who):
+            raise _Refused(f"memo: {who} is retired: its memo ends with its `## Retired` table; judge your report with "
+                           "`supervise postmortem`")
         self._store.write(self._home / MEMO.format(who), c.text.strip() + "\n")
         return f"memo {MEMO.format(who)}\n", "", None
+
+    def _retired(self, who: str) -> bool:
+        inst = next((i for i in self._custody.registry().instances if i.id == who), None)
+        return inst is not None and inst.retired_at is not None
+
+    def _postmortem(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
+        """The caller's own post-mortem judged (the module's doc)."""
+        pm = Postmortems(self._home, self._store, self._settings, journals=self._cards.journals,
+                         runs=lambda: self._sessions.list(settle=False), clock=self._clock)
+        if who == supervise_caps.BM:
+            waiting = sorted((d for d in pm.list(kind="bm") if d.get("status") == "facts"), key=lambda d: str(d.get("facts_at") or ""))
+            if not waiting:
+                raise _Refused("postmortem: no roll-up waits for the Board Master's judgment")
+            id = str(waiting[0]["id"])
+        else:
+            if not self._retired(who):
+                raise _Refused(f"postmortem: {who} is not retired: its report comes once its cards all ended")
+            id = who
+        try:
+            doc = pm.judge(id, c.text, by=who, run=self._environ.get("GUILDERY_SESSION_ID") or "")
+        except PostmortemRefused as e:
+            raise _Refused(f"postmortem: {e}") from None
+        dropped = "".join(f"dropped: {f}\n" for f in doc.get("dropped") or [])
+        return f"postmortem {id} judged ({PM_DIR}/{id}.md)\n{dropped}", id, None
 
     def _escalate(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         path = self._sup.post("boardmaster", c.text.strip(), sender=who)
@@ -533,6 +565,11 @@ def _faults(c: Call, rule: supervise_caps.Rule) -> str:
         return f"{c.verb}: invalid card id {c.card!r}"
     if rule.chars and len(c.text.strip()) > rule.chars:
         return f"{c.verb}: {len(c.text.strip())} characters, {rule.chars} at most"
+    if c.verb == "postmortem":
+        try:
+            json.loads(c.text)
+        except ValueError as e:
+            return f"{c.verb}: the judgment is no JSON ({e})"
     if c.verb == "propose":
         try:
             doc = json.loads(c.text)

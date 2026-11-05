@@ -121,3 +121,18 @@ a way around.
 End with `supervise memo`, `-- "…"` after it (once per wake, 2000 characters at most): what you saw on the board, what you
 did and why, what you are waiting for (a Go, a task-master's answer, a cause to confirm), what to check first next time.
 It replaces the previous memo, so carry over what still matters. Then stop.
+
+## 7. Post-mortem
+
+When your brief opens with `## Post-mortem` instead of `## The board`, the tick rolled up the post-mortems of five retired
+task-masters (memory/log/supervision/postmortems/bm-<n>.md, shown in the brief): their summed numbers, the themes that came
+back in two instances or more, their suggestions (marked `covered by` when an open card of yours is on that cause) and your
+proposals of the period. Judge it in ONE call:
+
+`supervise postmortem`, `-- '<json>'` after it: `{"worked": [...], "worked_less": [...], "lessons": [...], "suggestions":
+[...], "proposals_review": [{"card": "<one of its proposals>", "text": "did it work?"}]}`, each item citing the roll-up's ids
+as evidence (the reports it covers, its recurring themes, its suggestions' evidence, its proposals' cards). At most 5 items
+per list, 300 characters a text; an unknown id is dropped, an item left with none too. SUP_BM_ACTS never holds it.
+
+A post-mortem suggestion is a lead, not evidence: `supervise propose` still needs its incident episodes (>= 2 of the cause in
+7 days). Then `supervise memo` if the roll-up taught you something to keep, and stop.

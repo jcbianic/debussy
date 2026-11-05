@@ -57,6 +57,37 @@ class LookOnTheRealServices(Wired):
         self.assertTrue(err.strip())
 
 
+class PostmortemOnTheRealServices(Wired):
+    """SUP-17: `supervise postmortem -- <json>` through for_tree: 3 from a live instance, 0 from the retired one on its report."""
+
+    def call(self, sid, text):
+        out, err = io.StringIO(), io.StringIO()
+        code = cli.main(["supervise", "postmortem", "--", text], home=self.home, environ={**self.env, "GUILDERY_SESSION_ID": sid},
+                        out=out, err=err)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_live_instance_is_refused_and_the_retired_one_judges_its_report(self):
+        judgment = json.dumps({"worked": [{"text": "c9 landed", "evidence": ["c9"]}]})
+        code, _, err = self.call("S-tm", judgment)
+        self.assertEqual(code, 3)
+        self.assertIn("not retired", err)
+        at = "2026-11-02T09:00:00+01:00"
+        self.write("runtime/supervision/tm/tm-self-2.json", json.dumps(
+            {"id": "tm-self-2", "board": "self", "created_at": at, "retired_at": at, "failures": 0,
+             "slots": [{"card": "c9", "assigned_at": at, "ended_at": at, "outcome": "landed"}]}))
+        self.write("runtime/sessions/S-tm2.json", json.dumps(
+            {"id": "S-tm2", "role": "tm-self-2", "agent": "claude", "model": "m", "status": "running",
+             "started_at": "2026-11-05T13:00:00+00:00", "session": "S-tm2", "cwd": str(self.home), "title": "t", "scope": {},
+             "worker": False, "pid": 1}))
+        from guildery.service.postmortems import Postmortems
+        Postmortems.for_tree(self.home, self.env).record_facts("tm-self-2")
+        code, out, err = self.call("S-tm2", judgment)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("postmortem tm-self-2 judged", out)
+        doc = json.loads((self.home / "memory/log/supervision/postmortems/tm-self-2.json").read_text())
+        self.assertEqual((doc["status"], doc["judgment"]["run"]), ("judged", "S-tm2"))
+
+
 @unittest.skipUnless(Path("/proc/self/environ").exists(), "no /proc: the ancestor walk reads nothing here")
 class AncestorWalk(Wired):
     """A supervisor's Bash that unsets GUILDERY_SESSION_ID still runs under a process that carries it: the walk finds it."""

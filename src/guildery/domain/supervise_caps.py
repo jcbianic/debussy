@@ -32,6 +32,8 @@ or a budget):
   tell-director  bm       no card          3 per day, 1500 characters
   message        bm       no card          4 per day, 1500 characters: a message in a task-master's inbox (it answers by escalate)
   propose        bm       no card          2 per day, 3000 characters: an idea JSON for the self board (design § 11)
+  postmortem     tm, bm   no card          1 per wake, 6000 characters: the judgment JSON of the caller's own post-mortem (SUP-17);
+                                           it writes only that report, so SUP_BM_ACTS=off allows it
 
     proposal_faults(doc) -> [str]   what is wrong with a proposal's document {idea, cause (incidents.CAUSES), evidence (episode
         ids, at least one), expected_effect}; [] when nothing is (the verb's arguments: Done 2)
@@ -106,10 +108,11 @@ RULES = {
     "tell-director": Rule((BM,), ("text",), (), day=3, chars=1500),
     "message": Rule((BM,), ("to", "text"), (), day=4, chars=1500),
     "propose": Rule((BM,), ("text",), (), day=2, chars=3000),
+    "postmortem": Rule((TM, BM), ("text",), (), wake=1, chars=6000),
 }
 EVIDENCE_MIN = 2      # incident episodes of the same cause a proposal cites
 EVIDENCE_DAYS = 7
-_OFF = ("look", "aside", "memo", "report")
+_OFF = ("look", "aside", "memo", "report", "postmortem")
 _TALK = _OFF + ("note", "tell-director", "message")
 ACTS = {"off": _OFF, "talk": _TALK, "on": _TALK + ("retry", "reassign", "propose")}
 
