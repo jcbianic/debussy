@@ -44,6 +44,8 @@ const nextOk = computed(() => Math.max(next.value.cpu, next.value.mem) <= maxPre
       <section v-if="slots && slots.max > 0" class="c"><h2>Sessions</h2><p class="big num">{{ slots.running }} <small>/ {{ slots.max }}</small></p><div class="track"><span :style="{ width: Math.min(100, (slots.running / Math.max(1, slots.max)) * 100) + '%' }" /></div><p class="m num">en cours / emplacements (réservés : {{ slots.reserved }}, partagés : {{ slots.shared }})</p><PoolSetting class="ps" /></section>
     </div>
 
+    <ServicesRestart />
+
     <section v-if="h.sensors || h.sensorsStatus" aria-labelledby="sa">
       <h2 id="sa">Capteurs Apple Silicon</h2>
       <ControlSensors :sensors="h.sensors" :status="h.sensorsStatus" />
