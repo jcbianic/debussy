@@ -18,17 +18,24 @@ and the Director's console turns them (the rules are domain/switches.py):
   wake(drive=True)                 start the tick now; with `drive`, first ask the governor to put work in flight (`Halted`
                                    while the Guildery is paused or at the quota's hard stop: it would have no effect)
 
+A switch is the Director's: `turn` raises `Forbidden` when the caller is a supervisor's session. supervisor_caller(home, environ)
+says who that is: the role of the record runtime/sessions/<GUILDERY_SESSION_ID>.json when it is a supervisor's (tm-*,
+boardmaster, dispatch-*: domain/limits.is_supervisor), else "". A cheap guard, not a sandbox: a supervisor has Bash.
+
 The refusal text is domain/limits.flag_refusal's: one rule, not a copy. Files are read from the disk of `home` (a temporary folder
 is the fake in a test); the tick is woken through a `Host` (a FakeHost in a test), `kick_verify` starts the verify worker (a
 recorder in a test), `clock` is an aware datetime. Only the console's writes need them: a reader builds `Switches(home)` alone.
 """
 from __future__ import annotations
 
+import json
+import os
+import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Mapping, Optional
 
 from guildery.domain import limits
 from guildery.domain import switches as rules
@@ -39,6 +46,23 @@ from guildery.repository.state_store import StateStore
 TICK = "guildery-tick.service"
 
 _OVERRIDES = {"PAUSE": "PAUSE_FILE", "HARDSTOP": "HARDSTOP_FILE"}   # guildery.conf keys that move a flag file
+_SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
+
+
+def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, settings=None) -> str:
+    """The supervisor whose session calls (GUILDERY_SESSION_ID naming a record of runtime/sessions/, guildery.conf's SESSIONS or
+    RUNTIME when `settings` moves it, whose role is a tm-*, boardmaster or dispatch-*), else ""."""
+    sid = (environ or {}).get("GUILDERY_SESSION_ID") or ""
+    if not _SESSION_ID.fullmatch(sid):
+        return ""
+    get = settings.get if settings is not None else (lambda key: None)
+    folder = Path(get("SESSIONS") or Path(get("RUNTIME") or Path(home) / "runtime") / "sessions")
+    try:
+        rec = json.loads((folder / f"{sid}.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    role = rec.get("role") if isinstance(rec, dict) else None
+    return role if isinstance(role, str) and limits.is_supervisor(role) else ""
 
 
 @dataclass(frozen=True)
@@ -56,10 +80,17 @@ class Halted(RuntimeError):
     """`wake`: the Guildery is paused or at the quota's hard stop, a drive would have no effect. The message is the sentence."""
 
 
+class Forbidden(RuntimeError):
+    """`turn`: the caller is a supervisor's session; a switch is the Director's. Nothing was written."""
+
+
 class Switches:
     def __init__(self, home: Path | str, settings=None, runtime: Path | str | None = None, *, host: Host | None = None,
-                 kick_verify: Callable[[], None] | None = None, clock: Callable[[], datetime] | None = None):
+                 kick_verify: Callable[[], None] | None = None, clock: Callable[[], datetime] | None = None,
+                 environ: Mapping[str, str] | None = None):
+        """`environ`: the caller's environment, for `turn`'s guard (default: this process's)."""
         self._home = Path(home)
+        self._environ = environ
         self._settings = settings
         self._runtime = Path(runtime) if runtime is not None else None
         self._clock = clock or (lambda: datetime.now(PARIS))
@@ -113,6 +144,9 @@ class Switches:
         flag = rules.FLAG_OF.get(name)
         if flag is None:
             raise ValueError(f"unknown switch: {name}")
+        who = supervisor_caller(self._home, os.environ if self._environ is None else self._environ, self._settings)
+        if who:
+            raise Forbidden(f"{who} : un superviseur ne touche pas aux interrupteurs, ils sont au Directeur")
         t = rules.transition(name, on, running=not self.on(flag), hardstop=self.on("HARDSTOP"))
         if t.already:
             raise Already(t.already)

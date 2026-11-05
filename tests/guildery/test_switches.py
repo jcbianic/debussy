@@ -1,4 +1,5 @@
 """service/switches: the flag files read in one place (presence, motif, path override, refusal text)."""
+import json
 import os
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
-from guildery.service.switches import Already, Halted, Switches  # noqa: E402
+from guildery.service.switches import Already, Forbidden, Halted, Switches, supervisor_caller  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -211,6 +212,40 @@ class TurnTest(unittest.TestCase):
         self.assertIn("répétitions off", self.sw.held("NO_VERIFY").motif)
         self.assertNotIn("NO_VERIFY", self.sw.flags())   # the limits' snapshot does not know it
 
+
+
+class SupervisorCaller(unittest.TestCase):
+    """GUILDERY_SESSION_ID naming a supervisor's record (tm-*, boardmaster, dispatch-*): the console's switches are the Director's,
+    never a supervisor's. The environment is passed explicitly (a test run inside a session inherits the variable)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster"), ("S-dis", "dispatch-self"), ("S-card", "card-c1")):
+            p = self.home / "runtime/sessions" / f"{sid}.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"id": sid, "role": role, "status": "running"}))
+
+    def test_the_caller_is_the_role_of_a_supervisor_s_record(self):
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster"), ("S-dis", "dispatch-self"), ("S-card", ""),
+                          ("nope", ""), ("../S-tm", ""), ("", "")):
+            with self.subTest(sid=sid):
+                self.assertEqual(supervisor_caller(self.home, {"GUILDERY_SESSION_ID": sid}), role)
+        self.assertEqual(supervisor_caller(self.home, {}), "")
+
+    def test_a_supervisor_cannot_turn_a_switch(self):
+        sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
+        for name, on in (("improve", True), ("improve", False), ("pause", False), ("build", False)):
+            with self.subTest(name=name, on=on), self.assertRaises(Forbidden):
+                sw.turn(name, on)
+        self.assertFalse((self.home / "operating").exists())
+
+    def test_a_card_session_and_no_session_turn_as_before(self):
+        for env in ({"GUILDERY_SESSION_ID": "S-card"}, {}):
+            sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ=env)
+            sw.turn("build", False)
+            sw.turn("build", True)
 
 if __name__ == "__main__":
     unittest.main()
