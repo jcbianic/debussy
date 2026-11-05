@@ -205,6 +205,55 @@ class WakeEnded(Case):
             self.c.wake_ended("tm-self-4", "R1", "failed")
 
 
+class Mark(Case):
+    """mark(instance, wake): the tick's sub-document `wake` of the instance's file, kept by settle and wake_ended (SUP-11)."""
+    WAKE = {"digest": "abc", "seen": {"c1": "run-silent|R1"}, "flagged": [], "run": "R9", "at": paris(10), "status": "running",
+            "counted": False, "day": {"date": "2026-11-05", "wakes": 1, "cost_usd": 0.0}}
+
+    def test_mark_then_settle_and_a_wake_end_keep_it_intact(self):
+        self.c.settle(self.six, [])
+        self.c.mark("tm-self-1", self.WAKE)
+        self.assertEqual(self.doc("tm-self-1")["wake"], self.WAKE)
+        self.now = t(20)
+        self.c.settle(self.six | {"c7": journal(7)}, landed("c1"))
+        self.c.wake_ended("tm-self-1", "R9", "failed")
+        doc = self.doc("tm-self-1")
+        self.assertEqual((doc["wake"], doc["failures"], doc["slots"][0]["outcome"]), (self.WAKE, 1, "landed"))
+
+    def test_a_second_mark_replaces_the_first(self):
+        self.c.settle(self.six, [])
+        self.c.mark("tm-self-1", self.WAKE)
+        self.c.mark("tm-self-1", self.WAKE | {"status": "done"})
+        self.assertEqual(self.doc("tm-self-1")["wake"]["status"], "done")
+
+    def test_an_unknown_instance_is_refused_and_nothing_is_written(self):
+        self.c.settle(self.six, [])
+        before = self.stamps()
+        with self.assertRaises(CustodyRefused):
+            self.c.mark("tm-self-4", self.WAKE)
+        self.assertEqual(self.stamps(), before)
+
+    def test_mark_waits_for_the_registry_lock(self):
+        self.c.settle(self.six, [])
+        held, done, release = threading.Event(), threading.Event(), threading.Event()
+
+        def hold():
+            with self.store.lock("runtime/supervision/registry.lock"):
+                held.set()
+                release.wait(5)
+
+        threading.Thread(target=hold).start()
+        held.wait(5)
+        worker = threading.Thread(target=lambda: (self.c.mark("tm-self-1", self.WAKE), done.set()))
+        worker.start()
+        time.sleep(0.2)
+        self.assertFalse(done.is_set())
+        self.assertNotIn("wake", self.doc("tm-self-1"))
+        release.set()
+        worker.join(5)
+        self.assertEqual(self.doc("tm-self-1")["wake"], self.WAKE)
+
+
 class ForTree(unittest.TestCase):
     def test_the_state_is_the_trees_guildery_home(self):
         home = tmp_home(self)
