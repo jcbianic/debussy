@@ -52,6 +52,18 @@ class GuilderyInstance(unittest.TestCase):
         self.assertEqual([lk["context"] for lk in links], ["inklyne"])
         self.assertEqual(json.loads((SRC / "operating/routines.json").read_text()), {"routines": []})
 
+    def test_systemd_units_run_this_home_as_the_instance(self):
+        sd = SRC / "systemd"
+        for u in ("gateway", "console2"):
+            text = (sd / f"guildery-{u}.service").read_text()
+            self.assertIn("Restart=always", text)
+            self.assertIn("StartLimitIntervalSec=0", text)
+            self.assertIn(f"/Projets/guildery-2/bin/{u}", text)
+        self.assertIn("8920", (sd / "guildery-gateway.service").read_text())
+        self.assertIn("Persistent=true", (sd / "guildery-tick.timer").read_text())
+        self.assertIn("GUILDERY_INSTANCE=guildery", (sd / "guildery-.service.d/instance.conf").read_text())
+        self.assertEqual(subprocess.run(["bash", "-n", str(sd / "install")]).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

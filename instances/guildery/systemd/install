@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Installs this instance's user units: gateway, console v2, and the tick timer (every minute). They start at boot
+# (linger), restart on failure (Restart=always, no start limit) and the missed ticks are made up (Persistent=true).
+#   instances/guildery/systemd/install            install and start (idempotent)
+#   instances/guildery/systemd/install --uninstall  stop, disable and remove them
+# The units are symlinks into this checkout: a change to a unit file needs `systemctl --user daemon-reload`.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+core="$(cd "$here/../../.." && pwd)"
+dst="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+services=(guildery-gateway.service guildery-console2.service)
+timers=(guildery-tick.timer)
+units=("${services[@]}" "${timers[@]}" guildery-tick.service)
+
+if [ "${1:-}" = "--uninstall" ]; then
+  systemctl --user disable --now "${timers[@]}" "${services[@]}" 2>/dev/null || true
+  for u in "${units[@]}"; do rm -f "$dst/$u"; done
+  rm -f "$dst/guildery-.service.d/instance.conf" "$dst/guildery-.service.d/environment.conf"
+  rmdir "$dst/guildery-.service.d" 2>/dev/null || true
+  systemctl --user daemon-reload
+  echo "uninstalled"; exit 0
+fi
+
+mkdir -p "$dst/guildery-.service.d"
+for u in "${units[@]}"; do ln -sfn "$here/$u" "$dst/$u"; done
+# the engine's environment (Node 24 in PATH, CI_CORES) and the instance's
+ln -sfn "$core/ops/systemd/guildery-.service.d/environment.conf" "$dst/guildery-.service.d/environment.conf"
+ln -sfn "$here/guildery-.service.d/instance.conf" "$dst/guildery-.service.d/instance.conf"
+systemctl --user daemon-reload
+systemctl --user enable --now "${services[@]}" "${timers[@]}"
+# Start at boot without a login session. May ask for authentication (polkit): then run it with sudo.
+if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]; then
+  loginctl enable-linger "$USER" || echo "linger not enabled: run « sudo loginctl enable-linger $USER » so the units start at boot" >&2
+fi
+systemctl --user --no-pager list-units 'guildery-*' 
