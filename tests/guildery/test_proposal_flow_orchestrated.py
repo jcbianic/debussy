@@ -321,8 +321,11 @@ class Gestures(Case):
         self.assertEqual(out, f"card-{ID}")
         retry = json.loads((self.home / f"runtime/cards/{ID}.retry").read_text())
         self.assertEqual((retry["by"], retry["run"], bool(retry["at"])), ("director", "s1", True))
-        (e,) = self.events("incident.card")
-        self.assertEqual((e["card"], e["by"], e["unblocked"], e["message"]), (ID, "director", "card session resume asked", f"card-{ID}"))
+        # SUP-2: no v1 incident for an orchestrated card; the gesture is an action, the remedy of its episode's incident
+        self.assertEqual(self.events("incident.card"), [])
+        (a,) = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()]
+        self.assertEqual({k: v for k, v in a.items() if k != "at"}, {"by": "director", "verb": "retry", "card": ID, "run": "s1"})
+        self.assertTrue(a["at"])
         self.assertEqual((self.inbox(), self.woke), ([], [1]))
         self.assertEqual(len(self.lines()), 3)   # armed, frame, answer: nothing written for it in the journal
 
