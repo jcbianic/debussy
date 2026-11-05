@@ -182,3 +182,18 @@ def test_only_the_cards_awaiting_the_director_are_scanned(client, monkeypatch):
         assert asked and all(a == [ID] for a in asked), asked     # jamais le scan entier
     finally:
         moving.unlink()
+
+
+def test_an_unreadable_scan_drops_the_chips_and_says_why_once_per_error(monkeypatch, capsys):
+    """review 3 S1.5 : `waits()` rend {} sur une erreur (le board reste lisible) mais le dit au journal, une fois par erreur distincte."""
+    from guildery_gateway import supervision as sup
+    monkeypatch.setattr(sup, "_said", set(), raising=False)
+    errors = iter([OSError("disque"), OSError("disque"), ValueError("ligne")])
+
+    def boom(cards=None):
+        raise next(errors)
+    monkeypatch.setattr(sup, "scan", boom)
+    assert [sup.waits({ID}) for _ in range(3)] == [{}, {}, {}]
+    said = [l for l in capsys.readouterr().err.splitlines() if "waits" in l]
+    assert len(said) == 2, said
+    assert "OSError: disque" in said[0] and "ValueError: ligne" in said[1]

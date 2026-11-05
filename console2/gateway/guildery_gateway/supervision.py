@@ -25,13 +25,14 @@ from guildery.service.custody import Custody
 from guildery.service.supervision import Supervision
 from guildery.service.supervision_board import SupervisionBoard
 
-from . import exchanges
+from . import exchanges, journal
 from .commands import Refused, refusal
 from .clock import iso
 from .models import SupervisionView, WaitingDirectorView
 from .paths import CODE_ROOT, state_home
 
 WAITING = ("awaiting-director", "director-overdue")
+_said: set[str] = set()   # les erreurs de `waits()` déjà dites au journal (une fois chacune)
 
 
 def _now() -> datetime:
@@ -104,14 +105,21 @@ def scan(cards=None) -> list:
 
 
 def waits(cards=None) -> dict[str, WaitingDirectorView]:
-    """{carte: ce qu'elle attend du Director} ; {} sur toute erreur (le board reste lisible sans). `cards` : les seules cartes à
+    """{carte: ce qu'elle attend du Director} ; {} sur toute erreur (le board reste lisible sans, l'erreur dite au journal une fois
+    par erreur distincte : sinon chaque carte perd sa pastille sans trace). `cards` : les seules cartes à
     classer (celles dont le journal attend le Director : une autre n'est jamais awaiting-director ni director-overdue), le scan
     entier lisant les runs, les événements et les transcripts de chaque carte vivante à chaque recalcul du snapshot."""
     if cards is not None and not cards:
         return {}
     try:
         scans = scan(cards)
-    except Exception:   # noqa: BLE001 : une source illisible ne coupe pas le snapshot
+    except Exception as e:   # noqa: BLE001 : une source illisible ne coupe pas le snapshot
+        why = f"{type(e).__name__}: {e}"[:200]
+        if why not in _said:
+            if len(_said) >= 64:   # borné : une erreur qui porte un instant ne fait pas grossir la passerelle
+                _said.clear()
+            _said.add(why)
+            journal.emit("error", "supervision.waits", exc=why)
         return {}
     out: dict[str, WaitingDirectorView] = {}
     for s in scans:
