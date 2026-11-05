@@ -34,7 +34,7 @@ runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (
 (runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
 expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
-no open Board Master card on it, supervise_caps.evidence_refusal; dropped through the `ideas` port, ProposalFlow.idea on the
+no open Board Master card on it, supervise_caps.evidence_refusal; only the ids those incidents back kept, supervise_caps.cited; dropped through the `ideas` port, ProposalFlow.idea on the
 orchestrated path with source boardmaster whatever the board's card_mode; one line of memory/log/supervision/proposals.jsonl).
 """
 from __future__ import annotations
@@ -405,11 +405,12 @@ class SupervisorVerbs:
         lines = proposals(self._home)
         landed = landed_cards(self._home, {d["card"] for d in lines}, min((str(d.get("at") or "")[:10] for d in lines), default=""))
         open_ = supervise_caps.open_cards(lines, self._cards.journals(), landed)
-        if why := supervise_caps.evidence_refusal(doc, self._sup.incidents(supervise_caps.EVIDENCE_DAYS), open_, self._clock()):
+        incidents = list(self._sup.incidents(supervise_caps.EVIDENCE_DAYS))
+        if why := supervise_caps.evidence_refusal(doc, incidents, open_, self._clock()):
             raise _Refused(why)
         if self._ideas is None:
             raise _Failed("propose: no idea port")
-        episodes = list(dict.fromkeys(doc["evidence"]))
+        episodes = supervise_caps.cited(doc, incidents, self._clock())
         text = IDEA.format(idea=doc["idea"].strip(), cause=doc["cause"], episodes=", ".join(episodes),
                            effect=" ".join(doc["expected_effect"].split()))
         try:

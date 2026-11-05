@@ -798,6 +798,17 @@ class Propose(Verbs):
                          {"card": "2026-11-03-d1", "cause": "run-silent", "episodes": [a, b], "title": "Borner bin/test (run-silent)"})
         self.assertEqual(self.results()[-1], ("propose", "ok"))
 
+    def test_invented_or_foreign_evidence_is_dropped_from_the_idea_and_the_line(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")
+        other = self.incident("c9:blocked:1", "blocked")
+        done = self.call("propose", self.bm, text=self.doc(a, "c9:run-silent:invented", b, other, a))
+        self.assertEqual(done.code, 0, done)
+        [text] = self.proposed
+        self.assertIn("épisodes d'incident : c9:run-silent:1, c9:run-silent:2.", text)
+        self.assertNotIn("invented", text)
+        self.assertNotIn("c9:blocked:1", text)
+        self.assertEqual(self.proposals()[0]["episodes"], [a, b])
+
     def test_citing_one_episode_is_3_one_refused_line_and_the_port_untouched(self):
         a = self.incident("c9:run-silent:1")
         self.assertIn("2 at least", self.refused("propose", self.bm, text=self.doc(a)).reason)
