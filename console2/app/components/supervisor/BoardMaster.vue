@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // La fiche du Board Master sur le board (SUP-16, P1) : il tient tout le board (aucun filtre). Coupé (SUP_BM=off) ou sans son prompt, l'état
-// vide le dit honnêtement d'abord ; puis son rapport, ce qu'il te dit, sa boîte (les non-lus, de qui) ; onglets Rapport · Sa boîte · Parler.
+// vide le dit honnêtement d'abord ; puis son rapport, ce qu'il te dit, sa boîte (les non-lus, de qui) ; onglets Rapport · Sa boîte · Parler ·
+// Post-mortem (ses synthèses bm-*, SUP-17).
 import type { SupervisionView } from "../../../contract-guildery/supervision";
 import { bmInbox, BM_TABS, type Tab } from "~/utils/supervisionBoard";
 import { hhmmLocal } from "~/utils/cards";
@@ -13,7 +14,7 @@ const inbox = computed(() => bmInbox(props.view));
 const cost = computed(() => { const c = props.view.costs.find((x) => x.family === "boardmaster"); return c ? costLine(c) : null; });
 const received = computed(() => bm.value.threads.filter((m) => m.state !== "reply"));
 const MODE = { off: "réveils coupés", dry: "réveils à blanc", on: "réveils actifs" } as const;
-const LABEL: Record<string, string> = { rapport: "Rapport", boite: "Sa boîte", parler: "Parler" };
+const LABEL: Record<string, string> = { rapport: "Rapport", boite: "Sa boîte", parler: "Parler", postmortem: "Post-mortem" };
 const folded = ref(false);
 const { sending, send } = useSupervision({ poll: false });
 const toast = useToast();
@@ -57,6 +58,7 @@ async function onSend(to: string, text: string, done: (ok: boolean, message: str
         <ControlSupervisionThread v-if="received.length" :messages="received" :now="now" />
         <p v-else class="muted">Sa boîte est vide.</p>
       </template>
+      <SupervisorPostmortem v-else-if="tab === 'postmortem'" :view="view" id="boardmaster" />
       <div v-else class="talk">
         <ControlSupervisionThread v-if="bm.threads.length" :messages="bm.threads" :now="now" />
         <ControlSupervisionComposer key="boardmaster" :view="view" :sending="sending" initial-to="boardmaster" @send="onSend" />
