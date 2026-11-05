@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from guildery.domain.card_log import Journal
+from guildery.domain.card_log import Journal, is_design_file
 from guildery.service.card_journal import CARDS_DIR, CardJournal, CardRefused
 
 from . import detail
@@ -79,7 +79,8 @@ def _proof(task: str, e: dict) -> ExchangeProofView | None:
     kind = detail.DELIVERABLE_KIND.get(Path(name).suffix.lower())
     if not kind:
         return None
-    return ExchangeProofView(name=name, url=f"/api/card/{task}/artifact/{NOTE if e['note'] else name}", kind=kind, note=e["note"], caption=e.get("caption") or None)
+    return ExchangeProofView(name=name, url=f"/api/card/{task}/artifact/{NOTE if e['note'] else name}", kind=kind, note=e["note"], caption=e.get("caption") or None,
+                             topic="conception" if is_design_file(name) else None)
 
 
 def _ask(e: dict, later: list[dict]) -> ExchangeAskView:
@@ -89,7 +90,7 @@ def _ask(e: dict, later: list[dict]) -> ExchangeAskView:
     return ExchangeAskView(
         id=e["id"], text=e["text"], options=[ExchangeOptionView(id=o["id"], label=o["label"]) for o in e["options"]],
         recommendation=QuestionRecommendationView(optionId=rec["option"], why=rec["why"]), validate_=e["validate"],
-        status="answered" if hit else "open", answer=_answer(hit) if hit else None)
+        status="answered" if hit else "open", answer=_answer(hit) if hit else None, topic=e.get("topic"))
 
 
 def _frame_asks(task: str, e: dict, answers: dict[str, dict]) -> list[ExchangeAskView]:

@@ -607,6 +607,7 @@ class ExchangeAskView(View):
     validate_: bool = Field(False, alias="validate")   # `validate` masquerait BaseModel.validate
     status: Literal["open", "answered"]
     answer: ExchangeAnswerView | None = None
+    topic: Literal["conception"] | None = None   # LOCAL-PATCHES.md n° 12 : la phase Conception, séparée d'Échanges
 
 
 class ExchangeProofView(View):
@@ -615,6 +616,7 @@ class ExchangeProofView(View):
     kind: Literal["image", "video", "text"]
     note: bool
     caption: str | None = None
+    topic: Literal["conception"] | None = None   # n° 12 : un écran de proto (improve-<id>-proto-*)
 
 
 class ExchangeView(View):

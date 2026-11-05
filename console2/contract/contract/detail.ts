@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables` ; n° 9, `exchanges`).
+// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables` ; n° 9, `exchanges` ; n° 12, `topic`).
 import type { CardTestQueue } from "./card.ts";
 import type { UsageView } from "./consumption.ts";
 import type { CardQuestionView, DiffCommentView, PistesView, ThreadEntryView } from "./interactions.ts";
@@ -33,8 +33,9 @@ export type ExchangeAskView = {
   validate: boolean;
   status: "open" | "answered";
   answer?: ExchangeAnswerView;
+  topic?: "conception";
 };
-export type ExchangeProofView = { name: string; url: string; kind: "image" | "video" | "text"; note: boolean; caption?: string };
+export type ExchangeProofView = { name: string; url: string; kind: "image" | "video" | "text"; note: boolean; caption?: string; topic?: "conception" };
 export type ExchangeView = {
   id: string;
   at: string;

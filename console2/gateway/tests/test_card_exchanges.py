@@ -73,6 +73,24 @@ def test_the_journal_becomes_the_exchanges_in_file_order(client):
     assert client.get(x["entries"][6]["proof"]["url"]).content == PNG
 
 
+def test_the_design_phase_is_marked_topic_conception_on_a_question_and_on_a_prototype_screen(client):
+    (REVIEW / f"improve-{ID}-proto-a.png").write_bytes(PNG)
+    try:
+        write(line(0, "armed", "engine", mode="orchestrated", idea="Un onglet", context=""),
+              line(1, "ask", **ask("c1"), topic="conception"),
+              line(2, "answer", "director", question="c1", text="B + icônes de A"),
+              line(3, "ask", **ask("q2")),
+              line(4, "proof", file=f"bridge/review/improve-{ID}-proto-a.png", note=False),
+              line(5, "proof", file=f"bridge/review/improve-{ID}.md", note=True))
+        e = client.get(f"/api/card/{ID}").json()["exchanges"]["entries"]
+    finally:
+        (REVIEW / f"improve-{ID}-proto-a.png").unlink(missing_ok=True)
+    assert e[1]["ask"]["topic"] == "conception" and e[1]["ask"]["status"] == "answered" and e[1]["ask"]["answer"]["text"] == "B + icônes de A"
+    assert "topic" not in e[3]["ask"]
+    assert e[4]["proof"]["topic"] == "conception" and e[4]["proof"]["name"] == f"improve-{ID}-proto-a.png"
+    assert "topic" not in e[5]["proof"]
+
+
 def test_a_validation_request_is_answered_by_validate_or_refuse(client):
     full()
     with JOURNAL.open("a") as f:

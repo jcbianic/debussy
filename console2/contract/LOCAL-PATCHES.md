@@ -219,3 +219,21 @@ Le mode « Classique / Orchestrée » se choisit dans la modale « Nouvelle tâc
 -  | { kind: "problem"; description: string; context?: string }
 +  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
 ```
+
+## 12. La phase Conception dans les échanges (`ExchangeAskView.topic`, `ExchangeProofView.topic`), 2026-11-05 (proposition 2026-11-05-d3)
+
+Une carte orchestrée peut ouvrir une phase « Conception » optionnelle : des questions de conception (`card ask --topic conception`) et des écrans de proto déposés
+(`bridge/review/improve-<id>-proto-<écran>.<ext>`). Pour que la console les sépare d'Échanges, la passerelle marque `topic: "conception"` sur la `ExchangeAskView` d'une
+`ask` qui porte ce sujet, et sur la `ExchangeProofView` d'une `proof` dont le fichier est un écran de proto (`card_log.is_design_file`, une seule règle, celle du cœur).
+Additif : un champ optionnel sur deux types ; absent, la ligne est un échange ordinaire. Un cœur qui ne le sert pas l'omet, la console retombe sur Échanges.
+
+Fichier : `console2/contract/contract/detail.ts` (`ExchangeAskView`, `ExchangeProofView`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/detail.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 12, `topic`).
+@@ contract/detail.ts, ExchangeAskView, après answer
++  topic?: "conception";
+@@ contract/detail.ts, ExchangeProofView, après caption
++  topic?: "conception"
+```
