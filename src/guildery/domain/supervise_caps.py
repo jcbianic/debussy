@@ -14,6 +14,7 @@ per episode (same card and episode), per card per day, per card for its lifetime
 The table (design § 8.2; NUDGE: the classes a task-master may move, not the Director's waits, a landing, a held start, a later
 or a budget):
   look           tm, bm   any live class   free
+  aside          tm, bm   any live class   1000 characters (its caps and cost guard: supervise_verbs)
   note           tm, bm   any live class   6 per card per day, 600 characters
   nudge, rebase  tm       NUDGE            1 per episode
   stop           tm       run-silent       1 per episode, 2 per card per day
@@ -60,6 +61,7 @@ class Rule:
 
 RULES = {
     "look": Rule((TM, BM), ("card",)),
+    "aside": Rule((TM, BM), ("card", "text"), chars=1000),
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
     "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1),
     "rebase": Rule((TM,), ("card",), NUDGE, episode=1),

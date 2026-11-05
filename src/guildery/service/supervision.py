@@ -72,6 +72,7 @@ INBOX = SUP + "/inbox/{}"
 OUTBOX = SUP + "/outbox/{}.jsonl"
 ACTIONS = SUP + "/actions.jsonl"
 MEMO = "memory/log/supervision/{}.md"
+ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
@@ -83,6 +84,7 @@ never touch a verdict, a stage, a landing, `main` or a switch.
 """
 _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free
+bin/guildery supervise aside <card> -- "question"                 3 per card per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
 bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited
 bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
@@ -93,6 +95,7 @@ bin/guildery supervise escalate -- "text"                         3 per day (to 
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, custody; every call is a line of the ledger)""",
     "boardmaster": """bin/guildery supervise look <card>                               free
+bin/guildery supervise aside <card> -- "question"                 6 per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise reassign <card> --to new|<tm>              3 per day
