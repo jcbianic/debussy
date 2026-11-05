@@ -356,6 +356,28 @@ class Arming(Case):
                     f.unlink()
         self.assertFalse((self.home / "memory/log/cards").exists())
 
+    def test_an_explicit_mode_wins_over_the_boards_default(self):
+        self.mode("classic")
+        pid = self.flow.idea("a", mode="orchestrated")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["kind"], line["mode"]), ("armed", "orchestrated"))
+        self.assertEqual(self.inbox(), [])
+        self.mode("orchestrated")
+        self.flow.idea("b", mode="classic")
+        self.assertEqual(len(self.inbox()), 1)
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
+        self.flow.idea("c", mode=None)   # None: the board's default (orchestrated)
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
+
+    def test_an_orchestrated_idea_with_a_context_or_an_unknown_mode_is_refused(self):
+        for kw in ({"context": "tempo", "mode": "orchestrated"}, {"mode": "fancy"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("x", **kw)
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.inbox(), [])
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
     def test_ids_count_the_journals_and_a_classic_idea_after_an_orchestrated_one_takes_the_next(self):
         self.mode()
         self.assertEqual((self.flow.idea("a"), self.flow.idea("b")), (f"{DAY}-d1", f"{DAY}-d2"))

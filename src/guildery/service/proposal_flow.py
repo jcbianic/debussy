@@ -423,13 +423,18 @@ class ProposalFlow:
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
 
-    def idea(self, text: str, context: str = "") -> str:
+    def idea(self, text: str, context: str = "", mode: str | None = None) -> str:
         """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
         Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
         product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
         paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
         card_mode orchestrated, an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
-        wakes the tick, which starts the card's session."""
+        wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
+        idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid."""
+        if mode not in (None, "classic", "orchestrated"):
+            raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
+        if mode == "orchestrated" and context:
+            raise FlowRefused("invalid", "orchestrée : Auto-amélioration seulement", "mode")
         wanted = _clean(text, IDEA_MAX)
         if not wanted:
             raise FlowRefused("invalid", "idée vide", "description")
@@ -449,7 +454,7 @@ class ProposalFlow:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({cid}) : elle est en cours de cadrage")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if not context and self.modes.get("self").cards == "orchestrated":
+                if not context and (mode or self.modes.get("self").cards) == "orchestrated":
                     self._arm(pid, wanted)
                 else:
                     self._send_idea(pid, wanted, context)
