@@ -470,7 +470,7 @@ class BoardMaster(BoardMasterCase):
         [launch] = self.bms()
         prompt = launch.prompt_file.read_text()
         self.assertIn("reason: changed: 1 live", prompt)
-        self.assertIn("\n## The board\n", prompt)
+        self.assertIn("\n## Inbox\n(empty)\n## The board · acts off · proposals today 0/2\nFlow now: building 1 live\n", prompt)
         self.assertNotIn("## Cards in custody", prompt)
         for k in range(5):               # it runs: nothing more
             self.tick(1 + k)
@@ -566,7 +566,12 @@ class BoardMasterDry(BoardMasterCase):
         self.tick(0)
         self.assertIn("supervise: would wake boardmaster (changed: 1 live)", self.log())
         brief = (self.home / "runtime/supervision/briefs/boardmaster.md").read_text()
-        self.assertTrue(brief.startswith("## Wake boardmaster · 2026-11-03T13:00:00+01:00 · reason: changed: 1 live\n## The board"), brief)
+        self.assertTrue(brief.startswith("## Wake boardmaster · 2026-11-03T13:00:00+01:00 · reason: changed: 1 live\n"
+                                         "## The board · acts off · proposals today 0/2\n"), brief)
+        for section in ("Flow now: ", "Stalls by step 24 h | 7 d: ", "By cause 24 h | 7 d: ", "Open episodes: ", "Held: ",
+                        "Task-masters: tm-self-1 1/5 (d1)", "Costs today: tm-self 0/5 $ · boardmaster 0/6 $", "Your last report: ",
+                        "Your proposals 7 d: "):
+            self.assertIn("\n" + section, brief)
         self.now = self.t0 + timedelta(minutes=10)
         self.agent.finish(self.r1, rc=1, error=True)   # the board changes 10 min later (restarting): nothing before the hour
         self.svc.wait(self.r1)
