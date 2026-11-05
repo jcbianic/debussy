@@ -15,6 +15,7 @@ from guildery.service.sessions import Sessions  # noqa: E402
 from guildery.service.supervision import Supervision  # noqa: E402
 from tests.guildery.test_supervision_scan import NOW, Gather, ago, use  # noqa: E402
 from tests.guildery.test_supervisor_runtime import Sup  # noqa: E402
+from tests.guildery.test_supervise_verbs import Verbs  # noqa: E402
 
 
 class Supervise(Gather):
@@ -146,3 +147,33 @@ class SuperviseWake(Sup):
             with self.subTest(args=args):
                 self.assertEqual(self.cli(*args)[0], 2)
         self.assertEqual(self.agent.launches, [])
+
+
+class SuperviseVerbs(Verbs):
+    """bin/guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]: a thin parse over SupervisorVerbs.call;
+    its code is the exit code, its text on stdout, why on stderr."""
+
+    def cli(self, *args, environ=None):
+        out, err = io.StringIO(), io.StringIO()
+        env = self.tm if environ is None else environ
+        code = cli.main(["supervise", *args], home=self.home, environ=env, out=out, err=err, verbs=self.verbs(env))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_look_prints_the_card(self):
+        run = self.card()
+        code, out, err = self.cli("look", "c1")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn(f"run {run.id} running", out)
+
+    def test_a_refusal_is_3_with_why_on_stderr(self):
+        self.card("c2")
+        code, out, err = self.cli("look", "c2")
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("custody", err)
+
+    def test_invalid_arguments_are_2(self):
+        self.card()
+        for args in (("look",), ("look", "c1", "c2"), ("look", "c1", "--run"), ("look", "c1", "--color", "red"), ("propose", "--", "{}")):
+            with self.subTest(args=args):
+                self.assertEqual(self.cli(*args)[0], 2)
+        self.assertFalse((self.home / "runtime/supervision/actions.jsonl").exists())
