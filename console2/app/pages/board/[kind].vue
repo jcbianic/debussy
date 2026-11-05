@@ -167,6 +167,8 @@ const banners = computed(() => {
 
     <BuildSwitch />
 
+    <PoolSetting v-if="kind === 'self'" gauge class="poolrow" />
+
     <BoardSupervisors v-if="kind === 'self'" :view="sup.view.value" :waits="waits" :now="sup.now.value" :selected="sel.sup" @select="pick" />
 
     <p v-if="overdue" class="readbar overdue" data-tone="warn" role="status"><UIcon name="i-lucide-hourglass" class="size-4" />{{ overdue.text }}<NuxtLink class="lnk" :to="`/board/tasks/${overdue.first.task}`">{{ L.waiting.open }}</NuxtLink></p>
@@ -211,6 +213,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .cardmode { display: inline-flex; align-items: center; gap: 8px; }
 .cardmode .cap { font-size: 12px; color: var(--sk-ink2); white-space: nowrap; }
 .cards { min-width: 150px; }
+.poolrow { padding: 8px 12px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .burnbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-ok) 12%, transparent); color: var(--sk-ink2); font-size: 13px; }
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }
