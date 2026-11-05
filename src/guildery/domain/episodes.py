@@ -68,11 +68,11 @@ def _cause(c: CardClass | None, sig: Signals | None, th: Thresholds, now: dateti
     if c is None or sig is None:
         return None
     if c.cls == "budget":
-        return ("budget-run" if getattr(sig, "budget_run", False) else "budget-card"), ""
+        return ("budget-run" if sig.budget_run else "budget-card"), ""
     if c.cls == "held":
         if sig.held_since is None or (now - sig.held_since).total_seconds() < th.held_s:
             return None
-        return "held", str(getattr(sig, "held_why", "") or "")
+        return "held", sig.held_why
     cause = _AT_ONCE.get(c.cls)
     if cause is None:
         return None
