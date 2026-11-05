@@ -14,12 +14,13 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.api.cli.guildery import CARD_USAGE  # noqa: E402
 
 AGENTS = ROOT / ".claude/agents"
-NAMES = ("po", "architect", "planner", "implementer", "reviewer", "prover")
-MODELS = {"po": "sonnet", "architect": "opus", "planner": "opus", "implementer": "sonnet", "reviewer": "sonnet", "prover": "sonnet"}
+NAMES = ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer")
+MODELS = {"po": "sonnet", "architect": "opus", "planner": "opus", "implementer": "sonnet", "reviewer": "sonnet", "prover": "sonnet", "designer": "sonnet"}
 SKILLS = {"po": ["domain-modeling"], "architect": ["codebase-design", "domain-modeling"], "planner": ["codebase-design", "tdd"],
-          "implementer": ["tdd"], "reviewer": [], "prover": []}
+          "implementer": ["tdd"], "reviewer": [], "prover": [], "designer": []}
 TOOLS_MAX = {"po": {"Read", "Grep", "Glob"}, "architect": {"Read", "Grep", "Glob"}, "planner": {"Read", "Grep", "Glob"},
-             "reviewer": {"Read", "Grep", "Glob", "Bash"}, "prover": {"Read", "Bash", "Write", "Grep", "Glob"}}
+             "reviewer": {"Read", "Grep", "Glob", "Bash"}, "prover": {"Read", "Bash", "Write", "Grep", "Glob"},
+             "designer": {"Read", "Bash", "Write", "Grep", "Glob"}}
 FORBIDDEN_SKILLS = {"grilling", "code-review"}   # they ask the user, or start sub-agents: neither is possible in a flat sub-agent
 
 def verbs() -> list[str]:
@@ -55,7 +56,7 @@ def frontmatter(path: Path) -> dict:
 
 
 class Agents(unittest.TestCase):
-    def test_the_six_files_exist_and_are_named_after_themselves(self):
+    def test_the_seven_files_exist_and_are_named_after_themselves(self):
         for n in NAMES:
             path = AGENTS / f"card-{n}.md"
             self.assertTrue(path.is_file(), path)
@@ -99,6 +100,13 @@ class Agents(unittest.TestCase):
         body = read(AGENTS / "card-implementer.md")
         for word in ("cd <worktree> &&", "bin/land", "git push", "reset --hard", "operating/NO_"):
             self.assertIn(word, body)
+
+
+    def test_the_designer_deposits_protos_under_conception_and_returns_the_media(self):
+        body = read(AGENTS / "card-designer.md")
+        for needle in ("runtime/cards/<id>/conception/", "proto-<variant>-<size>.png", "proto-<variant>-<size>.txt", "at most 3 variants",
+                       "MEDIA", "caption", "--headless=new", "1440", "390", "never the console's code"):
+            self.assertIn(needle, body, needle)
 
 
 class Orchestrator(unittest.TestCase):
