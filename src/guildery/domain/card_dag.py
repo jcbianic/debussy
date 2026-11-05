@@ -75,6 +75,10 @@ class DagNode:
     transcript: str | None = None
     wait_from: str | None = None  # the id of the node the Director's answer waited for
     running: bool = False
+    agent_id: str | None = None   # agent nodes: the sub-agent's id
+    cost_usd: float | None = None  # agent nodes: its estimated cost, already inside the runs' total (never added to it)
+    tokens: tuple = ()            # ((in, n), (out, n), (cacheRead, n), (cacheWrite, n)) when its usage is known
+    cost_partial: bool = False    # the sub-agent's file was read in part: the cost is a lower bound
 
 
 @dataclass(frozen=True)
@@ -129,6 +133,16 @@ def edge_kind(a: str, b: str) -> str:
 
 def _t(s) -> datetime | None:
     return moment.parse(s) if s else None
+
+
+def _money(usd: float, approx: bool) -> str:
+    return f"{'≈' if approx else ''}{usd:.2f}".replace(".", ",") + " $"
+
+
+def _agent_caption(calls: int, duration: str | None, cost: str | None) -> str:
+    """« 3 appels · 41 min · 0,42 $ »; the duration goes first when that overflows CAPTION_MAX (the node's width)."""
+    full = " · ".join(p for p in (f"{calls} appels", duration, cost) if p)
+    return full if len(full) <= CAPTION_MAX else _cut(" · ".join(p for p in (f"{calls} appels", cost) if p), CAPTION_MAX)
 
 
 def _cut(s: str, n: int) -> str:
@@ -301,9 +315,13 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             lane = AGENT_LANES.get(sub.agent_type, "other") if sub else "other"
             label = (sub.agent_type[5:] if sub and sub.agent_type.startswith("card-") else sub.agent_type) if sub and sub.agent_type else "agent"
             calls = sum(c for _, c in sub.tools) if sub else None
-            cap = f"{calls} appels" if sub else ""
-            if sub and sub.duration_s is not None and sub.duration_s >= LONG_AGENT_S:
-                cap += f" · {_dur(sub.duration_s)}"
+            usage = sub.usage if sub and isinstance(sub.usage, dict) else None
+            cost = usage.get("costUsd") if usage and _num(usage.get("costUsd")) else None
+            cap = ""
+            if sub:
+                long = sub.duration_s is not None and sub.duration_s >= LONG_AGENT_S
+                cap = _agent_caption(calls, _dur(sub.duration_s) if long else None,
+                                     _money(cost, sub.partial) if cost is not None else None)
             said = [x.text for x in sub.steps if x.kind == "say"] if sub else []
             run = run_of(v.dt)
             node = DagNode("", lane, "agent", label, at, (sub.description if sub and sub.description else (st.text if st else label)),
@@ -311,7 +329,9 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
                            brief=sub.prompt or None if sub else None, returned=said[-1] if said else None, model=sub.model or None if sub else None,
                            tools=tuple(sub.tools) if sub else (), calls=calls,
                            transcript=f"subagents/agent-{sub.agent_id}.jsonl" if sub else None,
-                           running=bool(sub and sub.finished is False))
+                           running=bool(sub and sub.finished is False), agent_id=sub.agent_id if sub else None, cost_usd=cost,
+                           tokens=tuple((k, usage.get(k) or 0) for k in ("in", "out", "cacheRead", "cacheWrite")) if usage else (),
+                           cost_partial=bool(sub and sub.partial and cost is not None))
             added = agents[v.idx] = add(node, v.dt, spine=False)
             if state["last"]:
                 edges.append(DagEdge(state["last"].id, added.id, edge_kind(state["last"].lane, lane)))

@@ -123,6 +123,39 @@ class Scenario(unittest.TestCase):
         d = D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", "card-implementer", "10:01", "10:42", "t")], [], [])
         self.assertEqual([n.caption for n in d.nodes if n.kind == "agent"], ["4 appels · 41 min"])
 
+    def test_an_agent_node_carries_its_id_and_budget_and_the_cost_in_its_caption(self):
+        from dataclasses import replace
+        usage = {"in": 1200, "out": 400, "cacheRead": 10700, "cacheWrite": 0, "costUsd": 0.42}
+        s = replace(sub("a1", "card-po", "10:01", "10:03", "t", tools=(("Read", 3),)), usage=usage)
+        d = D.build(CARD, [run(1, "10:00", cost=1.0)], [call("10:01", "t")], [s], [], [])
+        n = [n for n in d.nodes if n.kind == "agent"][0]
+        self.assertEqual((n.agent_id, n.cost_usd, n.cost_partial, n.caption), ("a1", 0.42, False, "3 appels · 0,42 $"))
+        self.assertEqual(dict(n.tokens), {"in": 1200, "out": 400, "cacheRead": 10700, "cacheWrite": 0})
+        self.assertEqual(d.stats.cost_usd, 1.0)
+
+    def test_an_agent_without_usage_has_no_cost(self):
+        s = sub("a1", "card-po", "10:01", "10:03", "t", tools=(("Read", 3),))
+        d = D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [s], [], [])
+        n = [n for n in d.nodes if n.kind == "agent"][0]
+        self.assertEqual((n.agent_id, n.cost_usd, n.tokens, n.cost_partial, n.caption), ("a1", None, (), False, "3 appels"))
+
+    def test_a_partial_agent_says_its_cost_is_approximate(self):
+        from dataclasses import replace
+        s = replace(sub("a1", "card-po", "10:01", "10:03", "t", tools=(("Read", 3),)), partial=True, usage={"in": 1, "out": 1, "cacheRead": 0, "cacheWrite": 0, "costUsd": 0.42})
+        n = [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [s], [], []).nodes if n.kind == "agent"][0]
+        self.assertEqual((n.caption, n.cost_partial), ("3 appels · ≈0,42 $", True))
+
+    def test_a_long_costly_agent_drops_its_duration_before_its_cost_when_the_caption_overflows(self):
+        from dataclasses import replace
+        usage = {"in": 1, "out": 1, "cacheRead": 0, "cacheWrite": 0, "costUsd": 123.456}
+        s = replace(sub("a", "card-implementer", "10:01", "10:42", "t", tools=(("Read", 140),)), usage=usage, partial=True)
+        n = [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [s], [], []).nodes if n.kind == "agent"][0]
+        self.assertEqual(n.caption, "140 appels · ≈123,46 $")
+        self.assertLessEqual(len(n.caption), D.CAPTION_MAX)
+        short = replace(s, partial=False, tools=(("Read", 4),))
+        n = [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [short], [], []).nodes if n.kind == "agent"][0]
+        self.assertEqual(n.caption, "4 appels · 41 min · 123,46 $")
+
     def test_edges_follow_the_spine_dispatch_and_return(self):
         by = {(self.byid[e.source].label, self.byid[e.target].label, e.kind) for e in self.dag.edges}
         self.assertIn(("Lit idée", "po", "dispatch"), by)
