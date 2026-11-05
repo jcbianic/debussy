@@ -79,6 +79,8 @@ export const L = {
     unread: (n: number) => `${n} message(s) non lu(s)`, sessionOf: (id: string) => `Session ${id}`,
     deliveredIn: (d: string) => `livré en ${d}`, rejected: "rejeté", waitingSince: "attend depuis", runningSince: "en cours depuis",
     inStep: "dans l'étape", sinceWord: "depuis",
+    // Le verbe de la ligne « en cours » : les clés sont des préfixes de la phase du journal, sans accent ni majuscule.
+    stage: { conception: "Conception", plan: "Planification", implementation: "Implémentation", revue: "Review", review: "Review", preuves: "Preuves", build: "Préparation", framing: "Cadrage" } as Record<string, string>,
   },
 
   // Page d'une session : le fil (écart local n° 2), en lecture seule, relu toutes les 5 s tant que la session tourne.

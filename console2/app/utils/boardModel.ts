@@ -4,6 +4,7 @@
 // du titre par des règles ordonnées (la première qui correspond gagne). Un sujet déduit se reconnaît à `inferred`.
 // Vivant : une carte est vivante quand elle consomme du quota maintenant, c'est-à-dire qu'une session tourne pour elle.
 
+import { stepLabel } from "./cards.ts";
 import { L } from "./labels.ts";
 
 export type SubjectCard = { task: string; title: string; theme?: string };
@@ -69,6 +70,14 @@ export function liveLine(live: Live[], agents?: number): string {
   if (!l) return "";
   const cost = live.reduce((n, x) => n + (x.costUsd ?? 0), 0);
   return `${l.role} · ${shortMinutes(l.minutes)}${live.length > 1 ? ` +${live.length - 1}` : ""}${agents && agents > 0 ? ` · ${L.tile.agents(agents)}` : ""}${cost > 0 ? ` · ${cost.toFixed(2)} $` : ""}`;
+}
+
+// Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (préfixe d'un mot-clé), sinon l'étape.
+export function stageVerb(step: string, phase?: string): string {
+  if (step === "framing") return L.tile.stage.framing;
+  const p = (phase ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+  const key = p ? Object.keys(L.tile.stage).find((k) => p.startsWith(k)) : undefined;
+  return key ? L.tile.stage[key] : stepLabel(step);
 }
 
 // Tâche → ses sessions vivantes, la plus ancienne d'abord. Une carte peut en avoir plusieurs (build + review).
