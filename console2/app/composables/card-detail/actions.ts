@@ -1,8 +1,9 @@
 // Les actions de la fiche : sur un vrai cœur, une commande de la passerelle (`useGateway().send`), le reçu dit ce qui s'est passé ; en démo mock,
 // le geste local de `useCardOverlays`. Les pages ne voient que `ActionResult`, un message déjà en français.
 import type { ComputedRef, Ref } from "vue";
-import { MAX_COMMENTS, type Command } from "@contract";
+import { MAX_COMMENTS, type AnswerInput, type Command } from "@contract";
 import { refusal } from "~/utils/refusal";
+import type { AnswerDraft } from "~/utils/answerDraft";
 import { buildPostmortem, type PostmortemDraft } from "~/utils/postmortem";
 import type { Device, DiffComment, Lang, ThemeMode } from "~/data/types";
 import type { CoreEntry } from "./load";
@@ -20,6 +21,8 @@ type Overlays = ReturnType<typeof useCardOverlays>;
 export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof useGateway>, full: ComputedRef<boolean>, core: Ref<Record<string, CoreEntry>>, reloadNow: () => Promise<unknown>, o: Pick<Overlays, "local" | "setComments" | "answerLocal" | "askLocal" | "chooseLocal" | "sendLocalComments">) {
   const { local, setComments, answerLocal, askLocal, chooseLocal, sendLocalComments } = o;
   const proofDraftState = useState<Record<string, ProofDraft[]>>("card-proof-drafts", () => ({}));
+  // Les choix de réponse d'une carte orchestrée, en brouillon local par carte (question → choix) : survit à un changement d'onglet, pas à un rechargement.
+  const answerDraftState = useState<Record<string, Record<string, AnswerDraft>>>("card-answer-drafts", () => ({}));
   // ─── Actions réelles (vrai cœur) : une commande de la passerelle, le reçu dit ce qui s'est passé ───────────
   // Pas de mise à jour optimiste : l'état d'envoi ne vit que le temps de la requête, puis le détail est relu au cœur.
   const sending = useState<Record<string, boolean>>("card-sending", () => ({}));
@@ -44,6 +47,11 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
     if (full.value) { answerLocal(qid, a); return done; }
     return act(`answer:${qid}`, { kind: "answer", task: id.value, question: qid, ...(a.optionId ? { optionId: a.optionId } : {}), ...(a.text?.trim() ? { text: a.text.trim() } : {}) });
   };
+  // Un seul lot : une commande `answers` pour toutes les réponses (le cœur n'est relancé qu'une fois). En démo mock, une réponse locale par ligne.
+  function sendAnswers(rows: AnswerInput[]): Promise<ActionResult> {
+    if (full.value) { for (const r of rows) answerLocal(r.question, { optionId: r.optionId, text: r.text }); return done; }
+    return act("answers", { kind: "answers", task: id.value, answers: rows });
+  }
   const askClarification = (qid: string, text: string): Promise<ActionResult> => {
     if (full.value) { askLocal(qid, text); return done; }
     return act(`clarify:${qid}`, { kind: "clarify", task: id.value, question: qid, text });
@@ -96,6 +104,14 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
     if (!text) return;
     setProofDrafts([...proofDrafts.value, { ...d, text, id: `pd${Date.now()}${proofDrafts.value.length}` }]);
   }
+  const answerDrafts = computed<Record<string, AnswerDraft>>(() => answerDraftState.value[id.value] ?? {});
+  const setAnswerDrafts = (d: Record<string, AnswerDraft>) => { answerDraftState.value = { ...answerDraftState.value, [id.value]: d }; };
+  // Un choix remplace le précédent de la même question ; un choix vide (ni option ni texte) retire le brouillon.
+  function setAnswerDraft(qid: string, a: AnswerDraft) {
+    const { [qid]: _gone, ...rest } = answerDrafts.value;
+    setAnswerDrafts(a.optionId || a.text?.trim() ? { ...rest, [qid]: a } : rest);
+  }
+  const clearAnswerDrafts = () => setAnswerDrafts({});
   const removeProofDraft = (draftId: string) => setProofDrafts(proofDrafts.value.filter((d) => d.id !== draftId));
   // Un commentaire par envoi (le cœur journalise un reçu par `proof-comment`), dans l'ordre. Un échec est signalé et son brouillon reste,
   // avec tous ceux qui n'ont pas été envoyés : rien ne se perd.
@@ -121,14 +137,14 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
   const sendMessage = (text: string): Promise<ActionResult> => act("message", { kind: "message", task: id.value, text });
   // Ce que l'interface peut offrir : tout en démo mock ; sur un cœur, seulement ce que `capabilities` annonce (`clarify` demande l'effet).
   const can = computed(() => ({
-    answer: full.value || gw.can("answer"), clarify: full.value || gw.can("clarify"), piste: full.value || gw.can("choose-piste"),
+    answer: full.value || gw.can("answer"), answers: !full.value && gw.can("answers"), clarify: full.value || gw.can("clarify"), piste: full.value || gw.can("choose-piste"),
     comment: full.value || gw.can("comment"), message: !full.value && gw.can("message") && !!core.value[id.value]?.view?.exchanges,   // propre à la carte : l'orchestrateur d'une carte orchestrée seulement
     ask: !full.value && gw.can("ask"), postmortem: !full.value && gw.can("postmortem"),
     proofReview: !full.value && gw.can("proof-review"), proofComment: !full.value && gw.can("proof-comment"), proofRegenerate: !full.value && gw.can("proof-regenerate"),
   }));
 
   return {
-    can, recordPostmortem, isSending, answer, askClarification, askStatus, sendMessage, sendComments, choosePiste, reviewProof, commentProof, regenerateProof,
+    can, recordPostmortem, isSending, answer, sendAnswers, answerDrafts, setAnswerDraft, clearAnswerDrafts, askClarification, askStatus, sendMessage, sendComments, choosePiste, reviewProof, commentProof, regenerateProof,
     proofDrafts, addProofDraft, removeProofDraft, sendProofDrafts,
   };
 }
