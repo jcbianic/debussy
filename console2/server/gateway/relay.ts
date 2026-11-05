@@ -78,3 +78,20 @@ export function relaySettingsHistory(gateway: ConsoleGateway, raw: string | unde
   if (!gateway.settingsHistory) return Promise.resolve({ status: 404, message: "Cette console n'a pas d'historique de réglages réel (données simulées)" });
   return relay(async () => ({ entries: await gateway.settingsHistory!(limit) }), "");
 }
+
+// Les fichiers qui définissent le board « self », en lecture seule (extension Guildery, passerelle `GET /api/board/{kind}/files` et `/file?path=`).
+// Le kind et le chemin sont validés ici, avant tout appel au cœur ; sans cœur (démo), 404 ; le 404 du cœur (hors liste, refusé) est relayé, une panne devient 502.
+export const BOARD_KIND = "self";
+export const BOARD_FILE_PATH = /^operating\/[a-z0-9][a-z0-9-]*\.(json|ya?ml|md)$/;
+const NO_BOARD_FILES = "Cette console n'a pas de fichiers de board réels (données simulées)";
+
+export function relayBoardFiles(coreUrl: string, kind: string, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (kind !== BOARD_KIND) return Promise.resolve({ status: 400, message: "Board invalide" });
+  return coreUrl ? relayUrl(coreUrl, `/api/board/${BOARD_KIND}/files`, doFetch, "Ce board n'a pas de fichiers") : Promise.resolve({ status: 404, message: NO_BOARD_FILES });
+}
+
+export function relayBoardFile(coreUrl: string, kind: string, path: string, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (kind !== BOARD_KIND) return Promise.resolve({ status: 400, message: "Board invalide" });
+  if (!BOARD_FILE_PATH.test(path)) return Promise.resolve({ status: 400, message: "Chemin de fichier invalide" });
+  return coreUrl ? relayUrl(coreUrl, `/api/board/${BOARD_KIND}/file?path=${encodeURIComponent(path)}`, doFetch, "Fichier introuvable") : Promise.resolve({ status: 404, message: NO_BOARD_FILES });
+}
