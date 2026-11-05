@@ -116,7 +116,7 @@ export type SupervisionView = {
   custodyFaults?: string[];   // les fichiers de runtime/supervision/tm/ illisibles : mis de côté, jamais réparés par le tick
 };
 
-// ── GET /api/incidents?days&cause&card&board : de simples entrées (une par épisode), listées et agrégées ──
+// ── GET /api/incidents?days&cause&card&board&instance : de simples entrées (une par épisode), listées et agrégées ──
 export type IncidentRemedyView = {
   at?: string;
   by: string;                 // tick | tm-… | boardmaster | director
@@ -170,7 +170,8 @@ export const INCIDENT_CAUSES = [
   "run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held", "land-stuck",
   "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
 ] as const;
-export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string };
+// `instance` (SUP-16) : la garde d'un task-master, les incidents de ses cartes nés pendant leur place chez lui.
+export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string; instance?: string };
 
 // ── POST /api/supervision/message {to, text} : déposé dans la boîte du superviseur, personne n'est réveillé ──
 export type SupervisionMessage = { to: string; text: string };   // to : tm-<board>-<n> vivant | boardmaster ; text : 2000 caractères au plus

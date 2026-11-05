@@ -26,6 +26,12 @@ test("la supervision relayée telle quelle ; un cœur qui ne la sert pas : 404 ;
   assert.equal((await relaySupervision("http://x", down)).status, 502);
 });
 
+test("les incidents : instance (la garde d'un task-master, SUP-16) passe aussi", async () => {
+  const { calls, doFetch } = spy();
+  await relayIncidents("http://x", { instance: "tm-self-1", days: "90" }, doFetch);
+  assert.equal(calls[0]!.url, "http://x/api/incidents?days=90&instance=tm-self-1");
+});
+
 test("les incidents : seuls days, cause, card et board passent ; un refus 400 du cœur garde son message ; muet : 502", async () => {
   const { calls, doFetch } = spy();
   await relayIncidents("http://x", { days: "30", cause: "run-silent", card: "2026-11-05-a1", board: "self", evil: "1" }, doFetch);
