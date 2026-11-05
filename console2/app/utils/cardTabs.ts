@@ -7,12 +7,12 @@ import { L } from "./labels.ts";
 
 const T = L.card.tabs;
 const G = L.card.groups;
-// `pip` : l'étape dont la pastille teinte le groupe (vide : aucun). `collapsible` : le groupe est replié tant qu'on n'y est pas. Échanges est le premier onglet de Cadrage : un groupe d'un seul onglet n'en est pas un.
+// `pip` : l'étape dont la pastille teinte le groupe (vide : aucun). `collapsible` : le groupe est replié tant qu'on n'y est pas (mécanisme générique ; aucun groupe n'y recourt aujourd'hui, Observabilité reste toujours listée). Échanges est le premier onglet de Cadrage : un groupe d'un seul onglet n'en est pas un.
 export const CARD_GROUPS = [
   { name: G.framing, pip: "framing", tabs: [{ id: "echanges", label: T.echanges }, { id: "cadrage", label: T.cadrage }, { id: "pistes", label: T.pistes }, { id: "questions", label: T.questions }, { id: "prototype", label: T.prototype }, { id: "conception", label: T.conception }] },
   { name: G.review, pip: "review", tabs: [{ id: "diff", label: T.diff }, { id: "tests", label: T.tests }, { id: "ecrans", label: T.ecrans }, { id: "metriques", label: T.metriques }] },
   { name: G.delivery, pip: "delivered", tabs: [{ id: "livraison", label: T.livraison }, { id: "livrables", label: T.livrables }, { id: "postmortem", label: T.postmortem }] },
-  { name: G.observability, pip: "", collapsible: true, tabs: [{ id: "dag", label: T.dag }, { id: "sessions", label: T.sessions }, { id: "orchestration", label: T.orchestration }, { id: "journal", label: T.journal }] },
+  { name: G.observability, pip: "", tabs: [{ id: "dag", label: T.dag }, { id: "sessions", label: T.sessions }, { id: "orchestration", label: T.orchestration }, { id: "journal", label: T.journal }] },
 ] as const;
 
 export type CardTabId = (typeof CARD_GROUPS)[number]["tabs"][number]["id"];
@@ -63,16 +63,16 @@ export const resolveTab = (vue: string, visibleIds: readonly string[], fallback:
   return (visibleIds.find((x) => x === id) as CardTabId | undefined) ?? fallback;
 };
 
-// Ouverture d'un groupe : un groupe repliable (Observabilité) est replié par défaut ; il s'ouvre si l'onglet actif y est (et se
-// referme quand l'onglet en sort) ou après un clic explicite (`manual`, propre à la visite de la carte). Les autres sont toujours ouverts.
+// Ouverture d'un groupe : un groupe repliable (`collapsible`, aucun aujourd'hui) est replié par défaut ; il s'ouvre si l'onglet actif y est (et se
+// referme quand l'onglet en sort) ou après un clic explicite (`manual`, propre à la visite de la carte). Les autres, dont les quatre groupes de la carte, sont toujours ouverts.
 export const groupOpen = (g: { collapsible?: boolean; tabs: readonly { id: string }[] }, activeId: string, manual: boolean): boolean =>
   !g.collapsible || manual || g.tabs.some((t) => t.id === activeId);
 
-// L'en-tête d'un groupe repliable est inerte tant que l'onglet actif est dans le groupe : il reste ouvert quoi qu'on demande.
+// L'en-tête d'un groupe repliable (`collapsible`) est inerte tant que l'onglet actif est dans le groupe : il reste ouvert quoi qu'on demande.
 export const toggleLocked = (g: { collapsible?: boolean; tabs: readonly { id: string }[] }, activeId: string): boolean =>
   !!g.collapsible && g.tabs.some((t) => t.id === activeId);
 
-// Les onglets joignables au clavier, dans l'ordre du rail : ceux d'un groupe replié n'y sont pas.
+// Les onglets joignables au clavier, dans l'ordre du rail : ceux d'un groupe repliable replié n'y sont pas (aucun aujourd'hui : tous y sont).
 export const navTabs = (groups: readonly CardTabGroup[], activeId: string, manual: boolean): CardTabId[] =>
   groups.filter((g) => groupOpen(g, activeId, manual)).flatMap((g) => g.tabs.map((t) => t.id));
 
@@ -87,7 +87,7 @@ export const keyTarget = (key: string, i: number, n: number): number | undefined
   }
 };
 
-// Le résumé d'un groupe replié : le nombre d'onglets VISIBLES, pas les déclarés.
+// Le résumé d'un groupe repliable replié : le nombre d'onglets VISIBLES, pas les déclarés.
 export const groupSummary = (count: number): string => `${count} ${count === 1 ? "vue" : "vues"}`;
 
 // Ce que le rail signale sur un onglet, hors nombre : brouillons de commentaire (`draft`, leur nombre), run en cours (`running`),

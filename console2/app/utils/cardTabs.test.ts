@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
 import { awaitsYou, rowsOf } from "./exchanges.ts";
@@ -64,22 +64,37 @@ test("resolveTab : ?vue= valide, alias preuves → tests, inconnu ou masqué →
 const all = () => visibleGroups(() => true);
 const obs = () => all()[3]!;
 
-test("groupOpen : Observabilité est repliée par défaut, ouverte si l'onglet actif y est ou après un clic, les autres toujours ouvertes", () => {
-  assert.equal(groupOpen(obs(), "cadrage", false), false);
-  assert.equal(groupOpen(obs(), "journal", false), true);
-  assert.equal(groupOpen(obs(), "dag", false), true);
+// Le mécanisme de repli reste générique : un groupe synthétique `collapsible` (aucun groupe de la carte n'en use aujourd'hui).
+const col = { name: "x", collapsible: true, tabs: [{ id: "a" }, { id: "b" }] };
+
+test("Observabilité n'est pas repliable : ses quatre onglets sont toujours listés, sans clic", () => {
+  assert.equal("collapsible" in CARD_GROUPS[3], false);
+  assert.equal(groupOpen(obs(), "cadrage", false), true);
   assert.equal(groupOpen(obs(), "cadrage", true), true);
-  assert.equal(groupOpen(obs(), "journal", true), true);
-  for (const g of all().slice(0, 3)) {
+  assert.equal(groupOpen(obs(), "journal", false), true);
+  assert.equal(toggleLocked(obs(), "dag"), false);
+  assert.ok(CARD_GROUPS.every((g) => !("collapsible" in g)));
+});
+
+test("groupOpen : un groupe repliable est replié par défaut, ouvert si l'onglet actif y est ou après un clic, les autres toujours ouverts", () => {
+  assert.equal(groupOpen(col, "z", false), false);
+  assert.equal(groupOpen(col, "a", false), true);
+  assert.equal(groupOpen(col, "b", false), true);
+  assert.equal(groupOpen(col, "z", true), true);
+  assert.equal(groupOpen(col, "a", true), true);
+  for (const g of all()) {
     assert.equal(groupOpen(g, "journal", false), true);
     assert.equal(groupOpen(g, g.tabs[0]!.id, false), true);
   }
 });
 
-test("navTabs : les onglets joignables au clavier, sans ceux d'un groupe replié", () => {
-  assert.deepEqual(navTabs(all(), "cadrage", false), ["echanges", "cadrage", "pistes", "questions", "prototype", "conception", "diff", "tests", "ecrans", "metriques", "livraison", "livrables", "postmortem"]);
-  assert.deepEqual(navTabs(all(), "cadrage", true).slice(-4), ["dag", "sessions", "orchestration", "journal"]);
-  assert.deepEqual(navTabs(all(), "sessions", false).slice(-4), ["dag", "sessions", "orchestration", "journal"]);
+test("navTabs : tous les onglets sont joignables au clavier, Observabilité en dernier ; ceux d'un groupe repliable replié n'y sont pas", () => {
+  assert.deepEqual(navTabs(all(), "cadrage", false), ["echanges", "cadrage", "pistes", "questions", "prototype", "conception", "diff", "tests", "ecrans", "metriques", "livraison", "livrables", "postmortem", "dag", "sessions", "orchestration", "journal"]);
+  assert.deepEqual(navTabs(all(), "cadrage", false).slice(-4), ["dag", "sessions", "orchestration", "journal"]);
+  const gs = [...all().slice(0, 1), col as unknown as CardTabGroup];
+  assert.deepEqual(navTabs(gs, "cadrage", false).slice(-2), ["prototype", "conception"]);
+  assert.deepEqual(navTabs(gs, "cadrage", true).slice(-2), ["a", "b"]);
+  assert.deepEqual(navTabs(gs, "a", false).slice(-2), ["a", "b"]);
   assert.deepEqual(navTabs([], "cadrage", false), []);
 });
 
@@ -154,10 +169,9 @@ test("stripScrollLeft : la bande ne bouge pas si l'onglet y tient, sinon on le r
 });
 
 test("toggleLocked : l'en-tête d'un groupe repliable est inerte tant que l'onglet actif est dedans (le groupe reste ouvert quoi qu'on demande)", () => {
-  const obs = CARD_GROUPS[3];
-  assert.equal(toggleLocked(obs, "dag"), true);
-  assert.equal(toggleLocked(obs, "journal"), true);
-  assert.equal(toggleLocked(obs, "diff"), false);
+  assert.equal(toggleLocked(col, "a"), true);
+  assert.equal(toggleLocked(col, "b"), true);
+  assert.equal(toggleLocked(col, "z"), false);
   assert.equal(toggleLocked(CARD_GROUPS[0], "echanges"), false);   // groupe non repliable : jamais verrouillé
   assert.equal(toggleLocked(CARD_GROUPS[1], "diff"), false);
 });
