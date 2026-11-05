@@ -6,10 +6,10 @@
     c.holder("a1")                            # the instance holding the card, None when none does
     c.reassign("a1", "new", by="boardmaster") # the instance that holds it now
     c.wake_ended("tm-self-1", run, status)    # the instance's consecutive failed wakes after this one
+    c.mark("tm-self-1", wake)                 # the tick's `wake` sub-document of the instance (SUP-11), written whole
 
 One file per instance: {id, board, created_at, retired_at?, slots: [{card, assigned_at, ended_at?, outcome?}], failures,
-last_failure_at?}. Its other keys (last_digest, last_wake, day: the wake's) are another writer's: read and written back as they
-are. Every write holds runtime/supervision/registry.lock and reads the registry again inside it; only the files that changed
+last_failure_at?}. Its other keys (`wake`: the tick's, written by `mark`) are carried: read and written back as they are. Every write holds runtime/supervision/registry.lock and reads the registry again inside it; only the files that changed
 are written. A registry with a file that is not an instance, or a plan that breaks custody's rules, is refused whole: nothing
 written, a `custody.refused` event. `settle` takes the journals, not only the classes: a closed card has no class (the scan
 leaves it out), and its slot must still end. At an instance's retirement, `## Retired <at>` and the table of its slots are
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -116,6 +117,17 @@ class Custody:
         if after.failures > inst.failures:
             self._store.log("custody.failure", when=now, instance=instance, run=run, status=status, failures=after.failures)
         return after.failures
+
+    def mark(self, instance: str, wake: Mapping) -> None:
+        """Write the tick's sub-document `wake` of `instance`'s file ({digest, seen, flagged, run, at, status, counted, day}), the
+        whole of it replaced; settle and wake_ended carry it as they find it. CustodyRefused when there is no such instance."""
+        with self._store.lock(LOCK):
+            reg, docs, _ = self._read()
+            inst = next((i for i in reg.instances if i.id == instance), None)
+            if inst is None:
+                raise CustodyRefused(f"{instance}: no such instance")
+            after = replace(inst, extra={**inst.extra, "wake": dict(wake)})
+            self._write(Registry((after,)), docs)
 
     # ------------------------------------------------------------------ internal
 
