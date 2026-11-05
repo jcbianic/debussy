@@ -26,9 +26,14 @@ def sessions_view(running: int) -> HostSessions:
 _hosts: dict = {}   # un Host par état lu : il garde l'échantillon CPU précédent
 
 
-def host_view(running: int) -> HostView:
+def machine():
+    """Le Host de cette machine pour l'état lu (systemd ou launchd), gardé : le même que celui de `host_view`."""
     home = state_home()
-    m = _hosts.setdefault(home, host_port.for_platform(home)).metrics()
+    return _hosts.setdefault(home, host_port.for_platform(home))
+
+
+def host_view(running: int) -> HostView:
+    m = machine().metrics()
     return HostView(
         at=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         name=m.name, os=m.os, cores=m.cores,

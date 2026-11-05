@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 from guildery.service.release_flow import KINDS as FLOW_KINDS
 
-from . import release_cmd_switch, releases
+from . import release_cmd_services, release_cmd_switch, releases
 from .commands import Refused, refusal
 
 Handler = Callable[[dict], dict]
@@ -53,6 +53,7 @@ def line_set(raw: dict) -> dict:
 HANDLERS: dict[str, Handler] = {k: _flow(k) for k in FLOW_KINDS if k != "line-set"}
 HANDLERS["line-set"] = line_set
 HANDLERS.update({k: h for k, h in release_cmd_switch.HANDLERS.items() if k != "line-set"})   # F3 : pause, orchestre, Discord, Répétitions, wake, relectures, budget
+HANDLERS.update(release_cmd_services.HANDLERS)   # services-restart : la console v2 et la passerelle
 releases.served = lambda: list(HANDLERS)
 
 

@@ -25,7 +25,7 @@ from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
 LineName = Annotated[str, StringConstraints(pattern=r"^(improve|release:.+)$")]   # improve, ou release:<version ouverte>
-SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set")
+SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set", "services-restart")
 
 
 class SwitchView(View):
