@@ -36,9 +36,9 @@ def board() -> SupervisionBoard:
 
 
 def wire(v):
-    """La lecture du paquet sur le fil : clés snake_case en camelCase, datetimes en ISO « Z » (récursif)."""
+    """La lecture du paquet sur le fil : clés snake_case en camelCase, datetimes en ISO « Z », valeurs None retirées (récursif)."""
     if isinstance(v, dict):
-        return {re.sub(r"_([a-z])", lambda m: m[1].upper(), k): wire(x) for k, x in v.items()}
+        return {re.sub(r"_([a-z])", lambda m: m[1].upper(), k): wire(x) for k, x in v.items() if x is not None}
     if isinstance(v, (list, tuple)):
         return [wire(x) for x in v]
     if isinstance(v, datetime):

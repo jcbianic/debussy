@@ -10,26 +10,42 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
   mode         SUP_WAKE (guildery.domain.supervision_board.mode); paused: NO_IMPROVE, else PAUSE, else None
   instances    the registry (runtime/supervision/tm/<id>.json), retired ones included: failures, down, slots
   down         the live instances down (2 failed wakes in a row), then the Board Master when it is
-  board_master state (absent while operating/prompts/boardmaster.md is missing), failures (runtime/supervision/boardmaster.json)
+  costs        per family (tm-<board> of each board, then boardmaster) the Paris day's spend against its cap, as the wake's gate
+               counts it (guildery.domain.supervise_caps.spent: the records' cost or running budget, the ledger's costs)
+  per instance its last wake (runtime/supervision/wakes/<id>.json and the record it names: status; the day's wakes from the
+               tick's `wake` sub-document), each live slot's card class and open episodes (runtime/supervision/cards/<id>.json,
+               one file per slot, never a scan), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
+  thread       the inbox messages (inbox/<role>/*.md pending, inbox/<role>/done/*.md read) and the replies (outbox/<role>.jsonl),
+               oldest first, the newest 30 (guildery.domain.supervision_board.thread)
+  board_master state (absent while operating/prompts/boardmaster.md is missing), failures (runtime/supervision/boardmaster.json),
+               its last report (runtime/supervision/board.json, shown even while absent), its word to the Director (its outbox,
+               newest first), its memo and thread
+  asides       the side questions (memory/log/supervision/asides.jsonl), newest first, 20 at most
 """
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import moment, supervision_board as rules
+from guildery.domain import moment, supervise_caps, supervision_board as rules
 from guildery.domain.custody import Instance
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.custody import Custody
 from guildery.service.sessions import Session, Sessions
-from guildery.service.supervision import ROLE_PROMPTS, SUP, WAKES
+from guildery.service.supervision import ACTIONS, ASIDES, INBOX, MEMO, OUTBOX, ROLE_PROMPTS, SUP, WAKES
 from guildery.service.switches import Switches
 
 BOARD_MASTER = SUP + "/boardmaster.json"
+REPORT = SUP + "/board.json"
+CARDS = SUP + "/cards/{}.json"
+ASIDES_MAX = 20
+TELL_MAX = 5
+TEXT_MAX = 2000
 
 
 class SupervisionBoard:
@@ -55,37 +71,95 @@ class SupervisionBoard:
 
     def overview(self) -> dict:
         now = self._clock()
+        runs = list(self._runs())
         switches = Switches(self._home, self._settings)
         paused = next((f for f in ("NO_IMPROVE", "PAUSE") if switches.on(f)), None)
-        instances = [self._instance(i) for i in self._custody.registry().instances]
-        bm = self._board_master()
+        reg = self._custody.registry().instances
+        instances = [self._instance(i, runs, now) for i in reg]
+        bm = self._board_master(runs)
         down = [i["id"] for i in instances if i["down"]] + (["boardmaster"] if bm["state"] == "down" else [])
+        families = [f"tm-{b}" for b in sorted({i.board for i in reg} or {"self"})] + ["boardmaster"]
         return {"at": now, "mode": rules.mode(self._settings.get("SUP_WAKE")), "paused": paused, "down": down,
-                "instances": instances, "board_master": bm}
+                "costs": [self._cost(f, runs, now) for f in families], "instances": instances, "board_master": bm,
+                "asides": self._asides()}
 
     # ------------------------------------------------------------------ parts
 
-    def _instance(self, inst: Instance) -> dict:
+    def _instance(self, inst: Instance, runs: list[Session], now: datetime) -> dict:
         return {"id": inst.id, "board": inst.board, "created_at": inst.created_at, "retired_at": inst.retired_at,
                 "failures": inst.failures, "last_failure_at": inst.last_failure_at,
                 "down": inst.retired_at is None and rules.down(inst.failures),
-                "slots": [{"card": s.card, "assigned_at": s.assigned_at, "ended_at": s.ended_at, "outcome": s.outcome}
-                          for s in inst.slots]}
+                "slots": [self._slot(s) for s in inst.slots], "wake": self._wake(inst, runs, now),
+                "memo": self._memo(inst.id), "threads": self._thread(inst.id)}
 
-    def _board_master(self) -> dict:
+    def _slot(self, s) -> dict:
+        doc = self._doc(CARDS.format(s.card)) if s.ended_at is None else {}
+        eps = doc.get("episodes") if isinstance(doc.get("episodes"), dict) else {}
+        episodes = sorted(({"id": e["id"], "cause": e["cause"], "since": _when(e.get("since")), "step": _str(e.get("step")),
+                            "detail": _str(e.get("detail"))}
+                           for e in eps.values() if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("cause"), str)),
+                          key=lambda e: e["id"])
+        return {"card": s.card, "assigned_at": s.assigned_at, "ended_at": s.ended_at, "outcome": s.outcome,
+                "card_class": doc.get("class") if isinstance(doc.get("class"), str) else None,
+                "class_since": _when(doc.get("since")), "episodes": episodes}
+
+    def _wake(self, inst: Instance, runs: list[Session], now: datetime) -> dict | None:
+        doc = self._doc(WAKES.format(inst.id))
+        run = doc.get("run") if isinstance(doc.get("run"), str) else ""
+        if not run:
+            return None
+        rec = next((r for r in runs if r.id == run), None)
+        tick = inst.extra.get("wake") if isinstance(inst.extra.get("wake"), dict) else {}
+        day = tick.get("day") if isinstance(tick.get("day"), dict) else {}
+        today = day.get("date") == now.astimezone(PARIS).date().isoformat()
+        return {"run": run, "at": _when(doc.get("at")), "reason": _str(doc.get("reason")),
+                "status": rec.status if rec is not None else "unknown",
+                "wakes_today": int(day.get("wakes") or 0) if today else 0}
+
+    def _cost(self, family: str, runs: list[Session], now: datetime) -> dict:
+        spent = supervise_caps.spent(family, ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in runs),
+                                     _jsonl(self._home / ACTIONS), now=now, tz=PARIS)
+        cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        return {"family": family, "spent_usd": spent, "cap_usd": cap}
+
+    def _board_master(self, runs: list[Session]) -> dict:
         doc = self._doc(BOARD_MASTER)
         failures = doc.get("failures") if isinstance(doc.get("failures"), int) and not isinstance(doc.get("failures"), bool) else 0
-        running = self._wake_run("boardmaster")
+        run = self._doc(WAKES.format("boardmaster")).get("run")
+        rec = next((r for r in runs if r.id == run), None) if isinstance(run, str) and run else None
+        report = self._doc(REPORT)
+        told = [{"at": _when(l.get("at")), "text": _str(l.get("text"))[:TEXT_MAX]}
+                for l in _jsonl(self._home / OUTBOX.format("boardmaster")) if _when(l.get("at"))]
         return {"state": rules.board_master_state(prompt=(self._home / ROLE_PROMPTS["boardmaster"]).is_file(), failures=failures,
-                                                  running=running is not None and running.running),
-                "failures": failures}
+                                                  running=rec is not None and rec.running),
+                "failures": failures,
+                "report": ({"text": report["report"][:TEXT_MAX], "at": _when(report.get("report_at"))}
+                           if isinstance(report.get("report"), str) and report["report"].strip() else None),
+                "tell_director": sorted(told, key=lambda t: t["at"], reverse=True)[:TELL_MAX],
+                "memo": self._memo("boardmaster"), "threads": self._thread("boardmaster")}
 
-    def _wake_run(self, role: str) -> Session | None:
-        """The session record the role's last wake names (runtime/supervision/wakes/<role>.json), None without one."""
-        run = self._doc(WAKES.format(role)).get("run")
-        if not isinstance(run, str) or not run:
+    def _memo(self, role: str) -> dict | None:
+        p = self._home / MEMO.format(role)
+        try:
+            text, at = p.read_text(errors="replace"), p.stat().st_mtime
+        except OSError:
             return None
-        return next((s for s in self._runs() if s.id == run), None)
+        return {"text": rules.excerpt(text), "at": datetime.fromtimestamp(at, PARIS)} if text.strip() else None
+
+    def _thread(self, role: str) -> list[dict]:
+        folder = self._home / INBOX.format(role)
+        messages = [_message(f, "pending") for f in _files(folder)] + [_message(f, "read") for f in _files(folder / "done")]
+        replies = [{"at": _when(l.get("at")), "from": role, "text": _str(l.get("text"))[:TEXT_MAX], "state": "reply"}
+                   for l in _jsonl(self._home / OUTBOX.format(role))]
+        return rules.thread(messages, replies)
+
+    def _asides(self) -> list[dict]:
+        found = [{"at": t, "by": _str(a.get("by")), "card": _str(a.get("card")), "q": rules.excerpt(_str(a.get("q")), 600),
+                  "a": rules.excerpt(_str(a.get("a")), 600),
+                  "cost_usd": a["cost_usd"] if isinstance(a.get("cost_usd"), (int, float)) and not isinstance(a.get("cost_usd"), bool) else None}
+                 for a in _jsonl(self._home / ASIDES) if (t := _when(a.get("at"))) is not None]
+        found.sort(key=lambda a: a["at"], reverse=True)
+        return found[:ASIDES_MAX]
 
     def _doc(self, rel: str) -> dict:
         doc = self._store.read(self._home / rel)
@@ -94,3 +168,43 @@ class SupervisionBoard:
 
 def _when(v) -> datetime | None:
     return moment.parse(v) if isinstance(v, str) and v else None
+
+
+def _str(v) -> str:
+    return v if isinstance(v, str) else ""
+
+
+def _files(folder: Path) -> list[Path]:
+    try:
+        return sorted(folder.glob("*.md"))
+    except OSError:
+        return []
+
+
+def _message(f: Path, state: str) -> dict:
+    """An inbox file: its front matter's `from` and `at`, its body (2000 characters at most)."""
+    try:
+        body = f.read_text(errors="replace")
+    except OSError:
+        body = ""
+    head: dict = {}
+    if body.startswith("---\n") and "\n---\n" in body[4:]:
+        front, body = body[4:].split("\n---\n", 1)
+        head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
+    return {"at": _when(head.get("at")), "from": head.get("from", "?"), "text": body.strip()[:TEXT_MAX], "state": state}
+
+
+def _jsonl(p: Path) -> list[dict]:
+    try:
+        text = p.read_text(errors="replace")
+    except OSError:
+        return []
+    out = []
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            out.append(d)
+    return out
