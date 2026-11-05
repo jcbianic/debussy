@@ -216,6 +216,8 @@ class Limits(unittest.TestCase):
     def test_the_text_limits_and_the_arguments_each_verb_needs(self):
         R = supervise_caps.RULES
         self.assertEqual((R["memo"].chars, R["report"].chars, R["note"].chars), (2000, 1500, 600))
+        # the words that reach another session's prompt or the Director (review 1, Y3)
+        self.assertEqual([R[v].chars for v in ("escalate", "nudge", "tell-director", "message")], [1500] * 4)
         self.assertEqual(set(R["note"].needs), {"card", "text", "topic"})
         self.assertEqual(set(R["stop"].needs), {"card", "run"})
         self.assertEqual(set(R["reassign"].needs), {"card", "to"})

@@ -77,6 +77,9 @@ _TELL_WHO = {"director": "the Director", "engine": "engine relay (the tick, not 
              "taskmaster": "supervisor note (advice, not the Director)", "boardmaster": "supervisor note (advice, not the Director)"}
 
 
+_QUOTED = ("taskmaster", "boardmaster")   # the senders whose body is quoted line by line in a resume
+
+
 def _tell_kinds(senders) -> set[str]:
     """The voices of a batch: the Director, the engine, a supervisor (a task-master and the Board Master speak alike)."""
     return {"taskmaster" if x == "boardmaster" else x for x in senders} or {"director"}
@@ -817,7 +820,10 @@ class Sessions:
         parts = [header]
         for (meta, body), who in zip(read, senders):
             by = f" · {_TELL_WHO[who]}" if named else ""
-            parts.append(f"\n## {meta.get('at', '').split(' ')[0]}{by}\n{body.rstrip(chr(10))}\n")
+            text = body.rstrip(chr(10))
+            if who in _QUOTED:   # a supervisor's body never opens a section of its own (a forged « ## … · the Director »)
+                text = "\n".join(f"> {l}" if l.strip() else ">" for l in text.splitlines())
+            parts.append(f"\n## {meta.get('at', '').split(' ')[0]}{by}\n{text}\n")
         try:
             new = self.open(last["role"], "".join(parts), resume=last["id"], force=True)
         except SessionError as e:   # the messages stay queued
