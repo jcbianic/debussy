@@ -1,7 +1,26 @@
-"""supervision: what each live orchestrated card is doing, gathered from the home and classified (SUP-1, design § 3, § 5).
+"""supervision: what each live orchestrated card is doing, gathered from the home and classified (SUP-1, design § 3, § 5),
+and the supervisors' runtime (SUP-7, design § 8.3-8.5).
 
     sup = Supervision.for_tree(code_root)
     sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
+    sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one fresh capped session of a supervisor
+    sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
+    sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done
+    sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
+    sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl
+
+`wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
+future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
+(never a resume) of `tm-<board>-<n>` or `boardmaster`, capped at SUP_WAKE_USD, on Read and Bash, whose prompt is its role
+prompt (operating/prompts/taskmaster.md or boardmaster.md; a placeholder until SUP-11 and SUP-13 write them) and the brief of
+the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the inbox, the cards in custody (the
+caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
+
+The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
+(tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
+SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; at or over the cap,
+held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
+at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first).
 
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
 
@@ -25,23 +44,62 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import moment, presence, supervision
+from guildery.domain import limits, moment, presence, supervision
 from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.card_journal import CardJournal, CardRefused
-from guildery.service.sessions import Session, Sessions
+from guildery.service.sessions import Session, SessionError, Sessions
+from guildery.service.switches import Switches, supervisor_caller
 
 TAIL_BYTES = 64 * 1024
 ENGINE = "runtime/cards/{}.engine.json"
 LAND = "runtime/land/improve-{}"
 PRESENCE = "runtime/presence.json"
 EVENTS = "memory/log/events"
+SUP = "runtime/supervision"
+WAKES = SUP + "/wakes/{}.json"
+INBOX = SUP + "/inbox/{}"
+OUTBOX = SUP + "/outbox/{}.jsonl"
+ACTIONS = SUP + "/actions.jsonl"
+MEMO = "memory/log/supervision/{}.md"
+ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
+WAKE_TOOLS = "Read,Bash"
+_INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
+_SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
+_STUB_PROMPT = """[SUP-7 PLACEHOLDER ROLE PROMPT: the task-master's and the Board Master's own prompts come with SUP-11 and SUP-13.]
+You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
+what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
+never touch a verdict, a stage, a landing, `main` or a switch.
+"""
+_VERBS = {
+    "tm": """bin/guildery supervise look <card>                               free
+bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
+bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run)
+bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
+bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
+bin/guildery supervise grant <card>                               1 per card lifetime, class budget
+bin/guildery supervise escalate -- "text"                         3 per day (to the Board Master)
+bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
+(the verbs come with SUP-9: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+    "boardmaster": """bin/guildery supervise look <card>                               free
+bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
+bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
+bin/guildery supervise reassign <card> --to new|<tm>              3 per day
+bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
+bin/guildery supervise tell-director -- "text"                    3 per day
+bin/guildery supervise propose -- <idea json>                     2 per day, 2 incident episodes as evidence
+bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
+(the verbs come with SUP-9 and SUP-13: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+}
+_END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
+        "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}
 
 
 @dataclass(frozen=True)
@@ -52,25 +110,39 @@ class Scan:
     at: datetime
 
 
+@dataclass(frozen=True)
+class Wake:
+    """What `wake` did. status: opened (`run` is its record) | held (`cause`: a flag, a limit, capped, concurrent, busy;
+    nothing started, the caller tries again later) | refused (`cause` caller: a supervisor may not wake one) |
+    failed (the run did not start)."""
+    status: str
+    run: str = ""
+    cause: str = ""
+    reason: str = ""
+
+
 class Supervision:
-    """`home`: the state (GUILDERY_HOME); `cards` its journals, `sessions` its runs (only read); `clock()` the aware now."""
+    """`home`: the state (GUILDERY_HOME); `cards` its journals, `sessions` its runs; `clock()` the aware now; `environ`: the
+    caller's environment (GUILDERY_SESSION_ID names the session that calls, if any)."""
 
     def __init__(self, home: Path | str, store: StateStore, settings: Settings, cards: CardJournal, sessions: Sessions, *,
-                 clock: Callable[[], datetime] | None = None):
+                 clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None):
         self._home, self._store, self._settings = Path(home), store, settings
         self._cards, self._sessions = cards, sessions
         self._clock = clock or (lambda: datetime.now(PARIS))
+        self._environ = dict(environ or {})
         self._logs = Path(settings.get("LOGS") or Path(settings.get("RUNTIME") or self._home / "runtime") / "logs")
 
     @classmethod
-    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None) -> "Supervision":
-        """The service on the real adapters: guildery.conf of the tree `code_root`, its GUILDERY_HOME the state; a reader's
-        Sessions (`supervised=False`)."""
+    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None, *, supervised: bool = False) -> "Supervision":
+        """The service on the real adapters: guildery.conf of the tree `code_root`, its GUILDERY_HOME the state. A reader's
+        Sessions by default (`supervised=False`, what `scan` needs); `supervised=True` for `wake`: the runs it starts settle
+        themselves (they call back bin/guildery)."""
         env = dict(os.environ if environ is None else environ)
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
         return cls(state, StateStore(state), settings, CardJournal.for_tree(code_root, env),
-                   Sessions.for_tree(code_root, env, supervised=False))
+                   Sessions.for_tree(code_root, env, supervised=supervised), environ=env)
 
     def scan(self) -> list[Scan]:
         """Every armed orchestrated card whose verdict is not close, classified, by card id."""
@@ -88,6 +160,163 @@ class Supervision:
             sig = self._signals(cid, live[cid], runs.get(cid), now)
             out.append(Scan(supervision.classify(sig, th, now), sig, now))
         return out
+
+    # ------------------------------------------------------------------ wake
+
+    def wake(self, instance: str, reason: str, brief: str, *, by: str = "tick") -> Wake:
+        """One fresh session of `instance` (tm-<board>-<n> or boardmaster) on its role prompt and the wake's brief, `brief`
+        being the caller's « Cards in custody » body; an opened one is a `wake` line of the ledger by `by` (tick, a
+        dispatcher, director). ValueError: not a supervisor's instance."""
+        if not _INSTANCE.fullmatch(instance or ""):
+            raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
+        who = supervisor_caller(self._home, self._environ, self._settings)
+        if who and not who.startswith("dispatch-"):
+            return Wake("refused", cause="caller", reason=f"{who}: a supervisor never wakes a supervisor (the tick, the Director or a dispatcher does)")
+        now = self._clock()
+        switches = Switches(self._home, self._settings)
+        for flag in ("NO_IMPROVE", "PAUSE"):
+            if switches.on(flag):
+                return Wake("held", cause=flag, reason=switches.refusal(flag))
+        runs = self._sessions.list()
+        family = _family(instance)
+        cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        spent = self._spent(family, runs, now)
+        if spent >= cap:
+            self._say_capped(family, spent, cap, now)
+            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today (supervisor-capped)")
+        running = [r for r in runs if r.running and limits.is_supervisor(r.role)]
+        if len(running) >= self._settings.number("SUP_CONCURRENT", 2):
+            return Wake("held", cause="concurrent", reason=f"{len(running)} supervisor wake(s) running (SUP_CONCURRENT)")
+        if any(r.role == instance for r in running):
+            return Wake("held", cause="busy", reason=f"a wake of {instance} is running")
+        inbox = self._inbox(instance)
+        prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
+        try:
+            run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
+        except SessionError as e:
+            if e.code == 3:
+                return Wake("held", cause=e.cause or "refused", reason=e.reason)
+            if e.code == 2:
+                raise ValueError(e.reason) from e
+            return Wake("failed", cause="launch", reason=e.reason)
+        self._store.write(self._home / WAKES.format(instance),
+                          {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox]})
+        self.act(by, "wake", run=run.id, result=f"opened {instance}")
+        return Wake("opened", run=run.id)
+
+    # ------------------------------------------------------------------ the action ledger
+
+    def act(self, by: str, verb: str, *, card: str = "", run: str = "", episode: str = "", cost_usd: float | None = None,
+            result: str) -> dict:
+        """One line {at, by, verb, card?, run?, episode?, cost_usd?, result} of actions.jsonl (the optional keys only when
+        given), under actions.lock: what the caps and the remedies read."""
+        if not by or not verb or not result:
+            raise ValueError("an act needs by, verb and result")
+        if cost_usd is not None and not cost_usd >= 0:
+            raise ValueError(f"invalid cost: {cost_usd}")
+        line: dict = {"at": _iso(self._clock()), "by": by, "verb": verb}
+        line.update({k: v for k, v in (("card", card), ("run", run), ("episode", episode)) if v})
+        if cost_usd is not None:
+            line["cost_usd"] = cost_usd
+        line["result"] = result
+        with self._store.lock(self._home / SUP / "actions.lock"):
+            self._store.append(self._home / ACTIONS, json.dumps(line, ensure_ascii=False) + "\n")
+        return line
+
+    # ------------------------------------------------------------------ inbox and outbox
+
+    def post(self, role: str, text: str, *, sender: str) -> Path:
+        """A message for `role`'s next wake: inbox/<role>/<stamp>.md, front matter `from` and `at`. The stamp orders them,
+        two in the same instant included."""
+        _role(role)
+        if not _SENDER.fullmatch(sender or ""):
+            raise ValueError(f"invalid sender: {sender!r}")
+        if not text.strip():
+            raise ValueError("empty message")
+        folder = self._home / INBOX.format(role)
+        now = self._clock()
+        with self._store.lock(self._home / SUP / "inbox.lock"):
+            stamp = int(now.astimezone(timezone.utc).strftime("%Y%m%d%H%M%S")) * 10**9 + now.microsecond * 1000
+            while (folder / f"{stamp}.md").exists():
+                stamp += 1
+            path = folder / f"{stamp}.md"
+            self._store.write(path, f"---\nfrom: {sender}\nat: {_iso(now)}\n---\n{text.rstrip()}\n")
+        return path
+
+    def settle(self, role: str) -> list[str]:
+        """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` (a failed or
+        lost one leaves them for the next wake); their names, [] when nothing moved."""
+        _role(role)
+        doc = self._store.read(self._home / WAKES.format(role))
+        if not isinstance(doc, dict) or not doc.get("inbox") or doc.get("settled"):
+            return []
+        run = next((s for s in self._sessions.list() if s.id == doc.get("run")), None)
+        if run is None or run.status != "done":
+            return []
+        folder = self._home / INBOX.format(role)
+        moved = []
+        for name in doc["inbox"]:
+            src = folder / str(name)
+            if src.name == name and src.is_file():
+                (folder / "done").mkdir(parents=True, exist_ok=True)
+                src.replace(folder / "done" / name)
+                moved.append(name)
+        self._store.write(self._home / WAKES.format(role), {**doc, "settled": True})
+        return moved
+
+    def reply(self, role: str, text: str) -> dict:
+        """A supervisor's reply to the Director's messages: one line {at, role, text} of outbox/<role>.jsonl."""
+        _role(role)
+        if not text.strip():
+            raise ValueError("empty reply")
+        line = {"at": _iso(self._clock()), "role": role, "text": text.strip()}
+        self._store.append(self._home / OUTBOX.format(role), json.dumps(line, ensure_ascii=False) + "\n")
+        return line
+
+    # ------------------------------------------------------------------ caps
+
+    def _spent(self, family: str, runs: list[Session], now: datetime) -> float:
+        """The family's spend of `now`'s Paris day: ended runs' cost, running ones' budget, the ledger's costs."""
+        day = now.astimezone(PARIS).date()
+
+        def today(at: str) -> bool:
+            t = moment.parse(at) if at else None
+            return t is not None and t.astimezone(PARIS).date() == day
+
+        total = 0.0
+        for r in runs:
+            if _family(r.role) == family and today(r.started_at):
+                total += (r.budget_usd if r.running else r.cost_usd) or 0.0
+        for line in _jsonl(self._home / ACTIONS):
+            cost = line.get("cost_usd")
+            if (isinstance(cost, (int, float)) and not isinstance(cost, bool) and _family(str(line.get("by") or "")) == family
+                    and today(str(line.get("at") or ""))):
+                total += cost
+        return round(total, 2)
+
+    def _say_capped(self, family: str, spent: float, cap: float, now: datetime) -> None:
+        """One incident.board supervisor-capped per family and Paris day (the day's events are read first)."""
+        for e in self._events(now):
+            if e.get("kind") == "incident.board" and e.get("cause") == "supervisor-capped" and e.get("family") == family:
+                return
+        self._store.log("incident.board", when=now, cause="supervisor-capped", family=family, spent=spent, cap=cap)
+
+    def _inbox(self, role: str) -> list[Path]:
+        folder = self._home / INBOX.format(role)
+        return sorted(folder.glob("*.md")) if folder.is_dir() else []
+
+    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> str:
+        kind = _kind(instance)
+        role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
+        memo = _read(self._home / MEMO.format(instance)) or "(none yet)"
+        parts = [role.rstrip("\n"), "",
+                 f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget,
+                 "## Memo (your previous sessions)", memo.rstrip("\n"),
+                 "## Inbox", _inbox_text(inbox),
+                 "## Cards in custody", brief.rstrip("\n") or "(none)",
+                 "## Your verbs and caps", _VERBS[kind],
+                 _END[kind]]
+        return "\n".join(parts) + "\n"
 
     # ------------------------------------------------------------------ signals
 
@@ -193,6 +422,67 @@ class Supervision:
         doc = self._store.read(self._home / PRESENCE)
         spans = presence.spans_of(self._events(since))
         return presence.director_active(now, doc if isinstance(doc, dict) else None, since, spans)
+
+
+def _role(role: str) -> None:
+    if not _INSTANCE.fullmatch(role or ""):
+        raise ValueError(f"not a supervisor: {role!r} (tm-<board>-<n> or boardmaster)")
+
+
+def _inbox_text(files: list[Path]) -> str:
+    """Each message, oldest first: « - from <sender> · <at> » then its body."""
+    out = []
+    for f in files:
+        head, body = {}, _read(f)
+        if body.startswith("---\n") and "\n---\n" in body[4:]:
+            front, body = body[4:].split("\n---\n", 1)
+            head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
+        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
+    return "\n".join(out) or "(empty)"
+
+
+def _family(role: str) -> str:
+    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
+    if role == "boardmaster":
+        return role
+    if role.startswith("dispatch-") and len(role) > len("dispatch-"):
+        return "tm-" + role[len("dispatch-"):]
+    if role.startswith("tm-") and role.count("-") >= 2:
+        return role.rsplit("-", 1)[0]
+    return ""
+
+
+def _usd(x: float) -> str:
+    return f"{round(x, 2):g}"
+
+
+def _jsonl(p: Path):
+    try:
+        text = p.read_text(errors="replace")
+    except OSError:
+        return
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            yield d
+
+
+def _kind(instance: str) -> str:
+    return "boardmaster" if instance == "boardmaster" else "tm"
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def _mtime(p: Path) -> datetime | None:

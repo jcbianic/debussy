@@ -61,7 +61,7 @@ from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
-from guildery.service.switches import Switches
+from guildery.service.switches import Switches, supervisor_caller
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 STEPS = 200                 # /api/session?id= of bin/console: the last 200 steps...
@@ -403,9 +403,14 @@ class Sessions:
         (the engine's relay, a supervisor's note; another is SessionError 2), named in its front matter and in the resume's header.
         It waits in runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
         (`open(..., resume=<its last run>, force=True)`) when none does. A conversation turn takes
-        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code)."""
+        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code). A supervisor's session (the
+        caller's GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director or the engine
+        (SessionError 3): it may send as taskmaster or boardmaster."""
         if sender not in TELL_SENDERS:
             raise SessionError(f"sender: one of {'|'.join(TELL_SENDERS)}", 2)
+        who = supervisor_caller(self._home, self._environ, self._settings)
+        if who and sender in ("director", "engine"):
+            raise SessionError(f"refusing to tell as {sender}: {who} is a supervisor, its word is never the {sender}'s", 3, "supervisor")
         rec = self._record(self._resolve(id))
         if not message.strip():
             raise SessionError("empty message", 2)
