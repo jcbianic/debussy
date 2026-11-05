@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
-import { awaitsYou, canAnswer, designOf, openAsks, rowsOf } from "./exchanges.ts";
+import { awaitsYou, canAnswer, designOf, openAsks, replyTarget, rowsOf } from "./exchanges.ts";
 
 const T = "2026-11-04-x1";
 const base = { awaiting: false, validating: false, ready: false, openQuestions: [] };
@@ -126,4 +126,13 @@ test("une note du superviseur est une ligne « aside » qui n'attend rien et n'o
   assert.equal(awaitsYou(x, rows), awaitsYou(without, rowsOf(without, T)));
   assert.equal(canAnswer(x, true), canAnswer(without, true));
   assert.deepEqual(openAsks(rows).map((a) => a.id), ["q1"]);
+});
+
+test("replyTarget : la question de conception ouverte reçoit le texte libre ; sinon le texte reste un message", () => {
+  const ent = (...asks: ExchangeAskView[]) => ({ ...base, awaiting: true, entries: asks.map((a, i) => e(i, "orchestrator", "ask", { ask: a })) });
+  assert.equal(replyTarget(ent(design("c1", "open"))), "c1");
+  assert.equal(replyTarget(ent(design("c1", "answered"))), undefined);
+  assert.equal(replyTarget(ent(ask("q1", "open"))), undefined);
+  assert.equal(replyTarget(ent(design("c1", "open"), design("c2", "open"))), "c2");
+  assert.equal(replyTarget(undefined), undefined);
 });

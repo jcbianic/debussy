@@ -165,6 +165,8 @@ export const L = {
       noPhase: "Aucune phase", openProof: "Ouvrir", alt: (name: string) => `Preuve : ${name}`, none: "Le journal de la carte est vide.",
       replyLabel: "Écrire à l'orchestrateur", replyHint: "Choisis une option ci-dessus, ou écris-lui librement : il te lit à sa prochaine reprise.",
       replyClosed: "La carte est fermée : l'orchestrateur ne lit plus rien.", replyOff: "Ce cœur ne reçoit pas de message pour cette carte.",
+      replyToDesign: (question: string) => `Ta réponse ira à la question de conception : « ${question} »`, toDesign: "Choisir dans l'onglet Conception",
+      replyDesignHint: "Écris ta réponse à la question de conception : elle la ferme, l'orchestrateur te lit à sa prochaine reprise.",
       send: "Envoyer", precise: "Préciser", validateHint: "Valide ou refuse le changement livré.",
       validateBtn: "Valider", refuse: "Refuser", refuseNote: "Dis pourquoi tu refuses (l'orchestrateur le reçoit).", refuseConfirm: "Confirmer le refus", cancel: "Annuler",
       sent: "Envoyé à l'orchestrateur", sentWhy: "il reprend à la prochaine passe du tick (au plus une minute)", notSent: "Non envoyé",
