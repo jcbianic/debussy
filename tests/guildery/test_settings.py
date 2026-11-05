@@ -129,7 +129,7 @@ class Conf(unittest.TestCase):
         now = datetime(2026, 11, 4, tzinfo=timezone.utc).timestamp()
         s = Settings.load(self.home, env, now=now)
         self.assertEqual([s.get(k) for k in ("BUDGET_WEEK", "BUDGET_5H", "WEEKLY_HARD_PCT", "FIVE_HOUR_HOLD_PCT", "BUDGET_EAGER")],
-                         ["burn", "", "99", "90", "1"])
+                         ["burn", "", "99", "100", "1"])
         self.assertEqual([s.get(k) for k in ("DRIVE_EVERY_MIN", "POOL_MAX", "AUTO_MAX", "DRIVE_EVERY_SET")], ["10", "8", "3", "15"])
         later = Settings.load(self.home, env, now=now + 3 * 86400)   # the instruction has expired
         self.assertEqual([later.get(k) for k in ("BUDGET_WEEK", "WEEKLY_HARD_PCT", "DRIVE_EVERY_MIN", "POOL_MAX")], ["", "95", "15", "13"])
