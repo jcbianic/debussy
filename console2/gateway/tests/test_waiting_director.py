@@ -128,10 +128,28 @@ def test_a_supervisors_flag_note_after_the_ask_is_the_call_to_action(client):
     write(*armed_and_go(),
           line(45, "note", "taskmaster", text="Une note d'avant la question.", topic="flag", by="tm-self-1"),
           line(40, "ask", **ask()),
-          line(9, "note", "taskmaster", text="Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.", topic="flag", by="tm-self-1"),
+          line(9, "note", "taskmaster", text="Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.", topic="flag", by="tm-self-1",
+               episode=f"{ID}:director-overdue:q2"),
           line(8, "note", "taskmaster", text="Diagnostic : rien ne bouge.", topic="diagnosis", by="tm-self-1"))
     w = card(client)["waitingDirector"]
     assert (w["gesture"], w["cta"]) == ("answer", "Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.")
+
+
+def test_a_flag_note_about_another_item_never_speaks_for_the_current_one(client):
+    write(*armed_and_go(),
+          line(40, "ask", **ask("qa", text="Onglet ou page ?")),
+          line(30, "ask", **ask("qb", text="Quel libellé ?")),
+          line(20, "note", "taskmaster", text="Réponds à qa : l'orchestrateur recommande l'onglet.", topic="flag", by="tm-self-1",
+               episode=f"{ID}:director-overdue:qa"),
+          line(10, "answer", "director", question="qa", option="a"))
+    w = card(client)["waitingDirector"]
+    assert (w["item"], w["cta"]) == ("qb", "Quel libellé ? · recommandé : Onglet")
+
+
+def test_a_flag_note_naming_no_item_falls_back_to_the_item_s_text(client):
+    write(*armed_and_go(), line(40, "ask", **ask()),
+          line(9, "note", "taskmaster", text="Une note sans épisode.", topic="flag", by="tm-self-1"))
+    assert card(client)["waitingDirector"]["cta"] == "Quelle forme pour l'onglet ? · recommandé : Onglet"
 
 
 def test_only_the_cards_awaiting_the_director_are_scanned(client, monkeypatch):
