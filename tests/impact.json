@@ -183,6 +183,7 @@
   "src/guildery/domain/supervision.py": ["tests/guildery/test_supervision.py", "tests/guildery/test_supervision_scan.py", "tests/test_architecture.py", "tests/guildery/test_episodes.py"],
   "src/guildery/service/supervision.py": ["tests/guildery/test_supervision_scan.py", "tests/guildery/test_supervisor_runtime.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py", "tests/bin/test_guildery_incidents.py", "tests/guildery/test_tick_supervise.py", "tests/guildery/test_supervision_board.py"],
   "src/guildery/domain/taskmaster_wake.py": ["tests/guildery/test_taskmaster_wake.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/domain/escalation.py": ["tests/guildery/test_escalation.py", "tests/test_architecture.py"],
   "src/guildery/domain/episodes.py": ["tests/guildery/test_episodes.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/domain/supervision_board.py": ["tests/guildery/test_supervision_board.py", "tests/test_architecture.py"],
   "src/guildery/service/supervision_board.py": ["tests/guildery/test_supervision_board.py", "tests/test_architecture.py", "tests/test_console2_gateway.py"],
