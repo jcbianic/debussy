@@ -196,8 +196,11 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         st["respawns"] += 1
         return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
     st["held_since"], st["held_why"] = "", ""
-    p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
-    st["respawns"] += 1
+    st["respawns"] += 1   # counted first: a ledger line that fails never lets the next pass resume past CARD_AUTO_TRIES
+    try:
+        p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
+    except OSError as e:
+        p.log(f"cards: {cid} resume not in the action ledger ({e})")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 

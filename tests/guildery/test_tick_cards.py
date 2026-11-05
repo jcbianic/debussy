@@ -376,6 +376,23 @@ class Held(Cards):
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual((self.state()["held_since"], self.state()["held_why"]), ("", ""))
 
+    def test_a_resume_whose_ledger_line_fails_is_still_counted(self):
+        # review 2 P6: the action ledger's append raising (a full disk) must not leave the resume uncounted
+        self.armed()
+        self.put_run(status="lost")
+        h = self.beat()                  # it builds the store: the append is replaced after
+        real = self.pass_.store.append
+
+        def full(path, *a, **kw):
+            if str(path).endswith("runtime/supervision/actions.jsonl"):
+                raise OSError(28, "No space left on device")
+            return real(path, *a, **kw)
+        self.pass_.store.append = full
+        h.step("cards")
+        self.assertEqual(len(self.opens()), 1)
+        f = self.home / "runtime/cards/d1.engine.json"
+        self.assertEqual(json.loads(f.read_text()).get("respawns") if f.exists() else None, 1)
+
     def test_a_refused_resume_is_held_and_a_resume_clears_it_and_is_an_action(self):
         self.armed()
         self.put_run(status="lost")
