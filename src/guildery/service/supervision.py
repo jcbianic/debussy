@@ -7,6 +7,7 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
     sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done
     sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
+    sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
 future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
@@ -59,6 +60,7 @@ SUP = "runtime/supervision"
 WAKES = SUP + "/wakes/{}.json"
 INBOX = SUP + "/inbox/{}"
 OUTBOX = SUP + "/outbox/{}.jsonl"
+ACTIONS = SUP + "/actions.jsonl"
 MEMO = "memory/log/supervision/{}.md"
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
@@ -154,9 +156,10 @@ class Supervision:
 
     # ------------------------------------------------------------------ wake
 
-    def wake(self, instance: str, reason: str, brief: str) -> Wake:
+    def wake(self, instance: str, reason: str, brief: str, *, by: str = "tick") -> Wake:
         """One fresh session of `instance` (tm-<board>-<n> or boardmaster) on its role prompt and the wake's brief, `brief`
-        being the caller's « Cards in custody » body. ValueError: not a supervisor's instance."""
+        being the caller's « Cards in custody » body; an opened one is a `wake` line of the ledger by `by` (tick, a
+        dispatcher, director). ValueError: not a supervisor's instance."""
         if not _INSTANCE.fullmatch(instance or ""):
             raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
         now = self._clock()
@@ -172,7 +175,27 @@ class Supervision:
             return Wake("failed", cause="launch", reason=e.reason)
         self._store.write(self._home / WAKES.format(instance),
                           {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox]})
+        self.act(by, "wake", run=run.id, result=f"opened {instance}")
         return Wake("opened", run=run.id)
+
+    # ------------------------------------------------------------------ the action ledger
+
+    def act(self, by: str, verb: str, *, card: str = "", run: str = "", episode: str = "", cost_usd: float | None = None,
+            result: str) -> dict:
+        """One line {at, by, verb, card?, run?, episode?, cost_usd?, result} of actions.jsonl (the optional keys only when
+        given), under actions.lock: what the caps and the remedies read."""
+        if not by or not verb or not result:
+            raise ValueError("an act needs by, verb and result")
+        if cost_usd is not None and not cost_usd >= 0:
+            raise ValueError(f"invalid cost: {cost_usd}")
+        line: dict = {"at": _iso(self._clock()), "by": by, "verb": verb}
+        line.update({k: v for k, v in (("card", card), ("run", run), ("episode", episode)) if v})
+        if cost_usd is not None:
+            line["cost_usd"] = cost_usd
+        line["result"] = result
+        with self._store.lock(self._home / SUP / "actions.lock"):
+            self._store.append(self._home / ACTIONS, json.dumps(line, ensure_ascii=False) + "\n")
+        return line
 
     # ------------------------------------------------------------------ inbox and outbox
 

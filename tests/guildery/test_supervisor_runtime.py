@@ -217,5 +217,43 @@ class InboxOutbox(Sup):
                 call()
 
 
+
+class Ledger(Sup):
+    """runtime/supervision/actions.jsonl: one line per act, {at, by, verb, card?, run?, episode?, cost_usd?, result}."""
+
+    def lines(self):
+        p = self.home / "runtime/supervision/actions.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_an_act_is_one_line_with_the_keys_of_the_contract(self):
+        sup = self.sup()
+        a = sup.act("tm-self-1", "note", card="c1", run="R1", episode="e1", cost_usd=0.25, result="ok")
+        b = sup.act("tm-self-1", "look", result="ok")
+        self.assertEqual(self.lines(), [a, b])
+        self.assertEqual(a, {"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "verb": "note", "card": "c1", "run": "R1",
+                             "episode": "e1", "cost_usd": 0.25, "result": "ok"})
+        self.assertEqual(set(b), {"at", "by", "verb", "result"})
+
+    def test_an_act_needs_who_what_and_how_it_went(self):
+        sup = self.sup()
+        for kw in ({"by": "", "verb": "note", "result": "ok"}, {"by": "tm-self-1", "verb": "", "result": "ok"},
+                   {"by": "tm-self-1", "verb": "note", "result": ""}, {"by": "tm-self-1", "verb": "note", "result": "ok", "cost_usd": -1}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                sup.act(kw.pop("by"), kw.pop("verb"), **kw)
+        self.assertEqual(self.lines(), [])
+
+    def test_an_opened_wake_is_on_the_ledger_by_its_caller(self):
+        w = self.wake()
+        d = self.sup().wake("boardmaster", "urgent", "", by="director")
+        self.assertEqual([(l["by"], l["verb"], l["run"], l["result"]) for l in self.lines()],
+                         [("tick", "wake", w.run, "opened tm-self-1"), ("director", "wake", d.run, "opened boardmaster")])
+        self.assertNotIn("cost_usd", self.lines()[0])   # what it costs is its record's
+
+    def test_a_held_wake_writes_nothing(self):
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertEqual(self.wake().status, "held")
+        self.assertEqual(self.lines(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
