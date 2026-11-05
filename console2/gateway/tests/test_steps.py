@@ -189,3 +189,27 @@ def test_only_a_framed_card_is_reframing():
 ])
 def test_an_orchestrated_card_validated_or_ready_is_landing(orch_step, ready, validated, expected):
     assert steps.step_of(_card(orch_step=orch_step, orch_ready=ready, orch_validated=validated)) == expected
+
+
+# Proposition 2026-11-05-d17 : une carte orchestrée recadrée (réponse ou Ajuster, notés dans son journal) est en « Cadrage », pas à trancher ;
+# le journal est sa seule source (la réponse va au journal de la carte, pas au fil de courrier).
+def test_an_orchestrated_card_whose_journal_is_reframing_is_in_framing():
+    verdict = {**FRAMED, "orch_step": "awaiting-verdict"}
+    assert steps.step_of(verdict) == steps.VERDICT
+    for kind in ("answer", "reframe"):
+        c = {**verdict, "orch_reframing": (kind, "2026-11-05T10:05:00+01:00")}
+        assert steps.step_of(c) == steps.FRAMING
+        assert steps.entered_at(c) == "2026-11-05T09:05:00Z"
+    assert steps.step_of({**verdict, "orch_reframing": None}) == steps.VERDICT
+
+
+def test_a_leftover_journal_reframing_does_not_move_a_card_out_of_building():
+    c = {**FRAMED, "orch_step": "building", "orch_reframing": ("answer", "2026-11-05T10:05:00+01:00")}
+    assert steps.step_of(c) == "building"
+
+
+def test_an_orchestrated_card_ignores_the_mail_and_reply_rules():
+    verdict = {**FRAMED, "orch_step": "awaiting-verdict"}
+    reply = {**verdict, "reply": {"answer": "reframe", "at": "2026-11-04T10:10:00+01:00"}}
+    assert steps.step_of(reply) == steps.VERDICT
+    assert steps.step_of(verdict, [_answer("2026-11-04T10:05:00+01:00")]) == steps.VERDICT

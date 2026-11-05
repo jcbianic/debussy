@@ -52,7 +52,11 @@ def adjusting(c: dict, msgs: list[dict] | None = None):
     """Une carte cadrée qu'AIOps recadre : (« answer », t) pour une réponse à une question plus récente que le cadrage et que le dernier
     verdict (proposition 2026-11-04-d6 : plus récente que le verdict, l'ajustement en cours est le sien), (« reframe », t) pour un Ajuster
     plus récent que le cadrage ; `t` l'instant où le recadrage a été demandé. None sinon : pas cadrée, déjà tranchée, ou recadrée depuis.
-    `msgs` : le fil de la carte (thread.index)."""
+    `msgs` : le fil de la carte (thread.index). Une carte orchestrée (`orch_step`) n'a que son journal pour source (`orch_reframing`,
+    proposition 2026-11-05-d17 : la réponse va au journal de la carte, pas au fil de courrier) : jamais la règle du courrier ni de `reply`."""
+    if "orch_step" in c:
+        kind, at = c.get("orch_reframing") or ("", None)
+        return (kind, t) if c.get("stage") == "framed" and kind and (t := parse(at)) else None
     if c.get("stage") != "framed" or not c.get("framed_at"):
         return None
     reply = c.get("reply") or {}
@@ -72,6 +76,8 @@ def step_of(c: dict, msgs: list[dict] | None = None) -> str:
     if (p := pr_of(c)):
         return p.step
     if (s := c.get("orch_step")):   # une carte orchestrée : l'étape du moteur ; son journal `ready` ou `validated` (le Valider du Director) : atterrissage
+        if s == VERDICT and adjusting(c):   # le Director a répondu ou demandé Ajuster : AIOps recadre, rien n'est à lui
+            return FRAMING
         return LANDING if s in (GO_SENT, BUILDING) and (c.get("orch_ready") or c.get("orch_validated")) else s
     if c["stage"] == "framed" and adjusting(c, msgs):
         return FRAMING
