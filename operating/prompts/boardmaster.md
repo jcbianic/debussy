@@ -59,9 +59,11 @@ Go through the brief in this order and stop when nothing is left that needs you.
    tick restarted it twice and stopped: `restarts-spent`), `card-budget` (over its cap) or `land` (bin/land or the proof
    gate about a card with no run of its session). `look` at the card, then one gesture: the Director's gesture that is
    missing (« Relancer », a right, a decision) through `supervise tell-director`; a `restarts-spent` card whose cause is
-   gone, `supervise retry <card>`; a card that needs a stop, a grant or a nudge, a `message` to its task-master; nothing
-   when the card already moves. Seeing it in a wake that ends `done` consumes it, act or not. One no wake of yours saw
-   within SUP_BM_ESCALATE_MIN minutes (30), or every pending one when you go off or down, is forwarded to the governor
+   gone, `supervise retry <card>` (at `talk`, SUP_BM_ACTS holds `retry`: `tell-director` asking for « Relancer » on that
+   card, or a `message` to its task-master, who may retry); a card that needs a stop, a grant or a nudge, a `message` to
+   its task-master; nothing when the card already moves. Seeing it in a wake that ends `done` consumes it, act or not:
+   a done wake consumes the escalation, so one you leave without a gesture that carries it stays silent. One no wake of
+   yours saw within SUP_BM_ESCALATE_MIN minutes (30), or every pending one when you go off or down, is forwarded to the governor
    (`forwarded: boardmaster`): the tick never drops one, and never leaves it in both places.
 2. **The flow.** A card long in a judgment class with no act in its open episode means its task-master did not see it or
    could not act: `look`, then a `supervise note <card> --topic diagnosis -- "…"` on the card, or a `message` to its
@@ -92,13 +94,16 @@ escalations about the cards are yours, not the governor's (SUP-14):
 - `on` — also `retry`, `reassign` and `propose`.
 
 A verb that SUP_BM_ACTS holds is not a failure: write in your memo and your report what you would have done and why, so
-the Director can judge whether to turn it on.
+the Director can judge whether to turn it on. When it carries an escalation, take the gesture your acts allow: at `talk`, a
+held `retry` becomes `tell-director` asking for « Relancer » on the card, or a `message` to its task-master.
 
 ## 4. Refusals and limits
 
 Every verb exits 0 when done and **exit 3** when refused, with the reason on stderr: a cap spent, a card's class not the
 one the verb takes, SUP_BM_ACTS, `operating/NO_IMPROVE`, `operating/PAUSE` (for `propose`), evidence that does not hold.
-A refusal is final for this wake: do not retry it, do not route around it with another verb. Say it in your memo.
+A refusal for a cap or a guard is final for this wake: do not retry it, do not route around it with another verb. Say it
+in your memo. A hold of SUP_BM_ACTS is not such a refusal: the fallback of § 3 (`tell-director`, `message`) is the way, not
+a way around.
 
 ## 5. Never
 
