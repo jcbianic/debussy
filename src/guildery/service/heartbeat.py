@@ -14,7 +14,8 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
                                             as shell assignments
 
 The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, verify 1c, route 2, flush 2b),
-`_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_land` (land 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
+`_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_supervise` (supervise 3''': their classes, episodes and
+incidents), `_tick_land` (land 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
 4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
 
 A step that fails never stops the tick: the exception is one tick.log line, and the next step runs. Under `dry` (the tick's
@@ -33,7 +34,7 @@ from typing import Callable, Mapping, TextIO
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate, _tick_land, _tick_messages, _tick_quota, _tick_release,
-                              _tick_turns)
+                              _tick_supervise, _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
 __all__ = ["Heartbeat", "STOP", "relaunch_stalled"]
@@ -43,7 +44,8 @@ _STEPS: dict[str, Callable] = {
     "route": _tick_messages.route, "flush": _tick_messages.flush,
     "land": _tick_land.land, "improve-queue": _tick_land.improve_queue,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
-    "instance-prs": _tick_chores.instance_prs, "framing": _tick_chores.framing, "cards": _tick_cards.cards, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
+    "instance-prs": _tick_chores.instance_prs, "framing": _tick_chores.framing, "cards": _tick_cards.cards,
+    "supervise": _tick_supervise.supervise, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
     "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
     "sweep": _tick_chores.sweep, "disk": _tick_chores.disk, "brief": _tick_chores.brief,
     "release-steps": _tick_release.release_steps, "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
@@ -51,7 +53,8 @@ _STEPS: dict[str, Callable] = {
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "framing", "cards", "release-merge",
+PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "framing", "cards", "supervise",
+        "release-merge",
         "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
         "dispatch-again", "gate")
 
@@ -172,6 +175,8 @@ class Heartbeat:
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
                       instance_prs=instance_prs, framing=framing, cards=cards_journal(), merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
                       stack_listing=stack_listing, sweep=sweep, child=child)
+        from guildery.service.supervision import Supervision
+        ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
         return cls(p, ports)
 
     def steps(self) -> tuple[str, ...]:

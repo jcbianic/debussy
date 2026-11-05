@@ -489,6 +489,7 @@ class Tick(Pass):
         h = self.beat()
         self.assertIn("cards", h.steps())
         self.assertEqual(PASS[PASS.index("framing") + 1], "cards")
+        self.assertEqual(PASS[PASS.index("cards") + 1], "supervise")
 
     def test_the_whole_dry_pass_lists_every_step_in_order(self):
         self.put("operating/PAUSE", "x\n")
