@@ -7,7 +7,7 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
     sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done or stopped
     sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
-    sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl
+    sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl (a wake's says its reason)
     sup.incidents(days)                 # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
@@ -231,21 +231,21 @@ class Supervision:
             return Wake("failed", cause="launch", reason=e.reason)
         self._store.write(self._home / WAKES.format(instance),
                           {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox]})
-        self.act(by, "wake", run=run.id, result=f"opened {instance}")
+        self.act(by, "wake", run=run.id, reason=reason, result=f"opened {instance}")
         return Wake("opened", run=run.id)
 
     # ------------------------------------------------------------------ the action ledger
 
     def act(self, by: str, verb: str, *, card: str = "", run: str = "", episode: str = "", cost_usd: float | None = None,
-            result: str) -> dict:
-        """One line {at, by, verb, card?, run?, episode?, cost_usd?, result} of actions.jsonl (the optional keys only when
-        given), under actions.lock: what the caps and the remedies read."""
+            result: str, reason: str = "") -> dict:
+        """One line {at, by, verb, card?, run?, episode?, reason?, cost_usd?, result} of actions.jsonl (the optional keys only when
+        given; `reason`: why a wake was opened, 300 characters at most), under actions.lock: what the caps and the remedies read."""
         if not by or not verb or not result:
             raise ValueError("an act needs by, verb and result")
         if cost_usd is not None and not cost_usd >= 0:
             raise ValueError(f"invalid cost: {cost_usd}")
         line: dict = {"at": _iso(self._clock()), "by": by, "verb": verb}
-        line.update({k: v for k, v in (("card", card), ("run", run), ("episode", episode)) if v})
+        line.update({k: v for k, v in (("card", card), ("run", run), ("episode", episode), ("reason", reason[:300])) if v})
         if cost_usd is not None:
             line["cost_usd"] = cost_usd
         line["result"] = result
