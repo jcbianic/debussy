@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import type { ExtensionView } from "../../contract-guildery/extensions";
 import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
+import { rowActions } from "~/utils/extensions";
+import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
-// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. La voix dit ce qui est installé et lance son installation.
-const { view, error, canInstall, installing, install } = useExtensions();
+// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord se coupe et se rallume sur sa ligne ; la voix dit
+// ce qui est installé et lance son installation.
+const { view, error, canInstall, installing, busy, install, setDiscord } = useExtensions();
+const toast = useToast();
+const actions = (e: ExtensionView) => rowActions(e, view.value?.commands ?? []);
+async function toggle(enabled: boolean) {
+  const r = await setDiscord(enabled);
+  toast.add(r.ok ? { title: enabled ? SWITCHES.discord.resume : SWITCHES.discord.cut, icon: "i-lucide-check", color: "success" } : { title: L.switches.failed, description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
+}
 const mail = useMail();
 const router = useRouter();
 onMounted(() => { void mail.refresh(); });
@@ -37,14 +46,18 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 
 <template>
   <section class="sec" aria-label="Extensions">
-    <p class="lead">Les extensions de cette instance. Un module à interrupteur se coupe dans <code>MODULES_OFF</code> de guildery.conf ; ici, lecture seule, sauf l'installation de la voix.</p>
+    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe ici.</p>
     <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
     <p v-else-if="!view" class="lead">Lecture des extensions…</p>
     <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">
       <div class="row">
         <div class="fl"><b>{{ e.label }}</b><small>{{ e.owner === 'guildery' ? 'Fournie par le moteur' : `Propre à l'instance ${e.owner}` }}{{ e.switchable ? '' : ' · sans interrupteur' }}</small></div>
-        <UBadge :label="e.on ? 'active' : 'coupée'" :color="e.on ? 'success' : 'neutral'" variant="subtle" />
+        <div class="gest">
+          <UButton v-if="actions(e).switch" :label="actions(e).switch!.label" :icon="actions(e).switch!.enabled ? 'i-lucide-power' : 'i-lucide-power-off'" color="neutral" variant="outline" size="sm" :loading="busy.discord" @click="toggle(actions(e).switch!.enabled)" />
+          <UBadge :label="e.on ? 'active' : 'coupée'" :color="e.on ? 'success' : 'neutral'" variant="subtle" />
+        </div>
       </div>
+      <p v-if="actions(e).note" class="note">{{ actions(e).note }}</p>
 
       <div v-if="voix(e)" class="voice">
         <p class="st">Dictée (Whisper) <b :data-ok="voix(e)!.dictation || undefined">{{ mark(voix(e)!.dictation) }}</b> · Lecture à voix haute (Piper, trois voix) <b :data-ok="voix(e)!.reading || undefined">{{ mark(voix(e)!.reading) }}</b></p>
@@ -80,6 +93,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 .lead { margin: 4px 0 14px; max-width: 80ch; color: var(--sk-ink2); font-size: 14px; }
 .ext { padding: 16px 0; border-top: 1px solid var(--sk-line); display: flex; flex-direction: column; gap: 10px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.gest { display: flex; align-items: center; gap: 10px; }
 .fl { display: flex; flex-direction: column; gap: 3px; } .fl b { font-size: 14px; } .fl small { font-size: 12.5px; color: var(--sk-ink3); }
 .voice { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .st { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; } .st b { color: var(--sk-ink3); } .st b[data-ok] { color: var(--sk-ok, #1a7f4b); }

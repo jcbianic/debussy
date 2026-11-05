@@ -1,12 +1,16 @@
 // Les extensions de l'instance (Réglages › Extensions) : lues au cœur (`GET /api/extensions`), jamais gardées en local. Pour la voix, l'état de
 // l'installation (`bin/voice status`, la sortie de `bin/voice setup`) ; l'installation se lance par `POST /api/voice/setup` et se suit à la relecture.
+// Discord se coupe et se rallume par `switch-set` (le même interrupteur que Réglages › Interrupteurs).
+import type { Receipt } from "@contract";
 import type { ExtensionsView } from "../../contract-guildery/extensions";
+import { switchCommand } from "../utils/switches";
 import { voiceFailure } from "../utils/voice";
 
 export const EXTENSIONS_POLL_MS = 5_000;
 
 export function useExtensions() {
   const gw = useGateway();
+  const bus = useCommand("extensions");
   const view = useState<ExtensionsView | null>("extensions-view", () => null);
   const error = useState("extensions-error", () => "");
   const installing = useState("extensions-installing", () => false);
@@ -37,6 +41,12 @@ export function useExtensions() {
     }
   }
 
+  // Couper ou rallumer Discord : le reçu revient tel quel (un refus du cœur aussi), la page est relue dans tous les cas.
+  async function setDiscord(enabled: boolean): Promise<Receipt> {
+    const { kind, ...payload } = switchCommand("discord", enabled);
+    return (await bus.run(kind, payload, { key: "discord", exclusive: true, refresh: read })) as Receipt;
+  }
+
   usePoll(read, EXTENSIONS_POLL_MS);
-  return { view, error, live, canInstall, installing, read, install };
+  return { view, error, live, canInstall, installing, busy: bus.state.busy, read, install, setDiscord };
 }
