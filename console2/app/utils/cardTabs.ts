@@ -92,3 +92,12 @@ export const unitFor = (id: CardTabId, count: number | string): string => {
 // Sans nombre : le libellé, suivi des seules marques s'il y en a.
 export const tabTitle = (label: string, count: number | string | undefined, unit: string, marks: readonly TabMark[]): string =>
   [label, count ? `${count}${unit ? ` ${unit}` : ""}` : "", ...marks.map((m) => m.label)].filter(Boolean).join(" · ");
+
+// Le défilement horizontal de la bande d'onglets (mobile) qui montre l'onglet actif, au plus près (comme `scrollIntoView({ inline: "nearest" })`)
+// mais sans jamais toucher à la page : `scrollIntoView` fait aussi défiler la fenêtre quand la bande est hors écran. `pad` : la marge gardée
+// de chaque côté. Plus large que la bande : son début se montre d'abord.
+export const stripScrollLeft = (scrollLeft: number, viewWidth: number, elLeft: number, elWidth: number, pad: number): number => {
+  if (elLeft < scrollLeft + pad || elWidth > viewWidth - 2 * pad) return Math.max(0, elLeft - pad);
+  if (elLeft + elWidth > scrollLeft + viewWidth - pad) return elLeft + elWidth - viewWidth + pad;
+  return scrollLeft;
+};

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, tabTitle, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 
 const ids = (gs: readonly { tabs: readonly { id: string }[] }[]) => gs.map((g) => g.tabs.map((t) => t.id));
@@ -139,4 +139,13 @@ test("unitFor : le mot du nombre de chaque onglet qui en affiche un, au singulie
     assert.ok(unitFor(id, 2) && unitFor(id, 2) === unitFor(id, 2).toLowerCase(), id);
   }
   assert.equal(unitFor("cadrage", 3), "");
+});
+
+test("stripScrollLeft : la bande ne bouge pas si l'onglet y tient, sinon on le ramène au plus près, marge comprise", () => {
+  // bande de 300 px défilée de 100 ; marge 16 : la zone sûre va de 116 à 384
+  assert.equal(stripScrollLeft(100, 300, 150, 80, 16), 100);   // dedans
+  assert.equal(stripScrollLeft(100, 300, 110, 80, 16), 94);    // dépasse à gauche : son bord gauche à 16 du bord
+  assert.equal(stripScrollLeft(100, 300, 350, 80, 16), 146);   // dépasse à droite : son bord droit à 16 du bord
+  assert.equal(stripScrollLeft(100, 300, 0, 80, 16), 0);       // jamais négatif
+  assert.equal(stripScrollLeft(0, 300, 40, 400, 16), 24);      // plus large que la bande : son début d'abord
 });
