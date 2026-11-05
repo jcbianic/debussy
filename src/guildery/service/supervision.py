@@ -51,7 +51,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Collection, Mapping
 
 from guildery.domain import incidents, limits, moment, presence, supervise_caps, supervision
 from guildery.domain.incidents import Incident
@@ -159,11 +159,13 @@ class Supervision:
         return cls(state, StateStore(state), settings, CardJournal.for_tree(code_root, env),
                    Sessions.for_tree(code_root, env, supervised=supervised), clock=clock, environ=env)
 
-    def scan(self) -> list[Scan]:
-        """Every armed orchestrated card whose verdict is not close, classified, by card id."""
+    def scan(self, cards: Collection[str] | None = None) -> list[Scan]:
+        """Every armed orchestrated card whose verdict is not close, classified, by card id; `cards` given, those of them only
+        (the console's waits: a card's class depends on its own signals alone, so the same class as in the whole scan)."""
         now = self._clock()
         th = Thresholds.of(self._settings.number)
-        live = {cid: j for cid, j in self._cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
+        live = {cid: j for cid, j in self._cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"
+                and (cards is None or cid in cards)}
         if not live:
             return []
         runs: dict[str, Session] = {}

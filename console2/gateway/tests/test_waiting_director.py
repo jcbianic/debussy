@@ -132,3 +132,24 @@ def test_a_supervisors_flag_note_after_the_ask_is_the_call_to_action(client):
           line(8, "note", "taskmaster", text="Diagnostic : rien ne bouge.", topic="diagnosis", by="tm-self-1"))
     w = card(client)["waitingDirector"]
     assert (w["gesture"], w["cta"]) == ("answer", "Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.")
+
+
+def test_only_the_cards_awaiting_the_director_are_scanned(client, monkeypatch):
+    from guildery.service.supervision import Supervision
+    asked = []
+    real = Supervision.scan
+
+    def scan(self, cards=None):
+        asked.append(None if cards is None else sorted(cards))
+        return real(self, cards) if cards is not None else real(self)
+    monkeypatch.setattr(Supervision, "scan", scan)
+    write(*armed_and_go(), line(40, "ask", **ask()))
+    moving = HOME / "memory/log/cards" / f"{CLASSIC}.jsonl"        # une seconde carte orchestrée, qui n'attend rien
+    moving.write_text(line(60, "armed", "engine", mode="orchestrated", idea="x", context="") + "\n"
+                      + line(55, "answer", "director", verdict="go") + "\n")
+    try:
+        assert card(client)["waitingDirector"]["item"] == "q2"
+        assert "waitingDirector" not in card(client, CLASSIC)
+        assert asked and all(a == [ID] for a in asked), asked     # jamais le scan entier
+    finally:
+        moving.unlink()

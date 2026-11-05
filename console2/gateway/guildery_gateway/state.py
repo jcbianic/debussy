@@ -315,7 +315,7 @@ class Source:
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
         marks = land.active_landings(state_home())
         pool = pool_mod.counts(sess)
-        waits = supervision_mod.waits() if orch else {}
+        waits = supervision_mod.waits({k for k, j in orch.items() if j.awaiting}) if orch else {}
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
