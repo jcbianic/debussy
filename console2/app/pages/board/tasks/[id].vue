@@ -2,7 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, groupOpen, groupSummary, keyTarget, navTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId } from "~/utils/cardTabs";
+import { defaultTabFor, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -94,8 +94,6 @@ const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) 
 const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
 const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step });
 const activeStep = computed(() => focus.value ?? card.value!.step);
-// Le groupe de l'onglet par défaut de l'étape active est mis en avant.
-const hot = (g: { tabs: readonly { id: string }[] }) => g.tabs.some((t) => t.id === mainTab(activeStep.value));
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
 // PROTOTYPE JETABLE 2026-11-03-d3 : la variante du Journal (?variant=A|B|C), absente hors prototype.
@@ -152,21 +150,19 @@ const counts = computed<Partial<Record<TabId, number>>>(() => ({
 }));
 // Entrées sans contenu : visibles mais atténuées.
 const empty = (id: string) => (id === "pistes" && !hasPistes.value) || (id === "ecrans" && !keys.value.length) || (id === "metriques" && !detail.value.metrics?.length) || (id === "tests" && !runs.value.length);
+// Ce que chaque onglet signale en plus de son nombre : le rail en tire ses points, son anneau, ses brouillons et leur texte.
+const states = computed<Partial<Record<TabId, TabState>>>(() => ({
+  echanges: { dot: detail.value.core?.exchanges?.awaiting ? L.card.exchanges.awaiting : undefined },
+  questions: { dot: openQuestions.value.length ? L.card.marks.todo : undefined },
+  pistes: { dot: detail.value.pistes && !detail.value.pistes.chosen ? L.card.marks.pickPiste : undefined },
+  ecrans: { warn: staleKeys.value ? L.card.marks.stale : undefined },
+  tests: { running: running.value, fail: lastFail.value },
+  metriques: { countWarn: true },
+  diff: { draft: draftCount.value + artDraftCount.value },
+}));
 // Observabilité est repliée ; un clic l'ouvre pour la visite de cette carte (l'onglet actif qui y est l'ouvre aussi, sans rien retenir).
 const manualObs = ref(false);
 watch(taskId, () => (manualObs.value = false));
-const open = (g: Group) => groupOpen(g, tab.value, manualObs.value);
-const toggleObs = (g: Group) => { manualObs.value = !open(g); };
-const NAV = computed(() => navTabs(SHOWN.value, tab.value, manualObs.value));
-const tabEls = ref<Record<string, HTMLElement>>({});
-function onKey(e: KeyboardEvent, id: string) {
-  const to = keyTarget(e.key, NAV.value.indexOf(id as TabId), NAV.value.length);
-  if (to === undefined) return;
-  e.preventDefault();
-  const next = NAV.value[to]!;
-  setTab(next, false);
-  nextTick(() => tabEls.value[next]?.focus());
-}
 
 // Hauteur de la barre d'action : réserve de défilement en bas, pour ce qui prend le focus au-dessus d'elle.
 // Le focus dans la barre (sa note, ses boutons) n'a pas de réserve : la barre est collante, donc toujours visible. Avec la réserve,
@@ -208,34 +204,11 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
 
     <CardScopeWait v-if="card.scopeWait" :scope="card.scopeWait" />
     <main class="main">
-      <div class="rail" role="tablist" :aria-label="L.card.content" aria-orientation="vertical">
-        <div v-for="(g, gi) in SHOWN" :key="g.name" class="grp" :data-hot="hot(g) || undefined">
-          <button v-if="g.collapsible" type="button" class="gname gtoggle" :aria-expanded="open(g)" :aria-controls="`tabs-${gi}`" @click="toggleObs(g)">
-            {{ g.name }}<template v-if="!open(g)"> · {{ groupSummary(g.tabs.length) }} ›</template>
-          </button>
-          <span v-else class="gname"><span v-if="g.pip" class="pip" :style="{ background: stepTint(g.pip) }" aria-hidden="true" />{{ g.name }}</span>
-          <div v-show="open(g)" :id="`tabs-${gi}`" class="gtabs">
-          <button
-            v-for="t in g.tabs" :id="`tab-${t.id}`" :key="t.id" :ref="(el) => { if (el) tabEls[t.id] = el as HTMLElement }" type="button" role="tab"
-            :aria-selected="tab === t.id" :aria-controls="`panel-${t.id}`" :tabindex="tab === t.id ? 0 : -1" class="tab" :data-empty="empty(t.id) || undefined"
-            @click="setTab(t.id)" @keydown="onKey($event, t.id)"
-          >
-            <span class="tl">{{ labelOf(t) }}</span>
-            <span v-if="t.id === 'echanges' && detail.core?.exchanges?.awaiting" class="dot" :aria-label="L.card.exchanges.awaiting" />
-            <span v-if="t.id === 'questions' && openQuestions.length" class="dot" aria-label="à traiter" />
-            <span v-if="t.id === 'pistes' && detail.pistes && !detail.pistes.chosen" class="dot" aria-label="piste à choisir" />
-            <span v-if="t.id === 'ecrans' && staleKeys" class="dot warn" aria-label="captures périmées" />
-            <span v-if="t.id === 'tests' && running" class="ring" aria-label="en cours" />
-            <UIcon v-else-if="t.id === 'tests' && lastFail" name="i-lucide-x" class="size-3.5 fail" aria-label="dernier run en échec" />
-            <span v-if="counts[t.id]" class="cnt num" :class="{ warn: t.id === 'metriques' }">{{ counts[t.id] }}</span>
-            <span v-if="t.id === 'diff' && (draftCount || artDraftCount)" class="cnt draft num" :title="`${draftCount + artDraftCount} brouillon(s) de commentaire`">{{ draftCount + artDraftCount }} <UIcon name="i-lucide-message-square-text" class="size-3" /></span>
-          </button>
-          </div>
-        </div>
+      <CardTabRail :groups="SHOWN" :active="tab" :counts="counts" :states="states" :label-of="labelOf" :is-empty="empty" :manual-open="manualObs" @select="setTab" @move="(id) => setTab(id, false)" @toggle="(_, o) => (manualObs = o)">
         <p v-if="status === 'loading'" class="later" role="status">{{ L.card.loading }}</p>
         <p v-else-if="status === 'error'" class="later bad" role="alert">{{ L.card.detailUnavailable }} : {{ loadError }} <button type="button" class="retry" @click="reload()">{{ L.card.retry }}</button></p>
         <p v-if="missing.length" class="later">{{ L.card.comingWhen }} : {{ missing.join(", ") }}.</p>
-      </div>
+      </CardTabRail>
       <div :id="`panel-${tab}`" ref="panelEl" class="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`" tabindex="0">
         <CardExchangesPane v-if="tab === 'echanges'" :card="card" :detail="detail" :rows="exchanges" />
         <CardFramingPane v-else-if="tab === 'cadrage'" :card="card" :detail="detail" />
@@ -272,39 +245,11 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
 .close:hover:not(:disabled), .close:focus-visible { color: var(--sk-ink); border-color: var(--sk-ink3); } .close:disabled { opacity: .5; cursor: progress; }
 .close-row .bad { color: var(--sk-bad); font-size: 13px; }
 .main { min-height: calc(100dvh - 112px - var(--bar-h, 92px)); min-width: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
-.rail { position: sticky; top: 108px; max-height: calc(100dvh - 108px - var(--bar-h, 92px)); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
 .later.bad { color: var(--sk-bad); } .retry { border: 0; background: none; padding: 0; font: inherit; color: var(--sk-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .later { margin: 0; padding: 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--sk-ink3); }
-.grp { display: flex; flex-direction: column; gap: 2px; }
-.gname { display: flex; align-items: center; gap: 7px; padding: 0 10px 4px; font-size: 12px; color: var(--sk-ink3); }
-.gtabs { display: flex; flex-direction: column; gap: 2px; }
-.gtoggle { border: 0; background: none; font: inherit; font-size: 12px; text-align: left; cursor: pointer; width: 100%; }
-.gtoggle:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; border-radius: var(--sk-radius); }
-.grp[data-hot] .gname { color: var(--sk-ink); font-weight: 600; }
-.pip { width: 8px; height: 8px; border-radius: 99px; border: 1px solid var(--sk-line2); }
-.tab { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; text-align: left; }
-.tl { flex: 1; }
-.tab:hover { color: var(--sk-ink); background: color-mix(in oklab, var(--sk-sunk) 60%, transparent); }
-.tab[aria-selected="true"] { color: var(--sk-ink); font-weight: 700; background: var(--sk-sunk); }
-.tab:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.cnt { font-size: 11.5px; padding: 0 6px; border-radius: 99px; background: var(--sk-sunk); color: var(--sk-ink2); line-height: 1.6; display: inline-flex; align-items: center; gap: 3px; }
-.tab[aria-selected="true"] .cnt { background: var(--sk-raised); }
-.cnt.draft { background: var(--sk-human-bg); color: var(--sk-ink); }
-.dot { width: 8px; height: 8px; border-radius: 99px; background: var(--sk-human); }
-.tab[data-empty] .tl { color: var(--sk-ink3); }
-.ring { width: 9px; height: 9px; border-radius: 99px; border: 2px solid var(--sk-accent); border-top-color: transparent; animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.fail { color: var(--sk-bad); }
-.dot.warn { background: var(--sk-warn); }
-.cnt.warn { background: var(--sk-warn); color: #fff; }
 .panel { scroll-margin-top: 112px; scroll-margin-bottom: calc(var(--bar-h, 92px)); min-width: 0; padding-top: 4px; outline: none; min-height: 320px; }
 .panel:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 4px; }
 @media (max-width: 1050px) {
   .main { grid-template-columns: 1fr; gap: 16px; }
-  .rail { position: static; flex-direction: row; gap: 4px 16px; overflow-x: auto; border-bottom: 1px solid var(--sk-line); }
-  .grp { flex-direction: row; align-items: center; gap: 2px; flex: none; }
-  .gname { padding: 0 4px 0 0; }
-  .gtabs { flex-direction: row; }
-  .gtoggle { width: auto; }
 }
 </style>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, navTabs, resolveTab, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, tabTitle, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 
 const ids = (gs: readonly { tabs: readonly { id: string }[] }[]) => gs.map((g) => g.tabs.map((t) => t.id));
@@ -96,4 +96,47 @@ test("groupSummary : « 1 vue » ou « N vues »", () => {
   assert.equal(groupSummary(1), "1 vue");
   assert.equal(groupSummary(2), "2 vues");
   assert.equal(groupSummary(4), "4 vues");
+});
+
+test("marksOf : brouillon, anneau, échec, point, alerte, dans cet ordre, chacun avec son texte", () => {
+  const all = marksOf({ draft: 2, running: true, dot: "à traiter", warn: "captures périmées" });
+  assert.deepEqual(all, [
+    { kind: "draft", label: "2 brouillons de commentaire" },
+    { kind: "ring", label: "en cours" },
+    { kind: "dot", label: "à traiter" },
+    { kind: "warn", label: "captures périmées" },
+  ]);
+  assert.deepEqual(marksOf({ draft: 1 }), [{ kind: "draft", label: "1 brouillon de commentaire" }]);
+  assert.deepEqual(marksOf({ fail: true, dot: "piste à choisir" }), [{ kind: "fail", label: "dernier run en échec" }, { kind: "dot", label: "piste à choisir" }]);
+});
+
+test("marksOf : l'anneau (en cours) l'emporte sur l'échec ; rien à signaler, rien", () => {
+  assert.deepEqual(marksOf({ running: true, fail: true }).map((m) => m.kind), ["ring"]);
+  assert.deepEqual(marksOf({}), []);
+  assert.deepEqual(marksOf({ draft: 0, running: false, fail: false }), []);
+  assert.deepEqual(marksOf({ countWarn: true }), []);
+});
+
+test("tabTitle : libellé, nombre et unité, puis les marques", () => {
+  assert.equal(tabTitle("Tests", 7, "runs", marksOf({ running: true })), "Tests · 7 runs · en cours");
+  assert.equal(tabTitle("Tests", 7, "runs", marksOf({ fail: true })), "Tests · 7 runs · dernier run en échec");
+  assert.equal(tabTitle("Diff", 12, "fichiers", marksOf({ draft: 2 })), "Diff · 12 fichiers · 2 brouillons de commentaire");
+  assert.equal(tabTitle("Écrans", "5", "captures", []), "Écrans · 5 captures");
+});
+
+test("tabTitle : sans nombre, le libellé nu ; sans nombre mais avec une marque, la marque suit", () => {
+  assert.equal(tabTitle("Cadrage", undefined, "", []), "Cadrage");
+  assert.equal(tabTitle("Cadrage", 0, "fichiers", []), "Cadrage");
+  assert.equal(tabTitle("Pistes", 0, "pistes", marksOf({ dot: "piste à choisir" })), "Pistes · piste à choisir");
+});
+
+test("unitFor : le mot du nombre de chaque onglet qui en affiche un, au singulier pour 1", () => {
+  assert.equal(unitFor("tests", 7), "runs");
+  assert.equal(unitFor("tests", 1), "run");
+  assert.equal(unitFor("metriques", 2), "métriques hors seuil");
+  assert.equal(unitFor("metriques", "1"), "métrique hors seuil");
+  for (const id of ["echanges", "questions", "pistes", "prototype", "diff", "tests", "ecrans", "metriques", "sessions", "livraison", "livrables", "journal"] as const) {
+    assert.ok(unitFor(id, 2) && unitFor(id, 2) === unitFor(id, 2).toLowerCase(), id);
+  }
+  assert.equal(unitFor("cadrage", 3), "");
 });

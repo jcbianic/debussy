@@ -98,6 +98,13 @@ export const L = {
     groups: { framing: "Cadrage", review: "Revue", delivery: "Livraison", observability: "Observabilité" },
     tabs: { echanges: "Échanges", cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
       livraison: "Livraison", livrables: "Livrables", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche", dag: "DAG de session" },
+    // Les signes d'un onglet du rail et le mot de son nombre (singulier, pluriel) : lus par les lecteurs d'écran et en infobulle.
+    marks: { running: "en cours", fail: "dernier run en échec", draft: (n: number) => `${n} ${n === 1 ? "brouillon" : "brouillons"} de commentaire`, todo: "à traiter", pickPiste: "piste à choisir", stale: "captures périmées" },
+    tabUnit: {
+      echanges: ["demande ouverte", "demandes ouvertes"], questions: ["question ouverte", "questions ouvertes"], pistes: ["piste", "pistes"], prototype: ["écran", "écrans"],
+      diff: ["fichier", "fichiers"], tests: ["run", "runs"], ecrans: ["capture", "captures"], metriques: ["métrique hors seuil", "métriques hors seuil"],
+      sessions: ["nœud", "nœuds"], livraison: ["itération", "itérations"], livrables: ["fichier", "fichiers"], journal: ["entrée", "entrées"],
+    } as Record<string, [string, string]>,
     thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },
     postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
     // Le DAG de session d'une carte orchestrée (onglet Observabilité) : les couloirs, les nœuds, le panneau.

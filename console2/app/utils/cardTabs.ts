@@ -63,3 +63,32 @@ export const keyTarget = (key: string, i: number, n: number): number | undefined
 
 // Le résumé d'un groupe replié : le nombre d'onglets VISIBLES, pas les déclarés.
 export const groupSummary = (count: number): string => `${count} ${count === 1 ? "vue" : "vues"}`;
+
+// Ce que le rail signale sur un onglet, hors nombre : brouillons de commentaire (`draft`, leur nombre), run en cours (`running`),
+// dernier run en échec (`fail`), point à traiter (`dot`, son texte), alerte (`warn`, son texte). `countWarn` teinte le nombre, sans marque.
+export type TabState = { draft?: number; running?: boolean; fail?: boolean; dot?: string; warn?: string; countWarn?: boolean };
+export type TabMark = { kind: "draft" | "ring" | "fail" | "dot" | "warn"; label: string };
+
+// Les marques d'un onglet dans l'ordre d'affichage, chacune avec son texte (alternative pour un lecteur d'écran, fin du titre).
+// L'anneau « en cours » exclut l'échec : un run qui tourne dit plus que le précédent qui a échoué.
+export const marksOf = (s: TabState): TabMark[] => {
+  const M = L.card.marks;
+  const out: TabMark[] = [];
+  if (s.draft) out.push({ kind: "draft", label: M.draft(s.draft) });
+  if (s.running) out.push({ kind: "ring", label: M.running });
+  else if (s.fail) out.push({ kind: "fail", label: M.fail });
+  if (s.dot) out.push({ kind: "dot", label: s.dot });
+  if (s.warn) out.push({ kind: "warn", label: s.warn });
+  return out;
+};
+
+// Le mot du nombre d'un onglet (« runs », « fichiers »…), au singulier pour 1 ; vide pour un onglet sans nombre.
+export const unitFor = (id: CardTabId, count: number | string): string => {
+  const u = (L.card.tabUnit as Record<string, [string, string]>)[id];
+  return u ? u[Number(count) === 1 ? 0 : 1] : "";
+};
+
+// L'infobulle d'un onglet, qui dit aussi ce que ses signes et son nombre veulent dire : « Tests · 7 runs · en cours · dernier run en échec ».
+// Sans nombre : le libellé, suivi des seules marques s'il y en a.
+export const tabTitle = (label: string, count: number | string | undefined, unit: string, marks: readonly TabMark[]): string =>
+  [label, count ? `${count}${unit ? ` ${unit}` : ""}` : "", ...marks.map((m) => m.label)].filter(Boolean).join(" · ");
