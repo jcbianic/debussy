@@ -86,7 +86,7 @@ def pending(task: str, entries: list[dict], item: str, since: str | None = None)
 def _item_of(note: dict) -> str:
     """L'item d'une note de superviseur : le dernier champ de son `episode` `<carte>:<classe>:<item>` (supervise_caps.default_episode), "" sans."""
     parts = str(note.get("episode") or "").split(":", 2)
-    return parts[2] if len(parts) == 3 else ""
+    return parts[2].split("@", 1)[0] if len(parts) == 3 else ""   # `<item>@<instant d'ouverture>` pour les classes d'attente du Director
 
 
 def _with_recommendation(q: dict) -> str:

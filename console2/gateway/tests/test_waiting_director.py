@@ -135,6 +135,17 @@ def test_a_supervisors_flag_note_after_the_ask_is_the_call_to_action(client):
     assert (w["gesture"], w["cta"]) == ("answer", "Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.")
 
 
+def test_a_flag_note_whose_episode_key_carries_the_wait_stamp_still_names_its_item(client):
+    """Les classes d'attente du Director ont la clé `<item>@<instant d'ouverture>` (review 1, X2) : l'`episode` que `supervise note` enregistre
+    est `<carte>:<classe>:<item>@<instant>`, et c'est bien l'item `q2` qu'il nomme."""
+    write(*armed_and_go(),
+          line(40, "ask", **ask()),
+          line(9, "note", "taskmaster", text="Choisis A : l'orchestrateur le recommande.", topic="flag", by="tm-self-1",
+               episode=f"{ID}:director-overdue:q2@20261105T140000"))
+    w = card(client)["waitingDirector"]
+    assert (w["item"], w["cta"]) == ("q2", "Choisis A : l'orchestrateur le recommande.")
+
+
 def test_a_flag_note_about_another_item_never_speaks_for_the_current_one(client):
     write(*armed_and_go(),
           line(40, "ask", **ask("qa", text="Onglet ou page ?")),
