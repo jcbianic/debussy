@@ -123,6 +123,15 @@ test("l'étiquette d'une carte en atterrissage sans marqueur dit qu'elle est en 
   assert.equal(L.tile.landingSoonHint, "le tick la fait atterrir à son prochain passage");
 });
 
+test("liveLine says the stage of an orchestrated card, not Orchestration; classic roles and the agents plural are unchanged", () => {
+  const r = { id: "r", role: "Orchestration", minutes: 12 };
+  assert.equal(liveLine([r], 2, { step: "building", phase: "revue" }), "Review · 12 min · +2 agents");
+  assert.equal(liveLine([r], 1, { step: "framing" }), "Cadrage · 12 min · +1 agent");
+  assert.equal(liveLine([r], 0, { step: "building" }), "Construction · 12 min");
+  assert.equal(liveLine([{ id: "b", role: "Construction", minutes: 12 }], undefined, { step: "building", phase: "preuves" }), "Construction · 12 min");
+  assert.equal(liveLine([r]), "Orchestration · 12 min");
+});
+
 test("stageVerb names the stage: Cadrage at framing, else the journal phase by prefix, else the step label", () => {
   assert.equal(stageVerb("framing"), "Cadrage");
   assert.equal(stageVerb("framing", "implémentation"), "Cadrage");

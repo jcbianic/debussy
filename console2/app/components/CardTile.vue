@@ -12,7 +12,7 @@ const { of: liveOf, activity: activityOf } = useBoardLive();
 const act = computed(() => activityOf(props.card));
 const live = computed(() => liveOf(props.card.task));
 const liveCost = computed(() => live.value.reduce((n, l) => n + (l.costUsd ?? 0), 0));
-const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents));
+const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, { step: props.card.step, phase: props.card.orchestrated?.phase }));
 const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker);
 // En ligne (cartes d'un groupe, étapes terminées) ou densité « repliée » : une ligne, le nom d'abord.
 const isFolded = computed(() => folded.value[props.card.task] ?? (props.inline || density.value === "compact"));

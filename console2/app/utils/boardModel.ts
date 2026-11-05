@@ -64,12 +64,17 @@ export type Live = { id: string; role: string; minutes: number; costUsd?: number
 // Une durée en minutes, dite en min, h ou j.
 export const shortMinutes = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} j`);
 
+// Le rôle d'une session d'orchestration, tel que sessions.ts (liveRoleLabel) le nomme : le seul que l'étape de la carte remplace.
+const ORCHESTRATION = "Orchestration";
+
 // La ligne « ce que la carte consomme » : rôle · durée, sessions en plus, agents au travail sous l'orchestrateur, coût.
-export function liveLine(live: Live[], agents?: number): string {
+// Avec `stage` (l'étape de la carte), une session d'orchestration dit l'étape (stageVerb) au lieu d'« Orchestration » ; les autres rôles restent.
+export function liveLine(live: Live[], agents?: number, stage?: { step: string; phase?: string }): string {
   const l = live[0];
   if (!l) return "";
+  const role = stage && l.role === ORCHESTRATION ? stageVerb(stage.step, stage.phase) : l.role;
   const cost = live.reduce((n, x) => n + (x.costUsd ?? 0), 0);
-  return `${l.role} · ${shortMinutes(l.minutes)}${live.length > 1 ? ` +${live.length - 1}` : ""}${agents && agents > 0 ? ` · ${L.tile.agents(agents)}` : ""}${cost > 0 ? ` · ${cost.toFixed(2)} $` : ""}`;
+  return `${role} · ${shortMinutes(l.minutes)}${live.length > 1 ? ` +${live.length - 1}` : ""}${agents && agents > 0 ? ` · ${L.tile.agents(agents)}` : ""}${cost > 0 ? ` · ${cost.toFixed(2)} $` : ""}`;
 }
 
 // Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (préfixe d'un mot-clé), sinon l'étape.
