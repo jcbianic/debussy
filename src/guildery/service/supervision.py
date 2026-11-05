@@ -1,7 +1,16 @@
-"""supervision: what each live orchestrated card is doing, gathered from the home and classified (SUP-1, design § 3, § 5).
+"""supervision: what each live orchestrated card is doing, gathered from the home and classified (SUP-1, design § 3, § 5),
+and the supervisors' runtime (SUP-7, design § 8.3-8.5).
 
     sup = Supervision.for_tree(code_root)
     sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
+    sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one fresh capped session of a supervisor
+
+`wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
+future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
+(never a resume) of `tm-<board>-<n>` or `boardmaster`, capped at SUP_WAKE_USD, on Read and Bash, whose prompt is its role
+prompt (operating/prompts/taskmaster.md or boardmaster.md; a placeholder until SUP-11 and SUP-13 write them) and the brief of
+the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the inbox, the cards in custody (the
+caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
 
@@ -25,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,13 +45,46 @@ from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.card_journal import CardJournal, CardRefused
-from guildery.service.sessions import Session, Sessions
+from guildery.service.sessions import Session, SessionError, Sessions
 
 TAIL_BYTES = 64 * 1024
 ENGINE = "runtime/cards/{}.engine.json"
 LAND = "runtime/land/improve-{}"
 PRESENCE = "runtime/presence.json"
 EVENTS = "memory/log/events"
+SUP = "runtime/supervision"
+WAKES = SUP + "/wakes/{}.json"
+MEMO = "memory/log/supervision/{}.md"
+ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
+WAKE_TOOLS = "Read,Bash"
+_INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
+_STUB_PROMPT = """[SUP-7 PLACEHOLDER ROLE PROMPT: the task-master's and the Board Master's own prompts come with SUP-11 and SUP-13.]
+You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
+what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
+never touch a verdict, a stage, a landing, `main` or a switch.
+"""
+_VERBS = {
+    "tm": """bin/guildery supervise look <card>                               free
+bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
+bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run)
+bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
+bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
+bin/guildery supervise grant <card>                               1 per card lifetime, class budget
+bin/guildery supervise escalate -- "text"                         3 per day (to the Board Master)
+bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
+(the verbs come with SUP-9: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+    "boardmaster": """bin/guildery supervise look <card>                               free
+bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
+bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
+bin/guildery supervise reassign <card> --to new|<tm>              3 per day
+bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
+bin/guildery supervise tell-director -- "text"                    3 per day
+bin/guildery supervise propose -- <idea json>                     2 per day, 2 incident episodes as evidence
+bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
+(the verbs come with SUP-9 and SUP-13: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+}
+_END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
+        "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}
 
 
 @dataclass(frozen=True)
@@ -52,25 +95,39 @@ class Scan:
     at: datetime
 
 
+@dataclass(frozen=True)
+class Wake:
+    """What `wake` did. status: opened (`run` is its record) | held (`cause`: a flag, a limit, capped, concurrent, busy;
+    nothing started, the caller tries again later) | refused (`cause` caller: a supervisor may not wake one) |
+    failed (the run did not start)."""
+    status: str
+    run: str = ""
+    cause: str = ""
+    reason: str = ""
+
+
 class Supervision:
-    """`home`: the state (GUILDERY_HOME); `cards` its journals, `sessions` its runs (only read); `clock()` the aware now."""
+    """`home`: the state (GUILDERY_HOME); `cards` its journals, `sessions` its runs; `clock()` the aware now; `environ`: the
+    caller's environment (GUILDERY_SESSION_ID names the session that calls, if any)."""
 
     def __init__(self, home: Path | str, store: StateStore, settings: Settings, cards: CardJournal, sessions: Sessions, *,
-                 clock: Callable[[], datetime] | None = None):
+                 clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None):
         self._home, self._store, self._settings = Path(home), store, settings
         self._cards, self._sessions = cards, sessions
         self._clock = clock or (lambda: datetime.now(PARIS))
+        self._environ = dict(environ or {})
         self._logs = Path(settings.get("LOGS") or Path(settings.get("RUNTIME") or self._home / "runtime") / "logs")
 
     @classmethod
-    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None) -> "Supervision":
-        """The service on the real adapters: guildery.conf of the tree `code_root`, its GUILDERY_HOME the state; a reader's
-        Sessions (`supervised=False`)."""
+    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None, *, supervised: bool = False) -> "Supervision":
+        """The service on the real adapters: guildery.conf of the tree `code_root`, its GUILDERY_HOME the state. A reader's
+        Sessions by default (`supervised=False`, what `scan` needs); `supervised=True` for `wake`: the runs it starts settle
+        themselves (they call back bin/guildery)."""
         env = dict(os.environ if environ is None else environ)
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
         return cls(state, StateStore(state), settings, CardJournal.for_tree(code_root, env),
-                   Sessions.for_tree(code_root, env, supervised=False))
+                   Sessions.for_tree(code_root, env, supervised=supervised), environ=env)
 
     def scan(self) -> list[Scan]:
         """Every armed orchestrated card whose verdict is not close, classified, by card id."""
@@ -88,6 +145,39 @@ class Supervision:
             sig = self._signals(cid, live[cid], runs.get(cid), now)
             out.append(Scan(supervision.classify(sig, th, now), sig, now))
         return out
+
+    # ------------------------------------------------------------------ wake
+
+    def wake(self, instance: str, reason: str, brief: str) -> Wake:
+        """One fresh session of `instance` (tm-<board>-<n> or boardmaster) on its role prompt and the wake's brief, `brief`
+        being the caller's « Cards in custody » body. ValueError: not a supervisor's instance."""
+        if not _INSTANCE.fullmatch(instance or ""):
+            raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
+        now = self._clock()
+        prompt = self._prompt(instance, reason, brief, now)
+        try:
+            run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
+        except SessionError as e:
+            if e.code == 3:
+                return Wake("held", cause=e.cause or "refused", reason=e.reason)
+            if e.code == 2:
+                raise ValueError(e.reason) from e
+            return Wake("failed", cause="launch", reason=e.reason)
+        self._store.write(self._home / WAKES.format(instance), {"run": run.id, "at": _iso(now), "reason": reason})
+        return Wake("opened", run=run.id)
+
+    def _prompt(self, instance: str, reason: str, brief: str, now: datetime) -> str:
+        kind = _kind(instance)
+        role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
+        memo = _read(self._home / MEMO.format(instance)) or "(none yet)"
+        parts = [role.rstrip("\n"), "",
+                 f"## Wake {instance} · {_iso(now)} · reason: {reason}",
+                 "## Memo (your previous sessions)", memo.rstrip("\n"),
+                 "## Inbox", "(empty)",
+                 "## Cards in custody", brief.rstrip("\n") or "(none)",
+                 "## Your verbs and caps", _VERBS[kind],
+                 _END[kind]]
+        return "\n".join(parts) + "\n"
 
     # ------------------------------------------------------------------ signals
 
@@ -193,6 +283,21 @@ class Supervision:
         doc = self._store.read(self._home / PRESENCE)
         spans = presence.spans_of(self._events(since))
         return presence.director_active(now, doc if isinstance(doc, dict) else None, since, spans)
+
+
+def _kind(instance: str) -> str:
+    return "boardmaster" if instance == "boardmaster" else "tm"
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def _mtime(p: Path) -> datetime | None:
