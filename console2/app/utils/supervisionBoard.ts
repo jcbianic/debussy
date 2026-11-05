@@ -253,3 +253,18 @@ export function actionRows(d: SupervisorDetailView, kind: ActionKind, hhmm: (iso
 }
 
 export const spendLine = (d: SupervisorDetailView) => `Aujourd'hui : réveils ${usd(d.spentToday.wakesUsd)} + questions ${usd(d.spentToday.asidesUsd)}`;
+
+// ── L'onglet Parler ──
+// Ses escalades restées non lues chez le Board Master (sa boîte, lignes `from == id` en attente).
+export function unreadEscalations(view: SupervisionView | null | undefined, id: string) {
+  return (view?.boardMaster.threads ?? []).filter((m) => m.from === id && m.state === "pending");
+}
+
+// Ce que sa boîte attend (les messages du Directeur pas encore lus par un réveil), et quand il les lira.
+export function boxNote(view: SupervisionView, id: string): string {
+  const i = view.instances.find((x) => x.id === id);
+  const n = (i?.threads ?? []).filter((m) => m.state === "pending").length;
+  if (!n) return "Sa boîte est vide.";
+  const head = `${plural(n, "message en attente", "messages en attente")} (inbox/${id}) : il ${n > 1 ? "les" : "le"} lira à son prochain réveil.`;
+  return view.mode === "off" ? `${head} Réveils coupés : pas de prochain réveil.` : head;
+}

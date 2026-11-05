@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionRows, chipsOf, custody, filterBoard, panelHead, spendLine, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision } from "./supervisionBoard.ts";
+import { actionRows, boxNote, chipsOf, custody, filterBoard, panelHead, spendLine, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision, unreadEscalations } from "./supervisionBoard.ts";
 import { at, fixtureDetail, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -160,4 +160,20 @@ test("actionRows : les notes, les questions de côté, les réveils (raison et c
   assert.deepEqual(actionRows(d, "asides", paris).rows[0]!.cells, ["14:25", S1, "Et le sous-agent ?", "Fini.", "0,02 $"]);
   assert.deepEqual(actionRows(d, "wakes", paris).rows.map((r) => r.cells), [["14:30", "14:59", "fini", "0,42 $", `changed: ${S1} run-silent`], ["12:20", "12:28", "fini", "0,15 $", "—"]]);
   assert.equal(spendLine(d), "Aujourd'hui : réveils 0,57 $ + questions 0,03 $");
+});
+
+test("unreadEscalations : ses lignes en attente dans la boîte du Board Master, rien de celles des autres ni des lues", () => {
+  const v = fixtureView();
+  v.boardMaster.threads.push({ at: at(9), from: "tm-self-2", text: "autre", state: "pending" }, { at: at(60), from: "tm-self-1", text: "lue", state: "read" });
+  assert.deepEqual(unreadEscalations(v, "tm-self-1").map((m) => m.text), ["port 8910 : un nettoyage des passerelles de test, deux bin/test figés cette semaine."]);
+  assert.deepEqual(unreadEscalations(v, "tm-self-9"), []);
+  assert.deepEqual(unreadEscalations(null, "tm-self-1"), []);
+});
+
+test("boxNote : ce que sa boîte attend, et que personne ne la lira tant que les réveils sont coupés", () => {
+  const v = fixtureView();
+  assert.equal(boxNote(v, "tm-self-1"), "1 message en attente (inbox/tm-self-1) : il le lira à son prochain réveil. Réveils coupés : pas de prochain réveil.");
+  v.mode = "on";
+  assert.equal(boxNote(v, "tm-self-1"), "1 message en attente (inbox/tm-self-1) : il le lira à son prochain réveil.");
+  assert.equal(boxNote(v, "tm-self-2"), "Sa boîte est vide.");
 });
