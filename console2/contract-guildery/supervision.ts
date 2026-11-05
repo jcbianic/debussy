@@ -159,3 +159,9 @@ export const INCIDENT_CAUSES = [
   "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
 ] as const;
 export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string };
+
+// ── POST /api/supervision/message {to, text} : déposé dans la boîte du superviseur, personne n'est réveillé ──
+export type SupervisionMessage = { to: string; text: string };   // to : tm-<board>-<n> vivant | boardmaster ; text : 2000 caractères au plus
+export type SupervisionMessageReceipt =
+  | { ok: true; to: string; file: string; at: string }
+  | { ok: false; error: { code: string; message: string; field?: string } };
