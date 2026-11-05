@@ -472,6 +472,29 @@ class Grants(Cards):
         self.assertNotEqual([s.card_class.cls for s in Supervision(self.home, self.store, settings, cards, self.svc,
                                                                     clock=lambda: self.now).scan()], ["budget"])
 
+    def test_a_grant_counts_one_run_s_budget_at_most(self):
+        # review 3 S1.3: a hand-written {"usd": 1e9} lifted the cap for good; it counts CARD_RUN_BUDGET_USD (20): cap 80 < 86
+        self.over_the_card()
+        self.put_run(id="r0", status="done", cost_usd=25, age=1200)
+        self.grant(1e9)
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+        g = {"usd": 20, "by": "tm-self-1", "at": self.now.isoformat(timespec="seconds"), "why": "x"}
+        self.put("runtime/cards/d1.grant.json", {"grants": [g, g]})
+        self.step()
+        self.assertEqual(len(self.opens()), 1)   # two grants: 100 > 86
+
+    def test_three_grants_count_at_most(self):
+        self.armed()
+        for i, cost in enumerate((40, 40, 41)):
+            self.put_run(id=f"r{i}", status="done", cost_usd=cost, age=1200 - 100 * i)
+        g = {"usd": 20, "by": "director", "at": self.now.isoformat(timespec="seconds"), "why": "x"}
+        self.put("runtime/cards/d1.grant.json", {"grants": [g] * 10})
+        self.step()   # 60 + 3 × 20 = 120 < 121
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+
     def test_an_unreadable_grant_file_is_ignored(self):
         self.over_the_card()
         for bad in ("not json", '{"grants": [{"usd": "lots"}]}', '[1, 2]', '{"grants": [{"usd": -5, "at": "x"}]}'):
