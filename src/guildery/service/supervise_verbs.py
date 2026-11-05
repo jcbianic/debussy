@@ -23,7 +23,8 @@ class and key; SUP-2 will pass its own ids).
 Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps); note (a journal line `note` from
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
-resume, it costs a run) and rebase (a nudge whose text is REBASE).
+resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
+zeroes the tries and resumes the run it names).
 """
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.card_journal import ID, CardJournal, CardRefused
+from guildery.service._tick_cards import RETRY
 from guildery.service.custody import Custody
 from guildery.service.sessions import SessionError, Sessions
 from guildery.service.supervision import ACTIONS, ENGINE, MEMO, Scan, Supervision
@@ -212,7 +214,15 @@ class SupervisorVerbs:
     def _rebase(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
         return self._nudge(c, who, scan, REBASE.format(card=c.card))
 
+    def _retry(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        """runtime/cards/<id>.retry {at, by, run}: the tick zeroes the card's tries and resumes its last run."""
+        self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
+        return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", ""
+
     # ------------------------------------------------------------------ internal
+
+    def _retry_doc(self, who: str, run: str) -> dict:
+        return {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "by": who, "run": run}
 
     def _refuse(self, by: str, c: Call, ctx: dict, why: str) -> Done:
         self._sup.act(by, c.verb, **ctx, result=f"refused: {why}")

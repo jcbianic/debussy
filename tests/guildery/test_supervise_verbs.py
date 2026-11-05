@@ -332,6 +332,39 @@ class Nudge(Verbs):
         self.refused("rebase", card="c2")
 
 
+class Retry(Verbs):
+    RETRY = "runtime/cards/c1.retry"
+
+    def spent(self, cid="c1"):
+        """card-<id>'s last run failed and the tick's tries are spent: class restarts-spent."""
+        run = self.card(cid)
+        self.end(run, rc=1, error=True)
+        self.put(f"runtime/cards/{cid}.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        return run
+
+    def test_a_retry_names_the_run_and_its_author(self):
+        run = self.spent()
+        self.assertEqual(self.call("retry", card="c1").code, 0)
+        self.assertEqual(json.loads((self.home / self.RETRY).read_text()),
+                         {"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "run": run.id})
+
+    def test_once_per_episode(self):
+        self.spent()
+        self.call("retry", card="c1")
+        (self.home / self.RETRY).unlink()             # the tick took it, but the run did not start yet
+        self.assertIn("1 per episode", self.refused("retry", card="c1").reason)
+
+    def test_a_moving_card_takes_no_retry(self):
+        self.card()
+        self.assertIn("moving", self.refused("retry", card="c1").reason)
+
+    def test_the_board_master_may_a_task_master_only_in_its_custody(self):
+        self.spent("c2")
+        self.refused("retry", card="c2")
+        self.assertEqual(self.call("retry", self.bm, card="c2").code, 0)
+        self.assertEqual(json.loads((self.home / "runtime/cards/c2.retry").read_text())["by"], "boardmaster")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
