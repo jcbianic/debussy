@@ -82,7 +82,8 @@ export type Command =
   | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
-  | { kind: "problem"; description: string; context?: string }
+  // ÉCART LOCAL Guildery : `cardMode` choisit le mode de CETTE carte (sans `context` seulement), sinon le défaut du board (LOCAL-PATCHES.md n° 11).
+  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
   // Interactions consultatives (ADR 0005) : journalisées, lues par le moteur à l'itération suivante, jamais bloquantes.
   // Réponse à une question du dernier cadrage : une option, un texte, ou les deux. Une seule réponse par question.
   | { kind: "answer"; task: string; question: string; optionId?: string; text?: string }
@@ -341,11 +342,13 @@ export function parseCommand(raw: unknown): Command {
       return { kind: "board-cards", context: c.context, cards: c.cards };
     }
     case "problem": {
-      only(["kind", "description", "context"]);
+      only(["kind", "description", "context", "cardMode"]);
+      if (c.cardMode !== undefined && c.cardMode !== "classic" && c.cardMode !== "orchestrated") throw new ContractError("cardMode : classic ou orchestrated", "cardMode");
+      if (c.cardMode === "orchestrated" && c.context !== undefined && c.context !== "self") throw new ContractError("orchestrée : Auto-amélioration seulement", "cardMode");
       if (c.context !== undefined && (typeof c.context !== "string" || c.context === "")) throw new ContractError("contexte invalide", "context");
       if (typeof c.description !== "string" || c.description.trim() === "") throw new ContractError("description vide", "description");
       if (c.description.trim().length > MAX_DESCRIPTION) throw new ContractError(`description trop longue (${MAX_DESCRIPTION} caractères max)`, "description");
-      return { kind: "problem", description: c.description.trim(), ...(c.context === undefined ? {} : { context: c.context }) };
+      return { kind: "problem", description: c.description.trim(), ...(c.context === undefined ? {} : { context: c.context }), ...(c.cardMode === undefined ? {} : { cardMode: c.cardMode }) };
     }
     case "answer": {
       only(["kind", "task", "question", "optionId", "text"]);

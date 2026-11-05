@@ -18,7 +18,7 @@ class Flow:
         self.sent.append((card_id, verdict, note))
         return "improve-t1" if verdict == "validate" else "m1"
 
-    def idea(self, text, context=""):
+    def idea(self, text, context="", mode=None):
         if self.refuse:
             raise self.refuse
         return "d1"

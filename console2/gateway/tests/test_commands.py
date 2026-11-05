@@ -418,6 +418,26 @@ def test_problem_context_self_is_accepted_and_trimmed(client):
     assert r.status_code == 200 and meta(written()[0])[1].startswith("une idée") and card(client, r.json()["task"])["title"] == "une idée"
 
 
+def test_problem_card_mode_orchestrated_arms_a_card_and_classic_goes_to_aiops(client, wakes):
+    events = HOME / f"memory/log/events/{DAY}.jsonl"   # arming a card appends an event to the shared fake day's file: put it back
+    before = events.read_bytes() if events.exists() else None
+    try:
+        r = problem(client, "Une idée à cadrer par une session", extra={"cardMode": "orchestrated"})
+    finally:
+        events.write_bytes(before) if before is not None else events.unlink(missing_ok=True)
+    assert r.status_code == 200 and written() == []
+    assert (HOME / f"memory/log/cards/{r.json()['task']}.jsonl").exists()
+    r = problem(client, "Une autre idée, classique", extra={"cardMode": "classic"})
+    assert r.status_code == 200 and len(written()) == 1
+
+
+def test_problem_card_mode_is_validated_and_orchestrated_needs_self(client):
+    for extra in ({"cardMode": "fancy"}, {"cardMode": 3}, {"cardMode": "orchestrated", "context": "production"}):
+        r = problem(client, extra=extra)
+        assert r.status_code == 400 and r.json()["error"]["field"] in ("cardMode", "context")
+    assert written() == []
+
+
 def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes, fake_gh):
     import shutil
     from guildery_gateway import production

@@ -209,3 +209,13 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orche
 @@ CardView, après scopeWait
 +  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true };
 ```
+
+## 11. Le mode d'une carte choisi par idée (`problem.cardMode`), 2026-11-05
+
+Le mode « Classique / Orchestrée » se choisit dans la modale « Nouvelle tâche », par idée ; le sélecteur « Mode des cartes » du board (n° 8) donne la valeur par défaut. La commande `problem` gagne `cardMode?` ; absent, le défaut du board. `orchestrated` n'est servi que pour le board self (pas de `context` de production) : sinon `invalid`, champ `cardMode`. Côté gateway : `parse_problem` l'accepte (extra=forbid sinon), `ProposalFlow.idea(..., mode=)`.
+
+```diff
+@@ contract/contract.ts, Command
+-  | { kind: "problem"; description: string; context?: string }
++  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
+```

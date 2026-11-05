@@ -6,6 +6,13 @@ import { ContractError, parseCommand } from "../../contract/contract.ts";
 const refused = (raw: unknown, field: string) =>
   assert.throws(() => parseCommand(raw), (e: unknown) => e instanceof ContractError && e.field === field);
 
+test("problem : cardMode classic ou orchestrated, orchestrée sans contexte de production", () => {
+  assert.deepEqual(parseCommand({ kind: "problem", description: " x ", cardMode: "orchestrated" }), { kind: "problem", description: "x", cardMode: "orchestrated" });
+  assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "tempo", cardMode: "classic" }), { kind: "problem", description: "x", context: "tempo", cardMode: "classic" });
+  refused({ kind: "problem", description: "x", cardMode: "fancy" }, "cardMode");
+  refused({ kind: "problem", description: "x", context: "tempo", cardMode: "orchestrated" }, "cardMode");
+});
+
 test("board-cards : le mode des cartes est accepté tel quel", () => {
   assert.deepEqual(parseCommand({ kind: "board-cards", context: "self", cards: "orchestrated" }), { kind: "board-cards", context: "self", cards: "orchestrated" });
   assert.deepEqual(parseCommand({ kind: "board-cards", context: "self", cards: "classic" }), { kind: "board-cards", context: "self", cards: "classic" });
