@@ -1417,6 +1417,7 @@
   ],
   "operating/prompts/orchestrator.md": ["tests/test_card_crew.py"],
   "operating/prompts/taskmaster.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
+  "operating/prompts/boardmaster.md": ["tests/test_boardmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   ".claude/agents/": ["tests/test_card_crew.py"],
   ".claude/skills/card-journal/": ["tests/test_card_crew.py"],
   "operating/prompts/governor.md": [
