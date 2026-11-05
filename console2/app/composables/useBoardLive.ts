@@ -1,6 +1,6 @@
 // Ce qui consomme du quota en ce moment, par carte : les sessions du cœur quand il tourne, celles de la démo sinon.
 import { activityOf, burnOf, liveByTask, type Live } from "~/utils/boardModel";
-import { ROLE_LABEL, sessionMinutes } from "~/utils/sessions";
+import { liveRoleLabel, sessionMinutes } from "~/utils/sessions";
 import type { SessionView } from "@contract";
 
 const PROFILE_ROLE: Record<string, string> = { lecture: "Lecture", cadrage: "Cadrage", build: "Construction", review: "Review" };
@@ -13,7 +13,7 @@ export function useBoardLive() {
 
   const byTask = computed(() =>
     gw.live.value
-      ? liveByTask(real.list.value ?? [], (s): Live | null => (s.state === "running" ? { id: s.id, role: ROLE_LABEL[s.role], minutes: sessionMinutes(s, nowMs.value) ?? 0, costUsd: s.usage?.costUsd } : null))
+      ? liveByTask(real.list.value ?? [], (s): Live | null => (s.state === "running" ? { id: s.id, role: liveRoleLabel(s), minutes: sessionMinutes(s, nowMs.value) ?? 0, costUsd: s.usage?.costUsd } : null))
       : liveByTask(demo.value, (s): Live | null =>
           s.state === "running" || s.state === "waiting-human"
             ? { id: s.id, role: PROFILE_ROLE[s.profile] ?? s.profile, minutes: s.startedMin, costUsd: s.cost, budgetUsd: s.budget, where: s.where, waitingHuman: s.state === "waiting-human" }

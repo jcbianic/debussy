@@ -2,6 +2,8 @@
 import type { SessionRole, SessionView } from "../../contract/contract.ts";
 
 export const ROLE_LABEL: Record<SessionRole, string> = { cadrage: "Cadrage", build: "Construction", review: "Review", lecture: "Lecture", analyse: "Analyse", autre: "Session" };
+// Le run d'un orchestrateur est une session « autre » de profil orchestration : l'étiquette « Session » ne dirait rien.
+export const liveRoleLabel = (s: Pick<SessionView, "role" | "profile">): string => (s.profile === "orchestration" ? "Orchestration" : ROLE_LABEL[s.role]);
 export const STATE_LABEL: Record<SessionView["state"], string> = { running: "En cours", done: "Terminée", failed: "Échec" };
 export const STATE_COLOR: Record<SessionView["state"], "success" | "neutral" | "error"> = { running: "success", done: "neutral", failed: "error" };
 
