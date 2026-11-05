@@ -219,6 +219,17 @@ def no_core_incident(monkeypatch):
     monkeypatch.setattr(journal, "INCIDENTS", journal.Incidents())
 
 
+@pytest.fixture(autouse=True)
+def no_leftover_ahead():
+    """Le « en avance sur main » d'une branche (steps._AHEAD, 2 s de TTL, par nom de branche) n'est pas celui du test suivant : les ids de carte sont
+    ceux du jour (`improve-<DAY>-j1`), donc un test qui crée une branche pour J1 faisait passer J1 en « landing » dans le test d'après, au gré de
+    l'ordre et de la charge des shards (test_diff_comments puis test_gosent)."""
+    from guildery_gateway import steps
+    steps._AHEAD.clear()
+    yield
+    steps._AHEAD.clear()
+
+
 @pytest.fixture(scope="session")
 def state_home() -> Path:
     return HOME
