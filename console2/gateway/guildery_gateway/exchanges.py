@@ -11,6 +11,7 @@ from guildery.domain.card_log import Journal, is_design_file
 from guildery.service.card_journal import CARDS_DIR, CardJournal, CardRefused
 
 from . import detail
+from .clock import parse
 from .models import (
     ExchangeAnswerView, ExchangeAskView, ExchangeOptionView, ExchangeProofView, ExchangesView, ExchangeView, QuestionRecommendationView,
 )
@@ -60,6 +61,30 @@ def options_of(task: str, qid: str) -> set[str] | None:
         return {o["id"] for o in asks[-1]["options"]}
     q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
     return {o["id"] for o in q["options"]} if q else None
+
+
+def pending(task: str, entries: list[dict], item: str, since: str | None = None) -> tuple[str, str]:
+    """Le geste qu'attend l'item `item` du Director (SUP-5, `waitingDirector`) et la phrase qui le dit : `verdict` -> go (« Le cadrage attend ton
+    Go : <titre> ») ; une demande de validation -> validate (son texte) ; une question (ask ou question du cadrage) -> answer (son texte et l'option
+    recommandée). La dernière note `flag` d'un superviseur écrite à `since` ou après (des instants ISO comparés en instants) remplace la phrase."""
+    if item == "verdict":
+        frame = next((e for e in reversed(entries) if e.get("kind") == "frame"), None)
+        gesture, text = "go", f"Le cadrage attend ton Go : {frame['title']}" if frame else "Le cadrage attend ton Go"
+    elif (a := next((e for e in reversed(entries) if e.get("kind") == "ask" and e.get("id") == item), None)) and a.get("validate"):
+        gesture, text = "validate", a["text"]
+    else:
+        q = a or next((x for x in detail.framed_questions(task) if x["id"] == item), None)
+        gesture, text = "answer", _with_recommendation(q) if q else ""
+    t0 = parse(since) if since else None
+    flags = [e for e in entries if e.get("kind") == "note" and e.get("topic") == "flag" and t0 and (t := parse(str(e.get("at") or ""))) and t >= t0]
+    return gesture, (flags[-1]["text"] if flags else text)
+
+
+def _with_recommendation(q: dict) -> str:
+    """« <question> · recommandé : <libellé> » (une ask : `recommendation.option`, une question du cadrage : la même forme)."""
+    rec = (q.get("recommendation") or {}).get("option")
+    label = next((o["label"].strip() for o in q.get("options") or [] if o.get("id") == rec), None)
+    return f"{q['text'].strip()} · recommandé : {label}" if label else q["text"].strip()
 
 
 def journal_answers(entries: list[dict]) -> dict[str, dict]:
