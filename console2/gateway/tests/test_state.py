@@ -1,9 +1,14 @@
 import hashlib
+import json
+import os
 import re
+import time
 from collections import Counter
 from pathlib import Path
 
-from conftest import DAY, HOME, message, put, stamp
+import pytest
+from conftest import DAY, HOME, message, proposal, put, stamp
+from test_card_exchanges import ID, CLASSIC, JOURNAL, QUESTIONS, line, write
 
 from guildery_gateway.models import FUTURE_FEATURES, SETTINGS_FEATURES
 
@@ -114,3 +119,42 @@ def test_features_match_the_vendored_contract():
     settings = re.findall(r'"([a-z-]+)"', re.search(r"SETTINGS_FEATURES = \[(.*?)\] as const", (CONTRACT / "settings.ts").read_text(), re.S)[1])
     assert tuple(settings) == SETTINGS_FEATURES
     assert names + settings == list(FUTURE_FEATURES)
+
+
+@pytest.fixture
+def orchestrated_pair():
+    proposal(ID, "Carte orchestrée", questions=QUESTIONS)
+    proposal(CLASSIC, "Carte classique")
+    yield
+    for p in (JOURNAL, HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json",
+              HOME / f"runtime/sessions/card-{ID}.json"):
+        p.unlink(missing_ok=True)
+
+
+def test_agents_is_served_only_for_an_orchestrated_card_whose_run_is_running(client, orchestrated_pair):
+    uuid = "aa-state-agents"
+    folder = HOME / f"claude/{uuid}/subagents"
+    now = time.time()
+    made = []
+
+    def record(status):
+        put(f"runtime/sessions/card-{ID}.json", json.dumps({"id": f"card-{ID}", "role": f"card-{ID}", "status": status, "started_at": stamp(30),
+                                                            "agent": "claude", "session": f"card-{ID}", "transcript": str(HOME / f"claude/{uuid}.jsonl")}))
+
+    try:
+        write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""))
+        for name, meta in (("a1", '{"finished": true}'), ("a2", "{}"), ("a3", '{"finished": false}')):
+            made += [put(f"claude/{uuid}/subagents/agent-{name}.meta.json", meta), put(f"claude/{uuid}/subagents/agent-{name}.jsonl", "")]
+            os.utime(made[-1], (now, now))
+        record("running")
+        by = {c["task"]: c for c in client.get("/api/state").json()["cards"]}
+        assert by[ID]["orchestrated"]["agents"] == 2
+        assert "orchestrated" not in by[CLASSIC]
+        record("done")
+        by = {c["task"]: c for c in client.get("/api/state").json()["cards"]}
+        assert "orchestrated" in by[ID] and "agents" not in by[ID]["orchestrated"]
+    finally:
+        for p in made:
+            p.unlink(missing_ok=True)
+        for d in (folder, folder.parent):
+            d.rmdir()

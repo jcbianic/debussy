@@ -67,5 +67,5 @@ export type CardView = {
   landing?: { phase: "queued" | "running"; since: string };
   scopeWait?: { session: string; since: string; text: string };
   // Une carte dont le journal est en mode orchestrated (n° 10) : sa dernière phase, ce que le moteur dit de son état (`why`, `who`), et ce qu'elle attend du Director.
-  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true };
+  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number };
 };
