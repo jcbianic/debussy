@@ -179,9 +179,15 @@ def classify(sig: Signals, th: Thresholds, now: datetime) -> CardClass:
     return _class(sig, "moving", sig.run_id, sig.run_started_at)
 
 
+def same_key(stored: str, key: str) -> bool:
+    """Whether a persisted class key names the same thing as `key`: equal, or a bare item written before the director classes'
+    key carried its stamp (`<item>` then, `<item>@<when it opened>` now: review 1 X2), the same item."""
+    return stored == key or ("@" not in stored and "@" in key and key.split("@", 1)[0] == stored)
+
+
 def needs_judgment(c: CardClass, flagged: Iterable[str] = ()) -> bool:
     """Whether the class wakes a task-master: a JUDGMENT class; director-overdue once per ask (its key not yet `flagged`)."""
-    if c.cls == "director-overdue" and c.key in set(flagged):
+    if c.cls == "director-overdue" and any(same_key(f, c.key) for f in flagged):
         return False
     return c.cls in JUDGMENT
 

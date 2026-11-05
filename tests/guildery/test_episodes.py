@@ -141,6 +141,24 @@ class Step(unittest.TestCase):
         self.assertEqual([x.id for x in w.open.values()], [o.id])
         self.assertEqual(w.ended, [])
 
+    def test_an_open_wait_persisted_with_the_bare_item_key_stays_the_same_episode(self):
+        # review 2 P5: before review 1's X2 the director classes' key was the bare item (q1); the first tick after the
+        # upgrade must not supersede the wait it already holds (one spurious incident.card per waiting card)
+        w = Walk(Thresholds(wait_s=1800))
+        j = journal({"at": T.isoformat(), "kind": "ask", "id": "q1", "text": "a or b?", "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                     "recommendation": {"option": "a", "why": "w"}, "validate": False})
+        sig = Signals(card="d1", journal=j, run_id="R1", run_status="done", wait_since=T, wait_item="q1", director_active=True)
+        w.tick(sig, at(1800))
+        [o] = w.open.values()
+        w.open = episodes.load(json.loads(json.dumps(episodes.dump({o.cause: replace(o, key="q1")}))))   # the old state file
+        for s in (at(2400), at(3000)):
+            w.tick(sig, s)
+            w.tick(replace(sig, director_active=False), s)
+        self.assertEqual(w.ended, [])
+        self.assertEqual([(x.id, x.key) for x in w.open.values()], [(o.id, "q1@2026-11-05T14:00:00Z")])
+        w.tick(replace(sig, wait_item="q2", wait_since=at(3000)), at(5000))   # another ask: a new episode, the old one ends
+        self.assertEqual([e.episode.key for e in w.ended], ["q1@2026-11-05T14:00:00Z"])
+
     def test_a_card_gone_closes_its_episode(self):
         w = Walk()
         w.tick(running(), at(60))
