@@ -83,7 +83,7 @@ h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 600 1
 .bar[data-over] span { background: var(--sk-bad); }
 .acts { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
 .lnk { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font: 600 13px var(--sk-font-ui); text-decoration: none; white-space: nowrap; }
-.tabs { display: flex; align-items: stretch; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--sk-line); overflow-x: auto; scrollbar-width: thin; }
+.tabs { position: relative; display: flex; align-items: stretch; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--sk-line); overflow-x: auto; scrollbar-width: thin; }
 .tabs [role="tab"] { display: inline-flex; align-items: center; gap: 6px; padding: 10px 10px 9px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sk-ink2); font: 500 14px var(--sk-font-ui); cursor: pointer; white-space: nowrap; }
 .tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
 .cnt { padding: 0 7px; border-radius: 99px; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11.5px var(--sk-font-mono); }

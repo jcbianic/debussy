@@ -60,7 +60,7 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
 .lnk { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font: 600 12.5px var(--sk-font-ui); text-decoration: none; white-space: nowrap; }
 @media (max-width: 760px) {
   .sups { flex-wrap: wrap; gap: 8px; padding: 8px; }
-  .lead { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-right: 0; padding-right: 0; min-width: 0; }
+  .lead { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-right: 0; padding-right: 0; min-width: 0; }
   .note { max-width: none; }
   .chips { flex-basis: 100%; order: 3; }
   .cost { flex-direction: row; align-items: center; gap: 10px; margin-left: auto; border-left: 0; padding-left: 0; }
