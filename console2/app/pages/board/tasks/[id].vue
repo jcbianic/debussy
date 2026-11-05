@@ -96,8 +96,8 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
 const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
-// Tant qu'une question de conception est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier.
-const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open });
+// Tant qu'une question de conception ou une question ordinaire est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier.
+const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open, questions: openQuestions.value.length > 0 });
 const activeStep = computed(() => focus.value ?? card.value!.step);
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
