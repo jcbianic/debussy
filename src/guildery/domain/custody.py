@@ -8,6 +8,9 @@ and `now`.
                           slot), the cards from their Go on, oldest Go first, to the newest instance of the board with an unused
                           slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance whose slots
                           all ended retires when it is full or no longer the newest (it would never get a card again)
+  reassign(reg, card, to, now)  the card moved to "new" (a fresh instance) or to an instance with an unused slot, its old slot
+                          ended `reassigned` (it still counts); CustodyRefused when it cannot be
+  wake_ended(inst, status, now) the consecutive failures after a wake (FAIL_STATUSES: one more; done: back to 0)
   faults(reg)             what breaks the rules (over CAPACITY, a card live twice, a retired instance with a live card, an id twice)
   holder(reg, card)       the instance with a live slot for the card, None when the card is in no custody
   facts(journals, classes) the cards' facts: their Go (Journal.go_at) and their end (verdict close, or the class closed/landed)
@@ -27,6 +30,7 @@ from .supervision import CardClass
 
 CAPACITY = 5
 OUTCOMES = ("landed", "close", "reassigned")
+FAIL_STATUSES = ("failed", "lost", "over-budget")   # a wake ended so counts one failure of its instance
 ID = re.compile(r"tm-([a-z0-9]+)-([1-9][0-9]*)")
 _KNOWN = ("id", "board", "created_at", "retired_at", "slots", "failures", "last_failure_at")
 
@@ -132,6 +136,49 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
             instances[k] = replace(inst, retired_at=now)
             retired.append(inst.id)
     return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired))
+
+
+class CustodyRefused(Exception):
+    """A reassignment refused: the card in no custody, the target unknown, retired, full, or the card's own holder."""
+
+
+def reassign(reg: Registry, card: str, to: str, now: datetime) -> Plan:
+    """Move `card` from its holder to `to`: "new" (a fresh instance of the holder's board) or an instance that is not retired
+    and has an unused slot. The old slot ends `reassigned` and still counts toward its instance's CAPACITY."""
+    src = holder(reg, card)
+    if src is None:
+        raise CustodyRefused(f"{card}: in no custody")
+    instances = list(reg.instances)
+    k = next(i for i, inst in enumerate(instances) if inst.id == src)
+    spawned: tuple[str, ...] = ()
+    if to == "new":
+        instances.append(_spawn(instances, instances[k].board, now))
+        spawned = (instances[-1].id,)
+        d = len(instances) - 1
+    else:
+        d = next((i for i, inst in enumerate(instances) if inst.id == to), None)
+        if d is None:
+            raise CustodyRefused(f"{to}: no such instance")
+        if d == k:
+            raise CustodyRefused(f"{card}: already held by {to}")
+        if instances[d].retired_at is not None:
+            raise CustodyRefused(f"{to}: retired")
+        if len(instances[d].slots) >= CAPACITY:
+            raise CustodyRefused(f"{to}: its {CAPACITY} slots are used")
+    instances[k] = replace(instances[k], slots=tuple(replace(s, ended_at=now, outcome="reassigned")
+                                                     if s.card == card and s.ended_at is None else s for s in instances[k].slots))
+    instances[d] = replace(instances[d], slots=instances[d].slots + (Slot(card, now),))
+    return Plan(Registry(tuple(instances)), ((card, instances[d].id),), spawned, ((card, src, "reassigned"),))
+
+
+def wake_ended(inst: Instance, status: str, now: datetime) -> Instance:
+    """The instance after one of its wakes ended `status`: a failure (FAIL_STATUSES) counts one more, `done` resets the count,
+    any other status leaves it."""
+    if status in FAIL_STATUSES:
+        return replace(inst, failures=inst.failures + 1, last_failure_at=now)
+    if status == "done":
+        return replace(inst, failures=0)
+    return inst
 
 
 def faults(reg: Registry) -> list[str]:
