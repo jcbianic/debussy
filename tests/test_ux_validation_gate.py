@@ -208,9 +208,7 @@ class TickGate(unittest.TestCase):
         self.assertNotIn(f"act: bin/land {SLUG}", lines)
         valid = h.home / f"runtime/land.valid/{SLUG}"
         valid.parent.mkdir(parents=True)
-        valid.write_text("0" * 40 + "\n")   # another patch: not this one
-        self.assertNotIn(f"act: bin/land {SLUG}", self.land_lines(h))
-        valid.write_text(h.patch() + "\n")
+        valid.write_text("0" * 40 + "\n")   # stamped at an older patch (a rebase since): still validated
         lines = self.land_lines(h)
         self.assertIn(f"act: bin/land {SLUG}", lines)
         self.assertNotIn(f"log: land: {SLUG} waits for the Director's validation (À valider)", lines)
