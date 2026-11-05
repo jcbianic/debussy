@@ -11,8 +11,9 @@
 One file per instance: {id, board, created_at, retired_at?, slots: [{card, assigned_at, ended_at?, outcome?}], failures,
 last_failure_at?}. Its other keys (`wake`: the tick's, written by `mark`) are carried: read and written back as they are. Every write holds runtime/supervision/registry.lock and reads the registry again inside it; only the files that changed
 are written. A registry with a file that is not an instance, or a plan that breaks custody's rules, is refused whole: nothing
-written, a `custody.refused` event. `settle` takes the journals, not only the classes: a closed card has no class (the scan
-leaves it out), and its slot must still end. At an instance's retirement, `## Retired <at>` and the table of its slots are
+written, a `custody.refused` event (settle's: once per distinct set of faults, kept in runtime/supervision/custody-refused.json
+until a clean pass). `settle` takes the journals, not only the classes: a closed card has no class (the scan leaves it out),
+and its slot must still end. At an instance's retirement, `## Retired <at>` and the table of its slots are
 appended to its memo memory/log/supervision/<instance>.md, under what its sessions wrote there.
 
 Events: custody.spawn, custody.assign, custody.release, custody.retire, custody.reassign, custody.failure, custody.refused.
@@ -36,6 +37,7 @@ from guildery.repository.state_store import PARIS, StateStore
 TM_DIR = "runtime/supervision/tm"
 LOCK = "runtime/supervision/registry.lock"
 MEMO = "memory/log/supervision/{}.md"
+REFUSED = "runtime/supervision/custody-refused.json"   # the faults of settle's last refusal, removed by the next clean pass
 
 
 class Custody:
@@ -72,8 +74,9 @@ class Custody:
             p = custody.plan(reg, cards, now)
             refused = bad or custody.faults(p.registry)
             if refused:
-                self._store.log("custody.refused", when=now, verb="settle", faults=refused)
+                self._refused(sorted(refused), now)
                 return Plan(reg)
+            (self._home / REFUSED).unlink(missing_ok=True)
             self._write(p.registry, docs)
         for inst in p.spawned:
             self._store.log("custody.spawn", when=now, instance=inst)
@@ -144,6 +147,15 @@ class Custody:
             docs[inst.id] = doc
         instances.sort(key=lambda i: (i.board, custody.number(i.id)))
         return Registry(tuple(instances)), docs, bad
+
+    def _refused(self, faults: list[str], now: datetime) -> None:
+        """One custody.refused per distinct set of faults (REFUSED keeps the last one said): the same corrupt file is not
+        logged again at every pass."""
+        last = self._store.read(self._home / REFUSED)
+        if isinstance(last, dict) and last.get("faults") == faults:
+            return
+        self._store.log("custody.refused", when=now, verb="settle", faults=faults)
+        self._store.write(REFUSED, {"faults": faults, "at": _iso(now)})
 
     def _write(self, reg: Registry, docs: Mapping[str, object]) -> None:
         """Write the instances whose document changed."""
