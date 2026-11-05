@@ -67,6 +67,7 @@ export const L = {
     since: (d: string) => `T'attend depuis ${d}`,
     banner: (n: number, title: string, d: string) => (n > 1 ? `${n} cartes t'attendent : la plus ancienne, « ${title} », depuis ${d}` : `1 carte t'attend : « ${title} », depuis ${d}`),
     open: "Ouvrir",
+    answer: "Répondre", answerAria: (task: string) => `Répondre à la question de ${task}, dans l'onglet Échanges`,
   },
 
   tile: {
