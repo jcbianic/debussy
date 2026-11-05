@@ -1,0 +1,853 @@
+{
+ "list": {
+  "n": 7,
+  "list": [
+   {
+    "id": "bm-1",
+    "kind": "bm",
+    "status": "judged",
+    "covers": [
+     "tm-self-4",
+     "tm-self-5",
+     "tm-self-6",
+     "tm-self-7",
+     "tm-self-8"
+    ],
+    "factsAt": "2026-11-02T23:00:00Z",
+    "judgedAt": "2026-11-02T23:20:00Z",
+    "sealedAt": "2026-11-02T23:20:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T21:00:00Z",
+    "cards": 7,
+    "landed": 5,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 0,
+    "judged": true
+   },
+   {
+    "id": "tm-self-9",
+    "kind": "tm",
+    "status": "facts",
+    "instance": "tm-self-9",
+    "factsAt": "2026-11-02T22:05:00Z",
+    "periodFrom": "2026-11-02T17:00:00Z",
+    "periodTo": "2026-11-02T22:00:00Z",
+    "cards": 1,
+    "landed": 1,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "landed"
+    ],
+    "findings": 0,
+    "judged": false
+   },
+   {
+    "id": "tm-self-8",
+    "kind": "tm",
+    "status": "facts-only",
+    "instance": "tm-self-8",
+    "factsAt": "2026-11-02T21:05:00Z",
+    "sealedAt": "2026-11-02T21:35:00Z",
+    "periodFrom": "2026-11-02T16:00:00Z",
+    "periodTo": "2026-11-02T21:00:00Z",
+    "cards": 1,
+    "landed": 1,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "landed"
+    ],
+    "findings": 0,
+    "judged": false
+   },
+   {
+    "id": "tm-self-7",
+    "kind": "tm",
+    "status": "facts-only",
+    "instance": "tm-self-7",
+    "factsAt": "2026-11-02T20:05:00Z",
+    "sealedAt": "2026-11-02T20:35:00Z",
+    "periodFrom": "2026-11-02T15:00:00Z",
+    "periodTo": "2026-11-02T20:00:00Z",
+    "cards": 1,
+    "landed": 1,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "landed"
+    ],
+    "findings": 0,
+    "judged": false
+   },
+   {
+    "id": "tm-self-6",
+    "kind": "tm",
+    "status": "facts-only",
+    "instance": "tm-self-6",
+    "factsAt": "2026-11-02T19:05:00Z",
+    "sealedAt": "2026-11-02T19:35:00Z",
+    "periodFrom": "2026-11-02T14:00:00Z",
+    "periodTo": "2026-11-02T19:00:00Z",
+    "cards": 1,
+    "landed": 1,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "landed"
+    ],
+    "findings": 0,
+    "judged": false
+   },
+   {
+    "id": "tm-self-5",
+    "kind": "tm",
+    "status": "facts-only",
+    "instance": "tm-self-5",
+    "factsAt": "2026-11-02T18:05:00Z",
+    "sealedAt": "2026-11-02T18:35:00Z",
+    "periodFrom": "2026-11-02T13:00:00Z",
+    "periodTo": "2026-11-02T18:00:00Z",
+    "cards": 1,
+    "landed": 0,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "close"
+    ],
+    "findings": 1,
+    "judged": false
+   },
+   {
+    "id": "tm-self-4",
+    "kind": "tm",
+    "status": "judged",
+    "instance": "tm-self-4",
+    "factsAt": "2026-11-02T17:05:00Z",
+    "judgedAt": "2026-11-02T17:15:00Z",
+    "sealedAt": "2026-11-02T17:15:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T17:00:00Z",
+    "cards": 3,
+    "landed": 2,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 4,
+    "judged": true
+   }
+  ]
+ },
+ "byInstance": {
+  "n": 2,
+  "list": [
+   {
+    "id": "bm-1",
+    "kind": "bm",
+    "status": "judged",
+    "covers": [
+     "tm-self-4",
+     "tm-self-5",
+     "tm-self-6",
+     "tm-self-7",
+     "tm-self-8"
+    ],
+    "factsAt": "2026-11-02T23:00:00Z",
+    "judgedAt": "2026-11-02T23:20:00Z",
+    "sealedAt": "2026-11-02T23:20:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T21:00:00Z",
+    "cards": 7,
+    "landed": 5,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 0,
+    "judged": true
+   },
+   {
+    "id": "tm-self-4",
+    "kind": "tm",
+    "status": "judged",
+    "instance": "tm-self-4",
+    "factsAt": "2026-11-02T17:05:00Z",
+    "judgedAt": "2026-11-02T17:15:00Z",
+    "sealedAt": "2026-11-02T17:15:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T17:00:00Z",
+    "cards": 3,
+    "landed": 2,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 4,
+    "judged": true
+   }
+  ]
+ },
+ "rollups": {
+  "n": 1,
+  "list": [
+   {
+    "id": "bm-1",
+    "kind": "bm",
+    "status": "judged",
+    "covers": [
+     "tm-self-4",
+     "tm-self-5",
+     "tm-self-6",
+     "tm-self-7",
+     "tm-self-8"
+    ],
+    "factsAt": "2026-11-02T23:00:00Z",
+    "judgedAt": "2026-11-02T23:20:00Z",
+    "sealedAt": "2026-11-02T23:20:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T21:00:00Z",
+    "cards": 7,
+    "landed": 5,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 0,
+    "judged": true
+   }
+  ]
+ },
+ "detail": {
+  "tm-self-4": {
+   "summary": {
+    "id": "tm-self-4",
+    "kind": "tm",
+    "status": "judged",
+    "instance": "tm-self-4",
+    "factsAt": "2026-11-02T17:05:00Z",
+    "judgedAt": "2026-11-02T17:15:00Z",
+    "sealedAt": "2026-11-02T17:15:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T17:00:00Z",
+    "cards": 3,
+    "landed": 2,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 4,
+    "judged": true
+   },
+   "doc": {
+    "v": 1,
+    "kind": "tm",
+    "id": "tm-self-4",
+    "instance": "tm-self-4",
+    "board": "self",
+    "capacity": 5,
+    "created_at": "2026-11-02T09:00:00+01:00",
+    "retired_at": "2026-11-02T18:00:00+01:00",
+    "status": "judged",
+    "facts_at": "2026-11-02T18:05:00+01:00",
+    "judged_at": "2026-11-02T18:15:00+01:00",
+    "sealed_at": "2026-11-02T18:15:00+01:00",
+    "slots": [
+     {
+      "card": "2026-11-02-pm-a",
+      "go_at": "2026-11-02T08:00:00+01:00",
+      "assigned_at": "2026-11-02T09:00:00+01:00",
+      "ended_at": "2026-11-02T13:00:00+01:00",
+      "outcome": "landed",
+      "lead_h": 5.0,
+      "episodes": [
+       "2026-11-02-pm-a:run-silent:20261102T1000"
+      ],
+      "director_wait_min": 0
+     },
+     {
+      "card": "2026-11-02-pm-b",
+      "go_at": "2026-11-02T07:00:00+01:00",
+      "assigned_at": "2026-11-02T09:00:00+01:00",
+      "ended_at": "2026-11-02T16:00:00+01:00",
+      "outcome": "landed",
+      "lead_h": 9.0,
+      "episodes": [],
+      "director_wait_min": 0
+     },
+     {
+      "card": "2026-11-02-pm-c",
+      "go_at": "2026-11-02T09:00:00+01:00",
+      "assigned_at": "2026-11-02T10:00:00+01:00",
+      "ended_at": "2026-11-02T18:00:00+01:00",
+      "outcome": "close",
+      "lead_h": null,
+      "episodes": [
+       "2026-11-02-pm-c:blocked:20261102T1100",
+       "2026-11-02-pm-c:blocked:20261102T1400"
+      ],
+      "director_wait_min": 0
+     }
+    ],
+    "metrics": {
+     "cards": 3,
+     "landed": 2,
+     "closed": 1,
+     "reassigned": 0,
+     "lead_h_p50": 5.0,
+     "lead_h_max": 9.0,
+     "episodes": 3,
+     "by_cause": {
+      "blocked": 2,
+      "run-silent": 1
+     },
+     "repeat_causes": [
+      [
+       "blocked",
+       "2026-11-02-pm-c",
+       2
+      ]
+     ],
+     "remedied_pct": 33,
+     "outcomes": {
+      "cleared": 1,
+      "closed": 1,
+      "moved": 1
+     },
+     "acts": {
+      "look": 1,
+      "note": 1,
+      "nudge": 1
+     },
+     "refused": {
+      "n": 0,
+      "top": null
+     },
+     "asides": {
+      "n": 0,
+      "usd": 0
+     },
+     "wakes": {
+      "n": 2,
+      "failed": 1,
+      "usd": 0.38
+     },
+     "director_wait_min": {
+      "n": 0,
+      "p50": null,
+      "max": null
+     },
+     "grants": 0,
+     "retries": 0
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "kind": "worked",
+      "rule": "moved-after-remedy",
+      "text": "2026-11-02-pm-a run-silent moved after nudge",
+      "evidence": [
+       "2026-11-02-pm-a:run-silent:20261102T1000"
+      ]
+     },
+     {
+      "id": "f2",
+      "kind": "worked_less",
+      "rule": "repeat-cause",
+      "text": "blocked 2 times on 2026-11-02-pm-c",
+      "evidence": [
+       "2026-11-02-pm-c:blocked:20261102T1100",
+       "2026-11-02-pm-c:blocked:20261102T1400"
+      ]
+     },
+     {
+      "id": "f3",
+      "kind": "worked_less",
+      "rule": "closed-or-reassigned",
+      "text": "2026-11-02-pm-c closed without landing",
+      "evidence": [
+       "2026-11-02-pm-c"
+      ]
+     },
+     {
+      "id": "f4",
+      "kind": "worked_less",
+      "rule": "wake-failed",
+      "text": "1 of 2 wakes failed",
+      "evidence": [
+       "R-tm4-2"
+      ]
+     }
+    ],
+    "judgment": {
+     "by": "tm-self-4",
+     "run": "R-tm4-1",
+     "worked": [
+      {
+       "text": "The nudge moved the silent run on 2026-11-02-pm-a within the hour",
+       "evidence": [
+        "f1"
+       ]
+      }
+     ],
+     "worked_less": [
+      {
+       "text": "2026-11-02-pm-c stayed blocked twice and was closed without landing",
+       "evidence": [
+        "f2",
+        "f3"
+       ]
+      }
+     ],
+     "lessons": [
+      {
+       "text": "A second block on one card calls for the Director, not a third wait",
+       "evidence": [
+        "2026-11-02-pm-c"
+       ]
+      }
+     ],
+     "suggestions": [
+      {
+       "text": "Escalate a card at its second blocked episode",
+       "cause": "blocked",
+       "evidence": [
+        "f2"
+       ],
+       "expected_effect": "one closed card fewer a week"
+      }
+     ]
+    },
+    "index": {
+     "causes": [
+      "blocked",
+      "run-silent"
+     ],
+     "outcomes": [
+      "close",
+      "landed"
+     ],
+     "period": [
+      "2026-11-02T09:00:00+01:00",
+      "2026-11-02T18:00:00+01:00"
+     ]
+    },
+    "dropped": []
+   },
+   "md": "# Post-mortem tm-self-4 · 2026-11-02 → 2026-11-02 · judged\n\n| card | outcome | Go → end | lead | episodes |\n| --- | --- | --- | --- | --- |\n| 2026-11-02-pm-a | landed | 11-02 08:00 → 11-02 13:00 | 5.0 h | 1 |\n| 2026-11-02-pm-b | landed | 11-02 07:00 → 11-02 16:00 | 9.0 h | 0 |\n| 2026-11-02-pm-c | close | 11-02 09:00 → 11-02 18:00 | – | 2 |\n\n## Metrics\n- cards 3 · landed 2 · closed 1 · reassigned 0 · lead p50 5.0 h · max 9.0 h\n- episodes 3 (blocked 2, run-silent 1) · remedied 33 % · outcomes cleared 1, closed 1, moved 1\n- acts look 1, note 1, nudge 1 · refused 0 · asides 0 (0 $) · wakes 2 (1 failed, 0.38 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n\n## What worked\n- f1 2026-11-02-pm-a run-silent moved after nudge [2026-11-02-pm-a:run-silent:20261102T1000]\n- The nudge moved the silent run on 2026-11-02-pm-a within the hour [f1]\n\n## What worked less\n- f2 blocked 2 times on 2026-11-02-pm-c [2026-11-02-pm-c:blocked:20261102T1100, 2026-11-02-pm-c:blocked:20261102T1400]\n- f3 2026-11-02-pm-c closed without landing [2026-11-02-pm-c]\n- f4 1 of 2 wakes failed [R-tm4-2]\n- 2026-11-02-pm-c stayed blocked twice and was closed without landing [f2, f3]\n\n## Lessons / Suggestions\n- Lesson: A second block on one card calls for the Director, not a third wait [2026-11-02-pm-c]\n- Suggestion (blocked): Escalate a card at its second blocked episode → one closed card fewer a week [f2]\n"
+  },
+  "tm-self-5": {
+   "summary": {
+    "id": "tm-self-5",
+    "kind": "tm",
+    "status": "facts-only",
+    "instance": "tm-self-5",
+    "factsAt": "2026-11-02T18:05:00Z",
+    "sealedAt": "2026-11-02T18:35:00Z",
+    "periodFrom": "2026-11-02T13:00:00Z",
+    "periodTo": "2026-11-02T18:00:00Z",
+    "cards": 1,
+    "landed": 0,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "close"
+    ],
+    "findings": 1,
+    "judged": false
+   },
+   "doc": {
+    "v": 1,
+    "kind": "tm",
+    "id": "tm-self-5",
+    "instance": "tm-self-5",
+    "board": "self",
+    "capacity": 5,
+    "created_at": "2026-11-02T14:00:00+01:00",
+    "retired_at": "2026-11-02T19:00:00+01:00",
+    "status": "facts-only",
+    "facts_at": "2026-11-02T19:05:00+01:00",
+    "judged_at": null,
+    "sealed_at": "2026-11-02T19:35:00+01:00",
+    "slots": [
+     {
+      "card": "2026-11-02-pm-5",
+      "go_at": "2026-11-02T14:00:00+01:00",
+      "assigned_at": "2026-11-02T14:00:00+01:00",
+      "ended_at": "2026-11-02T19:00:00+01:00",
+      "outcome": "close",
+      "lead_h": null,
+      "episodes": [],
+      "director_wait_min": 0
+     }
+    ],
+    "metrics": {
+     "cards": 1,
+     "landed": 0,
+     "closed": 1,
+     "reassigned": 0,
+     "lead_h_p50": null,
+     "lead_h_max": null,
+     "episodes": 0,
+     "by_cause": {},
+     "repeat_causes": [],
+     "remedied_pct": null,
+     "outcomes": {},
+     "acts": {},
+     "refused": {
+      "n": 0,
+      "top": null
+     },
+     "asides": {
+      "n": 0,
+      "usd": 0
+     },
+     "wakes": {
+      "n": 0,
+      "failed": 0,
+      "usd": 0
+     },
+     "director_wait_min": {
+      "n": 0,
+      "p50": null,
+      "max": null
+     },
+     "grants": 0,
+     "retries": 0
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "kind": "worked_less",
+      "rule": "closed-or-reassigned",
+      "text": "2026-11-02-pm-5 closed without landing",
+      "evidence": [
+       "2026-11-02-pm-5"
+      ]
+     }
+    ],
+    "judgment": null,
+    "index": {
+     "causes": [],
+     "outcomes": [
+      "close"
+     ],
+     "period": [
+      "2026-11-02T14:00:00+01:00",
+      "2026-11-02T19:00:00+01:00"
+     ]
+    },
+    "sealed_why": "no judgment in time"
+   },
+   "md": "# Post-mortem tm-self-5 · 2026-11-02 → 2026-11-02 · facts-only\n\n| card | outcome | Go → end | lead | episodes |\n| --- | --- | --- | --- | --- |\n| 2026-11-02-pm-5 | close | 11-02 14:00 → 11-02 19:00 | – | 0 |\n\n## Metrics\n- cards 1 · landed 0 · closed 1 · reassigned 0 · lead p50 – h · max – h\n- episodes 0 (none) · remedied – % · outcomes none\n- acts none · refused 0 · asides 0 (0 $) · wakes 0 (0 failed, 0 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n\n## What worked\n\n## What worked less\n- f1 2026-11-02-pm-5 closed without landing [2026-11-02-pm-5]\n\n## Lessons / Suggestions\n_No judgment: facts only._\n"
+  },
+  "tm-self-9": {
+   "summary": {
+    "id": "tm-self-9",
+    "kind": "tm",
+    "status": "facts",
+    "instance": "tm-self-9",
+    "factsAt": "2026-11-02T22:05:00Z",
+    "periodFrom": "2026-11-02T17:00:00Z",
+    "periodTo": "2026-11-02T22:00:00Z",
+    "cards": 1,
+    "landed": 1,
+    "episodes": 0,
+    "causes": [],
+    "outcomes": [
+     "landed"
+    ],
+    "findings": 0,
+    "judged": false
+   },
+   "doc": {
+    "v": 1,
+    "kind": "tm",
+    "id": "tm-self-9",
+    "instance": "tm-self-9",
+    "board": "self",
+    "capacity": 5,
+    "created_at": "2026-11-02T18:00:00+01:00",
+    "retired_at": "2026-11-02T23:00:00+01:00",
+    "status": "facts",
+    "facts_at": "2026-11-02T23:05:00+01:00",
+    "judged_at": null,
+    "sealed_at": null,
+    "slots": [
+     {
+      "card": "2026-11-02-pm-9",
+      "go_at": "2026-11-02T18:00:00+01:00",
+      "assigned_at": "2026-11-02T18:00:00+01:00",
+      "ended_at": "2026-11-02T23:00:00+01:00",
+      "outcome": "landed",
+      "lead_h": 5.0,
+      "episodes": [],
+      "director_wait_min": 0
+     }
+    ],
+    "metrics": {
+     "cards": 1,
+     "landed": 1,
+     "closed": 0,
+     "reassigned": 0,
+     "lead_h_p50": 5.0,
+     "lead_h_max": 5.0,
+     "episodes": 0,
+     "by_cause": {},
+     "repeat_causes": [],
+     "remedied_pct": null,
+     "outcomes": {},
+     "acts": {},
+     "refused": {
+      "n": 0,
+      "top": null
+     },
+     "asides": {
+      "n": 0,
+      "usd": 0
+     },
+     "wakes": {
+      "n": 0,
+      "failed": 0,
+      "usd": 0
+     },
+     "director_wait_min": {
+      "n": 0,
+      "p50": null,
+      "max": null
+     },
+     "grants": 0,
+     "retries": 0
+    },
+    "findings": [],
+    "judgment": null,
+    "index": {
+     "causes": [],
+     "outcomes": [
+      "landed"
+     ],
+     "period": [
+      "2026-11-02T18:00:00+01:00",
+      "2026-11-02T23:00:00+01:00"
+     ]
+    }
+   },
+   "md": "# Post-mortem tm-self-9 · 2026-11-02 → 2026-11-02 · facts\n\n| card | outcome | Go → end | lead | episodes |\n| --- | --- | --- | --- | --- |\n| 2026-11-02-pm-9 | landed | 11-02 18:00 → 11-02 23:00 | 5.0 h | 0 |\n\n## Metrics\n- cards 1 · landed 1 · closed 0 · reassigned 0 · lead p50 5.0 h · max 5.0 h\n- episodes 0 (none) · remedied – % · outcomes none\n- acts none · refused 0 · asides 0 (0 $) · wakes 0 (0 failed, 0 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n\n## What worked\n\n## What worked less\n\n## Lessons / Suggestions\n_Waiting for the task-master's judgment._\n"
+  },
+  "bm-1": {
+   "summary": {
+    "id": "bm-1",
+    "kind": "bm",
+    "status": "judged",
+    "covers": [
+     "tm-self-4",
+     "tm-self-5",
+     "tm-self-6",
+     "tm-self-7",
+     "tm-self-8"
+    ],
+    "factsAt": "2026-11-02T23:00:00Z",
+    "judgedAt": "2026-11-02T23:20:00Z",
+    "sealedAt": "2026-11-02T23:20:00Z",
+    "periodFrom": "2026-11-02T08:00:00Z",
+    "periodTo": "2026-11-02T21:00:00Z",
+    "cards": 7,
+    "landed": 5,
+    "episodes": 3,
+    "causes": [
+     "blocked",
+     "run-silent"
+    ],
+    "outcomes": [
+     "close",
+     "landed"
+    ],
+    "findings": 0,
+    "judged": true
+   },
+   "doc": {
+    "v": 1,
+    "kind": "bm",
+    "id": "bm-1",
+    "covers": [
+     "tm-self-4",
+     "tm-self-5",
+     "tm-self-6",
+     "tm-self-7",
+     "tm-self-8"
+    ],
+    "period": [
+     "2026-11-02T09:00:00+01:00",
+     "2026-11-02T22:00:00+01:00"
+    ],
+    "status": "judged",
+    "facts_at": "2026-11-03T00:00:00+01:00",
+    "judged_at": "2026-11-03T00:20:00+01:00",
+    "sealed_at": "2026-11-03T00:20:00+01:00",
+    "metrics": {
+     "instances": 5,
+     "cards": 7,
+     "landed": 5,
+     "closed": 2,
+     "reassigned": 0,
+     "lead_h_p50": 5.0,
+     "lead_h_max": 9.0,
+     "episodes": 3,
+     "by_cause": {
+      "blocked": 2,
+      "run-silent": 1
+     },
+     "remedied_pct": 33,
+     "outcomes": {
+      "cleared": 1,
+      "closed": 1,
+      "moved": 1
+     },
+     "acts": {
+      "look": 1,
+      "note": 1,
+      "nudge": 1
+     },
+     "refused": {
+      "n": 0,
+      "top": null
+     },
+     "asides": {
+      "n": 0,
+      "usd": 0.0
+     },
+     "wakes": {
+      "n": 2,
+      "failed": 1,
+      "usd": 0.38
+     },
+     "director_wait_min": {
+      "n": 0,
+      "p50": null,
+      "max": null
+     },
+     "grants": 0,
+     "retries": 0
+    },
+    "recurring": [
+     {
+      "theme": "closed-or-reassigned",
+      "rule": "closed-or-reassigned",
+      "cause": null,
+      "n": 2,
+      "instances": [
+       "tm-self-4",
+       "tm-self-5"
+      ]
+     }
+    ],
+    "suggestions": [
+     {
+      "text": "Escalate a card at its second blocked episode",
+      "cause": "blocked",
+      "expected_effect": "one closed card fewer a week",
+      "evidence": [
+       "tm-self-4/f2"
+      ],
+      "from": [
+       "tm-self-4"
+      ],
+      "covered_by": null
+     }
+    ],
+    "bm": {
+     "wakes": 0,
+     "failed": 0,
+     "usd": 0,
+     "tell_director": 0,
+     "reassigns": 0
+    },
+    "proposals": [],
+    "judgment": {
+     "by": "boardmaster",
+     "run": "R-bm-1",
+     "worked": [
+      {
+       "text": "Four of five instances landed every card they held",
+       "evidence": [
+        "tm-self-5",
+        "tm-self-6"
+       ]
+      }
+     ],
+     "worked_less": [
+      {
+       "text": "tm-self-4 closed a card blocked twice",
+       "evidence": [
+        "tm-self-4"
+       ]
+      }
+     ],
+     "lessons": [],
+     "suggestions": [],
+     "proposals_review": []
+    },
+    "index": {
+     "causes": [
+      "blocked",
+      "run-silent"
+     ],
+     "outcomes": [
+      "close",
+      "landed"
+     ],
+     "period": [
+      "2026-11-02T09:00:00+01:00",
+      "2026-11-02T22:00:00+01:00"
+     ]
+    },
+    "dropped": []
+   },
+   "md": "# Post-mortem bm-1 · 2026-11-02 → 2026-11-02 · judged\n\nCovers: tm-self-4, tm-self-5, tm-self-6, tm-self-7, tm-self-8\nProposals: none\n\n## Recurring\n- closed-or-reassigned in 2 instances (tm-self-4, tm-self-5)\n\n## Metrics\n- cards 7 · landed 5 · closed 2 · reassigned 0 · lead p50 5.0 h · max 9.0 h\n- episodes 3 (blocked 2, run-silent 1) · remedied 33 % · outcomes cleared 1, closed 1, moved 1\n- acts look 1, note 1, nudge 1 · refused 0 · asides 0 (0 $) · wakes 2 (1 failed, 0.38 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n\n## What worked\n- Four of five instances landed every card they held [tm-self-5, tm-self-6]\n\n## What worked less\n- tm-self-4 closed a card blocked twice [tm-self-4]\n\n## Lessons / Suggestions\n- Suggestion (blocked): Escalate a card at its second blocked episode (from tm-self-4)\n_None._\n"
+  }
+ },
+ "notFound": {
+  "status": 404,
+  "body": {
+   "ok": false,
+   "error": {
+    "code": "not-found",
+    "message": "aucun post-mortem tm-self-1",
+    "field": "id"
+   }
+  }
+ }
+}
