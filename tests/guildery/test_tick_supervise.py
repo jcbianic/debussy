@@ -385,5 +385,40 @@ class Liveness(WakeCase):
         self.assertEqual([("cost_usd" in l, l["verb"]) for l in ledger], [(False, "wake"), (False, "wake")])
 
 
+class WakeDry(WakeCase):
+    """SUP_WAKE=dry and --dry-run (SUP-11 slice 6): what would be woken is said, never launched."""
+    mode = "dry"
+
+    def test_dry_says_it_would_wake_writes_the_brief_once_and_launches_nothing(self):
+        self.tick(0)
+        self.tick(21)
+        self.assertIn("supervise: would wake tm-self-1 (changed: d1 run-silent)", self.log())
+        brief = (self.home / "runtime/supervision/briefs/tm-self-1.md").read_text()
+        self.assertIn("reason: changed: d1 run-silent", brief)
+        self.assertIn("- d1 · moving → run-silent", brief)
+        self.assertEqual(self.tm()["wake"]["seen"], {"d1": f"run-silent|{self.r1}"})
+        self.tick(22)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+        self.assertEqual(self.launches(), [])
+
+    def test_a_dry_run_under_on_prints_the_wake_and_writes_nothing(self):
+        self.mode = "on"
+        self.tick(0)
+        before = (self.home / "runtime/supervision/tm/tm-self-1.json").read_text()
+        self.tick(21, dry=True)
+        self.assertIn("    act: wake tm-self-1 (changed: d1 run-silent)", self.dry_lines())
+        self.assertEqual((self.home / "runtime/supervision/tm/tm-self-1.json").read_text(), before)
+        self.assertFalse((self.home / "runtime/supervision/briefs").exists())
+        self.assertEqual(self.launches(), [])
+
+    def test_no_improve_launches_nothing_and_changes_no_registry(self):
+        self.mode = "on"
+        self.tick(0)
+        before = (self.home / "runtime/supervision/tm/tm-self-1.json").read_text()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.tick(21)
+        self.assertEqual(((self.home / "runtime/supervision/tm/tm-self-1.json").read_text(), self.launches()), (before, []))
+
+
 if __name__ == "__main__":
     unittest.main()
