@@ -176,6 +176,7 @@
   "src/guildery/domain/boardmaster_wake.py": ["tests/guildery/test_boardmaster_wake.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_boardmaster.py": ["tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/domain/taskmaster_wake.py": ["tests/guildery/test_taskmaster_wake.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/domain/escalation.py": ["tests/guildery/test_escalation.py", "tests/test_architecture.py"],
   "src/guildery/domain/episodes.py": ["tests/guildery/test_episodes.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/domain/incidents.py": ["tests/guildery/test_incidents.py", "tests/guildery/test_supervision_scan.py", "tests/bin/test_guildery_incidents.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_incidents.py": ["tests/bin/test_guildery_incidents.py", "tests/test_architecture.py"],
