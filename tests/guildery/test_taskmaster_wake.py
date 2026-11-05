@@ -92,6 +92,21 @@ class Decide(unittest.TestCase):
         # another item is another ask
         self.assertTrue(go(old, [cls("d15", "director-overdue", "q3@2026-11-05T13:00:00Z")]).wake)
 
+    def test_an_old_bare_flag_is_rewritten_once_so_a_reframe_asks_again(self):
+        # review 3 S1.1: a bare `d15|verdict` kept while the card stays in custody matched every later `verdict@…` forever
+        t1, t2 = "verdict@2026-11-05T13:00:00Z", "verdict@2026-11-05T14:00:00Z"
+        first = cls("d15", "director-overdue", t1)
+        old = State(digest=supervision.digest([first]), seen={"d15": "director-overdue|verdict"}, flagged=("d15|verdict",))
+        d = go(old, [first])
+        self.assertEqual((d.wake, d.save, d.flagged), (False, True, ("d15|" + t1,)))
+        st = State(d.digest, d.seen, d.flagged)
+        d = go(st, [cls("d15", "moving", "r2")])
+        st = State(d.digest, d.seen, d.flagged) if d.save else st
+        d = go(st, [cls("d15", "director-overdue", t2)])
+        self.assertEqual((d.wake, d.reason), (True, "changed: d15 director-overdue"))
+        # a bare flag that matches nothing the card is now is dropped
+        self.assertEqual(go(State(digest="x", flagged=("d15|verdict",)), [cls("d15", "moving", "r2")]).flagged, ())
+
     def test_the_state_reads_a_wake_document_and_nothing_malformed(self):
         s = state_of({"digest": "h", "seen": {"d1": "moving|R1", "d2": 3}, "flagged": ["d15|q2", 4]}, retired=True)
         self.assertEqual(s, State("h", {"d1": "moving|R1"}, ("d15|q2",), True, False))
