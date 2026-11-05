@@ -59,6 +59,16 @@ class BoardmasterPrompt(unittest.TestCase):
                 self.assertIn(needle, governor)
         self.assertNotIn("cards go to their session, not to you", governor)
 
+    def test_the_governor_s_debloquer_rule_for_an_orchestrated_card_holds_only_while_the_board_master_does(self):
+        """Review 2, Q4: outside the SUP_BM clause, « point the Director to « Relancer » » overrode the general « Débloquer »
+        rule (act in the same turn) even with SUP_BM off."""
+        governor = " ".join((ROOT / "operating/prompts/governor.md").read_text().split())
+        self.assertIn("While the Board Master holds them (SUP_BM=on, its acts not off, not down), these escalations are not yours: "
+                      "the Board Master's, and in a « Débloquer » thread on such a card you point the Director to « Relancer » "
+                      "rather than tell its run yourself.", governor)
+        self.assertIn("Off or down, a « Débloquer » thread on such a card follows the rule above", governor)
+        self.assertNotIn("In a « Débloquer » thread on such a card, point the Director", governor)
+
     def test_its_verbs_are_exactly_the_board_master_s(self):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))
         self.assertEqual(named, {v for v, r in RULES.items() if BM in r.who})
