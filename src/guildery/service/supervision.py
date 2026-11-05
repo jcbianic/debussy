@@ -102,9 +102,11 @@ bin/guildery supervise retry <card>                               1 per episode,
 bin/guildery supervise reassign <card> --to new|<tm>              3 per day
 bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
 bin/guildery supervise tell-director -- "text"                    3 per day
+bin/guildery supervise message --to <tm> -- "text"                4 per day: to a task-master's inbox (it wakes it; it answers by escalate)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 bin/guildery supervise propose -- <idea json>                     comes with SUP-13: it answers « not yet » meanwhile
-(exit 0 done, 3 refused with why on stderr: a cap, the card's class; every call is a line of the ledger)""",
+SUP_BM_ACTS holds your acts: off look, aside, memo, report; talk adds note, tell-director, message; on adds retry, reassign, propose
+(exit 0 done, 3 refused with why on stderr: a cap, the card's class, SUP_BM_ACTS; every call is a line of the ledger)""",
 }
 _END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
         "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}

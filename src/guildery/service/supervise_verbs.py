@@ -7,7 +7,8 @@
   1. the arguments (each verb's `needs`, its text limit, a valid card id): Done 2, nothing written;
   2. the caller: a task-master's (tm-<board>-<n>) or the Board Master's session (switches.supervisor_caller), never a
      dispatcher, another session or none;
-  3. the verb is one of its kind's (guildery.domain.supervise_caps.RULES);
+  3. the verb is one of its kind's (guildery.domain.supervise_caps.RULES), and SUP_BM_ACTS allows it to the Board Master
+     (supervise_caps.acts_refusal: off look, aside, memo, report; talk adds note, tell-director, message; on all);
   4. operating/NO_IMPROVE holds every verb;
   5. a card verb's card is live: in Supervision.scan(), class not closed;
   6. a task-master holds it in custody (Custody.holder); the Board Master holds every card of the board;
@@ -30,8 +31,8 @@ resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtim
 zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
 Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
 runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
-(runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply). propose answers
-2, not yet (SUP-13).
+(runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
+of a live task-master's inbox from boardmaster, Supervision.post: it wakes it). propose answers 2, not yet (SUP-13).
 """
 from __future__ import annotations
 
@@ -161,6 +162,8 @@ class SupervisorVerbs:
             return self._refuse(by, c, ctx, f"{by}: only a task-master's or the Board Master's session calls a supervisor verb")
         if kind not in rule.who:
             return self._refuse(by, c, ctx, supervise_caps.refusal(c.verb, kind=kind, now=self._clock(), tz=PARIS))
+        if held := supervise_caps.acts_refusal(c.verb, kind, (self._settings.get("SUP_BM_ACTS") or "off").strip()):
+            return self._refuse(by, c, ctx, held)
         switches = Switches(self._home, self._settings)
         if switches.on("NO_IMPROVE"):
             return self._refuse(by, c, ctx, switches.refusal("NO_IMPROVE"))
@@ -370,6 +373,14 @@ class SupervisorVerbs:
         self._sup.reply(who, c.text.strip())
         return "told the Director (runtime/supervision/outbox/boardmaster.jsonl)\n", "", None
 
+    def _message(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
+        """A message in the task-master's inbox (Supervision.post, from boardmaster): it wakes it; it answers by escalate."""
+        live = {i.id for i in self._custody.registry().instances if i.retired_at is None}
+        if c.to not in live:
+            raise _Refused(f"message: {c.to} is no live task-master ({', '.join(sorted(live)) or 'none'})")
+        path = self._sup.post(c.to, c.text.strip(), sender=who)
+        return f"told {c.to} ({path.name})\n", path.name, None
+
     # ------------------------------------------------------------------ internal
 
     def _retry_doc(self, who: str, run: str) -> dict:
@@ -413,6 +424,8 @@ def _faults(c: Call, rule: supervise_caps.Rule) -> str:
         return f"{c.verb}: takes no {', '.join(extra)}"
     if c.topic and c.topic not in NOTE_TOPICS:
         return f"{c.verb}: topic one of {'|'.join(NOTE_TOPICS)}"
+    if c.to and c.verb == "message" and not _INSTANCE.fullmatch(c.to):
+        return f"{c.verb}: --to tm-<board>-<n>"
     if c.to and c.to != "new" and not _INSTANCE.fullmatch(c.to):
         return f"{c.verb}: --to new or tm-<board>-<n>"
     if c.card and not ID.fullmatch(c.card):

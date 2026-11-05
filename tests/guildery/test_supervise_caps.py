@@ -223,5 +223,37 @@ class Limits(unittest.TestCase):
         self.assertEqual(set(R["look"].needs), {"card"})
 
 
+class Acts(unittest.TestCase):
+    """SUP_BM_ACTS (SUP-13): what the Board Master may do before SUP-14 reroutes the governor's escalations to it."""
+
+    def test_off_allows_looking_and_writing_its_own_files_only(self):
+        for verb in ("look", "aside", "memo", "report"):
+            self.assertEqual(supervise_caps.acts_refusal(verb, "boardmaster", "off"), "", verb)
+        for verb in ("note", "tell-director", "message", "retry", "reassign"):
+            self.assertIn("SUP_BM_ACTS=off", supervise_caps.acts_refusal(verb, "boardmaster", "off"), verb)
+
+    def test_talk_adds_note_tell_director_and_message_on_adds_the_rest(self):
+        for verb in ("note", "tell-director", "message"):
+            self.assertEqual(supervise_caps.acts_refusal(verb, "boardmaster", "talk"), "", verb)
+        for verb in ("retry", "reassign"):
+            self.assertIn("SUP_BM_ACTS=talk", supervise_caps.acts_refusal(verb, "boardmaster", "talk"), verb)
+            self.assertEqual(supervise_caps.acts_refusal(verb, "boardmaster", "on"), "", verb)
+
+    def test_an_unknown_flag_is_off_and_a_task_master_is_never_held(self):
+        self.assertIn("SUP_BM_ACTS=off", supervise_caps.acts_refusal("note", "boardmaster", "yes"))
+        self.assertEqual(supervise_caps.acts_refusal("note", "tm", "off"), "")
+
+    def test_on_is_every_verb_of_the_board_master(self):
+        bm = {v for v, r in supervise_caps.RULES.items() if supervise_caps.BM in r.who}
+        self.assertEqual(set(supervise_caps.ACTS["on"]), bm)
+
+    def test_message_is_the_board_master_s_four_a_day_to_a_task_master(self):
+        r = supervise_caps.RULES["message"]
+        self.assertEqual((r.who, set(r.needs), r.day), (("boardmaster",), {"to", "text"}, 4))
+        lines = [line("message", by="boardmaster")] * 4
+        self.assertIn("4 per day", refusal("message", lines, kind="boardmaster", by="boardmaster", card=""))
+        self.assertIn("Board Master", refusal("message"))
+
+
 if __name__ == "__main__":
     unittest.main()
