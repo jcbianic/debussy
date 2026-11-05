@@ -25,7 +25,7 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('export type CommandKind = Command["kind"] | "later";', text)
         self.assertIn('| { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }', text)   # n° 6
         self.assertIn('| { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }', text)   # n° 8
-        self.assertIn('| { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }', text)   # n° 11
+        self.assertIn('| { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }', text)   # n° 11, 15
         self.assertIn('| { kind: "answers"; task: string; answers: AnswerInput[] }', text)   # n° 13
         self.assertEqual(text.count("ÉCART LOCAL Guildery"), 9)
 
