@@ -5,7 +5,9 @@ import type { Card, Step } from "~/data/types";
 import { lanesOf, NO_SUBJECT, splitRecent } from "~/utils/boardModel";
 import { VERDICT_STEPS } from "~/utils/home";
 import { boardContext } from "~/utils/newTask";
-const props = defineProps<{ sections: { step: Step; cards: Card[] }[]; bySubject?: boolean }>();
+// `collapsed` : une étape vide sous le filtre d'un superviseur (SUP-16), repliée à son titre ; `dimmed` : les cartes grisées par ce filtre.
+const props = defineProps<{ sections: { step: Step; cards: Card[]; collapsed?: boolean }[]; bySubject?: boolean; dimmed?: Set<string> }>();
+const dim = (c: Card) => props.dimmed?.has(c.task) || undefined;
 const { isLive: live } = useBoardLive();
 
 const TERMINAL = ["delivered", "closed", "rejected"];
@@ -53,7 +55,7 @@ const first = computed(() => props.sections[0]!.step);
 
 <template>
   <section class="col" :data-step="first.id" :data-stack="sections.length > 1 || undefined" :aria-label="sections.map((s) => s.step.label).join(' et ')">
-    <section v-for="s in sections" :key="s.step.id" class="sec" :data-step="s.step.id" :data-emphasis="VERDICT_STEPS.includes(s.step.id) || undefined" :aria-labelledby="`col-${s.step.id}`">
+    <section v-for="s in sections" :key="s.step.id" class="sec" :data-step="s.step.id" :data-emphasis="VERDICT_STEPS.includes(s.step.id) || undefined" :data-collapsed="s.collapsed || undefined" :aria-labelledby="`col-${s.step.id}`">
       <header class="head" :data-add="canAdd(s.step) || undefined">
         <h2 :id="`col-${s.step.id}`">{{ s.step.label }}</h2>
         <span class="count num">{{ s.cards.length }}</span>
@@ -63,13 +65,14 @@ const first = computed(() => props.sections[0]!.step);
         <UTooltip v-if="canAdd(s.step)" :text="L.board.newTask" :kbds="['meta', 'J']">
           <button type="button" class="add" :aria-label="L.board.newTask" @click="addHere"><UIcon name="i-lucide-plus" class="size-4" /></button>
         </UTooltip>
-        <p v-if="sections.length === 1" class="hint">{{ s.step.hint }}</p>
+        <p v-if="sections.length === 1 && !s.collapsed" class="hint">{{ s.step.hint }}</p>
       </header>
 
-      <div v-if="s.step.id === 'delivered'" class="groups">
+      <template v-if="s.collapsed"></template>
+      <div v-else-if="s.step.id === 'delivered'" class="groups">
         <h3 class="sub">{{ L.board.deliveredRecently }}</h3>
         <ul class="list" role="list">
-          <li v-for="c in delivered.recent" :key="c.task"><CardTile :card="c" inline /></li>
+          <li v-for="c in delivered.recent" :key="c.task"><CardTile :card="c" inline :dim="dim(c)" /></li>
           <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
         </ul>
         <section v-if="delivered.archive.length" class="grpbox">
@@ -84,14 +87,14 @@ const first = computed(() => props.sections[0]!.step);
                 <b>{{ g.subject }}</b><span class="n num">{{ g.cards.length }}</span>
                 <span v-if="!isOpen(s.step, g)" class="ids">{{ g.cards.slice(0, 2).map((c) => c.title).join(" · ") }}</span>
               </button>
-              <ul v-if="isOpen(s.step, g)" class="list rows" role="list"><li v-for="c in g.cards" :key="c.task"><CardTile :card="c" inline /></li></ul>
+              <ul v-if="isOpen(s.step, g)" class="list rows" role="list"><li v-for="c in g.cards" :key="c.task"><CardTile :card="c" inline :dim="dim(c)" /></li></ul>
             </section>
           </div>
         </section>
       </div>
 
       <ul v-else-if="!grouped(s.step)" class="list" role="list">
-        <li v-for="c in s.cards" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" /></li>
+        <li v-for="c in s.cards" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" :dim="dim(c)" /></li>
         <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
       </ul>
 
@@ -103,7 +106,7 @@ const first = computed(() => props.sections[0]!.step);
             <span v-if="liveIn(g)" class="gl num"><span class="led" />{{ liveIn(g) }}</span>
             <span v-if="!isOpen(s.step, g)" class="ids">{{ g.cards.slice(0, 2).map((c) => c.title).join(" · ") }}</span>
           </button>
-          <ul v-if="isOpen(s.step, g)" class="list rows" role="list"><li v-for="c in g.cards" :key="c.task"><CardTile :card="c" inline /></li></ul>
+          <ul v-if="isOpen(s.step, g)" class="list rows" role="list"><li v-for="c in g.cards" :key="c.task"><CardTile :card="c" inline :dim="dim(c)" /></li></ul>
         </section>
         <p v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</p>
       </div>
@@ -119,6 +122,7 @@ const first = computed(() => props.sections[0]!.step);
 .grp { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -4px -4px 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
 .grp:hover { background: color-mix(in oklab, var(--sk-ink) 8%, transparent); color: var(--sk-ink); } .grp[aria-pressed="true"] { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 12%, transparent); }
 .head[data-add] { grid-template-columns: 1fr auto auto auto; }
+.sec[data-collapsed] .head { padding-bottom: 2px; opacity: .7; }
 .add { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -4px -4px 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
 .add:hover { background: color-mix(in oklab, var(--sk-accent) 12%, transparent); color: var(--sk-accent); }
 .count { font: 600 12px var(--sk-font-mono); color: var(--sk-ink3); }

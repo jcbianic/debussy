@@ -4,7 +4,8 @@ import { liveLine, shortMinutes } from "~/utils/boardModel";
 import { reframing } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
 import { waitLine } from "~/utils/waiting";
-const props = defineProps<{ card: Card; inline?: boolean }>();
+// `dim` : grisée par le filtre d'un superviseur sur le board (SUP-16, « Griser ») : la carte d'un autre, lisible mais en retrait.
+const props = defineProps<{ card: Card; inline?: boolean; dim?: boolean }>();
 const { session, folded, density, closable, snap } = useConsole();
 const { closing, closeCard } = useCloseCard();
 const s = computed(() => session(props.card.session));
@@ -82,7 +83,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 </script>
 
 <template>
-  <article class="card" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-overdue="card.waitingDirector?.overdue || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
+  <article class="card" :data-dim="dim || undefined" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-overdue="card.waitingDirector?.overdue || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
     <span class="note" aria-hidden="true" />
 
     <!-- Replié : une ligne -->
@@ -179,6 +180,7 @@ html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 
 .card[data-activity="live"]::after { content: ""; position: absolute; left: 0; top: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--sk-ok) 50%, transparent); animation: sweep 1.8s linear infinite; pointer-events: none; }
 @keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 .card[data-activity="idle"] { opacity: .72; } .card[data-activity="idle"]:hover { opacity: 1; } .card[data-reframing] { opacity: 1; }
+.card[data-dim], .card[data-dim][data-activity] { opacity: .38; filter: grayscale(.85); } .card[data-dim]:hover { opacity: .75; }
 .live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 99px; background: var(--sk-ok); color: #fff; font-weight: 700; }
 .live .led { background: #fff; }
 .idle { display: inline-flex; color: var(--sk-ink3); }

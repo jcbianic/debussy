@@ -85,3 +85,40 @@ export function selectionQuery(q: Record<string, unknown>, s: Selection): Record
   const first = s.sup === "boardmaster" ? BM_TABS[0] : TM_TABS[0];
   return { ...rest, sup: s.sup, ...(s.tab !== first ? { tab: s.tab } : {}), ...(s.gray ? { gray: "1" } : {}) };
 }
+
+// ── Le kanban filtré sur la garde d'un task-master (prototype C ouvert) ──
+// Sa garde : les cartes de ses places (finies comprises), les finies, et celles que d'autres superviseurs gardent. null : pas de filtre
+// (le Board Master tient tout le board ; un superviseur inconnu de la vue).
+export type Custody = { cards: Set<string>; ended: Set<string>; others: Set<string> };
+
+export function custody(view: SupervisionView | null | undefined, id: string): Custody | null {
+  const inst = view?.instances.find((i) => i.id === id);
+  if (!view || !inst) return null;
+  const cards = new Set(inst.slots.map((s) => s.card));
+  const ended = new Set(inst.slots.filter((s) => s.endedAt).map((s) => s.card));
+  const others = new Set(view.instances.filter((i) => i.id !== id).flatMap((i) => i.slots.map((s) => s.card)).filter((c) => !cards.has(c)));
+  return { cards, ended, others };
+}
+
+export type FilterMode = "hide" | "dim";
+
+// Les colonnes gardées toutes ; « hide » ne garde que ses cartes (une étape sans elles revient `collapsed`, repliée à son titre), « dim »
+// les garde toutes et nomme les autres dans `dimmed`. `summary` : ce que la barre du filtre en dit (null sans filtre).
+export function filterBoard<C extends { task: string }, Col extends { id: string; cards: C[] }>(columns: Col[], c: Custody | null, mode: FilterMode): { columns: (Col & { collapsed: boolean })[]; dimmed: Set<string>; summary: string | null } {
+  if (!c) return { columns: columns.map((col) => ({ ...col, collapsed: false })), dimmed: new Set(), summary: null };
+  const all = columns.flatMap((col) => col.cards.map((x) => x.task));
+  const mine = all.filter((t) => c.cards.has(t));
+  const others = all.filter((t) => !c.cards.has(t));
+  const theirs = others.filter((t) => c.others.has(t)).length;
+  const rest = others.length - theirs;
+  const done = mine.filter((t) => c.ended.has(t)).length;
+  const verb = mode === "hide" ? "masquée" : "grisée";
+  const parts = [mine.length ? `${plural(mine.length, "carte", "cartes")}${done ? ` (${plural(done, "finie", "finies")})` : ""}` : "aucune de ses cartes au board"];
+  if (theirs) parts.push(`${theirs} ${theirs > 1 ? `cartes d'autres superviseurs ${verb}s` : `carte d'un autre superviseur ${verb}`}`);
+  if (rest) parts.push(`${rest} ${rest > 1 ? `autres cartes ${verb}s` : `autre carte ${verb}`}`);
+  const out = columns.map((col) => {
+    const cards = mode === "hide" ? col.cards.filter((x) => c.cards.has(x.task)) : col.cards;
+    return { ...col, cards, collapsed: mode === "hide" && !cards.length };
+  });
+  return { columns: out, dimmed: new Set(mode === "dim" ? others : []), summary: parts.join(" · ") };
+}
