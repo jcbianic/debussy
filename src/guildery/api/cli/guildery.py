@@ -43,7 +43,7 @@ from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.supervise_verbs import SupervisorVerbs
 from guildery.service.supervision import Supervision
-from guildery.service.switches import supervisor_caller
+from guildery.service.switches import supervisor_caller, tree_supervisor_caller
 
 from . import _incidents, _supervise
 
@@ -173,6 +173,9 @@ Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, n
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
+# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards. Not in
+# Sessions.open: a supervisor's `nudge` resumes a card's run through tell -> open from inside its session.
+_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
@@ -221,6 +224,11 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "spawn" and rest[:1] in (["-h"], ["--help"]):
         out.write(USAGE)
         return 0
+    if verb in _NOT_A_SUPERVISOR_S:
+        who = tree_supervisor_caller(code_root, env)
+        if who:
+            err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
+            return 3
     try:
         svc = sessions or Sessions.for_tree(code_root, env, warn=lambda text: print(text, file=err))
         return _VERBS[verb](svc, rest, out, err, env, code_root)
