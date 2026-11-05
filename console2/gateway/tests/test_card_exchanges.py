@@ -91,6 +91,19 @@ def test_the_design_phase_is_marked_topic_conception_on_a_question_and_on_a_prot
     assert "topic" not in e[5]["proof"]
 
 
+def test_a_supervisor_note_is_its_own_row_and_moves_nothing_of_the_cards_state(client):
+    full()
+    before = client.get(f"/api/card/{ID}").json()["exchanges"]
+    with JOURNAL.open("a") as f:
+        f.write(line(9, "note", "taskmaster", text="Le run tourne en rond depuis 20 min.", topic="flag", by="boardmaster") + "\n")
+    x = client.get(f"/api/card/{ID}").json()["exchanges"]
+    assert {k: x["entries"][-1][k] for k in ("from", "kind", "text", "topic", "by")} == {
+        "from": "taskmaster", "kind": "note", "text": "Le run tourne en rond depuis 20 min.", "topic": "flag", "by": "boardmaster"}
+    assert {k: x[k] for k in ("awaiting", "openQuestions", "ready", "validating", "phase")} == {
+        k: before[k] for k in ("awaiting", "openQuestions", "ready", "validating", "phase")}
+    assert all("topic" not in e and "by" not in e for e in x["entries"][:-1])
+
+
 def test_a_validation_request_is_answered_by_validate_or_refuse(client):
     full()
     with JOURNAL.open("a") as f:

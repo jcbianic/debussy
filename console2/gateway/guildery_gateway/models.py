@@ -654,8 +654,8 @@ class ExchangeView(View):
     """Une ligne du journal de la carte (memory/log/cards/<id>.jsonl), dans l'ordre du fichier. `id` : `<at>:<rang>`."""
     id: str
     at: str
-    kind: Literal["armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked"]
-    from_: Literal["orchestrator", "director", "engine"] = Field(alias="from")   # `from` est un mot réservé de Python
+    kind: Literal["armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note"]
+    from_: Literal["orchestrator", "director", "engine", "taskmaster"] = Field(alias="from")   # `from` est un mot réservé de Python
     say: Literal["update", "plan", "cadrage"] | None = None
     text: str | None = None
     title: str | None = None
@@ -664,6 +664,8 @@ class ExchangeView(View):
     answer: ExchangeAnswerView | None = None
     label: str | None = None
     proof: ExchangeProofView | None = None
+    topic: Literal["flag", "diagnosis", "act", "escalated"] | None = None   # n° 9, SUP-6 : la note d'un superviseur (`kind: note`)
+    by: str | None = None                                                   # qui la signe (`boardmaster`, `tm-<…>`)
 
 
 class ExchangesView(View):

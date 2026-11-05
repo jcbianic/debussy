@@ -39,8 +39,8 @@ export type ExchangeProofView = { name: string; url: string; kind: "image" | "vi
 export type ExchangeView = {
   id: string;
   at: string;
-  from: "orchestrator" | "director" | "engine";
-  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked";
+  from: "orchestrator" | "director" | "engine" | "taskmaster";
+  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked" | "note";
   say?: "update" | "plan" | "cadrage";
   text?: string;
   title?: string;
@@ -49,6 +49,9 @@ export type ExchangeView = {
   answer?: ExchangeAnswerView;
   label?: string;
   proof?: ExchangeProofView;
+  // n° 9, SUP-6 : la note d'un superviseur (`from: taskmaster`, `kind: note`), un avis, jamais une réponse ni un Go.
+  topic?: "flag" | "diagnosis" | "act" | "escalated";
+  by?: string;
 };
 export type ExchangesView = { phase?: string; awaiting: boolean; validating: boolean; ready: boolean; blocked?: string; openQuestions: string[]; entries: ExchangeView[] };
 

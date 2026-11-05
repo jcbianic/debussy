@@ -193,6 +193,22 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `Exchange*Vie
 +  exchanges?: ExchangesView;
 ```
 
+Amendement, 2026-11-05 (SUP-6, la note d'un superviseur) : le journal gagne l'expéditeur `taskmaster` et le genre `note` (un avis d'un superviseur de
+carte, task-master ou Board Master : `text`, `topic` flag|diagnosis|act|escalated, `by` qui la signe). La passerelle la sert comme une entrée de plus,
+avec `topic` et `by` ; elle ne change ni `awaiting`, ni `openQuestions`, ni `ready`. Additif : deux valeurs d'union et deux champs optionnels ; un cœur
+qui n'écrit pas de note ne les sert jamais, une console qui ne les connaît pas montre la ligne comme un échange ordinaire.
+
+```diff
+@@ contract/detail.ts, ExchangeView
+-  from: "orchestrator" | "director" | "engine";
+-  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked";
++  from: "orchestrator" | "director" | "engine" | "taskmaster";
++  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked" | "note";
+@@ contract/detail.ts, ExchangeView, après proof
++  topic?: "flag" | "diagnosis" | "act" | "escalated";
++  by?: string;
+```
+
 ## 10. Une carte orchestrée sur le board (`CardView.orchestrated`), et `message` servi pour elle seule, 2026-11-05 (lot 5 des cartes orchestrées)
 
 Le board et la fiche ne savaient pas qu'une carte est orchestrée : ni son mode, ni la phase de son journal, ni pourquoi elle attend. `CardView.orchestrated` (absent
