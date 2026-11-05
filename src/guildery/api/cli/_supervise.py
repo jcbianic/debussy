@@ -63,10 +63,10 @@ def main(args: list, out: TextIO, make: Callable[[bool], Supervision], *, err: T
          by: Callable[[], str] = lambda: "director", verbs: Callable[[], SupervisorVerbs] | None = None) -> int:
     """`make(supervised)` builds the service (only once the arguments are valid; supervised for a wake, whose runs settle
     themselves); `by()` who signs a wake; `verbs()` the supervisor's verbs. Usage raises `Usage` (exit 2 for the caller)."""
-    from guildery.service.supervise_verbs import NOT_YET, VERBS
+    from guildery.service.supervise_verbs import VERBS
     if args[:1] == ["wake"]:
         return _wake(args[1:], out, err, make, by)
-    if verbs is not None and args[:1] and (args[0] in VERBS or args[0] in NOT_YET):
+    if verbs is not None and args[:1] and args[0] in VERBS:
         return _verb(args, out, err, verbs)
     if args[:1] != ["scan"] or any(a != "--json" for a in args[1:]):
         raise Usage("supervise: scan [--json] | wake <instance> --reason R --brief-file F | <verb> [<card>] [options] [-- text]")

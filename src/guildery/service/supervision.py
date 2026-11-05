@@ -5,15 +5,15 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
     sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one fresh capped session of a supervisor
     sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
-    sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done
+    sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done or stopped
     sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
     sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl
-    sup.incidents(days)   # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
+    sup.incidents(days)                 # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
 future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
 (never a resume) of `tm-<board>-<n>` or `boardmaster`, capped at SUP_WAKE_USD, on Read and Bash, whose prompt is its role
-prompt (operating/prompts/taskmaster.md or boardmaster.md; a placeholder until SUP-11 and SUP-13 write them) and the brief of
+prompt (operating/prompts/taskmaster.md or boardmaster.md; a short fallback prompt if the file is missing) and the brief of
 the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the inbox, the cards in custody (the
 caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
@@ -81,7 +81,7 @@ WAKE_TOOLS = "Read,Bash"
 BOARD_HEADER = "## The board"   # the Board Master's brief opens with it (SUP-13), where a task-master's says « ## Cards in custody »
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
 _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
-_STUB_PROMPT = """[SUP-7 PLACEHOLDER ROLE PROMPT: the task-master's and the Board Master's own prompts come with SUP-11 and SUP-13.]
+_STUB_PROMPT = """[FALLBACK ROLE PROMPT: this supervisor's role prompt (operating/prompts/taskmaster.md or boardmaster.md) is missing.]
 You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
 what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
 never touch a verdict, a stage, a landing, `main` or a switch.

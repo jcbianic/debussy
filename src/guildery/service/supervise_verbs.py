@@ -22,8 +22,8 @@ way: a wake holds wake.lock alone), so an aside and a wake at once never both pa
 SUP_ASIDE_TIMEOUT_S) runs outside them: under the locks a `pending` line reserves SUP_ASIDE_USD (supervise_caps counts it
 in both caps), after the turn its final line (same `hold` id) supersedes it; a turn killed meanwhile leaves the reservation counted.
 
-The episode a cap « per episode » counts in comes from `episode(card_class)` (default supervise_caps.default_episode: card,
-class and key; SUP-2 will pass its own ids).
+The episode a cap « per episode » counts in comes from `episode(card_class)`: supervise_caps.default_episode, `<card>:<class>:<key>`
+(for_tree passes no other).
 
 Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps); aside (a side question on a digest of
 the card: the look's text with the run's last 60 steps and the journal's tail, one no-tools turn of the scout model capped at
@@ -77,9 +77,8 @@ BOARD = "runtime/supervision/board.json"
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
 REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
-VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
+VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
-NOT_YET: dict[str, str] = {}
 IDEA = """{idea}
 
 Cause : {cause} — épisodes d'incident : {episodes}.
@@ -171,8 +170,6 @@ class SupervisorVerbs:
 
     def call(self, c: Call) -> Done:
         """The verb `c`, its guards first (the module's doc): Done 0, 2 invalid, 3 refused (one ledger line), 1 failed."""
-        if c.verb in NOT_YET:
-            return Done(2, reason=NOT_YET[c.verb])
         rule = supervise_caps.RULES.get(c.verb)
         if rule is None:
             return Done(2, reason=f"unknown verb: {c.verb}")
