@@ -6,7 +6,8 @@ import pytest
 from conftest import HOME
 
 PIPELINE = '{"columns": ["todo", "done"]}\n'
-FILES = {"operating/pipeline.json": PIPELINE, "operating/workflows.json": '{"flows": []}\n', "operating/proofs.json": "{}\n",
+YAML = "board: self\nmode: orchestrated\n"
+FILES = {"operating/board-self.yaml": YAML, "operating/pipeline.json": PIPELINE, "operating/workflows.json": '{"flows": []}\n', "operating/proofs.json": "{}\n",
          "operating/improvement-themes.json": '{"themes": []}\n'}
 EXTRA = ("operating/budget.json", "guildery.conf", "outside.json")
 
@@ -34,9 +35,10 @@ def test_listing(client):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     body = r.json()
     assert body["kind"] == "self"
-    assert [f["path"] for f in body["files"]] == ["operating/improvement-themes.json", "operating/pipeline.json", "operating/workflows.json", "operating/proofs.json"]
+    assert [f["path"] for f in body["files"]] == ["operating/board-self.yaml", "operating/improvement-themes.json", "operating/pipeline.json", "operating/workflows.json", "operating/proofs.json"]
     first = body["files"][0]
-    assert set(first) == {"path", "label", "format", "bytes"} and first["format"] == "json" and first["bytes"] == len(FILES[first["path"]])
+    assert set(first) == {"path", "label", "format", "bytes"} and first["format"] == "yaml" and first["bytes"] == len(YAML)
+    assert all(f["format"] == "json" for f in body["files"][1:])
 
 
 def test_content_is_raw_text_json(client):

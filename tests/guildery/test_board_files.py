@@ -8,19 +8,29 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import board_files as rules  # noqa: E402
+from guildery.domain.board_flow import Flow  # noqa: E402
 from guildery.service.board_files import BoardFiles  # noqa: E402
 
-SELF = ["operating/improvement-themes.json", "operating/pipeline.json", "operating/workflows.json", "operating/proofs.json"]
+SELF = ["operating/board-self.yaml", "operating/improvement-themes.json", "operating/pipeline.json", "operating/workflows.json", "operating/proofs.json"]
 
 
 class CatalogueTest(unittest.TestCase):
-    def test_self_is_the_four_files_in_order(self):
+    def test_self_is_the_five_files_in_order(self):
         self.assertEqual([e.path for e in rules.catalogue("self")], SELF)
 
     def test_each_file_has_a_label_and_a_format_from_its_suffix(self):
         for e in rules.catalogue("self"):
             self.assertTrue(e.label.strip(), e.path)
-            self.assertEqual(e.format, "json", e.path)
+            self.assertEqual(e.format, "yaml" if e.path.endswith(".yaml") else "json", e.path)
+
+    def test_the_board_file_comes_first_and_is_yaml(self):
+        self.assertEqual(rules.catalogue("self")[0].path, "operating/board-self.yaml")
+        self.assertEqual(rules.catalogue("self")[0].format, "yaml")
+
+    def test_the_flow_path_is_the_self_board_file_and_no_other_kind_has_one(self):
+        self.assertEqual(rules.flow_path("self"), "operating/board-self.yaml")
+        for kind in ("production", "", "SELF", None):
+            self.assertIsNone(rules.flow_path(kind), repr(kind))
 
     def test_the_format_follows_the_suffix(self):
         self.assertEqual([rules.format_of(p) for p in ("a.json", "a.yaml", "a.yml", "a.md")], ["json", "yaml", "yaml", "md"])
@@ -148,6 +158,55 @@ class ReadTest(unittest.TestCase):
     def test_a_fifo_is_not_read_and_does_not_block(self):
         os.mkfifo(self.home / "operating/pipeline.json")
         self.assertIsNone(self.files.read("self", "operating/pipeline.json"))
+
+
+class FlowTest(unittest.TestCase):
+    """BoardFiles.flow: the parsed board, under the guards of read; None, never an error, whatever goes wrong."""
+    REAL = Path(__file__).resolve().parents[2] / "operating/board-self.yaml"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        (self.home / "operating").mkdir()
+        self.files = BoardFiles.open(self.home)
+        self.path = self.home / "operating/board-self.yaml"
+
+    def put(self, data):
+        self.path.write_bytes(data)
+
+    def test_the_self_board_is_served_as_a_flow(self):
+        self.put(self.REAL.read_bytes())
+        got = self.files.flow("self")
+        self.assertIsInstance(got, Flow)
+        self.assertEqual(got.columns[0].id, "frame")
+        self.assertIn("framing", [s.id for s in got.steps])
+
+    def test_a_kind_other_than_self_has_no_flow(self):
+        self.put(self.REAL.read_bytes())
+        for kind in ("production", "", "SELF", None):
+            self.assertIsNone(self.files.flow(kind), repr(kind))
+
+    def test_an_absent_file_has_no_flow(self):
+        self.assertIsNone(self.files.flow("self"))
+
+    def test_a_symbolic_link_has_no_flow(self):
+        (self.home / "real.yaml").write_bytes(self.REAL.read_bytes())
+        os.symlink("../real.yaml", self.path)
+        self.assertIsNone(self.files.flow("self"))
+
+    def test_a_file_over_the_ceiling_has_no_flow(self):
+        self.put(self.REAL.read_bytes() + b"#" * rules.MAX_BYTES)
+        self.assertIsNone(self.files.flow("self"))
+
+    def test_a_file_that_looks_secret_has_no_flow(self):
+        self.put(self.REAL.read_bytes() + b"# -----BEGIN PRIVATE KEY-----\n")
+        self.assertIsNone(self.files.flow("self"))
+
+    def test_an_invalid_yaml_has_no_flow(self):
+        for body in (b"board: self\n\tmode: x\n", b"- just\n- a list\n", b"board: self\nmode: free\n", b"", b"\xff\xfe"):
+            self.put(body)
+            self.assertIsNone(self.files.flow("self"), body)
 
 
 if __name__ == "__main__":

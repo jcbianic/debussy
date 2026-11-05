@@ -2,6 +2,7 @@
 
   listing(kind) -> tuple[Listed, ...]   the catalogue's files that exist in the home, with their size in bytes; an absent one is left out
   read(kind, rel)                       the raw content of one of them (see the method)
+  flow(kind)                            the board's flow, parsed from its yaml file (see the method)
 
 A reader builds `BoardFiles.open(home)`: the service only reads, never writes.
 """
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from guildery.domain import board_files as rules
+from guildery.domain.board_flow import Flow, flow_of
 
 
 class Listed(NamedTuple):
@@ -61,6 +63,18 @@ class BoardFiles:
         if len(raw) > rules.MAX_BYTES or rules.looks_secret(text):
             return None
         return Content(e.path, e.format, len(raw), text)
+
+    def flow(self, kind: str) -> Flow | None:
+        """The Flow the kind's board file declares, read through `read` (same guards); None when the kind has none, the file cannot be
+        read or its YAML is not a valid flow. Never raises."""
+        rel = rules.flow_path(kind)
+        got = self.read(kind, rel) if rel else None
+        if got is None:
+            return None
+        try:
+            return flow_of(got.text)
+        except (ValueError, RecursionError):
+            return None
 
     def _regular(self, rel: str) -> os.stat_result | None:
         """The stat of the regular file `rel` of the home when no link is on the way (each link of the chain, from the home down, by lstat)."""

@@ -1,8 +1,8 @@
 """board_files: the closed catalogue of the files that define a board, shown read only by the console. Pure: no I/O, no clock.
 
 A kind of board names a fixed list of files of the home (`catalogue`): the console never takes a path of its own. Each entry has its path
-(relative to the home), a French label and the format its suffix says (`format_of`: json, yaml, md); the content is shown as raw text, never parsed, up to MAX_BYTES and never when it looks like a secret
-(`looks_secret`).
+(relative to the home), a French label and the format its suffix says (`format_of`: json, yaml, md); the content is shown as raw text up to MAX_BYTES and never when it looks like a secret
+(`looks_secret`). One file of a kind is also read as a board flow (`flow_path`): the service parses it (domain/board_flow.py).
 """
 from __future__ import annotations
 
@@ -26,12 +26,21 @@ def format_of(path: str) -> str:
 
 # The Auto-amélioration board, in the order the console shows them (not modules.json).
 _SELF = (
+    ("operating/board-self.yaml", "Définition du board"),
     ("operating/improvement-themes.json", "Thèmes d'amélioration"),
     ("operating/pipeline.json", "Pipeline des cartes"),
     ("operating/workflows.json", "Flux de travail"),
     ("operating/proofs.json", "Preuves attendues"),
 )
 CATALOGUES = {"self": tuple(Entry(p, label, format_of(p)) for p, label in _SELF)}
+
+
+FLOW_PATHS = {"self": "operating/board-self.yaml"}   # the catalogue file that declares the board's flow, per kind
+
+
+def flow_path(kind) -> str | None:
+    """The catalogue file that declares the flow of a board of this kind; None for a kind that has none."""
+    return FLOW_PATHS.get(kind) if isinstance(kind, str) else None
 
 
 def catalogue(kind) -> tuple[Entry, ...]:
