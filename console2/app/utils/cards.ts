@@ -41,6 +41,8 @@ export const toCard = (c: CardView, nowMs: number): Card => ({
   deliveryMin: c.deliveryMs === undefined ? undefined : Math.round(c.deliveryMs / MIN),
   ...stoppedProp(c),
 });
+// L'orchestrateur recadre (après une réponse ou « Ajuster ») : étape Cadrage, cadrage en ajustement ; la balle est chez AIOps, rien « à toi ».
+export const reframing = (c: Pick<Card, "step" | "framing">) => c.step === "framing" && c.framing?.status === "adjusting";
 export const stepsOf = (steps: Snapshot["steps"]) => steps.map((s) => ({ id: s.id as StepId, label: s.label, hint: STEP_HINTS[s.id] ?? "" }));
 // Un contexte de production peut porter les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub
 // (contract-guildery/production.ts) : repris seulement quand le cœur les sert.

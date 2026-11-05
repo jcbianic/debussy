@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardView } from "@contract";
-import { contextsOf, readBanner, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
+import { contextsOf, readBanner, reframing, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
 
 const NOW = Date.parse("2026-10-28T10:00:00Z");
 const view: CardView = { context: "self", task: "si-0001", step: "building", since: "2026-10-28T09:30:00Z" };
@@ -84,4 +84,13 @@ test("une carte orchestrée garde sa phase, sa raison et ce qu'elle attend ; une
   const o = { phase: "relecture", why: "construction : relecture", who: "guildery", awaiting: true as const };
   assert.deepEqual(toCard({ ...view, orchestrated: o }, NOW).orchestrated, o);
   assert.equal(toCard(view, NOW).orchestrated, undefined);
+});
+
+test("reframing : vrai seulement à l'étape Cadrage dont le cadrage est en ajustement (l'orchestrateur recadre), faux ailleurs", () => {
+  const fr = (step: string, status?: string) => toCard({ ...view, step, ...(status ? { framing: { version: 1, status, fields: { title: "x" } } } : {}) } as CardView, NOW);
+  assert.equal(reframing(fr("framing", "adjusting")), true);
+  assert.equal(reframing(fr("awaiting-verdict", "adjusting")), false);
+  assert.equal(reframing(fr("framing")), false);
+  assert.equal(reframing(fr("go-sent", "adjusting")), false);
+  assert.equal(reframing(fr("framing", "awaiting-verdict")), false);
 });
