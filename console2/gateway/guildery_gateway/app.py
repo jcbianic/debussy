@@ -35,6 +35,7 @@ from . import media as media_mod
 from . import presence as presence_mod
 from . import releases as rel_mod
 from . import incidents as inc_mod
+from . import postmortems as pm_mod
 from . import supervision as sup_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
@@ -63,6 +64,7 @@ def respond(body, status: int = 200) -> JSONResponse:
 
 
 app.add_middleware(journal.Journal, source=SOURCE)
+app.include_router(pm_mod.router)   # GET /api/postmortems, /api/postmortems/{id} (SUP-17, postmortems.py)
 
 
 @app.get("/api/health")
