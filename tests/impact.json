@@ -1387,6 +1387,7 @@
    "tests/test_layers.py"
   ],
   "operating/model-policy.json": [
+   "tests/guildery/test_supervisor_runtime.py",
    "tests/test_tick_dry.py"
   ],
   "operating/modules.json": [
