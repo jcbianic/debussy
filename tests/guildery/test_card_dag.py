@@ -267,6 +267,15 @@ class Scenario(unittest.TestCase):
         self.assertTrue(all(len(n.label) <= 9 for n in digests))
         self.assertEqual([n.caption for n in digests], [f"Garde {i}" for i in range(len(phases))])   # the caption still keeps the say
 
+    def test_a_digest_title_says_what_the_orchestrator_kept_of_whom(self):
+        self.assertEqual([n.title for n in self.dag.nodes if n.digest],
+                         ["Retenu du retour du product owner", "Retenu du retour de l'architecte", "Retenu du retour du planificateur",
+                          "Retenu du retour de l'implémenteur"])
+        titles = {typ: [n.title for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", typ, "10:01", "10:02", "t")], [], []).nodes if n.digest][0]
+                  for typ in ("card-reviewer", "card-prover", "card-designer", "general-purpose")}
+        self.assertEqual(titles, {"card-reviewer": "Retenu du retour du relecteur", "card-prover": "Retenu du retour du prouveur",
+                                  "card-designer": "Retenu du retour du designer", "general-purpose": "Retenu du retour de general-purpose"})
+
     def test_say_entries_are_no_nodes(self):
         d = D.build(CARD, [], [], [], [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context=""),
                                        jl("10:01", "say", type="update", text="je lis")], [])

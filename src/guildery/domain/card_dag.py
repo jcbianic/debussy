@@ -46,6 +46,9 @@ _STEP_BOX = (("cadrage", "Cadrage"), ("conception", "Concept."), ("plan", "Plan"
              ("relecture", "Revue"), ("preuve", "Preuves"))
 _STEP_KEPT = "Retenu"     # a phase the table does not know, or a stage past the framing before any phase
 _FRAMING = ("", "framing", "awaiting-verdict")
+# Whose return the orchestrator kept, with its article, by the agent's label (its type without `card-`); `de {label}` otherwise.
+_SOURCE = {"po": "du product owner", "architect": "de l'architecte", "planner": "du planificateur", "implementer": "de l'implémenteur",
+           "reviewer": "du relecteur", "prover": "du prouveur", "designer": "du designer"}
 
 
 def _step_box(phase: str | None, stage: str) -> str:
@@ -359,7 +362,7 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             if agent is None:
                 continue
             kept = next((txt for dt, txt in says if dt >= v.dt and run_of(dt) == agent.run), None)
-            node = add(DagNode("", "orchestrator", "orchestrator", _step_box(state["step_name"], state["stage"]), at, f"L'orchestrateur retire de {agent.label}",
+            node = add(DagNode("", "orchestrator", "orchestrator", _step_box(state["step_name"], state["stage"]), at, f"Retenu du retour {_SOURCE.get(agent.label, 'de ' + agent.label)}",
                                caption=_cut(kept or "", CAPTION_MAX), run=agent.run, digest=True, kept=kept), v.dt)
             edges.append(DagEdge(agent.id, node.id, "return"))
         elif v.kind == "land":
