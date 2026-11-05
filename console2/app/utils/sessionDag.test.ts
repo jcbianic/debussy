@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
-import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
+import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, stats, stepAt, subSession, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
 const idx = (id: string) => FIX.nodes.findIndex((n) => n.id === id);
@@ -181,4 +181,82 @@ test("agentThreadTarget : ni un nœud qui n'est pas un agent, ni un agent sans a
   assert.equal(agentThreadTarget({ ...FIX.nodes.find((n) => n.id === "o1")!, agentId: "x1" }), undefined);
   assert.equal(agentThreadTarget(FIX.nodes.find((n) => n.id === "ar")!), undefined);
   assert.equal(agentThreadTarget(undefined), undefined);
+});
+
+const AGENTS = ["po", "ar", "pl", "im1", "rv1", "im2", "rv2", "pr"];
+const withReturned = (id: string, returned: string): CardDagView => ({ ...FIX, nodes: FIX.nodes.map((n) => (n.id === id ? { ...n, returned } : n)) });
+
+test("subSession : un agent a son rang parmi les sous-agents, ses voisins ◀ ▶ et ce que l'orchestrateur en retire par l'arête de retour", () => {
+  const s = subSession(FIX, "im1")!;
+  assert.equal(s.node.id, "im1");
+  assert.deepEqual([s.rank, s.total, s.prev, s.next], [4, 8, "pl", "rv1"]);
+  assert.equal(s.kept, "Garde le hash du commit et la liste des fichiers. Ne garde pas le détail des 63 appels : ils restent dans le transcript de l’agent.");
+  assert.equal(s.kept, FIX.nodes.find((n) => n.id === "o7")!.kept);
+  assert.equal(s.brief, FIX.nodes.find((n) => n.id === "im1")!.brief);
+  assert.equal(subSession(FIX, "po")!.kept, FIX.nodes.find((n) => n.id === "o2")!.kept);
+});
+
+test("subSession : un nœud qui n'est pas un agent n'a pas de rang, vise l'agent d'avant et celui d'après, et dit sa note et sa commande", () => {
+  const s = subSession(FIX, "fr")!;
+  assert.deepEqual([s.rank, s.total, s.prev, s.next], [undefined, 8, "ar", "pl"]);
+  assert.deepEqual([s.brief, s.returned, s.kept], [undefined, undefined, undefined]);
+  assert.deepEqual(s.artifacts, { files: [], commits: [], partial: false });
+  assert.equal(s.note, FIX.nodes.find((n) => n.id === "fr")!.note);
+  assert.equal(s.command, "bin/guildery card d3 frame --file cadrage.json");
+  // avant le premier agent : pas de précédent ; après le dernier : pas de suivant.
+  assert.deepEqual([subSession(FIX, "go")!.prev, subSession(FIX, "go")!.next], [undefined, "po"]);
+  assert.deepEqual([subSession(FIX, "l2")!.prev, subSession(FIX, "l2")!.next], ["pr", undefined]);
+});
+
+test("subSession : le premier agent n'a pas de précédent, le dernier pas de suivant ; les agents se reconnaissent à kind, pas au couloir", () => {
+  assert.deepEqual([subSession(FIX, "po")!.rank, subSession(FIX, "po")!.prev, subSession(FIX, "po")!.next], [1, undefined, "ar"]);
+  assert.deepEqual([subSession(FIX, "pr")!.rank, subSession(FIX, "pr")!.prev, subSession(FIX, "pr")!.next], [8, "rv2", undefined]);
+  // un agent de couloir « orchestrator » compte quand même ; un nœud « po » qui n'est pas un agent, non.
+  const odd: CardDagView = { ...FIX, nodes: FIX.nodes.map((n) => (n.id === "ar" ? { ...n, lane: "orchestrator" as const } : n.id === "o2" ? { ...n, lane: "po" as const } : n)) };
+  assert.equal(subSession(odd, "ar")!.rank, 2);
+  assert.equal(subSession(odd, "o2")!.rank, undefined);
+  assert.equal(subSession(odd, "o2")!.total, 8);
+  assert.equal(subSession({ ...FIX, nodes: [], edges: [] }, "po"), undefined);
+});
+
+test("subSession : un livrable dans un bloc json devient des champs, commits d'abord, et ses commits sont ceux des artefacts", () => {
+  const s = subSession(FIX, "pr")!;
+  assert.equal(s.returned!.text, FIX.nodes.find((n) => n.id === "pr")!.returned);
+  assert.deepEqual(s.returned!.fields, [
+    { key: "status", kind: "text", text: "ok" },
+    { key: "commits", kind: "list", items: ["a3f9c1e"] },
+    { key: "livrables", kind: "list", items: ["improve-d3-avant.png", "improve-d3-apres.png", "improve-d3.md"] },
+  ]);
+  assert.deepEqual(s.artifacts.commits, ["a3f9c1e"]);
+  const bare = subSession(withReturned("pr", '```\n{"commits":["b1"],"status":"ok"}\n```'), "pr")!;
+  assert.deepEqual(bare.returned!.fields!.map((f) => f.key), ["status", "commits"]);
+  assert.deepEqual(bare.artifacts.commits, ["b1"]);
+  const naked = subSession(withReturned("pr", '{"commits":["c2"]}'), "pr")!;
+  assert.deepEqual(naked.artifacts.commits, ["c2"]);
+});
+
+test("subSession : un bloc non refermé, un texte simple ou un json cassé gardent le texte, sans champs ni commits", () => {
+  for (const t of ['```json\n{"status":"ok","commits":["a3f9c1e"]}', "Commit a3f9c1e : tout est vert.", '```json\n{"status":"ok",\n```', "```json\n[1,2]\n```"]) {
+    const s = subSession(withReturned("pr", t), "pr")!;
+    assert.deepEqual(s.returned, { text: t, fields: null }, t);
+    assert.deepEqual(s.artifacts.commits, [], t);
+  }
+  assert.deepEqual(subSession(FIX, "im1")!.returned, { text: FIX.nodes.find((n) => n.id === "im1")!.returned!, fields: null });
+});
+
+test("subSession : un chemin d'artefact se dit depuis son worktree, sinon tel quel ; partial vient du nœud", () => {
+  const im1 = subSession(FIX, "im1")!;
+  assert.deepEqual(im1.artifacts.files, [
+    { path: "/Users/jean-christophebianic/Projects/Libon/guildery/.worktrees/improve-d3/guildery/models.py", short: "guildery/models.py" },
+    { path: "/Users/jean-christophebianic/Projects/Libon/guildery/.worktrees/improve-d3/console2/app/components/board/BoardHeader.vue", short: "console2/app/components/board/BoardHeader.vue" },
+    { path: "/tmp/scratch-d3.txt", short: "/tmp/scratch-d3.txt" },
+  ]);
+  assert.equal(im1.artifacts.partial, false);
+  assert.equal(subSession(FIX, "pr")!.artifacts.partial, true);
+  assert.deepEqual(subSession(FIX, "pr")!.artifacts.files.map((f) => f.short), ["bridge/review/improve-d3.md", "bridge/review/improve-d3-avant.png", "bridge/review/improve-d3-apres.png"]);
+  assert.deepEqual(subSession(FIX, "po")!.artifacts, { files: [], commits: [], partial: false });
+});
+
+test("subSession : un id inconnu ne donne rien", () => {
+  assert.equal(subSession(FIX, "nulle-part"), undefined);
 });

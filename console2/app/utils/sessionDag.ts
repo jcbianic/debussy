@@ -152,3 +152,47 @@ export function agentBudget(node: Pick<DagNodeView, "costUsd" | "tokens" | "cost
 export function agentThreadTarget(node: Pick<DagNodeView, "kind" | "agentId" | "running"> | undefined): { agentId: string; live: boolean } | undefined {
   return node?.kind === "agent" && node.agentId ? { agentId: node.agentId, live: node.running === true } : undefined;
 }
+
+// Le modèle du bottom sheet d'un nœud : tout ce que le gabarit affiche, rien à calculer dedans. Le rang et les voisins ◀ ▶ comptent les sous-agents
+// (`kind === "agent"`, dans l'ordre du graphe), même depuis un nœud qui n'en est pas un : prev/next sont alors l'agent d'avant et celui d'après.
+export type SubSessionView = {
+  node: DagNodeView;
+  rank?: number; total: number; prev?: string; next?: string;
+  brief?: string;
+  returned?: { text: string; fields: ReadableField[] | null };
+  artifacts: { files: { path: string; short: string }[]; commits: string[]; partial: boolean };
+  kept?: string; note?: string; command?: string;
+};
+
+// Un livrable est souvent un objet JSON dans un bloc ```json … ``` : on le déballe. Un bloc non refermé n'est pas déballé (readable le refuse).
+const FENCE = /^```[\w-]*[ \t]*\n([\s\S]*?)\n?```$/;
+const unfence = (text: string) => FENCE.exec(text.trim())?.[1] ?? text;
+// « …/.worktrees/<slug>/<chemin> » se dit « <chemin> » ; tout autre chemin se dit tel quel.
+const WORKTREE = /\/\.worktrees\/[^/]+\/(.+)$/;
+const shortPath = (path: string) => WORKTREE.exec(path)?.[1] ?? path;
+
+export function subSession(dag: CardDagView, id: string): SubSessionView | undefined {
+  const node = dag.nodes.find((n) => n.id === id);
+  if (!node) return undefined;
+  const agents = dag.nodes.filter((n) => n.kind === "agent");
+  const at = dag.nodes.indexOf(node);
+  const rank = node.kind === "agent" ? agents.indexOf(node) + 1 : undefined;
+  const prev = rank ? agents[rank - 2] : dag.nodes.slice(0, at).reverse().find((n) => n.kind === "agent");
+  const next = rank ? agents[rank] : dag.nodes.slice(at + 1).find((n) => n.kind === "agent");
+  const fields = node.returned === undefined ? null : readable(unfence(node.returned));
+  const commits = fields?.find((f) => f.key === "commits");
+  const digest = node.kind === "agent"
+    ? dag.nodes.find((n) => n.digest && dag.edges.some((e) => e.from === id && e.to === n.id && e.kind === "return"))
+    : undefined;
+  return {
+    node, rank, total: agents.length, prev: prev?.id, next: next?.id,
+    brief: node.brief,
+    returned: node.returned === undefined ? undefined : { text: node.returned, fields },
+    artifacts: {
+      files: (node.artifacts ?? []).map((path) => ({ path, short: shortPath(path) })),
+      commits: commits?.kind === "list" ? commits.items : [],
+      partial: node.artifactsPartial === true,
+    },
+    kept: digest?.kept, note: node.note, command: node.command,
+  };
+}
