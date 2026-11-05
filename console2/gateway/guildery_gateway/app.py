@@ -566,6 +566,23 @@ async def voice_speak(request: Request) -> Response:
     return StreamingResponse(stream(), media_type="audio/wav", headers={"cache-control": "no-store", "x-content-type-options": "nosniff"})
 
 
+@app.post("/api/voice/state")
+async def voice_state(request: Request) -> Response:
+    """{enabled: bool} : coupe la voix (faux) ou la rallume (vrai). Le drapeau VOICE_OFF (rien n'est désinstallé), les workers fermés ; 409 si elle
+    l'est déjà ; 400 si `enabled` n'est pas un booléen. L'état se lit sur GET /api/extensions et dans `features` (« voice »)."""
+    try:
+        d = await voice_json(request)
+        if not isinstance(d, dict) or not isinstance(d.get("enabled"), bool):
+            return voice_error(400, "enabled doit être vrai ou faux")
+        await run_in_threadpool(voice_mod.turn, d["enabled"])
+        await run_in_threadpool(SOURCE.fresh)   # l'annonce « voice » de /api/state suit tout de suite
+        return respond({"ok": True, "enabled": d["enabled"]})
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)
+
+
 @app.post("/api/voice/setup")
 async def voice_setup(request: Request) -> Response:
     """Lance `bin/voice setup` en arrière-plan (le venv, Whisper et les trois voix : plusieurs Go). 202 ; 409 si elle tourne déjà ou si la voix

@@ -7,6 +7,7 @@ import pytest
 from conftest import AUTH_FILE, signed_cookie, write_credentials
 from fastapi.testclient import TestClient
 
+from guildery.service.switches import Switches
 from guildery.service.talk import Message
 from guildery_gateway import auth, voice
 from guildery_gateway.app import app
@@ -23,15 +24,27 @@ esac
 COOKIE = {}
 
 
+def state_home():
+    from guildery_gateway.paths import state_home as home
+    return home()
+
+
+def voice_flag():
+    return state_home() / "operating/VOICE_OFF"
+
+
 @pytest.fixture(autouse=True)
 def fake_voice(tmp_path, monkeypatch):
     fake = tmp_path / "voice"
     fake.write_text(FAKE)
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setattr(voice, "_voice", voice.Voice(fake, tmp_path / "lexicon.tsv", setup_log=tmp_path / "setup.log"))   # le service de ce processus, sur le faux bin/voice
+    monkeypatch.setattr(voice, "_voice", voice.Voice(fake, tmp_path / "lexicon.tsv", setup_log=tmp_path / "setup.log",
+                                                     off=lambda: Switches(state_home()).on("VOICE_OFF")))   # le service de ce processus, sur le faux bin/voice
     COOKIE["v"] = signed_cookie(write_credentials())
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
+    voice_flag().unlink(missing_ok=True)
     yield
+    voice_flag().unlink(missing_ok=True)   # le state home est celui de toute la session : le drapeau ne survit pas au test
     AUTH_FILE.unlink(missing_ok=True)
 
 
@@ -61,7 +74,7 @@ def test_transcribe_refuses_before_any_work(query, body, status):
     assert r.status_code == status and "error" in r.json()
 
 
-@pytest.mark.parametrize("path", ["/api/voice/transcribe", "/api/voice/warm", "/api/voice/speak"])
+@pytest.mark.parametrize("path", ["/api/voice/transcribe", "/api/voice/warm", "/api/voice/speak", "/api/voice/state"])
 def test_the_writes_guards_are_the_commands_own(path):
     kw = {"content": b"{}", "headers": {"content-type": "application/json"}}
     assert gw(session=False).post(path, **kw).status_code == 401   # login revérifié à chaque écriture
@@ -102,9 +115,9 @@ def test_the_extensions_page_lists_the_modules_and_the_voice_state():
     d = gw().get("/api/extensions").json()
     rows = {e["id"]: e for e in d["extensions"]}
     assert {"voix", "discord", "vpn"} <= set(rows)
-    assert rows["voix"]["on"] and not rows["voix"]["switchable"]
+    assert rows["voix"]["on"] and rows["voix"]["switchable"] and rows["voix"]["cut"] is None
     assert rows["voix"]["voice"] == {"dir": "/v", "dictation": False, "reading": False, "gpu": "", "setup": {"state": "idle", "tail": []}}
-    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup", "switch-set"] and d["rev"]
+    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup", "voice-state", "switch-set"] and d["rev"]
     assert "extensions-registry" in gw().get("/api/state").json()["features"]
 
 
@@ -172,3 +185,30 @@ def test_the_setup_has_the_writes_guards_and_refuses_when_installed(tmp_path, mo
     monkeypatch.setattr(voice, "_voice", voice.Voice(done, tmp_path / "l.tsv", setup_log=tmp_path / "s.log"))
     r = gw().post("/api/voice/setup", **kw)
     assert r.status_code == 409 and "déjà installée" in r.json()["error"]
+
+
+def test_the_voice_is_cut_by_its_state_route_and_comes_back():
+    off = gw().post("/api/voice/state", json={"enabled": False})
+    assert (off.status_code, off.json()) == (200, {"ok": True, "enabled": False})
+    assert voice_flag().read_text().startswith("voix coupée par le Director via la console")
+    assert "voice" not in gw().get("/api/state").json()["features"]
+    for path, kw in (("/api/voice/transcribe", {"content": b"webm", "headers": {"content-type": "audio/webm"}}),
+                     ("/api/voice/warm", {"json": {}}), ("/api/voice/speak", {"json": {"sample": True}})):
+        r = gw().post(path, **kw)
+        assert (r.status_code, r.json()) == (409, {"error": "la voix est coupée"}), path
+    row = {e["id"]: e for e in gw().get("/api/extensions").json()["extensions"]}["voix"]
+    assert (row["on"], row["switchable"], row["cut"]) == (False, True, "flag")
+    cmds = gw().get("/api/extensions").json()["commands"]
+    assert "voice-setup" in cmds and "voice-state" in cmds   # rallumer et installer restent offerts : la voix coupée n'est pas absente
+    again = gw().post("/api/voice/state", json={"enabled": False})
+    assert (again.status_code, again.json()) == (409, {"error": "la voix est déjà coupée"})
+    on = gw().post("/api/voice/state", json={"enabled": True})
+    assert (on.status_code, on.json()) == (200, {"ok": True, "enabled": True})
+    assert not voice_flag().exists() and "voice" in gw().get("/api/state").json()["features"]
+    assert gw().post("/api/voice/state", json={"enabled": True}).status_code == 409
+
+
+@pytest.mark.parametrize("body", [{"enabled": "off"}, {"enabled": 0}, {}, []])
+def test_the_state_route_wants_a_boolean(body):
+    r = gw().post("/api/voice/state", json=body)
+    assert r.status_code == 400 and "error" in r.json() and not voice_flag().exists()

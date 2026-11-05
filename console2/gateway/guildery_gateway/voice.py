@@ -10,8 +10,10 @@ import os
 import threading
 
 from guildery.service.ledger import Ledger
+from guildery.service.switches import Switches
 from guildery.service.talk import Message
 from guildery.service.voice import MAX_BYTES, Cut, Refused, Voice, parse_from  # noqa: F401  (Refused et Cut : ce que la route attrape)
+from guildery.service.voice import turn as _turn
 
 from .mail import service as talk_service
 from .paths import CODE_ROOT, state_home
@@ -21,10 +23,22 @@ _lock = threading.Lock()
 _voice: Voice | None = None
 
 
-def available() -> bool:
-    """Annoncée dans `Snapshot.features` (« voice ») : bin/voice est dans le code lu. Installée ou non (`bin/voice setup`), c'est
-    le premier appel qui le dit (503, « pas installé ») : la console n'a pas à le deviner."""
+def present() -> bool:
+    """bin/voice est dans le code lu : la page Extensions offre d'installer, de couper et de rallumer la voix. Installée ou non
+    (`bin/voice setup`), c'est le premier appel qui le dit (503, « pas installé ») : la console n'a pas à le deviner."""
     return VOICE_BIN.is_file()
+
+
+def available() -> bool:
+    """Annoncée dans `Snapshot.features` (« voice ») : bin/voice est là ET la voix n'est pas coupée (VOICE_OFF). Coupée, la console
+    masque le micro et la lecture ; `present()` garde pourtant « Rallumer » et « Installer » offerts."""
+    return present() and not Switches(state_home()).on("VOICE_OFF")
+
+
+def turn(enabled: bool) -> None:
+    """Coupe (`enabled` faux) ou rallume la voix : le drapeau VOICE_OFF, les workers fermés, voice.off / voice.on au journal.
+    Refused 409 si elle l'est déjà."""
+    _turn(service(), Switches(state_home()), enabled)
 
 
 def service() -> Voice:

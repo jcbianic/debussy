@@ -1,7 +1,7 @@
 """Les extensions de l'instance (GET /api/extensions, `contract-guildery/extensions.ts`) : les modules de operating/modules.json, chacun
 allumé ou non (MODULES_OFF de guildery.conf et le drapeau de operating/ pour ceux qui ont un interrupteur), et pour la voix ce que
 `bin/voice status` dit (installée ou non, l'installation en cours). Lecture seule : l'installation se déclenche par POST /api/voice/setup,
-la coupure de Discord par la commande `switch-set`.
+la coupure de la voix par POST /api/voice/state, celle de Discord par la commande `switch-set`.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .clock import now_iso
 from .conf import settings
 from .paths import CODE_ROOT, state_home
 
-FLAG_OF = {"discord": "DISCORD_OFF"}   # l'interrupteur d'un module -> le drapeau de operating/ que la console pose (domain/switches.FLAG_OF)
+FLAG_OF = {"discord": "DISCORD_OFF", "voix": "VOICE_OFF"}   # l'interrupteur d'un module (à défaut son id) -> le drapeau de operating/ que la console pose (domain/switches.FLAG_OF)
 
 
 def _modules() -> list[dict]:
@@ -38,15 +38,16 @@ def view() -> dict:
     rows = []
     for m in _modules():
         sw = m.get("switch") if isinstance(m.get("switch"), str) else None
-        cut = "conf" if sw in off else "flag" if sw in FLAG_OF and flags.on(FLAG_OF[sw]) else None
+        flag = FLAG_OF.get(sw or m["id"])
+        cut = "conf" if sw in off else "flag" if flag and flags.on(flag) else None
         row = {"id": m["id"], "label": str(m.get("label") or m["id"]), "owner": str(m.get("owner") or ""),
-               "on": cut is None, "switchable": bool(sw)}
-        if sw:
+               "on": cut is None, "switchable": bool(sw or flag)}
+        if sw or flag:
             row["cut"] = cut
         if m["id"] == "voix":
             row["voice"] = voice.service().status()
         rows.append(row)
-    body = {"extensions": rows, "commands": (["voice-setup"] if voice.available() else []) + ["switch-set"]}
+    body = {"extensions": rows, "commands": (["voice-setup", "voice-state"] if voice.present() else []) + ["switch-set"]}
     if (bar := sidebar.view()):   # la section de barre de l'instance (sidebar.py) : absente sans fichier valable
         body["sidebar"] = bar
     rev = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
