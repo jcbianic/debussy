@@ -91,7 +91,7 @@ test("pmWord : le mot du superviseur, chaque ligne avec ses preuves ; facts-only
 
 test("pmReportLine : la ligne déduite des métriques écrites (issues, incidents, gestes, réveils, coût)", () => {
   assert.equal(pmReportLine(SAMPLE.detail["tm-self-4"]!.doc as unknown as TmPostmortemReport),
-               "2 livrées · 1 fermée · 3 incidents (remédiés 33 %) · 3 gestes · 2 réveils dont 1 raté · 0,38 $");
+               "2 livrées · 1 fermée · 3 incidents (remédiés 33 %) · 3 gestes · 2 réveils dont 1 raté · 0,38\u00a0$");
   assert.equal(pmReportLine({ metrics: {} } as unknown as TmPostmortemReport), "aucune carte");
 });
 

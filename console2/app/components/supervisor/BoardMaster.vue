@@ -16,6 +16,14 @@ const received = computed(() => bm.value.threads.filter((m) => m.state !== "repl
 const MODE = { off: "réveils coupés", dry: "réveils à blanc", on: "réveils actifs" } as const;
 const LABEL: Record<string, string> = { rapport: "Rapport", boite: "Sa boîte", parler: "Parler", postmortem: "Post-mortem" };
 const folded = ref(false);
+// Au téléphone les onglets défilent : l'onglet choisi (celui de l'URL, Post-mortem d'un lien « couvert par ») est ramené en vue.
+const tabsEl = ref<HTMLElement | null>(null);
+function reveal() {
+  const el = tabsEl.value?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (tabsEl.value && el) tabsEl.value.scrollLeft = Math.max(0, el.offsetLeft - 12);
+}
+onMounted(reveal);
+watch(() => props.tab, () => nextTick(reveal));
 const { sending, send } = useSupervision({ poll: false });
 const toast = useToast();
 async function onSend(to: string, text: string, done: (ok: boolean, message: string) => void) {
@@ -41,7 +49,7 @@ async function onSend(to: string, text: string, done: (ok: boolean, message: str
         <UButton icon="i-lucide-x" label="Board complet" color="neutral" variant="outline" size="sm" @click="$emit('clear')" />
       </div>
     </header>
-    <nav class="tabs" role="tablist" aria-label="Onglets de la fiche">
+    <nav ref="tabsEl" class="tabs" role="tablist" aria-label="Onglets de la fiche">
       <button v-for="t in BM_TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" @click="$emit('tab', t); folded = false">
         {{ LABEL[t] }}<span v-if="t === 'boite' && inbox.n" class="cnt num">{{ inbox.n }} non lu{{ inbox.n > 1 ? "s" : "" }}</span>
       </button>
