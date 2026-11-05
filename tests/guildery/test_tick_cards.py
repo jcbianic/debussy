@@ -324,5 +324,58 @@ class Supervise(Cards):
         self.assertEqual(self.state()["respawns"], 1)
 
 
+class Grants(Cards):
+    """runtime/cards/<id>.grant.json {"grants": [{usd, by, at, why}]} (a bare grant object also read): the card's cap is
+    CARD_BUDGET_USD plus every grant; a grant dated after the last run's start lifts that run's budget_exceeded."""
+
+    def grant(self, usd=20, at=None, cid="d1", bare=False):
+        g = {"usd": usd, "by": "tm-self-1", "at": (at or self.now).isoformat(timespec="seconds"), "why": "presque fini"}
+        self.put(f"runtime/cards/{cid}.grant.json", g if bare else {"grants": [g]})
+
+    def over_the_card(self):
+        self.armed()
+        self.put_run(id="r1", status="done", cost_usd=35, age=900)
+        self.put_run(id="r2", status="lost", cost_usd=26, age=600)
+
+    def test_a_grant_raises_the_card_s_cap_and_resets_budget_said(self):
+        self.over_the_card()
+        self.step()
+        self.assertTrue(self.state()["budget_said"])
+        self.assertEqual(self.opens(), [])
+        self.grant(20)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertFalse(self.state()["budget_said"])
+
+    def test_a_bare_grant_object_counts_too(self):
+        self.over_the_card()
+        self.grant(20, bare=True)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_grant_after_the_run_s_start_lifts_its_budget_exceeded(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+        self.grant(20)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_grant_older_than_the_run_leaves_it_over_its_budget(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+        self.grant(20, at=self.now - timedelta(hours=2))
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+
+    def test_an_unreadable_grant_file_is_ignored(self):
+        self.over_the_card()
+        for bad in ("not json", '{"grants": [{"usd": "lots"}]}', '[1, 2]', '{"grants": [{"usd": -5, "at": "x"}]}'):
+            with self.subTest(bad=bad):
+                self.put("runtime/cards/d1.grant.json", bad)
+                self.step()
+                self.assertEqual(self.opens(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
