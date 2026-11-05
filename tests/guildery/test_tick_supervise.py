@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.custody import Custody as CustodyService  # noqa: E402
 from guildery.service.supervision import Supervision  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
 
@@ -26,6 +27,7 @@ class Supervise(hb.Beat):
         cards = CardJournal(self.home, self.store, self.svc._settings, self.git_, clock=lambda: self.now)
         h._ports.cards = cards
         h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, cards, self.svc, clock=lambda: self.now)
+        h._ports.custody = CustodyService(self.home, self.store, clock=lambda: self.now)
         return h
 
     def line(self, cid, kind, sender="orchestrator", **f):
@@ -170,6 +172,252 @@ class Episodes(Supervise):
         self.assertIn("    act: log incident.card d1", self.dry_lines())
         self.assertEqual(self.incidents(), [])
         self.assertEqual((self.home / "runtime/supervision/cards/d1.json").read_text(), before)
+
+
+class Custody(Supervise):
+    """Custody settles inside the step (SUP-11 slice 1): an armed card with a Go is held by tm-self-1; nothing is woken while
+    SUP_WAKE is off (the default)."""
+
+    def test_an_armed_card_with_a_go_is_held_by_tm_self_1(self):
+        self.armed()
+        self.go()
+        doc = json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
+        self.assertEqual([s["card"] for s in doc["slots"]], ["d1"])
+        self.assertEqual(self.agent.launches, [])
+
+    def test_a_dry_run_writes_no_registry(self):
+        self.armed()
+        self.go(dry=True)
+        self.assertFalse((self.home / "runtime/supervision/tm").exists())
+
+    def test_the_step_line_says_the_wake_is_off(self):
+        self.armed()
+        self.go(dry=True)
+        [line] = self.lines()
+        self.assertTrue(line.endswith(", wake off"), line)
+
+
+WAKE_CONF = 'SUP_TM_DAY_USD="5" SUP_BM_DAY_USD="6" SUP_WAKE_USD="1" SUP_CONCURRENT="2" SUP_FAIL_BACKOFF_MIN="60" SUP_WAKE="{}"\n'
+
+
+class WakeCase(Supervise):
+    """d1 armed with a Go, its run going on the FakeAgent; `tick(m)` is one pass m minutes after t0 under SUP_WAKE=`mode`."""
+    mode = "on"
+
+    def setUp(self):
+        super().setUp()
+        self.armed()
+        self.t0 = self.now
+        self.r1 = self.going()
+
+    def going(self) -> str:
+        """A run of card-d1 started now on the FakeAgent (alive until the test ends it), its stream last written now: its id."""
+        run = self.svc.open("card-d1", "build d1").id
+        stream = self.home / f"runtime/logs/{run}.jsonl"
+        stream.parent.mkdir(parents=True, exist_ok=True)
+        stream.write_text("{}\n")
+        os.utime(stream, (self.now.timestamp(), self.now.timestamp()))
+        return run
+
+    def tick(self, minutes, **kw):
+        self.now = self.t0 + timedelta(minutes=minutes)
+        self.out.truncate(0)
+        self.out.seek(0)
+        return self.go(conf=WAKE_CONF.format(self.mode), **kw)
+
+    def launches(self):
+        """The task-masters' wakes the FakeAgent started (the card's own runs left out)."""
+        return [launch for launch, _ in self.agent.launches if self.record(launch.id)["role"].startswith("tm-")]
+
+    def finish(self, **kw):
+        """The last wake ends (FakeAgent), its record settled."""
+        run = self.launches()[-1].id
+        self.agent.finish(run, **kw)
+        self.svc.wait(run)
+
+    def tm(self):
+        return json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
+
+
+class Wakes(WakeCase):
+    """SUP_WAKE=on (SUP-11 slice 4): the tick wakes tm-self-1 once per change that needs judgment, on a FakeAgent."""
+
+    def test_a_silent_run_wakes_tm_self_1_once_then_a_new_silence_once_more(self):
+        # within the hour of the fixture's quota reading (an older one holds every supervisor: quota unknown)
+        self.tick(0)                     # moving: custody, nothing to judge
+        self.assertEqual(self.launches(), [])
+        self.tick(21)                    # silent for 21 min: run-silent
+        [launch] = self.launches()
+        self.assertEqual(self.record(launch.id)["role"], "tm-self-1")
+        prompt = launch.prompt_file.read_text()
+        self.assertIn("reason: changed: d1 run-silent", prompt)
+        self.assertIn("## Cards in custody\n- d1 · moving → run-silent", prompt)
+        for k in range(10):              # the same state while the wake runs: nothing more
+            self.tick(22 + k)
+        self.assertEqual(len(self.launches()), 1)
+        self.finish(cost=0.05)
+        self.now = self.t0 + timedelta(minutes=34)
+        self.agent.finish(self.r1, rc=1, error=True)
+        self.going()                     # the tick resumed the card: a new run, moving
+        self.tick(34)
+        self.assertEqual(len(self.launches()), 1)
+        self.tick(56)                    # and it goes silent too
+        self.assertEqual(len(self.launches()), 2)
+        self.assertIn("- d1 · moving → run-silent", self.launches()[1].prompt_file.read_text())
+
+    def test_the_step_line_counts_the_wakes_and_an_opened_wake_is_marked_running(self):
+        self.tick(0)
+        self.tick(25)
+        self.tick(25, dry=True)
+        self.assertTrue(self.lines()[0].endswith(", 0 woken, 0 held"), self.lines())
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["run"], wake["status"], wake["counted"], wake["pending"]["seen"]),
+                         (self.launches()[0].id, "running", False, {"d1": f"run-silent|{self.r1}"}))
+        self.assertEqual(wake["seen"], {"d1": f"moving|{self.r1}"})   # committed only once the wake ends done
+
+    def test_a_wake_held_by_the_cap_is_retried_later_and_logs_nothing_per_tick(self):
+        self.put("runtime/sessions/old.json", {"id": "old", "role": "tm-self-1", "agent": "claude", "model": "m", "status": "done",
+                                               "started_at": "2026-11-03T10:00:00+01:00", "ended_at": "2026-11-03T10:00:00+01:00",
+                                               "session": "old", "cwd": "/x", "title": "t", "scope": {}, "worker": False, "pid": 1,
+                                               "cost_usd": 5.0})
+        self.tick(0)
+        for k in range(3):
+            self.tick(25 + k)
+        self.assertEqual(self.launches(), [])
+        self.assertNotIn("would wake", "\n".join(self.log()))
+        self.assertEqual(len([l for l in self.log() if "tm-self-1" in l]), 0)
+        self.assertEqual(self.tm()["wake"]["seen"], {"d1": f"moving|{self.r1}"})   # nothing saved: tried again next pass
+
+    def test_a_wake_that_fails_to_launch_counts_one_failure(self):
+        self.tick(0)
+
+        def broken(launch):
+            raise OSError("claude: not found")
+        self.agent.start = broken
+        self.tick(25)
+        self.assertEqual(self.tm()["failures"], 1)
+        self.assertIn("supervise: wake of tm-self-1 failed (spawn of tm-self-1 failed: claude: not found)", self.log())
+
+
+class WakeOff(WakeCase):
+    mode = "off"
+
+    def test_off_custody_is_kept_and_nobody_is_woken(self):
+        self.tick(0)
+        self.tick(25)
+        self.assertEqual(self.launches(), [])
+        self.assertNotIn("wake", self.tm())
+
+
+class Liveness(WakeCase):
+    """SUP-11 slice 5: the end of a wake (wakes/<id>.json's run) is counted once: done commits what it was shown and consumes
+    its inbox; two failures in a row raise one incident.board supervisor-failed and a message to the Board Master, then the
+    backoff."""
+
+    def inbox(self, role, sub=""):
+        d = self.home / "runtime/supervision/inbox" / role / sub
+        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+
+    def post(self, text="Regarde d1."):
+        return self.beat(conf=WAKE_CONF.format(self.mode))._ports.supervision.post("tm-self-1", text, sender="director")
+
+    def boards(self):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.board"]
+        return out
+
+    def test_a_done_wake_consumes_its_inbox_and_commits_what_it_saw(self):
+        self.tick(0)
+        self.post()
+        self.tick(1)
+        [launch] = self.launches()
+        self.assertIn("reason: inbox (1)", launch.prompt_file.read_text())
+        self.finish(cost=0.02)
+        self.tick(2)
+        self.assertEqual((self.inbox("tm-self-1"), len(self.inbox("tm-self-1", "done"))), ([], 1))
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["status"], wake["counted"], wake["seen"], "pending" in wake, self.tm()["failures"]),
+                         ("done", True, {"d1": f"moving|{self.r1}"}, False, 0))
+        self.tick(3)
+        self.assertEqual(len(self.launches()), 1)
+
+    def test_two_failed_wakes_raise_one_incident_and_tell_the_board_master_then_back_off(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(rc=1, error=True)
+        self.tick(22)                    # one failure: the same change is tried again, once
+        self.assertEqual((len(self.launches()), self.tm()["failures"]), (2, 1))
+        self.finish(rc=1, error=True)
+        self.tick(23)                    # two: incident.board, the Board Master told, held
+        [e] = self.boards()
+        self.assertEqual((e["cause"], e["instance"], e["failures"], e["run"]), ("supervisor-failed", "tm-self-1", 2, self.launches()[1].id))
+        self.assertEqual(len(self.inbox("boardmaster")), 1)
+        for k in range(10):
+            self.tick(24 + k)
+        self.assertEqual((len(self.launches()), len(self.boards()), len(self.inbox("boardmaster"))), (2, 1, 1))
+        self.tick(34, dry=True)
+        self.assertTrue(self.lines()[0].endswith(", 0 woken, 1 held"), self.lines())
+
+    def test_a_wake_over_its_budget_is_a_failure(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(cost=1.2, capped=True)
+        self.tick(22)
+        failures = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            failures += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "custody.failure"]
+        self.assertEqual([(e["status"], e["failures"]) for e in failures], [("over-budget", 1)])
+        self.assertEqual(len(self.launches()), 2)   # the same change, tried once more
+
+    def test_the_day_s_cost_is_counted_once_and_the_next_brief_says_it(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(cost=0.12)
+        self.tick(22)
+        self.tick(23)
+        self.assertEqual(self.tm()["wake"]["day"], {"date": "2026-11-03", "wakes": 1, "cost_usd": 0.12})
+        self.post()
+        self.tick(24)
+        self.assertEqual(len(self.launches()), 2)
+        self.assertIn("Budget today: 0.12/5 $", self.launches()[1].prompt_file.read_text())
+        ledger = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()]
+        self.assertEqual([("cost_usd" in l, l["verb"]) for l in ledger], [(False, "wake"), (False, "wake")])
+
+
+class WakeDry(WakeCase):
+    """SUP_WAKE=dry and --dry-run (SUP-11 slice 6): what would be woken is said, never launched."""
+    mode = "dry"
+
+    def test_dry_says_it_would_wake_writes_the_brief_once_and_launches_nothing(self):
+        self.tick(0)
+        self.tick(21)
+        self.assertIn("supervise: would wake tm-self-1 (changed: d1 run-silent)", self.log())
+        brief = (self.home / "runtime/supervision/briefs/tm-self-1.md").read_text()
+        self.assertIn("reason: changed: d1 run-silent", brief)
+        self.assertIn("- d1 · moving → run-silent", brief)
+        self.assertEqual(self.tm()["wake"]["seen"], {"d1": f"run-silent|{self.r1}"})
+        self.tick(22)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+        self.assertEqual(self.launches(), [])
+
+    def test_a_dry_run_under_on_prints_the_wake_and_writes_nothing(self):
+        self.mode = "on"
+        self.tick(0)
+        before = (self.home / "runtime/supervision/tm/tm-self-1.json").read_text()
+        self.tick(21, dry=True)
+        self.assertIn("    act: wake tm-self-1 (changed: d1 run-silent)", self.dry_lines())
+        self.assertEqual((self.home / "runtime/supervision/tm/tm-self-1.json").read_text(), before)
+        self.assertFalse((self.home / "runtime/supervision/briefs").exists())
+        self.assertEqual(self.launches(), [])
+
+    def test_no_improve_launches_nothing_and_changes_no_registry(self):
+        self.mode = "on"
+        self.tick(0)
+        before = (self.home / "runtime/supervision/tm/tm-self-1.json").read_text()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.tick(21)
+        self.assertEqual(((self.home / "runtime/supervision/tm/tm-self-1.json").read_text(), self.launches()), (before, []))
 
 
 if __name__ == "__main__":

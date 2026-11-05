@@ -11,21 +11,36 @@ lines of the action ledger runtime/supervision/actions.jsonl within the episode.
   dedup                                 an episode already in the log (Supervision.incidents of the last 2 days) is not
                                         written again: a tick killed between the write and the state replays into nothing
 
-Dry first: the states and the incidents are written, no supervisor is woken (SUP-3 on). Skipped under --followup, while
-operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log incident.card <id>` per incident it
-would write (and the state's write or removal) and writes nothing.
+SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
+  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released
+  liveness    each instance's last wake (runtime/supervision/wakes/<id>.json, whoever started it), once ended, counted once in
+              its file runtime/supervision/tm/<id>.json (`wake`: digest, seen, flagged, run, status, counted, day; `pending`
+              while it runs): done or stopped commits what it was shown; the 2nd failure in a row is one incident.board
+              supervisor-failed and a message in the Board Master's inbox, then SUP_FAIL_BACKOFF_MIN of hold
+  wakes       SUP_WAKE: off (default) nobody; dry a `supervise: would wake <id> (<reason>)` line in tick.log and the brief in
+              runtime/supervision/briefs/<id>.md, taken as seen; on one Supervision.wake per instance whose cards changed into
+              a class that needs judgment, or whose inbox holds a message (guildery.domain.taskmaster_wake.decide). A held wake
+              (cap, limits, busy) says nothing and is tried again next pass.
+
+Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log
+incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
 """
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes
+from guildery.domain import custody, episodes, taskmaster_wake
 from guildery.domain.supervision import Thresholds
+from guildery.repository.state_store import PARIS
 from guildery.service._tick_pass import Pass, Ports
 
 STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
+WAKES = "runtime/supervision/wakes/{}.json"     # the last run of each supervisor, written by Supervision.wake (whoever calls it)
+INBOX = "runtime/supervision/inbox/{}"
+BRIEFS = "runtime/supervision/briefs/{}.md"     # SUP_WAKE=dry: the last brief a wake would have had, per instance
 DEDUP_DAYS = 2
 
 
@@ -50,7 +65,176 @@ def supervise(p: Pass, x: Ports) -> None:
             written += _card(p, cid, scans.get(cid), th, now, seen)
         except Exception as e:   # one card never stops the others
             p.log(f"supervise: {cid} failed ({type(e).__name__}: {e})")
-    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s)")
+    if x.custody is not None and x.cards is not None:
+        try:
+            x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+        except Exception as e:   # custody never stops the step
+            p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
+    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {_taskmasters(p, x, scans, now, seen)}")
+
+
+def _mode(p: Pass) -> str:
+    """SUP_WAKE: off (default, and any unknown word), dry or on."""
+    m = (p.settings.get("SUP_WAKE") or "off").strip()
+    return m if m in ("off", "dry", "on") else "off"
+
+
+class _Runs:
+    """The session records, read once (as they stand: the tick's reconcile settled them) and only if a wake file names one."""
+
+    def __init__(self, x: Ports):
+        self._x, self._by_id = x, None
+
+    def get(self, run: str):
+        if self._by_id is None:
+            self._by_id = {s.id: s for s in self._x.sessions.list(settle=False)}
+        return self._by_id.get(run)
+
+
+def _taskmasters(p: Pass, x: Ports, scans: dict, now: datetime, seen: "_Seen") -> str:
+    """The task-masters of this pass: first the liveness of every instance's last wake (whatever SUP_WAKE: a wake a person or a
+    cron started is counted too), then, unless SUP_WAKE is off, taskmaster_wake.decide for each live instance and (on) one
+    Supervision.wake or (dry) a `would wake` line and its brief in runtime/supervision/briefs/. The step line's tail."""
+    mode = _mode(p)
+    if x.custody is None or x.supervision is None:
+        return f"wake {mode}"
+    tally = {"woken": 0, "held": 0, "would": 0}
+    runs = _Runs(x)
+    running: dict[str, bool] = {}
+    for pass_ in ("liveness", "wake"):
+        try:
+            instances = x.custody.registry().instances   # read again after the liveness: it counts failures and commits
+        except Exception as e:
+            p.log(f"supervise: custody unreadable ({type(e).__name__}: {e})")
+            return f"wake {mode}"
+        for inst in instances:
+            try:
+                if pass_ == "liveness":
+                    running[inst.id] = _liveness(p, x, inst, runs, now)
+                elif inst.retired_at is None and mode != "off":
+                    _wake(p, x, inst, running.get(inst.id, False), scans, now, seen, mode, tally)
+            except Exception as e:   # one instance never stops the others
+                p.log(f"supervise: {inst.id} failed ({type(e).__name__}: {e})")
+    if mode != "on":
+        return f"wake {mode}" + (f", {tally['would']} would wake" if mode == "dry" else "")
+    return f"{tally['woken']} woken, {tally['held']} held"
+
+
+def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
+    """The last wake of `inst` (runtime/supervision/wakes/<id>.json, whoever started it): True while it runs. Once it ended and
+    was not counted yet: Custody.wake_ended (a budget_exceeded run is over-budget), what it was shown committed if it ended
+    done or stopped (failed, lost, over-budget: the same change is tried again), its inbox settled, its cost added to the day
+    (display only: the cap reads the records). The 2nd failure in a row: one incident.board supervisor-failed and a message
+    to the Board Master. A dry run counts nothing."""
+    wf = p.store.read(p.home / WAKES.format(inst.id))
+    run_id = wf.get("run") if isinstance(wf, dict) else None
+    rec = runs.get(run_id) if isinstance(run_id, str) and run_id else None
+    if rec is None:
+        return False
+    if rec.running:
+        return True
+    doc = inst.extra.get("wake")
+    doc = dict(doc) if isinstance(doc, dict) else {}
+    if p.dry or (doc.get("run") == run_id and doc.get("counted")):
+        return False
+    status = "over-budget" if rec.budget_exceeded else rec.status
+    failures = x.custody.wake_ended(inst.id, run_id, status)
+    pending = doc.pop("pending", None) if doc.get("run") == run_id else None
+    doc.pop("pending", None)
+    if status in ("done", "stopped") and isinstance(pending, dict):
+        doc.update({k: pending[k] for k in ("digest", "seen", "flagged") if k in pending})
+    day = _day(doc, now)
+    day["cost_usd"] = round(day["cost_usd"] + (rec.cost_usd or 0.0), 4)
+    x.custody.mark(inst.id, {**doc, "run": run_id, "status": status, "counted": True, "day": day})
+    x.supervision.settle(inst.id)
+    if status in custody.FAIL_STATUSES and failures == taskmaster_wake.FAILURES:
+        _say_failed(p, x, inst, run_id, status, failures, now)
+    return False
+
+
+def _say_failed(p: Pass, x: Ports, inst, run: str, status: str, failures: int, now: datetime) -> None:
+    """The instance just failed twice in a row: one incident.board, and the Board Master told (it may reassign its cards)."""
+    p.store.log("incident.board", when=now, cause="supervisor-failed", instance=inst.id, failures=failures, run=run, status=status)
+    cards = ", ".join(s.card for s in inst.slots if s.ended_at is None) or "none"
+    x.supervision.post("boardmaster", f"{inst.id}: {failures} wakes failed in a row (the last: run {run or '-'}, {status}). "
+                                      f"Its cards: {cards}. It is held {p.settings.number('SUP_FAIL_BACKOFF_MIN', 60):g} min, "
+                                      f"then tried once more; `supervise reassign <card> --to new` moves a card to a fresh one.",
+                       sender="tick")
+
+
+def _wake(p: Pass, x: Ports, inst, running: bool, scans: dict, now: datetime, seen: "_Seen", mode: str, tally: dict) -> None:
+    cards = [s.card for s in inst.slots if s.ended_at is None]
+    classes = [scans[c].card_class for c in cards if c in scans]
+    inbox = _names(p.home / INBOX.format(inst.id))
+    doc = inst.extra.get("wake")
+    doc = dict(doc) if isinstance(doc, dict) else {}
+    state = taskmaster_wake.state_of(doc, running=running)
+    d = taskmaster_wake.decide(state, classes, inbox, failures=inst.failures, last_failure_at=inst.last_failure_at, now=now,
+                               backoff_s=p.settings.number("SUP_FAIL_BACKOFF_MIN", 60) * 60)
+    if d.held:
+        tally["held"] += 1
+        return
+    commit = {"digest": d.digest, "seen": dict(d.seen), "flagged": list(d.flagged)}
+    if d.save:
+        if not p.dry:
+            x.custody.mark(inst.id, {**doc, **commit})
+        return
+    if not d.wake:
+        return
+    if p.dry:
+        tally["would"] += 1
+        return p.act("wake", inst.id, f"({d.reason})")
+    tails = {c.card: _thread(x, c.card) for c in classes if state.seen.get(c.card) != taskmaster_wake.mark_of(c)}
+    text = taskmaster_wake.brief(classes, state.seen, {c.card: scans[c.card].signals for c in classes}, tails, seen.actions(), now)
+    if mode == "dry":   # said and kept for the Director to read, what was shown taken as seen: the next pass says nothing
+        tally["would"] += 1
+        p.log(f"supervise: would wake {inst.id} ({d.reason})")
+        p.write(p.home / BRIEFS.format(inst.id), f"## Wake {inst.id} · {_iso(now)} · reason: {d.reason}\n## Cards in custody\n{text}")
+        x.custody.mark(inst.id, {**doc, **commit})
+        return
+    w = x.supervision.wake(inst.id, d.reason, text)
+    if w.status == "opened":
+        tally["woken"] += 1
+        day = _day(doc, now)
+        day["wakes"] += 1
+        x.custody.mark(inst.id, {**doc, "pending": commit, "run": w.run, "at": _iso(now), "status": "running", "counted": False,
+                                 "day": day})
+    elif w.status == "held":   # capped (its one incident a day is wake()'s), busy, a limit: tried again next pass, nothing said
+        tally["held"] += 1
+    elif w.status == "failed":
+        failures = x.custody.wake_ended(inst.id, "", "failed")
+        p.log(f"supervise: wake of {inst.id} failed ({w.reason})")
+        if failures == taskmaster_wake.FAILURES:
+            _say_failed(p, x, inst, "", "failed", failures, now)
+    else:
+        p.log(f"supervise: wake of {inst.id} {w.status} ({w.reason})")
+
+
+def _day(doc: dict, now: datetime) -> dict:
+    """The wake document's Paris day {date, wakes, cost_usd}, a new one when the day changed."""
+    date = now.astimezone(PARIS).date().isoformat()
+    day = doc.get("day")
+    if isinstance(day, dict) and day.get("date") == date:
+        return {"date": date, "wakes": int(day.get("wakes") or 0), "cost_usd": float(day.get("cost_usd") or 0.0)}
+    return {"date": date, "wakes": 0, "cost_usd": 0.0}
+
+
+def _thread(x: Ports, cid: str) -> list[dict]:
+    try:
+        return x.cards.thread(cid)
+    except Exception:
+        return []
+
+
+def _names(d: Path) -> list[str]:
+    try:
+        return sorted(f.name for f in d.glob("*.md"))
+    except OSError:
+        return []
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(PARIS).isoformat(timespec="seconds")
 
 
 class _Seen:

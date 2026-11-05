@@ -226,3 +226,4 @@ class Ports:
     sweep: Callable[[], int] = None      # bin/sweep: Chantiers.sweep
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
     supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)
+    custody: Any = None                 # Custody of the home: the task-masters' registry, settled each pass (step 3''' supervise)
