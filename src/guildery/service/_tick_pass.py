@@ -225,3 +225,4 @@ class Ports:
     stack_listing: Callable[[], str] = None   # Portal.listing()
     sweep: Callable[[], int] = None      # bin/sweep: Chantiers.sweep
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
+    supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)
