@@ -119,9 +119,9 @@ class LadderTest(unittest.TestCase):
     def test_an_overdue_wait_is_director_overdue_only_while_he_is_active(self):
         waits = journal(ask("q2", 41))
         c = supervision.classify(idle(journal=waits, wait_since=ago(41), wait_item="q2", director_active=True), TH, NOW)
-        self.assertEqual((c.cls, c.key, c.since, c.judgment), ("director-overdue", "q2", ago(41), True))
+        self.assertEqual((c.cls, c.key, c.since, c.judgment), ("director-overdue", "q2@2026-11-05T14:19:00Z", ago(41), True))
         c = supervision.classify(idle(journal=waits, wait_since=ago(41), wait_item="q2", director_active=False), TH, NOW)
-        self.assertEqual((c.cls, c.key, c.judgment), ("awaiting-director", "q2", False))
+        self.assertEqual((c.cls, c.key, c.judgment), ("awaiting-director", "q2@2026-11-05T14:19:00Z", False))
         self.assertEqual(cls(idle(journal=waits, wait_since=ago(10), wait_item="q2", director_active=True)), "awaiting-director")
 
     def test_a_held_start_is_held(self):
@@ -145,8 +145,8 @@ class JudgmentTest(unittest.TestCase):
     def test_director_overdue_needs_judgment_once_per_ask(self):
         c = supervision.classify(idle(journal=journal(ask("q2", 41)), wait_since=ago(41), wait_item="q2", director_active=True), TH, NOW)
         self.assertTrue(supervision.needs_judgment(c))
-        self.assertFalse(supervision.needs_judgment(c, flagged=("q2",)))
-        self.assertTrue(supervision.needs_judgment(c, flagged=("q1",)))
+        self.assertFalse(supervision.needs_judgment(c, flagged=("q2@2026-11-05T14:19:00Z",)))
+        self.assertTrue(supervision.needs_judgment(c, flagged=("q2",)))   # the same id opened at another time: another ask
 
     def test_only_the_judgment_classes_need_it(self):
         self.assertTrue(supervision.needs_judgment(supervision.classify(running(25), TH, NOW), flagged=("R1",)))
