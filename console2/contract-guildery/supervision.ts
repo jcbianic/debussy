@@ -15,6 +15,14 @@ export type SupervisionEpisodeView = {
   detail?: string;
 };
 
+// La dernière note d'un task-master au journal de la carte (SUP-16) : son diagnostic, son escalade.
+export type SupervisionNoteView = {
+  at: string;
+  topic: string;              // flag | diagnosis | act | escalated
+  by: string;                 // l'instance qui l'a signée
+  text: string;
+};
+
 export type SupervisionSlotView = {
   card: string;
   assignedAt: string;
@@ -23,6 +31,7 @@ export type SupervisionSlotView = {
   cardClass?: string;         // la classe de la carte, slot vivant seulement
   classSince?: string;
   episodes: SupervisionEpisodeView[];
+  lastNote?: SupervisionNoteView;
 };
 
 export type SupervisionWakeView = {
@@ -107,7 +116,60 @@ export type SupervisionView = {
   custodyFaults?: string[];   // les fichiers de runtime/supervision/tm/ illisibles : mis de côté, jamais réparés par le tick
 };
 
-// ── GET /api/incidents?days&cause&card&board : de simples entrées (une par épisode), listées et agrégées ──
+// ── GET /api/supervision/instances/{id} (SUP-16) : le détail d'un superviseur, lu seulement quand sa fiche est ouverte ──
+// 400 : un id qui n'est pas celui d'un superviseur (tm-<board>-<n> | boardmaster) ; 404 : un task-master que le registre ne connaît pas.
+export type SupervisorActionView = {
+  at: string;
+  verb: string;
+  card?: string;
+  run?: string;
+  episode?: string;
+  costUsd?: number;
+  result: string;             // ok … | pending | failed: … | refused: <pourquoi>
+};
+
+export type SupervisorWakeRecordView = {
+  run: string;
+  startedAt?: string;
+  endedAt?: string;
+  status: string;             // running | done | failed | stopped | lost
+  costUsd?: number;
+  reason: string;             // "" : inconnue
+};
+
+export type SupervisorNoteLineView = {
+  at: string;
+  card: string;
+  topic: string;
+  text: string;
+};
+
+export type SupervisorAsideLineView = {
+  at: string;
+  card: string;
+  q: string;
+  a: string;
+  tier?: string;
+  costUsd?: number;
+};
+
+export type SupervisorSpendView = {
+  wakesUsd: number;
+  asidesUsd: number;
+};
+
+export type SupervisorDetailView = {
+  id: string;
+  at: string;
+  actions: SupervisorActionView[];       // ses gestes des 7 derniers jours, le plus récent d'abord, 200 au plus
+  wakes: SupervisorWakeRecordView[];     // ses réveils, le plus récent d'abord
+  notes: SupervisorNoteLineView[];       // les notes qu'il a signées aux journaux de ses cartes
+  asides: SupervisorAsideLineView[];     // ses questions de côté
+  spentToday: SupervisorSpendView;       // le jour de Paris
+  postmortem?: Record<string, unknown>;  // SUP-17 le remplira
+};
+
+// ── GET /api/incidents?days&cause&card&board&instance : de simples entrées (une par épisode), listées et agrégées ──
 export type IncidentRemedyView = {
   at?: string;
   by: string;                 // tick | tm-… | boardmaster | director
@@ -161,7 +223,8 @@ export const INCIDENT_CAUSES = [
   "run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held", "land-stuck",
   "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
 ] as const;
-export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string };
+// `instance` (SUP-16) : la garde d'un task-master, les incidents de ses cartes nés pendant leur place chez lui.
+export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string; instance?: string };
 
 // ── POST /api/supervision/message {to, text} : déposé dans la boîte du superviseur, personne n'est réveillé ──
 export type SupervisionMessage = { to: string; text: string };   // to : tm-<board>-<n> vivant | boardmaster ; text : 2000 caractères au plus

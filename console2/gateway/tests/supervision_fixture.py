@@ -4,7 +4,9 @@ Master's report and its word to the Director, side questions, and 3 incidents (p
 library only: the gateway's tests, tests/guildery/test_supervision_board.py and a smoke test on a throwaway home all seed it.
 
     seed(home, now) -> {"cards": [s0, s1, s2, s3], "day": "<Paris day of now>"}
-    python3 supervision_fixture.py <home>      the same, at the current instant (a smoke test's home: never the live one)
+    seed_activity(home, now) -> {"cards", "retired", "day"}   on top of seed() (SUP-16): the cards' journals, tm-self-1's ledger,
+                                  notes and escalation, tm-self-3 retired yesterday (the board's supervisor panel)
+    python3 supervision_fixture.py <home>      both, at the current instant (a smoke test's home: never the live one)
 """
 from __future__ import annotations
 
@@ -99,7 +101,88 @@ def seed(home: Path | str, now: datetime) -> dict:
     return {"cards": [s0, s1, s2, s3], "day": day}
 
 
+def _zulu(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+TITLES = ("Notes de signal : nommer l'item attendu", "Le tick relance un bin/test figé", "Un réveil compté en une seule écriture",
+          "Un droit manque sur console2/.output")
+
+
+def seed_activity(home: Path | str, now: datetime) -> dict:
+    """What the board's supervisor panel reads on top of seed() (SUP-16), the same cards: their journals (armed orchestrated, framed,
+    Go; s0 landed by a land.ok event, s1-s3 run by a live card-<id> session), tm-self-1's ledger lines (a tick `wake` with its reason,
+    look, an aside's pending and final lines under one `hold`, notes, a refused nudge, escalate, stop, memo), its signed notes on
+    s0 (diagnosis) and s1 (escalated), its escalation waiting unread in the Board Master's inbox, an earlier wake of the day, and
+    tm-self-3 retired yesterday with its 5 slots ended (and a few lines of its own). Returns {"cards", "retired", "day"}."""
+    home = Path(home)
+    day = now.astimezone(PARIS).date().isoformat()
+    yday = (now.astimezone(PARIS) - timedelta(days=1)).date().isoformat()
+    m = lambda n: now - timedelta(minutes=n)   # noqa: E731
+    cards = [f"{day}-s{n}" for n in range(4)]
+    s0, s1, s2, s3 = cards
+    goes = {s0: 310, s1: 210, s2: 110, s3: 95}
+    for cid, title in zip(cards, TITLES):
+        _put(home, f"memory/log/proposals/{cid}.json", {
+            "source": "retro", "week_ending": day,
+            "proposals": [{"id": cid, "title": title, "problem": "p", "evidence": ["e"], "change": "c", "expected_effect": "x",
+                           "size": "S", "risk": "faible", "files": ["bin/x"]}]})
+        go = goes[cid]
+        rows = [{"at": _zulu(m(go + 10)), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": title, "context": ""},
+                {"at": _zulu(m(go + 5)), "from": "orchestrator", "kind": "frame", "file": f"memory/log/proposals/{cid}.json",
+                 "title": title, "questions": []},
+                {"at": _zulu(m(go)), "from": "director", "kind": "answer", "verdict": "go"},
+                {"at": _zulu(m(go - 3)), "from": "orchestrator", "kind": "phase", "label": "building"},
+                {"at": _zulu(m(go - 4)), "from": "orchestrator", "kind": "build", "worktree": f".worktrees/improve-{cid}",
+                 "branch": f"improve-{cid}"}]
+        _lines(home, f"memory/log/cards/{cid}.jsonl", rows)
+        if cid != s0:
+            _put(home, f"runtime/sessions/card-{cid}-r.json", {"id": f"card-{cid}-r", "role": f"card-{cid}", "status": "running",
+                                                               "agent": "claude", "started_at": _iso(m(go - 2)), "budget_usd": 5})
+    _lines(home, f"memory/log/cards/{s0}.jsonl", [
+        {"at": _zulu(m(129)), "from": "taskmaster", "kind": "note", "topic": "diagnosis", "by": "tm-self-1",
+         "text": "relances épuisées : bin/test tient encore le port 8910 après le stop."}])
+    _lines(home, f"memory/log/cards/{s1}.jsonl", [
+        {"at": _zulu(m(20)), "from": "taskmaster", "kind": "note", "topic": "escalated", "by": "tm-self-1",
+         "text": "port 8910 : je demande au Board Master un nettoyage des passerelles de test."}])
+    _lines(home, f"memory/log/events/{day}.jsonl", [{"ts": _iso(m(120)), "kind": "land.ok", "slug": f"improve-{s0}"}])
+    # tm-self-1's ledger, oldest first; its wake (by the tick) says why it was opened.
+    e0, e1 = f"{s0}:run-silent:{m(200).astimezone(PARIS).strftime('%Y%m%dT%H%M')}", f"{s1}:run-silent:{m(47).astimezone(PARIS).strftime('%Y%m%dT%H%M')}"
+    act = lambda n, verb, result, **k: {"at": _iso(m(n)), "by": k.pop("by", "tm-self-1"), "verb": verb, **k, "result": result}   # noqa: E731
+    _lines(home, f"{SUP}/actions.jsonl", [
+        act(160, "wake", "opened tm-self-1", by="tick", run="w-tm1a", reason=f"changed: {s0} run-silent"),
+        act(154, "look", "ok", card=s0, run="r0", episode=e0),
+        act(150, "stop", "ok", card=s0, run="r0", episode=e0),
+        act(129, "note", "ok diagnosis", card=s0, run="r0", episode=e0),
+        act(30, "wake", "opened tm-self-1", by="tick", run="w-tm1", reason=f"changed: {s1} run-silent"),
+        act(28, "look", "ok", card=s1, run="r1", episode=e1),
+        act(27, "aside", "pending", card=s1, run="r1", episode=e1, cost_usd=0.5, hold="a1b2c3d4e5f6"),
+        act(26, "aside", "ok digest", card=s1, run="r1", episode=e1, cost_usd=0.03, hold="a1b2c3d4e5f6"),
+        act(21, "nudge", "refused: nudge: run-silent takes a stop, not a nudge", card=s1, run="r1", episode=e1),
+        act(20, "note", "ok escalated", card=s1, run="r1", episode=e1),
+        act(16, "escalate", "ok 1.md", run="w-tm1"),
+        act(2, "memo", "ok", run="w-tm1")])
+    _put(home, "runtime/sessions/w-tm1a.json", {"id": "w-tm1a", "role": "tm-self-1", "status": "done", "agent": "claude",
+                                                 "started_at": _iso(m(160)), "ended_at": _iso(m(152)), "cost_usd": 0.15, "budget_usd": 1})
+    _message(home, "boardmaster", m(16), "tm-self-1", "port 8910 : un nettoyage des passerelles de test, deux bin/test figés cette semaine.")
+    # tm-self-3: yesterday's instance, its 5 slots ended, retired at 18:02.
+    y = lambda h, mi=0: datetime.fromisoformat(f"{yday}T{h:02d}:{mi:02d}:00").replace(tzinfo=PARIS)   # noqa: E731
+    ended = [(1, (9, 12), (11, 40), "landed"), (2, (9, 30), (14, 5), "landed"), (3, (10, 2), (13, 20), "close"),
+             (4, (11, 45), (17, 55), "close"), (5, (14, 10), (16, 30), "landed")]
+    _put(home, f"{SUP}/tm/tm-self-3.json", {
+        "id": "tm-self-3", "board": "self", "created_at": _iso(y(9, 10)), "retired_at": _iso(y(18, 2)),
+        "slots": [{"card": f"{yday}-s{n}", "assigned_at": _iso(y(*a)), "ended_at": _iso(y(*b)), "outcome": o} for n, a, b, o in ended],
+        "failures": 0})
+    _lines(home, f"{SUP}/actions.jsonl", [
+        {"at": _iso(y(14, 22)), "by": "tm-self-3", "verb": "look", "card": f"{yday}-s4", "run": "r4", "result": "ok"},
+        {"at": _iso(y(15, 2)), "by": "tm-self-3", "verb": "rebase", "card": f"{yday}-s4", "run": "r4",
+         "result": "refused: rebase: 1 per episode"},
+        {"at": _iso(y(17, 58)), "by": "tm-self-3", "verb": "memo", "run": "w-tm3", "result": "ok"}])
+    return {"cards": cards, "retired": ["tm-self-3"], "day": day}
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("usage: supervision_fixture.py <home>   (a throwaway home, never the live one)")
-    print(json.dumps(seed(Path(sys.argv[1]), datetime.now(timezone.utc))))
+    at = datetime.now(timezone.utc)
+    print(json.dumps({**seed(Path(sys.argv[1]), at), **seed_activity(Path(sys.argv[1]), at)}))

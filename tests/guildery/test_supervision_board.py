@@ -1,6 +1,7 @@
 """The supervision board (SUP-12): what the console's Supervision panel reads, built from the registry, the supervisors' files
 and the session records, writing nothing. A throwaway home seeded by console2/gateway/tests/supervision_fixture.py, an
 injected clock."""
+import json
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -11,7 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "console2/gateway/tests"))
 
 import supervision_fixture  # noqa: E402
-from guildery.domain import supervision_board  # noqa: E402
+from guildery.domain import supervise_caps, supervision_board  # noqa: E402
 from guildery.service.supervision_board import SupervisionBoard  # noqa: E402
 from tests.support import tmp_home  # noqa: E402
 
@@ -41,6 +42,16 @@ class Domain(unittest.TestCase):
         self.assertEqual(state(prompt=True, failures=0, running=True, mode="off"), "running")
         self.assertEqual(state(prompt=False, failures=0, running=False, mode="off"), "absent")
         self.assertEqual([state(prompt=True, failures=0, running=False, mode=m) for m in ("dry", "on")], ["idle", "idle"])
+
+    def test_a_slot_s_last_note_is_the_newest_taskmaster_note_of_its_card(self):
+        lines = [{"at": "2026-11-05T10:00:00Z", "from": "taskmaster", "kind": "note", "topic": "diagnosis", "by": "tm-self-1", "text": "a"},
+                 {"at": "2026-11-05T11:00:00Z", "from": "orchestrator", "kind": "say", "type": "update", "text": "b"},
+                 {"at": "2026-11-05T12:00:00Z", "from": "taskmaster", "kind": "note", "topic": "escalated", "by": "tm-self-1", "text": "c"},
+                 {"at": "2026-11-05T13:00:00Z", "from": "director", "kind": "note", "topic": "flag", "by": "x", "text": "pas du tm"},
+                 {"at": "pas un instant", "from": "taskmaster", "kind": "note", "topic": "flag", "by": "tm-self-1", "text": "illisible"}]
+        n = supervision_board.last_note(lines)
+        self.assertEqual((n["at"], n["topic"], n["by"], n["text"]), (datetime(2026, 11, 5, 12, tzinfo=timezone.utc), "escalated", "tm-self-1", "c"))
+        self.assertIsNone(supervision_board.last_note(lines[1:2]))
 
     def test_an_excerpt_is_cut_at_a_word_and_says_so(self):
         self.assertEqual(supervision_board.excerpt("  court  "), "court")
@@ -133,6 +144,7 @@ class Overview(Case):
         self.assertTrue(slots[s1]["episodes"][0]["id"].startswith(f"{s1}:run-silent:"))
         self.assertEqual((slots[s2]["card_class"], slots[s2]["episodes"]), ("moving", []))
         self.assertEqual((slots[s0]["card_class"], slots[s0]["episodes"]), (None, []))
+        self.assertIsNone(slots[s1]["last_note"])   # seed() alone writes no journal
 
     def test_a_memo_is_an_excerpt_and_its_instant(self):
         tm1, tm2 = self.board().overview()["instances"]
@@ -165,6 +177,122 @@ class Overview(Case):
     def test_reading_writes_nothing(self):
         before = self.tree()
         self.board().overview()
+        self.assertEqual(self.tree(), before)
+
+
+class ActivityCase(Case):
+    """The fixture's activity (SUP-16): what the board's supervisor panel reads beyond the overview, on top of seed()."""
+
+    def setUp(self):
+        super().setUp()
+        self.activity = supervision_fixture.seed_activity(self.home, T0)
+
+    def ledger(self) -> list[dict]:
+        p = self.home / "runtime/supervision/actions.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()]
+
+
+class Activity(ActivityCase):
+    def test_the_four_seeded_cards_fold_as_orchestrated_cards_with_their_go(self):
+        from guildery.service.card_journal import CardJournal
+        journals = CardJournal.for_tree(ROOT, self.env).journals()
+        cards = self.seeded["cards"]
+        self.assertEqual(sorted(c for c, j in journals.items() if j.mode == "orchestrated"), cards)
+        self.assertTrue(all(journals[c].go_at is not None for c in cards))
+
+    def test_tm_self_1_s_ledger_has_each_verb_its_aside_held_once_and_its_wake_a_reason(self):
+        lines = self.ledger()
+        mine = [l for l in supervise_caps.settled(lines) if l["by"] == "tm-self-1"]
+        self.assertEqual(sorted({l["verb"] for l in mine}), ["aside", "escalate", "look", "memo", "note", "nudge", "stop"])
+        self.assertEqual(len([l for l in lines if l.get("hold")]), 2)
+        self.assertEqual([l["result"] for l in mine if l["verb"] == "aside"][0][:2], "ok")
+        self.assertTrue(next(l for l in mine if l["verb"] == "nudge")["result"].startswith("refused: "))
+        wake = [l for l in lines if l["verb"] == "wake"][-1]
+        self.assertEqual((wake["by"], wake["run"]), ("tick", "w-tm1"))
+        self.assertIn("run-silent", wake["reason"])
+
+    def test_tm_self_1_signed_a_diagnosis_and_an_escalated_note_on_its_cards(self):
+        s0, s1, _, _ = self.seeded["cards"]
+        notes = {}
+        for card in (s0, s1):
+            for l in (self.home / f"memory/log/cards/{card}.jsonl").read_text().splitlines():
+                d = json.loads(l)
+                if d["kind"] == "note":
+                    notes[card] = (d["from"], d["by"], d["topic"])
+        self.assertEqual(notes, {s0: ("taskmaster", "tm-self-1", "diagnosis"), s1: ("taskmaster", "tm-self-1", "escalated")})
+
+    def test_its_escalation_waits_unread_in_the_board_master_s_inbox(self):
+        bm = self.board().overview()["board_master"]
+        self.assertEqual([(m["from"], m["state"]) for m in bm["threads"] if m["state"] == "pending"], [("tm-self-1", "pending")])
+
+    def test_a_slot_carries_its_card_s_last_taskmaster_note_ended_ones_included(self):
+        s0, s1, s2, _ = self.seeded["cards"]
+        slots = {s["card"]: s for s in self.board().overview()["instances"][0]["slots"]}
+        self.assertEqual((slots[s0]["last_note"]["topic"], slots[s1]["last_note"]["topic"]), ("diagnosis", "escalated"))
+        self.assertTrue(slots[s1]["last_note"]["text"].startswith("port 8910"))
+        self.assertIsNone(slots[s2]["last_note"])
+
+    def test_tm_self_0_retired_yesterday_with_five_ended_slots(self):
+        tm0 = next(i for i in self.board().overview()["instances"] if i["id"] == "tm-self-3")
+        self.assertIsNotNone(tm0["retired_at"])
+        self.assertEqual(len(tm0["slots"]), 5)
+        self.assertTrue(all(s["ended_at"] is not None for s in tm0["slots"]))
+        self.assertEqual(self.activity["retired"], ["tm-self-3"])
+
+
+class InstanceDetail(ActivityCase):
+    """SupervisionBoard.instance(id) (SUP-16): what a supervisor did, for the Actions tab of its sheet on the board."""
+
+    def test_its_actions_are_its_settled_ledger_lines_newest_first_an_aside_once(self):
+        d = self.board().instance("tm-self-1")
+        self.assertEqual([a["verb"] for a in d["actions"]],
+                         ["memo", "escalate", "note", "nudge", "aside", "look", "note", "stop", "look"])
+        aside = d["actions"][4]
+        self.assertEqual((aside["result"], aside["cost_usd"]), ("ok digest", 0.03))
+        self.assertTrue(d["actions"][3]["result"].startswith("refused: "))
+        self.assertEqual(d["actions"][0]["at"].tzinfo is not None, True)
+
+    def test_its_actions_keep_seven_days_and_two_hundred_at_most(self):
+        with (self.home / "runtime/supervision/actions.jsonl").open("a") as f:
+            f.write('{"at": "2026-10-20T10:00:00+02:00", "by": "tm-self-1", "verb": "look", "card": "old", "result": "ok"}\n')
+            for n in range(250):
+                f.write(f'{{"at": "2026-11-05T09:{n % 60:02d}:00+01:00", "by": "tm-self-1", "verb": "look", "card": "c{n}", "result": "ok"}}\n')
+        acts = self.board().instance("tm-self-1")["actions"]
+        self.assertEqual(len(acts), 200)
+        self.assertNotIn("old", [a["card"] for a in acts])
+
+    def test_its_wakes_are_its_session_records_with_the_ledger_s_reason(self):
+        _, s1, _, _ = self.seeded["cards"]
+        s0 = self.seeded["cards"][0]
+        wakes = self.board().instance("tm-self-1")["wakes"]
+        self.assertEqual([(w["run"], w["status"], w["cost_usd"]) for w in wakes], [("w-tm1", "done", 0.42), ("w-tm1a", "done", 0.15)])
+        self.assertEqual([w["reason"] for w in wakes], [f"changed: {s1} run-silent", f"changed: {s0} run-silent"])
+        self.assertIsNotNone(wakes[0]["ended_at"])
+
+    def test_a_wake_missing_from_the_ledger_takes_its_reason_from_its_wake_file(self):
+        p = self.home / "runtime/supervision/actions.jsonl"
+        p.write_text("".join(l + "\n" for l in p.read_text().splitlines() if '"verb": "wake"' not in l))
+        self.assertEqual([w["reason"] for w in self.board().instance("tm-self-1")["wakes"]][0], f"changed: {self.seeded['cards'][1]} run-silent")
+        self.assertEqual([w["reason"] for w in self.board().instance("tm-self-1")["wakes"]][1], "")
+
+    def test_its_notes_asides_and_today_s_spend(self):
+        s0, s1, _, _ = self.seeded["cards"]
+        d = self.board().instance("tm-self-1")
+        self.assertEqual([(n["card"], n["topic"]) for n in d["notes"]], [(s1, "escalated"), (s0, "diagnosis")])
+        self.assertEqual([a["q"] for a in d["asides"]], ["Et le sous-agent ?", "Que fait bin/test ?"])
+        self.assertEqual(d["spent_today"], {"wakes_usd": 0.57, "asides_usd": 0.03})
+        self.assertIsNone(d["postmortem"])
+        self.assertEqual((d["id"], d["at"]), ("tm-self-1", T0))
+
+    def test_a_retired_instance_reads_and_an_unknown_one_is_a_key_error(self):
+        d = self.board().instance("tm-self-3")
+        self.assertEqual([a["verb"] for a in d["actions"]], ["memo", "rebase", "look"])
+        with self.assertRaises(KeyError):
+            self.board().instance("tm-self-9")
+
+    def test_reading_the_detail_writes_nothing(self):
+        before = self.tree()
+        self.board().instance("tm-self-1")
         self.assertEqual(self.tree(), before)
 
 

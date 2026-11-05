@@ -7,6 +7,8 @@ le Director était présent à la console après la question). Le bouton de la c
 guildery.service.supervision_board.SupervisionBoard mise sur le fil : clés en camelCase, instants en ISO UTC « Z », jamais un âge (la
 console le calcule de `at` : la réponse ne change pas d'une minute à l'autre). Rien n'est écrit.
 
+`detail(id)` : GET /api/supervision/instances/{id} (SUP-16), le détail d'un superviseur (SupervisionBoard.instance) sur le fil.
+
 `send(to, text)` : POST /api/supervision/message (SUP-12), un message du Director à un task-master vivant ou au Board Master, un fichier
 `from: director` de runtime/supervision/inbox/<to>/ (Supervision.post). Il ne réveille personne : le tick lit la boîte à son prochain passage
 (guildery.domain.taskmaster_wake.decide : une boîte non vide réveille l'instance) ; tant que SUP_WAKE=off, rien ne se passe et le message
@@ -29,7 +31,7 @@ from guildery.service.supervision_board import SupervisionBoard
 from . import exchanges, journal
 from .commands import Refused, refusal
 from .clock import iso
-from .models import SupervisionView, WaitingDirectorView
+from .models import SupervisorDetailView, SupervisionView, WaitingDirectorView
 from .paths import CODE_ROOT, state_home
 
 WAITING = ("awaiting-director", "director-overdue")
@@ -61,6 +63,20 @@ def wire(v):
 
 def view() -> SupervisionView:
     return SupervisionView.model_validate(wire(board().overview()))
+
+
+def detail(iid: str) -> SupervisorDetailView:
+    """GET /api/supervision/instances/{id} (SUP-16) : SupervisionBoard.instance sur le fil (camelCase, instants « Z », les champs vides
+    retirés). Refused(400) un id qui n'est pas celui d'un superviseur, Refused(404) un task-master que le registre ne connaît pas."""
+    if not TO.fullmatch(iid or ""):
+        raise Refused(400, refusal("invalid", "id : un task-master (tm-<board>-<n>) ou boardmaster", "id"))
+    try:
+        d = board().instance(iid)
+    except KeyError:
+        raise Refused(404, refusal("not-found", f"{iid} : aucun superviseur de ce nom")) from None
+    for k in ("actions", "wakes", "asides"):
+        d[k] = [{f: v for f, v in x.items() if v != "" or f in ("reason", "card", "q", "a", "text", "topic")} for x in d[k]]
+    return SupervisorDetailView.model_validate(wire(d))
 
 
 MESSAGE_MAX = 2000                  # caractères du texte

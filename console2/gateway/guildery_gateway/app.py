@@ -211,12 +211,23 @@ async def supervision() -> JSONResponse:
     return respond((await run_in_threadpool(sup_mod.view)).dump())
 
 
-@app.get("/api/incidents")
-async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None) -> JSONResponse:
-    """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
-    cause, carte, board. Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+@app.get("/api/supervision/instances/{iid}")
+async def supervisor_detail(iid: str) -> JSONResponse:
+    """Le détail d'un superviseur (supervision.detail, SUP-16) : ses gestes des 7 derniers jours, ses réveils, ses notes, ses questions de
+    côté, sa dépense du jour. 400 un id invalide, 404 un superviseur inconnu ; lecture seule (la console ne le relit que fiche ouverte)."""
     try:
-        args = inc_mod.parse(days, cause, card, board)
+        return respond((await run_in_threadpool(sup_mod.detail, iid)).dump())
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.get("/api/incidents")
+async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None,
+                    instance: str | None = None) -> JSONResponse:
+    """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
+    cause, carte, board, et la garde d'un task-master (`instance`, SUP-16). Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+    try:
+        args = inc_mod.parse(days, cause, card, board, instance)
     except commands.Refused as r:
         return respond(r.receipt, r.status)
     return respond((await run_in_threadpool(inc_mod.view, *args)).dump())

@@ -2,6 +2,7 @@
 
     board = SupervisionBoard.for_tree(code_root)
     board.overview()    # a dict, datetimes as aware datetimes: the caller (the gateway) puts it on the wire
+    board.instance(id)  # one supervisor's detail (SUP-16): its actions, wakes, notes, asides, today's spend; KeyError if unknown
 
 Read-only: nothing is written, no session settled (the records as they stand). Its own service so that Supervision keeps its
 seven verbs and Custody its writer's methods: it reads the registry through Custody.registry() and the files those two write.
@@ -14,7 +15,8 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
                counts it (guildery.domain.supervise_caps.spent: the records' cost or running budget, the ledger's costs)
   per instance its last wake (runtime/supervision/wakes/<id>.json and the record it names: status; the day's wakes from the
                tick's `wake` sub-document), each live slot's card class and open episodes (runtime/supervision/cards/<id>.json,
-               one file per slot, never a scan), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
+               one file per slot, never a scan), each slot's last task-master note (its card's journal, memory/log/cards/<id>.jsonl:
+               guildery.domain.supervision_board.last_note), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
   thread       the inbox messages (inbox/<role>/*.md pending, inbox/<role>/done/*.md read) and the replies (outbox/<role>.jsonl),
                oldest first, the newest 30 (guildery.domain.supervision_board.thread)
   board_master mode (SUP_BM, as the tick reads it), state (absent while operating/prompts/boardmaster.md is missing, off while
@@ -23,13 +25,24 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
                newest first), its memo and thread
   asides       the side questions (memory/log/supervision/asides.jsonl), newest first, 20 at most
   custody_faults  the registry's files that are no instance (Registry.unreadable): custody sets them aside until repaired
+
+instance(id), for a task-master of the registry (retired ones included) or the Board Master, read only when asked (the console's sheet
+of one supervisor, polled while open: it parses the whole ledger):
+  actions      its lines of the ledger (by == id; supervise_caps.settled: an aside's pending line dropped once its final line follows),
+               newest first, the last ACTIONS_DAYS days, ACTIONS_MAX at most
+  wakes        its session records (role == id), newest first, WAKES_MAX at most: {run, started_at, ended_at, status, cost_usd,
+               reason}, the reason the ledger's `wake` line of that run, else runtime/supervision/wakes/<id>.json when it names the run
+  notes        the `note` lines it signed (by == id) in the journals of the cards of its slots, newest first
+  asides       its side questions (asides.jsonl, by == id), newest first
+  spent_today  {wakes_usd, asides_usd}: the Paris day's cost of its runs (a running one's budget) and of its ledger lines' costs
+  postmortem   None (SUP-17 fills it)
 """
 from __future__ import annotations
 
 import json
 import os
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Mapping
 
@@ -45,7 +58,9 @@ from guildery.service.switches import Switches
 BOARD_MASTER = SUP + "/boardmaster.json"
 REPORT = SUP + "/board.json"
 CARDS = SUP + "/cards/{}.json"
+JOURNAL = "memory/log/cards/{}.jsonl"   # guildery.service.card_journal.CARDS_DIR: a slot's last note
 ASIDES_MAX = 20
+ACTIONS_DAYS, ACTIONS_MAX, WAKES_MAX = 7, 200, 50
 TELL_MAX = 5
 TEXT_MAX = 2000
 
@@ -86,6 +101,49 @@ class SupervisionBoard:
                 "costs": [self._cost(f, runs, now) for f in families], "instances": instances, "board_master": bm,
                 "asides": self._asides(), "custody_faults": list(registry.unreadable)}
 
+    def instance(self, iid: str) -> dict:
+        """One supervisor's detail (the module's doc): `iid` a task-master of the registry or boardmaster; KeyError otherwise."""
+        now = self._clock()
+        if iid == "boardmaster":
+            cards: list[str] = []
+        else:
+            inst = next((i for i in self._custody.registry().instances if i.id == iid), None)
+            if inst is None:
+                raise KeyError(iid)
+            cards = [s.card for s in inst.slots]
+        runs = list(self._runs())
+        ledger = supervise_caps.settled(_jsonl(self._home / ACTIONS))
+        since = now - timedelta(days=ACTIONS_DAYS)
+        mine = [(t, l) for l in ledger if l.get("by") == iid and (t := _when(l.get("at"))) is not None and t >= since]
+        mine.sort(key=lambda x: x[0], reverse=True)
+        actions = [{"at": t, "verb": _str(l.get("verb")), "card": _str(l.get("card")), "run": _str(l.get("run")),
+                    "episode": _str(l.get("episode")), "cost_usd": _usd(l.get("cost_usd")), "result": _str(l.get("result"))[:TEXT_MAX]}
+                   for t, l in mine[:ACTIONS_MAX]]
+        reasons = {l.get("run"): _str(l.get("reason")) for l in ledger if l.get("verb") == "wake" and l.get("reason")}
+        last = self._doc(WAKES.format(iid))
+        if isinstance(last.get("run"), str) and isinstance(last.get("reason"), str):
+            reasons.setdefault(last["run"], last["reason"])
+        own = sorted((r for r in runs if r.role == iid), key=lambda r: r.started_at or "", reverse=True)[:WAKES_MAX]
+        wakes = [{"run": r.id, "started_at": _when(r.started_at), "ended_at": _when(r.ended_at), "status": r.status,
+                  "cost_usd": _usd(r.budget_usd if r.running else r.cost_usd), "reason": reasons.get(r.id, "")} for r in own]
+        notes = []
+        for card in dict.fromkeys(cards):
+            for l in _jsonl(self._home / JOURNAL.format(card)):
+                if l.get("kind") == "note" and l.get("from") == "taskmaster" and l.get("by") == iid and (t := _when(l.get("at"))):
+                    notes.append({"at": t, "card": card, "topic": _str(l.get("topic")), "text": _str(l.get("text"))})
+        notes.sort(key=lambda n: n["at"], reverse=True)
+        asides = [{"at": t, "card": _str(a.get("card")), "q": rules.excerpt(_str(a.get("q")), 600), "a": rules.excerpt(_str(a.get("a")), 600),
+                   "tier": _str(a.get("tier")), "cost_usd": _usd(a.get("cost_usd"))}
+                  for a in _jsonl(self._home / ASIDES) if a.get("by") == iid and (t := _when(a.get("at"))) is not None]
+        asides.sort(key=lambda a: a["at"], reverse=True)
+        day = now.astimezone(PARIS).date()
+        today = lambda t: t is not None and t.astimezone(PARIS).date() == day   # noqa: E731
+        wakes_usd = sum(w["cost_usd"] or 0.0 for w in wakes if today(w["started_at"]))
+        asides_usd = sum(_usd(l.get("cost_usd")) or 0.0 for l in ledger
+                         if l.get("by") == iid and l.get("verb") == "aside" and today(_when(l.get("at"))))
+        return {"id": iid, "at": now, "actions": actions, "wakes": wakes, "notes": notes, "asides": asides,
+                "spent_today": {"wakes_usd": round(wakes_usd, 2), "asides_usd": round(asides_usd, 2)}, "postmortem": None}
+
     # ------------------------------------------------------------------ parts
 
     def _instance(self, inst: Instance, runs: list[Session], now: datetime) -> dict:
@@ -104,7 +162,8 @@ class SupervisionBoard:
                           key=lambda e: e["id"])
         return {"card": s.card, "assigned_at": s.assigned_at, "ended_at": s.ended_at, "outcome": s.outcome,
                 "card_class": doc.get("class") if isinstance(doc.get("class"), str) else None,
-                "class_since": _when(doc.get("since")), "episodes": episodes}
+                "class_since": _when(doc.get("since")), "episodes": episodes,
+                "last_note": rules.last_note(_jsonl(self._home / JOURNAL.format(s.card)))}
 
     def _wake(self, inst: Instance, runs: list[Session], now: datetime) -> dict | None:
         doc = self._doc(WAKES.format(inst.id))
@@ -173,6 +232,10 @@ class SupervisionBoard:
 
 def _when(v) -> datetime | None:
     return moment.parse(v) if isinstance(v, str) and v else None
+
+
+def _usd(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
 def _str(v) -> str:
