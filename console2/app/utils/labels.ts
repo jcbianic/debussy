@@ -134,7 +134,7 @@ export const L = {
         empty: { brief: "Aucune consigne lue pour cet agent.", returned: "Rien rendu pour l'instant.", artifacts: "Aucun fichier écrit.", kept: "Rien n'est retenu pour l'instant.", thread: "Aucun fil à lire pour cet agent." },
       },
       budget: { cost: "≈", costMin: "(minimum)", in: "entrée", out: "sortie", cacheRead: "cache lu", cacheWrite: "cache écrit" },
-      prev: "◀ Précédent", next: "Suivant ▶", prevAria: "Nœud précédent", nextAria: "Nœud suivant", digest: "digest", toolsUnit: "outils", stage: "stade", phase: "phase", live: "en direct",
+      prev: "◀ Précédent", next: "Suivant ▶", prevAria: "Nœud précédent", nextAria: "Nœud suivant", digest: "retour", toolsUnit: "outils", stage: "stade", phase: "phase", live: "en direct",
       graphAria: "DAG de la session : orchestrateur, sous-agents, Directeur, tick",
       partial: "Transcript lu en partie : les nœuds les plus anciens manquent.", empty: "Aucun run : la session n'a pas encore démarré.",
       loading: "Chargement du DAG…", unavailable: "DAG indisponible", retry: "Réessayer",
