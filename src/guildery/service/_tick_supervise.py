@@ -11,9 +11,19 @@ lines of the action ledger runtime/supervision/actions.jsonl within the episode.
   dedup                                 an episode already in the log (Supervision.incidents of the last 2 days) is not
                                         written again: a tick killed between the write and the state replays into nothing
 
-Dry first: the states and the incidents are written, no supervisor is woken (SUP-3 on). Skipped under --followup, while
-operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log incident.card <id>` per incident it
-would write (and the state's write or removal) and writes nothing.
+SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
+  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released
+  liveness    each instance's last wake (runtime/supervision/wakes/<id>.json, whoever started it), once ended, counted once in
+              its file runtime/supervision/tm/<id>.json (`wake`: digest, seen, flagged, run, status, counted, day; `pending`
+              while it runs): done or stopped commits what it was shown; the 2nd failure in a row is one incident.board
+              supervisor-failed and a message in the Board Master's inbox, then SUP_FAIL_BACKOFF_MIN of hold
+  wakes       SUP_WAKE: off (default) nobody; dry a `supervise: would wake <id> (<reason>)` line in tick.log and the brief in
+              runtime/supervision/briefs/<id>.md, taken as seen; on one Supervision.wake per instance whose cards changed into
+              a class that needs judgment, or whose inbox holds a message (guildery.domain.taskmaster_wake.decide). A held wake
+              (cap, limits, busy) says nothing and is tried again next pass.
+
+Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log
+incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
 """
 from __future__ import annotations
 
@@ -30,6 +40,7 @@ STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
 WAKES = "runtime/supervision/wakes/{}.json"     # the last run of each supervisor, written by Supervision.wake (whoever calls it)
 INBOX = "runtime/supervision/inbox/{}"
+BRIEFS = "runtime/supervision/briefs/{}.md"     # SUP_WAKE=dry: the last brief a wake would have had, per instance
 DEDUP_DAYS = 2
 
 
@@ -175,6 +186,12 @@ def _wake(p: Pass, x: Ports, inst, running: bool, scans: dict, now: datetime, se
         return p.act("wake", inst.id, f"({d.reason})")
     tails = {c.card: _thread(x, c.card) for c in classes if state.seen.get(c.card) != taskmaster_wake.mark_of(c)}
     text = taskmaster_wake.brief(classes, state.seen, {c.card: scans[c.card].signals for c in classes}, tails, seen.actions(), now)
+    if mode == "dry":   # said and kept for the Director to read, what was shown taken as seen: the next pass says nothing
+        tally["would"] += 1
+        p.log(f"supervise: would wake {inst.id} ({d.reason})")
+        p.write(p.home / BRIEFS.format(inst.id), f"## Wake {inst.id} · {_iso(now)} · reason: {d.reason}\n## Cards in custody\n{text}")
+        x.custody.mark(inst.id, {**doc, **commit})
+        return
     w = x.supervision.wake(inst.id, d.reason, text)
     if w.status == "opened":
         tally["woken"] += 1
