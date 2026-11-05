@@ -90,6 +90,12 @@ grounds the proposal; `proof` is the change's own.
   under *Earlier proposals*, all sources, with the Director's answers):
   dropped, framed or building, or closed / put on hold by him,
   unless the evidence is new — then say what is new.
+- **The Board Master's cards.** The Board Master proposes during the week on
+  card-flow causes (`source: boardmaster` on the board, 2 a day at most, each
+  citing ≥ 2 incident episodes). *Board Master cards (open, by cause)* lists
+  its cards still open: **never propose on a cause listed there**, its card
+  holds it; say in the review that it is in hand. You stay the weekly
+  synthesis: everything that is not about card flow is yours.
 - **Incidents.** The events `incident.*` are the week's blockages, one entry
   per episode, written when it ended (no lifecycle: what happened, not what
   is open). `bin/guildery incidents --days 7` computes the counts below
@@ -116,7 +122,7 @@ grounds the proposal; `proof` is the change's own.
   that comes back (seen on ≥ 2 days, or ≥ 5 events) earns **one proposal**
   among the 1–4, its counts as evidence, the mechanism read in the code
   (the step that stalls, the endpoint that is slow), unless the board already
-  holds it. No `incident.*` this week: say so in one line.
+  holds it (a Board Master card on that cause included). No `incident.*` this week: say so in one line.
 - **Console usage.** *Console usage (computed)* shows how the Director uses the
   console (views and dwell time, bounces, rage clicks, API errors,
   back-and-forth between tabs). When it earns it, you may add **at most one**
