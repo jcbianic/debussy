@@ -18,9 +18,10 @@ caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names
 
 The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
 (tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
-SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; at or over the cap,
-held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
-at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first).
+SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; when that plus the wake's
+SUP_WAKE_USD goes over the cap, held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
+at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first). The
+gate and the open hold runtime/supervision/wake.lock: two wakes at once never both pass it.
     sup.incidents(days)   # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
@@ -71,6 +72,7 @@ WAKES = SUP + "/wakes/{}.json"
 INBOX = SUP + "/inbox/{}"
 OUTBOX = SUP + "/outbox/{}.jsonl"
 ACTIONS = SUP + "/actions.jsonl"
+WAKE_LOCK = SUP + "/wake.lock"   # held by `wake` from its gate to its record
 MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
@@ -190,13 +192,19 @@ class Supervision:
         for flag in ("NO_IMPROVE", "PAUSE"):
             if switches.on(flag):
                 return Wake("held", cause=flag, reason=switches.refusal(flag))
+        with self._store.lock(self._home / WAKE_LOCK):   # the gate and the open at once: two callers never both pass it
+            return self._gate_and_open(instance, reason, brief, by, now)
+
+    def _gate_and_open(self, instance: str, reason: str, brief: str, by: str, now: datetime) -> Wake:
         runs = self._sessions.list()
         family = supervise_caps.family_of(instance)
         cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        budget = self._settings.number("SUP_WAKE_USD", 1)
         spent = self._spent(family, runs, now)
-        if spent >= cap:
+        if spent + budget > cap:   # the wake's own budget counts, as an aside's does
             self._say_capped(family, spent, cap, now)
-            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today (supervisor-capped)")
+            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today, a wake costs up to "
+                                                       f"{_usd(budget)} $ (supervisor-capped)")
         running = [r for r in runs if r.running and limits.is_supervisor(r.role)]
         if len(running) >= self._settings.number("SUP_CONCURRENT", 2):
             return Wake("held", cause="concurrent", reason=f"{len(running)} supervisor wake(s) running (SUP_CONCURRENT)")
@@ -205,7 +213,7 @@ class Supervision:
         inbox = self._inbox(instance)
         prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
         try:
-            run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
+            run = self._sessions.open(instance, prompt, budget_usd=budget, tools=WAKE_TOOLS)
         except SessionError as e:
             if e.code == 3:
                 return Wake("held", cause=e.cause or "refused", reason=e.reason)
