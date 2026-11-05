@@ -420,5 +420,104 @@ class WakeDry(WakeCase):
         self.assertEqual(((self.home / "runtime/supervision/tm/tm-self-1.json").read_text(), self.launches()), (before, []))
 
 
+BM_CONF = 'SUP_BM="{}" SUP_BM_EVERY_MIN="60" SUP_HELD_MIN="60"\n'
+
+
+class BoardMasterCase(WakeCase):
+    """SUP-13: the Board Master woken by the tick under SUP_BM=`bm` (the task-masters off). d1's run is kept moving (its stream
+    touched at each tick) and the quota reading kept fresh, so only what a test changes moves the board."""
+    mode = "off"
+    bm = "on"
+
+    def build(self, *a, **kw):
+        super().build(*a, **kw)
+        self.put("runtime/usage.json", {"fetched_at": self.now.timestamp(),
+                                        "five_hour": {"utilization": 10.0, "resets_at": (hb.NOW + timedelta(hours=2)).isoformat()},
+                                        "seven_day": {"utilization": 20.0, "resets_at": (hb.NOW + timedelta(hours=100)).isoformat()}})
+
+    def tick(self, minutes, **kw):
+        self.now = self.t0 + timedelta(minutes=minutes)
+        stream = self.home / f"runtime/logs/{self.r1}.jsonl"
+        os.utime(stream, (self.now.timestamp(), self.now.timestamp()))
+        self.out.truncate(0)
+        self.out.seek(0)
+        return self.go(conf=WAKE_CONF.format(self.mode) + BM_CONF.format(self.bm), **kw)
+
+    def bms(self):
+        """The Board Master's wakes the FakeAgent started."""
+        return [launch for launch, _ in self.agent.launches if self.record(launch.id)["role"] == "boardmaster"]
+
+    def finish_bm(self, **kw):
+        run = self.bms()[-1].id
+        self.agent.finish(run, **kw)
+        self.svc.wait(run)
+
+    def state(self):
+        p = self.home / "runtime/supervision/boardmaster.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def inbox(self, sub=""):
+        d = self.home / "runtime/supervision/inbox/boardmaster" / sub
+        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+
+    def post(self, text="tm-self-1: d1 blocked, not in my verbs.", sender="tm-self-1"):
+        return self.beat(conf=WAKE_CONF.format(self.mode))._ports.supervision.post("boardmaster", text, sender=sender)
+
+
+class BoardMaster(BoardMasterCase):
+    def test_the_first_tick_wakes_the_board_master_on_its_brief_once(self):
+        self.tick(0)
+        [launch] = self.bms()
+        prompt = launch.prompt_file.read_text()
+        self.assertIn("reason: changed: 1 live", prompt)
+        self.assertIn("\n## The board\n", prompt)
+        self.assertNotIn("## Cards in custody", prompt)
+        for k in range(5):               # it runs: nothing more
+            self.tick(1 + k)
+        self.assertEqual(len(self.bms()), 1)
+        self.assertEqual((self.state()["run"], self.state()["status"]), (launch.id, "running"))
+
+    def test_off_wakes_no_one_and_writes_no_state(self):
+        self.bm = "off"
+        for k in range(3):
+            self.tick(k * 61)
+        self.post()
+        self.tick(200)
+        self.assertEqual((self.bms(), self.state()), ([], None))
+
+    def test_no_improve_with_an_inbox_launches_nothing_in_24_hourly_ticks(self):
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.post()
+        for h in range(24):
+            self.tick(h * 60)
+        self.assertEqual((self.bms(), self.state()), ([], None))
+
+
+class BoardMasterDry(BoardMasterCase):
+    bm = "dry"
+
+    def test_dry_says_it_would_wake_writes_the_brief_and_waits_the_interval(self):
+        self.tick(0)
+        self.assertIn("supervise: would wake boardmaster (changed: 1 live)", self.log())
+        brief = (self.home / "runtime/supervision/briefs/boardmaster.md").read_text()
+        self.assertTrue(brief.startswith("## Wake boardmaster · 2026-11-03T13:00:00+01:00 · reason: changed: 1 live\n## The board"), brief)
+        self.now = self.t0 + timedelta(minutes=10)
+        self.agent.finish(self.r1, rc=1, error=True)   # the board changes 10 min later (restarting): nothing before the hour
+        self.svc.wait(self.r1)
+        self.tick(10)
+        self.tick(59)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+        self.tick(61)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 2)
+        self.assertEqual(self.bms(), [])
+
+    def test_a_dry_run_under_on_prints_the_wake_and_writes_nothing(self):
+        self.bm = "on"
+        self.tick(0, dry=True)
+        self.assertIn("    act: wake boardmaster (changed: 1 live)", self.dry_lines())
+        self.assertTrue(self.lines()[0].endswith(", wake off, boardmaster 1 woken"), self.lines())
+        self.assertEqual((self.state(), self.bms()), (None, []))
+
+
 if __name__ == "__main__":
     unittest.main()
