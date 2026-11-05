@@ -788,7 +788,7 @@ class ProposalFlow:
                         return "refusée : le maestro la renvoie à sa session avec ta note", "governor", None
                     if not f.ux.proof:
                         return "appliquée, preuve pas encore déposée : le maestro la demande", "governor", None
-                    if f.ux.patch and f.ux.patch == f.ux.validated_patch:
+                    if f.ux.patch and f.ux.validated_patch:
                         return "validée : le tick la lande", "guildery", None
                 return "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor", None
             if run:

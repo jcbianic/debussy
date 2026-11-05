@@ -246,7 +246,7 @@ h1{font-size:19px;margin:0 0 2px}
 <div class="step"><h2>6 · En atterrissage <code>landing</code><span class="n"><strong>5</strong><span>calées</span></span></h2>
 <div class="row"><b>Lance</b><span><span class="who t">tick</span> 2c (ticks réguliers) → <span class="who l">bin/land</span>, pas une session</span></div>
 <div class="row"><b>Portes</b><span>preuve <code>bridge/review/improve-&lt;id&gt;.md</code> ; validation (5)</span></div>
-<div class="row"><b>Relance</b><span>code 1 au passage suivant, code 3 : 2 essais · 2, 5, 3 épuisé → <span class="who g">gouverneur</span> (rebase, <code>--restamp</code>) · 4 → <span class="who d">Directeur</span></span></div>
+<div class="row"><b>Relance</b><span>code 1 au passage suivant, code 3 : 2 essais · 2, 5, 3 épuisé → <span class="who g">gouverneur</span> (rebase) · 4 → <span class="who d">Directeur</span></span></div>
 <div class="row"><b>Calées</b><span>02-d1 et 03-d1 (7 refus), d2 (3), d13 (2), d7 (1)</span></div>
 </div>
 <div class="arrow"><i>↓</i>land.ok, main avance</div>

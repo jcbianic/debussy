@@ -2,8 +2,6 @@
 steps, the messages and the exit codes are bin/land.bash's, kept for a way back).
 
   bin/land <slug>                 the branch <slug> and its worktree (.worktrees/<slug>, found by branch name)
-  bin/land --restamp <slug>       keep the Director's validation across a change made after it (a rebase, a fix): rewrites
-                                  runtime/land.valid/<slug> with the branch's current patch id; refuses a branch he never validated
   bin/land --status               the last landing events, the lock, the whole suites running
   bin/land --full-suite <slug> <sha>   step 8, started by a landing or by --due, never by hand
   bin/land --due                  start the whole suite if 5 landings (LAND_FULL_BATCH) wait or the oldest waits 20 min
@@ -30,31 +28,13 @@ def _main_worktree(tree: Path) -> Optional[Path]:
     return Path(common[: -len("/.git")]) if p.returncode == 0 and common.endswith("/.git") else None
 
 
-def _restamp(home: Path, slug: str) -> int:
-    """The validation is the branch's patch id; a conflict-resolving rebase or a fix changes it and sends the card back to « À valider ».
-    The governor, who owns the landing queue, re-stamps it after his own commit. Never creates a validation."""
-    valid = home / "runtime/land.valid" / slug
-    if not valid.is_file():
-        print(f"land --restamp: {slug} was not validated by the Director: nothing to keep", file=sys.stderr)
-        return 1
-    diff = subprocess.run(["git", "-C", str(home), "diff", f"main...{slug}"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    pid = subprocess.run(["git", "-C", str(home), "patch-id", "--stable"], input=diff.stdout, capture_output=True, text=True).stdout.split()
-    if diff.returncode != 0 or not pid:
-        print(f"land --restamp: no change on {slug} against main", file=sys.stderr)
-        return 1
-    valid.write_text(pid[0] + "\n")
-    print(f"land --restamp: {slug} stays validated at patch {pid[0][:12]}")
-    return 0
-
-
 def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[[str, list], None] = os.execv) -> int:
     args = list(argv)
     full = args[:1] == ["--full-suite"] and len(args) == 3
-    restamp = args[:1] == ["--restamp"] and len(args) == 2
     status = args == ["--status"]
     due = args == ["--due"]
-    slug = args[1] if full or restamp else ("" if status or due else (args[0] if args else ""))
-    if not (full or status or due or restamp) and (len(args) != 1 or not slug):
+    slug = args[1] if full else ("" if status or due else (args[0] if args else ""))
+    if not (full or status or due) and (len(args) != 1 or not slug):
         print("usage: bin/land <slug>", file=sys.stderr)
         return 1
     tree = Path(home)
@@ -75,8 +55,6 @@ def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[
     if land is None:
         from guildery.service.land import Land
         land = Land(main_tree)
-    if restamp:
-        return _restamp(main_tree, slug)
     if status:
         import json
         print(json.dumps(land.status(), ensure_ascii=False, indent=1, default=str))

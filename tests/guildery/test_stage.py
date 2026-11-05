@@ -57,7 +57,7 @@ class StageOf(unittest.TestCase):
             ("ux done, no proof", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(patch="abc", pairs=1)}, St.GO_SENT),
             ("ux done, not in main", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(proof=True, pairs=1)}, St.GO_SENT),
             ("ux validated", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(True, "abc", "abc", 1)}, St.GO_SENT),
-            ("ux validated, branch changed since", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(True, "def", "abc", 1)}, St.VALIDATE),
+            ("ux validated, branch changed since (a rebase never asks again)", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(True, "def", "abc", 1)}, St.GO_SENT),
             ("ux refused after the run", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "answer": "refuse", "answer_at": t(-1)}, St.GO_SENT),
             ("ux refused before the run ended", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "answer": "refuse", "answer_at": t(-2.5)}, St.VALIDATE),
             ("ux landed", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "landed": True}, St.LANDED),

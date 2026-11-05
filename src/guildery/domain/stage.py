@@ -81,7 +81,7 @@ class UxFacts:
     """What a kind ux card whose session is done shows (bin/console ux_gate)."""
     proof: bool = False               # bridge/review/improve-<id>.md is there
     patch: str = ""                   # patch id of its branch against main; "" = no branch or no change
-    validated_patch: str = ""         # what runtime/land.valid/improve-<id> holds
+    validated_patch: str = ""         # what runtime/land.valid/improve-<id> holds (its presence is the validation; the id is a record)
     pairs: int = 0                    # before/after pairs delivered
 
 
@@ -127,7 +127,7 @@ def _ux_gate(f: CardFacts, run: RunFacts) -> Stage:
         return Stage.GO_SENT   # refused: the governor sends it back to its session
     if not f.ux.proof or not f.ux.patch:
         return Stage.GO_SENT   # proof not deposited, or not in main yet: the governor checks
-    return Stage.GO_SENT if f.ux.validated_patch == f.ux.patch else Stage.VALIDATE   # validated: the tick lands it
+    return Stage.GO_SENT if f.ux.validated_patch else Stage.VALIDATE   # validated (whatever a rebase or a fix changed since): the tick lands it
 
 
 def _orchestrated_stage(f: CardFacts) -> Stage:

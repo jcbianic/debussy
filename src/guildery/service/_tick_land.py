@@ -22,8 +22,9 @@ Two gates stand before a landing. Proof (proposal 2026-10-06-d2): a card framed 
 once bridge/review/<slug>.md, its delivered proof, is in the home; until then one `from: land` mail per head
 (runtime/land.proof/<slug>); no valid operating/proofs.json, no card or no proof: no gate. Validation (proposal
 2026-11-02-d1): a card of kind ux lands only once the Director validated its before/after pair in the console (« À
-valider »): runtime/land.valid/<slug> holds the branch's patch id then (`git diff main...<slug> | git patch-id --stable`,
-which a clean rebase keeps); until it matches, no landing and no mail (the board shows it to him), one log line per head.
+valider »): runtime/land.valid/<slug> exists then (it holds the patch id at validation, a record only: a rebase or a fix
+after it never asks him again, Director 2026-11-05); until it exists, no landing and no mail (the board shows it to him),
+one log line per head.
 
 An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in the same worktree and
 branch, improve-<id>, but its readiness is its journal's, not a session's end: its branch is taken once the journal says `ready`
@@ -197,8 +198,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             continue
         # Validation gate: a ux card waits for the Director's Valider.
         if kind == "ux":
-            patch = x.git.read("patch-id", f"main...{head}")
-            if not patch or _read(p.runtime / "land.valid" / slug) != patch:
+            if not _read(p.runtime / "land.valid" / slug):
                 if _read(p.runtime / "land.wait" / slug) != head:
                     p.mkdir(p.runtime / "land.wait")
                     p.write(p.runtime / "land.wait" / slug, head + "\n")

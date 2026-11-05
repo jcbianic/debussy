@@ -345,16 +345,14 @@ class Land(Beat):
         self.land()
         self.assertEqual(len(self.runs), 1)
 
-    def test_a_ux_card_lands_only_on_the_validated_patch(self):
+    def test_a_ux_card_lands_once_validated_whatever_changed_after(self):
         self.card(kind="ux")
         self.put(f"bridge/review/{self.SLUG}.md", "# preuve\n")
         self.land()
         self.assertEqual((self.runs, self.log()), ([], [f"land: {self.SLUG} waits for the Director's validation (À valider)"]))
         self.land()
         self.assertEqual(len(self.log()), 1)   # once per head
-        self.put(f"runtime/land.valid/{self.SLUG}", "other\n")
-        self.land()
-        self.put(f"runtime/land.valid/{self.SLUG}", "p1\n")
+        self.put(f"runtime/land.valid/{self.SLUG}", "an older patch\n")   # a rebase since changed the patch id: still validated
         self.land()
         self.assertEqual(len(self.runs), 1)
 

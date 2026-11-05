@@ -1113,10 +1113,7 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   main`; where main removed or rewrote a file the branch also edits, main wins unless
   the card's point lives in that file), run its tests, commit, then `bin/land <slug>`;
   resume the improve session only for a fix that needs real work on the card, not for a
-  rebase. The same for a validated branch that lags far behind main. Whatever you commit on a branch the
-  Director already validated (rebase, conflict, fix) changes its patch id and would send the card back to « À valider »:
-  right after your commit run `bin/land --restamp <slug>` (it only renews a validation that exists, never creates one), then
-  `bin/land <slug>`. Never leave a validated card for him to validate twice. Report the
+  rebase. The same for a validated branch that lags far behind main. A validation holds across what you commit after it (rebase, conflict, fix): nothing to renew, just `bin/land <slug>`. Report the
   outcome in the card's thread in one line (landed, or what stops it and why). A landing
   refusal is never « waiting_on director » in a digest or a verdict: only a `4`, a
   validation the Director has not given, or a choice that is really his is.

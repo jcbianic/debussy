@@ -88,7 +88,7 @@ class Readiness(Orchestrated):
         self.land()
         self.assertEqual(self.runs, [])
 
-    def test_a_ux_card_waits_for_the_validated_patch_without_any_mail_or_tell(self):
+    def test_a_ux_card_waits_for_the_validation_without_any_mail_or_tell(self):
         self.ready()
         self.run_of_card()
         self.proposal(kind="ux")
