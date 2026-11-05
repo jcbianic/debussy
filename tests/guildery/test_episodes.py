@@ -75,6 +75,23 @@ class Step(unittest.TestCase):
         self.assertEqual(doc["outcome"], "moved")
         self.assertEqual(doc["remedies"], [{"at": "2026-11-05T15:10:00+01:00", "by": "tick", "act": "resume", "run": "R2"}])
 
+    def test_a_look_a_refusal_or_a_pending_line_is_no_remedy_and_an_aside_counts_once(self):
+        # review 2 P2: only acts that happened count; a look reads, a refused call did nothing, an aside is one act
+        w = Walk(Thresholds())
+        self.assertEqual(w.tick(running(), at(1200)).cls, "run-silent")
+        self.assertEqual(w.tick(running(activity=at(1500)), at(1500)).cls, "moving")
+        line = lambda s, by, verb, **f: json.loads(episodes.action(at(s), by, verb, "d1", **f))
+        noise = [line(300, "tm-self-1", "look", result="ok"),
+                 line(310, "tm-self-1", "stop", result="refused: stop: 1 per episode"),
+                 line(320, "not-a-supervisor", "stop", result="refused: not a supervisor"),
+                 line(330, "tm-self-1", "aside", result="pending", hold="h1")]
+        doc = episodes.incident(w.ended[0], noise)
+        self.assertEqual((doc["remedies"], doc["outcome"]), ([], "cleared"))
+        doc = episodes.incident(w.ended[0], noise + [line(340, "tm-self-1", "aside", result="ok", hold="h1"),
+                                                     line(350, "tm-self-1", "nudge", result="failed: no run")])
+        self.assertEqual(doc["remedies"], [{"at": "2026-11-05T15:05:40+01:00", "by": "tm-self-1", "act": "aside", "run": None}])
+        self.assertEqual(doc["outcome"], "moved")
+
     def test_a_director_retry_in_the_window_is_director_acted(self):
         w = Walk(Thresholds())
         self.assertEqual(w.tick(running(), at(1200)).cls, "run-silent")
