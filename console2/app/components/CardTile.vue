@@ -3,6 +3,7 @@ import type { Card } from "~/data/types";
 import { liveLine, shortMinutes } from "~/utils/boardModel";
 import { reframing } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
+import { waitLine } from "~/utils/waiting";
 const props = defineProps<{ card: Card; inline?: boolean }>();
 const { session, folded, density, closable, snap } = useConsole();
 const { closing, closeCard } = useCloseCard();
@@ -17,7 +18,9 @@ const stage = computed(() => ({ step: props.card.step, phase: props.card.orchest
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
-const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker);
+const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker || !!props.card.waitingDirector);
+// Une carte orchestrée qui attend le Director (SUP-5) : « T'attend depuis N min », en alerte quand le cœur la dit en retard.
+const wait = computed(() => waitLine(props.card, nowMs.value));
 // En ligne (cartes d'un groupe, étapes terminées) ou densité « repliée » : une ligne, le nom d'abord.
 const isFolded = computed(() => folded.value[props.card.task] ?? (props.inline || density.value === "compact"));
 const toggle = () => (folded.value[props.card.task] = !isFolded.value);
@@ -45,6 +48,7 @@ const age = computed(() => {
   if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(short(c.deliveryMin)), warn: target !== undefined && c.deliveryMin > target, title: `Délai de livraison : ${short(c.deliveryMin)} du Go à l'atterrissage${target !== undefined ? ` (cible ${short(target)})` : ""}. Livré ${ago(c.sinceMin)}.` };
   if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
+  if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
@@ -71,13 +75,14 @@ const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.
 // Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
 const canPlay = computed(() => !canRetry.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
-const ask = computed(() => (props.card.blocker ? L.tile.answer : L.tile.decide));
+const answers = computed(() => !!props.card.blocker || props.card.waitingDirector?.gesture === "answer");
+const ask = computed(() => (answers.value ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
 const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", pending: "i-lucide-loader-circle" })[props.card.pr?.checks ?? "pending"]);
 </script>
 
 <template>
-  <article class="card" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
+  <article class="card" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-overdue="card.waitingDirector?.overdue || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
     <span class="note" aria-hidden="true" />
 
     <!-- Replié : une ligne -->
@@ -134,7 +139,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" :orchestrated="!!card.orchestrated" /></div>
       <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
-      <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
+      <div v-if="needsYou" class="ask"><UIcon :name="answers ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
     </div>
     <span class="sr-only" role="status">{{ copied ? L.tile.copied(card.task) : "" }}</span>
   </article>
@@ -205,6 +210,7 @@ html.dark .ask { background: var(--sk-human); }
 .pip { width: 9px; height: 9px; border-radius: 99px; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
 .card[data-folded] { padding: 6px 8px 6px 10px; }
 .card[data-folded][data-needs-you] .title { font-weight: 700; }
+.card[data-overdue], html[data-skin] .card[data-overdue] { box-shadow: inset 3px 0 0 var(--sk-warn); }   /* en retard sur un Director présent (SUP-5) : au-dessus du fond d'un habillage */
 
 /* ── Strip : bande teintée par étape ── */
 html[data-skin="strip"] .card { background: var(--sk-raised); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); box-shadow: 0 1px 0 var(--sk-line); overflow: hidden; }
