@@ -5,13 +5,16 @@ import { rowActions } from "~/utils/extensions";
 import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
 // Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord se coupe et se rallume sur sa ligne ; la voix dit
-// ce qui est installé et lance son installation.
-const { view, error, canInstall, installing, busy, install, setDiscord } = useExtensions();
+// ce qui est installé et lance son installation, et se coupe et se rallume (rien n'est effacé).
+const { view, error, canInstall, installing, switching, busy, install, setDiscord, setVoice } = useExtensions();
 const toast = useToast();
 const actions = (e: ExtensionView) => rowActions(e, view.value?.commands ?? []);
 async function toggle(enabled: boolean) {
   const r = await setDiscord(enabled);
   toast.add(r.ok ? { title: enabled ? SWITCHES.discord.resume : SWITCHES.discord.cut, icon: "i-lucide-check", color: "success" } : { title: L.switches.failed, description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
+}
+async function toggleVoice(enabled: boolean) {
+  failure.value = await setVoice(enabled);
 }
 const mail = useMail();
 const router = useRouter();
@@ -46,7 +49,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 
 <template>
   <section class="sec" aria-label="Extensions">
-    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe ici.</p>
+    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se coupe et se rallume ici.</p>
     <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
     <p v-else-if="!view" class="lead">Lecture des extensions…</p>
     <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">
@@ -54,6 +57,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
         <div class="fl"><b>{{ e.label }}</b><small>{{ e.owner === 'guildery' ? 'Fournie par le moteur' : `Propre à l'instance ${e.owner}` }}{{ e.switchable ? '' : ' · sans interrupteur' }}</small></div>
         <div class="gest">
           <UButton v-if="actions(e).switch" :label="actions(e).switch!.label" :icon="actions(e).switch!.enabled ? 'i-lucide-power' : 'i-lucide-power-off'" color="neutral" variant="outline" size="sm" :loading="busy.discord" @click="toggle(actions(e).switch!.enabled)" />
+          <UButton v-if="actions(e).voice" :label="actions(e).voice!.label" :icon="actions(e).voice!.enabled ? 'i-lucide-mic' : 'i-lucide-mic-off'" color="neutral" variant="outline" size="sm" :loading="switching" @click="toggleVoice(actions(e).voice!.enabled)" />
           <UBadge :label="e.on ? 'active' : 'coupée'" :color="e.on ? 'success' : 'neutral'" variant="subtle" />
         </div>
       </div>
@@ -65,7 +69,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
         <p v-if="voix(e)!.error" class="err">bin/voice ne répond pas : {{ voix(e)!.error }}</p>
         <p class="note">S'installe dans <code>{{ voix(e)!.dir || 'VOICE_DIR' }}</code> : environnement Python, modèle Whisper et trois voix, plusieurs Go à télécharger.</p>
 
-        <div v-if="canInstall && !(voix(e)!.dictation && voix(e)!.reading) && voix(e)!.setup.state !== 'running'" class="act">
+        <div v-if="canInstall && actions(e).install !== false && !(voix(e)!.dictation && voix(e)!.reading) && voix(e)!.setup.state !== 'running'" class="act">
           <UButton v-if="!confirming" :label="voix(e)!.setup.state === 'failed' ? 'Réessayer l\'installation' : 'Installer la voix'" icon="i-lucide-download" :loading="installing" @click="confirming = true" />
           <template v-else>
             <UButton label="Confirmer : lancer l'installation" icon="i-lucide-check" color="warning" @click="go" />

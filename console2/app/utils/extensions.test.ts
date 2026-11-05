@@ -35,3 +35,24 @@ test("rowActions : une extension sans geste (vpn, gestion-horaires) n'offre rien
   assert.deepEqual(rowActions(vpn, ["switch-set"]), {});
   assert.deepEqual(rowActions(horaires, ["switch-set"]), {});
 });
+
+const voix = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "voix", label: "Voix", owner: "guildery", on: true, switchable: true, cut: null, ...over });
+
+test("rowActions : la voix allumée offre « Couper la voix »", () => {
+  assert.deepEqual(rowActions(voix(), ["voice-setup", "voice-state", "switch-set"]), { voice: { enabled: false, label: "Couper la voix" } });
+});
+
+test("rowActions : la voix coupée offre « Rallumer la voix » et pas l'installation (rallumer d'abord)", () => {
+  assert.deepEqual(rowActions(voix({ on: false, cut: "flag" }), ["voice-setup", "voice-state"]), { voice: { enabled: true, label: "Rallumer la voix" }, install: false });
+});
+
+test("rowActions : sans voice-state dans les commandes du cœur, la voix n'offre rien", () => {
+  assert.deepEqual(rowActions(voix(), []), {});
+  assert.deepEqual(rowActions(voix(), ["voice-setup", "switch-set"]), {});
+  assert.deepEqual(rowActions(voix({ on: false, cut: "flag" }), ["voice-setup"]), {});
+});
+
+test("rowActions : la voix n'emprunte pas le switch-set de Discord", () => {
+  assert.equal(rowActions(voix(), ["switch-set", "voice-state"]).switch, undefined);
+  assert.equal(rowActions(discord(), ["voice-state"]).voice, undefined);
+});
