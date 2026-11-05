@@ -4,6 +4,7 @@ import { liveLine, shortMinutes } from "~/utils/boardModel";
 import { reframing } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
 import { waitLine } from "~/utils/waiting";
+import { tileSupervision } from "~/utils/supervisionBoard";
 // `dim` : grisée par le filtre d'un superviseur sur le board (SUP-16, « Griser ») : la carte d'un autre, lisible mais en retrait.
 const props = defineProps<{ card: Card; inline?: boolean; dim?: boolean }>();
 const { session, folded, density, closable, snap } = useConsole();
@@ -22,6 +23,11 @@ const rf = computed(() => reframing(props.card));
 const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker || !!props.card.waitingDirector);
 // Une carte orchestrée qui attend le Director (SUP-5) : « T'attend depuis N min », en alerte quand le cœur la dit en retard.
 const wait = computed(() => waitLine(props.card, nowMs.value));
+// La supervision d'une carte du Guildery (SUP-16) : la vue partagée de GET /api/supervision (relue par le board, jamais par une tuile) ;
+// la classe seulement quand elle demande un jugement, le task-master qui la garde, ses épisodes ouverts (un lien vers ses incidents).
+const { view: supView } = useSupervision({ poll: false });
+const supLine = computed(() => (props.card.context === "self" ? tileSupervision(supView.value, props.card.task, nowMs.value) : null));
+const incidentsTo = computed(() => (supLine.value ? `/board/self?sup=${supLine.value.holder}&tab=incidents` : ""));
 // En ligne (cartes d'un groupe, étapes terminées) ou densité « repliée » : une ligne, le nom d'abord.
 const isFolded = computed(() => folded.value[props.card.task] ?? (props.inline || density.value === "compact"));
 const toggle = () => (folded.value[props.card.task] = !isFolded.value);
@@ -103,6 +109,11 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
       <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
+      <p v-if="supLine" class="supl" data-testid="tile-supervision">
+        <span v-if="supLine.cls" class="cls" :data-cls="supLine.cls.key" :title="`Classe de supervision : ${supLine.cls.text}`"><UIcon name="i-lucide-shield-alert" class="size-3.5" aria-hidden="true" />{{ supLine.cls.text }}</span>
+        <span class="holder" :title="`Gardée par le task-master ${supLine.holder}`"><UIcon name="i-lucide-user-cog" class="size-3.5" aria-hidden="true" />{{ supLine.holder }}</span>
+        <NuxtLink v-if="supLine.incidents" class="inc" :to="incidentsTo" :title="`Ses épisodes ouverts, dans la fiche de ${supLine.holder}`">{{ supLine.incidents }} incident{{ supLine.incidents > 1 ? "s" : "" }}</NuxtLink>
+      </p>
     </div>
 
     <!-- Déplié -->
@@ -117,6 +128,12 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span class="mode" :title="L.tile.orchestratedHint"><UIcon name="i-lucide-workflow" class="size-3" aria-hidden="true" />{{ L.tile.orchestrated }}</span>
         <span v-if="card.orchestrated.phase" class="phase">{{ L.tile.phase(card.orchestrated.phase) }}</span>
         <span v-else class="phase why">{{ card.orchestrated.why }}</span>
+      </p>
+
+      <p v-if="supLine" class="supl" data-testid="tile-supervision">
+        <span v-if="supLine.cls" class="cls" :data-cls="supLine.cls.key" :title="`Classe de supervision : ${supLine.cls.text}`"><UIcon name="i-lucide-shield-alert" class="size-3.5" aria-hidden="true" />{{ supLine.cls.text }}</span>
+        <span class="holder" :title="`Gardée par le task-master ${supLine.holder}`"><UIcon name="i-lucide-user-cog" class="size-3.5" aria-hidden="true" />{{ supLine.holder }}</span>
+        <NuxtLink v-if="supLine.incidents" class="inc" :to="incidentsTo" :title="`Ses épisodes ouverts, dans la fiche de ${supLine.holder}`">{{ supLine.incidents }} incident{{ supLine.incidents > 1 ? "s" : "" }}</NuxtLink>
       </p>
 
       <header class="top">
@@ -148,6 +165,11 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 
 <style scoped>
 .orch { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--sk-ink2); min-width: 0; }
+.supl { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; min-width: 0; grid-column: 1 / -1; }
+.supl .cls { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-left: 3px solid var(--sk-warn); border-radius: 3px; background: color-mix(in oklab, var(--sk-warn) 14%, transparent); color: var(--sk-ink); font-weight: 600; white-space: nowrap; }
+.supl .cls[data-cls="blocked"], .supl .cls[data-cls="restarts-spent"], .supl .cls[data-cls="budget"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 12%, transparent); }
+.supl .holder { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-line2); border-radius: 99px; font: 600 11px var(--sk-font-mono); color: var(--sk-ink2); white-space: nowrap; }
+.supl .inc { position: relative; z-index: 2; color: var(--sk-warn); font-weight: 600; text-decoration: none; white-space: nowrap; } .supl .inc:hover { text-decoration: underline; }
 .orch .mode { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink); font-weight: 600; font-size: 11px; white-space: nowrap; }
 .orch .phase { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .card { position: relative; display: flex; gap: 10px; padding: 10px 12px; color: var(--sk-ink); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }

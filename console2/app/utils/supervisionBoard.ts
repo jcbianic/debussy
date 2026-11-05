@@ -2,7 +2,7 @@
 // ligne de supervision d'une tuile, la fiche à onglets au-dessus du kanban. Fonctions pures sur la vue de GET /api/supervision (le cœur
 // ne sert que des instants : les âges se calculent ici d'un `nowMs` passé) ; rien ici ne lit ni n'agit.
 import type { SupervisionInstanceView, SupervisionView } from "../../contract-guildery/supervision.ts";
-import { ATTENTION } from "./supervision.ts";
+import { ATTENTION, classLabel, durOf } from "./supervision.ts";
 
 export const SLOTS = 5;                  // les places d'une instance quand elle ne dit pas les siennes (SUP_TM_SLOTS, SUP-17)
 export const RETIRED_SHOWN_MS = 2 * 24 * 3600_000;   // un retiré garde sa puce 2 jours
@@ -121,4 +121,30 @@ export function filterBoard<C extends { task: string }, Col extends { id: string
     return { ...col, cards, collapsed: mode === "hide" && !cards.length };
   });
   return { columns: out, dimmed: new Set(mode === "dim" ? others : []), summary: parts.join(" · ") };
+}
+
+// ── La ligne de supervision d'une tuile ──
+// Le task-master qui la garde (une place vivante, sinon la dernière finie), la classe de la carte seulement quand elle demande un
+// jugement (son libellé et son âge), le nombre d'épisodes ouverts (un clic ouvre ses incidents). null : une carte que personne ne garde
+// (une carte classique) n'est pas marquée. Jamais de question de côté ni de mot du Board Master ici : ils restent dans la fiche.
+export type TileSupervision = { holder: string; cls: { key: string; text: string } | null; incidents: number };
+
+export function tileSupervision(view: SupervisionView | null | undefined, card: string, nowMs: number): TileSupervision | null {
+  if (!view) return null;
+  let found: { id: string; slot: SupervisionInstanceView["slots"][number] } | null = null;
+  for (const i of view.instances) {
+    for (const slot of i.slots) {
+      if (slot.card !== card) continue;
+      if (!slot.endedAt) return tile(i.id, slot, nowMs);
+      if (!found || Date.parse(slot.endedAt) > Date.parse(found.slot.endedAt!)) found = { id: i.id, slot };
+    }
+  }
+  return found ? { holder: found.id, cls: null, incidents: 0 } : null;
+}
+
+function tile(id: string, slot: SupervisionInstanceView["slots"][number], nowMs: number): TileSupervision {
+  const c = slot.cardClass;
+  const since = slot.classSince ? Date.parse(slot.classSince) : Number.NaN;
+  const cls = c && ATTENTION.has(c) ? { key: c, text: Number.isNaN(since) ? classLabel(c) : `${classLabel(c)} · ${durOf(Math.max(0, (nowMs - since) / 1000))}` } : null;
+  return { holder: id, cls, incidents: slot.episodes.length };
 }

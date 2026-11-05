@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chipsOf, custody, filterBoard, selectionOf, selectionQuery } from "./supervisionBoard.ts";
+import { chipsOf, custody, filterBoard, selectionOf, selectionQuery, tileSupervision } from "./supervisionBoard.ts";
 import { at, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -100,4 +100,14 @@ test("filterBoard : sans garde (le Board Master tient tout le board), le board t
   const v = fixtureView();
   v.instances[0]!.slots = [];
   assert.equal(filterBoard(board(), custody(v, "tm-self-1"), "hide").summary, "aucune de ses cartes au board · 1 carte d'un autre superviseur masquée · 4 autres cartes masquées");
+});
+
+test("tileSupervision : la classe pour une classe d'attention seulement (avec son âge), le badge du task-master, « 1 incident » tant qu'un épisode est ouvert", () => {
+  const v = fixtureView();
+  assert.deepEqual(tileSupervision(v, S1, T0), { holder: "tm-self-1", cls: { key: "run-silent", text: "run silencieux · 47 min" }, incidents: 1 });
+  assert.deepEqual(tileSupervision(v, S2, T0), { holder: "tm-self-1", cls: null, incidents: 0 });
+  assert.deepEqual(tileSupervision(v, S0, T0), { holder: "tm-self-1", cls: null, incidents: 0 });
+  assert.deepEqual(tileSupervision(v, S3, T0), { holder: "tm-self-2", cls: { key: "blocked", text: "bloquée · 1 h 00" }, incidents: 1 });
+  assert.equal(tileSupervision(v, "c9", T0), null);
+  assert.equal(tileSupervision(null, S1, T0), null);
 });
