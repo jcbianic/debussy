@@ -90,7 +90,8 @@ items never expire. A Go goes to the governor, who spawns the `improve-<id>`
 session (`--dept ops`); you never do.
 
 ## Frame an idea
-(An idea of the board in `card_mode: orchestrated` does not reach AIOps: the tick starts its
+(An idea of the board in `card_mode: orchestrated` (the default when the orchestrator prompt is installed, unless
+`card_mode: classic` is set) does not reach AIOps: the tick starts its
 `card-<id>` session, which frames it.)
 A message `to: ops`, `thread: proposal-<id>`, `idea: <id>` (id
 `<YYYY-MM-DD>-d<n>`) is an idea, the Director's dropped in the console or a

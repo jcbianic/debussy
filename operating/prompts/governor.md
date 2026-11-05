@@ -998,7 +998,7 @@ quoting the directive: « auto-amélioration en pause (operating/NO_IMPROVE) :
 in your box is not acted on, you only tell the Director it waits. `later` and
 `close` answers go on as usual.
 
-**Orchestrated cards** (`card_mode: orchestrated`; a card with a `memory/log/cards/<id>.jsonl`
+**Orchestrated cards** (`card_mode: orchestrated`, the default for new ideas unless `classic` is set; a card with a `memory/log/cards/<id>.jsonl`
 that was armed `orchestrated`) are held by their own session `card-<id>`, which the tick
 starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
 answer for the Director and you never land one by hand (the tick lands its branch once

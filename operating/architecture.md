@@ -159,7 +159,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 | `_pr_merge.py`, `_pr_size.py`, `_pr_testrun.py` | `PullRequests`, qui les compose | `Merger.merge` (les verdicts, le vert de ci-fast, la portée des objectifs, la fusion), `Sizer.size` (la mesure git et la boîte), `TargetedRuns.run` (le verrou Postgres, les signaux, l'enregistrement), chacun sur des ports explicites ; `_pr_merge` garde `PROTECTED`, `_allowed`, `_objective`, `_routine_of` que `bin/lib/auto_scope.py` et `_build.py` importent |
 | `_pr_config.py` | `PullRequests`, `Verifier` | `Config`, `Tuning`, `Refused` |
 | `_converse.py` | `Converse` | rendu d'une conversation, mots d'un prompt de tour, règle de non-reprise d'une session lourde |
-| `_followups.py`, `_cloud.py`, `_spawn_queue.py` | `Sessions` | fin d'un run (`Followups`, `Control` dont `card_mode` : `card_mode` de `operating/workers.json`, `bin/guildery card-mode`), builder dans le cloud de Claude Code, file d'attente des chantiers et pool |
+| `_followups.py`, `_cloud.py`, `_spawn_queue.py` | `Sessions` | fin d'un run (`Followups`, `Control` dont `card_mode` : `card_mode` de `operating/workers.json`, `bin/guildery card-mode` ; absent, il vaut `orchestrated` si le prompt de l'orchestrateur est installé, sinon `classic` : règle `board_mode` de `domain/card_log.py`), builder dans le cloud de Claude Code, file d'attente des chantiers et pool |
 | `_compact.py` | `Control.compact` | `bin/compact` (journaux, revues quotidienne, hebdomadaire, production) |
 | `_usage.py` | `Ledger` | lecture du quota réel, fraîcheur, rythme des 24 h, chiffres de `usage --json` |
 | `_stack_layout.py` | `Stacks`, `Portal` | où vit une pile et ce qu'on en sait |

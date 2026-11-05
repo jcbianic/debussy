@@ -31,7 +31,9 @@ Directeur, vert `bin/land`. Le chiffre rouge d'une étape : ses cartes calées.
 
 ## Le chemin orchestré (`card_mode: orchestrated`)
 
-Quand `operating/workers.json` a `card_mode: orchestrated` (`bin/guildery card-mode`), une idée du board self n'écrit pas à
+C'est le mode par défaut : `card_mode` absent de `operating/workers.json` vaut `orchestrated` dès que `operating/prompts/orchestrator.md`
+est installé (sinon `classic`), et seul un `classic` explicite garde l'ancien chemin (`bin/guildery card-mode` dit le mode en vigueur ;
+une carte déjà armée suit le mode de son journal). Une idée du board self en mode orchestré n'écrit pas à
 AIOps : elle écrit une ligne `armed` dans le journal de la carte (`memory/log/cards/<id>.jsonl`), et **une seule session**,
 `card-<id>`, la mène de bout en bout : `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
 → `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes).
