@@ -25,7 +25,9 @@ from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
 
+from guildery.domain import card_log, supervise_caps
 from guildery.repository.github import GithubError
+from guildery.service import supervision
 from guildery.service.switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -305,6 +307,34 @@ class Compact:
             out.append("\t".join(lines[i:i + 2]) + "\n")
         return "".join(out)
 
+    def _bm_cards(self) -> str:
+        """The Board Master's open cards by cause (SUP-13): its proposals (memory/log/supervision/proposals.jsonl) whose card is
+        armed, not closed (card_log.fold of its journal) and not landed (land.ok): the retro proposes nothing on those causes."""
+        lines = supervision.proposals(self._state)
+        cards = {d["card"] for d in lines}
+        journals = {}
+        for c in cards:
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", c):
+                continue
+            rows = []
+            try:
+                text = (self.logdir / "cards" / f"{c}.jsonl").read_text(errors="replace")
+            except OSError:
+                continue
+            for line in text.splitlines():
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+            journals[c] = card_log.fold(rows)
+        since = min((str(d.get("at") or "")[:10] for d in lines), default="")
+        open_ = supervise_caps.open_cards(lines, journals, supervision.landed_cards(self._state, cards, since))
+        titles = {d["card"]: str(d.get("title") or "") for d in lines}
+        if not open_:
+            return "(none)\n"
+        return ("Do not propose on these causes: the Board Master's card holds each.\n"
+                + "".join(f"- {cause}: " + ", ".join(f"{c} « {titles.get(c, '')} »" for c in cs) + "\n" for cause, cs in sorted(open_.items())))
+
     def _latest(self, folder: Path, day: str, except_: Path | None = None) -> str:
         """The newest .md there dated on or before `day` (by name), its text, or ""."""
         names = sorted(p for p in folder.glob("*.md")) if folder.is_dir() else []
@@ -344,7 +374,8 @@ class Compact:
                     + "```\n\n## Console usage (computed, trust these numbers)\n```json\n" + ux
                     + "\n```\n\n## Daily reviews\n" + reviews
                     + "\n\n## Earlier proposals and the Director's answers\nThe whole board: every proposal file touched in the last 35 days, all sources.\n"
-                    + self._board() + "\n## Events (JSON lines, oldest first, may be trimmed)\n```\n" + events + "```\n")
+                    + self._board() + "\n## Board Master cards (open, by cause)\n" + self._bm_cards()
+                    + "\n## Events (JSON lines, oldest first, may be trimmed)\n```\n" + events + "```\n")
             model, budget = "slow", 5
         else:
             # The first n free that day: neither its report nor its prompt (written below, before the session runs) exists yet.
