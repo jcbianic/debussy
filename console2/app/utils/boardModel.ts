@@ -129,9 +129,10 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
 export type Activity = "needs-you" | "landing" | "landing-soon" | "live" | "pending" | "idle" | "done" | "unknown";
 // Le délai (en minutes, 30 s) laissé à une carte pour recevoir sa session avant d'être dite à l'arrêt.
 export const PENDING_MIN = 0.5;
-export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string; sinceMin?: number }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string; sinceMin?: number; waitingDirector?: unknown }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
-  if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker) return "needs-you";
+  // Une carte orchestrée qui attend le Director (SUP-5) est à toi, même si sa session tourne encore.
+  if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker || card.waitingDirector) return "needs-you";
   if (card.landing) return "landing";
   if (live) return "live";
   if (card.step === "landing" && (card.context ?? "self") === "self") return "landing-soon";

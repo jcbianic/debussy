@@ -29,6 +29,9 @@ const { waiting, fresh, elsewhere, hasSessions, waitingYou, sessions, health, gr
         <HomePanel v-if="waiting.verdicts.length" id="home-verdicts" title="À trancher" :n="`${waiting.verdicts.length} de plus`" plain>
           <ul class="rows" role="list"><HomeQueueRow v-for="i in waiting.verdicts" :key="i.key" :item="i" :can-retry="canRetry" :is-new="fresh.has(i.key)" /></ul>
         </HomePanel>
+        <HomePanel v-if="waiting.director.length" id="home-director" title="T'attendent" :n="waiting.director.length" plain>
+          <ul class="rows" role="list"><HomeQueueRow v-for="i in waiting.director" :key="i.key" :item="i" :can-retry="canRetry" :is-new="fresh.has(i.key)" /></ul>
+        </HomePanel>
         <HomePanel v-if="waiting.blocked.length" id="home-blocked" title="Bloquées" :n="waiting.blocked.length" plain>
           <ul class="rows" role="list"><HomeQueueRow v-for="i in waiting.blocked" :key="i.key" :item="i" :can-retry="canRetry" :is-new="fresh.has(i.key)" /></ul>
         </HomePanel>
