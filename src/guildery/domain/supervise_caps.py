@@ -36,6 +36,8 @@ or a budget):
     evidence_refusal(doc, incidents, open_, now) -> str   why the evidence does not hold ("" when it does): fewer than
         EVIDENCE_MIN distinct episode ids among the incidents of the doc's cause in the last EVIDENCE_DAYS days, or an open
         Board Master card on that cause already (`open_`: open_cards' map)
+    cited(doc, incidents, now) -> [str]   the doc's evidence that those incidents back, in order, once each: the ids a proposal
+        keeps (an invented one never reaches the idea's text nor proposals.jsonl)
     open_cards(lines, journals, landed) -> {cause: [card]}   the proposals (memory/log/supervision/proposals.jsonl's lines)
         whose card is armed, not closed and not landed: the retro and the Board Master propose nothing more on those causes
 
@@ -230,12 +232,19 @@ def proposal_faults(doc) -> list[str]:
     return out
 
 
-def evidence_refusal(doc: Mapping, incidents: Iterable[Incident], open_: Mapping[str, list[str]], now: datetime) -> str:
-    """Why the proposal `doc`'s evidence does not hold, "" when it does (the module's doc)."""
+def cited(doc: Mapping, incidents: Iterable[Incident], now: datetime) -> list[str]:
+    """The episode ids of `doc`'s evidence that are incidents of its cause in the last EVIDENCE_DAYS days, in the doc's order,
+    once each: what a proposal keeps (an id it cites but no incident backs is dropped)."""
     cause = doc["cause"]
     since = now.timestamp() - EVIDENCE_DAYS * 86400
     known = {i.episode for i in incidents if i.episode and i.cause == cause and i.at is not None and i.at.timestamp() >= since}
-    n = len(set(doc["evidence"]) & known)
+    return [e for e in dict.fromkeys(doc["evidence"]) if e in known]
+
+
+def evidence_refusal(doc: Mapping, incidents: Iterable[Incident], open_: Mapping[str, list[str]], now: datetime) -> str:
+    """Why the proposal `doc`'s evidence does not hold, "" when it does (the module's doc)."""
+    cause = doc["cause"]
+    n = len(cited(doc, incidents, now))
     if n < EVIDENCE_MIN:
         return (f"propose: {n} of the episodes cited {'is an incident' if n == 1 else 'are incidents'} of cause {cause} in the last "
                 f"{EVIDENCE_DAYS} days, {EVIDENCE_MIN} at least")
