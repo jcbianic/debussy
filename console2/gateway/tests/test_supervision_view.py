@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def seeded(monkeypatch, restore):   # noqa: F811 (après `restore` : tout ce que la graine ajoute est retiré ensuite)
     monkeypatch.setattr(sup, "_now", lambda: T0)
     monkeypatch.delenv("SUP_WAKE", raising=False)
+    monkeypatch.delenv("SUP_BM", raising=False)
     logs = {p: p.read_bytes() for p in (HOME / "memory/log/events").glob("*.jsonl")}   # la graine ajoute au journal du jour
     yield seed(HOME, T0)
     for p, data in logs.items():
@@ -37,7 +38,7 @@ def test_the_overview_is_served_with_instants_only(client, seeded):
     slots = body["instances"][0]["slots"]
     assert [s["card"] for s in slots] == [s0, s1, s2] and slots[0]["outcome"] == "landed" and slots[0]["endedAt"].endswith("Z")
     assert "outcome" not in slots[1]
-    assert body["boardMaster"]["state"] == "absent" and body["boardMaster"]["failures"] == 0
+    assert body["boardMaster"]["state"] == "absent" and body["boardMaster"]["mode"] == "off" and body["boardMaster"]["failures"] == 0
     assert not any(k.lower().endswith(("age", "ages", "agemin")) for k in _keys(body))
 
 
@@ -54,6 +55,17 @@ def test_costs_wakes_classes_episodes_threads_report_and_asides(client, seeded):
     bm = body["boardMaster"]
     assert bm["report"]["text"].startswith("Rien d'urgent") and bm["tellDirector"][0]["text"].startswith(s3)
     assert [a["q"] for a in body["asides"]] == ["Et le sous-agent ?", "Que fait bin/test ?"] and body["asides"][0]["costUsd"] == 0.02
+
+
+def test_the_board_master_is_off_under_the_default_sup_bm_and_says_its_mode(client, monkeypatch):
+    """Revue 3, S2.3 : son prompt est livré ; sous SUP_BM=off (le défaut) personne ne le réveille, la console ne le dit pas « au repos »."""
+    (HOME / "operating/prompts").mkdir(parents=True, exist_ok=True)
+    (HOME / "operating/prompts/boardmaster.md").write_text("Tu es le Board Master.\n")
+    bm = client.get("/api/supervision").json()["boardMaster"]
+    assert (bm["state"], bm["mode"]) == ("off", "off")
+    monkeypatch.setenv("SUP_BM", "dry")
+    bm = client.get("/api/supervision").json()["boardMaster"]
+    assert (bm["state"], bm["mode"]) == ("idle", "dry")
 
 
 def test_reading_writes_nothing(client):

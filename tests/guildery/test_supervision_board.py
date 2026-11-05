@@ -33,6 +33,15 @@ class Domain(unittest.TestCase):
         self.assertEqual(state(prompt=True, failures=0, running=True), "running")
         self.assertEqual(state(prompt=True, failures=1, running=False), "idle")
 
+    def test_the_board_master_is_off_while_sup_bm_is_off_unless_a_wake_runs(self):
+        """Review 3, S2.3: its prompt ships, so « idle » under the default SUP_BM=off said it would come; nobody wakes it."""
+        state = supervision_board.board_master_state
+        self.assertEqual(state(prompt=True, failures=0, running=False, mode="off"), "off")
+        self.assertEqual(state(prompt=True, failures=2, running=False, mode="off"), "off")
+        self.assertEqual(state(prompt=True, failures=0, running=True, mode="off"), "running")
+        self.assertEqual(state(prompt=False, failures=0, running=False, mode="off"), "absent")
+        self.assertEqual([state(prompt=True, failures=0, running=False, mode=m) for m in ("dry", "on")], ["idle", "idle"])
+
     def test_an_excerpt_is_cut_at_a_word_and_says_so(self):
         self.assertEqual(supervision_board.excerpt("  court  "), "court")
         self.assertEqual(supervision_board.excerpt("un deux trois quatre", 10), "un deux …")
@@ -77,7 +86,15 @@ class Overview(Case):
         self.assertEqual(self.board().overview()["board_master"]["state"], "absent")
         (self.home / "operating/prompts").mkdir(parents=True, exist_ok=True)
         (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
-        self.assertEqual(self.board().overview()["board_master"]["state"], "idle")
+        self.assertEqual(self.board(SUP_BM="on").overview()["board_master"]["state"], "idle")
+
+    def test_the_board_master_carries_sup_bm_and_is_off_under_the_default(self):
+        (self.home / "operating/prompts").mkdir(parents=True, exist_ok=True)
+        (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
+        self.assertEqual({k: self.board().overview()["board_master"][k] for k in ("state", "mode")}, {"state": "off", "mode": "off"})
+        bm = self.board(SUP_BM="dry").overview()["board_master"]
+        self.assertEqual((bm["state"], bm["mode"]), ("idle", "dry"))
+        self.assertEqual(self.board(SUP_BM="nope").overview()["board_master"]["mode"], "off")
 
     def test_the_wake_mode_is_off_for_an_unknown_word(self):
         self.assertEqual(self.board(SUP_WAKE="nope").overview()["mode"], "off")

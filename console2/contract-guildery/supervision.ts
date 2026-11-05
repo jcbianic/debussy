@@ -3,7 +3,8 @@
 // Des instants seulement (ISO UTC « Z ») : la console calcule les âges de `at`, la réponse ne change pas d'une minute à l'autre.
 
 export type SupervisionMode = "off" | "dry" | "on";   // SUP_WAKE : off, personne n'est réveillé ; dry, le tick dit qui il réveillerait
-export type BoardMasterState = "absent" | "idle" | "running" | "down";
+// absent : son prompt (operating/prompts/boardmaster.md) manque ; off : SUP_BM=off, personne ne le réveille (un réveil en cours reste « running »).
+export type BoardMasterState = "absent" | "off" | "idle" | "running" | "down";
 
 // Un épisode ouvert d'une carte (runtime/supervision/cards/<id>.json) : il deviendra un incident à sa fermeture.
 export type SupervisionEpisodeView = {
@@ -76,7 +77,8 @@ export type SupervisionToldView = {
 };
 
 export type BoardMasterView = {
-  state: BoardMasterState;    // absent : pas encore en service (SUP-13)
+  state: BoardMasterState;
+  mode: SupervisionMode;      // SUP_BM : off, personne ne le réveille ; dry, le tick dit quand il le réveillerait ; on
   failures: number;
   report?: BoardMasterReportView;
   tellDirector: SupervisionToldView[];   // ce qu'il a dit au Directeur, le plus récent d'abord

@@ -1,9 +1,10 @@
 """supervision_board: the rules of the console's Supervision panel (SUP-12, design § 8.6, § 10, § 11), pure.
 
-  mode(word)                      SUP_WAKE as the tick reads it: off (default, and any unknown word), dry or on
+  mode(word)                      SUP_WAKE (or SUP_BM) as the tick reads it: off (default, and any unknown word), dry or on
   down(failures)                  a supervisor is down from its taskmaster_wake.FAILURES-th failed wake in a row
-  board_master_state(prompt=…, failures=…, running=…)
-                                  absent (no operating/prompts/boardmaster.md: not in service yet, SUP-13), down, running, idle
+  board_master_state(prompt=…, failures=…, running=…, mode=…)
+                                  absent (no operating/prompts/boardmaster.md: its role prompt is missing), off (SUP_BM `mode`
+                                  off: nobody wakes it; a wake running still shows), down, running, idle
   excerpt(text, limit)            the text's start, cut at a word and marked « … » when longer
   thread(messages, replies)       a supervisor's exchanges oldest first: the inbox messages (pending or read) and its replies
 """
@@ -27,9 +28,11 @@ def down(failures: int) -> bool:
     return failures >= FAILURES
 
 
-def board_master_state(*, prompt: bool, failures: int, running: bool) -> str:
+def board_master_state(*, prompt: bool, failures: int, running: bool, mode: str = "on") -> str:
     if not prompt:
         return "absent"
+    if mode == "off" and not running:
+        return "off"
     if down(failures):
         return "down"
     return "running" if running else "idle"

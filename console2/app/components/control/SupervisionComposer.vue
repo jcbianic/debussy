@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Écrire à un superviseur (SUP-12) : un task-master vivant ou le Board Master (même absent : le message l'attend). Le message est déposé
-// dans sa boîte, il ne réveille personne : le tick le lit à son prochain passage, et le compositeur dit quand les réveils sont coupés.
+// Écrire à un superviseur (SUP-12) : un task-master vivant ou le Board Master (même sans prompt ou coupé : le message l'attend). Le message
+// est déposé dans sa boîte, il ne réveille personne : le tick le lit à son prochain passage, et le compositeur dit quand les réveils du
+// destinataire sont coupés (SUP_WAKE pour un task-master, SUP_BM pour le Board Master : coupé, le message attend non lu).
 // Ce n'est pas un geste sur une carte : ni réponse, ni Go, ni relance.
 import type { SupervisionView } from "../../../contract-guildery/supervision";
 
@@ -10,7 +11,7 @@ const MAX = 2000;
 const options = computed(() => recipients(props.view).map((r) => ({ value: r.id, label: r.label })));
 const to = ref(options.value.some((o) => o.value === props.initialTo) ? props.initialTo! : options.value[0]?.value ?? "boardmaster");
 const text = ref("");
-const note = computed(() => modeNote(props.view));
+const note = computed(() => modeNote(props.view, to.value));
 const refused = ref("");
 const blocked = computed(() => props.view.paused === "NO_IMPROVE");
 const can = computed(() => !props.sending && !blocked.value && !!text.value.trim() && text.value.length <= MAX);

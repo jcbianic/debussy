@@ -17,7 +17,8 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
                one file per slot, never a scan), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
   thread       the inbox messages (inbox/<role>/*.md pending, inbox/<role>/done/*.md read) and the replies (outbox/<role>.jsonl),
                oldest first, the newest 30 (guildery.domain.supervision_board.thread)
-  board_master state (absent while operating/prompts/boardmaster.md is missing), failures (runtime/supervision/boardmaster.json),
+  board_master mode (SUP_BM, as the tick reads it), state (absent while operating/prompts/boardmaster.md is missing, off while
+               SUP_BM is off and no wake of it runs), failures (runtime/supervision/boardmaster.json),
                its last report (runtime/supervision/board.json, shown even while absent), its word to the Director (its outbox,
                newest first), its memo and thread
   asides       the side questions (memory/log/supervision/asides.jsonl), newest first, 20 at most
@@ -130,8 +131,10 @@ class SupervisionBoard:
         report = self._doc(REPORT)
         told = [{"at": _when(l.get("at")), "text": _str(l.get("text"))[:TEXT_MAX]}
                 for l in _jsonl(self._home / OUTBOX.format("boardmaster")) if _when(l.get("at"))]
+        mode = rules.mode(self._settings.get("SUP_BM"))
         return {"state": rules.board_master_state(prompt=(self._home / ROLE_PROMPTS["boardmaster"]).is_file(), failures=failures,
-                                                  running=rec is not None and rec.running),
+                                                  running=rec is not None and rec.running, mode=mode),
+                "mode": mode,
                 "failures": failures,
                 "report": ({"text": report["report"][:TEXT_MAX], "at": _when(report.get("report_at"))}
                            if isinstance(report.get("report"), str) and report["report"].strip() else None),

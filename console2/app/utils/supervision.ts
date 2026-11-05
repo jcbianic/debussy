@@ -1,7 +1,7 @@
 // La supervision des cartes orchestrées (SUP-12) : ce que le panneau Supervision, la page Incidents et le bandeau du board en disent.
 // Fonctions pures : l'instant de maintenant est passé (les âges se calculent ici des instants servis : le cœur n'en sert aucun, sa réponse
 // ne change donc pas d'une minute à l'autre). Rien ici n'agit ; un message part par useSupervision().send.
-import type { BoardMasterState, IncidentFilter, SupervisionCostView, SupervisionView } from "../../contract-guildery/supervision.ts";
+import type { BoardMasterState, BoardMasterView, IncidentFilter, SupervisionCostView, SupervisionView } from "../../contract-guildery/supervision.ts";
 
 export const SUPERVISION_POLL_MS = 30_000;
 export const INCIDENT_DAYS = 7;          // la fenêtre par défaut de GET /api/incidents
@@ -26,7 +26,15 @@ export function durOf(s: number | undefined): string {
 }
 
 export const bmStateLabel = (state: BoardMasterState): string =>
-  ({ absent: "pas encore en service", idle: "au repos", running: "réveillé", down: "en panne" })[state];
+  ({ absent: "sans prompt", off: "coupé", idle: "au repos", running: "réveillé", down: "en panne" })[state];
+
+// Ce que le panneau dit du Board Master sous son badge : coupé (SUP_BM=off), en observation (dry), son prompt manquant ; null en service.
+export function bmNote(bm: Pick<BoardMasterView, "state" | "mode">): string | null {
+  if (bm.state === "absent") return "Son prompt (operating/prompts/boardmaster.md) manque : ce que tu lui écris attend dans sa boîte.";
+  if (bm.state === "off") return "Board Master coupé (SUP_BM=off) : personne ne le réveille ; ce que tu lui écris attend dans sa boîte, non lu.";
+  if (bm.mode === "dry" && bm.state !== "running") return "En observation (SUP_BM=dry) : le tick dit quand il le réveillerait, sans le réveiller ; ce que tu lui écris attend.";
+  return null;
+}
 
 const who = (id: string) => (id === "boardmaster" ? "le Board Master" : id);
 
@@ -38,17 +46,23 @@ export function downBanner(view: SupervisionView | null | undefined): { ids: str
   return { ids, text: `Supervision en panne : ${names} (2 réveils ratés de suite). Le tick garde ses cartes (classes, relances, incidents) ; personne ne juge à sa place.` };
 }
 
-// Ce que le compositeur dit avant l'envoi : un message ne réveille personne lui-même (le tick lit la boîte à son passage).
-export function modeNote(view: SupervisionView | null | undefined): string | null {
+// Ce que le compositeur dit avant l'envoi : un message ne réveille personne lui-même (le tick lit la boîte à son passage). `to` : le
+// destinataire choisi ; le Board Master ne dépend que de SUP_BM, les task-masters de SUP_WAKE.
+export function modeNote(view: SupervisionView | null | undefined, to?: string): string | null {
   if (!view) return null;
   if (view.paused === "NO_IMPROVE") return "Auto-amélioration en pause (operating/NO_IMPROVE) : aucun message ne part, la supervision est tenue.";
   if (view.paused === "PAUSE") return "Guildery en pause (operating/PAUSE) : ton message attendra dans la boîte, personne n'est réveillé.";
+  if (to === "boardmaster") {
+    if (view.boardMaster.state === "off") return "Le Board Master est coupé (SUP_BM=off) : ton message attendra dans sa boîte, non lu, tant que personne ne le rallume.";
+    if (view.boardMaster.mode === "dry") return "Le Board Master est en observation (SUP_BM=dry) : le tick ne le réveille pas ; ton message attendra dans sa boîte.";
+    return null;
+  }
   if (view.mode === "off") return "Les réveils sont coupés (SUP_WAKE=off) : ton message attendra dans la boîte du superviseur ; personne ne le lira avant qu'ils soient rallumés.";
   if (view.mode === "dry") return "Les réveils tournent à blanc (SUP_WAKE=dry) : le tick dit qui il réveillerait, sans réveiller personne ; ton message attendra.";
   return null;
 }
 
-// À qui écrire : les task-masters vivants, puis le Board Master (même absent : le message l'attend dans sa boîte).
+// À qui écrire : les task-masters vivants, puis le Board Master (même sans prompt ou coupé : le message l'attend dans sa boîte).
 export function recipients(view: SupervisionView | null | undefined): { id: string; label: string }[] {
   if (!view) return [];
   const live = view.instances.filter((i) => !i.retiredAt).map((i) => ({ id: i.id, label: i.down ? `${i.id} (en panne)` : i.id }));
