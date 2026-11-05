@@ -26,6 +26,10 @@ on the host's GPU, read-aloud with Piper, on the GPU by default.
                                   0xFFFFFFFF unless stdout is a file) or opus (Ogg, 32 kbit/s);
                                   --stats: a last stderr line {"chars", "voice", "device",
                                   "load_s", "first_s", "total_s", "audio_s"}: bin/console
+  voice remove                    delete what setup put under VOICE_DIR (only its own sub-folders:
+                                  venv, cache, hf, tmp, piper, python; the folder itself if nothing
+                                  else is left in it), one JSON line {"dir", "removed": [...]};
+                                  exit 5 if another bin/voice process runs (nothing deleted)
   voice speak-serve [--device cuda|cpu]
                                   the resident read-aloud worker for bin/console (proposal
                                   2026-10-04-d10): the voices it has loaded kept (VOICES at most),
@@ -126,6 +130,46 @@ def installed() -> tuple[bool, bool]:
 def status() -> None:
     dictation, reading = installed()
     print(json.dumps({"dir": str(DIR), "dictation": dictation, "reading": reading, "gpu": gpu_refusal()}, ensure_ascii=False))
+
+
+OWN_DIRS = ("cache", "hf", "piper", "python", "tmp", "venv")   # what setup creates under DIR, nothing else
+
+
+def other_voice_pids() -> list[int]:
+    """The other live processes whose arguments name this very file (serve, speak-serve, their venv re-exec)."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    me, mine = os.getpid(), str(Path(__file__).resolve())
+    pids = []
+    for line in out.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit() and int(pid) != me and mine in args:
+            pids.append(int(pid))
+    return pids
+
+
+def remove() -> None:
+    """Deletes setup's sub-folders of DIR and DIR if it is then empty; never a file or folder it did not create."""
+    busy = other_voice_pids()
+    if busy:
+        fail(5, f"un autre processus bin/voice tourne (pid {busy[0]}) : rien n'est supprimé")
+    removed = []
+    for name in OWN_DIRS:
+        path = DIR / name
+        if path.is_symlink():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+        else:
+            continue
+        removed.append(name)
+    try:
+        DIR.rmdir()   # only if empty
+    except OSError:
+        pass
+    print(json.dumps({"dir": str(DIR), "removed": removed}, ensure_ascii=False))
 
 
 def gpu_refusal() -> str:
@@ -481,6 +525,8 @@ if __name__ == "__main__":
         setup()
     elif cmd == "status" and not rest:
         status()
+    elif cmd == "remove" and not rest:
+        remove()
     elif cmd == "transcribe":
         transcribe(rest)
     elif cmd == "_run" and len(rest) == 2:
@@ -499,5 +545,5 @@ if __name__ == "__main__":
     elif cmd == "_speak_serve" and len(rest) == 2:
         speak_serve_run(rest[0], rest[1] == "1")
     else:
-        fail(1, "usage: voice setup | voice status | voice transcribe [--json] <fichier> | voice serve | "
+        fail(1, "usage: voice setup | voice status | voice remove | voice transcribe [--json] <fichier> | voice serve | "
              + SPEAK_USAGE.removeprefix("usage: ") + " | voice speak-serve [--device cuda|cpu]")

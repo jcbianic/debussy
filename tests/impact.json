@@ -1279,7 +1279,9 @@
    "tests/test_verify_prefetch.py"
   ],
   "bin/voice": [
-   "tests/test_layers.py"
+   "tests/test_layers.py",
+   "tests/bin/test_voice_remove.py",
+   "tests/guildery/test_voice.py"
   ],
   "src/guildery/service/voice.py": ["tests/guildery/test_voice.py", "tests/test_console2_gateway.py"],
   "bridge/": [
