@@ -69,6 +69,12 @@ class BoardmasterPrompt(unittest.TestCase):
         self.assertIn("Off or down, a « Débloquer » thread on such a card follows the rule above", governor)
         self.assertNotIn("In a « Débloquer » thread on such a card, point the Director", governor)
 
+    def test_its_post_mortem_wake_judges_the_roll_up_and_a_suggestion_is_a_lead(self):
+        # SUP-17: the post-mortem wake's brief opens « ## Post-mortem »
+        for needle in ("## 7. Post-mortem", "`## Post-mortem`", "supervise postmortem", "proposals_review", "a lead, not evidence"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
     def test_its_verbs_are_exactly_the_board_master_s(self):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))
         self.assertEqual(named, {v for v, r in RULES.items() if BM in r.who})

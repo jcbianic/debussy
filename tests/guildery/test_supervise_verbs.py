@@ -1038,6 +1038,73 @@ class Propose(Verbs):
         self.assertEqual((self.proposals(), self.results()[-1][1]), ([], "refused"))
 
 
+class Postmortem(Verbs):
+    """SUP-17: `supervise postmortem -- <json>`: a task-master judges its own retired instance's report, the Board Master the
+    roll-up waiting at `facts`; once each, one per wake; a retired instance's memo is refused (its `## Retired` table stays)."""
+    PM = "memory/log/supervision/postmortems"
+    J = json.dumps({"worked": [{"text": "c31 landed clean", "evidence": ["c31"]}]})
+
+    def setUp(self):
+        super().setUp()
+        at = "2026-11-02T09:00:00+01:00"
+        self.put("runtime/supervision/tm/tm-self-3.json", {
+            "id": "tm-self-3", "board": "self", "created_at": at, "retired_at": at, "failures": 0,
+            "slots": [{"card": f"c3{k}", "assigned_at": at, "ended_at": at, "outcome": "landed"} for k in range(1, 6)]})
+        self.put("memory/log/supervision/tm-self-3.md", "notes\n\n## Retired x\n\n| card |\n")
+        self.tm3 = self.caller("S-tm3", "tm-self-3")
+        from guildery.service.postmortems import Postmortems
+        self.pms = Postmortems(self.home, self.store, Conf.load(self.home, {}, now=NOW.timestamp()), journals=lambda: {},
+                               runs=lambda: [], clock=lambda: self.now)
+        self.pms.record_facts("tm-self-3")
+
+    def doc(self, id):
+        return json.loads((self.home / self.PM / f"{id}.json").read_text())
+
+    def test_the_retired_task_master_judges_its_own_report_once(self):
+        done = self.call("postmortem", self.tm3, text=self.J)
+        self.assertEqual(done.code, 0, done)
+        d = self.doc("tm-self-3")
+        self.assertEqual((d["status"], d["judgment"]["by"], d["judgment"]["run"], d["judgment"]["worked"]),
+                         ("judged", "tm-self-3", "S-tm3", [{"text": "c31 landed clean", "evidence": ["c31"]}]))
+        self.assertEqual(self.results(), [("postmortem", "ok")])
+        self.refused("postmortem", self.tm3, text=self.J)                              # one per wake
+        self.refused("postmortem", self.caller("S-tm3b", "tm-self-3"), text=self.J)     # judged already
+
+    def test_a_live_instance_or_invented_evidence_is_refused(self):
+        self.refused("postmortem", self.tm, text=self.J)
+        self.refused("postmortem", self.tm3, text=json.dumps({"worked": [{"text": "x", "evidence": ["zz"]}]}))
+        self.assertEqual(self.doc("tm-self-3")["status"], "facts")
+
+    def test_a_judgment_that_is_no_json_is_2(self):
+        self.assertEqual(self.call("postmortem", self.tm3, text="{nope").code, 2)
+
+    def test_the_board_master_judges_only_a_roll_up_waiting_at_facts(self):
+        self.refused("postmortem", self.bm, text=self.J)
+        self.put(f"{self.PM}/bm-1.json", {"v": 1, "kind": "bm", "id": "bm-1", "covers": ["tm-self-3"], "status": "facts",
+                                          "facts_at": "2026-11-03T09:00:00+01:00", "sealed_at": None, "recurring": [],
+                                          "suggestions": [], "proposals": [], "metrics": {}, "judgment": None,
+                                          "index": {"causes": [], "outcomes": [], "period": [None, None]}})
+        done = self.call("postmortem", self.bm, text=json.dumps({"lessons": [{"text": "tm-self-3 was calm", "evidence": ["tm-self-3"]}]}))
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(self.doc("bm-1")["status"], "judged")
+
+    def test_a_retired_instance_s_memo_is_refused_and_its_retired_table_stays(self):
+        self.refused("memo", self.tm3, text="wipe")
+        self.assertIn("## Retired", (self.home / "memory/log/supervision/tm-self-3.md").read_text())
+
+
+class PostmortemActsOff(Postmortem):
+    acts = "off"
+
+    def test_the_board_master_s_postmortem_passes_with_its_acts_off(self):
+        self.put(f"{self.PM}/bm-1.json", {"v": 1, "kind": "bm", "id": "bm-1", "covers": ["tm-self-3"], "status": "facts",
+                                          "facts_at": "2026-11-03T09:00:00+01:00", "sealed_at": None, "recurring": [],
+                                          "suggestions": [], "proposals": [], "metrics": {}, "judgment": None,
+                                          "index": {"causes": [], "outcomes": [], "period": [None, None]}})
+        done = self.call("postmortem", self.bm, text=json.dumps({"lessons": [{"text": "ok", "evidence": ["tm-self-3"]}]}))
+        self.assertEqual(done.code, 0, done)
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

@@ -12,7 +12,7 @@
       not start, 2 invalid.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
       a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, grant, escalate, memo, reassign, report, tell-director,
-      message, propose; the Board Master's held by SUP_BM_ACTS),
+      message, propose, postmortem; the Board Master's held by SUP_BM_ACTS, but postmortem),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
 Exit 0 done, 2 usage. `scan` writes nothing (guildery.service.supervision).
@@ -51,7 +51,9 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("report", "-- text                            Board Master, 1 per wake, 1500 characters at most"),
     ("tell-director", "-- text                            Board Master, 3 per day"),
     ("message", "--to <tm> -- text                  Board Master, 4 per day (to a task-master's inbox; it answers by escalate)"),
-    ("propose", "-- {idea, cause, evidence, expected_effect}   Board Master, 2 per day: >= 2 incident episodes of the cause in 7 days"))) + "\n"
+    ("propose", "-- {idea, cause, evidence, expected_effect}   Board Master, 2 per day: >= 2 incident episodes of the cause in 7 days"),
+    ("postmortem", "-- {worked, worked_less, lessons, suggestions}   1 per wake: your own post-mortem's judgment (a retired task-master; "
+                   "the Board Master: the roll-up waiting)"))) + "\n"
 _OPTS = {"--topic": "topic", "--run": "run", "--to": "to"}
 
 

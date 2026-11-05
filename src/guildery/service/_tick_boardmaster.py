@@ -12,6 +12,9 @@ After the task-masters, each pass:
               Supervision.wake when guildery.domain.boardmaster_wake.decide says so (the board changed and the last wake is
               SUP_BM_EVERY_MIN old, or its inbox holds a message). A wake held by Supervision.wake's gate (NO_IMPROVE, PAUSE,
               the day's cap, SUP_CONCURRENT, busy) saves nothing and is tried again next pass.
+  postmortem  SUP-17, ahead of the digest's decision: under SUP_BM=on and SUP_PM_BM=llm, the oldest roll-up waiting at `facts`
+              (guildery.service._tick_postmortem) gets one wake (reason postmortem, its brief `## Post-mortem`: the roll-up and
+              the verb `supervise postmortem`) while it has tries left; its end is counted by the liveness above.
 
   runtime/supervision/boardmaster.json   {digest, at, run, status, counted, pending: {digest}, failures, last_failure_at,
                                          day: {date, wakes, cost_usd}, incidents_error}: the tick is its only writer
@@ -27,6 +30,7 @@ from guildery.domain import boardmaster_wake, custody, episodes, moment, supervi
 from guildery.domain.custody import Registry
 from guildery.repository.state_store import PARIS
 from guildery.service import _tick_escalate, supervision
+from guildery.service import _tick_postmortem
 from guildery.service._tick_pass import Pass, Ports
 
 BM = "boardmaster"
@@ -56,6 +60,8 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
     running = _liveness(p, x, doc, now)
     if mode == "off":
         return ""
+    if mode == "on" and not running and (said := _postmortem(p, x, doc, now)):
+        return said
     live = {cid: s for cid, s in scans.items() if s.card_class.cls != "closed"}
     rows = sorted((cid, s.card_class.cls) for cid, s in live.items())
     inbox = _names(p)
@@ -102,6 +108,52 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
         return "boardmaster failed"
     p.log(f"supervise: wake of {BM} {w.status} ({w.reason})")
     return f"boardmaster {w.status}"
+
+
+POSTMORTEM = """## Post-mortem
+The roll-up {id} of the task-masters' post-mortems {covers} waits for your judgment; its facts are below
+(memory/log/supervision/postmortems/{id}.md). Judge it in ONE call:
+bin/guildery supervise postmortem -- '<json>'
+<json> = {{"worked": [{{"text": "...", "evidence": ["tm-self-1"]}}], "worked_less": [...], "lessons": [...],
+ "suggestions": [{{"text": "...", "cause": "<an incident cause or other>", "evidence": ["..."], "expected_effect": "..."}}],
+ "proposals_review": [{{"card": "<one of its proposals>", "text": "did it work?"}}]}}
+At most 5 items per list, 300 characters a text. Evidence: ids of this roll-up (the reports it covers, its recurring themes, its
+suggestions' evidence, its proposals' cards); any other id is dropped. A suggestion is a lead: `propose` still needs its incident
+episodes.
+"""
+
+
+def _postmortem(p: Pass, x: Ports, doc: dict, now: datetime) -> str:
+    """SUP_PM_BM=llm: one wake on the oldest roll-up waiting at `facts` that has tries left (the module's doc); the step line's
+    tail when one was opened or held, "" when there is none (the digest's decision goes on)."""
+    if _tick_postmortem.mode(p, "SUP_PM_BM") != "llm" or not (p.home / _tick_postmortem.DIR).is_dir():
+        return ""
+    if int(doc.get("failures") or 0) >= boardmaster_wake.FAILURES:
+        last = _at(doc.get("last_failure_at"))
+        if last is not None and (now - last).total_seconds() < p.settings.number("SUP_FAIL_BACKOFF_MIN", 60) * 60:
+            return ""
+    pm = _tick_postmortem.service(p, x)
+    waiting = sorted((d for d in pm.list(kind="bm") if d.get("status") == "facts"), key=lambda d: str(d.get("facts_at") or ""))
+    report = next((d for d in waiting if not _tick_postmortem.judge_or_seal(p, x, d, now)), None)
+    if report is None:
+        return ""
+    if p.dry:
+        p.act("wake", BM, "(postmortem)")
+        return f"boardmaster woken (postmortem {report['id']})"
+    got = pm.get(report["id"]) or {}
+    brief = POSTMORTEM.format(id=report["id"], covers=", ".join(report.get("covers") or [])) + "\n" + (got.get("md") or "")
+    w = x.supervision.wake(BM, "postmortem", brief)
+    if w.status == "opened":
+        _tick_postmortem.count_wake(p, report["id"], w.run, now)
+        day = _day(doc, now)
+        day["wakes"] += 1
+        p.write(p.home / STATE, {**doc, "run": w.run, "at": _iso(now), "status": "running", "counted": False, "day": day})
+        return f"boardmaster woken (postmortem {report['id']})"
+    if w.status == "failed":
+        _tick_postmortem.count_wake(p, report["id"], "", now)
+        _failed_launch(p, doc, w.reason, now)
+        return "boardmaster failed"
+    return f"boardmaster held ({w.cause})"
 
 
 def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:

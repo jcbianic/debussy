@@ -57,6 +57,13 @@ class TaskmasterPrompt(unittest.TestCase):
         self.assertEqual(named, {v for v, r in RULES.items() if "tm" in r.who})
         self.assertEqual(named, set(re.findall(r"supervise ([a-z-]+)", supervision._VERBS["tm"])))
 
+    def test_its_retirement_judges_its_own_post_mortem_with_evidence_and_no_memo(self):
+        # SUP-17: the retire wake's brief opens « ## Retirement »
+        for needle in ("## 7. Retirement", "`## Retirement`", "supervise postmortem", "evidence", "facts-only",
+                       "your memo is closed:"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
     def test_no_board_master_verb_and_no_template_token(self):
         for verb in ("reassign", "report", "tell-director", "propose"):
             self.assertNotIn(f"supervise {verb}", self.text)

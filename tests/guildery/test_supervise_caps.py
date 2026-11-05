@@ -266,6 +266,15 @@ class Acts(unittest.TestCase):
         bm = {v for v, r in supervise_caps.RULES.items() if supervise_caps.BM in r.who}
         self.assertEqual(set(supervise_caps.ACTS["on"]), bm)
 
+    def test_postmortem_is_one_per_wake_for_both_and_passes_with_the_acts_off(self):
+        # SUP-17: it writes only the caller's own report
+        r = supervise_caps.RULES["postmortem"]
+        self.assertEqual((r.who, r.needs, r.wake, r.chars), (("tm", "boardmaster"), ("text",), 1, 6000))
+        self.assertEqual(supervise_caps.acts_refusal("postmortem", "boardmaster", "off"), "")
+        done = [line("postmortem", run="S1")]
+        self.assertIn("1 per wake", refusal("postmortem", done, card="", cls="", wake="S1"))
+        self.assertEqual(refusal("postmortem", done, card="", cls="", wake="S2"), "")
+
     def test_message_is_the_board_master_s_four_a_day_to_a_task_master(self):
         r = supervise_caps.RULES["message"]
         self.assertEqual((r.who, set(r.needs), r.day), (("boardmaster",), {"to", "text"}, 4))

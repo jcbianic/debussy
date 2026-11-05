@@ -85,6 +85,22 @@ class WakeOpens(Sup):
                          ("tm-self-1", 1.0, "low", 1.0, "Read,Bash"))
         self.assertNotIn("resumed_from", rec)
 
+    def test_a_retire_or_post_mortem_brief_keeps_its_own_opening_and_ends_on_the_postmortem_verb(self):
+        # SUP-17: the retiring task-master's brief opens « ## Retirement », the Board Master's « ## Post-mortem »
+        self.wake(reason="retire", brief="## Retirement\nYour instance tm-self-1 retired.\n")
+        text = self.prompt()
+        self.assertNotIn("## Cards in custody", text)
+        self.assertIn("## Retirement\nYour instance tm-self-1 retired.", text)
+        self.assertIn("supervise postmortem", text.rstrip().splitlines()[-1])
+        self.assertIn("bin/guildery supervise postmortem -- ", text)
+        self.agent.finish(self.agent.launches[-1][0].id)
+        self.svc.wait(self.agent.launches[-1][0].id)
+        self.wake("boardmaster", reason="postmortem", brief="## Post-mortem\nbm-1 waits.\n")
+        text = self.prompt()
+        self.assertNotIn("## The board", text)
+        self.assertIn("## Post-mortem\nbm-1 waits.", text)
+        self.assertIn("supervise postmortem", text.rstrip().splitlines()[-1])
+
     def test_the_prompt_is_the_role_prompt_then_the_brief_of_the_wake_contract(self):
         self.put("memory/log/supervision/tm-self-1.md", "c1 was stuck in bin/test last time.\n")
         self.wake()

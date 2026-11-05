@@ -940,5 +940,42 @@ class PostmortemWakes(PostmortemCase):
         self.assertEqual([(b["cause"], b["instance"]) for b in boards], [("supervisor-failed", "tm-self-1")])
 
 
+
+class PostmortemBoardMaster(BoardMasterCase):
+    """SUP-17: SUP_PM_BM=llm: a roll-up waiting at `facts` gets its own Board Master wake (reason postmortem) ahead of the
+    board's digest; its end is counted by the Board Master's liveness."""
+
+    def tick(self, minutes, **kw):
+        self.now = self.t0 + timedelta(minutes=minutes)
+        stream = self.home / f"runtime/logs/{self.r1}.jsonl"
+        os.utime(stream, (self.now.timestamp(), self.now.timestamp()))
+        self.out.truncate(0)
+        self.out.seek(0)
+        return self.go(conf=WAKE_CONF.format(self.mode) + BM_CONF.format(self.bm) + PM_CONF.format("off", "llm", 5), **kw)
+
+    def test_a_waiting_roll_up_wakes_the_board_master_once_on_its_post_mortem(self):
+        at = self.now.isoformat(timespec="seconds")
+        self.put(f"{PMDIR}/bm-1.json", {"v": 1, "kind": "bm", "id": "bm-1", "covers": ["tm-self-7"], "status": "facts", "facts_at": at,
+                                        "sealed_at": None, "recurring": [], "suggestions": [], "proposals": [], "metrics": {},
+                                        "judgment": None, "index": {"causes": [], "outcomes": [], "period": [at, at]}})
+        self.tick(0)
+        [launch] = self.bms()
+        prompt = launch.prompt_file.read_text()
+        self.assertIn("reason: postmortem", prompt)
+        self.assertIn("## Post-mortem\nThe roll-up bm-1", prompt)
+        self.assertNotIn("## The board", prompt)
+        self.tick(1)
+        self.assertEqual(len(self.bms()), 1)       # running: no other wake
+        self.finish_bm(rc=1, error=True)
+        self.tick(2)
+        self.assertEqual(len(self.bms()), 2)       # its second try
+        self.assertIn("reason: postmortem", self.bms()[1].prompt_file.read_text())
+        self.finish_bm(rc=1, error=True)
+        self.tick(3)
+        d = json.loads((self.home / PMDIR / "bm-1.json").read_text())
+        self.assertEqual((d["status"], d["sealed_why"]), ("facts-only", "2 wakes without a judgment"))
+        self.assertEqual(self.state()["failures"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

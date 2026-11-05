@@ -96,7 +96,9 @@ bin/guildery supervise stop <card> --run <id>                     1 per episode,
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
 bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
-bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
+bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most (not once retired)
+bin/guildery supervise postmortem -- '{"worked": [{"text": "…", "evidence": ["f1"]}], "worked_less": […], "lessons": […], "suggestions": [{"text": "…", "cause": "<incident cause|other>", "evidence": […], "expected_effect": "…"}]}'
+                                                                  1 per wake, once retired: your own post-mortem's judgment
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, custody; every call is a line of the ledger)""",
     "boardmaster": """bin/guildery supervise look <card>                               free
 bin/guildery supervise aside <card> -- "question"                 6 per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
@@ -109,11 +111,16 @@ bin/guildery supervise message --to <tm> -- "text"                4 per day: to 
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 bin/guildery supervise propose -- '{"idea": "…", "cause": "<incident cause>", "evidence": ["<episode id>", "<episode id>"], "expected_effect": "…"}'
                                                                   2 per day: >= 2 incident episodes of that cause in the last 7 days, no open card of yours on it
-SUP_BM_ACTS holds your acts: off look, aside, memo, report; talk adds note, tell-director, message; on adds retry, reassign, propose
+bin/guildery supervise postmortem -- '{"worked": […], "worked_less": […], "lessons": […], "suggestions": […], "proposals_review": [{"card": "…", "text": "…"}]}'
+                                                                  1 per wake: your judgment of the roll-up waiting (a post-mortem wake)
+SUP_BM_ACTS holds your acts: off look, aside, memo, report, postmortem; talk adds note, tell-director, message; on adds retry, reassign, propose
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, SUP_BM_ACTS; every call is a line of the ledger)""",
 }
 _END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
         "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}
+PM_HEADERS = {"tm": "## Retirement", "boardmaster": "## Post-mortem"}   # a post-mortem wake's brief opens with it (SUP-17)
+_END_PM = {"tm": "End with `supervise postmortem` (one call); your memo is closed: you are retired.",
+           "boardmaster": "End with `supervise postmortem` (one call), then `supervise memo` if you have something to keep."}
 
 
 @dataclass(frozen=True)
@@ -325,7 +332,7 @@ class Supervision:
                  "## Inbox", _inbox_text(inbox),
                  *_body(kind, brief),
                  "## Your verbs and caps", _VERBS[kind],
-                 _END[kind]]
+                 _END_PM[kind] if brief.startswith(PM_HEADERS[kind]) else _END[kind]]
         return "\n".join(parts) + "\n"
 
     def incidents(self, days: int = 7) -> list[Incident]:
@@ -470,8 +477,11 @@ def _role(role: str) -> None:
 
 def _body(kind: str, brief: str) -> list[str]:
     """The brief under its header: « ## Cards in custody » for a task-master; « ## The board » for the Board Master, unless its
-    brief opens with that header already (it carries the acts' flag and the day's proposals on that line)."""
+    brief opens with that header already (it carries the acts' flag and the day's proposals on that line). A post-mortem wake's
+    brief (SUP-17: « ## Retirement », « ## Post-mortem ») keeps its own opening."""
     text = brief.rstrip("\n")
+    if text.startswith(PM_HEADERS[kind]):
+        return [text]
     if kind == "boardmaster":
         return [text] if text.startswith(BOARD_HEADER) else [BOARD_HEADER, text or "(none)"]
     return ["## Cards in custody", text or "(none)"]
