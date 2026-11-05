@@ -33,6 +33,7 @@ from . import production as prod_mod
 from . import media as media_mod
 from . import presence as presence_mod
 from . import releases as rel_mod
+from . import incidents as inc_mod
 from . import supervision as sup_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
@@ -206,6 +207,17 @@ async def supervision() -> JSONResponse:
     """Le panneau Supervision (supervision.view, SUP-12, contract-guildery/supervision.ts) : les task-masters, leurs cartes, le Board Master.
     Des instants seulement, aucun âge ; lecture seule."""
     return respond((await run_in_threadpool(sup_mod.view)).dump())
+
+
+@app.get("/api/incidents")
+async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None) -> JSONResponse:
+    """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
+    cause, carte, board. Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+    try:
+        args = inc_mod.parse(days, cause, card, board)
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+    return respond((await run_in_threadpool(inc_mod.view, *args)).dump())
 
 
 @app.get("/api/settings")

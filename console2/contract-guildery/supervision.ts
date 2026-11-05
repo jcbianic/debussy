@@ -103,3 +103,59 @@ export type SupervisionView = {
   boardMaster: BoardMasterView;
   asides: SupervisionAsideView[];   // les questions de côté, la plus récente d'abord, 20 au plus
 };
+
+// ── GET /api/incidents?days&cause&card&board : de simples entrées (une par épisode), listées et agrégées ──
+export type IncidentRemedyView = {
+  at?: string;
+  by: string;                 // tick | tm-… | boardmaster | director
+  act: string;
+  run?: string;
+};
+
+export type IncidentView = {
+  at?: string;                // écrit à la fermeture de l'épisode
+  kind: "incident.card" | "incident.board" | "incident.core";
+  cause: string;
+  v: number;
+  episode?: string;
+  board?: string;
+  card?: string;
+  step?: string;
+  detail?: string;
+  since?: string;
+  until?: string;
+  durationS?: number;
+  detectedBy?: string;
+  remedies: IncidentRemedyView[];
+  outcome?: "moved" | "cleared" | "director-acted" | "closed" | "superseded";
+};
+
+export type IncidentCardCountView = {
+  card: string;
+  n: number;
+};
+
+export type IncidentBucketView = {
+  key: string;                // la cause, ou l'étape ("" : sans étape)
+  n: number;
+  p50S?: number;
+  p90S?: number;
+  remediedPct: number;
+  outcomes: Record<string, number>;
+  topCards: IncidentCardCountView[];
+};
+
+export type IncidentsView = {
+  days: number;
+  n: number;                  // tous ceux qui passent les filtres ; la liste en garde 200 au plus
+  truncated?: boolean;
+  list: IncidentView[];       // les plus récents d'abord
+  byCause: IncidentBucketView[];
+  byStep: IncidentBucketView[];
+};
+
+export const INCIDENT_CAUSES = [
+  "run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held", "land-stuck",
+  "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
+] as const;
+export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string };
