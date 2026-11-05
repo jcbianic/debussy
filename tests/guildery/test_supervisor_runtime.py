@@ -382,18 +382,27 @@ class Caps(Sup):
     def test_two_wakes_of_the_same_instance_at_once_launch_one(self):
         """Review 1, Y4: the gate and the open hold runtime/supervision/wake.lock, so the second sees the first running."""
         import threading
-        import time
-        real = self.svc.open
+        real_open, real_lock = self.svc.open, self.store.lock
+        first_opening, second_at_the_lock = threading.Event(), threading.Event()
 
-        def slow_open(*a, **kw):
-            time.sleep(0.3)   # the first wake is between its gate and its record
-            return real(*a, **kw)
-        self.svc.open = slow_open
+        def lock(path, wait=True):   # the second wake reaching wake.lock: told before it blocks there
+            if threading.current_thread().name == "second" and str(path).endswith("wake.lock"):
+                second_at_the_lock.set()
+            return real_lock(path, wait)
+
+        def held_open(*a, **kw):     # the first wake, between its gate and its record, until the second reaches the lock
+            if not first_opening.is_set():
+                first_opening.set()
+                second_at_the_lock.wait(10)   # a bound, never reached when the lock holds: a wake without it fails below
+            return real_open(*a, **kw)
+        self.store.lock, self.svc.open = lock, held_open
         out = []
-        threads = [threading.Thread(target=lambda: out.append(self.wake())) for _ in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
+        first = threading.Thread(target=lambda: out.append(self.wake()), name="first")
+        second = threading.Thread(target=lambda: out.append(self.wake()), name="second")
+        first.start()
+        first_opening.wait(10)
+        second.start()
+        for t in (first, second):
             t.join()
         self.assertEqual(sorted(w.status for w in out), ["held", "opened"])
         self.assertEqual(len(self.agent.launches), 1)

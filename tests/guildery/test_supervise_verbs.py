@@ -8,9 +8,10 @@ import json
 import sys
 import tempfile
 import threading
-import time
+import types
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -21,6 +22,7 @@ from guildery.repository.side_ask_fake import FakeAsk  # noqa: E402
 from guildery.repository.state_store import PARIS  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.custody import Custody  # noqa: E402
+from guildery.service import supervise_verbs  # noqa: E402
 from guildery.service.supervise_verbs import Call, SupervisorVerbs  # noqa: E402
 from tests.guildery.test_sessions import NOW, FakeGit  # noqa: E402
 from tests.guildery import test_supervisor_runtime as runtime  # noqa: E402
@@ -702,16 +704,19 @@ class Aside(Verbs):
 
     def test_fork_and_fallback_share_one_time_budget_under_a_bash_tool_s_120_s(self):
         self.forking()
+        clock = types.SimpleNamespace(t=1000.0)
+        clock.monotonic = lambda: clock.t
 
         class Timed(FakeAsk):
             def ask(self, a):
-                time.sleep(0.3)
+                clock.t += 0.3   # the fork's turn takes 0.3 s of the shared budget
                 return super().ask(a)
         self.asker = Timed(Answer(1, "No conversation found", None), Answer(0, "ok", 0.02))
-        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        with mock.patch.object(supervise_verbs, "time", clock):
+            self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
         fork, digest = self.asker.asks
-        self.assertTrue(99.5 < fork.timeout_s <= 100, fork.timeout_s)
-        self.assertLessEqual(digest.timeout_s, 99.7)
+        self.assertEqual(fork.timeout_s, 100)
+        self.assertAlmostEqual(digest.timeout_s, 99.7)
 
     def test_the_board_master_asks_too(self):
         self.card("c2")

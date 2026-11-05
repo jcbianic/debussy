@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The spike of SUP-10 (design § 9, tier 3): is `claude -p --resume S --fork-session --no-session-persistence --tools ""` a
 side question that leaves the session S alone? Run by the Director on the live machine (it spends a few cents of the scout
-model; `--big` some tens of cents of the card model), never by bin/test (no `test_` prefix: tests/guildery/test_spike_aside.py
+model; `--big` some tens of cents of the card model), never by bin/test (no `test_` prefix: tests/test_spike_aside.py
 runs it against a fake `claude`).
 
     python3 tests/spike/aside_fork.py [--claude PATH] [--live] [--big]
@@ -45,6 +45,7 @@ from guildery.repository.settings import Settings  # noqa: E402
 SKIP, FAIL, PASS = 77, 1, 0
 FORK_USD = 0.2
 TIMEOUT_S = 300
+POLL_S = 0.2       # --live: how often the transcript is read for the Bash tool_use
 _NO_LOGIN = re.compile(r"not logged in|/login|api key|authenticat|unauthori[sz]ed|oauth", re.I)
 _NETWORK = re.compile(r"ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|network|connection error|getaddrinfo", re.I)
 
@@ -175,7 +176,7 @@ class Spike:
             main.stdin.close()
             end = time.time() + 120
             while time.time() < end and main.poll() is None and not _bash_in_flight(path.read_bytes()[size:]):
-                time.sleep(1)
+                time.sleep(POLL_S)
             frc, fdoc, ferr = self.fork(session, self.scout, FORK_USD)
             try:
                 out, err = main.communicate(timeout=TIMEOUT_S)
