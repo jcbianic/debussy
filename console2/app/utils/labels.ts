@@ -87,7 +87,7 @@ export const L = {
     landingRunningHint: "bin/land fait atterrir la carte dans main : ce n'est pas une session, rien ne consomme de quota",
     landingQueuedHint: "bin/land attend le verrou : un autre atterrissage est en cours, la carte passe ensuite",
     activeSession: "Session active", sessionActive: "session active", sessionWaiting: "session en attente",
-    toYou: "À toi", toYouAsk: (a: string) => `À toi : ${a}`, answer: "répondre", decide: "trancher",
+    toYou: "À toi", toYouAsk: (a: string) => `À toi : ${a}`, answer: "répondre", decide: "trancher", questionWaits: "Une question attend ta réponse",
     stopped: "arrêtée", framingFailed: "cadrage en échec", waitingSlot: "en attente d'une place", awaitingMerge: "en attente de fusion", awaitingPublish: "en attente de publication",
     awaitingPublishHint: "En attente de publication", openPr: "Ouvrir la PR de la carte", pr: "PR",
     unread: (n: number) => `${n} message(s) non lu(s)`, sessionOf: (id: string) => `Session ${id}`,
