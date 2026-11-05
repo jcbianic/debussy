@@ -84,22 +84,23 @@ never touch a verdict, a stage, a landing, `main` or a switch.
 _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
-bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run)
+bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited
+bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
-bin/guildery supervise grant <card>                               1 per card lifetime, class budget
+bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
 bin/guildery supervise escalate -- "text"                         3 per day (to the Board Master)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
-(the verbs come with SUP-9: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+(exit 0 done, 3 refused with why on stderr: a cap, the card's class, custody; every call is a line of the ledger)""",
     "boardmaster": """bin/guildery supervise look <card>                               free
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise reassign <card> --to new|<tm>              3 per day
 bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
 bin/guildery supervise tell-director -- "text"                    3 per day
-bin/guildery supervise propose -- <idea json>                     2 per day, 2 incident episodes as evidence
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
-(the verbs come with SUP-9 and SUP-13: one that is not there yet answers « unknown verb »; read the files meanwhile)""",
+bin/guildery supervise propose -- <idea json>                     comes with SUP-13: it answers « not yet » meanwhile
+(exit 0 done, 3 refused with why on stderr: a cap, the card's class; every call is a line of the ledger)""",
 }
 _END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
         "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}

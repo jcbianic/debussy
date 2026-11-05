@@ -1,0 +1,535 @@
+"""service/supervise_verbs.py: SupervisorVerbs.call, the one entry point of a supervisor's verbs (SUP-9, design § 4, § 8.2).
+
+Every guard holds inside `call`, in order: the arguments (2), a caller that is a task-master's or the Board Master's session,
+its kind allowed the verb, operating/NO_IMPROVE, a live orchestrated card, a task-master's custody of it, its class, the caps
+(3); then the effect and one `ok` line of the ledger. A refusal is one `refused: <why>` line of the ledger and nothing else.
+Hermetic: a throwaway home, Sessions on a FakeAgent (test_sessions' Case), the clock NOW (Paris day 2026-11-03)."""
+import json
+import sys
+from datetime import timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.repository.settings import Settings as Conf  # noqa: E402
+from guildery.repository.state_store import PARIS  # noqa: E402
+from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.custody import Custody  # noqa: E402
+from guildery.service.supervise_verbs import Call, SupervisorVerbs  # noqa: E402
+from tests.guildery.test_sessions import NOW, FakeGit  # noqa: E402
+from tests.guildery import test_supervisor_runtime as runtime  # noqa: E402
+from tests.guildery.test_supervisor_runtime import Sup  # noqa: E402
+
+LEDGER = "runtime/supervision/actions.jsonl"
+
+
+class Verbs(Sup):
+    """c1 is in tm-self-1's custody, c2 in tm-self-2's; S-tm is a session of tm-self-1, S-bm one of the Board Master."""
+
+    def setUp(self):
+        super().setUp()
+        self.tm = self.caller("S-tm", "tm-self-1")
+        self.bm = self.caller("S-bm", "boardmaster")
+        self.registry("tm-self-1", "c1")
+        self.registry("tm-self-2", "c2")
+
+    caller = runtime.Guards.caller
+
+    def registry(self, instance, *cards):
+        self.put(f"runtime/supervision/tm/{instance}.json",
+                 {"id": instance, "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                  "slots": [{"card": c, "assigned_at": "2026-11-01T09:00:00+01:00"} for c in cards], "failures": 0})
+
+    def line(self, cid, kind, sender="orchestrator", **fields):
+        p = self.home / f"memory/log/cards/{cid}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"at": self.now.isoformat(timespec="seconds"), "from": sender, "kind": kind, **fields}) + "\n")
+
+    def card(self, cid="c1", run=True):
+        """An orchestrated card with its Go and, `run`, a run of card-<id> going (class moving)."""
+        self.line(cid, "armed", "engine", mode="orchestrated", idea="x", context="")
+        self.line(cid, "answer", "director", verdict="go")
+        return self.svc.open(f"card-{cid}", "run the card") if run else None
+
+    def verbs(self, environ=None, **kw) -> SupervisorVerbs:
+        env = self.tm if environ is None else environ
+        settings = Conf.load(self.home, {}, now=NOW.timestamp())
+        cards = CardJournal(self.home, self.store, settings, FakeGit(), clock=lambda: self.now,
+                            signer=lambda cid: (env and self.signer(env, cid)) or None, environ=env)
+        return SupervisorVerbs(self.home, self.store, settings, self.sup(environ=env), cards, self.svc,
+                               Custody(self.home, self.store, clock=lambda: self.now), clock=lambda: self.now, environ=env, **kw)
+
+    def signer(self, env, cid):
+        role = self.record(env["GUILDERY_SESSION_ID"])["role"]
+        return role if role == "boardmaster" or Custody(self.home, self.store).holder(cid) == role else None
+
+    def call(self, verb, environ=None, **kw):
+        return self.verbs(environ).call(Call(verb, **kw))
+
+    def ledger(self):
+        p = self.home / LEDGER
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def results(self):
+        return [(l["verb"], l["result"].split(":")[0].split(" ")[0]) for l in self.ledger()]
+
+    def snapshot(self):
+        """Every file of the home but the ledger and the locks: what a refusal must leave as it was."""
+        return {str(p): p.read_bytes() for p in sorted(self.home.rglob("*"))
+                if p.is_file() and p.suffix != ".lock" and not str(p).endswith(LEDGER)}
+
+    def refused(self, verb, environ=None, **kw):
+        """`call` refused (3): nothing written but one `refused` line of the ledger."""
+        before, n = self.snapshot(), len(self.ledger())
+        done = self.call(verb, environ, **kw)
+        self.assertEqual(done.code, 3, done)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(len(self.ledger()), n + 1)
+        self.assertTrue(self.ledger()[-1]["result"].startswith("refused: "), self.ledger()[-1])
+        return done
+
+
+class Look(Verbs):
+    def test_a_task_master_looks_at_a_card_in_its_custody(self):
+        run = self.card()
+        self.agent.say(run.id, "Je lance bin/test.", kind="say")
+        self.agent.say(run.id, "Bash: bin/test --fast", kind="tool")
+        self.now += timedelta(minutes=25)
+        done = self.call("look", card="c1")
+        self.assertEqual((done.code, done.reason), (0, ""))
+        self.assertIn("c1 · run-silent", done.out)
+        self.assertIn(f"run {run.id} running", done.out)
+        self.assertIn("Je lance bin/test.", done.out)
+        self.assertIn("Bash: bin/test --fast", done.out)
+        self.assertIn("respawns 0", done.out)
+
+    def test_the_board_master_looks_at_any_card(self):
+        self.card("c2")
+        self.assertEqual(self.call("look", self.bm, card="c2").code, 0)
+
+    def test_a_card_in_another_s_custody_is_refused(self):
+        self.card("c2")
+        done = self.refused("look", card="c2")
+        self.assertIn("custody", done.reason)
+
+    def test_no_improve_refuses_every_verb(self):
+        self.card()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("NO_IMPROVE", self.refused("look", card="c1").reason)
+
+    def test_a_dispatcher_or_no_session_is_refused(self):
+        self.card()
+        self.refused("look", self.caller("S-dis", "dispatch-self"), card="c1")
+        self.refused("look", {}, card="c1")
+        self.refused("look", self.caller("S-card", "card-c3"), card="c1")
+        self.assertEqual([l["by"] for l in self.ledger()], ["dispatch-self", "not-a-supervisor", "not-a-supervisor"])
+
+    def test_a_card_that_is_not_live_is_refused(self):
+        self.card("c1", run=False)
+        self.line("c1", "answer", "director", verdict="close")
+        self.refused("look", card="c1")
+        self.refused("look", card="nope")
+
+    def test_one_ledger_line_per_call(self):
+        run = self.card()
+        self.call("look", card="c1")
+        self.call("look", card="c1")
+        self.call("look", self.bm, card="c1")
+        [a, b, c] = self.ledger()
+        self.assertEqual({k: a[k] for k in ("by", "verb", "card", "run", "episode")},
+                         {"by": "tm-self-1", "verb": "look", "card": "c1", "run": run.id, "episode": f"c1:moving:{run.id}"})
+        self.assertEqual((a["result"], c["by"]), ("ok", "boardmaster"))
+
+    def test_the_episode_comes_from_the_seam(self):
+        self.card()
+        self.verbs(episode=lambda c: f"ep-{c.cls}").call(Call("look", card="c1"))
+        self.assertEqual(self.ledger()[-1]["episode"], "ep-moving")
+
+    def test_invalid_arguments_are_2_and_write_nothing(self):
+        self.card()
+        for call in (Call("look"), Call("bogus", card="c1"), Call("look", card="../x")):
+            with self.subTest(call=call):
+                self.assertEqual(self.verbs().call(call).code, 2)
+        self.assertEqual(self.ledger(), [])
+
+    def test_a_verb_still_to_come_says_so(self):
+        for verb, card in (("propose", ""), ("aside", "c1")):
+            with self.subTest(verb=verb):
+                done = self.call(verb, self.bm, card=card, text="x")
+                self.assertEqual(done.code, 2)
+                self.assertIn("not yet", done.reason)
+        self.assertEqual(self.ledger(), [])
+
+
+class Note(Verbs):
+    def journal(self, cid="c1"):
+        return [json.loads(l) for l in (self.home / f"memory/log/cards/{cid}.jsonl").read_text().splitlines()]
+
+    def test_a_note_is_a_journal_line_signed_by_the_instance(self):
+        run = self.card()
+        done = self.call("note", card="c1", topic="diagnosis", text="Il tourne en rond sur bin/test.")
+        self.assertEqual(done.code, 0, done)
+        note = self.journal()[-1]
+        self.assertEqual({k: note[k] for k in ("from", "kind", "text", "topic", "by", "episode")},
+                         {"from": "taskmaster", "kind": "note", "text": "Il tourne en rond sur bin/test.", "topic": "diagnosis",
+                          "by": "tm-self-1", "episode": f"c1:moving:{run.id}"})
+        self.assertEqual(self.results(), [("note", "ok")])
+
+    def test_the_board_master_notes_any_card(self):
+        self.card("c2")
+        self.assertEqual(self.call("note", self.bm, card="c2", topic="flag", text="x").code, 0)
+        self.assertEqual(self.journal("c2")[-1]["by"], "boardmaster")
+
+    def test_the_seventh_note_of_a_paris_day_is_refused_the_next_day_allowed(self):
+        self.card()
+        for n in range(6):
+            self.assertEqual(self.call("note", card="c1", topic="flag", text=f"n{n}").code, 0)
+        self.assertIn("6 per card per day", self.refused("note", card="c1", topic="flag", text="n6").reason)
+        self.now += timedelta(hours=12)        # 01:00 in Paris the next day
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="n7").code, 0)
+
+    def test_a_note_outside_custody_or_under_no_improve_is_refused(self):
+        self.card()
+        self.card("c2")
+        self.refused("note", card="c2", topic="flag", text="x")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.refused("note", card="c1", topic="flag", text="x")
+
+    def test_a_bad_topic_or_a_long_text_is_2(self):
+        self.card()
+        self.assertEqual(self.call("note", card="c1", topic="go", text="x").code, 2)
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="x" * 601).code, 2)
+        self.assertEqual(self.ledger(), [])
+
+
+class Memo(Verbs):
+    MEMO = "memory/log/supervision/tm-self-1.md"
+
+    def test_a_memo_replaces_the_instance_s_memo(self):
+        self.put(self.MEMO, "old memo\n")
+        self.assertEqual(self.call("memo", text="c1: rebase demandé, à revoir.").code, 0)
+        self.assertEqual((self.home / self.MEMO).read_text(), "c1: rebase demandé, à revoir.\n")
+        [line] = self.ledger()
+        self.assertEqual((line["by"], line["run"], line["result"]), ("tm-self-1", "S-tm", "ok"))
+        self.assertNotIn("card", line)
+
+    def test_one_memo_per_wake(self):
+        self.call("memo", text="first")
+        self.refused("memo", text="second")
+        self.assertEqual((self.home / self.MEMO).read_text(), "first\n")
+        self.assertEqual(self.call("memo", self.caller("S-tm2", "tm-self-1"), text="next wake").code, 0)
+
+    def test_a_memo_of_2001_characters_is_2(self):
+        self.assertEqual(self.call("memo", text="x" * 2001).code, 2)
+        self.assertEqual(self.call("memo", text="x" * 2000).code, 0)
+
+    def test_the_board_master_writes_its_own(self):
+        self.call("memo", self.bm, text="board ok")
+        self.assertEqual((self.home / "memory/log/supervision/boardmaster.md").read_text(), "board ok\n")
+
+
+class Escalate(Verbs):
+    def inbox(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def test_an_escalation_is_a_message_for_the_board_master(self):
+        self.assertEqual(self.call("escalate", text="c1 tourne depuis 3 h sans avancer.").code, 0)
+        [msg] = self.inbox()
+        self.assertIn("from: tm-self-1", msg.read_text())
+        self.assertIn("c1 tourne depuis 3 h sans avancer.", msg.read_text())
+
+    def test_the_fourth_of_a_day_is_refused(self):
+        for n in range(3):
+            self.now += timedelta(minutes=1)
+            self.assertEqual(self.call("escalate", self.caller(f"S{n}", "tm-self-1"), text=f"e{n}").code, 0)
+        self.assertIn("3 per day", self.refused("escalate", text="e3").reason)
+        self.assertEqual(len(self.inbox()), 3)
+        self.assertEqual(self.call("escalate", self.caller("S-tm2", "tm-self-2"), text="other instance").code, 0)
+
+    def test_the_board_master_does_not_escalate(self):
+        self.refused("escalate", self.bm, text="x")
+
+
+class Nudge(Verbs):
+    def resumes(self):
+        """The resumes of card-c1 started (records with resumed_from)."""
+        return [s for s in self.svc.list(settle=False) if s.resumed_from]
+
+    def told(self, run):
+        """The tell files of `run`'s session, delivered or waiting."""
+        d = self.home / "runtime/tell" / (self.record(run.id).get("session") or run.id)
+        return [p.read_text() for p in sorted(d.rglob("*.md"))] if d.is_dir() else []
+
+    def ask(self, cid="c1"):
+        self.line(cid, "ask", id="q1", text="Lequel ?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                  recommendation={"option": "a", "why": "w"}, validate=False)
+
+    def test_a_nudge_resumes_a_run_that_ended_once_from_taskmaster(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        done = self.call("nudge", card="c1", text="Reprends : le rebase est à faire.")
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(len(self.resumes()), 1)
+        [msg] = self.told(run)
+        self.assertIn("from: taskmaster", msg)
+        self.assertIn("Reprends : le rebase est à faire.", msg)
+        self.assertEqual(self.ledger()[-1]["run"], run.id)
+
+    def test_a_nudge_to_a_running_run_waits_for_its_end(self):
+        run = self.card()
+        self.assertEqual(self.call("nudge", card="c1", text="x").code, 0)
+        self.assertEqual(self.resumes(), [])
+        [msg] = self.told(run)
+        self.assertIn("from: taskmaster", msg)
+
+    def test_one_nudge_per_episode_a_new_run_opens_another(self):
+        run = self.card()                               # running: the nudge waits, the episode stays
+        self.assertEqual(self.call("nudge", card="c1", text="first").code, 0)
+        self.assertIn("1 per episode", self.refused("nudge", card="c1", text="second").reason)
+        self.end(run, cost=0.1)                         # its end delivers the first: a resume, a new run, a new episode
+        self.assertEqual(len(self.resumes()), 1)
+        self.assertEqual(self.call("nudge", card="c1", text="third").code, 0)
+
+    def test_a_card_awaiting_the_director_takes_no_nudge(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.ask()
+        self.assertIn("awaiting-director", self.refused("nudge", card="c1", text="x").reason)
+        self.refused("rebase", card="c1")
+        self.assertEqual(self.resumes(), [])
+
+    def test_a_director_overdue_card_takes_a_flag_note_only(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.ask()
+        self.now += timedelta(minutes=41)
+        self.put("runtime/presence.json", {"span_start": (self.now - timedelta(minutes=20)).isoformat(),
+                                           "last_active_at": (self.now - timedelta(minutes=1)).isoformat()})
+        self.assertIn("director-overdue", self.refused("nudge", card="c1", text="x").reason)
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="Le Director doit choisir A ou B.").code, 0)
+
+    def test_a_rebase_is_a_nudge_with_the_fixed_text(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.assertEqual(self.call("rebase", card="c1").code, 0)
+        [msg] = self.told(run)
+        self.assertIn("card-implementer: rebase improve-c1 on main in the worktree, resolve, commit, then go on", msg)
+        self.assertEqual(len(self.resumes()), 1)
+
+    def test_a_second_rebase_in_the_same_episode_is_refused(self):
+        run = self.card()                        # running: the message waits, the episode stays
+        self.assertEqual(self.call("rebase", card="c1").code, 0)
+        self.refused("rebase", card="c1")
+        self.assertEqual(len(self.told(run)), 1)
+
+    def test_the_board_master_does_not_nudge_and_custody_holds(self):
+        self.card("c2")
+        self.refused("nudge", self.bm, card="c2", text="x")
+        self.refused("nudge", card="c2", text="x")
+        self.refused("rebase", card="c2")
+
+
+class Retry(Verbs):
+    RETRY = "runtime/cards/c1.retry"
+
+    def spent(self, cid="c1"):
+        """card-<id>'s last run failed and the tick's tries are spent: class restarts-spent."""
+        run = self.card(cid)
+        self.end(run, rc=1, error=True)
+        self.put(f"runtime/cards/{cid}.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        return run
+
+    def test_a_retry_names_the_run_and_its_author(self):
+        run = self.spent()
+        self.assertEqual(self.call("retry", card="c1").code, 0)
+        self.assertEqual(json.loads((self.home / self.RETRY).read_text()),
+                         {"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "run": run.id})
+
+    def test_once_per_episode(self):
+        self.spent()
+        self.call("retry", card="c1")
+        (self.home / self.RETRY).unlink()             # the tick took it, but the run did not start yet
+        self.assertIn("1 per episode", self.refused("retry", card="c1").reason)
+
+    def test_a_moving_card_takes_no_retry(self):
+        self.card()
+        self.assertIn("moving", self.refused("retry", card="c1").reason)
+
+    def test_the_board_master_may_a_task_master_only_in_its_custody(self):
+        self.spent("c2")
+        self.refused("retry", card="c2")
+        self.assertEqual(self.call("retry", self.bm, card="c2").code, 0)
+        self.assertEqual(json.loads((self.home / "runtime/cards/c2.retry").read_text())["by"], "boardmaster")
+
+
+class Stop(Verbs):
+    """stop <card> --run <id>: under runtime/cards/<id>.lock, the run must still be card-<id>'s last and running; then
+    Sessions.stop and a .retry naming it (the tick resumes a stopped run once when the retry names it: test_tick_cards)."""
+
+    def silent(self, cid="c1"):
+        run = self.svc.open(f"card-{cid}", "run the card")
+        self.now += timedelta(minutes=25)
+        return run
+
+    def test_a_silent_run_is_stopped_and_a_retry_names_it(self):
+        self.card(run=False)
+        run = self.silent()
+        done = self.call("stop", card="c1", run=run.id)
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(self.record(run.id)["status"], "stopped")
+        self.assertEqual([r.id for r in self.agent.stopped], [run.id])
+        self.assertEqual(json.loads((self.home / "runtime/cards/c1.retry").read_text()),
+                         {"at": self.now.isoformat(timespec="seconds"), "by": "tm-self-1", "run": run.id})
+        self.assertEqual(self.ledger()[-1]["run"], run.id)
+
+    def test_a_moving_run_is_not_stopped(self):
+        run = self.card()
+        self.assertIn("run-silent", self.refused("stop", card="c1", run=run.id).reason)
+        self.assertEqual(self.agent.stopped, [])
+
+    def test_an_older_run_is_not_stopped_while_a_newer_one_exists(self):
+        self.card(run=False)
+        old = self.svc.open("card-c1", "first")
+        self.end(old, cost=0.1)
+        self.now += timedelta(minutes=1)
+        self.silent()
+        done = self.refused("stop", card="c1", run=old.id)
+        self.assertIn("no longer the last", done.reason)
+        self.assertEqual(self.agent.stopped, [])
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+
+    def test_a_run_the_tick_starts_after_the_scan_is_never_stopped(self):
+        self.card(run=False)
+        run = self.silent()
+        started = []
+
+        def tick_starts_one(c):        # called between the scan and the card's lock: the tick starts a newer run there
+            self.now += timedelta(seconds=1)
+            started.append(self.svc.open("card-c1", "a resume of the tick"))
+            return f"{c.card}:{c.cls}:{c.key}"
+
+        done = self.verbs(episode=tick_starts_one).call(Call("stop", card="c1", run=run.id))
+        self.assertEqual(done.code, 3)
+        self.assertIn(f"no longer the last run of card-c1 ({started[0].id} is)", done.reason)
+        self.assertEqual(self.agent.stopped, [])
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+
+    def test_a_run_that_ended_meanwhile_is_not_stopped(self):
+        self.card(run=False)
+        run = self.silent()
+        self.agent.finish(run.id, cost=0.1)          # ended, its record not settled yet: the scan still says running
+        done = self.call("stop", card="c1", run=run.id)   # the stop's own read settles it (a write of Sessions, not of the verb)
+        self.assertEqual(done.code, 3)
+        self.assertIn("not running", done.reason)
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+        self.assertEqual(self.agent.stopped, [])
+
+    def test_twice_per_card_per_day_once_per_episode(self):
+        self.card(run=False)
+        first = self.silent()
+        self.assertEqual(self.call("stop", card="c1", run=first.id).code, 0)
+        second = self.silent()
+        self.assertEqual(self.call("stop", card="c1", run=second.id).code, 0)
+        third = self.silent()
+        self.assertIn("2 per card per day", self.refused("stop", card="c1", run=third.id).reason)
+        self.assertEqual(self.record(third.id)["status"], "running")
+
+    def test_the_board_master_does_not_stop(self):
+        self.card(run=False)
+        run = self.silent()
+        self.refused("stop", self.bm, card="c1", run=run.id)
+
+
+class Grant(Verbs):
+    GRANT = "runtime/cards/c1.grant.json"
+
+    def budget(self, cid="c1"):
+        """card-<id>'s run ended and the tick said the budget: class budget."""
+        run = self.card(cid)
+        self.end(run, cost=20.5)
+        self.put(f"runtime/cards/{cid}.engine.json", {"told": 0, "respawns": 0, "budget_said": True})
+        return run
+
+    def test_a_grant_appends_one_run_budget_with_its_why(self):
+        self.budget()
+        self.assertEqual(self.call("grant", card="c1", text="il reste la preuve à déposer").code, 0)
+        self.assertEqual(json.loads((self.home / self.GRANT).read_text()),
+                         {"grants": [{"usd": 20, "by": "tm-self-1", "at": "2026-11-03T13:00:00+01:00", "why": "il reste la preuve à déposer"}]})
+
+    def test_a_grant_keeps_the_ones_before_it(self):
+        self.budget()
+        self.put(self.GRANT, {"grants": [{"usd": 20, "by": "director", "at": "2026-11-02T10:00:00+01:00", "why": "d"}]})
+        self.call("grant", card="c1", text="w")
+        self.assertEqual([g["by"] for g in json.loads((self.home / self.GRANT).read_text())["grants"]], ["director", "tm-self-1"])
+
+    def test_one_grant_per_card_for_its_lifetime(self):
+        self.budget()
+        self.call("grant", card="c1", text="w")
+        self.now += timedelta(days=3)
+        self.assertIn("1 per card", self.refused("grant", card="c1", text="again").reason)
+
+    def test_a_grant_needs_its_why_and_a_card_over_budget(self):
+        self.budget()
+        self.assertEqual(self.call("grant", card="c1").code, 2)
+        self.card("c3")
+        self.registry("tm-self-1", "c1", "c3")
+        self.assertIn("moving", self.refused("grant", card="c3", text="w").reason)
+
+    def test_the_board_master_does_not_grant(self):
+        self.budget()
+        self.refused("grant", self.bm, card="c1", text="w")
+
+
+class BoardMaster(Verbs):
+    BOARD = "runtime/supervision/board.json"
+
+    def test_a_reassign_moves_the_card_to_a_new_instance(self):
+        self.card()
+        done = self.call("reassign", self.bm, card="c1", to="new")
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(Custody(self.home, self.store).holder("c1"), "tm-self-3")
+        self.assertIn("tm-self-3", done.out)
+
+    def test_a_refused_move_is_3_and_moves_nothing(self):
+        self.card()
+        self.assertIn("no such instance", self.refused("reassign", self.bm, card="c1", to="tm-self-9").reason)
+        self.assertEqual(Custody(self.home, self.store).holder("c1"), "tm-self-1")
+
+    def test_three_reassigns_a_day(self):
+        self.card()
+        for _ in range(3):
+            self.assertEqual(self.call("reassign", self.bm, card="c1", to="new").code, 0)
+        self.assertIn("3 per day", self.refused("reassign", self.bm, card="c1", to="new").reason)
+
+    def test_a_bad_destination_is_2(self):
+        self.card()
+        self.assertEqual(self.call("reassign", self.bm, card="c1", to="../x").code, 2)
+
+    def test_a_report_is_the_board_s_and_one_per_wake(self):
+        self.put(self.BOARD, {"last_digest": "abc"})
+        self.assertEqual(self.call("report", self.bm, text="3 cartes, une bloquée.").code, 0)
+        self.assertEqual(json.loads((self.home / self.BOARD).read_text()),
+                         {"last_digest": "abc", "report": "3 cartes, une bloquée.", "report_at": "2026-11-03T13:00:00+01:00"})
+        self.refused("report", self.bm, text="again")
+        self.assertEqual(self.call("report", self.bm, text="x" * 1501).code, 2)
+
+    def test_tell_director_is_a_line_of_the_board_master_s_outbox_three_a_day(self):
+        for n in range(3):
+            self.assertEqual(self.call("tell-director", self.bm, text=f"t{n}").code, 0)
+        self.refused("tell-director", self.bm, text="t3")
+        rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/boardmaster.jsonl").read_text().splitlines()]
+        self.assertEqual([r["text"] for r in rows], ["t0", "t1", "t2"])
+
+    def test_a_task_master_has_none_of_them(self):
+        self.card()
+        self.refused("reassign", card="c1", to="new")
+        self.refused("report", text="x")
+        self.refused("tell-director", text="x")
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()

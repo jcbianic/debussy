@@ -94,6 +94,17 @@ class WakeOpens(Sup):
         self.assertIn(BRIEF, text[at[3]:at[4]])
         self.assertIn("supervise memo", text.rstrip().splitlines()[-1])
 
+    def test_the_brief_names_every_verb_of_its_kind_and_no_verb_to_come(self):
+        self.wake()
+        self.wake("boardmaster")
+        tm, bm = self.prompt(0), self.prompt(1)
+        for verb in ("look", "note", "nudge", "rebase", "stop", "retry", "grant", "escalate", "memo"):
+            self.assertIn(f"bin/guildery supervise {verb} ", tm)
+        for verb in ("look", "note", "retry", "reassign", "report", "tell-director", "memo"):
+            self.assertIn(f"bin/guildery supervise {verb} ", bm)
+        self.assertNotIn("supervise reassign", tm)
+        self.assertNotIn("come with SUP-9", tm + bm)
+
     def test_the_role_prompt_file_wins_over_the_placeholder(self):
         self.put("operating/prompts/taskmaster.md", "You are a task-master.\n")
         self.put("operating/prompts/boardmaster.md", "You are the Board Master.\n")

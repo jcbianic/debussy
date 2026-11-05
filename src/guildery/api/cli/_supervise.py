@@ -10,6 +10,10 @@
       F being the « Cards in custody » of its brief. The ledger's `by`: the dispatcher's session that calls (dispatch-*),
       else director. Exit 0 opened (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
       not start, 2 invalid.
+  supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
+      a supervisor's verb (look, note, nudge, rebase, stop, retry, grant, escalate, memo, reassign, report, tell-director),
+      SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
+      text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
 Exit 0 done, 2 usage. `scan` writes nothing (guildery.service.supervision).
 """
 from __future__ import annotations
@@ -20,13 +24,29 @@ from pathlib import Path
 from typing import Callable, TextIO
 
 from guildery.domain.moment import z
+from guildery.service.supervise_verbs import NOT_YET, VERBS, Call, SupervisorVerbs
 from guildery.service.supervision import Scan, Supervision
 
 USAGE = """guildery supervise scan [--json]       the live orchestrated cards: class (! = a supervisor's judgment), run, activity,
                                        tool in flight, live sub-agents, the Director's wait; read-only
 guildery supervise wake <instance> --reason R --brief-file F
                                        one capped session of a task-master or the Board Master (0 opened, 3 held)
-"""
+guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
+                                       a supervisor's verb, from its session (0 done, 3 refused: a cap, the class, custody)
+""" + "\n".join(f"    {v:<14} {r}" for v, r in (
+    ("look", "<card>                             free"),
+    ("note", "<card> --topic flag|diagnosis|act|escalated -- text   6 per card per day"),
+    ("nudge", "<card> -- text                     1 per episode (costs a run)"),
+    ("rebase", "<card>                             1 per episode (costs a run)"),
+    ("stop", "<card> --run <id>                  1 per episode, 2 per card per day, class run-silent"),
+    ("retry", "<card>                             1 per episode, class restarts-spent"),
+    ("grant", "<card> -- why                      1 per card lifetime, class budget"),
+    ("escalate", "-- text                            3 per day (to the Board Master)"),
+    ("memo", "-- text                            1 per wake, 2000 characters at most"),
+    ("reassign", "<card> --to new|<tm>               Board Master, 3 per day"),
+    ("report", "-- text                            Board Master, 1 per wake, 1500 characters at most"),
+    ("tell-director", "-- text                            Board Master, 3 per day"))) + "\n"
+_OPTS = {"--topic": "topic", "--run": "run", "--to": "to"}
 
 
 class Usage(Exception):
@@ -34,13 +54,15 @@ class Usage(Exception):
 
 
 def main(args: list, out: TextIO, make: Callable[[bool], Supervision], *, err: TextIO | None = None,
-         by: Callable[[], str] = lambda: "director") -> int:
+         by: Callable[[], str] = lambda: "director", verbs: Callable[[], SupervisorVerbs] | None = None) -> int:
     """`make(supervised)` builds the service (only once the arguments are valid; supervised for a wake, whose runs settle
-    themselves); `by()` who signs a wake. Usage raises `Usage` (exit 2 for the caller)."""
+    themselves); `by()` who signs a wake; `verbs()` the supervisor's verbs. Usage raises `Usage` (exit 2 for the caller)."""
     if args[:1] == ["wake"]:
         return _wake(args[1:], out, err, make, by)
+    if verbs is not None and args[:1] and (args[0] in VERBS or args[0] in NOT_YET):
+        return _verb(args, out, err, verbs)
     if args[:1] != ["scan"] or any(a != "--json" for a in args[1:]):
-        raise Usage("supervise: scan [--json] | wake <instance> --reason R --brief-file F")
+        raise Usage("supervise: scan [--json] | wake <instance> --reason R --brief-file F | <verb> [<card>] [options] [-- text]")
     rows = [s for s in make(False).scan() if s.card_class.cls != "closed"]
     if "--json" in args:
         out.write(json.dumps([_doc(s) for s in rows], ensure_ascii=False) + "\n")
@@ -72,6 +94,23 @@ def _wake(args: list, out: TextIO, err: TextIO | None, make: Callable[[bool], Su
     if err is not None:
         err.write(f"supervise wake {args[0]}: {w.status} ({w.cause}): {w.reason}\n")
     return 3 if w.status in ("held", "refused") else 1
+
+
+def _verb(args: list, out: TextIO, err: TextIO | None, verbs: Callable[[], SupervisorVerbs]) -> int:
+    """`<verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]` -> Call; Done's code, out and reason."""
+    head, text = (args[:args.index("--")], " ".join(args[args.index("--") + 1:])) if "--" in args else (args, "")
+    verb, rest, fields = head[0], head[1:], {}
+    if rest and not rest[0].startswith("-"):
+        fields["card"], rest = rest[0], rest[1:]
+    if len(rest) % 2 or any(k not in _OPTS for k in rest[::2]) or len(set(rest[::2])) != len(rest[::2]):
+        raise Usage(f"supervise {verb}: [<card>] [--topic T] [--run R] [--to X] [-- text…]")
+    fields.update({_OPTS[k]: v for k, v in zip(rest[::2], rest[1::2])})
+    done = verbs().call(Call(verb, text=text, **fields))
+    if done.out:
+        out.write(done.out)
+    if done.reason and err is not None:
+        err.write(f"supervise {verb}: {done.reason}\n" if not done.reason.startswith(verb) else f"supervise {done.reason}\n")
+    return done.code
 
 
 def _age(s: Scan, at: datetime | None) -> int | None:
