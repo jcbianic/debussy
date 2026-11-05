@@ -9,7 +9,7 @@ pnpm install
 pnpm dev                 # http://localhost:3150, données simulées
 ```
 
-En service, la console ne se lance pas seule : le superviseur du cœur (`npm run supervise` à la racine, ADR 0013) la construit avec le cœur, la lance derrière son proxy (:3000) et la bascule avec lui.
+En service, la console tourne comme un service systemd (`guildery-console2`, avec la passerelle `guildery-gateway`) : le superviseur Debussy (`npm run supervise`, ADR 0013) n'est pas repris. Instance › Machine › Services la redémarre, sans terminal.
 
 Liens de démonstration : `?skin=strip|partition` et `?mode=light|dark` forcent le skin et le thème.
 
@@ -42,7 +42,7 @@ Seuls la typographie, la palette, la densité et le rendu de carte et de colonne
 - À faire : piégeage de focus complet du tiroir ; teinte du rail selon le contexte ; état « mise à jour échouée ».
 
 ### Header
-- Fil d'Ariane qui part toujours d'Accueil. À droite : recherche (⌘K), trois pastilles de santé (quota, machine, versions, détail au clic), interrupteur d'arrêt « Agents : actifs / suspendus » (un geste, annulable par toast, bandeau rouge persistant), volet de discussion avec les agents.
+- Fil d'Ariane qui part toujours d'Accueil. À droite : recherche (⌘K), deux pastilles de santé (quota, machine, détail au clic), interrupteur d'arrêt « Agents : actifs / suspendus » (un geste, annulable par toast, bandeau rouge persistant), volet de discussion avec les agents.
 - Le contexte n'y est plus : il filtre aussi la navigation, donc il vit dans la sidebar.
 
 ### Accueil
@@ -77,8 +77,8 @@ Seuls la typographie, la palette, la densité et le rendu de carte et de colonne
 - Bouton flottant à droite (⌘J) qui ouvre une modale : contexte et description du problème. Crée une carte au cadrage. Il se décale quand le volet de discussion est ouvert.
 
 ### Réglages (instance)
-- Sous-navigation : Général, Apparence, Profils de session, Extensions ; Quota et consommation, Machine, Versions et déploiement.
-- Quota : stratégie, objectif de fin de fenêtre, réserve pour l'auto-amélioration, seuils, comportement à la limite, projection. Machine : ressources, qui consomme, limite de pression et plafond de sessions. Versions et déploiement : composants avec dérive et mise à jour, releases blue/green.
+- Sous-navigation : Général, Apparence, Profils de session, Extensions ; Quota et consommation, Machine.
+- Quota : stratégie, objectif de fin de fenêtre, réserve pour l'auto-amélioration, seuils, comportement à la limite, projection. Machine : ressources, qui consomme, limite de pression et plafond de sessions, et un bloc Services : « Redémarrer » la console ou la passerelle (commande `services-restart`, avec confirmation, refusée pendant un atterrissage).
 
 ### Board d'auto-amélioration
 - Rôle : voir le flux, trancher vite.
@@ -109,10 +109,9 @@ Seuls la typographie, la palette, la densité et le rendu de carte et de colonne
 - Liste (agent, tâche, profil, lieu, état, tours, coût) ; page de session avec le fil en direct, pause, arrêt, et l'intervention (simulé). Sur un cœur : liste et détail en lecture seule, avec le fil (les 200 dernières étapes du transcript, relues toutes les 5 s tant que la session tourne ; écart local n° 2).
 - À faire : intervention, pause et arrêt sur un cœur ; diff en cours ; reprise après redémarrage du cœur.
 
-## Blue/green
+## Redémarrage, pas de blue/green
 
-Le superviseur du cœur (`src/supervisor`, ADR 0013) tient le port public de la console (proxy stable, `GET /__bg/state`) et construit chaque release (cœur + console du même commit) dans un worktree à part, avec son `.output` et son `.nuxt`. Il la vérifie à blanc (console branchée sur le cœur de la release), puis bascule : la console de la release n'a le trafic qu'une fois saine contre le nouveau cœur ; l'ancienne reste en vie dix minutes et sert les assets des pages encore ouvertes. Une page ouverte sur une ancienne release se recharge seule à sa prochaine navigation (`app/plugins/new-version.client.ts`). Un échec de préparation ou de bascule laisse (ou remet) la version précédente et s'affiche sur la page Versions avec sa cause.
-
+Le superviseur Debussy (`src/supervisor`, ADR 0013 : proxy stable, `GET /__bg/state`, bascule blue/green, page Versions et déploiement, « Mettre à jour ») est volontairement laissé de côté : Guildery déploie par `bin/land`, qui redémarre les unités systemd, et l'état `/__bg/state` n'existe pas. Retirés de la console : la page Versions, la pastille de version du header, l'alerte de dérive et la commande `update`. Pour redémarrer, Instance › Machine › Services propose « Redémarrer » pour la console et pour la passerelle : la commande `services-restart` répond d'abord, relance les unités une seconde après (la passerelle en dernier), se refuse pendant un atterrissage et au double clic, et la page se recharge quand `/api/health` répond de nouveau.
 
 ## Branchement au cœur : réel, simulé, masqué
 
@@ -125,7 +124,7 @@ La console parle au cœur par la passerelle (ADR 0002) : `CONSOLE_CORE_URL` choi
 | Board, verdict (Go, Ajuster, Rejeter), nouvelle tâche | réel | tout visible |
 | Accueil : héros et file « à toi » (cadrages, cartes bloquées, « N en attente ailleurs »), Go annulable, « Reprendre », « nouveau » | réel (snapshot ; le Go lit le détail de la carte et envoie `verdict`) ; « Relancer » sans `retry` devient « Ouvrir », le Go sans `verdict` ou sans détail lisible aussi | tout visible, avec cartes bloquées et relance |
 | Accueil : sessions en cours, santé de l'auto-amélioration (`stats`), incidents agrégés | réel quand le cœur les sert (`sessions`, `stats`, incidents) ; seuils d'attente par défaut codés en dur ; sinon le bloc est masqué | simulé |
-| Quota, versions et mise à jour, incidents | réel | tout visible |
+| Quota, incidents | réel | tout visible |
 | Fiche : tête, cadrage, barre de verdict | réel | complète |
 | Fiche : étapes et durées (passages, attente humaine, étape courante qui avance), journal, sessions et graphe (orchestration = le moteur), délai de livraison | réel (ADR 0004, `GET /api/card/:task`) | simulé |
 | Fiche : tests (un run par itération de build, toujours terminé : vert ou rouge, nombre, durée, échecs détaillés avec fichier, ligne, message, attendu/obtenu, trace) | réel (`card-runs`) ; ni « Relancer » ni progression en direct (le temps réel n'existe pas) ; pas de commit ni de suites | simulé, avec relance et runs en direct |
@@ -143,7 +142,7 @@ La console parle au cœur par la passerelle (ADR 0002) : `CONSOLE_CORE_URL` choi
 | Machine (`host`) : CPU, charge, mémoire, disque libre, sessions en cours / emplacements, pression calculée (pire de CPU et mémoire), relue toutes les 10 s seulement quand un écran qui l'affiche est monté et l'onglet visible (jamais en démo, jamais sans `host`) ; note « La mémoire compte les caches du système comme utilisés (macOS) » ; swap et disque absents quand l'OS ne les dit pas (jamais inventés) | réel (`GET /api/host`) ; « qui consomme », processus par session et plafond réglable masqués : le cœur ne les donne pas | simulé, avec processus et limites |
 | Sessions (`sessions`) : liste dans le panneau de contrôle (rôle, carte liée, état, durée, coût d'usage), détail en **lecture seule** (profil, rôle, état, début, fin, durée, code de sortie, usage, événements liés, carte, **fil**), compteur « N sessions en cours » (`sessionsRunning`) ; la liste est relue quand ce compteur change ; le lien « Entrer dans la session » du graphe de la fiche est actif quand le nœud porte un `sessionId` | réel (`GET /api/sessions`, `GET /api/session/<id>`) ; le fil en lecture (écart local n° 2, `GET /api/session/<id>/thread` relayé par le BFF comme le détail : 400, 404, 502) : les 200 dernières étapes du transcript, textes coupés comme en v1, relu toutes les 5 s tant que la session tourne et l'onglet visible, une fois quand elle est finie ; la pause, l'arrêt et l'intervention sont retirés | simulé, avec fil, pause et arrêt |
 | Conversations directes avec le maestro et les départements (page Conversations : liste avec « attend ta réponse » en tête et en badge, fil en bulles, « l'agent répond… », envoi, nouvelle conversation, archivées repliées) | réel quand le cœur sert le courrier (`GET /api/mail`, commande `mail-send`, MAPPING § 22) ; pas de non-lus par fil ni de pièces jointes | simulé |
-| Conversations (dock global, fils de carte, intervention dans une session), contextes autres que self, board de production, thèmes, versions de l'instance | masqué | simulé |
+| Conversations (dock global, fils de carte, intervention dans une session), contextes autres que self, board de production, thèmes | masqué | simulé |
 
 La décision pour la fiche passe par un seul endroit : `useCardDetail`. En démo mock (aucune fonctionnalité de fiche indisponible), `detailFor` donne la fiche complète simulée. Sur un vrai cœur, `/api/card/<tâche>` est lu à l'ouverture puis rechargé quand le `rev` de la carte change dans le snapshot ; `toCardDetail` (`app/utils/cardView.ts`, pure et testée) le traduit en minutes pour la fiche. Pendant le chargement ou en cas d'erreur du détail, `reducedDetail` (`app/utils/cardGuard.ts`) garde cadrage et verdict, qui viennent du snapshot. Chaque onglet de la fiche n'existe que si sa donnée existe : Journal, Sessions, Tests, Livraison, Diff, Métriques, Questions, Pistes selon ce que le détail contient (un cadrage sans question ni piste n'a pas ces onglets), Fil de la tâche dès que le cœur offre `message`, les autres selon `has("card-…")`. Les interactions passent par `useCardDetail` (`answer`, `askClarification`, `choosePiste`, `sendComments`, `sendMessage`) : sur un cœur, chacune envoie une commande par `/api/command`, affiche le reçu (`invalid`, `conflict`, `unsupported`, `unavailable` en français, jamais en silence), puis relit le détail du cœur sans mise à jour optimiste ; une action absente de `capabilities` n'est pas offerte. En démo mock, les mêmes fonctions restent locales et simulées. Pour montrer tout cela sans dépôt ni session, `scripts/demo-core.ts` écrit des événements réalistes (`session.*` avec `id` et `usage`, `build.tested` avec `failures`, `diff.stats`, six cartes livrées pour qu'une référence existe) et injecte un effet `diff` factice (fixtures, dont un diff tronqué) et un effet `onClarify` factice (session « clarify » journalisée puis tour de l'agent après ~1,5 s). Le cadrage de si-0142 porte 2 questions et 2 pistes textuelles, celui de si-0143 une question, si-0141 un retour et un message déjà « pris en compte à l'itération 2 ». Le mock répond `undefined` à `card()` : la démo n'appelle pas le BFF pour le détail.
 

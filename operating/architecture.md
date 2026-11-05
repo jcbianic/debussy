@@ -226,7 +226,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 
 **Orchestration (donne les données et les commandes, ne dessine rien)**
 - `console2/app/composables/*.ts` : un composable par besoin (`useBoardLive`, `useCardDetail` + `card-detail/{load,actions,overlays}`, `useCommand`,
-  `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervisor`, `useSupervision`, `usePoll`…) ; le modèle pur est dans
+  `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervision`, `usePoll`…) ; le modèle pur est dans
   `console2/app/utils/*.ts` (`boardModel`, `cardView`, `consumption`, `supervision`…) et `console2/wire/delta.ts` (deltas du flux).
 - `console2/server/` (Nitro) : `api/**` relaie vers la passerelle (`state`, `stream`, `card/[task]`, `session/[id]`, `release/[id]`, `mail`,
   `board/[kind]/{files,file,flow}`, `command.post`, `host`, `settings`, `switches`, `consumption`, `review/media`, `health`, `supervision`, `incidents`, `supervision/message.post` par `gateway/relay-supervision.ts`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
