@@ -202,6 +202,6 @@ export function subSession(dag: CardDagView, id: string): SubSessionView | undef
       commits: commits?.kind === "list" ? commits.items : [],
       partial: node.artifactsPartial === true,
     },
-    kept: digest?.kept, note: node.note, command: node.command,
+    kept: node.kind === "agent" ? digest?.kept : node.kept, note: node.note, command: node.command,
   };
 }

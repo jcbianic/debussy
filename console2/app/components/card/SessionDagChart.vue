@@ -167,6 +167,8 @@ const aria = (p: { node: { title: string; at: string; caption?: string } }) => `
 .btn { font: inherit; font-size: 13px; background: var(--sk-raised); color: var(--sk-ink); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); padding: 3px 10px; cursor: pointer; }
 .btn:hover, .btn:focus-visible { border-color: var(--sk-accent); outline: none; }
 .btn:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; }
+.dagwrap { display: grid; grid-template-columns: 112px minmax(0, 1fr); min-width: 0; }
+.dagscroll { overflow-x: auto; min-width: 0; padding-bottom: 6px; }
 .lanes text { font-size: 12px; font-weight: 600; fill: var(--sk-ink); }
 .lanes text.s { font: 10px var(--sk-font-mono); fill: var(--sk-ink3); font-weight: 400; }
 .lane-bg { fill: none; stroke: var(--sk-line); stroke-width: 1; }

@@ -204,6 +204,10 @@ test("subSession : un nœud qui n'est pas un agent n'a pas de rang, vise l'agent
   assert.deepEqual(s.artifacts, { files: [], commits: [], partial: false });
   assert.equal(s.note, FIX.nodes.find((n) => n.id === "fr")!.note);
   assert.equal(s.command, "bin/guildery card d3 frame --file cadrage.json");
+  // un nœud « retire » (digest) porte lui-même ce que l'orchestrateur retient : le sheet doit le montrer.
+  const o7 = FIX.nodes.find((n) => n.id === "o7")!;
+  assert.ok(o7.kept);
+  assert.equal(subSession(FIX, "o7")!.kept, o7.kept);
   // avant le premier agent : pas de précédent ; après le dernier : pas de suivant.
   assert.deepEqual([subSession(FIX, "go")!.prev, subSession(FIX, "go")!.next], [undefined, "po"]);
   assert.deepEqual([subSession(FIX, "l2")!.prev, subSession(FIX, "l2")!.next], ["pr", undefined]);
