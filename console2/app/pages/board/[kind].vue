@@ -160,6 +160,8 @@ const banners = computed(() => {
     <BuildSwitch />
 
     <p v-if="overdue" class="readbar overdue" data-tone="warn" role="status"><UIcon name="i-lucide-hourglass" class="size-4" />{{ overdue.text }}<NuxtLink class="lnk" :to="`/board/tasks/${overdue.first.task}`">{{ L.waiting.open }}</NuxtLink></p>
+    <!-- Un superviseur en panne (SUP-12) : le bandeau relit /api/supervision toutes les 30 s, et mène au panneau Supervision. -->
+    <ControlSupervisionBanner v-if="kind === 'self'" link />
     <p v-for="b in banners" :key="b.text" class="readbar" :data-tone="b.tone" role="status"><UIcon :name="b.tone === 'warn' ? 'i-lucide-cloud-off' : 'i-lucide-loader'" class="size-4" />{{ b.text }}</p>
 
     <div v-if="burn.sessions" class="burnbar" role="status">

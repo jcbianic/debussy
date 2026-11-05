@@ -1,15 +1,21 @@
 <script setup lang="ts">
 useHead({ title: "Panneau de contrôle · Debussy" });
-// Trois pages sous un même en-tête : « Temps réel » (piloter), « Coûts & modèles » et « Échecs » (comprendre et régler).
-// La période et le regroupement sont partagés ; seuls les écrans qui les utilisent les affichent.
+// Cinq pages sous un même en-tête : « Temps réel » (piloter), « Coûts & modèles » et « Échecs » (comprendre et régler), « Supervision » et
+// « Incidents » (les superviseurs des cartes orchestrées, SUP-12). La période et le regroupement sont partagés ; seuls les écrans qui les
+// utilisent les affichent. Le bandeau « supervision en panne » tient sur toutes (il relit /api/supervision toutes les 30 s).
 const route = useRoute();
 const { gw, contextInfo, period } = useControl();
 const pages = [
   { to: "/control", label: "Temps réel", icon: "i-lucide-activity" },
   { to: "/control/couts", label: "Coûts & modèles", icon: "i-lucide-coins" },
   { to: "/control/echecs", label: "Échecs", icon: "i-lucide-triangle-alert" },
+  { to: "/control/supervision", label: "Supervision", icon: "i-lucide-shield-check" },
+  { to: "/control/incidents", label: "Incidents", icon: "i-lucide-siren" },
 ];
-const here = computed(() => (route.path.startsWith("/control/couts") ? "couts" : route.path.startsWith("/control/echecs") ? "echecs" : "now"));
+const here = computed(() => {
+  for (const p of ["couts", "echecs", "supervision", "incidents"] as const) if (route.path.startsWith(`/control/${p}`)) return p;
+  return "now";
+});
 const periodOptions = [{ value: 7, label: "7 jours" }, { value: 30, label: "30 jours" }, { value: 90, label: "90 jours" }];
 const simulated = computed(() => !gw.live.value);
 </script>
@@ -22,15 +28,16 @@ const simulated = computed(() => !gw.live.value);
         <span v-if="simulated" class="sim" title="Le cœur n'est pas branché : les chiffres sont simulés.">données simulées</span>
       </div>
       <div class="tools">
-        <ControlSeg v-if="here !== 'now'" v-model="period" :options="periodOptions" aria="Période" />
+        <ControlSeg v-if="here === 'couts' || here === 'echecs'" v-model="period" :options="periodOptions" aria="Période" />
         <ControlGroupBy v-if="simulated && here === 'now'" />
       </div>
     </header>
     <nav class="tabs" aria-label="Pages du panneau de contrôle">
       <NuxtLink v-for="p in pages" :key="p.to" :to="p.to" class="tab" :aria-current="(p.to === '/control' ? here === 'now' : route.path.startsWith(p.to)) ? 'page' : undefined"><UIcon :name="p.icon" class="size-4" />{{ p.label }}</NuxtLink>
     </nav>
+    <ControlSupervisionBanner />
     <p v-if="contextInfo && simulated && here === 'now'" class="note">Le filtre de contexte ({{ contextInfo.label }}) s'applique à la liste des sessions et à « À traiter » ; la machine, le cloud et le quota servent tous les contextes.</p>
-    <p v-else-if="contextInfo && simulated" class="note">L'historique est celui du compte : il ne suit pas le filtre de contexte ({{ contextInfo.label }}).</p>
+    <p v-else-if="contextInfo && simulated && (here === 'couts' || here === 'echecs')" class="note">L'historique est celui du compte : il ne suit pas le filtre de contexte ({{ contextInfo.label }}).</p>
     <NuxtPage />
     <ChartTip />
   </div>
