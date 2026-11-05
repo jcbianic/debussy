@@ -11,7 +11,7 @@
       else director. Exit 0 opened (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
       not start, 2 invalid.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
-      a supervisor's verb (look, note, nudge, rebase, stop, retry, grant, escalate, memo, reassign, report, tell-director),
+      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, grant, escalate, memo, reassign, report, tell-director),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
 Exit 0 done, 2 usage. `scan` writes nothing (guildery.service.supervision).
@@ -35,6 +35,7 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
                                        a supervisor's verb, from its session (0 done, 3 refused: a cap, the class, custody)
 """ + "\n".join(f"    {v:<14} {r}" for v, r in (
     ("look", "<card>                             free"),
+    ("aside", "<card> -- question                 3 per card per day (Board Master 6 per day), SUP_ASIDE_USD each: the answer on stdout"),
     ("note", "<card> --topic flag|diagnosis|act|escalated -- text   6 per card per day"),
     ("nudge", "<card> -- text                     1 per episode (costs a run)"),
     ("rebase", "<card>                             1 per episode (costs a run)"),

@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.repository.settings import Settings as Conf  # noqa: E402
+from guildery.repository.side_ask import Answer  # noqa: E402
+from guildery.repository.side_ask_fake import FakeAsk  # noqa: E402
 from guildery.repository.state_store import PARIS  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.custody import Custody  # noqa: E402
@@ -29,6 +31,7 @@ class Verbs(Sup):
 
     def setUp(self):
         super().setUp()
+        self.asker = FakeAsk()
         self.tm = self.caller("S-tm", "tm-self-1")
         self.bm = self.caller("S-bm", "boardmaster")
         self.registry("tm-self-1", "c1")
@@ -58,6 +61,7 @@ class Verbs(Sup):
         settings = Conf.load(self.home, {}, now=NOW.timestamp())
         cards = CardJournal(self.home, self.store, settings, FakeGit(), clock=lambda: self.now,
                             signer=lambda cid: (env and self.signer(env, cid)) or None, environ=env)
+        kw.setdefault("asker", self.asker)
         return SupervisorVerbs(self.home, self.store, settings, self.sup(environ=env), cards, self.svc,
                                Custody(self.home, self.store, clock=lambda: self.now), clock=lambda: self.now, environ=env, **kw)
 
@@ -155,11 +159,9 @@ class Look(Verbs):
         self.assertEqual(self.ledger(), [])
 
     def test_a_verb_still_to_come_says_so(self):
-        for verb, card in (("propose", ""), ("aside", "c1")):
-            with self.subTest(verb=verb):
-                done = self.call(verb, self.bm, card=card, text="x")
-                self.assertEqual(done.code, 2)
-                self.assertIn("not yet", done.reason)
+        done = self.call("propose", self.bm, text="x")
+        self.assertEqual(done.code, 2)
+        self.assertIn("not yet", done.reason)
         self.assertEqual(self.ledger(), [])
 
 
@@ -528,6 +530,82 @@ class BoardMaster(Verbs):
         self.refused("reassign", card="c1", to="new")
         self.refused("report", text="x")
         self.refused("tell-director", text="x")
+
+
+class Aside(Verbs):
+    """aside <card> -- "question": a side question on the card, answered by a no-tools turn (SideAsk) that never reaches the
+    run; the answer goes to the caller and to memory/log/supervision/asides.jsonl, never through Sessions.tell or the journal."""
+    ASIDES = "memory/log/supervision/asides.jsonl"
+
+    def asides(self):
+        p = self.home / self.ASIDES
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_the_real_file_sets_the_aside_settings(self):
+        s = Conf.load(ROOT, {})
+        self.assertEqual((s.number("SUP_ASIDE_USD"), s.get("SUP_ASIDE_FORK"), s.number("SUP_ASIDE_TIMEOUT_S")), (0.5, "off", 180))
+
+    def test_an_aside_answers_the_caller_on_a_digest_of_the_card(self):
+        run = self.card()
+        self.agent.say(run.id, "Je relance bin/test, le port 8910 était pris.", kind="say")
+        self.asker = FakeAsk(Answer(0, "Il relance bin/test : un port pris.", 0.031))
+        done = self.call("aside", card="c1", text="Pourquoi relance-t-il bin/test ?")
+        self.assertEqual(done, type(done)(0, "Il relance bin/test : un port pris.\n"))
+        [ask] = self.asker.asks
+        self.assertEqual((ask.model, ask.budget_usd, ask.resume, ask.timeout_s), ("claude-haiku-4-5", 0.5, "", 180))
+        self.assertIn("Je relance bin/test, le port 8910 était pris.", ask.question)
+        self.assertIn("Pourquoi relance-t-il bin/test ?", ask.question)
+        self.assertIn("NO tools", ask.question)
+
+    def test_the_question_and_answer_are_one_line_of_asides_jsonl_and_the_ledger_says_its_cost(self):
+        run = self.card()
+        self.asker = FakeAsk(Answer(0, "Parce que.", 0.031))
+        self.call("aside", card="c1", text="Pourquoi ?")
+        self.assertEqual(self.asides(), [{"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "card": "c1", "run": run.id,
+                                          "q": "Pourquoi ?", "a": "Parce que.", "tier": "digest", "cost_usd": 0.031}])
+        [line] = self.ledger()
+        self.assertEqual((line["verb"], line["result"], line["cost_usd"], line["run"]), ("aside", "ok digest", 0.031, run.id))
+
+    def test_an_aside_never_touches_the_gesture_channel(self):
+        run = self.card()
+        journal = (self.home / "memory/log/cards/c1.jsonl").read_bytes()
+        launches = list(self.agent.launches)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        self.assertEqual((self.home / "memory/log/cards/c1.jsonl").read_bytes(), journal)
+        self.assertEqual(self.agent.launches, launches)
+        tell = self.home / "runtime/tell"
+        self.assertEqual([p for p in tell.rglob("*") if p.is_file()] if tell.exists() else [], [])
+        self.assertEqual(self.record(run.id)["status"], "running")
+
+    def test_the_board_master_asks_too(self):
+        self.card("c2")
+        self.assertEqual(self.call("aside", self.bm, card="c2", text="q").code, 0)
+        self.assertEqual(self.asides()[0]["by"], "boardmaster")
+
+    def test_a_failed_turn_is_1_its_cost_in_the_ledger_nothing_in_asides(self):
+        self.card()
+        self.asker = FakeAsk(Answer(1, "", 0.07, capped=True), Answer(124))
+        done = self.call("aside", card="c1", text="q")
+        self.assertEqual(done.code, 1)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
+        self.assertEqual([(l["result"].split(":")[0], l["cost_usd"]) for l in self.ledger()], [("failed", 0.07), ("failed", 0.5)])
+        self.assertEqual(self.asides(), [])
+
+    def test_refusals_hold_as_for_every_verb(self):
+        self.card()
+        self.card("c2")
+        self.assertIn("custody", self.refused("aside", card="c2", text="q").reason)
+        self.refused("aside", self.caller("S-dis", "dispatch-self"), card="c1", text="q")
+        self.refused("aside", card="nope", text="q")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("NO_IMPROVE", self.refused("aside", card="c1", text="q").reason)
+        self.assertEqual(self.asker.asks, [])
+
+    def test_an_aside_needs_its_question_at_most_1000_characters(self):
+        self.card()
+        self.assertEqual(self.call("aside", card="c1").code, 2)
+        self.assertEqual(self.call("aside", card="c1", text="x" * 1001).code, 2)
+        self.assertEqual(self.ledger(), [])
 
 
 if __name__ == "__main__":
