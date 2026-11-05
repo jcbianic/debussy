@@ -10,6 +10,8 @@ way back); the work is `guildery.service.sessions.Sessions`.
   incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
                             listed, read-only (guildery.api.cli._incidents)
   supervise <verb> [<card>] [opts] [-- text]   a supervisor's verb from its session (SupervisorVerbs.call, SUP-9)
+  postmortems [--kind tm|bm] [filters] [--json] [<id>]   the post-mortems and roll-ups, read-only (guildery.api.cli._postmortems:
+                            0 done, 1 no such report, 2 invalid; SUP-17)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -43,7 +45,7 @@ from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.switches import caller_role, supervisor_caller, tree_settings
 
-from . import _incidents, _supervise
+from . import _incidents, _postmortems, _supervise
 
 if TYPE_CHECKING:   # imported in the `supervise` and `incidents` branches: ~50 ms off every other call (review 2 Q6)
     from guildery.service.supervise_verbs import SupervisorVerbs
@@ -173,7 +175,7 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
 Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
 """
-USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE
+USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
 # The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
 # agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
@@ -225,6 +227,14 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         except _incidents.Usage as e:
             err.write(f"{e}\n")
             out.write(_incidents.USAGE)
+            return 2
+    if verb == "postmortems":
+        from guildery.service.postmortems import Postmortems
+        try:
+            return _postmortems.main(rest, out, lambda: Postmortems.for_tree(home, environ), err=err)
+        except _postmortems.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_postmortems.USAGE)
             return 2
     if verb not in _VERBS:
         err.write(f"unknown command: {verb}\n")
