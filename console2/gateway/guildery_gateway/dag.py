@@ -16,7 +16,7 @@ from guildery.service.sessions import SessionError
 
 from . import exchanges, landing, sessions
 from .clock import now_iso
-from .models import CardDagView, DagEdgeView, DagNodeView, DagRunView, DagStatsView, DagToolView
+from .models import CardDagView, DagEdgeView, DagNodeView, DagRunView, DagStatsView, DagTokensView, DagToolView
 
 DAG_STEPS = 3000
 DAG_TAIL_BYTES = 32_000_000
@@ -52,7 +52,9 @@ def _view(task: str, dag: card_dag.Dag) -> CardDagView:
         id=n.id, lane=n.lane, kind=n.kind, label=n.label, caption=n.caption or None, at=n.at, endedAt=n.ended_at, run=n.run,
         digest=True if n.digest else None, step=n.step, phase=n.phase, title=n.title, brief=n.brief, returned=n.returned, kept=n.kept,
         note=n.note, command=n.command, model=n.model, tools=[DagToolView(name=k, n=c) for k, c in n.tools] or None, calls=n.calls,
-        transcript=n.transcript, waitFrom=n.wait_from, running=True if n.running else None) for n in dag.nodes]
+        transcript=n.transcript, waitFrom=n.wait_from, running=True if n.running else None,
+        agentId=n.agent_id, costUsd=n.cost_usd, tokens=DagTokensView(**dict(n.tokens)) if n.tokens else None,
+        costApprox=True if n.cost_partial else None) for n in dag.nodes]
     st = dag.stats
     return CardDagView(
         task=task, at=now_iso(), live=dag.live, partial=True if dag.partial else None, runs=runs, nodes=nodes,

@@ -664,6 +664,13 @@ class DagToolView(View):
     n: int
 
 
+class DagTokensView(View):
+    in_: int = Field(alias="in")   # `in` est un mot réservé de Python
+    out: int
+    cacheRead: int
+    cacheWrite: int
+
+
 class DagNodeView(View):
     id: str
     lane: DagLane
@@ -688,6 +695,10 @@ class DagNodeView(View):
     transcript: str | None = None
     waitFrom: str | None = None
     running: Literal[True] | None = None
+    agentId: str | None = None
+    costUsd: float | None = None             # estimation au barème MODEL_PRICES, déjà comprise dans stats.costUsd : jamais à ajouter
+    tokens: DagTokensView | None = None
+    costApprox: Literal[True] | None = None  # le fichier du sous-agent n'est lu qu'en partie : le coût est un minimum
 
 
 class DagEdgeView(View):

@@ -13,6 +13,10 @@ export type DagNodeView = {
   tools?: { name: string; n: number }[]; calls?: number; transcript?: string;
   waitFrom?: string;                        // un nœud du Directeur : l'id du nœud dont il a attendu
   running?: true;
+  agentId?: string;                         // un nœud d'agent : l'id de son sous-agent (`subagents/agent-<id>.jsonl`)
+  costUsd?: number;                         // estimation au barème MODEL_PRICES, déjà comprise dans stats.costUsd : jamais à ajouter
+  tokens?: { in: number; out: number; cacheRead: number; cacheWrite: number };
+  costApprox?: true;                        // fichier du sous-agent lu en partie : le coût est un minimum
 };
 export type DagEdgeView = { from: string; to: string; kind: "dispatch" | "return" | "human" | "flow" };
 export type CardDagView = {
