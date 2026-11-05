@@ -316,6 +316,68 @@ class CardIsUpkeep(unittest.TestCase):
         self.assertEqual(cause(allow(spawn(self.ID), snap(flags={"PAUSE": ""}, pause_allow=()))), "PAUSE")
 
 
+class SupervisorIsUpkeepPausedFirst(unittest.TestCase):
+    """tm-<board>-<n>, boardmaster, dispatch-<board>: supervisors. Upkeep (NO_BUILD does not hold them), held by
+    NO_IMPROVE and PAUSE (PAUSE_ALLOW never lifts them), and paused before any card-* run under quota pressure:
+    ahead of pace even forced, five-hour window at FIVE_HOUR_FRUGAL_PCT, quota unknown whatever the allow lists say."""
+    ROLES = ("tm-self-1", "boardmaster", "dispatch-self")
+
+    def test_ahead_of_pace_refuses_it_even_forced(self):
+        for role in self.ROLES:
+            with self.subTest(role=role):
+                self.assertEqual(cause(allow(spawn(role, force=True), snap(used=60))), "ahead-of-pace")
+
+    def test_no_build_does_not_hold_it_and_it_is_no_chantier(self):
+        for role in self.ROLES:
+            with self.subTest(role=role):
+                self.assertEqual(allow(spawn(role), snap(flags={"NO_BUILD": ""})), Allowed())
+                self.assertFalse(is_worker(role, "", ()))
+
+    def test_no_improve_refuses_it_even_forced(self):
+        r = allow(spawn("tm-self-1", force=True, force_unknown=True), snap(flags={"NO_IMPROVE": "motif"}))
+        self.assertEqual(r, Refused("auto-amélioration en pause (operating/NO_IMPROVE) : motif", "NO_IMPROVE"))
+
+    def test_pause_allow_never_lifts_it(self):
+        s = snap(flags={"PAUSE": ""}, pause_allow=("tm-", "boardmaster", "dispatch-", "thread"))
+        for role in self.ROLES:
+            with self.subTest(role=role):
+                self.assertEqual(cause(allow(spawn(role, force=True), s)), "PAUSE")
+
+    def test_five_hour_window_at_the_frugal_threshold_refuses_it_with_an_ok_pace(self):
+        s = snap(five=40)
+        self.assertEqual(pace(s).verdict, "ok")
+        self.assertEqual(cause(allow(spawn("tm-self-1", force=True), s)), "five-hour-frugal")
+        self.assertEqual(allow(spawn("tm-self-1"), snap(five=39.9)), Allowed())
+        self.assertEqual(allow(spawn(CardIsUpkeep.ID), s), Allowed())   # a card run still starts
+
+    def test_unknown_quota_refuses_it_whatever_lets_others_through(self):
+        s = snap(quota=False, quota_unknown_allow=("tm-", "boardmaster", "dispatch-"))
+        for role in self.ROLES:
+            with self.subTest(role=role):
+                self.assertEqual(cause(allow(spawn(role, force=True, force_unknown=True), s)), "quota-unknown")
+
+    def test_the_hard_stops_hold_it(self):
+        self.assertEqual(cause(allow(spawn("boardmaster"), snap(flags={"HARDSTOP": ""}))), "HARDSTOP")
+        self.assertEqual(cause(allow(spawn("boardmaster", force=True), snap(used=96))), "quota-hard")
+        self.assertEqual(cause(allow(spawn("boardmaster", force=True), snap(five=95))), "five-hour")
+
+    def test_nothing_in_the_way(self):
+        for role in self.ROLES:
+            self.assertEqual(allow(spawn(role), snap()), Allowed())
+
+    def test_is_supervisor_names_the_three_families_only(self):
+        from guildery.domain.limits import is_supervisor
+        for role, yes in [("tm-self-1", True), ("boardmaster", True), ("dispatch-self", True),
+                          ("card-x", False), ("improve-x", False), ("governor", False), ("tmux", False)]:
+            with self.subTest(role=role):
+                self.assertEqual(is_supervisor(role), yes)
+
+    def test_a_card_run_keeps_its_rules(self):
+        self.assertEqual(allow(spawn(CardIsUpkeep.ID, force=True), snap(used=60)), Allowed())
+        self.assertEqual(allow(spawn(CardIsUpkeep.ID), snap(flags={"PAUSE": ""}, pause_allow=("card-",))), Allowed())
+        self.assertEqual(allow(spawn(CardIsUpkeep.ID, force_unknown=True), snap(quota=False)), Allowed())
+
+
 class SummaryIsUpkeep(unittest.TestCase):
     def test_a_release_summary_session_is_not_a_chantier(self):
         from guildery.domain import limits
