@@ -71,7 +71,8 @@ class BoardmasterPrompt(unittest.TestCase):
 
     def test_its_post_mortem_wake_judges_the_roll_up_and_a_suggestion_is_a_lead(self):
         # SUP-17: the post-mortem wake's brief opens « ## Post-mortem »
-        for needle in ("## 7. Post-mortem", "`## Post-mortem`", "supervise postmortem", "proposals_review", "a lead, not evidence"):
+        for needle in ("## 7. Post-mortem", "`## Post-mortem`", "supervise postmortem", "proposals_review", "a lead, not evidence",
+                       "`Post-mortems not rolled up yet`"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
 

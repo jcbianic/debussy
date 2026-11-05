@@ -220,7 +220,8 @@ def _day(doc: dict, now: datetime) -> dict:
 
 def _brief(p: Pass, x: Ports, rows: list, incidents: list, now: datetime, seen) -> str:
     """boardmaster_wake.brief on what the tick gathers: the closed episodes of 7 days, the open ones (runtime/supervision/cards/),
-    the registry and the task-masters' memos, its last report (board.json), the families' spend of the day, its proposals."""
+    the registry and the task-masters' memos, its last report (board.json), the families' spend of the day, its proposals, the
+    sealed task-master post-mortems no roll-up covers yet (SUP-17)."""
     open_ = []
     for f in _glob(p.home / CARDS, "*.json"):
         doc = p.store.read(f)
@@ -238,8 +239,22 @@ def _brief(p: Pass, x: Ports, rows: list, incidents: list, now: datetime, seen) 
     runs = [(r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in x.sessions.list(settle=False)]
     costs = {fam: (supervise_caps.spent(fam, runs, seen.actions(), now=now, tz=PARIS), p.settings.number(cap, 0))
              for fam, cap in (("tm-self", "SUP_TM_DAY_USD"), (BM, "SUP_BM_DAY_USD"))}
+    every = int(p.settings.number("SUP_PM_EVERY_TM", 5) or 5)
     return boardmaster_wake.brief(rows, incidents, open_, reg, memos, report, costs, _proposals(p, x), now,
-                                  acts_flag=_acts_flag(p), actions=seen.actions())
+                                  acts_flag=_acts_flag(p), actions=seen.actions(), postmortems=_uncovered(p, x), every=every)
+
+
+def _uncovered(p: Pass, x: Ports) -> list[dict]:
+    """The sealed task-master post-mortems that no roll-up covers, oldest sealed first ([] when there is none or unreadable)."""
+    if not (p.home / _tick_postmortem.DIR).is_dir():
+        return []
+    try:
+        docs = _tick_postmortem.service(p, x).list()
+    except Exception:
+        return []
+    covered = {str(c) for d in docs if d.get("kind") == "bm" for c in d.get("covers") or []}
+    return sorted((d for d in docs if d.get("kind") == "tm" and d.get("sealed_at") and d.get("id") not in covered),
+                  key=lambda d: str(d.get("sealed_at")))
 
 
 def _acts_flag(p: Pass) -> str:
