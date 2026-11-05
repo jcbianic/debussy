@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
-from guildery.service.switches import Already, Forbidden, Halted, Switches, supervisor_caller  # noqa: E402
+from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, supervisor_caller  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -233,6 +233,25 @@ class SupervisorCaller(unittest.TestCase):
             with self.subTest(sid=sid):
                 self.assertEqual(supervisor_caller(self.home, {"GUILDERY_SESSION_ID": sid}), role)
         self.assertEqual(supervisor_caller(self.home, {}), "")
+
+    def test_an_ancestor_process_of_a_supervisor_s_session_makes_the_caller_a_supervisor(self):
+        """`env -u GUILDERY_SESSION_ID bin/land` or a foreign id from a supervisor's Bash: its claude process still carries the id."""
+        for env in ({}, {"GUILDERY_SESSION_ID": "S-card"}, {"GUILDERY_SESSION_ID": "forged"}):
+            with self.subTest(env=env):
+                self.assertEqual(supervisor_caller(self.home, env, ancestors=lambda: iter(["S-card", "S-tm"])), "tm-self-1")
+        self.assertEqual(supervisor_caller(self.home, {}, ancestors=lambda: iter(["S-card", "nope", "../S-tm"])), "")
+        self.assertEqual(supervisor_caller(self.home, {"GUILDERY_SESSION_ID": "S-bm"}, ancestors=lambda: iter(["S-tm"])), "boardmaster")
+
+    def test_the_ancestors_ids_are_read_from_proc_and_none_without_it(self):
+        proc = self.home / "proc"
+        for pid, ppid, env in ((300, 200, b"PATH=/bin\0"), (200, 100, b"A=1\0GUILDERY_SESSION_ID=S-tm\0"), (100, 1, b"GUILDERY_SESSION_ID=S-card\0")):
+            (proc / str(pid)).mkdir(parents=True)
+            (proc / str(pid) / "environ").write_bytes(env)
+            (proc / str(pid) / "status").write_text(f"Name:\tx\nPPid:\t{ppid}\n")
+        self.assertEqual(list(ancestor_session_ids(300, proc)), ["S-tm", "S-card"])
+        self.assertEqual(list(ancestor_session_ids(300, self.home / "no-proc")), [])
+        (proc / "100" / "status").write_text("PPid:\t300\n")   # a loop never walks forever
+        self.assertEqual(list(ancestor_session_ids(300, proc)), ["S-tm", "S-card"])
 
     def test_a_supervisor_cannot_turn_a_switch(self):
         sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
