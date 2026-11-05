@@ -40,7 +40,6 @@ from datetime import datetime
 from pathlib import Path
 
 from guildery.domain import episodes, moment
-
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
