@@ -66,7 +66,9 @@ def options_of(task: str, qid: str) -> set[str] | None:
 def pending(task: str, entries: list[dict], item: str, since: str | None = None) -> tuple[str, str]:
     """Le geste qu'attend l'item `item` du Director (SUP-5, `waitingDirector`) et la phrase qui le dit : `verdict` -> go (« Le cadrage attend ton
     Go : <titre> ») ; une demande de validation -> validate (son texte) ; une question (ask ou question du cadrage) -> answer (son texte et l'option
-    recommandée). La dernière note `flag` d'un superviseur écrite à `since` ou après (des instants ISO comparés en instants) remplace la phrase."""
+    recommandée). La dernière note `flag` d'un superviseur écrite à `since` ou après (des instants ISO comparés en instants) ET sur cet item remplace
+    la phrase : son `episode` (`<carte>:<classe>:<item>`, celui que `supervise note` enregistre) nomme l'item ; une note sur un autre item, ou qui
+    n'en nomme aucun, ne parle jamais pour celui-ci (deux questions ouvertes, la note sur A ne devient pas l'appel de B une fois A répondue)."""
     if item == "verdict":
         frame = next((e for e in reversed(entries) if e.get("kind") == "frame"), None)
         gesture, text = "go", f"Le cadrage attend ton Go : {frame['title']}" if frame else "Le cadrage attend ton Go"
@@ -76,8 +78,15 @@ def pending(task: str, entries: list[dict], item: str, since: str | None = None)
         q = a or next((x for x in detail.framed_questions(task) if x["id"] == item), None)
         gesture, text = "answer", _with_recommendation(q) if q else ""
     t0 = parse(since) if since else None
-    flags = [e for e in entries if e.get("kind") == "note" and e.get("topic") == "flag" and t0 and (t := parse(str(e.get("at") or ""))) and t >= t0]
+    flags = [e for e in entries if e.get("kind") == "note" and e.get("topic") == "flag" and _item_of(e) == item
+             and t0 and (t := parse(str(e.get("at") or ""))) and t >= t0]
     return gesture, (flags[-1]["text"] if flags else text)
+
+
+def _item_of(note: dict) -> str:
+    """L'item d'une note de superviseur : le dernier champ de son `episode` `<carte>:<classe>:<item>` (supervise_caps.default_episode), "" sans."""
+    parts = str(note.get("episode") or "").split(":", 2)
+    return parts[2] if len(parts) == 3 else ""
 
 
 def _with_recommendation(q: dict) -> str:

@@ -16,7 +16,9 @@
   9. the effect, then one line of the ledger `ok …` (Supervision.act: by the instance, the verb, the card, its run or, for a verb
      on no card, the caller's session, the episode).
 Steps 2 to 8 refuse with Done 3 and one ledger line `refused: <why>`, and write nothing else (a log is allowed under NO_IMPROVE).
-The caps are read and the line written under runtime/supervision/verbs.lock, so two calls never both pass a cap.
+The caps are read and the line written under runtime/supervision/verbs.lock, so two calls never both pass a cap. An aside's
+turn (up to SUP_ASIDE_TIMEOUT_S) runs outside it: under the lock a `pending` line reserves SUP_ASIDE_USD (supervise_caps counts it
+in both caps), after the turn its final line (same `hold` id) supersedes it; a turn killed meanwhile leaves the reservation counted.
 
 The episode a cap « per episode » counts in comes from `episode(card_class)` (default supervise_caps.default_episode: card,
 class and key; SUP-2 will pass its own ids).
@@ -34,7 +36,7 @@ runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (
 (runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
 expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
-no open Board Master card on it, supervise_caps.evidence_refusal; dropped through the `ideas` port, ProposalFlow.idea on the
+no open Board Master card on it, supervise_caps.evidence_refusal; only the ids those incidents back kept, supervise_caps.cited; dropped through the `ideas` port, ProposalFlow.idea on the
 orchestrated path with source boardmaster whatever the board's card_mode; one line of memory/log/supervision/proposals.jsonl).
 """
 from __future__ import annotations
@@ -43,6 +45,8 @@ import json
 import os
 import re
 import tempfile
+import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -54,14 +58,14 @@ from guildery.domain.custody import CustodyRefused
 from guildery.domain.moment import PARIS
 from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
-from guildery.repository.side_ask import Ask, ClaudeAsk, SideAsk
+from guildery.repository.side_ask import Answer, Ask, ClaudeAsk, SideAsk
 from guildery.repository.state_store import StateStore
 from guildery.service._tick_cards import GRANT, RETRY
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, Scan, Supervision, landed_cards, proposals
+from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, Scan, Supervision, landed_cards, proposals
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
@@ -193,24 +197,35 @@ class SupervisorVerbs:
             holder = self._custody.holder(c.card) if kind == supervise_caps.TM else who
             if holder != who:
                 return self._refuse(by, c, ctx, f"{c.card}: not in {who}'s custody ({holder or 'no one'} holds it)")
+        effect = lambda: getattr(self, "_" + c.verb.replace("-", "_"))(c, who, scan)   # noqa: E731
         with self._store.lock(self._home / LOCK):
             why = supervise_caps.refusal(c.verb, kind=kind, card_class=scan.card_class.cls if scan else "", lines=self._ledger(),
                                          by=who, card=c.card, episode=ctx.get("episode", ""), wake=wake, now=self._clock(), tz=PARIS)
             if why:
                 return self._refuse(by, c, ctx, why)
-            try:
-                out, said, cost = getattr(self, "_" + c.verb.replace("-", "_"))(c, who, scan)
-            except _Refused as e:
-                if e.code != 3:
-                    return Done(e.code, reason=e.reason)
-                return self._refuse(by, c, ctx, e.reason)
-            except _Failed as e:
-                self._sup.act(by, c.verb, **ctx, cost_usd=e.cost, result=f"failed: {e.reason}")
-                return Done(1, reason=e.reason)
-            except OSError as e:
-                self._sup.act(by, c.verb, **ctx, result=f"failed: {e}")
-                return Done(1, reason=f"{c.verb}: {e}")
-            self._sup.act(by, c.verb, **ctx, cost_usd=cost, result="ok" + (f" {said}" if said else ""))
+            if c.verb != "aside":
+                return self._effect(by, c, ctx, effect)
+            if why := self._aside_cap(who):
+                return self._refuse(by, c, ctx, why)
+            hold = self._reserve(by, ctx)
+        return self._effect(by, c, ctx, effect, hold)   # the turn, the verbs' lock released: its reservation stands for it
+
+    def _effect(self, by: str, c: Call, ctx: dict, effect: Callable[[], tuple[str, str, float | None]], hold: dict | None = None) -> Done:
+        """`effect` run, then its line of the ledger: `ok …`, `failed: …` (Done 1) or a refusal (Done 3). With `hold` (an aside's
+        reservation), the line carries its id and a failure's unknown cost is the reserved one."""
+        try:
+            out, said, cost = effect()
+        except _Refused as e:
+            if e.code != 3:
+                return Done(e.code, reason=e.reason)
+            return self._refuse(by, c, ctx, e.reason)
+        except _Failed as e:
+            self._line(by, c.verb, ctx, e.cost, f"failed: {e.reason}", hold)
+            return Done(1, reason=e.reason)
+        except OSError as e:
+            self._line(by, c.verb, ctx, hold["cost_usd"] if hold else None, f"failed: {e}", hold)
+            return Done(1, reason=f"{c.verb}: {e}")
+        self._line(by, c.verb, ctx, cost, "ok" + (f" {said}" if said else ""), hold)
         return Done(0, out)
 
     # ------------------------------------------------------------------ the verbs: (text for the caller, what the ledger says)
@@ -225,28 +240,26 @@ class SupervisorVerbs:
         card (its state, its run's last ASIDE_STEPS steps, its journal's tail) on the scout model. A fork that fails having
         spent nothing (no cost said, not a timeout) falls back once to the digest. The answer goes to the caller and to
         memory/log/supervision/asides.jsonl; never to the run, its session or the card's journal. A turn that fails is
-        _Failed with its cost (SUP_ASIDE_USD when unknown), nothing kept. Refused when the caller's family cannot pay it today."""
+        _Failed with its cost (SUP_ASIDE_USD when unknown), nothing kept. Run outside the verbs' lock, its reservation written
+        first (`call`); the fork and its fallback share SUP_ASIDE_TIMEOUT_S (100 s), under a supervisor's Bash tool's 120 s."""
         usd = self._settings.number("SUP_ASIDE_USD", 0.5)
         sessions = self._sessions.list(settle=False)
-        family = supervise_caps.family_of(who)
-        cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
-        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in sessions)
-        spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
-        if spent + usd > cap:
-            raise _Refused(f"aside: {family} spent {spent:g}/{cap:g} $ today, an aside of {usd:g} $ would pass the cap")
         q = c.text.strip()
-        timeout = self._settings.number("SUP_ASIDE_TIMEOUT_S", 180)
+        deadline = time.monotonic() + self._settings.number("SUP_ASIDE_TIMEOUT_S", 100)
         run = next((s for s in sessions if s.id == scan.signals.run_id), None) if scan.signals.run_id else None
         tier, a = "digest", None
         if run is not None and self._fork_tier(run, usd) == "fork":
             tier = "fork"
             a = self._asker.ask(Ask(FORK_FRAME.format(who=who) + q + "\n", run.model, usd, run.cwd, resume=run.session,
-                                    timeout_s=timeout))
+                                    timeout_s=deadline - time.monotonic()))
             if a.code not in (0, 124) and not a.cost_usd:
                 tier, a = "digest", None
+                if deadline - time.monotonic() < 1:
+                    a = Answer(124)
         if a is None:
-            a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5",
-                                    usd, tempfile.gettempdir(), timeout_s=timeout))
+            with tempfile.TemporaryDirectory(prefix="guildery-aside-") as private:   # 0700, removed after: never shared /tmp
+                a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5",
+                                        usd, private, timeout_s=deadline - time.monotonic()))
         if a.code != 0:
             why = "timeout" if a.code == 124 else "claude not found" if a.code == 127 else "budget spent" if a.capped else f"exit {a.code}"
             raise _Failed(f"aside: {why}{': ' + ' '.join(a.text.split())[:200] if a.text.strip() else ''}",
@@ -344,8 +357,10 @@ class SupervisorVerbs:
         return self._nudge(c, who, scan, REBASE.format(card=c.card))
 
     def _retry(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """runtime/cards/<id>.retry {at, by, run}: the tick zeroes the card's tries and resumes its last run."""
-        self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
+        """runtime/cards/<id>.retry {at, by, run}, under the card's lock like `stop`: the tick zeroes the card's tries and resumes
+        its last run (it renames the file before reading it, so a retry written meanwhile waits for its next pass)."""
+        with self._store.lock(self._home / CARD_LOCK.format(c.card)):
+            self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
         return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", "", None
 
     def _stop(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
@@ -405,11 +420,12 @@ class SupervisorVerbs:
         lines = proposals(self._home)
         landed = landed_cards(self._home, {d["card"] for d in lines}, min((str(d.get("at") or "")[:10] for d in lines), default=""))
         open_ = supervise_caps.open_cards(lines, self._cards.journals(), landed)
-        if why := supervise_caps.evidence_refusal(doc, self._sup.incidents(supervise_caps.EVIDENCE_DAYS), open_, self._clock()):
+        incidents = list(self._sup.incidents(supervise_caps.EVIDENCE_DAYS))
+        if why := supervise_caps.evidence_refusal(doc, incidents, open_, self._clock()):
             raise _Refused(why)
         if self._ideas is None:
             raise _Failed("propose: no idea port")
-        episodes = list(dict.fromkeys(doc["evidence"]))
+        episodes = supervise_caps.cited(doc, incidents, self._clock())
         text = IDEA.format(idea=doc["idea"].strip(), cause=doc["cause"], episodes=", ".join(episodes),
                            effect=" ".join(doc["expected_effect"].split()))
         try:
@@ -431,6 +447,38 @@ class SupervisorVerbs:
         return f"told {c.to} ({path.name})\n", path.name, None
 
     # ------------------------------------------------------------------ internal
+
+    def _aside_cap(self, who: str) -> str:
+        """Why the caller's family cannot pay an aside (SUP_ASIDE_USD) today, "" when it can: its runs and the ledger's costs,
+        a pending aside's reservation included (supervise_caps.spent)."""
+        usd = self._settings.number("SUP_ASIDE_USD", 0.5)
+        family = supervise_caps.family_of(who)
+        cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
+        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in self._sessions.list(settle=False))
+        spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
+        if spent + usd > cap:
+            return f"aside: {family} spent {spent:g}/{cap:g} $ today, an aside of {usd:g} $ would pass the cap"
+        return ""
+
+    def _reserve(self, by: str, ctx: dict) -> dict:
+        """An aside's reservation, written under the verbs' lock before its turn: a `pending` line costing SUP_ASIDE_USD, which
+        both caps count until the turn's final line (same `hold`) supersedes it; a turn killed meanwhile leaves it counted."""
+        hold = {"hold": uuid.uuid4().hex[:12], "cost_usd": self._settings.number("SUP_ASIDE_USD", 0.5)}
+        self._line(by, "aside", ctx, hold["cost_usd"], supervise_caps.PENDING, hold)
+        return hold
+
+    def _line(self, by: str, verb: str, ctx: dict, cost: float | None, result: str, hold: dict | None) -> None:
+        """One ledger line: Supervision.act, or with `hold` the same line plus its `hold` id (under the ledger's lock)."""
+        if hold is None:
+            self._sup.act(by, verb, **ctx, cost_usd=cost, result=result)
+            return
+        line: dict = {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "by": by, "verb": verb}
+        line.update({k: v for k, v in ctx.items() if v})
+        if cost is not None:
+            line["cost_usd"] = cost
+        line.update(result=result, hold=hold["hold"])
+        with self._store.lock(self._home / SUP / "actions.lock"):
+            self._store.append(self._home / ACTIONS, json.dumps(line, ensure_ascii=False) + "\n")
 
     def _retry_doc(self, who: str, run: str) -> dict:
         return {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "by": who, "run": run}

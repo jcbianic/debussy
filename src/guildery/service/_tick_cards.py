@@ -22,7 +22,8 @@ a close:
 also read. The card's cap is CARD_BUDGET_USD plus every grant, and a grant dated after the last run's start lifts that run's
 budget_exceeded; budget_said is reset once the card is under its cap again. A resume keeps its run's cap (Sessions.open).
 
-`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed: JSON {"at", "by": director|<role>, "run": <run id>},
+`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed (renamed to <id>.retry.taken before it is read, so
+a retry a supervisor writes meanwhile is never deleted unread: it waits for the next pass): JSON {"at", "by": director|<role>, "run": <run id>},
 a plain timestamp (legacy) still read. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
 naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
 A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again. The first one is
@@ -112,14 +113,16 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
     before = json.dumps(st, sort_keys=True)
     retry = p.home / RETRY.format(cid)
     named = None   # the run a « Relancer » names: the only way a stopped run is resumed
-    if retry.exists():
+    taken = retry.with_name(retry.name + ".taken")   # renamed before it is read: a retry written meanwhile waits for the next pass
+    if retry.exists() and not p.dry:
+        retry.replace(taken)
         st["respawns"], st["capped_said"] = 0, False
         try:
-            doc = json.loads(p.store.read(retry))
+            doc = json.loads(p.store.read(taken))
         except ValueError:   # the legacy plain timestamp
             doc = None
         named = str(doc["run"]) if isinstance(doc, dict) and doc.get("run") else None
-        p.remove(retry)
+        p.remove(taken)
     try:
         _drive(p, x, cid, j, template, runs, st, role, done, named)
     finally:

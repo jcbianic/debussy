@@ -6,10 +6,12 @@
     kind_of(role)         tm for a tm-<board>-<n>, boardmaster for the Board Master, "" for any other role
     family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), boardmaster
     spent(family, runs, lines, now=…, tz=…)   what a family spent in the Paris day of `now` (runs and ledger costs)
+    settled(lines)        the ledger's lines without the pending ones a final line (same `hold`) superseded
     aside_tier(flag, agent=…, …)   fork or digest: which tier an aside takes (SUP_ASIDE_FORK and the card's last run)
     default_episode(c)    <card>:<class>:<key>, the episode a cap « per episode » counts in (SUP-2 brings its own ids)
 
-A Rule's `by_kind` overrides its caps for one kind of caller (`Rule.of(kind)`). A cap counts the ledger's lines (runtime/supervision/actions.jsonl, as dicts) of the same verb whose result starts with « ok »:
+A Rule's `by_kind` overrides its caps for one kind of caller (`Rule.of(kind)`). A cap counts the ledger's lines (runtime/supervision/actions.jsonl, as dicts) of the same verb whose result starts with « ok » or « pending » (an aside's reservation
+while its turn runs, or left by a killed one; `settled` drops it once its final line, same `hold`, follows: `spent` likewise):
 per episode (same card and episode), per card per day, per card for its lifetime, per caller per day (same `by`), per wake
 (same `by` and `run`: a verb that targets no run stores the caller's session in `run`). A day is the Paris day of `now` (the
 `tz` the service passes); a line whose `at` is no instant counts for no day. No I/O, no clock.
@@ -36,6 +38,8 @@ or a budget):
     evidence_refusal(doc, incidents, open_, now) -> str   why the evidence does not hold ("" when it does): fewer than
         EVIDENCE_MIN distinct episode ids among the incidents of the doc's cause in the last EVIDENCE_DAYS days, or an open
         Board Master card on that cause already (`open_`: open_cards' map)
+    cited(doc, incidents, now) -> [str]   the doc's evidence that those incidents back, in order, once each: the ids a proposal
+        keeps (an invented one never reaches the idea's text nor proposals.jsonl)
     open_cards(lines, journals, landed) -> {cause: [card]}   the proposals (memory/log/supervision/proposals.jsonl's lines)
         whose card is armed, not closed and not landed: the retro and the Board Master propose nothing more on those causes
 
@@ -56,6 +60,7 @@ from .incidents import CAUSES, Incident
 from .supervision import CardClass
 
 TM, BM = "tm", "boardmaster"
+PENDING = "pending"   # a ledger line's result while its verb's turn runs (an aside), until its final line (same `hold`) follows
 NUDGE = ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving")
 _WHO = {TM: "a task-master", BM: "the Board Master"}
 
@@ -150,12 +155,20 @@ def spent(family: str, runs: Iterable[tuple[str, str, float]], lines: Iterable[d
         return t is not None and t.astimezone(tz).date() == day
 
     total = sum(usd or 0.0 for role, at, usd in runs if family_of(role) == family and today(at))
-    for line in lines:
+    for line in settled(lines):
         cost = line.get("cost_usd")
         if (isinstance(cost, (int, float)) and not isinstance(cost, bool) and family_of(str(line.get("by") or "")) == family
                 and today(str(line.get("at") or ""))):
             total += cost
     return round(total, 2)
+
+
+def settled(lines: Iterable[dict]) -> list[dict]:
+    """The ledger's lines, a `pending` line (a reservation: an aside in its turn, or killed in it) dropped once a line with its
+    `hold` follows it (the turn's final line, ok or failed, its real cost)."""
+    lines = list(lines)
+    final = {l.get("hold") for l in lines if l.get("hold") and not str(l.get("result") or "").startswith(PENDING)}
+    return [l for l in lines if not (str(l.get("result") or "").startswith(PENDING) and l.get("hold") in final)]
 
 
 def aside_tier(flag: str, *, agent: str, session: str, transcript: bool, cwd: bool, running: bool,
@@ -196,7 +209,7 @@ def refusal(verb: str, *, kind: str, card_class: str = "", lines: Iterable[dict]
         t = moment.parse(line.get("at")) if line.get("at") else None
         return t is not None and t.astimezone(tz).date() == day
 
-    done = [l for l in lines if l.get("verb") == verb and str(l.get("result") or "").startswith("ok")]
+    done = [l for l in settled(lines) if l.get("verb") == verb and str(l.get("result") or "").startswith(("ok", PENDING))]
     on_card = [l for l in done if l.get("card") == card]
     mine = [l for l in done if l.get("by") == by]
     caps = ((rule.episode, [l for l in on_card if l.get("episode") == episode], f"{rule.episode} per episode ({episode})"),
@@ -230,12 +243,19 @@ def proposal_faults(doc) -> list[str]:
     return out
 
 
-def evidence_refusal(doc: Mapping, incidents: Iterable[Incident], open_: Mapping[str, list[str]], now: datetime) -> str:
-    """Why the proposal `doc`'s evidence does not hold, "" when it does (the module's doc)."""
+def cited(doc: Mapping, incidents: Iterable[Incident], now: datetime) -> list[str]:
+    """The episode ids of `doc`'s evidence that are incidents of its cause in the last EVIDENCE_DAYS days, in the doc's order,
+    once each: what a proposal keeps (an id it cites but no incident backs is dropped)."""
     cause = doc["cause"]
     since = now.timestamp() - EVIDENCE_DAYS * 86400
     known = {i.episode for i in incidents if i.episode and i.cause == cause and i.at is not None and i.at.timestamp() >= since}
-    n = len(set(doc["evidence"]) & known)
+    return [e for e in dict.fromkeys(doc["evidence"]) if e in known]
+
+
+def evidence_refusal(doc: Mapping, incidents: Iterable[Incident], open_: Mapping[str, list[str]], now: datetime) -> str:
+    """Why the proposal `doc`'s evidence does not hold, "" when it does (the module's doc)."""
+    cause = doc["cause"]
+    n = len(cited(doc, incidents, now))
     if n < EVIDENCE_MIN:
         return (f"propose: {n} of the episodes cited {'is an incident' if n == 1 else 'are incidents'} of cause {cause} in the last "
                 f"{EVIDENCE_DAYS} days, {EVIDENCE_MIN} at least")

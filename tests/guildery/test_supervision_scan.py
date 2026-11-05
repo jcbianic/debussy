@@ -230,6 +230,17 @@ class GatherState(Gather):
         self.assertEqual(sorted(self.scan()), ["c1"])
         self.assertEqual(self.cls(), "restarting")
 
+    def test_a_scan_of_some_cards_classifies_those_only_as_the_whole_scan_does(self):
+        for cid in ("c1", "c2", "c3"):
+            self.card(cid)
+        self.card("c4", mode="classic")
+        self.put_run("R2", "c2", started=60)
+        whole = self.scan()
+        part = {s.card_class.card: s for s in self.sup().scan(cards={"c2", "c3", "c4", "nope"})}
+        self.assertEqual(sorted(part), ["c2", "c3"])
+        self.assertEqual({k: v.card_class for k, v in part.items()}, {k: whole[k].card_class for k in ("c2", "c3")})
+        self.assertEqual(self.sup().scan(cards=()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

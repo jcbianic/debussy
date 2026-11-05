@@ -3,10 +3,11 @@
     answer = ClaudeAsk(prices).ask(Ask(question, model, budget_usd, cwd, resume="", timeout_s=180))
 
 `claude -p --output-format json --model M --tools "" --no-session-persistence --max-budget-usd B`, the settings every
-session of the Guildery gets (agent_runner.SETTINGS, `--setting-sources project,local --strict-mcp-config`), stdin the
-question, in `cwd`. With `resume` (a Claude session), `--resume R --fork-session`: the turn reads that session's whole context
-as a fork, and nothing is written to it (tier 3, behind the spike tests/spike/aside_fork.py). Without, the question carries its
-own context (tier 2, the digest). It runs through repository/command.run: 127 the binary missing, 124 past `timeout_s` (the
+session of the Guildery gets (agent_runner.SETTINGS, `--strict-mcp-config`), stdin the question, in `cwd`. With `resume` (a
+Claude session), `--resume R --fork-session` and `--setting-sources project,local` (the run's own folder): the turn reads that
+session's whole context as a fork, and nothing is written to it (tier 3, behind the spike tests/spike/aside_fork.py). Without,
+the question carries its own context (tier 2, the digest) and `--setting-sources local` only: no folder's project settings
+(the caller gives it a fresh private folder, never a shared one like /tmp where anyone may plant .claude/settings.json). It runs through repository/command.run: 127 the binary missing, 124 past `timeout_s` (the
 process killed, its cost unknown). The output is read by domain/run_reading.summarize: the result's text, total_cost_usd,
 and `capped` when the budget stopped it (--max-budget-usd is checked after the turn: the cost may pass it a little).
 
@@ -60,8 +61,9 @@ class ClaudeAsk:
         self._prices, self._claude, self._run = prices, claude, run
 
     def ask(self, a: Ask) -> Answer:
+        sources = "project,local" if a.resume else "local"
         argv = [self._claude, "-p", "--output-format", "json", "--model", a.model, "--tools", "", "--no-session-persistence",
-                "--max-budget-usd", f"{a.budget_usd:g}", "--setting-sources", "project,local", "--strict-mcp-config",
+                "--max-budget-usd", f"{a.budget_usd:g}", "--setting-sources", sources, "--strict-mcp-config",
                 "--settings", SETTINGS]
         if a.resume:
             argv += ["--resume", a.resume, "--fork-session"]

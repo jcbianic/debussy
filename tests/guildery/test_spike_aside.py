@@ -18,7 +18,8 @@ SCRIPT = ROOT / "tests/spike/aside_fork.py"
 
 # A fake Claude Code: --help, a seed (--session-id), a resume (appends), a fork (--fork-session, --no-session-persistence:
 # writes nothing). FAKE_MODE=leak: the fork appends its question to the original transcript; FAKE_MODE=nologin: every
-# call says it is not logged in.
+# call says it is not logged in. A resume with --tools Bash (--live) writes its prompt at once, its Bash tool_use 1.5 s later,
+# then « runs » it 3 s; each fork appends to CLAUDE_CONFIG_DIR/forks whether that tool_use was in the transcript.
 FAKE = r'''#!{python}
 import json, os, re, sys
 args = sys.argv[1:]
@@ -50,9 +51,23 @@ else:
     word = re.search(r"PLUM-[0-9a-f]+", before).group(0)
     answer = "The code word is " + word + "."
     if "--fork-session" in args:
+        with open(os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "forks"), "a") as f:
+            f.write(("tool_use" if '"tool_use"' in before else "no tool_use") + "\n")
         if mode == "leak":
             with open(path, "a") as f:
                 f.write(turn(q, answer))
+    elif opt("--tools") == "Bash":
+        import time
+        with open(path, "a") as f:
+            f.write(json.dumps({{"type": "user", "message": {{"content": q}}}}) + "\n")
+        time.sleep(1.5)
+        with open(path, "a") as f:
+            f.write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "tool_use", "name": "Bash",
+                                                                               "input": {{"command": "sleep 40"}}}}]}}}}) + "\n")
+        time.sleep(3)
+        answer = "DONE"
+        with open(path, "a") as f:
+            f.write(json.dumps({{"type": "assistant", "message": {{"content": answer}}}}) + "\n")
     else:
         with open(path, "a") as f:
             f.write(turn(q, answer + " I saw no canary."))
@@ -122,6 +137,13 @@ class Spike(unittest.TestCase):
         self.assertEqual(code, 1, out + err)
         checks = {c["name"]: c["ok"] for c in json.loads(out)["checks"]}
         self.assertFalse(checks["original-unchanged"])
+
+    def test_live_forks_once_the_bash_tool_is_in_flight_not_on_the_prompt_s_own_words(self):
+        self.fake()
+        code, out, err = self.run_spike("--live")
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue({c["name"]: c["ok"] for c in json.loads(out)["checks"]}["live"])
+        self.assertEqual((self.claude_dir / "forks").read_text().splitlines()[-1], "tool_use")
 
     def test_it_cleans_up_its_own_folders_only(self):
         self.fake()
