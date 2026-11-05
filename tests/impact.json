@@ -199,7 +199,7 @@
   "src/guildery/service/_tick_supervise.py": ["tests/guildery/test_tick_supervise.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_tick_dry.py", "tests/test_architecture.py"],
   "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
-  "tests/spike/aside_fork.py": ["tests/guildery/test_spike_aside.py"],
+  "tests/spike/aside_fork.py": ["tests/test_spike_aside.py"],
   "src/guildery/repository/side_ask.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/side_ask_fake.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py"],
   "src/guildery/domain/presence.py": ["tests/guildery/test_presence.py", "tests/guildery/test_supervision_scan.py", "tests/guildery/test_supervise_verbs.py", "tests/test_console2_gateway.py", "tests/test_architecture.py"],

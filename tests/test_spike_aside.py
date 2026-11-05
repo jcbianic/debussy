@@ -1,4 +1,5 @@
 """tests/spike/aside_fork.py: the spike of SUP-10 (design § 9, tier 3), run by the Director on the live machine.
+Here in the subprocess tier (tests/*.py), not tests/guildery/: it starts the script and a fake `claude` that sleeps.
 
 Hermetic here: the script never meets a real `claude`. With none on PATH, or one whose --help has no --fork-session, it skips
 (exit 77, « skip: … »); against a fake `claude` (this file's FAKE, a Python script that keeps transcripts under
@@ -18,8 +19,8 @@ SCRIPT = ROOT / "tests/spike/aside_fork.py"
 
 # A fake Claude Code: --help, a seed (--session-id), a resume (appends), a fork (--fork-session, --no-session-persistence:
 # writes nothing). FAKE_MODE=leak: the fork appends its question to the original transcript; FAKE_MODE=nologin: every
-# call says it is not logged in. A resume with --tools Bash (--live) writes its prompt at once, its Bash tool_use 1.5 s later,
-# then « runs » it 3 s; each fork appends to CLAUDE_CONFIG_DIR/forks whether that tool_use was in the transcript.
+# call says it is not logged in. A resume with --tools Bash (--live) writes its prompt at once, its Bash tool_use 0.2 s later,
+# then « runs » it 2 s; each fork appends to CLAUDE_CONFIG_DIR/forks whether that tool_use was in the transcript.
 FAKE = r'''#!{python}
 import json, os, re, sys
 args = sys.argv[1:]
@@ -60,11 +61,11 @@ else:
         import time
         with open(path, "a") as f:
             f.write(json.dumps({{"type": "user", "message": {{"content": q}}}}) + "\n")
-        time.sleep(1.5)
+        time.sleep(0.2)
         with open(path, "a") as f:
             f.write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "tool_use", "name": "Bash",
                                                                                "input": {{"command": "sleep 40"}}}}]}}}}) + "\n")
-        time.sleep(3)
+        time.sleep(2)
         answer = "DONE"
         with open(path, "a") as f:
             f.write(json.dumps({{"type": "assistant", "message": {{"content": answer}}}}) + "\n")
