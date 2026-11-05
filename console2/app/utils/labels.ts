@@ -96,12 +96,12 @@ export const L = {
     awaitingMergeHint: "La PR attend une fusion humaine (fusion automatique désactivée)",
     awaitingPublishHint: "PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur",
     groups: { framing: "Cadrage", review: "Revue", delivery: "Livraison", observability: "Observabilité" },
-    tabs: { echanges: "Échanges", cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
+    tabs: { echanges: "Échanges", cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", conception: "Conception", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
       livraison: "Livraison", livrables: "Livrables", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche", dag: "DAG de session" },
     // Les signes d'un onglet du rail et le mot de son nombre (singulier, pluriel) : lus par les lecteurs d'écran et en infobulle.
     marks: { running: "en cours", fail: "dernier run en échec", draft: (n: number) => `${n} ${n === 1 ? "brouillon" : "brouillons"} de commentaire`, todo: "à traiter", pickPiste: "piste à choisir", stale: "captures périmées" },
     tabUnit: {
-      echanges: ["demande ouverte", "demandes ouvertes"], questions: ["question ouverte", "questions ouvertes"], pistes: ["piste", "pistes"], prototype: ["écran", "écrans"],
+      echanges: ["demande ouverte", "demandes ouvertes"], questions: ["question ouverte", "questions ouvertes"], pistes: ["piste", "pistes"], prototype: ["écran", "écrans"], conception: ["question ouverte", "questions ouvertes"],
       diff: ["fichier", "fichiers"], tests: ["run", "runs"], ecrans: ["capture", "captures"], metriques: ["métrique hors seuil", "métriques hors seuil"],
       sessions: ["nœud", "nœuds"], livraison: ["itération", "itérations"], livrables: ["fichier", "fichiers"], journal: ["entrée", "entrées"],
     } as Record<string, [string, string]>,
@@ -135,6 +135,15 @@ export const L = {
       validateBtn: "Valider", refuse: "Refuser", refuseNote: "Dis pourquoi tu refuses (l'orchestrateur le reçoit).", refuseConfirm: "Confirmer le refus", cancel: "Annuler",
       sent: "Envoyé à l'orchestrateur", sentWhy: "il reprend à la prochaine passe du tick (au plus une minute)", notSent: "Non envoyé",
       resumeWhy: "L'orchestrateur reprend à la prochaine passe du tick (au plus une minute)", validated: "Validation donnée", refused: "Refus envoyé",
+    },
+    // L'onglet Conception (groupe Cadrage) : la phase de conception optionnelle d'une carte orchestrée, sortie d'Échanges.
+    conception: {
+      intro: "La conception de la carte : les variantes d'écran que l'orchestrateur te propose et la question qui les accompagne. Tu choisis ici, pas dans Échanges.",
+      recommended: "recommandé", freeLabel: "Réponse libre", freeHint: "Un mélange, une retouche (« B + les icônes de A »)… : écris-le, l'orchestrateur te lit à sa prochaine reprise.",
+      freeOff: "Ce cœur ne reçoit pas de réponse pour cette carte.", freeClosed: "La carte est fermée : l'orchestrateur ne lit plus rien.", send: "Envoyer ma réponse",
+      screens: "Écrans proposés", history: "Historique", noOpen: "Aucune question de conception n'attend ta réponse.", noAnswer: "Aucune réponse pour l'instant", answerOf: "Ta réponse",
+      screensIntro: "Les variantes d'écran à départager : ce que la carte pourrait donner à voir.",
+      optionsAria: "Options de la question de conception",
     },
     proto: { intro: "Les écrans proposés, avant le Go : ce que la carte doit donner à voir.", alt: (name: string) => `Prototype : ${name}` },
     deliverables: {

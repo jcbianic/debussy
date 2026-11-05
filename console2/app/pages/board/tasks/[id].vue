@@ -2,7 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
+import { defaultTabFor, designTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -24,6 +24,8 @@ const proto = useCardProto(taskId);
 const deliverables = useCardDeliverables(taskId);
 // Les échanges (`card-exchanges`) : le journal d'une carte orchestrée ; l'onglet n'existe que pour elle.
 const exchanges = useCardExchanges(taskId);
+// La conception (hors des lignes d'Échanges) : son onglet, son nombre, son point, et le point d'Échanges sans l'attente de la seule conception (cardTabs).
+const design = computed(() => designTabs(detail.value.core?.exchanges, taskId.value));
 // Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
 const card = computed(() => {
   const c = snapCard.value;
@@ -67,6 +69,8 @@ const hasTab = (id: TabId): boolean => {
     case "questions": return full.value ? has("card-questions") : d.questions.length > 0;
     // Le prototype n'est jamais simulé : seulement les écrans que le cœur sert (`card-proto`).
     case "prototype": return has("card-proto") && proto.value.length > 0;
+    // La phase Conception (optionnelle) : seulement pour une carte orchestrée dont le journal porte une question de conception ; ses écrans sont ceux du prototype.
+    case "conception": return has("card-exchanges") && !!d.core?.exchanges && design.value.present;
     // Démo mock : fiche complète simulée. Vrai cœur : l'onglet existe dès que la section est servie (le diff peut manquer pour une carte précise).
     case "diff": return full.value ? has("card-diff") : !!d.diff;
     case "tests": return d.runs.length > 0 || has("card-runs");
@@ -92,7 +96,8 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
 const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
-const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step });
+// Tant qu'une question de conception est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier.
+const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open });
 const activeStep = computed(() => focus.value ?? card.value!.step);
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
@@ -139,6 +144,7 @@ const counts = computed<Partial<Record<TabId, number>>>(() => ({
   questions: openQuestions.value.length,
   pistes: detail.value.pistes?.pistes.length ?? 0,
   prototype: proto.value.length,
+  conception: design.value.conception.count,
   tests: runs.value.length,
   ecrans: keys.value.length,
   metriques: metricsAlert.value,
@@ -152,7 +158,8 @@ const counts = computed<Partial<Record<TabId, number>>>(() => ({
 const empty = (id: string) => (id === "pistes" && !hasPistes.value) || (id === "ecrans" && !keys.value.length) || (id === "metriques" && !detail.value.metrics?.length) || (id === "tests" && !runs.value.length);
 // Ce que chaque onglet signale en plus de son nombre : le rail en tire ses points, son anneau, ses brouillons et leur texte.
 const states = computed<Partial<Record<TabId, TabState>>>(() => ({
-  echanges: { dot: detail.value.core?.exchanges?.awaiting ? L.card.exchanges.awaiting : undefined },
+  echanges: design.value.echanges,
+  conception: design.value.conception.state,
   questions: { dot: openQuestions.value.length ? L.card.marks.todo : undefined },
   pistes: { dot: detail.value.pistes && !detail.value.pistes.chosen ? L.card.marks.pickPiste : undefined },
   ecrans: { warn: staleKeys.value ? L.card.marks.stale : undefined },
@@ -215,6 +222,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardPistesPane v-else-if="tab === 'pistes'" :card="card" :detail="detail" />
         <CardQuestionsPane v-else-if="tab === 'questions'" :card="card" :detail="detail" />
         <CardPrototypePane v-else-if="tab === 'prototype'" :screens="proto" />
+        <CardConceptionPane v-else-if="tab === 'conception'" :card="card" :detail="detail" :screens="proto" />
         <CardDiffPane v-else-if="tab === 'diff'" :detail="detail" />
         <CardTestsPane v-else-if="tab === 'tests'" :detail="detail" />
         <CardDeliveryPane v-else-if="tab === 'livraison'" :card="card" :detail="detail" />

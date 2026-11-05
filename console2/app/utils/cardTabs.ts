@@ -1,13 +1,15 @@
 // Les onglets de la page d'une carte : leurs groupes et le choix de l'onglet actif, sans Vue, sans route.
 // La page (pages/board/tasks/[id].vue) dit quels onglets existent (`hasTab`, selon ce que le cœur sert) ; ce module dit
 // comment ils se rangent, lequel s'ouvre par défaut pour une étape, et ce que veut dire un `?vue=`.
+import type { ExchangesView } from "@contract";
+import { awaitsYou, designOf, rowsOf } from "./exchanges.ts";
 import { L } from "./labels.ts";
 
 const T = L.card.tabs;
 const G = L.card.groups;
 // `pip` : l'étape dont la pastille teinte le groupe (vide : aucun). `collapsible` : le groupe est replié tant qu'on n'y est pas. Échanges est le premier onglet de Cadrage : un groupe d'un seul onglet n'en est pas un.
 export const CARD_GROUPS = [
-  { name: G.framing, pip: "framing", tabs: [{ id: "echanges", label: T.echanges }, { id: "cadrage", label: T.cadrage }, { id: "pistes", label: T.pistes }, { id: "questions", label: T.questions }, { id: "prototype", label: T.prototype }] },
+  { name: G.framing, pip: "framing", tabs: [{ id: "echanges", label: T.echanges }, { id: "cadrage", label: T.cadrage }, { id: "pistes", label: T.pistes }, { id: "questions", label: T.questions }, { id: "prototype", label: T.prototype }, { id: "conception", label: T.conception }] },
   { name: G.review, pip: "review", tabs: [{ id: "diff", label: T.diff }, { id: "tests", label: T.tests }, { id: "ecrans", label: T.ecrans }, { id: "metriques", label: T.metriques }] },
   { name: G.delivery, pip: "delivered", tabs: [{ id: "livraison", label: T.livraison }, { id: "livrables", label: T.livrables }, { id: "postmortem", label: T.postmortem }] },
   { name: G.observability, pip: "", collapsible: true, tabs: [{ id: "dag", label: T.dag }, { id: "sessions", label: T.sessions }, { id: "orchestration", label: T.orchestration }, { id: "journal", label: T.journal }] },
@@ -27,9 +29,26 @@ const PREFER: Record<string, CardTabId[]> = {
 };
 
 // `stopped` : la livraison de la carte est arrêtée à cette étape ; elle s'ouvre sur Livraison, où l'arrêt et sa cause se lisent.
-export const defaultTabFor = (step: string, visibleIds: readonly string[], opts: { stopped?: boolean } = {}): CardTabId => {
+// `design` : une question de conception est ouverte ; c'est elle que le Director vient trancher, l'onglet Conception passe avant la préférence de l'étape.
+export const defaultTabFor = (step: string, visibleIds: readonly string[], opts: { stopped?: boolean; design?: boolean } = {}): CardTabId => {
   if (opts.stopped && visibleIds.includes("livraison")) return "livraison";
-  return (PREFER[step] ?? ["sessions"]).find((t) => visibleIds.includes(t)) ?? "cadrage";
+  const prefer = [...(opts.design ? (["conception"] as const) : []), ...(PREFER[step] ?? ["sessions"])];
+  return prefer.find((t) => visibleIds.includes(t)) ?? "cadrage";
+};
+
+// La phase Conception d'une carte orchestrée (ses questions sont hors des lignes d'Échanges) : l'onglet existe dès qu'une question de conception
+// a été posée (`present`, que la page recoupe avec `card-exchanges`) ; son nombre vaut 1 tant qu'une reste ouverte, avec son point « à toi » ;
+// le point d'Échanges ignore l'attente de la seule conception (`awaitsYou`).
+export const designTabs = (x: ExchangesView | undefined, task: string): { present: boolean; open: boolean; conception: { count: number; state: TabState }; echanges: TabState } => {
+  const d = designOf(x);
+  const open = !!d.open;
+  const E = L.card.exchanges;
+  return {
+    present: d.asks.length > 0,
+    open,
+    conception: { count: open ? 1 : 0, state: { dot: open ? E.awaiting : undefined } },
+    echanges: { dot: awaitsYou(x, rowsOf(x, task)) ? E.awaiting : undefined },
+  };
 };
 
 // Anciens noms de `?vue=` encore valables.

@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
+import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
+import { awaitsYou, rowsOf } from "./exchanges.ts";
 
 const ids = (gs: readonly { tabs: readonly { id: string }[] }[]) => gs.map((g) => g.tabs.map((t) => t.id));
 
 test("les groupes de la carte : quatre, aucun d'un seul onglet, Échanges en tête de Cadrage", () => {
   assert.deepEqual(ids(CARD_GROUPS), [
-    ["echanges", "cadrage", "pistes", "questions", "prototype"],
+    ["echanges", "cadrage", "pistes", "questions", "prototype", "conception"],
     ["diff", "tests", "ecrans", "metriques"],
     ["livraison", "livrables", "postmortem"],
     ["dag", "sessions", "orchestration", "journal"],
@@ -74,7 +76,7 @@ test("groupOpen : Observabilité est repliée par défaut, ouverte si l'onglet a
 });
 
 test("navTabs : les onglets joignables au clavier, sans ceux d'un groupe replié", () => {
-  assert.deepEqual(navTabs(all(), "cadrage", false), ["echanges", "cadrage", "pistes", "questions", "prototype", "diff", "tests", "ecrans", "metriques", "livraison", "livrables", "postmortem"]);
+  assert.deepEqual(navTabs(all(), "cadrage", false), ["echanges", "cadrage", "pistes", "questions", "prototype", "conception", "diff", "tests", "ecrans", "metriques", "livraison", "livrables", "postmortem"]);
   assert.deepEqual(navTabs(all(), "cadrage", true).slice(-4), ["dag", "sessions", "orchestration", "journal"]);
   assert.deepEqual(navTabs(all(), "sessions", false).slice(-4), ["dag", "sessions", "orchestration", "journal"]);
   assert.deepEqual(navTabs([], "cadrage", false), []);
@@ -135,7 +137,7 @@ test("unitFor : le mot du nombre de chaque onglet qui en affiche un, au singulie
   assert.equal(unitFor("tests", 1), "run");
   assert.equal(unitFor("metriques", 2), "métriques hors seuil");
   assert.equal(unitFor("metriques", "1"), "métrique hors seuil");
-  for (const id of ["echanges", "questions", "pistes", "prototype", "diff", "tests", "ecrans", "metriques", "sessions", "livraison", "livrables", "journal"] as const) {
+  for (const id of ["echanges", "questions", "pistes", "prototype", "conception", "diff", "tests", "ecrans", "metriques", "sessions", "livraison", "livrables", "journal"] as const) {
     assert.ok(unitFor(id, 2) && unitFor(id, 2) === unitFor(id, 2).toLowerCase(), id);
   }
   assert.equal(unitFor("cadrage", 3), "");
@@ -157,4 +159,68 @@ test("toggleLocked : l'en-tête d'un groupe repliable est inerte tant que l'ongl
   assert.equal(toggleLocked(obs, "diff"), false);
   assert.equal(toggleLocked(CARD_GROUPS[0], "echanges"), false);   // groupe non repliable : jamais verrouillé
   assert.equal(toggleLocked(CARD_GROUPS[1], "diff"), false);
+});
+
+test("Conception : un onglet de Cadrage, après Prototype (Prototype reste)", () => {
+  const cadrage = CARD_GROUPS[0].tabs.map((t) => t.id);
+  assert.equal(cadrage.indexOf("conception"), cadrage.indexOf("prototype") + 1);
+  assert.equal(CARD_GROUPS[0].tabs.find((t) => t.id === "conception")!.label, "Conception");
+  const gs = visibleGroups((id) => id === "prototype" || id === "conception");
+  assert.deepEqual(ids(gs), [["prototype", "conception"]]);
+});
+
+// Un journal orchestré : une question de conception (ouverte ou répondue) et, au choix, un cadrage ou une question ordinaire.
+const T = "2026-11-05-x1";
+const base = { awaiting: true, validating: false, ready: false, openQuestions: [] };
+const ask = (id: string, status: "open" | "answered", topic?: "conception"): ExchangeAskView => ({ id, text: `Question ${id} ?`, options: [{ id: "a", label: "A" }], validate: false, status, ...(topic ? { topic } : {}) });
+const e = (n: number, kind: ExchangeView["kind"], rest: Partial<ExchangeView> = {}): ExchangeView => ({ id: `t:${n}`, at: `2026-11-05T10:0${n}:00+01:00`, from: "orchestrator", kind, ...rest });
+const designOnly = (status: "open" | "answered"): ExchangesView => ({ ...base, awaiting: status === "open", entries: [e(0, "ask", { ask: ask("c1", status, "conception") })] });
+const withFrame: ExchangesView = { ...base, entries: [e(0, "ask", { ask: ask("c1", "open", "conception") }), e(1, "frame", { title: "Cadrage", asks: [ask("f1", "open")] })] };
+
+test("designTabs : une question de conception ouverte donne l'onglet, le nombre 1 et le point « à toi », sans allumer Échanges", () => {
+  const t = designTabs(designOnly("open"), T);
+  assert.equal(t.present, true);
+  assert.equal(t.open, true);
+  assert.equal(t.conception.count, 1);
+  assert.deepEqual(marksOf(t.conception.state), [{ kind: "dot", label: "à toi" }]);
+  assert.equal(unitFor("conception", t.conception.count), "question ouverte");
+  assert.deepEqual(marksOf(t.echanges), []);   // l'attente de la seule conception n'est pas celle d'Échanges
+});
+
+test("designTabs : une conception répondue garde l'onglet (historique) sans nombre ni point ; sans conception, pas d'onglet", () => {
+  const t = designTabs(designOnly("answered"), T);
+  assert.equal(t.present, true);
+  assert.equal(t.open, false);
+  assert.equal(t.conception.count, 0);
+  assert.deepEqual(marksOf(t.conception.state), []);
+  for (const x of [undefined, { ...base, entries: [e(0, "ask", { ask: ask("q", "open") })] } as ExchangesView]) {
+    const n = designTabs(x, T);
+    assert.equal(n.present, false);
+    assert.equal(n.conception.count, 0);
+  }
+});
+
+test("designTabs : un cadrage ou une question ordinaire à trancher allume Échanges, la conception ouverte allume son propre point", () => {
+  const t = designTabs(withFrame, T);
+  assert.deepEqual(marksOf(t.echanges).map((m) => m.kind), ["dot"]);
+  assert.equal(t.conception.count, 1);
+  assert.equal(marksOf(t.conception.state).length, 1);
+  assert.deepEqual(marksOf(designTabs({ ...base, entries: [e(0, "ask", { ask: ask("q", "open") })] }, T).echanges).map((m) => m.kind), ["dot"]);
+});
+
+test("defaultTabFor : tant qu'une question de conception est ouverte, Conception s'ouvre en premier, avant la préférence de l'étape", () => {
+  assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"], { design: true }), "conception");
+  assert.equal(defaultTabFor("framing", ["echanges", "cadrage", "conception"], { design: true }), "conception");
+  assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"], { design: false }), "echanges");
+  assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"]), "echanges");
+  // l'onglet absent : la préférence de l'étape reprend ; une livraison arrêtée garde la main.
+  assert.equal(defaultTabFor("building", ["echanges", "dag"], { design: true }), "echanges");
+  assert.equal(defaultTabFor("building", ["conception", "livraison"], { design: true, stopped: true }), "livraison");
+});
+
+test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais une attente sans conception le fait", () => {
+  const x = designOnly("open");
+  assert.equal(awaitsYou(x, rowsOf(x, T)), false);
+  const blocked: ExchangesView = { ...base, entries: [e(0, "blocked", { from: "engine", text: "bloqué" })] };
+  assert.deepEqual(marksOf(designTabs(blocked, T).echanges).map((m) => m.kind), ["dot"]);
 });

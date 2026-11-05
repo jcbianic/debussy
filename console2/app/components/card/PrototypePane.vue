@@ -3,13 +3,14 @@
 // un par écran, sa légende au-dessus (lue d'un coup d'œil, l'image fait 844 px de haut), en grand à 390 px. ← / → passent d'un écran à l'autre dans la visionneuse (ProofImage).
 import type { ProtoScreen } from "~/composables/card-detail/load";
 
-const props = defineProps<{ screens: ProtoScreen[] }>();
+// `intro` : le chapeau ; absent, celui du Prototype (avant le Go). La Conception, qui vient après le Go, donne le sien.
+const props = defineProps<{ screens: ProtoScreen[]; intro?: string }>();
 const gallery = computed(() => props.screens.map((s) => ({ src: s.src, alt: L.card.proto.alt(s.name) })));
 </script>
 
 <template>
   <div class="pane">
-    <p class="intro">{{ L.card.proto.intro }}</p>
+    <p class="intro">{{ intro ?? L.card.proto.intro }}</p>
     <ul class="screens">
       <li v-for="s in screens" :key="s.id">
         <figure>

@@ -5,7 +5,7 @@
 // construction), Valider / Refuser sur une demande de validation (le verdict de la barre du bas), un message libre (`message`). Tous s'écrivent dans
 // le journal de la carte ; l'orchestrateur les lit à sa prochaine reprise. Les verdicts Go / Ajuster / Rejeter restent ceux de la barre du bas.
 import type { ExchangeAskView } from "@contract";
-import type { ExchangeRow } from "~/utils/exchanges";
+import { awaitsYou, type ExchangeRow } from "~/utils/exchanges";
 import type { Card, CardDetail } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail; rows: ExchangeRow[] }>();
@@ -14,6 +14,8 @@ const { answer, sendMessage, can, isSending, closed } = useCardDetail(props.card
 const toast = useToast();
 const x = computed(() => props.detail.core?.exchanges);
 const E = L.card.exchanges;
+// « à toi » : l'attente de la carte, moins celle de la seule conception (son onglet a son propre point).
+const awaiting = computed(() => awaitsYou(x.value, props.rows));
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const label = (r: ExchangeRow): string => {
   switch (r.kind) {
@@ -83,7 +85,7 @@ const textOf = (r: ExchangeRow): string => {
     <p class="intro">{{ E.intro }}</p>
     <p v-if="x" class="state" role="status">
       <span class="chip">{{ E.phase }} : {{ x.phase ?? E.noPhase }}</span>
-      <span v-if="x.awaiting" class="chip you">{{ E.awaiting }}</span>
+      <span v-if="awaiting" class="chip you">{{ E.awaiting }}</span>
       <span v-if="x.ready" class="chip ok">{{ E.ready }}</span>
       <span v-if="x.blocked" class="chip bad">{{ E.blocked }} : {{ x.blocked }}</span>
     </p>
