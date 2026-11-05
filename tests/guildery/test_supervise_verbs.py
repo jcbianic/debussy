@@ -370,6 +370,27 @@ class Retry(Verbs):
         self.assertEqual(json.loads((self.home / self.RETRY).read_text()),
                          {"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "run": run.id})
 
+    def test_a_retry_is_written_under_the_card_s_lock(self):
+        self.spent()
+        locked, release = threading.Event(), threading.Event()
+
+        def hold():
+            with self.store.lock(self.home / "runtime/cards/c1.lock"):
+                locked.set()
+                release.wait(10)
+        holder = threading.Thread(target=hold)
+        holder.start()
+        self.addCleanup(holder.join, 10)
+        self.addCleanup(release.set)
+        self.assertTrue(locked.wait(5))
+        retry = threading.Thread(target=lambda: self.call("retry", card="c1"))
+        retry.start()
+        retry.join(0.5)
+        self.assertFalse((self.home / self.RETRY).exists())          # waits while the card's lock is held
+        release.set()
+        retry.join(10)
+        self.assertTrue((self.home / self.RETRY).exists())
+
     def test_once_per_episode(self):
         self.spent()
         self.call("retry", card="c1")

@@ -357,8 +357,10 @@ class SupervisorVerbs:
         return self._nudge(c, who, scan, REBASE.format(card=c.card))
 
     def _retry(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """runtime/cards/<id>.retry {at, by, run}: the tick zeroes the card's tries and resumes its last run."""
-        self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
+        """runtime/cards/<id>.retry {at, by, run}, under the card's lock like `stop`: the tick zeroes the card's tries and resumes
+        its last run (it renames the file before reading it, so a retry written meanwhile waits for its next pass)."""
+        with self._store.lock(self._home / CARD_LOCK.format(c.card)):
+            self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
         return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", "", None
 
     def _stop(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:

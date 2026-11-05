@@ -268,6 +268,30 @@ class Supervise(Cards):
         self.assertTrue(any("resumed after r1 (stopped)" in l for l in self.cards_log()))
         self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
 
+    def test_a_retry_written_while_the_tick_reads_the_last_one_waits_for_the_next_pass(self):
+        self.armed()
+        self.put_run(status="stopped")
+        retry = self.home / "runtime/cards/d1.retry"
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        new = {"at": "2026-01-01T00:01:00+00:00", "by": "tm-self-1", "run": "r1"}
+        h = self.beat()
+        store = self.pass_.store
+        read = store.read
+
+        def racing(path, *a, **kw):        # a supervisor's `retry` lands between the tick's read and its removal
+            got = read(path, *a, **kw)
+            if ".retry" in str(path):
+                store.read = read
+                store.write(retry, new)
+            return got
+        store.read = racing
+        h.step("cards")
+        self.assertEqual(self.opens(), [])                                  # the director's named r0, not the last run
+        self.assertEqual(json.loads(retry.read_text()), new)                # the supervisor's survives the tick's pass
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertFalse(retry.exists())
+
     def test_a_retry_naming_an_older_run_leaves_the_stopped_run_stopped(self):
         self.armed()
         self.put_run(id="r0", status="failed", age=900)
