@@ -591,6 +591,17 @@ class Forwarded(RoutedCase):
         self.step()
         self.assert_forwarded_once(f)
 
+    def test_two_pending_ones_of_the_same_key_forwarded_in_one_second_are_two_mails(self):
+        # the governor's mail is <UTC second>-<key>.md: the second must not overwrite the first (review X8)
+        f = self.escalated()
+        twin = f.with_name(f.name.replace(".md", "1.md"))
+        twin.write_text(f.read_text())
+        self.acts = "off"
+        self.step()
+        mails = sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))
+        self.assertEqual(len(mails), 2, [m.name for m in mails])
+        self.assertEqual(len(self.forwarded()), 2)
+
     def test_a_task_master_message_is_never_touched(self):
         h = self.beat()
         f = h._ports.supervision.post("boardmaster", "card d1 needs you", sender="tm-self-1")
