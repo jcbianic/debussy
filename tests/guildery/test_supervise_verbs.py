@@ -688,6 +688,41 @@ class Aside(Verbs):
         self.assertEqual(self.call("aside", card="c1", text="q").code, 0)     # the third of the day
         self.assertIn("3 per card per day", self.refused("aside", card="c1", text="q").reason)
 
+    def test_an_aside_and_a_wake_at_once_never_both_pass_the_day_s_cap(self):
+        # review 2 P4: 3.6 spent of 5; a wake (1 $) between its gate and its record, then an aside (0.5 $): 5.1 > 5, refused
+        self.card()
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-03T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 3.6})
+        in_open, release, asked = threading.Event(), threading.Event(), threading.Event()
+        real_open, real_lock = self.svc.open, self.store.lock
+
+        def held_open(*a, **kw):
+            in_open.set()
+            release.wait(10)
+            return real_open(*a, **kw)
+
+        def watched_lock(path, *a, **kw):
+            if str(path).endswith("wake.lock") and threading.current_thread() is aside:
+                asked.set()                  # the aside waits on the wake's gate
+            return real_lock(path, *a, **kw)
+        self.svc.open = held_open
+        self.store.lock = watched_lock
+        out = {}
+        wake = threading.Thread(target=lambda: out.update(wake=self.sup().wake("tm-self-1", "changed", "brief")))
+        aside = threading.Thread(target=lambda: (out.update(aside=self.call("aside", card="c1", text="q")), asked.set()))
+        self.addCleanup(release.set)
+        wake.start()
+        self.assertTrue(in_open.wait(5))
+        aside.start()
+        self.assertTrue(asked.wait(5))
+        release.set()
+        wake.join(10)
+        aside.join(10)
+        self.assertEqual(out["wake"].status, "opened")
+        self.assertEqual(out["aside"].code, 3, out["aside"])
+        self.assertIn("4.6/5", out["aside"].reason)
+
     def test_the_final_line_replaces_the_reservation_in_the_day_s_spend(self):
         self.card()
         self.asker = FakeAsk(Answer(0, "a", 0.02))
