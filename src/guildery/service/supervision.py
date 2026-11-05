@@ -8,6 +8,7 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done
     sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
     sup.act(by, verb, result=…)         # one line of the action ledger, runtime/supervision/actions.jsonl
+    sup.incidents(days)   # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
 future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
@@ -32,7 +33,8 @@ Read-only: scan() writes nothing (the session records are read as they stand, `l
     supervisor's note, an engine line or a Director's answer moves nothing here (an answer only feeds the wait);
   - the tool in flight: the last 64 KB of the transcript and of each live sub-agent's file, the newest unanswered leaf call
     (an Agent/Task call whose sub-agent is live is none);
-  - runtime/cards/<id>.engine.json (respawns, budget_said, held_since), runtime/land/improve-<id> ("<code> <head> <tries>"
+  - runtime/cards/<id>.engine.json (respawns, budget_said, held_since, held_why), and whether the run went over its own cap
+    (budget_exceeded in its record), runtime/land/improve-<id> ("<code> <head> <tries>"
     and its mtime), bin/land's land.ok of improve-<id> at or after the journal's build (memory/log/events/, the days since
     the build only);
   - the Director's presence: runtime/presence.json and the presence.span events since the wait opened
@@ -46,11 +48,12 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import limits, moment, presence, supervision
+from guildery.domain import incidents, limits, moment, presence, supervision
+from guildery.domain.incidents import Incident
 from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
@@ -318,6 +321,12 @@ class Supervision:
                  _END[kind]]
         return "\n".join(parts) + "\n"
 
+    def incidents(self, days: int = 7) -> list[Incident]:
+        """The incident.* entries of the event log's last `days` Paris days (today's included), normalized, oldest first,
+        one per episode (guildery.domain.incidents)."""
+        since = self._clock() - timedelta(days=max(1, days) - 1)
+        return incidents.dedup(i for e in self._events(since) if (i := incidents.normalize(e)) is not None)
+
     # ------------------------------------------------------------------ signals
 
     def _signals(self, cid: str, j, run: Session | None, now: datetime) -> Signals:
@@ -338,10 +347,12 @@ class Supervision:
             card=cid, journal=j, run_id=run.id if run else "", run_status=run.status if run else "", run_started_at=started,
             activity_at=activity, in_flight=flight, subagents_live=len(live_ids),
             respawns=respawns if isinstance(respawns, int) and not isinstance(respawns, bool) else 0,
-            budget_said=engine.get("budget_said") is True, landed=self._landed(cid, j.built_at),
+            budget_said=engine.get("budget_said") is True, budget_run=bool(run is not None and run.budget_exceeded),
+            landed=self._landed(cid, j.built_at),
             land_refusal=refusal, land_since=land_since, wait_since=wait_since, wait_item=wait_item,
             director_active=self._director_active(now, wait_since) if wait_since else False,
             held_since=moment.parse(engine["held_since"]) if engine.get("held_since") else None,
+            held_why=engine["held_why"] if isinstance(engine.get("held_why"), str) else "",
             blocked_at=moment.parse(blocked[-1]["at"]) if blocked else None)
 
     def _subagent_dir(self, run: Session) -> Path | None:

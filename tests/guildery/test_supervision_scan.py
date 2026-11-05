@@ -86,12 +86,14 @@ class Gather(unittest.TestCase):
         self.write(str((self.subagents / f"agent-{aid}.meta.json").relative_to(self.home)), json.dumps(meta), minutes)
 
     # the service
-    def scan(self):
+    def sup(self) -> Supervision:
         settings = Settings.load(self.home, self.env)
         store = StateStore(self.home)
-        sup = Supervision(self.home, store, settings, CardJournal.for_tree(self.home, self.env),
-                          Sessions.for_tree(self.home, self.env, supervised=False), clock=lambda: NOW)
-        return {s.card_class.card: s for s in sup.scan()}
+        return Supervision(self.home, store, settings, CardJournal.for_tree(self.home, self.env),
+                           Sessions.for_tree(self.home, self.env, supervised=False), clock=lambda: NOW)
+
+    def scan(self):
+        return {s.card_class.card: s for s in self.sup().scan()}
 
     def cls(self, cid: str = "c1") -> str:
         return self.scan()[cid].card_class.cls
@@ -195,6 +197,30 @@ class GatherState(Gather):
         self.assertEqual(self.cls(), "restarts-spent")
         self.write("runtime/cards/c1.engine.json", json.dumps({"respawns": 0, "budget_said": True}))
         self.assertEqual(self.cls(), "budget")
+
+    def test_the_engine_state_feeds_held_why_and_a_run_over_its_cap_is_budget_run(self):
+        self.card()
+        self.put_run(status="failed", budget_exceeded=20.5)
+        self.write("runtime/cards/c1.engine.json", json.dumps({"budget_said": True, "held_since": iso(70), "held_why": "five-hour"}))
+        g = self.scan()["c1"].signals
+        self.assertEqual((g.budget_run, g.held_why, g.held_since), (True, "five-hour", ago(70)))
+        self.put_run(status="failed")
+        self.assertFalse(self.scan()["c1"].signals.budget_run)   # the card over its budget, not the run
+
+    def test_incidents_reads_the_event_log_normalized_and_deduplicated(self):
+        v2 = {"ts": iso(30), "kind": "incident.card", "v": 2, "episode": "c1:run-silent:20261105T130000", "board": "self", "card": "c1",
+              "cause": "run-silent", "duration_s": 600, "remedies": [], "outcome": "cleared"}
+        v1 = {"ts": iso(60 * 30), "kind": "incident.card", "card": "c0", "step": "go-sent", "since": iso(60 * 31), "wait_s": 3600,
+              "by": "tick", "unblocked": "card session resume asked", "message": "card-c0"}
+        old = {**v1, "ts": iso(60 * 24 * 5)}
+        lines = [v2, v2, v1, old, {"ts": iso(5), "kind": "land.ok"}]
+        for e in lines:
+            p = self.home / f"memory/log/events/{e['ts'][:10]}.jsonl"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with open(p, "a") as fh:
+                fh.write(json.dumps(e) + "\n")
+        found = self.sup().incidents(2)
+        self.assertEqual([(i.card, i.cause) for i in found], [("c0", "stall-restart"), ("c1", "run-silent")])
 
     def test_only_live_orchestrated_cards_are_scanned(self):
         self.card("c1")

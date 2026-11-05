@@ -93,6 +93,7 @@ class Signals:
     subagents_live: int = 0
     respawns: int = 0
     budget_said: bool = False
+    budget_run: bool = False            # the budget said is the last run's own cap (else the card's cumulated cost)
     landed: bool = False
     land_refusal: tuple[int, int] | None = None
     land_since: datetime | None = None
@@ -100,6 +101,7 @@ class Signals:
     wait_item: str = ""
     director_active: bool = False
     held_since: datetime | None = None
+    held_why: str = ""                  # the limits' cause of the refusal held since held_since (PAUSE, POOL, five-hour...)
     blocked_at: datetime | None = None
 
 
