@@ -365,6 +365,84 @@ class Retry(Verbs):
         self.assertEqual(json.loads((self.home / "runtime/cards/c2.retry").read_text())["by"], "boardmaster")
 
 
+class Stop(Verbs):
+    """stop <card> --run <id>: under runtime/cards/<id>.lock, the run must still be card-<id>'s last and running; then
+    Sessions.stop and a .retry naming it (the tick resumes a stopped run once when the retry names it: test_tick_cards)."""
+
+    def silent(self, cid="c1"):
+        run = self.svc.open(f"card-{cid}", "run the card")
+        self.now += timedelta(minutes=25)
+        return run
+
+    def test_a_silent_run_is_stopped_and_a_retry_names_it(self):
+        self.card(run=False)
+        run = self.silent()
+        done = self.call("stop", card="c1", run=run.id)
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(self.record(run.id)["status"], "stopped")
+        self.assertEqual([r.id for r in self.agent.stopped], [run.id])
+        self.assertEqual(json.loads((self.home / "runtime/cards/c1.retry").read_text()),
+                         {"at": self.now.isoformat(timespec="seconds"), "by": "tm-self-1", "run": run.id})
+        self.assertEqual(self.ledger()[-1]["run"], run.id)
+
+    def test_a_moving_run_is_not_stopped(self):
+        run = self.card()
+        self.assertIn("run-silent", self.refused("stop", card="c1", run=run.id).reason)
+        self.assertEqual(self.agent.stopped, [])
+
+    def test_an_older_run_is_not_stopped_while_a_newer_one_exists(self):
+        self.card(run=False)
+        old = self.svc.open("card-c1", "first")
+        self.end(old, cost=0.1)
+        self.now += timedelta(minutes=1)
+        self.silent()
+        done = self.refused("stop", card="c1", run=old.id)
+        self.assertIn("no longer the last", done.reason)
+        self.assertEqual(self.agent.stopped, [])
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+
+    def test_a_run_the_tick_starts_after_the_scan_is_never_stopped(self):
+        self.card(run=False)
+        run = self.silent()
+        started = []
+
+        def tick_starts_one(c):        # called between the scan and the card's lock: the tick starts a newer run there
+            self.now += timedelta(seconds=1)
+            started.append(self.svc.open("card-c1", "a resume of the tick"))
+            return f"{c.card}:{c.cls}:{c.key}"
+
+        done = self.verbs(episode=tick_starts_one).call(Call("stop", card="c1", run=run.id))
+        self.assertEqual(done.code, 3)
+        self.assertIn(f"no longer the last run of card-c1 ({started[0].id} is)", done.reason)
+        self.assertEqual(self.agent.stopped, [])
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+
+    def test_a_run_that_ended_meanwhile_is_not_stopped(self):
+        self.card(run=False)
+        run = self.silent()
+        self.agent.finish(run.id, cost=0.1)          # ended, its record not settled yet: the scan still says running
+        done = self.call("stop", card="c1", run=run.id)   # the stop's own read settles it (a write of Sessions, not of the verb)
+        self.assertEqual(done.code, 3)
+        self.assertIn("not running", done.reason)
+        self.assertFalse((self.home / "runtime/cards/c1.retry").exists())
+        self.assertEqual(self.agent.stopped, [])
+
+    def test_twice_per_card_per_day_once_per_episode(self):
+        self.card(run=False)
+        first = self.silent()
+        self.assertEqual(self.call("stop", card="c1", run=first.id).code, 0)
+        second = self.silent()
+        self.assertEqual(self.call("stop", card="c1", run=second.id).code, 0)
+        third = self.silent()
+        self.assertIn("2 per card per day", self.refused("stop", card="c1", run=third.id).reason)
+        self.assertEqual(self.record(third.id)["status"], "running")
+
+    def test_the_board_master_does_not_stop(self):
+        self.card(run=False)
+        run = self.silent()
+        self.refused("stop", self.bm, card="c1", run=run.id)
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
