@@ -1,8 +1,13 @@
 """`services-restart` : redémarrer la console v2 et/ou la passerelle depuis POST /api/command. Les unités sont une liste blanche (console2, gateway ; le tick
 se réveille par `wake`), la passerelle est toujours la dernière (elle coupe la réponse), et le redémarrage part après le reçu, jamais dans la requête.
 Jamais les vraies unités : le Host est le FakeHost de conftest (`no_real_tick`), le retard est un `_later` injecté (ni Timer ni sommeil)."""
+import json
+
 import pytest
-from test_commands import gw, post, signed_in  # noqa: F401
+from conftest import HOME
+from test_commands import gw, post, restore, signed_in  # noqa: F401
+
+from guildery.repository.state_store import StateStore
 
 from guildery_gateway import release_cmd_services as svc
 from guildery_gateway import release_cmd_switch as sw
@@ -11,11 +16,24 @@ from guildery_gateway import switches
 
 
 @pytest.fixture(autouse=True)
-def now(monkeypatch):
+def now(monkeypatch, restore):   # après `restore` : le journal d'événements du jour, auquel services-restart ajoute, est rendu tel quel avant sa vérification
     monkeypatch.setattr(svc, "_later", lambda fn: fn())
-    svc._recent.clear()
+    sw._recent.clear()
+    logs = {p: p.read_bytes() for p in (HOME / "memory/log/events").glob("*.jsonl")}
     yield
-    svc._recent.clear()
+    sw._recent.clear()
+    for p in (HOME / "memory/log/events").glob("*.jsonl"):
+        if p in logs:
+            p.write_bytes(logs[p])
+        else:
+            p.unlink()
+
+
+def events():
+    out = []
+    for f in sorted((HOME / "memory/log/events").glob("*.jsonl")):
+        out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "services.restart"]
+    return out
 
 
 def restart(**kw):
@@ -77,3 +95,42 @@ def test_the_kind_is_served_and_announced():
 
 def test_the_module_has_no_host_of_its_own():
     assert not hasattr(svc, "HOST")
+
+
+def test_a_landing_holding_its_lock_refuses_the_restart_and_writes_nothing():
+    with StateStore(HOME).lock("runtime/land.lock", wait=False) as held:
+        assert held
+        r = restart(units=["console2", "gateway"])
+    body = r.json()
+    assert r.status_code == 409 and body["error"]["code"] == "conflict" and "atterrissage" in body["error"]["message"], body
+    assert sw.HOST.calls == [] and events() == []
+    assert restart(units=["console2"]).status_code == 200   # le verrou rendu : la relance passe (et ne reste pas retenue par le refus)
+
+
+def test_a_second_click_within_thirty_seconds_is_a_409_even_with_other_units():
+    assert restart(units=["console2", "gateway"]).status_code == 200
+    for units in (["console2", "gateway"], ["console2"]):
+        r = restart(units=units)
+        assert r.status_code == 409 and "vient d'être envoyée" in r.json()["error"]["message"]
+    assert sw.HOST.calls == [("restart", ("guildery-console2", "guildery-gateway"), 3)]   # un seul redémarrage
+    assert len(events()) == 1
+
+
+def test_a_restart_leaves_an_event_and_a_refusal_leaves_none():
+    assert restart(units=["gateway", "console2"]).status_code == 200
+    got = events()
+    assert len(got) == 1 and got[0]["units"] == ["console2", "gateway"] and got[0]["by"] == "director via console2" and got[0]["ts"]
+    assert restart(units=["tick"]).status_code == 400 and restart(units=["console2"]).status_code == 409
+    assert len(events()) == 1
+
+
+def test_the_land_lock_is_not_held_during_the_restart(monkeypatch):
+    seen = []
+
+    def probe(*units, settle=0):
+        with StateStore(HOME).lock("runtime/land.lock", wait=False) as free:
+            seen.append(free)
+        return []
+    monkeypatch.setattr(sw.HOST, "restart", probe)
+    assert restart(units=["gateway"]).status_code == 200
+    assert seen == [True]
