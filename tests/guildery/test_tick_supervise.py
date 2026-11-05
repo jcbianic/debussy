@@ -434,6 +434,33 @@ class Liveness(WakeCase):
         self.tick(24)
         self.assertEqual((len(self.boards()), len(self.inbox("boardmaster"))), (1, 1))
 
+    def test_a_wake_running_16_min_is_stopped_counted_once_as_a_failure_and_the_next_pass_wakes_again(self):
+        # review 3 S3.3: a hung wake held its instance (and a SUP_CONCURRENT seat) for ever, with no incident
+        self.tick(0)
+        self.tick(21)
+        [wake] = self.launches()
+        self.tick(31)                    # 10 min: untouched
+        self.assertEqual((self.record(wake.id)["status"], self.tm()["failures"]), ("running", 0))
+        self.tick(37)                    # 16 min: stopped, one failure, said once; the same change tried once more
+        self.assertEqual((self.record(wake.id)["status"], self.tm()["failures"], len(self.launches())), ("stopped", 1, 2))
+        said = [l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]
+        self.assertEqual(said, [f"supervise: wake {wake.id} of tm-self-1 stopped after 16 min (SUP_WAKE_MAX_MIN 15)"])
+        self.tick(38)
+        failures = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            failures += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "custody.failure"]
+        self.assertEqual([(e["run"], e["status"]) for e in failures], [(wake.id, "timed-out")])
+        self.assertEqual((len(self.launches()), self.tm()["failures"]), (2, 1))
+        self.assertEqual(len([l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]), 1)
+
+    def test_two_hung_supervisor_runs_no_longer_hold_the_concurrent_seats(self):
+        for role in ("boardmaster", "dispatch-self"):   # started by hand at t0, never ending
+            self.svc.open(role, "x")
+        self.tick(0)
+        self.tick(21)                    # run-silent; the two hung runs are 21 min old: stopped, the seats free
+        self.assertEqual([self.record(l.id)["role"] for l in self.launches()], ["tm-self-1"])
+        self.assertEqual(len([l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]), 2)
+
     def test_a_wake_over_its_budget_is_a_failure(self):
         self.tick(0)
         self.tick(21)
@@ -672,6 +699,18 @@ class BoardMasterLiveness(BoardMasterCase):
         self.assertEqual((self.inbox(), len(self.inbox("forwarded")), len(self.inbox("done"))), ([], 1, 1))
         self.tick(2)
         self.assertEqual(len(sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))), 1)
+
+    def test_a_board_master_wake_running_16_min_is_stopped_and_counted_as_a_failure(self):
+        self.tick(0)
+        [bm] = self.bms()
+        self.tick(10)
+        self.assertEqual(self.record(bm.id)["status"], "running")
+        self.tick(16)                    # stopped, one failure; the same change tried once more
+        self.assertEqual((self.record(bm.id)["status"], self.state()["failures"], len(self.bms())), ("stopped", 1, 2))
+        self.assertEqual(self.down(), None)
+        self.tick(32)                    # the second one hangs too: two in a row, the incident and the flag
+        self.assertEqual((self.state()["failures"], [e["status"] for e in self.boards()]), (2, ["timed-out"]))
+        self.assertEqual(self.down()["status"], "timed-out")
 
     def test_two_failed_wakes_raise_one_incident_and_the_down_flag_then_a_done_wake_clears_it(self):
         self.tick(0)

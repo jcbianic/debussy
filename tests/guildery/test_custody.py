@@ -173,13 +173,19 @@ class Reassign(unittest.TestCase):
 class WakeEnded(unittest.TestCase):
     def test_failed_lost_or_over_budget_counts_a_failure_and_done_resets(self):
         inst = custody.Instance("tm-self-1", "self", t(0))
-        for n, status in enumerate(("failed", "lost", "over-budget"), 1):
+        for n, status in enumerate(("failed", "lost", "over-budget", "timed-out"), 1):
             inst = custody.wake_ended(inst, status, t(n))
             self.assertEqual((inst.failures, inst.last_failure_at), (n, t(n)))
         self.assertEqual(custody.wake_ended(inst, "stopped", t(9)), inst)
         done = custody.wake_ended(inst, "done", t(10))
-        self.assertEqual((done.failures, done.last_failure_at), (0, t(3)))
-        self.assertEqual(custody.FAIL_STATUSES, ("failed", "lost", "over-budget"))
+        self.assertEqual((done.failures, done.last_failure_at), (0, t(4)))
+        self.assertEqual(custody.FAIL_STATUSES, ("failed", "lost", "over-budget", "timed-out"))
+
+    def test_a_stopped_wake_counts_as_timed_out_only_when_the_tick_stopped_it_for_its_time(self):
+        # review 3 S3.3: the tick's stop after SUP_WAKE_MAX_MIN is a failed wake, a person's stop is not
+        self.assertEqual([custody.ended_as("stopped", over_budget=False, timed_out=t_) for t_ in (False, True)], ["stopped", "timed-out"])
+        self.assertEqual(custody.ended_as("done", over_budget=False, timed_out=True), "done")
+        self.assertEqual(custody.ended_as("stopped", over_budget=True, timed_out=True), "over-budget")
 
 
 class Faults(unittest.TestCase):
