@@ -168,6 +168,32 @@ class AsideCaps(unittest.TestCase):
         self.assertIs(supervise_caps.RULES["note"].of("tm"), supervise_caps.RULES["note"])
 
 
+class AsideTier(unittest.TestCase):
+    """aside_tier: the fork of the run's session (tier 3) only when SUP_ASIDE_FORK allows it and the fork can be done and paid."""
+    OK = dict(agent="claude", session="s1", transcript=True, cwd=True, running=False, context_tokens=50_000, price_in=3.0,
+              budget_usd=0.5)
+
+    def tier(self, flag="idle", **kw):
+        return supervise_caps.aside_tier(flag, **{**self.OK, **kw})
+
+    def test_off_or_an_unknown_flag_is_always_the_digest(self):
+        self.assertEqual([self.tier(f) for f in ("off", "", "yes", "idle", "live")], ["digest"] * 3 + ["fork"] * 2)
+
+    def test_a_running_run_forks_only_when_live(self):
+        self.assertEqual((self.tier("idle", running=True), self.tier("live", running=True)), ("digest", "fork"))
+
+    def test_only_a_claude_run_whose_session_transcript_and_folder_are_there(self):
+        for kw in ({"agent": "omp"}, {"agent": "claude-cloud"}, {"session": ""}, {"transcript": False}, {"cwd": False}):
+            with self.subTest(**kw):
+                self.assertEqual(self.tier(**kw), "digest")
+
+    def test_the_context_must_be_known_and_its_reading_within_the_budget(self):
+        self.assertEqual(self.tier(context_tokens=166_000), "fork")       # 0.498 $
+        self.assertEqual(self.tier(context_tokens=170_000), "digest")     # 0.51 $
+        self.assertEqual(self.tier(context_tokens=None), "digest")
+        self.assertEqual(self.tier(price_in=None), "digest")
+
+
 class Spend(unittest.TestCase):
     """family_of and spent: whose daily cap a role spends, and what that family spent in a Paris day (pure)."""
 

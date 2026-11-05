@@ -6,6 +6,7 @@
     kind_of(role)         tm for a tm-<board>-<n>, boardmaster for the Board Master, "" for any other role
     family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), boardmaster
     spent(family, runs, lines, now=…, tz=…)   what a family spent in the Paris day of `now` (runs and ledger costs)
+    aside_tier(flag, agent=…, …)   fork or digest: which tier an aside takes (SUP_ASIDE_FORK and the card's last run)
     default_episode(c)    <card>:<class>:<key>, the episode a cap « per episode » counts in (SUP-2 brings its own ids)
 
 A Rule's `by_kind` overrides its caps for one kind of caller (`Rule.of(kind)`). A cap counts the ledger's lines (runtime/supervision/actions.jsonl, as dicts) of the same verb whose result starts with « ok »:
@@ -121,6 +122,22 @@ def spent(family: str, runs: Iterable[tuple[str, str, float]], lines: Iterable[d
                 and today(str(line.get("at") or ""))):
             total += cost
     return round(total, 2)
+
+
+def aside_tier(flag: str, *, agent: str, session: str, transcript: bool, cwd: bool, running: bool,
+               context_tokens: int | None, price_in: float | None, budget_usd: float) -> str:
+    """« fork » (tier 3: `--resume <session> --fork-session`, the run's whole context) or « digest » (tier 2). The fork only
+    when SUP_ASIDE_FORK (`flag`) is idle or live; the run is Claude Code's (`agent` claude: not omp, not a cloud session); its
+    session, its transcript and its folder are there (--resume finds a transcript through the cwd: a removed worktree, no fork);
+    it is not running, unless `flag` is live; and re-reading its context (`context_tokens` at `price_in` $ per million input
+    tokens, both known) stays within `budget_usd` (--max-budget-usd is checked after the turn, not before)."""
+    if flag not in ("idle", "live") or agent != "claude" or not session or not transcript or not cwd:
+        return "digest"
+    if running and flag != "live":
+        return "digest"
+    if context_tokens is None or price_in is None or context_tokens * price_in / 1e6 > budget_usd:
+        return "digest"
+    return "fork"
 
 
 def default_episode(c: CardClass) -> str:

@@ -22,7 +22,7 @@ class and key; SUP-2 will pass its own ids).
 
 Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps); aside (a side question on a digest of
 the card: the look's text with the run's last 60 steps and the journal's tail, one no-tools turn of the scout model capped at
-SUP_ASIDE_USD through SideAsk; the answer to the caller and to memory/log/supervision/asides.jsonl {at, by, card, run, q, a,
+SUP_ASIDE_USD through SideAsk, or, SUP_ASIDE_FORK idle or live, a fork of the run's own session, supervise_caps.aside_tier; the answer to the caller and to memory/log/supervision/asides.jsonl {at, by, card, run, q, a,
 tier, cost_usd}, never through Sessions.tell nor the journal; its cost in the ledger's line, a failed turn's too); note (a journal line `note` from
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
@@ -55,7 +55,7 @@ from guildery.repository.state_store import StateStore
 from guildery.service._tick_cards import GRANT, RETRY
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
-from guildery.service.sessions import SessionError, Sessions
+from guildery.service.sessions import Session, SessionError, Sessions
 from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, Scan, Supervision
 from guildery.service.switches import Switches, supervisor_caller
 
@@ -67,6 +67,11 @@ REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resol
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
 NOT_YET = {"propose": "propose: not yet (SUP-13)"}
+FORK_FRAME = """[A side question from {who}, a supervisor of this card. This is a separate, lightweight fork of your conversation: \
+you have NO tools, nothing you write here joins your run, and only {who} reads it. Answer only from what you already know from \
+the conversation, in a few sentences.]
+
+"""
 ASIDE_STEPS = 60      # the run's steps in an aside's digest
 JOURNAL_TAIL = 20     # the journal's lines in an aside's digest
 ASIDE_FRAME = """You are a separate, lightweight side agent answering one question of {who}, a supervisor of the Guildery's \
@@ -194,29 +199,55 @@ class SupervisorVerbs:
         return self._card_text(scan, STEPS), "", None
 
     def _aside(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """A side question on a digest of the card (its state, its run's last ASIDE_STEPS steps, its journal's tail): one turn
-        with no tools on the scout model, capped at SUP_ASIDE_USD (SideAsk). The answer goes to the caller and to
+        """A side question, capped at SUP_ASIDE_USD, through SideAsk (no tools, no session kept). The tier: the fork of the
+        card's last run's session (supervise_caps.aside_tier: SUP_ASIDE_FORK idle or live, a Claude Code run whose session,
+        transcript and folder are there, its context within the budget), on its model in its folder; else the digest of the
+        card (its state, its run's last ASIDE_STEPS steps, its journal's tail) on the scout model. A fork that fails having
+        spent nothing (no cost said, not a timeout) falls back once to the digest. The answer goes to the caller and to
         memory/log/supervision/asides.jsonl; never to the run, its session or the card's journal. A turn that fails is
-        _Failed with its cost (SUP_ASIDE_USD when unknown), nothing kept."""
+        _Failed with its cost (SUP_ASIDE_USD when unknown), nothing kept. Refused when the caller's family cannot pay it today."""
         usd = self._settings.number("SUP_ASIDE_USD", 0.5)
+        sessions = self._sessions.list(settle=False)
         family = supervise_caps.family_of(who)
         cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
-        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in self._sessions.list(settle=False))
+        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in sessions)
         spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
         if spent + usd > cap:
             raise _Refused(f"aside: {family} spent {spent:g}/{cap:g} $ today, an aside of {usd:g} $ would pass the cap")
         q = c.text.strip()
-        a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5", usd,
-                                tempfile.gettempdir(), timeout_s=self._settings.number("SUP_ASIDE_TIMEOUT_S", 180)))
+        timeout = self._settings.number("SUP_ASIDE_TIMEOUT_S", 180)
+        run = next((s for s in sessions if s.id == scan.signals.run_id), None) if scan.signals.run_id else None
+        tier, a = "digest", None
+        if run is not None and self._fork_tier(run, usd) == "fork":
+            tier = "fork"
+            a = self._asker.ask(Ask(FORK_FRAME.format(who=who) + q + "\n", run.model, usd, run.cwd, resume=run.session,
+                                    timeout_s=timeout))
+            if a.code not in (0, 124) and not a.cost_usd:
+                tier, a = "digest", None
+        if a is None:
+            a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5",
+                                    usd, tempfile.gettempdir(), timeout_s=timeout))
         if a.code != 0:
             why = "timeout" if a.code == 124 else "claude not found" if a.code == 127 else "budget spent" if a.capped else f"exit {a.code}"
             raise _Failed(f"aside: {why}{': ' + ' '.join(a.text.split())[:200] if a.text.strip() else ''}",
                           usd if a.cost_usd is None else a.cost_usd)
         cost = a.cost_usd if a.cost_usd is not None else usd
         line = {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "by": who, "card": c.card,
-                "run": scan.signals.run_id, "q": q, "a": a.text.strip(), "tier": "digest", "cost_usd": cost}
+                "run": scan.signals.run_id, "q": q, "a": a.text.strip(), "tier": tier, "cost_usd": cost}
         self._store.append(self._home / ASIDES, json.dumps(line, ensure_ascii=False) + "\n")
-        return a.text.strip() + "\n", "digest", cost
+        return a.text.strip() + "\n", tier, cost
+
+    def _fork_tier(self, run: Session, usd: float) -> str:
+        """supervise_caps.aside_tier of `run`: SUP_ASIDE_FORK, its record, and MODEL_PRICES' input price of its model."""
+        prices = _prices(self._settings)
+        price = prices.get(run.model) or prices.get(re.sub(r"-\d{8}$", "", run.model)) or prices.get("*") or {}
+        price_in = price.get("in") if isinstance(price, dict) and isinstance(price.get("in"), (int, float)) else None
+        tokens = run.raw.get("context_tokens")
+        return supervise_caps.aside_tier(
+            self._settings.get("SUP_ASIDE_FORK") or "off", agent=run.agent, session=run.session,
+            transcript=bool(run.transcript) and Path(run.transcript).is_file(), cwd=bool(run.cwd) and Path(run.cwd).is_dir(),
+            running=run.running, context_tokens=tokens if isinstance(tokens, int) and not isinstance(tokens, bool) else None,
+            price_in=price_in, budget_usd=usd)
 
     def _digest(self, card: str, scan: Scan, who: str, question: str) -> str:
         try:

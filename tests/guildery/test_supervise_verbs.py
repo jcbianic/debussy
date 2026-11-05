@@ -621,6 +621,61 @@ class Aside(Verbs):
         self.assertEqual(self.asker.asks, [])
         self.assertEqual(self.call("aside", self.bm, card="c1", text="q").code, 0)   # the Board Master's own cap
 
+    def forking(self, flag="idle", status="done", **rec):
+        """SUP_ASIDE_FORK=`flag` and MODEL_PRICES in the home's conf; card-c1's last run R-fork a Claude Code run whose session,
+        transcript and folder are there, 40k tokens of context."""
+        with open(self.home / "guildery.conf", "a") as f:
+            f.write(f'SUP_ASIDE_FORK="{flag}"\nMODEL_PRICES=\'{{"claude-sonnet-5-5": {{"in": 3, "out": 15}}}}\'\n')
+        self.card(run=False)
+        wt = self.home / "wt"
+        wt.mkdir()
+        (wt / "t.jsonl").write_text("{}\n")
+        self.put("runtime/sessions/R-fork.json", {"id": "R-fork", "role": "card-c1", "agent": "claude", "status": status,
+                                                  "session": "sess-1", "transcript": str(wt / "t.jsonl"), "cwd": str(wt),
+                                                  "model": "claude-sonnet-5-5", "context_tokens": 40000, "scope": {},
+                                                  "started_at": "2026-11-03T12:00:00+01:00", **rec})
+        return wt
+
+    def test_with_the_fork_allowed_an_ended_run_s_session_is_forked(self):
+        wt = self.forking()
+        self.asker = FakeAsk(Answer(0, "J'attendais le rebase.", 0.14))
+        self.assertEqual(self.call("aside", card="c1", text="Qu'attends-tu ?").out, "J'attendais le rebase.\n")
+        [ask] = self.asker.asks
+        self.assertEqual((ask.resume, ask.cwd, ask.model, ask.budget_usd), ("sess-1", str(wt), "claude-sonnet-5-5", 0.5))
+        self.assertIn("NO tools", ask.question)
+        self.assertTrue(ask.question.rstrip().endswith("Qu'attends-tu ?"))
+        self.assertNotIn("## The card", ask.question)
+        self.assertEqual((self.asides()[0]["tier"], self.asides()[0]["run"]), ("fork", "R-fork"))
+        self.assertEqual((self.ledger()[-1]["result"], self.ledger()[-1]["cost_usd"]), ("ok fork", 0.14))
+
+    def test_a_fork_that_fails_having_spent_nothing_falls_back_once_to_the_digest(self):
+        self.forking()
+        self.asker = FakeAsk(Answer(1, "No conversation found", None), Answer(0, "Sur le condensé.", 0.02))
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        self.assertEqual([a.resume for a in self.asker.asks], ["sess-1", ""])
+        self.assertEqual(self.asides()[0]["tier"], "digest")
+
+    def test_a_fork_that_fails_having_spent_is_a_failure(self):
+        self.forking()
+        self.asker = FakeAsk(Answer(1, "", 0.3, capped=True))
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
+        self.assertEqual(len(self.asker.asks), 1)
+        self.assertEqual(self.ledger()[-1]["cost_usd"], 0.3)
+
+    def test_a_running_run_is_forked_only_when_the_flag_is_live(self):
+        self.forking("idle", status="running", pid=999999)
+        self.call("aside", card="c1", text="q")
+        self.assertEqual(self.asker.asks[-1].resume, "")
+        with open(self.home / "guildery.conf", "a") as f:
+            f.write('SUP_ASIDE_FORK="live"\n')
+        self.call("aside", card="c1", text="q")
+        self.assertEqual(self.asker.asks[-1].resume, "sess-1")
+
+    def test_the_flag_off_keeps_the_digest(self):
+        self.forking("off")
+        self.call("aside", card="c1", text="q")
+        self.assertEqual((self.asker.asks[-1].resume, self.asides()[-1]["tier"]), ("", "digest"))
+
     def test_an_aside_needs_its_question_at_most_1000_characters(self):
         self.card()
         self.assertEqual(self.call("aside", card="c1").code, 2)
