@@ -27,7 +27,12 @@ LEDGER = "runtime/supervision/actions.jsonl"
 
 
 class Verbs(Sup):
-    """c1 is in tm-self-1's custody, c2 in tm-self-2's; S-tm is a session of tm-self-1, S-bm one of the Board Master."""
+    """c1 is in tm-self-1's custody, c2 in tm-self-2's; S-tm is a session of tm-self-1, S-bm one of the Board Master; the Board
+    Master's acts are `acts` (SUP_BM_ACTS, on unless a test says)."""
+    acts = "on"
+
+    def build(self, conf: str = runtime.SUP_CONF, policy=None):
+        super().build(conf + f'SUP_BM_ACTS="{self.acts}"\n', policy)
 
     def setUp(self):
         super().setUp()
@@ -681,6 +686,54 @@ class Aside(Verbs):
         self.assertEqual(self.call("aside", card="c1").code, 2)
         self.assertEqual(self.call("aside", card="c1", text="x" * 1001).code, 2)
         self.assertEqual(self.ledger(), [])
+
+
+class BoardMasterActs(Verbs):
+    """SUP_BM_ACTS (SUP-13): off holds every Board Master act but look, aside, memo and report; talk adds note, tell-director and
+    message (to a task-master's inbox, 4 a day)."""
+    acts = "off"
+
+    def inbox(self, role):
+        d = self.home / "runtime/supervision/inbox" / role
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def test_under_off_a_note_is_3_and_one_ledger_line(self):
+        self.card()
+        done = self.refused("note", self.bm, card="c1", topic="diagnosis", text="Regarde.")
+        self.assertIn("SUP_BM_ACTS=off", done.reason)
+        self.assertEqual(self.call("look", self.bm, card="c1").code, 0)
+        self.assertEqual(self.call("memo", self.bm, text="calme").code, 0)
+
+    def test_a_task_master_is_never_held_by_it(self):
+        self.card()
+        self.assertEqual(self.call("note", card="c1", topic="diagnosis", text="Regarde.").code, 0)
+
+    def test_under_talk_a_message_is_a_file_of_the_task_master_s_inbox_from_the_board_master(self):
+        self.acts = "talk"
+        self.build()
+        done = self.call("message", self.bm, to="tm-self-1", text="Regarde c1 avant de l'escalader.")
+        self.assertEqual(done.code, 0, done)
+        [f] = self.inbox("tm-self-1")
+        self.assertIn("from: boardmaster", f.read_text())
+        self.assertIn("Regarde c1 avant de l'escalader.", f.read_text())
+        self.assertEqual(self.results()[-1], ("message", "ok"))
+        self.card()
+        self.assertIn("SUP_BM_ACTS=talk", self.refused("retry", self.bm, card="c1").reason)
+
+    def test_a_message_to_new_is_2_to_an_unknown_task_master_3_and_a_task_master_has_none(self):
+        self.acts = "talk"
+        self.build()
+        self.assertEqual(self.call("message", self.bm, to="new", text="x").code, 2)
+        self.assertIn("tm-self-9", self.refused("message", self.bm, to="tm-self-9", text="x").reason)
+        self.assertIn("Board Master", self.refused("message", to="tm-self-2", text="x").reason)
+        self.assertEqual(self.inbox("tm-self-2"), [])
+
+    def test_the_fifth_message_of_a_day_is_refused(self):
+        self.acts = "talk"
+        self.build()
+        for n in range(4):
+            self.assertEqual(self.call("message", self.bm, to="tm-self-1", text=f"m{n}").code, 0)
+        self.assertIn("4 per day", self.refused("message", self.bm, to="tm-self-1", text="m4").reason)
 
 
 if __name__ == "__main__":

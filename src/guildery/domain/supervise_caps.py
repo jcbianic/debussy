@@ -28,6 +28,12 @@ or a budget):
   reassign       bm       any live class   3 per day
   report         bm       no card          1 per wake, 1500 characters
   tell-director  bm       no card          3 per day
+  message        bm       no card          4 per day, 1500 characters: a message in a task-master's inbox (it answers by escalate)
+
+    acts_refusal(verb, kind, flag) -> str   why SUP_BM_ACTS (`flag`) holds the Board Master's `verb` ("" when it does not; a
+        task-master is never held): ACTS[flag] are the verbs it allows. off (default, and any unknown word): look, aside, memo,
+        report (it reads and writes its own files); talk adds note, tell-director, message; on adds retry, reassign. Its
+        mutating acts stay off until SUP-14 reroutes the governor's escalations to it (one owner per act).
 """
 from __future__ import annotations
 
@@ -83,7 +89,22 @@ RULES = {
     "reassign": Rule((BM,), ("card", "to"), day=3),
     "report": Rule((BM,), ("text",), (), wake=1, chars=1500),
     "tell-director": Rule((BM,), ("text",), (), day=3),
+    "message": Rule((BM,), ("to", "text"), (), day=4, chars=1500),
 }
+_OFF = ("look", "aside", "memo", "report")
+_TALK = _OFF + ("note", "tell-director", "message")
+ACTS = {"off": _OFF, "talk": _TALK, "on": _TALK + ("retry", "reassign")}
+
+
+def acts_refusal(verb: str, kind: str, flag: str) -> str:
+    """Why SUP_BM_ACTS=`flag` holds the Board Master's `verb`, "" when it may (the module's doc)."""
+    if kind != BM:
+        return ""
+    flag = flag if flag in ACTS else "off"
+    if verb in ACTS[flag]:
+        return ""
+    need = next((f for f in ("talk", "on") if verb in ACTS[f]), "on")
+    return f"{verb}: held by SUP_BM_ACTS={flag} (the Board Master's {verb} needs {need}; its acts stay off until SUP-14)"
 
 
 def kind_of(role: str) -> str:

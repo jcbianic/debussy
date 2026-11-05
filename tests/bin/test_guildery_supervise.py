@@ -7,6 +7,7 @@ import sys
 from tests.support import ROOT
 
 sys.path.insert(0, str(ROOT / "src"))
+from guildery.api.cli import _supervise as cli_supervise  # noqa: E402
 from guildery.api.cli import guildery as cli  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
@@ -194,6 +195,13 @@ class SuperviseVerbs(Verbs):
         code, _, err = self.cli("stop", "c1", "--run", "R-none", environ=self.bm)
         self.assertEqual(code, 3)
         self.assertIn("task-master", err)
+
+    def test_message_takes_its_task_master_and_the_help_lists_it(self):
+        code, out, _ = self.cli("message", "--to", "tm-self-1", "--", "Regarde", "c1.", environ=self.bm)
+        self.assertEqual(code, 0)
+        self.assertIn("told tm-self-1", out)
+        self.assertEqual(self.cli("message", "--to", "new", "--", "x", environ=self.bm)[0], 2)
+        self.assertIn("message", cli_supervise.USAGE)
 
     def test_an_aside_prints_the_answer(self):
         self.card()
