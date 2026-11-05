@@ -121,15 +121,19 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
 
 // Ce que fait une carte, en cinq états qu'on ne confond pas : elle attend l'humain, elle atterrit (bin/land, en file ou en
 // cours : ce n'est pas une session), elle va atterrir (`landing-soon` : étape atterrissage d'une carte self, sans marqueur
-// bin/land ni session : le tick l'atterrit à son prochain passage, elle n'est pas à l'arrêt), elle tourne (une session consomme du quota), ou elle est à l'arrêt (étape active sans
-// session). `known: false` = le cœur ne dit pas ses sessions : jamais « à l'arrêt ». Le cœur dit « atterrissage » de lui-même
-// (`landing`) : une preuve positive, valable même quand ses sessions sont inconnues.
-export type Activity = "needs-you" | "landing" | "landing-soon" | "live" | "idle" | "done" | "unknown";
-export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+// bin/land ni session : le tick l'atterrit à son prochain passage, elle n'est pas à l'arrêt), elle tourne (une session
+// consomme du quota), elle attend de démarrer (`pending` : étape active sans session depuis moins de PENDING_MIN, le Go vient
+// d'être donné), ou elle est à l'arrêt (étape active sans session depuis plus longtemps). `known: false` = le cœur ne dit pas
+// ses sessions : jamais « en attente » ni « à l'arrêt ». Le cœur dit « atterrissage » de lui-même (`landing`) : une preuve
+// positive, valable même quand ses sessions sont inconnues.
+export type Activity = "needs-you" | "landing" | "landing-soon" | "live" | "pending" | "idle" | "done" | "unknown";
+// Le délai (en minutes, 30 s) laissé à une carte pour recevoir sa session avant d'être dite à l'arrêt.
+export const PENDING_MIN = 0.5;
+export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string; sinceMin?: number }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
   if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker) return "needs-you";
   if (card.landing) return "landing";
   if (live) return "live";
   if (card.step === "landing" && (card.context ?? "self") === "self") return "landing-soon";
-  return known ? "idle" : "unknown";
+  return !known ? "unknown" : (card.step !== "landing" && (card.sinceMin ?? Infinity) < PENDING_MIN) ? "pending" : "idle";
 }

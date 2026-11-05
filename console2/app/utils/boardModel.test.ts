@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { L } from "./labels.ts";
-import { activityOf, burnOf, liveLine, stageVerb, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -95,6 +95,26 @@ test("une carte en atterrissage sans marqueur ni session est à venir, pas à l'
   assert.equal(activityOf({ step: "landing", landing: { phase: "queued" } }, false, true, done), "landing");
   assert.equal(activityOf({ step: "landing", context: "production" }, false, true, done), "idle");   // la tick n'atterrit pas une PR de production
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
+});
+
+test("une carte sans session depuis moins de 30 s est en attente, pas à l'arrêt", () => {
+  const done = (s: string) => s === "delivered";
+  assert.equal(PENDING_MIN, 0.5);
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 0.1 }, false, true, done), "pending");
+  assert.equal(activityOf({ step: "building", sinceMin: 0.49 }, false, true, done), "pending");
+  assert.equal(activityOf({ step: "building", sinceMin: 0.5 }, false, true, done), "idle");
+  assert.equal(activityOf({ step: "building", sinceMin: 5 }, false, true, done), "idle");
+  assert.equal(activityOf({ step: "building" }, false, true, done), "idle");   // sans sinceMin : comme avant
+  // À 0,1 min, les autres états l'emportent.
+  assert.equal(activityOf({ step: "building", sinceMin: 0.1 }, true, true, done), "live");
+  assert.equal(activityOf({ step: "building", sinceMin: 0.1 }, false, false, done), "unknown");
+  assert.equal(activityOf({ step: "building", sinceMin: 0.1, landing: { phase: "queued" } }, false, true, done), "landing");
+  assert.equal(activityOf({ step: "building", sinceMin: 0.1, blocker: "?" }, false, true, done), "needs-you");
+  assert.equal(activityOf({ step: "awaiting-verdict", sinceMin: 0.1 }, false, true, done), "needs-you");
+  assert.equal(activityOf({ step: "delivered", sinceMin: 0.1 }, false, true, done), "done");
+  // Une carte en atterrissage n'est jamais « en attente » : « à venir » (self) ou à l'arrêt (production).
+  assert.equal(activityOf({ step: "landing", sinceMin: 0.1 }, false, true, done), "landing-soon");
+  assert.equal(activityOf({ step: "landing", sinceMin: 0.1, context: "production" }, false, true, done), "idle");
 });
 
 test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le reste va à l'archive", () => {
