@@ -102,6 +102,7 @@ export type SupervisionView = {
   instances: SupervisionInstanceView[];
   boardMaster: BoardMasterView;
   asides: SupervisionAsideView[];   // les questions de côté, la plus récente d'abord, 20 au plus
+  custodyFaults?: string[];   // les fichiers de runtime/supervision/tm/ illisibles : mis de côté, jamais réparés par le tick
 };
 
 // ── GET /api/incidents?days&cause&card&board : de simples entrées (une par épisode), listées et agrégées ──

@@ -79,6 +79,13 @@ class Overview(Case):
         (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
         self.assertEqual(self.board().overview()["board_master"]["state"], "idle")
 
+    def test_an_unreadable_registry_file_is_listed_in_the_custody_faults(self):
+        # review 3 S3.2: the console says which file custody set aside
+        self.assertEqual(self.board().overview()["custody_faults"], [])
+        (self.home / "runtime/supervision/tm/tm-self-3.json").write_text("{garbage")
+        o = self.board().overview()
+        self.assertEqual((o["custody_faults"], [i["id"] for i in o["instances"]]), (["tm-self-3.json"], ["tm-self-1", "tm-self-2"]))
+
     def test_the_wake_mode_is_off_for_an_unknown_word(self):
         self.assertEqual(self.board(SUP_WAKE="nope").overview()["mode"], "off")
         self.assertEqual(self.board(SUP_WAKE="dry").overview()["mode"], "dry")

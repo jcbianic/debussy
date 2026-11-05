@@ -120,6 +120,29 @@ class Release(unittest.TestCase):
         self.assertEqual((p.spawned, custody.holder(p.registry, "c11")), (("tm-self-3",), "tm-self-3"))
 
 
+class Hidden(unittest.TestCase):
+    """Review 3 S3.2: an instance file that cannot be read is set aside, not the registry: the readable instances go on; a card
+    is assigned only when it cannot be in the unreadable file (its Go later than that file's last write), else it waits
+    unassigned (an orphan) until the file is repaired; the unreadable ids keep their numbers."""
+
+    def setUp(self):
+        self.cards = going(*FIVE, "c6")
+        self.reg = custody.plan(EMPTY, self.cards, t(10)).registry
+        self.tm2 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-2"))   # tm-self-1 unreadable
+
+    def test_a_card_given_its_go_after_the_unreadable_file_s_last_write_is_assigned_the_others_wait(self):
+        cards = ended(self.cards, "c6") | going("c7", at=16) | going("c9", at=12)
+        p = custody.plan(self.tm2, cards, t(20), hidden={"tm-self-1": t(15)})
+        self.assertEqual(held(p.registry), {"tm-self-2": ["c7"]})
+        self.assertEqual((p.assigned, p.released, p.orphans), ((("c7", "tm-self-2"),), (("c6", "tm-self-2", "landed"),), ("c1", "c2", "c3", "c4", "c5", "c9")))
+        self.assertEqual(custody.faults(p.registry), [])
+
+    def test_an_unreadable_newest_instance_keeps_its_number_and_a_new_card_goes_to_a_fresh_one(self):
+        tm1 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-1"))   # tm-self-2 unreadable
+        p = custody.plan(tm1, self.cards | going("c7", at=16), t(20), hidden={"tm-self-2": t(15)})
+        self.assertEqual((p.spawned, p.assigned, p.orphans), (("tm-self-3",), (("c7", "tm-self-3"),), ("c6",)))
+
+
 class Reassign(unittest.TestCase):
     def setUp(self):
         self.cards = going(*FIVE, "c6")

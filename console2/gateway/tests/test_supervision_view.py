@@ -56,6 +56,14 @@ def test_costs_wakes_classes_episodes_threads_report_and_asides(client, seeded):
     assert [a["q"] for a in body["asides"]] == ["Et le sous-agent ?", "Que fait bin/test ?"] and body["asides"][0]["costUsd"] == 0.02
 
 
+def test_an_unreadable_registry_file_is_served_in_custody_faults(client):
+    # revue 3 S3.2 : le fichier que la garde met de côté est dit à la console
+    assert client.get("/api/supervision").json()["custodyFaults"] == []
+    (HOME / "runtime/supervision/tm/tm-self-3.json").write_text("{garbage")
+    body = client.get("/api/supervision").json()
+    assert body["custodyFaults"] == ["tm-self-3.json"] and [i["id"] for i in body["instances"]] == ["tm-self-1", "tm-self-2"]
+
+
 def test_reading_writes_nothing(client):
     before = tree()
     assert client.get("/api/supervision").status_code == 200

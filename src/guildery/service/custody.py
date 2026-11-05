@@ -11,9 +11,12 @@
 
 One file per instance: {id, board, created_at, retired_at?, slots: [{card, assigned_at, ended_at?, outcome?}], failures,
 last_failure_at?}. Its other keys (`wake`: the tick's, written by `mark`) are carried: read and written back as they are. Every write holds runtime/supervision/registry.lock and reads the registry again inside it; only the files that changed
-are written. A registry with a file that is not an instance, or a plan that breaks custody's rules, is refused whole: nothing
-written, a `custody.refused` event (settle's: once per distinct set of faults, kept in runtime/supervision/custody-refused.json
-until a clean pass). `settle` takes the journals, not only the classes: a closed card has no class (the scan leaves it out),
+are written. A file that is not an instance is set aside, never repaired (the Director's): the registry is the readable
+instances (Registry.unreadable names the others), settle goes on with them and leaves unassigned the cards the unreadable
+file may hold (custody.plan's `hidden`: a card is assigned only if its Go is later than that file's last write); reassign
+refuses while one is there. A plan that breaks custody's rules is refused whole: nothing written. Both are said by a
+`custody.refused` event and an incident.board custody-orphan (settle's: once per distinct set of faults, kept in
+runtime/supervision/custody-refused.json until a clean pass). `settle` takes the journals, not only the classes: a closed card has no class (the scan leaves it out),
 and its slot must still end. At an instance's retirement, `## Retired <at>` and the table of its slots are
 appended to its memo memory/log/supervision/<instance>.md, under what its sessions wrote there.
 
@@ -64,21 +67,27 @@ class Custody:
         return custody.holder(self.registry(), card)
 
     def settle(self, journals: Mapping[str, Journal], classes: Iterable[CardClass], *, dry: bool = False) -> Plan:
-        """One pass of custody over the orchestrated cards (`journals`, `classes`: the scan's). `dry`: the plan, nothing written."""
+        """One pass of custody over the orchestrated cards (`journals`, `classes`: the scan's). `dry`: the plan, nothing written.
+        An unreadable instance file is set aside (custody.plan's `hidden`: the others go on, the cards it may hold wait, its
+        `orphans`), never repaired; a plan that breaks the rules is refused whole. Either is said once per distinct set of
+        faults (the Plan's `faults`, else ())."""
         cards = custody.facts(journals, classes)
         if dry:
             reg, _, bad = self._read()
-            return custody.plan(reg, cards, self._clock()) if not bad else Plan(reg)
+            return custody.plan(reg, cards, self._clock(), hidden=self._hidden(bad))
         with self._store.lock(LOCK):
             reg, docs, bad = self._read()
             now = self._clock()
-            p = custody.plan(reg, cards, now)
-            refused = bad or custody.faults(p.registry)
-            if refused:
-                self._refused(sorted(refused), now)
-                return Plan(reg)
-            (self._home / REFUSED).unlink(missing_ok=True)
+            p = custody.plan(reg, cards, now, hidden=self._hidden(bad))
+            broken = custody.faults(p.registry)
+            faults = sorted(bad + broken)
+            said = self._refused(faults, now, p.orphans if not broken else ()) if faults else ()
+            if broken:
+                return Plan(reg, faults=said)
+            if not faults:
+                (self._home / REFUSED).unlink(missing_ok=True)
             self._write(p.registry, docs)
+            p = replace(p, faults=said)
         for inst in p.spawned:
             self._store.log("custody.spawn", when=now, instance=inst)
         for card, inst in p.assigned:
@@ -140,7 +149,7 @@ class Custody:
     # ------------------------------------------------------------------ internal
 
     def _read(self) -> tuple[Registry, dict[str, object], list[str]]:
-        """(the instances, {id: the file's JSON as read}, the files that are no instance)."""
+        """(the instances and the unreadable files' names, {id: the file's JSON as read}, the files that are no instance)."""
         instances, docs, bad = [], {}, []
         for f in sorted((self._home / TM_DIR).glob("*.json")):
             doc = self._store.read(f)
@@ -151,16 +160,30 @@ class Custody:
             instances.append(inst)
             docs[inst.id] = doc
         instances.sort(key=lambda i: (i.board, custody.number(i.id)))
-        return Registry(tuple(instances)), docs, bad
+        return Registry(tuple(instances), tuple(b.split(": ", 1)[0] for b in bad)), docs, bad
 
-    def _refused(self, faults: list[str], now: datetime) -> None:
-        """One custody.refused per distinct set of faults (REFUSED keeps the last one said): the same corrupt file is not
-        logged again at every pass."""
+    def _hidden(self, bad: list[str]) -> dict[str, datetime]:
+        """{instance id: its file's last write} of the unreadable files (`bad`); a file gone meanwhile counts as written now."""
+        out = {}
+        for b in bad:
+            name = b.split(": ", 1)[0]
+            try:
+                out[name.removesuffix(".json")] = datetime.fromtimestamp((self._home / TM_DIR / name).stat().st_mtime, PARIS)
+            except OSError:
+                out[name.removesuffix(".json")] = self._clock()
+        return out
+
+    def _refused(self, faults: list[str], now: datetime, orphans: Iterable[str]) -> tuple[str, ...]:
+        """One custody.refused and one incident.board custody-orphan (the faults its detail, the cards left waiting) per
+        distinct set of faults (REFUSED keeps the last one said): the same corrupt file is not logged again at every pass.
+        The faults when said now, else ()."""
         last = self._store.read(self._home / REFUSED)
         if isinstance(last, dict) and last.get("faults") == faults:
-            return
+            return ()
         self._store.log("custody.refused", when=now, verb="settle", faults=faults)
+        self._store.log("incident.board", when=now, cause="custody-orphan", detail="; ".join(faults), cards=list(orphans))
         self._store.write(REFUSED, {"faults": faults, "at": _iso(now)})
+        return tuple(faults)
 
     def _write(self, reg: Registry, docs: Mapping[str, object]) -> None:
         """Write the instances whose document changed."""

@@ -914,6 +914,7 @@ class SupervisionView(View):
     instances: list[SupervisionInstanceView]
     boardMaster: BoardMasterView
     asides: list[SupervisionAsideView]
+    custodyFaults: list[str] = []   # les fichiers de la garde illisibles, mis de côté jusqu'à leur réparation
 
 
 # ── GET /api/incidents (SUP-12) : de simples entrées, listées et agrégées (guildery.domain.incidents) ──
