@@ -29,7 +29,8 @@ one log line per head.
 An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in the same worktree and
 branch, improve-<id>, but its readiness is its journal's, not a session's end: its branch is taken once the journal says `ready`
 and no run of its session card-<id> goes, whether or not an improve-<id> session ever ran. The gates are the same; what the land
-mails say goes to its session by Sessions.tell (the last run of card-<id>), to the governor only if no such run exists. A landing
+mails say goes to its session by Sessions.tell (the last run of card-<id>), to the governor only if no such run exists
+(or, SUP-14, to the Board Master's inbox while it holds the escalations: guildery.service._tick_escalate). A landing
 (exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path.
 
 Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
@@ -43,6 +44,7 @@ import re
 from pathlib import Path
 
 from guildery.repository.git import GitError
+from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
@@ -128,12 +130,18 @@ def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
             for k, j in journals.items() if j.mode == "orchestrated"}
 
 
-def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None) -> None:
+def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, orchestrated: bool = False) -> None:
     """What bin/land or the gates have to say about `slug`: told to its orchestrator's last run (`owner`, Sessions.tell with sender
     `engine`, whose header says it is a relay: queued on disk even when no resume is possible) or, with no such run, a `from: land`
-    mail to the governor."""
+    mail to the governor; for an orchestrated card with no run, an escalation (_tick_escalate: the Board Master's inbox while it
+    holds them, SUP-14)."""
     if owner is None:
-        return p.post("governor", key, f"from: land\n\n{text}\n")
+        mail = f"from: land\n\n{text}\n"
+        if not orchestrated:
+            return p.post("governor", key, mail)
+        if _tick_escalate.escalate(p, x, "land", key, slug.removeprefix("improve-"), mail) == "boardmaster":
+            p.log(f"land: {slug} {key.split('-', 1)[0]}, told to the boardmaster")
+        return
     try:
         x.sessions.tell(owner, f"From bin/land, through the tick: {text}", sender="engine")
         p.log(f"land: {slug} told to {owner}")
@@ -193,7 +201,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
                  f"{slug} is done, preuve manquante at {head[:12]}: its card asks for a proof and bridge/review/{slug}.md is not in the home. "
                  + (f"Deposit the note with `bin/guildery card {slug.removeprefix('improve-')} proof <file> --note`: the journal says ready, the tick lands it then."
                     if journal is not None else "Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).")
-                 + f"\n\nThe tick does not land it until the note is there; this {'comes' if journal is not None else 'mail comes'} once per head.", owner)
+                 + f"\n\nThe tick does not land it until the note is there; this {'comes' if journal is not None else 'mail comes'} once per head.", owner, journal is not None)
             p.write(p.runtime / "land.proof" / slug, head + "\n")
             p.log(f"land: {slug} waits for its proof, notified")
             continue
@@ -224,7 +232,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     if code == 0:
         p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug)
         if journal is not None:
-            _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner)
+            _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner, True)
     else:
         _, at, tries = _refusal(_read(land_dir / slug))
         tries = tries + 1 if code == 3 and at == head else 0
@@ -240,7 +248,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         _say(p, x, slug, f"land-{slug}",
              f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
              + ("Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one."
-                if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner)
+                if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner, journal is not None)
     p.log(f"land: {1 if code == 0 else 0} landed ({slug} exit {code}), {more} more ready")
 
 
