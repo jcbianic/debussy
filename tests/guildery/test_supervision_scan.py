@@ -1,0 +1,209 @@
+"""service/supervision.py: Supervision.scan() gathers each live orchestrated card's signals from a throwaway home and classifies
+it (SUP-1, design § 5.1-5.2). Activity is the run's files (stream, transcript, sub-agents), stat only, plus one transcript
+tail for the tool in flight: never a journal line. The mtimes are set with os.utime against the injected clock."""
+import json
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.sessions import Sessions  # noqa: E402
+from guildery.service.supervision import Supervision  # noqa: E402
+from tests.support import tmp_home  # noqa: E402
+
+NOW = datetime(2026, 11, 5, 14, 0, tzinfo=timezone.utc)
+
+
+def ago(minutes: float) -> datetime:
+    return NOW - timedelta(minutes=minutes)
+
+
+def iso(minutes: float) -> str:
+    return ago(minutes).isoformat(timespec="seconds")
+
+
+def use(tid: str, name: str, minutes: float) -> str:
+    return json.dumps({"type": "assistant", "timestamp": iso(minutes),
+                       "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": {}}]}}) + "\n"
+
+
+def result(tid: str, minutes: float) -> str:
+    return json.dumps({"type": "user", "timestamp": iso(minutes), "message": {"content": [{"type": "tool_result", "tool_use_id": tid}]}}) + "\n"
+
+
+class Gather(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        self.env = {"HOME": str(self.home), "PATH": os.environ.get("PATH", "")}
+        self.transcript = self.home / "claude/projects/p/S1.jsonl"
+        self.subagents = self.home / "claude/projects/p/S1/subagents"
+
+    # the home
+    def write(self, rel: str, text: str, minutes: float | None = None) -> Path:
+        p = self.home / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        if minutes is not None:
+            self.age(p, minutes)
+        return p
+
+    def age(self, p: Path, minutes: float) -> None:
+        t = ago(minutes).timestamp()
+        os.utime(p, (t, t))
+
+    def line(self, cid: str, kind: str, minutes: float, sender: str = "orchestrator", **f) -> None:
+        p = self.home / f"memory/log/cards/{cid}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"at": iso(minutes), "from": sender, "kind": kind, **f}) + "\n")
+
+    def card(self, cid: str = "c1", go: bool = True, mode: str = "orchestrated") -> None:
+        self.line(cid, "armed", 300, "engine", mode=mode, idea="x", context="")
+        if go:
+            self.line(cid, "answer", 240, "director", verdict="go")
+
+    def put_run(self, id: str = "R1", cid: str = "c1", status: str = "running", started: float = 60, transcript: bool = True, **kw) -> None:
+        rec = {"id": id, "role": f"card-{cid}", "agent": "claude", "model": "m", "status": status, "started_at": iso(started),
+               "session": "S1", "cwd": str(self.home), "title": "t", "scope": {}, "worker": False, "pid": 1,
+               "transcript": str(self.transcript) if transcript else None, **kw}
+        self.write(f"runtime/sessions/{id}.json", json.dumps(rec))
+
+    def files(self, minutes: float, body: str = "") -> None:
+        """The run's transcript and stream, last written `minutes` ago."""
+        self.write(str(self.transcript.relative_to(self.home)), body, minutes)
+        self.write("runtime/logs/R1.jsonl", "{}\n", minutes)
+
+    def subagent(self, aid: str, minutes: float, finished: bool, tool_use_id: str = "tA", body: str = "{}\n") -> None:
+        self.write(str((self.subagents / f"agent-{aid}.jsonl").relative_to(self.home)), body, minutes)
+        meta = {"agentType": "card-implementer", "toolUseId": tool_use_id, "finished": finished}
+        self.write(str((self.subagents / f"agent-{aid}.meta.json").relative_to(self.home)), json.dumps(meta), minutes)
+
+    # the service
+    def scan(self):
+        settings = Settings.load(self.home, self.env)
+        store = StateStore(self.home)
+        sup = Supervision(self.home, store, settings, CardJournal.for_tree(self.home, self.env),
+                          Sessions.for_tree(self.home, self.env, supervised=False), clock=lambda: NOW)
+        return {s.card_class.card: s for s in sup.scan()}
+
+    def cls(self, cid: str = "c1") -> str:
+        return self.scan()[cid].card_class.cls
+
+
+class GatherActivity(Gather):
+    def test_a_live_sub_agent_writing_keeps_a_quiet_main_thread_moving(self):
+        self.card()
+        self.put_run()
+        self.files(30, use("tA", "Agent", 30))
+        self.subagent("a1", 1, finished=False)
+        s = self.scan()["c1"]
+        self.assertEqual((s.card_class.cls, s.signals.subagents_live, s.signals.in_flight), ("moving", 1, None))
+
+    def test_a_sub_agent_quiet_for_25_min_is_run_silent(self):
+        self.card()
+        self.put_run()
+        self.files(30, use("tA", "Agent", 30))
+        self.subagent("a1", 25, finished=False)
+        self.assertEqual(self.cls(), "run-silent")
+
+    def test_a_bash_call_unanswered_for_50_min_is_run_silent(self):
+        self.card()
+        self.put_run()
+        self.files(50, use("t1", "Read", 52) + result("t1", 51) + use("t2", "Bash", 50))
+        s = self.scan()["c1"]
+        self.assertEqual((s.card_class.cls, s.signals.in_flight.name, s.signals.in_flight.since), ("run-silent", "Bash", ago(50)))
+
+    def test_a_bash_call_unanswered_for_30_min_is_moving(self):
+        self.card()
+        self.put_run()
+        self.files(30, use("t2", "Bash", 30))
+        self.assertEqual(self.cls(), "moving")
+
+    def test_a_call_in_flight_in_a_live_sub_agent_counts(self):
+        self.card()
+        self.put_run()
+        self.files(50, use("tA", "Agent", 50))
+        self.subagent("a1", 25, finished=False, body=use("b1", "Bash", 25))
+        s = self.scan()["c1"]
+        self.assertEqual((s.card_class.cls, s.signals.in_flight.name), ("moving", "Bash"))
+
+    def test_journal_lines_are_never_activity(self):
+        self.card()
+        self.put_run()
+        self.files(25)
+        before = self.scan()["c1"].card_class
+        self.line("c1", "note", 1, "taskmaster", text="regarde", topic="flag")   # SUP-6's sender, raw
+        self.line("c1", "armed", 1, "engine", mode="orchestrated", idea="x", context="")
+        self.line("c1", "answer", 240, "director", verdict="go")
+        after = self.scan()["c1"].card_class
+        self.assertEqual((before.cls, after.cls, after.key), ("run-silent", "run-silent", before.key))
+
+    def test_a_run_without_transcript_started_2_min_ago_is_moving(self):
+        self.card()
+        self.put_run(started=2, transcript=False)
+        self.assertEqual(self.cls(), "moving")
+
+    def test_a_resume_started_2_min_ago_on_an_old_transcript_is_moving(self):
+        self.card()
+        self.put_run(started=2)
+        self.files(90)
+        self.assertEqual(self.cls(), "moving")
+
+
+class GatherState(Gather):
+    def ready(self, cid: str = "c1") -> None:
+        self.line(cid, "build", 60, worktree="w", branch=f"improve-{cid}")
+        self.line(cid, "ready", 55)
+
+    def test_a_land_refusal_spent_and_unchanged_for_31_min_is_land_stuck(self):
+        self.card()
+        self.ready()
+        self.put_run(status="done")
+        self.write("runtime/land/improve-c1", "3 abcdef 2\n", 31)
+        s = self.scan()["c1"]
+        self.assertEqual((s.card_class.cls, s.signals.land_refusal), ("land-stuck", (3, 2)))
+
+    def test_a_land_ok_after_the_build_closes_the_card(self):
+        self.card()
+        self.ready()
+        self.put_run(status="done")
+        self.write(f"memory/log/events/{ago(0).date()}.jsonl", json.dumps({"ts": iso(10), "kind": "land.ok", "slug": "improve-c1"}) + "\n")
+        self.assertEqual(self.cls(), "closed")
+
+    def test_an_ask_waiting_41_min_is_overdue_only_if_the_director_was_there(self):
+        self.card()
+        self.put_run(status="done")
+        self.line("c1", "ask", 41, id="q2", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                  recommendation={"option": "a", "why": "w"}, validate=False)
+        s = self.scan()["c1"]
+        self.assertEqual((s.card_class.cls, s.signals.wait_item, s.signals.wait_since), ("awaiting-director", "q2", ago(41)))
+        z = lambda m: ago(m).isoformat(timespec="seconds").replace("+00:00", "Z")
+        self.write("runtime/presence.json", json.dumps({"span_start": z(20), "last_active_at": z(1), "last_seen_at": z(1), "route": "board"}))
+        self.assertEqual(self.cls(), "director-overdue")
+
+    def test_the_engine_state_feeds_respawns_and_budget(self):
+        self.card()
+        self.put_run(status="failed")
+        self.write("runtime/cards/c1.engine.json", json.dumps({"respawns": 2}))
+        self.assertEqual(self.cls(), "restarts-spent")
+        self.write("runtime/cards/c1.engine.json", json.dumps({"respawns": 0, "budget_said": True}))
+        self.assertEqual(self.cls(), "budget")
+
+    def test_only_live_orchestrated_cards_are_scanned(self):
+        self.card("c1")
+        self.card("c2", mode="classic")
+        self.card("c3")
+        self.line("c3", "answer", 10, "director", verdict="close")
+        self.assertEqual(sorted(self.scan()), ["c1"])
+        self.assertEqual(self.cls(), "restarting")
+
+
+if __name__ == "__main__":
+    unittest.main()
