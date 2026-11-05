@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agoOf, bmStateLabel, costLine, downBanner, incidentsQuery, incidentFilterOf, modeNote, recipients } from "./supervision.ts";
+import { agoOf, bmNote, bmStateLabel, costLine, downBanner, incidentsQuery, incidentFilterOf, modeNote, recipients } from "./supervision.ts";
 import type { SupervisionView } from "../../contract-guildery/supervision.ts";
 
 const NOW = Date.parse("2026-11-05T14:00:00.000Z");
@@ -8,7 +8,7 @@ const at = (minAgo: number) => new Date(NOW - minAgo * 60_000).toISOString();
 const inst = (id: string, o: Partial<SupervisionView["instances"][number]> = {}) => ({ id, board: "self", createdAt: at(300), failures: 0, down: false, slots: [], threads: [], ...o });
 const view = (o: Partial<SupervisionView> = {}): SupervisionView => ({
   at: at(0), mode: "on", down: [], costs: [], instances: [inst("tm-self-1"), inst("tm-self-2", { failures: 2, down: true, lastFailureAt: at(10) })],
-  boardMaster: { state: "absent", failures: 0, tellDirector: [], threads: [] }, asides: [], ...o,
+  boardMaster: { state: "absent", mode: "off", failures: 0, tellDirector: [], threads: [] }, asides: [], ...o,
 });
 
 test("downBanner : il nomme le superviseur en panne et dit que le tick garde ses cartes ; personne en panne, pas de bandeau", () => {
@@ -22,8 +22,12 @@ test("downBanner : il nomme le superviseur en panne et dit que le tick garde ses
   assert.match(downBanner(view({ down: ["tm-self-2", "boardmaster"] }))!.text, /tm-self-2 et le Board Master/);
 });
 
-test("bmStateLabel : un Board Master absent n'est « pas encore en service »", () => {
-  assert.equal(bmStateLabel("absent"), "pas encore en service");
+const bmOf = (state: SupervisionView["boardMaster"]["state"], mode: SupervisionView["boardMaster"]["mode"]) =>
+  ({ boardMaster: { state, mode, failures: 0, tellDirector: [], threads: [] } });
+
+test("bmStateLabel : un Board Master sans prompt l'est, sous SUP_BM=off il est coupé", () => {
+  assert.equal(bmStateLabel("absent"), "sans prompt");
+  assert.equal(bmStateLabel("off"), "coupé");
   assert.equal(bmStateLabel("down"), "en panne");
   assert.equal(bmStateLabel("running"), "réveillé");
   assert.equal(bmStateLabel("idle"), "au repos");
@@ -55,10 +59,29 @@ test("modeNote : le compositeur dit au Directeur quand les réveils sont coupés
   assert.match(modeNote(view({ mode: "on", paused: "NO_IMPROVE" }))!, /NO_IMPROVE/);
 });
 
-test("recipients : les task-masters vivants puis le Board Master, même absent ; un retiré n'en est pas", () => {
+test("recipients : les task-masters vivants puis le Board Master, même absent ou coupé ; un retiré n'en est pas", () => {
   const v = view({ instances: [inst("tm-self-1"), inst("tm-self-3", { retiredAt: at(5) })] });
   assert.deepEqual(recipients(v).map((r) => r.id), ["tm-self-1", "boardmaster"]);
-  assert.match(recipients(v)[1]!.label, /pas encore en service/);
+  assert.match(recipients(v)[1]!.label, /sans prompt/);
+  assert.equal(recipients(view(bmOf("off", "off")))[2]!.label, "Board Master (coupé)");
+  assert.equal(recipients(view(bmOf("idle", "on")))[2]!.label, "Board Master");
+});
+
+test("bmNote : coupé sous SUP_BM=off (personne ne le réveille), en observation sous dry, rien quand il est en service", () => {
+  assert.match(bmNote(bmOf("off", "off").boardMaster)!, /^Board Master coupé \(SUP_BM=off\) : personne ne le réveille/);
+  assert.match(bmNote(bmOf("idle", "dry").boardMaster)!, /^En observation \(SUP_BM=dry\)/);
+  assert.match(bmNote(bmOf("absent", "on").boardMaster)!, /boardmaster\.md/);
+  assert.equal(bmNote(bmOf("idle", "on").boardMaster), null);
+  assert.equal(bmNote(bmOf("running", "off").boardMaster), null);
+});
+
+test("modeNote : un message au Board Master coupé attend non lu dans sa boîte ; SUP_WAKE ne le concerne pas", () => {
+  assert.match(modeNote(view({ mode: "on", ...bmOf("off", "off") }), "boardmaster")!, /non lu/);
+  assert.match(modeNote(view({ mode: "on", ...bmOf("off", "off") }), "boardmaster")!, /SUP_BM=off/);
+  assert.match(modeNote(view({ mode: "off", ...bmOf("idle", "dry") }), "boardmaster")!, /SUP_BM=dry/);
+  assert.equal(modeNote(view({ mode: "off", ...bmOf("idle", "on") }), "boardmaster"), null);
+  assert.equal(modeNote(view({ mode: "on", ...bmOf("off", "off") }), "tm-self-1"), null);
+  assert.match(modeNote(view({ mode: "on", paused: "NO_IMPROVE", ...bmOf("off", "off") }), "boardmaster")!, /NO_IMPROVE/);
 });
 
 test("costLine : la part du plafond dépensée, au-delà marquée", () => {

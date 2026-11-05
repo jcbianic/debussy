@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Mapping, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
@@ -179,9 +179,10 @@ _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
 # agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
 # open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
 _NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "card-mode", "improve-where")
-# The runner's internal verbs: a supervisor's own runner calls them on its own run (GUILDERY_SESSION_ID, review 2 Q3); on any
-# other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
+# The runner's internal verbs: a supervisor's own runner calls them on its own run (`_own_run`: the process tree says so, not
+# GUILDERY_SESSION_ID; review 2 Q3, review 3 S2.1); on any other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
 _OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
+_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
@@ -193,7 +194,8 @@ class _Usage(Exception):
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None,
          out: TextIO | None = None, err: TextIO | None = None, sessions: Sessions | None = None,
-         journal: CardJournal | None = None, supervision: Supervision | None = None, verbs: SupervisorVerbs | None = None) -> int:
+         journal: CardJournal | None = None, supervision: Supervision | None = None, verbs: SupervisorVerbs | None = None,
+         ancestors: Callable[[], Iterable[str]] | None = None) -> int:
     """`home`: the tree this script is part of (its bin/); the state it works on is GUILDERY_HOME's (guildery.conf).
     `sessions`, `journal`, `supervision`, `verbs`: the services, for a test; otherwise built on the real adapters (`card` builds no
     `Sessions`)."""
@@ -233,8 +235,11 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "spawn" and rest[:1] in (["-h"], ["--help"]):
         out.write(USAGE)
         return 0
-    if verb in _NOT_A_SUPERVISOR_S or (verb in _OWN_RUN_ONLY and rest[:1] != [env.get("GUILDERY_SESSION_ID", "")]):
-        who = supervisor_caller(code_root, env, tree_settings(code_root, env))
+    if verb in _NOT_A_SUPERVISOR_S or verb in _OWN_RUN_ONLY:
+        settings = tree_settings(code_root, env)
+        who = supervisor_caller(code_root, env, settings, ancestors=ancestors)
+        if who and verb in _OWN_RUN_ONLY and _own_run(verb, rest[:1], code_root, env, settings):
+            who = ""
         if who:
             err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
             return 3
@@ -247,6 +252,26 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     except _Usage as e:
         err.write(f"{e}\n")
         return e.code
+
+
+def _own_run(verb: str, named: list, code_root: Path, env: Mapping[str, str], settings) -> bool:
+    """Whether a supervisor's internal verb names its own run (review 3, S2.1), told by the process tree, not by the
+    environment the caller may forge: the run's runner (its record's pid) is this process's parent (`_watch` and `_finish`,
+    which the runner starts) or this process (`_cloudwatch`, detached as the run's watcher). A cloud watcher starts before
+    its record has a pid: until then the id of its environment names it."""
+    rid = named[0] if named else ""
+    if not _RUN_ID.fullmatch(rid):
+        return False
+    get = settings.get if settings is not None else (lambda key: None)
+    folder = Path(get("SESSIONS") or Path(get("RUNTIME") or code_root / "runtime") / "sessions")
+    try:
+        rec = json.loads((folder / f"{rid}.json").read_text())
+    except (OSError, ValueError):
+        return False
+    pid = rec.get("pid") if isinstance(rec, dict) else None
+    if verb == "_cloudwatch":
+        return pid == os.getpid() or (pid is None and env.get("GUILDERY_SESSION_ID") == rid)
+    return isinstance(pid, int) and pid > 1 and pid == os.getppid()
 
 
 def _signer(home, env) -> str:

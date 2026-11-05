@@ -888,7 +888,8 @@ class SupervisionToldView(View):
 
 
 class BoardMasterView(View):
-    state: Literal["absent", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque (SUP-13)
+    state: Literal["absent", "off", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque ; off : SUP_BM=off
+    mode: Literal["off", "dry", "on"]   # SUP_BM
     failures: int
     report: BoardMasterReportView | None = None
     tellDirector: list[SupervisionToldView]

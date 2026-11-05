@@ -53,7 +53,7 @@ async function onSend(to: string, text: string, done: (ok: boolean, message: str
         <span class="badge" :data-state="bm.state">{{ bmStateLabel(bm.state) }}</span>
         <span v-if="bm.failures" class="meta">{{ bm.failures }} échec{{ bm.failures > 1 ? "s" : "" }} de suite</span>
       </header>
-      <p v-if="bm.state === 'absent'" class="muted">Il n'est pas encore en service : ce que tu lui écris l'attend dans sa boîte.</p>
+      <p v-if="bmNote(bm)" class="muted" data-testid="bm-note">{{ bmNote(bm) }}</p>
       <div class="report">
         <h4>Rapport</h4>
         <p v-if="bm.report" class="txt">{{ bm.report.text }} <span class="when">{{ agoOf(bm.report.at, now) }}</span></p>
@@ -116,6 +116,7 @@ h4 { margin: 0 0 4px; font: 600 11.5px var(--sk-font-ui); color: var(--sk-ink3);
 .badge { padding: 1px 8px; border-radius: 99px; background: var(--sk-sunk); font: 600 11px var(--sk-font-ui); color: var(--sk-ink2); }
 .badge[data-state="down"] { background: color-mix(in oklab, var(--sk-bad) 16%, transparent); color: var(--sk-bad); }
 .badge[data-state="running"] { color: var(--sk-ok); }
+.badge[data-state="off"], .badge[data-state="absent"] { color: var(--sk-ink3); }
 .meta { margin-left: auto; font-size: 12px; color: var(--sk-ink3); }
 .txt { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .when { font-size: 11.5px; color: var(--sk-ink3); white-space: nowrap; }

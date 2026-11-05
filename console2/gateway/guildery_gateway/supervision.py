@@ -10,7 +10,8 @@ console le calcule de `at` : la réponse ne change pas d'une minute à l'autre).
 `send(to, text)` : POST /api/supervision/message (SUP-12), un message du Director à un task-master vivant ou au Board Master, un fichier
 `from: director` de runtime/supervision/inbox/<to>/ (Supervision.post). Il ne réveille personne : le tick lit la boîte à son prochain passage
 (guildery.domain.taskmaster_wake.decide : une boîte non vide réveille l'instance) ; tant que SUP_WAKE=off, rien ne se passe et le message
-attend. Un message au Board Master absent (SUP-13) attend dans sa boîte. Ce n'est pas une ligne du ledger (actions.jsonl ne compte que les
+attend. Un message au Board Master attend dans sa boîte, non lu, tant que SUP_BM=off (son état `off`) ou que son prompt manque (`absent`) : il
+est accepté quand même. Ce n'est pas une ligne du ledger (actions.jsonl ne compte que les
 gestes des superviseurs). Refusé avant toute écriture : corps invalide ou destinataire inconnu (400), instance retirée ou
 operating/NO_IMPROVE (409)."""
 from __future__ import annotations
