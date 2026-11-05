@@ -74,6 +74,7 @@ class RunFacts:
     status: str                       # running, done, failed, lost, stopped
     started_at: datetime | None = None
     ended_at: datetime | None = None
+    id: str = ""                      # its run id (runtime/sessions/<id>.json)
 
 
 @dataclass(frozen=True)

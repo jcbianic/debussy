@@ -233,11 +233,32 @@ class Supervise(Cards):
         self.step()
         self.assertEqual(len(self.opens()), 1)
 
-    def test_a_stopped_run_is_never_restarted(self):
+    def test_a_stopped_run_is_not_restarted_without_a_retry_naming_it(self):
         self.armed()
         self.put_run(status="stopped")
         self.step()
+        self.put("runtime/cards/d1.retry", "2026-01-01T00:00:00+00:00\n")   # a legacy retry names no run
+        self.step()
         self.assertEqual(self.opens(), [])
+
+    def test_a_retry_naming_the_stopped_last_run_resumes_it_once(self):
+        self.armed()
+        self.put_run(status="stopped")
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r1"})
+        self.step()
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertTrue(any("resumed after r1 (stopped)" in l for l in self.cards_log()))
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+
+    def test_a_retry_naming_an_older_run_leaves_the_stopped_run_stopped(self):
+        self.armed()
+        self.put_run(id="r0", status="failed", age=900)
+        self.put_run(id="r1", status="stopped", age=600)
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
 
     def test_a_run_over_its_budget_is_one_mail_and_no_start(self):
         self.armed()
@@ -278,6 +299,15 @@ class Supervise(Cards):
         self.put("runtime/cards/d1.retry", "")
         self.step()
         self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["respawns"], 1)
+
+    def test_a_json_retry_zeroes_the_tries_like_the_legacy_one(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r1"})
+        self.step()
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual(self.state()["respawns"], 1)
 
