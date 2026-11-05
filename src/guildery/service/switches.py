@@ -20,7 +20,8 @@ and the Director's console turns them (the rules are domain/switches.py):
 
 A switch is the Director's: `turn` raises `Forbidden` when the caller is a supervisor's session. supervisor_caller(home, environ)
 says who that is: the role of the record runtime/sessions/<GUILDERY_SESSION_ID>.json when it is a supervisor's (tm-*,
-boardmaster, dispatch-*: domain/limits.is_supervisor), else "". A cheap guard, not a sandbox: a supervisor has Bash.
+boardmaster, dispatch-*: domain/limits.is_supervisor), the caller's id or any ancestor process's (/proc), else "". A cheap guard,
+not a sandbox: a supervisor has Bash.
 
 The refusal text is domain/limits.flag_refusal's: one rule, not a copy. Files are read from the disk of `home` (a temporary folder
 is the fake in a test); the tick is woken through a `Host` (a FakeHost in a test), `kick_verify` starts the verify worker (a
@@ -35,7 +36,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Mapping, Optional
+from typing import Callable, Iterable, Mapping, Optional
 
 from guildery.domain import limits
 from guildery.domain import switches as rules
@@ -50,20 +51,47 @@ _OVERRIDES = {"PAUSE": "PAUSE_FILE", "HARDSTOP": "HARDSTOP_FILE"}   # guildery.c
 _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 
 
-def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, settings=None) -> str:
+def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, settings=None, *,
+                      ancestors: Callable[[], Iterable[str]] | None = None) -> str:
     """The supervisor whose session calls (GUILDERY_SESSION_ID naming a record of runtime/sessions/, guildery.conf's SESSIONS or
-    RUNTIME when `settings` moves it, whose role is a tm-*, boardmaster or dispatch-*), else ""."""
-    sid = (environ or {}).get("GUILDERY_SESSION_ID") or ""
-    if not _SESSION_ID.fullmatch(sid):
-        return ""
+    RUNTIME when `settings` moves it, whose role is a tm-*, boardmaster or dispatch-*), else "". The id is the caller's
+    `environ`'s, then every ancestor process's (`ancestors()`, default this process's from /proc, none without it): a supervisor's
+    Bash that unsets or forges the variable still runs under its claude process, which carries the real one."""
     get = settings.get if settings is not None else (lambda key: None)
     folder = Path(get("SESSIONS") or Path(get("RUNTIME") or Path(home) / "runtime") / "sessions")
-    try:
-        rec = json.loads((folder / f"{sid}.json").read_text())
-    except (OSError, ValueError):
-        return ""
-    role = rec.get("role") if isinstance(rec, dict) else None
-    return role if isinstance(role, str) and limits.is_supervisor(role) else ""
+    own = (environ or {}).get("GUILDERY_SESSION_ID") or ""
+    walk = ancestors if ancestors is not None else (lambda: ancestor_session_ids(os.getppid()))
+    seen = set()
+    for sid in (own, *walk()):
+        if sid in seen or not _SESSION_ID.fullmatch(sid or ""):
+            continue
+        seen.add(sid)
+        try:
+            rec = json.loads((folder / f"{sid}.json").read_text())
+        except (OSError, ValueError):
+            continue
+        role = rec.get("role") if isinstance(rec, dict) else None
+        if isinstance(role, str) and limits.is_supervisor(role):
+            return role
+    return ""
+
+
+def ancestor_session_ids(pid: int, proc: Path = Path("/proc"), depth: int = 64):
+    """The GUILDERY_SESSION_ID of `pid` and of its ancestors, nearest first, read from `proc` (/proc/<pid>/environ and
+    status); nothing where it is not (macOS) or unreadable, `depth` processes at most."""
+    seen: set[int] = set()
+    while pid > 1 and pid not in seen and len(seen) < depth:
+        seen.add(pid)
+        try:
+            env = (proc / str(pid) / "environ").read_bytes().split(b"\0")
+            status = (proc / str(pid) / "status").read_text()
+        except OSError:
+            return
+        for kv in env:
+            if kv.startswith(b"GUILDERY_SESSION_ID=") and len(kv) > 20:
+                yield kv[20:].decode(errors="replace")
+                break
+        pid = next((int(l.split()[1]) for l in status.splitlines() if l.startswith("PPid:") and l.split()[1:2] and l.split()[1].isdigit()), 0)
 
 
 def tree_supervisor_caller(code_root: Path | str, environ: Mapping[str, str] | None) -> str:
