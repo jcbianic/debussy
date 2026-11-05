@@ -62,7 +62,7 @@ class EntryFaults(unittest.TestCase):
         for screen in ("a b", "x" * 201, 3, ""):
             self.assertTrue(any(f.startswith("screen") for f in L.entry_faults(base | {"screen": screen})), screen)
         self.assertEqual(L.entry_faults("x"), ["entry: not an object"])
-        say ={"at": base["at"], "from": "orchestrator", "kind": "say", "type": "chat", "text": "t"}
+        say = {"at": base["at"], "from": "orchestrator", "kind": "say", "type": "chat", "text": "t"}
         self.assertEqual(len(L.entry_faults(say)), 1)
         self.assertEqual(L.entry_faults(say | {"type": "update", "text": ""}), ["text: empty"])
         one = Lines().ask().rows[0] | {"options": [{"id": "a", "label": "A"}]}
