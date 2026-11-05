@@ -1281,6 +1281,7 @@
   "bin/voice": [
    "tests/test_layers.py"
   ],
+  "src/guildery/service/voice.py": ["tests/guildery/test_voice.py", "tests/test_console2_gateway.py"],
   "bridge/": [
    "tests/bin/test_console_deliverables.py",
    "tests/bin/test_console_demos.py",

@@ -9,6 +9,8 @@ Each console only does the transport.
   status()                          what is installed and the install's state (`bin/voice status`, the setup run)
   install()                         `bin/voice setup` started in the background; raises Refused (already running, or installed)
   close()                           the workers stopped
+  turn(voice, switches, on)         (module) the voice cut (VOICE_OFF written, the workers closed) or turned back on; raises Refused 409
+                                    when it already is. While it is cut, transcribe, warm, speak_request and speak refuse 409
 
 `bin/voice` does the work (setup, Whisper, Piper); `repository.voice` keeps its two resident workers; this holds the locks that make
 it one at a time (the GPU's), the one-shot fallbacks, the events and the status each failure answers. Nothing of an audio or of its
@@ -33,6 +35,7 @@ from guildery.domain.speakable import lexicon_of, speakable
 from guildery.repository import command
 from guildery.repository.settings import Settings
 from guildery.repository.voice import DictationWorker, ReadingWorker, SetupRun, SpeakProcess, wav_header
+from guildery.service.switches import Already, Switches
 
 MAX_BYTES, TIMEOUT = 4 * 1024 * 1024, 60   # 3 min of audio at most: bin/voice refuses longer (code 4)
 PARTIAL_TIMEOUT = 20   # s for a partial pass (beam 1: 0.1 to 1 s once loaded); its loading has TIMEOUT
@@ -41,6 +44,7 @@ VOICES = ("fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-tom-medium")   # bin
 SAMPLE = "Bonjour, je suis la voix de la Guildery. Voici le point de la journée."   # a voice's sample (the page's choice)
 SPEAK_TIMEOUT = 300    # s; 1 528 characters took 1.6 s on the GPU, 8 to 21 s on the CPU (runtime.md)
 SPEAK_LOAD_TIMEOUT = 60   # s to a reading's first sentence by the worker, loading included; else the one-shot process
+OFF_TEXT = "la voix est coupée"   # the 409 of every voice route while VOICE_OFF holds
 
 
 def parse_from(partial: bool, raw: str) -> float:
@@ -66,8 +70,9 @@ class Cut(Exception):
 
 class Voice:
     def __init__(self, binary: Path | str, lexicon: Path | str, *, tts: str = VOICES[0], device: str = "cuda",
-                 log: Callable[..., None] = lambda kind, **data: None, retry_s: float = 60, setup_log: Path | str | None = None):
-        self._bin, self._lexicon, self._log = Path(binary), Path(lexicon), log
+                 log: Callable[..., None] = lambda kind, **data: None, retry_s: float = 60, setup_log: Path | str | None = None,
+                 off: Callable[[], bool] = lambda: False):
+        self._bin, self._lexicon, self._log, self._off = Path(binary), Path(lexicon), log, off
         self._setup = SetupRun(self._bin, setup_log or Path(tempfile.gettempdir()) / "voice-setup.log")
         self.tts = tts if tts in VOICES else VOICES[0]   # the read-aloud's default voice (guildery.conf), the page's choice over it
         self._device = device if device in ("cuda", "cpu") else "cuda"
@@ -84,11 +89,17 @@ class Voice:
         settings = Settings.load(Path(home), dict(os.environ if environ is None else environ))
         state = Path(state or settings.get("GUILDERY_HOME") or home)
         return cls(Path(home) / "bin/voice", state / "operating/voice-lexicon.tsv", tts=settings.get("VOICE_TTS"),
-                   device=settings.get("VOICE_TTS_DEVICE"), log=log, setup_log=state / "runtime/logs/voice-setup.log")
+                   device=settings.get("VOICE_TTS_DEVICE"), log=log, setup_log=state / "runtime/logs/voice-setup.log",
+                   off=lambda: Switches(state).on("VOICE_OFF"))
 
     def close(self) -> None:
         self._dictation.stop()
         self._reader.stop()
+
+    def _guard(self) -> None:
+        """VOICE_OFF holds: nothing of the voice starts, bin/voice is not launched."""
+        if self._off():
+            raise Refused(409, OFF_TEXT)
 
     # -------------------------------------------------------------------- install
 
@@ -124,6 +135,7 @@ class Voice:
         (beam 5), else by the one-shot bin/voice transcribe. partial: a quick pass (beam 1, worker only) on the recording so far,
         after from_s: {segments: [{start, end, text}], audio_s}. One voice.transcribe per dictation, at its final: length, time,
         exit code, whether the worker served it, and its partial passes' count, median and slowest times and failure codes."""
+        self._guard()
         if not audio:
             raise Refused(400, "enregistrement vide")
         if not self._dictating.acquire(blocking=False):
@@ -185,6 +197,7 @@ class Voice:
         """The page at the Director's first sign of activity (proposal 2026-10-04-d10): the read-aloud worker started, or told to load
         this voice, never waited for. A reading under way: the worker is up already. Not set up: it exits 2 and is not tried again
         for a minute."""
+        self._guard()
         voice = str(voice or self.tts)
         if voice not in VOICES:
             raise Refused(400, f"voix inconnue : {voice}")
@@ -198,6 +211,7 @@ class Voice:
         """{thread, message, voice?}: the Guildery's message `message` (its file name) of conversation `thread`, read from the console's
         files (message_body(thread, file): its markdown, None when it is not a message of the Guildery); {sample: true, voice?}: SAMPLE.
         Returns (voice, sample, the text to read)."""
+        self._guard()
         if not isinstance(d, dict):
             raise Refused(400, "requête illisible")
         voice, sample = str(d.get("voice") or self.tts), bool(d.get("sample"))
@@ -239,6 +253,7 @@ class Voice:
         return chunks()
 
     def _read(self, voice: str, text: str, sample: bool) -> Iterator[bytes]:
+        self._guard()
         if not self._reading.acquire(timeout=5):   # the previous reading ends when its page stops reading
             raise Refused(429, "une lecture est déjà en cours : réessaie dans un instant")
         t0, proc, code, ttfb, errs, st, worker, ok = time.monotonic(), None, None, None, [], {}, False, False
@@ -300,3 +315,16 @@ class Voice:
                           f"lecture trop longue (plus de {SPEAK_TIMEOUT} s)" if code == "timeout" else why or "lecture impossible")
         if not ok and code != "stopped":
             raise Cut(code)
+
+
+def turn(voice: Voice, switches: Switches, on: bool) -> None:
+    """The Director cuts the voice (`on` False) or turns it back on: VOICE_OFF is written or removed, a cut closes the workers (they would
+    hold Whisper and Piper in memory for nothing), and voice.off / voice.on is journaled. Refused 409 with the switches' sentence when
+    the voice already is as asked. Nothing installed is touched."""
+    try:
+        switches.turn("voice", on)
+    except Already as e:
+        raise Refused(409, str(e)) from None
+    if not on:
+        voice.close()
+    voice._log("voice.on" if on else "voice.off")

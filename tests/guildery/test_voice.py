@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.domain.speakable import lexicon_of, pronounce, speakable  # noqa: E402
 from guildery.repository.voice import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
 from guildery.service import voice as V  # noqa: E402
+from guildery.service.switches import Switches  # noqa: E402
 
 FAKE = """#!/bin/sh
 case "$1" in
@@ -224,6 +225,60 @@ class Install(Case):
         self.write("#!/bin/sh\necho 'voice: cassé' >&2; exit 1\n")
         s = self.voice.status()
         self.assertEqual((s["dictation"], s["reading"], s["error"]), (False, False, "voice: cassé"))
+
+
+class Off(Case):
+    """VOICE_OFF: while it holds, the voice routes answer 409 and bin/voice is never launched (nothing is erased: the Director turns it back on)."""
+
+    def setUp(self):
+        super().setUp()
+        self.mark = self.dir / "launched"
+        self.write(FAKE.replace('case "$1" in', f'touch {self.mark}\ncase "$1" in'))
+        self.off = V.Voice(self.fake, self.lexicon, tts="fr_FR-tom-medium", device="cpu", setup_log=self.dir / "setup.log",
+                           log=lambda kind, **data: self.events.append((kind, data)), off=lambda: True)
+        self.addCleanup(self.off.close)
+
+    def refused(self, call):
+        with self.assertRaises(V.Refused) as e:
+            call()
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "la voix est coupée"))
+
+    def test_dictation_warm_up_and_reading_are_refused_without_launching_anything(self):
+        self.refused(lambda: self.off.transcribe(b"webm", False, 0))
+        self.refused(lambda: self.off.transcribe(b"webm", True, 0))
+        self.refused(lambda: self.off.warm(None))
+        self.refused(lambda: self.off.speak_request({"sample": True}, lambda t, f: None))
+        self.refused(lambda: self.off.speak(V.VOICES[0], "bonjour"))
+        self.assertFalse(self.mark.exists())
+        self.assertEqual(self.events, [])
+
+    def test_a_voice_not_cut_still_answers(self):
+        self.assertEqual(self.voice.transcribe(b"webm", False, 0), {"text": "bonjour tout le monde"})
+
+    def test_turn_cuts_closes_the_workers_and_says_so(self):
+        sw = Switches(self.dir)
+        V.turn(self.voice, sw, False)
+        self.assertTrue((self.dir / "operating/VOICE_OFF").is_file())
+        self.assertEqual([k for k, _ in self.events], ["voice.off"])
+        with self.assertRaises(V.Refused) as e:   # already cut: the sentence of the switches, as a 409
+            V.turn(self.voice, sw, False)
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "la voix est déjà coupée"))
+        V.turn(self.voice, sw, True)
+        self.assertFalse((self.dir / "operating/VOICE_OFF").exists())
+        self.assertEqual([k for k, _ in self.events], ["voice.off", "voice.on"])
+        with self.assertRaises(V.Refused) as e:
+            V.turn(self.voice, sw, True)
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "la voix est déjà allumée"))
+
+    def test_open_reads_the_flag_of_the_state_at_each_call(self):
+        state = self.dir / "state"
+        (state / "operating").mkdir(parents=True)
+        v = V.Voice.open(self.dir, state)
+        self.addCleanup(v.close)
+        self.assertFalse(v._off())
+        (state / "operating/VOICE_OFF").write_text("coupée\n")
+        self.assertTrue(v._off())
+        self.refused(lambda: v.warm(None))
 
 
 class Speakable(unittest.TestCase):
