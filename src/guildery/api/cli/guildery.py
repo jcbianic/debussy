@@ -5,6 +5,7 @@ way back); the work is `guildery.service.sessions.Sessions`.
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
   card <id> frame|ask|say|build|phase|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
+  supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -16,6 +17,8 @@ Exit 0 done; 1 not found, or the run did not start; 2 invalid (arguments, a refu
 `card` has its own codes (the work is `guildery.service.card_journal.CardJournal`; it never builds a `Sessions`): 0 done;
 1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE,
 a card that is not orchestrated, a guard of its state); 4 unavailable (the disk or git failed).
+
+`supervise` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; it writes nothing.
 """
 from __future__ import annotations
 
@@ -31,6 +34,9 @@ from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
+from guildery.service.supervision import Supervision
+
+from . import _supervise
 
 USAGE = """guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
@@ -156,7 +162,7 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
 Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
 """
-USAGE += CARD_USAGE
+USAGE += CARD_USAGE + _supervise.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
@@ -169,9 +175,10 @@ class _Usage(Exception):
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None,
          out: TextIO | None = None, err: TextIO | None = None, sessions: Sessions | None = None,
-         journal: CardJournal | None = None) -> int:
+         journal: CardJournal | None = None, supervision: Supervision | None = None) -> int:
     """`home`: the tree this script is part of (its bin/); the state it works on is GUILDERY_HOME's (guildery.conf).
-    `sessions`, `journal`: the services, for a test; otherwise built on the real adapters (`card` builds no `Sessions`)."""
+    `sessions`, `journal`, `supervision`: the services, for a test; otherwise built on the real adapters (`card` builds no
+    `Sessions`)."""
     out, err = out or sys.stdout, err or sys.stderr
     argv = list(argv)
     verb, rest = (argv[0] if argv else ""), argv[1:]
@@ -180,6 +187,13 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         return 0
     if verb == "card":
         return _card(journal, rest, out, err, home, environ)
+    if verb == "supervise":
+        try:
+            return _supervise.main(rest, out, lambda: supervision or Supervision.for_tree(home, environ))
+        except _supervise.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_supervise.USAGE)
+            return 2
     if verb not in _VERBS:
         err.write(f"unknown command: {verb}\n")
         out.write(USAGE)
