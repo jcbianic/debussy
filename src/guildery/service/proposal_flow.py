@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from ..domain import moment, stage as stg
+from ..domain import episodes, moment, stage as stg
 from ..domain.card_log import ORCHESTRATOR, Journal, board_mode
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
@@ -531,8 +531,10 @@ class ProposalFlow:
 
     def _resume(self, card: Card, facts: CardFacts, st: Stage, auto: bool) -> str:
         """« Relancer » on an orchestrated card: runtime/cards/<id>.retry, JSON {at, by, run} (the tick's chore zeroes its tries and
-        resumes the session card-<id>, a stopped last run too when `run` names it), the incident and a wake. Refused while its session runs, while it waits for the Director, once ready, delivered,
-        closed or put off. Returns `card-<id>`."""
+        resumes the session card-<id>, a stopped last run too when `run` names it), one line of the action ledger
+        runtime/supervision/actions.jsonl {at, by, verb: retry, card, run} and a wake. No v1 incident (SUP-2): the gesture is a
+        remedy of the card's episode, whose incident the tick writes when it closes (outcome director-acted). Refused while its
+        session runs, while it waits for the Director, once ready, delivered, closed or put off. Returns `card-<id>`."""
         why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.LANDED, Stage.CLOSED)
                else "elle attend ton verdict" if facts.awaiting
                else "sa session tourne déjà" if facts.orchestrator is not None and facts.orchestrator.status == "running"
@@ -542,13 +544,15 @@ class ProposalFlow:
             raise FlowRefused("conflict", why)
         role = f"card-{card.id}"
         o = facts.orchestrator
+        by, now = ("tick" if auto else "director"), self._clock()
         try:
-            self._store.write(f"runtime/cards/{card.id}.retry", {"at": self._clock().isoformat(timespec="seconds"),
-                                                                 "by": "tick" if auto else "director", "run": o.id if o else None})
+            self._store.write(f"runtime/cards/{card.id}.retry", {"at": now.isoformat(timespec="seconds"), "by": by, "run": o.id if o else None})
         except OSError as e:
             raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-        since = (o.ended_at or o.started_at) if o else None
-        self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "card session resume asked", role)
+        try:
+            self._store.append(episodes.ACTIONS, episodes.action(now, by, "retry", card.id, run=o.id if o else None))
+        except OSError as e:   # the ledger is the incident's remedy: a line lost never undoes the retry already asked
+            self._warn("supervision action not written", card=card.id, error=str(e.strerror or e))
         self._wake()
         return role
 
