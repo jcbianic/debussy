@@ -4,6 +4,9 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup = Supervision.for_tree(code_root)
     sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
     sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one fresh capped session of a supervisor
+    sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
+    sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done
+    sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
 future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
@@ -54,10 +57,13 @@ PRESENCE = "runtime/presence.json"
 EVENTS = "memory/log/events"
 SUP = "runtime/supervision"
 WAKES = SUP + "/wakes/{}.json"
+INBOX = SUP + "/inbox/{}"
+OUTBOX = SUP + "/outbox/{}.jsonl"
 MEMO = "memory/log/supervision/{}.md"
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
+_SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
 _STUB_PROMPT = """[SUP-7 PLACEHOLDER ROLE PROMPT: the task-master's and the Board Master's own prompts come with SUP-11 and SUP-13.]
 You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
 what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
@@ -154,7 +160,8 @@ class Supervision:
         if not _INSTANCE.fullmatch(instance or ""):
             raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
         now = self._clock()
-        prompt = self._prompt(instance, reason, brief, now)
+        inbox = self._inbox(instance)
+        prompt = self._prompt(instance, reason, brief, now, inbox)
         try:
             run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
         except SessionError as e:
@@ -163,17 +170,72 @@ class Supervision:
             if e.code == 2:
                 raise ValueError(e.reason) from e
             return Wake("failed", cause="launch", reason=e.reason)
-        self._store.write(self._home / WAKES.format(instance), {"run": run.id, "at": _iso(now), "reason": reason})
+        self._store.write(self._home / WAKES.format(instance),
+                          {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox]})
         return Wake("opened", run=run.id)
 
-    def _prompt(self, instance: str, reason: str, brief: str, now: datetime) -> str:
+    # ------------------------------------------------------------------ inbox and outbox
+
+    def post(self, role: str, text: str, *, sender: str) -> Path:
+        """A message for `role`'s next wake: inbox/<role>/<stamp>.md, front matter `from` and `at`. The stamp orders them,
+        two in the same instant included."""
+        _role(role)
+        if not _SENDER.fullmatch(sender or ""):
+            raise ValueError(f"invalid sender: {sender!r}")
+        if not text.strip():
+            raise ValueError("empty message")
+        folder = self._home / INBOX.format(role)
+        now = self._clock()
+        with self._store.lock(self._home / SUP / "inbox.lock"):
+            stamp = int(now.astimezone(timezone.utc).strftime("%Y%m%d%H%M%S")) * 10**9 + now.microsecond * 1000
+            while (folder / f"{stamp}.md").exists():
+                stamp += 1
+            path = folder / f"{stamp}.md"
+            self._store.write(path, f"---\nfrom: {sender}\nat: {_iso(now)}\n---\n{text.rstrip()}\n")
+        return path
+
+    def settle(self, role: str) -> list[str]:
+        """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` (a failed or
+        lost one leaves them for the next wake); their names, [] when nothing moved."""
+        _role(role)
+        doc = self._store.read(self._home / WAKES.format(role))
+        if not isinstance(doc, dict) or not doc.get("inbox") or doc.get("settled"):
+            return []
+        run = next((s for s in self._sessions.list() if s.id == doc.get("run")), None)
+        if run is None or run.status != "done":
+            return []
+        folder = self._home / INBOX.format(role)
+        moved = []
+        for name in doc["inbox"]:
+            src = folder / str(name)
+            if src.name == name and src.is_file():
+                (folder / "done").mkdir(parents=True, exist_ok=True)
+                src.replace(folder / "done" / name)
+                moved.append(name)
+        self._store.write(self._home / WAKES.format(role), {**doc, "settled": True})
+        return moved
+
+    def reply(self, role: str, text: str) -> dict:
+        """A supervisor's reply to the Director's messages: one line {at, role, text} of outbox/<role>.jsonl."""
+        _role(role)
+        if not text.strip():
+            raise ValueError("empty reply")
+        line = {"at": _iso(self._clock()), "role": role, "text": text.strip()}
+        self._store.append(self._home / OUTBOX.format(role), json.dumps(line, ensure_ascii=False) + "\n")
+        return line
+
+    def _inbox(self, role: str) -> list[Path]:
+        folder = self._home / INBOX.format(role)
+        return sorted(folder.glob("*.md")) if folder.is_dir() else []
+
+    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path]) -> str:
         kind = _kind(instance)
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = _read(self._home / MEMO.format(instance)) or "(none yet)"
         parts = [role.rstrip("\n"), "",
                  f"## Wake {instance} · {_iso(now)} · reason: {reason}",
                  "## Memo (your previous sessions)", memo.rstrip("\n"),
-                 "## Inbox", "(empty)",
+                 "## Inbox", _inbox_text(inbox),
                  "## Cards in custody", brief.rstrip("\n") or "(none)",
                  "## Your verbs and caps", _VERBS[kind],
                  _END[kind]]
@@ -283,6 +345,23 @@ class Supervision:
         doc = self._store.read(self._home / PRESENCE)
         spans = presence.spans_of(self._events(since))
         return presence.director_active(now, doc if isinstance(doc, dict) else None, since, spans)
+
+
+def _role(role: str) -> None:
+    if not _INSTANCE.fullmatch(role or ""):
+        raise ValueError(f"not a supervisor: {role!r} (tm-<board>-<n> or boardmaster)")
+
+
+def _inbox_text(files: list[Path]) -> str:
+    """Each message, oldest first: « - from <sender> · <at> » then its body."""
+    out = []
+    for f in files:
+        head, body = {}, _read(f)
+        if body.startswith("---\n") and "\n---\n" in body[4:]:
+            front, body = body[4:].split("\n---\n", 1)
+            head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
+        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
+    return "\n".join(out) or "(empty)"
 
 
 def _kind(instance: str) -> str:
