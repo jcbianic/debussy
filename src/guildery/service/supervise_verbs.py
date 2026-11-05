@@ -245,8 +245,9 @@ class SupervisorVerbs:
             if a.code not in (0, 124) and not a.cost_usd:
                 tier, a = "digest", None
         if a is None:
-            a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5",
-                                    usd, tempfile.gettempdir(), timeout_s=timeout))
+            with tempfile.TemporaryDirectory(prefix="guildery-aside-") as private:   # 0700, removed after: never shared /tmp
+                a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5",
+                                        usd, private, timeout_s=timeout))
         if a.code != 0:
             why = "timeout" if a.code == 124 else "claude not found" if a.code == 127 else "budget spent" if a.capped else f"exit {a.code}"
             raise _Failed(f"aside: {why}{': ' + ' '.join(a.text.split())[:200] if a.text.strip() else ''}",

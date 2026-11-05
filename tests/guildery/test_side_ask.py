@@ -51,7 +51,7 @@ class Digest(Case):
         self.prints()
         self.ask()
         self.assertEqual(self.argv(), ["-p", "--output-format", "json", "--model", "claude-haiku-4-5", "--tools", "",
-                                       "--no-session-persistence", "--max-budget-usd", "0.5", "--setting-sources", "project,local",
+                                       "--no-session-persistence", "--max-budget-usd", "0.5", "--setting-sources", "local",
                                        "--strict-mcp-config", "--settings", SETTINGS])
         self.assertEqual((self.tmp / "stdin").read_text(), "Why did it retry?")
         self.assertEqual((self.tmp / "cwd").read_text().strip(), str(self.cwd))
@@ -67,6 +67,7 @@ class Fork(Case):
         self.ask(resume="11111111-2222-3333-4444-555555555555", model="claude-sonnet-5-5")
         argv = self.argv()
         self.assertEqual(argv[-3:], ["--resume", "11111111-2222-3333-4444-555555555555", "--fork-session"])
+        self.assertEqual(argv[argv.index("--setting-sources") + 1], "project,local")   # the run's own folder, its settings
         self.assertIn("--no-session-persistence", argv)
         self.assertEqual(argv[argv.index("--tools") + 1], "")
 
