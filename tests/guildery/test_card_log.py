@@ -73,6 +73,48 @@ class EntryFaults(unittest.TestCase):
         self.assertEqual(L.entry_faults(ans | {"verdict": "go", "text": ""}), [])   # a verdict may carry an empty note
 
 
+class ArmedScreen(unittest.TestCase):
+    """The page the Director looked at when he wrote the idea: context, never scope."""
+    SCREEN = "/board/tasks/2026-11-05-d3?vue=questions"
+
+    def test_a_screen_is_no_fault_and_fold_keeps_it(self):
+        r = Lines().add("armed", "engine", mode="orchestrated", idea="i", context="", screen=self.SCREEN)
+        self.assertEqual(L.entry_faults(r.rows[0]), [])
+        self.assertEqual(r.fold().screen, self.SCREEN)
+        self.assertEqual(L.SCREEN_MAX, 200)
+        self.assertEqual(L.entry_faults(r.rows[0] | {"screen": "/" + "a" * 199}), [])
+
+    def test_no_screen_stays_valid_and_is_empty(self):
+        r = Lines().armed()
+        self.assertNotIn("screen", r.rows[0])
+        self.assertEqual(L.entry_faults(r.rows[0]), [])
+        self.assertEqual(r.fold().screen, "")
+        self.assertEqual(L.Journal().screen, "")
+
+    def test_a_bad_screen_is_a_fault_and_fold_skips_the_line(self):
+        for bad in ("/board/tasks x", "/board\n/tasks", "/" + "a" * 200, 12, None, ["/board"], ""):
+            row = Lines().armed().rows[0] | {"screen": bad}
+            if bad == "":
+                self.assertEqual(L.entry_faults(row), [], "an empty screen is no screen")
+                continue
+            self.assertEqual([f.split(":")[0] for f in L.entry_faults(row)], ["screen"], repr(bad))
+            self.assertEqual(L.fold([row]), L.Journal(), repr(bad))
+        r = Lines().add("armed", "engine", mode="orchestrated", idea="i", context="", screen=self.SCREEN)
+        r.add("armed", "engine", mode="orchestrated", idea="j", context="", screen="a b")
+        j = r.fold()
+        self.assertEqual((j.idea, j.screen), ("i", self.SCREEN))   # the bad line is skipped, the first holds
+
+    def test_screen_fault_is_public_and_says_why(self):
+        self.assertIsNone(L.screen_fault(self.SCREEN))
+        self.assertIsNone(L.screen_fault(""))
+        for bad in ("a b", "x" * 201, 3, None):
+            self.assertTrue(L.screen_fault(bad).startswith("screen: "), repr(bad))
+
+    def test_a_second_armed_without_screen_resets_it(self):
+        r = Lines().add("armed", "engine", mode="orchestrated", idea="i", context="", screen=self.SCREEN).armed()
+        self.assertEqual(r.fold().screen, "")
+
+
 class DesignAsk(unittest.TestCase):
     def test_a_design_question_has_no_faults_another_topic_or_a_validation_with_one_does(self):
         self.assertEqual(L.TOPICS, ("conception",))
