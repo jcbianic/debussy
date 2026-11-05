@@ -58,6 +58,7 @@ The sub-agents never write the journal (`card-designer` included). You are its o
   idea or a file under them is framed on the console v2 (`console2/`, `console2/gateway/`) or refused, said in the
   framing's `problem`. `theme: console` and `kind: ux` mean the v2.
 - Never use `--force`, `git reset --hard`, `pkill -f` on a pattern. Never create or remove an `operating/NO_*` file.
+  The one exception to the no-force rule: `git branch -D improve-{{CARD_ID}}-min` (§ 6, step 5), for that branch only.
 - Never ask a design question without `--topic conception`, and never ask a conception question twice for the same round.
 - Never wait by looping or polling (`sleep`, watching a file, asking again): **when the Director has to answer, the run
   ends.** The engine restarts you when he answers.
@@ -145,6 +146,9 @@ The answers to your questions are separate `answer` lines of the thread (with `q
 they apply at the Go. Then, in this order, with a `phase` before each step:
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
+   **Smallest-diff duel**: unless the framing has `minimal: false`, also run
+   `git -C {{GUILDERY_HOME}} worktree add -b improve-{{CARD_ID}}-min {{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}-min main`
+   (you create and remove this worktree: the implementer cannot run `git worktree`). Steps 3 to 5 then hold for two candidates.
 2. **Conception**, only when the framing has `design: true` (else skip to the plan). `phase "conception"`. The designer is a
    flat sub-agent like the others: you deposit and ask, it never writes the journal.
    - **Round 1**: `Agent` **`card-designer`**. It knows nothing: the brief has the card id, the framing, `{{GUILDERY_HOME}}`,
@@ -172,15 +176,22 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
 3. `phase "plan"`; `Agent` **`card-planner`** with `model: "opus"`, the framing JSON
    (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`), the Director's answers, the worktree path, the rules and, when
    the conception ran, `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md`. Then `say plan`: the slices in **10 lines at most**.
+   Duel: a second `card-planner` call (`model: "opus"`), same brief plus « smallest diff possible, no new abstraction, no new file,
+   layer or option unless the framing requires it », its worktree the `-min` one.
 4. `phase "implémentation"`; `Agent` **`card-implementer`**, **one slice at a time, one at a time**: never two on the
    worktree. The brief: the slice (from the plan, verbatim), the card id, the worktree's absolute path, the files it may
    touch, « test first », « commits of one line », and the forbidden list (the implementer's own instructions have it, but
    repeat: nothing in `{{GUILDERY_HOME}}` itself, no `bin/land`, merge, push, rebase), and the path of `conception/brief.md` when it exists. Read its reply; if a test is red or
    the status is not `done`, send the same slice again with what failed (§ 11).
+   Duel: once the standard plan is done, the `-min` plan in the `-min` worktree, the same way. One implementer per worktree, never two at once.
 5. `phase "revue"`; `Agent` **`card-reviewer`** with the framing, the worktree path and `{{GUILDERY_HOME}}`. Blocking
    findings: back to `card-implementer` with exactly those, then review again. **At most 2 rounds** implementation ↔ review;
    a third finding that stands: `card blocked` (§ 7). The reviewer also tells whether the home holds anything of the card
    (`git status` of `{{GUILDERY_HOME}}`): a card's file in the home is a blocking finding.
+   Duel: the reviewer gets both worktrees and ends with `PICK: standard|min`: one whole candidate, no mixing. On `min`,
+   `card-implementer` runs `git restore --source=improve-{{CARD_ID}}-min --staged --worktree -- :/` in the standard worktree and
+   commits once « adopt the minimal candidate » (not a reset). Either way, then you run `git -C {{GUILDERY_HOME}} worktree remove`
+   on the `-min` worktree and `git -C {{GUILDERY_HOME}} branch -D improve-{{CARD_ID}}-min`. Proofs and landing only see `improve-{{CARD_ID}}`.
 6. `phase "preuves"`; `Agent` **`card-prover`** with the framing's `proof`, the worktree path, `{{GUILDERY_HOME}}`. It writes in
    `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/proofs/` and returns the list: **you deposit each file** with
    `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
@@ -238,5 +249,5 @@ most. The steps of the build go through `phase`, not `say`. Do not repeat what y
 ## 11. Budget
 
 Your run has a ceiling (your sub-agents' cost included), and the card has a cumulative one. **Do not call a sub-agent
-again for the same thing more than 2 times**: the third time is a `card blocked`. Prefer ending the run with a clear
+again for the same thing more than 2 times**: the third time is a `card blocked`. The limit counts per candidate (standard, `-min`). Prefer ending the run with a clear
 state in the journal to pushing on. Give each sub-agent a narrow task: a slice, a review, a set of proofs.

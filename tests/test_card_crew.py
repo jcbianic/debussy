@@ -177,6 +177,11 @@ class Orchestrator(unittest.TestCase):
     def test_a_go_does_not_carry_the_answers(self):
         self.assertNotIn("may carry answers", self.text)
 
+    def test_the_smallest_diff_duel_runs_unless_minimal_false(self):
+        for needle in ("improve-{{CARD_ID}}-min", "worktree add -b improve-{{CARD_ID}}-min", "smallest diff possible",
+                       "minimal: false", "PICK", "git restore --source", "branch -D improve-{{CARD_ID}}-min", "per candidate"):
+            self.assertIn(needle, self.text, needle)
+
 
 class Skill(unittest.TestCase):
     def test_it_is_a_real_folder_and_cites_every_verb_and_every_code(self):
