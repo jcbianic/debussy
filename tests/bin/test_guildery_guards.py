@@ -1,6 +1,7 @@
-"""bin/guildery's raw session verbs are no supervisor's: `spawn`, `stop` and `archived` from a tm-*, boardmaster or dispatch-*
-session are 3, nothing done (its own verbs, `supervise stop` and the wake, hold the caps and guards); any other caller is not
-concerned (review round 1, Y1)."""
+"""bin/guildery's raw session verbs are no supervisor's: `spawn`, `stop`, `archived`, `send`, `reconcile`, `card-mode` and
+`improve-where` from a tm-*, boardmaster or dispatch-* session are 3, nothing done (its own verbs, `supervise stop` and the
+wake, hold the caps and guards); the runner's internal verbs (`_watch`, `_finish`, `_reap`, `_cloudwatch`) are 3 unless they
+name the caller's own session; any other caller is not concerned (review round 1, Y1; round 2, Q3)."""
 import io
 
 from tests.guildery.test_supervisor_runtime import Sup
@@ -43,3 +44,29 @@ class RawVerbs(Sup):
         self.assertEqual(self.cli("stop", self.victim.id, sid="S-card")[:2], (0, f"stopped {self.victim.id}\n"))
         other = self.svc.open("card-c3", "go")
         self.assertEqual(self.cli("stop", other.id)[0], 0)
+
+    def test_a_supervisor_s_other_raw_verbs_are_3(self):
+        """Review 2, Q3: `send`, `reconcile`, `card-mode` and `improve-where` skip the supervise verbs' caps too."""
+        for args in (("send", "governor", "hello"), ("reconcile",), ("card-mode",), ("card-mode", "classic"),
+                     ("improve-where",), ("improve-where", "cloud")):
+            with self.subTest(args=args):
+                code, out, err = self.cli(*args, sid="S-tm")
+                self.assertEqual((code, out), (3, ""))
+                self.assertIn("tm-self-1", err)
+        self.assertFalse((self.home / "operating/workers.json").exists())
+
+    def test_a_supervisor_s_internal_verbs_on_another_run_are_3_and_the_run_goes_on(self):
+        """Review 2, Q3: `_reap <card run>` would kill the card's claude, `_finish <card run>` would settle its record."""
+        for args in (("_reap", self.victim.id, "1"), ("_finish", self.victim.id, "0", "1"), ("_watch", self.victim.id, "1"),
+                     ("_cloudwatch", self.victim.id)):
+            with self.subTest(args=args):
+                code, out, err = self.cli(*args, sid="S-tm")
+                self.assertEqual((code, out), (3, ""))
+                self.assertIn("tm-self-1", err)
+        self.assertEqual(self.record(self.victim.id)["status"], "running")
+
+    def test_a_supervisor_s_runner_still_settles_its_own_run(self):
+        own = self.svc.open("tm-self-1", "wake")
+        code, _, err = self.cli("_finish", own.id, "0", "4242", sid=own.id)
+        self.assertEqual(code, 0, err)
+        self.assertNotEqual(self.record(own.id)["status"], "running")

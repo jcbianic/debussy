@@ -131,23 +131,29 @@ def _age(since: datetime, now: datetime) -> str:
     return f"{m} min" if m < 120 else f"{m // 60} h {m % 60:02d}"
 
 
+def _flat(text) -> str:
+    """A journal's text on one line: every run of whitespace, newlines included, one space, so a text that writes the inbox's
+    « - from … » or « > » format never starts a line of the brief (review 2 Q1)."""
+    return " ".join(str(text or "").split())
+
+
 def _summary(e: Mapping) -> str:
     kind = e.get("kind")
     if kind == "phase":
-        return str(e.get("label") or "")
+        return _flat(e.get("label"))
     if kind == "note":
-        return f"{e.get('topic') or ''} « {str(e.get('text') or '')[:120]} »"
+        return f"{_flat(e.get('topic'))} « {_flat(e.get('text'))[:120]} »"
     if kind == "answer" and e.get("verdict"):
-        return str(e["verdict"])
+        return _flat(e["verdict"])
     text = e.get("text") or e.get("why") or e.get("title") or e.get("file") or e.get("branch") or ""
-    return f"« {str(text)[:120]} »" if text else ""
+    return f"« {_flat(text)[:120]} »" if text else ""
 
 
 def _journal(entries: list[Mapping]) -> str:
     out = []
     for e in [e for e in entries if isinstance(e, Mapping) and e.get("from") != "engine"][-JOURNAL_LINES:]:
         at = moment.parse(e.get("at")) if isinstance(e.get("at"), str) else None
-        words = [_hm(at) if at else "?", str(e.get("from") or "?"), str(e.get("kind") or "?"), _summary(e)]
+        words = [_hm(at) if at else "?", _flat(e.get("from")) or "?", _flat(e.get("kind")) or "?", _summary(e)]
         out.append(" ".join(w for w in words if w))
     return " · ".join(out)
 
@@ -157,7 +163,7 @@ def _flag_note(card: str, entries: list[Mapping], since: datetime | None) -> str
         if isinstance(e, Mapping) and e.get("kind") == "note" and e.get("topic") == "flag":
             at = moment.parse(e.get("at")) if isinstance(e.get("at"), str) else None
             if since is None or (at is not None and at >= since):
-                return f"« {str(e.get('text') or '')[:200]} »"
+                return f"« {_flat(e.get('text'))[:200]} »"
     return "none yet"
 
 
@@ -191,7 +197,7 @@ def _card(c: CardClass, prev: str, sig: Signals | None, entries: list[Mapping], 
                       f"flag note: {_flag_note(c.card, entries, sig.wait_since)}"]
         else:
             if c.cls == "blocked":
-                parts.append(f"blocked « {j.blocked[:200]} »")
+                parts.append(f"blocked « {_flat(j.blocked)[:200]} »")
             if c.cls == "land-stuck" and sig.land_refusal:
                 parts.append(f"bin/land refused {sig.land_refusal[0]} (tries {sig.land_refusal[1]})")
             if c.cls == "budget":

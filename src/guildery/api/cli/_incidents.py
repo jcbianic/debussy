@@ -14,12 +14,14 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 from datetime import datetime, timezone
-from typing import Callable, TextIO
+from typing import TYPE_CHECKING, Callable, TextIO
 
 from guildery.domain import incidents
 from guildery.domain.incidents import Incident
 from guildery.domain.moment import z
-from guildery.service.supervision import Supervision
+
+if TYPE_CHECKING:   # bin/guildery imports this module for its USAGE: the service is built by the caller (review 2 Q6)
+    from guildery.service.supervision import Supervision
 
 USAGE = """guildery incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]
                                        the incidents of the last N days (7): per cause n, p50/p90, share with a remedy,
