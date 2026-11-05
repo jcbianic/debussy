@@ -146,6 +146,26 @@ class Settle(Case):
         self.assertEqual((p.assigned, self.events("custody.refused")[-1]["faults"]), ((), ["tm-self-2.json: unreadable"]))
         self.assertEqual([i.id for i in self.c.registry().instances], ["tm-self-1"])   # a reader skips it
 
+    def test_the_same_faults_are_logged_once_not_every_pass(self):
+        # one corrupt file left there: one custody.refused, not one a minute (review X5); a new fault, or the same after a
+        # clean pass, is said again
+        self.c.settle(self.six, [])
+        self.put("tm-self-9", "{not json")
+        for k in range(5):
+            self.now = t(20 + k)
+            self.c.settle(self.six, [])
+        self.assertEqual(len(self.events("custody.refused")), 1)
+        self.put("tm-self-8", "{not json")
+        self.c.settle(self.six, [])
+        self.assertEqual([e["faults"] for e in self.events("custody.refused")],
+                         [["tm-self-9.json: unreadable"], ["tm-self-8.json: unreadable", "tm-self-9.json: unreadable"]])
+        (self.home / TM / "tm-self-8.json").unlink()
+        (self.home / TM / "tm-self-9.json").unlink()
+        self.c.settle(self.six, [])
+        self.put("tm-self-9", "{not json")
+        self.c.settle(self.six, [])
+        self.assertEqual(len(self.events("custody.refused")), 3)
+
     def test_a_write_waits_for_the_registry_lock(self):
         held, done = threading.Event(), threading.Event()
         release = threading.Event()
