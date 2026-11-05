@@ -35,17 +35,19 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, Mapping, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Mapping, Optional, Sequence, TextIO
 
 from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
-from guildery.service.supervise_verbs import SupervisorVerbs
-from guildery.service.supervision import Supervision
 from guildery.service.switches import caller_role, supervisor_caller, tree_settings
 
 from . import _incidents, _supervise
+
+if TYPE_CHECKING:   # imported in the `supervise` and `incidents` branches: ~50 ms off every other call (review 2 Q6)
+    from guildery.service.supervise_verbs import SupervisorVerbs
+    from guildery.service.supervision import Supervision
 
 USAGE = """guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
@@ -203,6 +205,9 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         return 0
     if verb == "card":
         return _card(journal, rest, out, err, home, environ)
+    if verb in ("supervise", "incidents"):
+        from guildery.service.supervise_verbs import SupervisorVerbs
+        from guildery.service.supervision import Supervision
     if verb == "supervise":
         try:
             return _supervise.main(rest, out, lambda supervised: supervision or Supervision.for_tree(home, environ, supervised=supervised),
