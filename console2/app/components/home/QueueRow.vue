@@ -5,13 +5,14 @@ import { cardLink, type WaitItem } from "~/utils/home";
 const props = defineProps<{ item: WaitItem; canRetry: boolean; isNew?: boolean }>();
 const blocked = computed(() => props.item.blocked);
 const link = computed(() => cardLink(props.item.task, blocked.value ? (blocked.value.kind === "framing" ? "cadrage" : "livraison") : "cadrage"));
-// Un cadrage en échec dit sa raison telle quelle ; une livraison arrêtée porte un code du cœur, dit en clair.
-const cause = computed(() => (blocked.value ? (blocked.value.kind === "framing" ? blocked.value.reason : stopCause(blocked.value.reason)) : ""));
+// Une carte qui attend une place n'a rien raté (waiting) ; un cadrage en échec dit sa raison telle quelle ; une livraison arrêtée porte un code du cœur, dit en clair.
+const head = computed(() => (blocked.value ? blockedHead(blocked.value) : undefined));
+const cause = computed(() => (blocked.value && head.value ? (blocked.value.kind === "delivery" && !blocked.value.pool ? stopCause(blocked.value.reason) : head.value.cause) : ""));
 const long = computed(() => props.item.waitedMin >= 60);
 </script>
 
 <template>
-  <li class="row" :class="{ blk: blocked }">
+  <li class="row" :class="{ blk: blocked, wt: head?.waiting }">
     <span class="note" aria-hidden="true" />
     <span class="idc"><b :title="item.task">{{ item.task }}</b><ContextChip :context="item.context" size="sm" /></span>
     <span class="tt"><NuxtLink class="tlink" :to="link" :title="item.title">{{ item.title }}</NuxtLink><span v-if="isNew" class="new">nouveau</span></span>
@@ -21,9 +22,9 @@ const long = computed(() => props.item.waitedMin >= 60);
       <UButton v-else :label="blocked ? 'Ouvrir' : 'Trancher'" size="sm" color="neutral" variant="outline" :to="link" :aria-label="`${blocked ? 'Ouvrir' : 'Trancher'} ${item.task}`" />
     </span>
     <span v-if="blocked" class="cs">
-      <span class="pill-b"><UIcon name="i-lucide-triangle-alert" class="size-3.5" aria-hidden="true" />{{ blocked.kind === "framing" ? "cadrage en échec" : "arrêtée" }}</span>
+      <span class="pill-b"><UIcon :name="head?.waiting ? 'i-lucide-hourglass' : 'i-lucide-triangle-alert'" class="size-3.5" aria-hidden="true" />{{ head?.label }}</span>
       <span class="why">{{ cause }}</span>
-      <span v-if="blocked.kind === 'delivery'" class="code">{{ blocked.reason }}</span>
+      <span v-if="blocked.kind === 'delivery' && !head?.waiting" class="code">{{ blocked.reason }}</span>
     </span>
   </li>
 </template>
@@ -45,6 +46,8 @@ const long = computed(() => props.item.waitedMin >= 60);
 .cs { grid-area: cause; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12px; color: var(--sk-ink2); }
 .why { color: var(--sk-bad); overflow-wrap: anywhere; }
 .pill-b { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px dashed var(--sk-bad); border-radius: 99px; color: var(--sk-bad); font-weight: 600; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.row.wt .why { color: var(--sk-ink2); }
+.row.wt .pill-b { border-color: var(--sk-ink2); color: var(--sk-ink2); }
 .code { padding: 0 6px; border-radius: calc(var(--sk-radius) - 1px); background: var(--sk-sunk); color: var(--sk-ink2); font: 11px/17px var(--sk-font-mono); }
 .tlink { font-family: var(--sk-font-ui); }
 html[data-skin="partition"] .tlink { font-family: var(--sk-font-display); font-size: 17px; }
@@ -55,6 +58,8 @@ html[data-skin="strip"] .row.blk .note { background: var(--sk-bad); }
 html[data-skin="partition"] .row { border-top: 1px solid var(--sk-line); padding-left: 2px; }
 html[data-skin="partition"] .note { width: 13px; height: 9px; border-radius: 50%; transform: rotate(-22deg); background: var(--st-awaiting-verdict); }
 html[data-skin="partition"] .row.blk .note { background: transparent; border: 1.6px solid var(--sk-bad); }
+html[data-skin="strip"] .row.blk.wt .note { background: var(--sk-human); }
+html[data-skin="partition"] .row.blk.wt .note { background: var(--st-awaiting-verdict); border: 0; }
 @media (max-width: 640px) {
   .row, .row.blk { grid-template-columns: 14px minmax(0, 1fr) auto; grid-template-areas: "note id meta" "note title title" "note act act"; }
   .row.blk { grid-template-areas: "note id meta" "note title title" "note cause cause" "note act act"; }
