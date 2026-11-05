@@ -19,7 +19,8 @@ same cause closes the old episode and opens a new one. Its id, `<card>:<cause>:<
 every tick, so a reader deduplicates on it.
 
   step(open_, c, sig, th, now) -> (open episodes by cause, [Ended])   c None: the card is gone (closed, landed, unarmed)
-  incident(e, actions, board)  -> the incident.card v2 fields; remedies = the card's actions in [since, until]
+  incident(e, actions, board)  -> the incident.card v2 fields; remedies = the card's acts in [since, until] (no look, no
+                                  refused, failed or pending line: an aside counts once)
   outcome: closed (the card closed or was gone), superseded (another episode took over), director-acted (a remedy by the
            Director), moved (another remedy), cleared (none)
   load(doc) / dump(open_)       the open episodes of runtime/supervision/cards/<id>.json, `episodes`
@@ -147,6 +148,13 @@ def _paris(at: datetime) -> str:
     return at.astimezone(moment.PARIS).isoformat(timespec="seconds")
 
 
+def _acted(a: dict) -> bool:
+    """An act that happened: not a `look` (it reads), and its result, when it has one (a supervisor verb's; the tick's and the
+    Director's lines carry none), « ok »: a refused or failed call did nothing, an aside's `pending` reservation is the same act
+    as its final line."""
+    return a.get("verb") != "look" and ("result" not in a or str(a.get("result") or "").startswith("ok"))
+
+
 def incident(e: Ended, actions: list[dict], board: str = BOARD) -> dict:
     """The fields of the incident.card v2 the closed episode leaves (the event log adds `ts` and `kind`). `actions`: the
     action ledger's lines (dicts); the card's within [since, until] are its remedies, their `verb` its `act`."""
@@ -154,7 +162,7 @@ def incident(e: Ended, actions: list[dict], board: str = BOARD) -> dict:
     remedies = []
     for a in actions:
         t = moment.parse(a.get("at")) if isinstance(a, dict) and isinstance(a.get("at"), str) else None
-        if t is None or a.get("card") != ep.card or not ep.since <= t <= e.until:
+        if t is None or a.get("card") != ep.card or not ep.since <= t <= e.until or not _acted(a):
             continue
         remedies.append({"at": _paris(t), "by": str(a.get("by") or ""), "act": str(a.get("verb") or ""), "run": a.get("run")})
     return {"v": 2, "episode": ep.id, "board": board, "card": ep.card, "cause": ep.cause, "detail": ep.detail, "step": ep.step,
