@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, defaultTabFor, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 
 const ids = (gs: readonly { tabs: readonly { id: string }[] }[]) => gs.map((g) => g.tabs.map((t) => t.id));
@@ -148,4 +148,13 @@ test("stripScrollLeft : la bande ne bouge pas si l'onglet y tient, sinon on le r
   assert.equal(stripScrollLeft(100, 300, 350, 80, 16), 146);   // dépasse à droite : son bord droit à 16 du bord
   assert.equal(stripScrollLeft(100, 300, 0, 80, 16), 0);       // jamais négatif
   assert.equal(stripScrollLeft(0, 300, 40, 400, 16), 24);      // plus large que la bande : son début d'abord
+});
+
+test("toggleLocked : l'en-tête d'un groupe repliable est inerte tant que l'onglet actif est dedans (le groupe reste ouvert quoi qu'on demande)", () => {
+  const obs = CARD_GROUPS[3];
+  assert.equal(toggleLocked(obs, "dag"), true);
+  assert.equal(toggleLocked(obs, "journal"), true);
+  assert.equal(toggleLocked(obs, "diff"), false);
+  assert.equal(toggleLocked(CARD_GROUPS[0], "echanges"), false);   // groupe non repliable : jamais verrouillé
+  assert.equal(toggleLocked(CARD_GROUPS[1], "diff"), false);
 });

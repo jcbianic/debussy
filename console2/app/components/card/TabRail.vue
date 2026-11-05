@@ -6,7 +6,7 @@
 // (Observabilité) est un vrai <button aria-expanded aria-controls> dans son groupe : un bouton n'est pas un enfant permis d'un
 // tablist (ARIA 1.2), mais c'est le moindre mal, car l'en-tête doit rester atteignable à la souris, au Tab et aux lecteurs d'écran
 // à l'endroit où il se lit. Les phrases d'état (chargement, erreur, « à venir ») viennent par le slot, HORS du tablist.
-import { groupOpen, groupSummary, keyTarget, marksOf, navTabs, stripScrollLeft, tabTitle, unitFor, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
+import { groupOpen, groupSummary, keyTarget, marksOf, navTabs, stripScrollLeft, tabTitle, toggleLocked, unitFor, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
 
 const props = defineProps<{
   groups: CardTabGroup[];                                // les groupes visibles, déjà réduits à leurs onglets
@@ -48,8 +48,13 @@ function showActive() {
 }
 onMounted(showActive);
 watch(() => props.active, () => nextTick(showActive));
-// La page peut redonner le focus à l'onglet actif (après un clavier qui a changé de vue).
-defineExpose({ focusTab });
+
+// Groupe ouvert seulement parce que l'onglet actif y est : l'en-tête ne peut rien changer, il le dit (aria-disabled) et ne bouge pas.
+const locked = (g: CardTabGroup) => toggleLocked(g, props.active);
+function onToggle(g: CardTabGroup) {
+  if (locked(g)) return;
+  emit("toggle", g.name, !open(g));
+}
 
 const marks = (id: string) => marksOf(props.states[id] ?? {});
 const unit = (id: string) => unitFor(id as CardTabId, props.counts[id] ?? 0);
@@ -59,7 +64,7 @@ const unit = (id: string) => unitFor(id as CardTabId, props.counts[id] ?? 0);
   <div class="rail">
     <div ref="stripEl" class="tabs" role="tablist" :aria-label="L.card.content" aria-orientation="vertical">
       <div v-for="(g, gi) in groups" :key="g.name" class="grp" :class="{ coll: g.collapsible && !open(g) }" role="group" :aria-labelledby="`gname-${gi}`">
-        <button v-if="g.collapsible" type="button" class="gname gtoggle" :aria-expanded="open(g)" :aria-controls="`tabs-${gi}`" @click="emit('toggle', g.name, !open(g))">
+        <button v-if="g.collapsible" type="button" class="gname gtoggle" :class="{ locked: locked(g) }" :aria-expanded="open(g)" :aria-disabled="locked(g) || undefined" :aria-controls="`tabs-${gi}`" @click="onToggle(g)">
           <span class="gn"><span v-if="g.pip" class="pip" :style="{ background: stepTint(g.pip) }" aria-hidden="true" /><span :id="`gname-${gi}`">{{ g.name }}</span></span>
           <span v-if="!open(g)" class="gs">{{ groupSummary(g.tabs.length) }}</span>
           <span class="chev" aria-hidden="true"><UIcon name="i-lucide-chevron-right" class="size-3" /></span>
@@ -104,6 +109,9 @@ const unit = (id: string) => unitFor(id as CardTabId, props.counts[id] ?? 0);
 .chev { order: 3; margin-left: -2px; display: inline-flex; transition: transform .12s; }
 .gtoggle { cursor: pointer; }
 .gtoggle:hover { color: var(--sk-ink); }
+.gtoggle.locked { cursor: default; }
+.gtoggle.locked:hover { color: var(--sk-ink3); }
+.gtoggle.locked .chev { opacity: .35; }
 .gtoggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .gtoggle:focus-visible, .tab:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .gtabs { display: flex; flex-direction: column; }
@@ -144,6 +152,7 @@ const unit = (id: string) => unitFor(id as CardTabId, props.counts[id] ?? 0);
   .tab { display: inline-flex; gap: 8px; height: 44px; padding: 0 11px 0 14px; border: 1px solid var(--sk-line); background: var(--sk-raised); border-radius: 5px; font-size: 13.5px; white-space: nowrap; }
   .tl { overflow: visible; }
   .nm { min-width: 0; }
+  .mk:empty, .nm:empty { display: none; }
   .tab[aria-selected="true"] { background: var(--sk-sunk); }
   .tab[aria-selected="true"]::before { left: 4px; top: 8px; bottom: 8px; }
 }

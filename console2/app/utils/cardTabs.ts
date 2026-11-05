@@ -46,6 +46,10 @@ export const resolveTab = (vue: string, visibleIds: readonly string[], fallback:
 export const groupOpen = (g: { collapsible?: boolean; tabs: readonly { id: string }[] }, activeId: string, manual: boolean): boolean =>
   !g.collapsible || manual || g.tabs.some((t) => t.id === activeId);
 
+// L'en-tête d'un groupe repliable est inerte tant que l'onglet actif est dans le groupe : il reste ouvert quoi qu'on demande.
+export const toggleLocked = (g: { collapsible?: boolean; tabs: readonly { id: string }[] }, activeId: string): boolean =>
+  !!g.collapsible && g.tabs.some((t) => t.id === activeId);
+
 // Les onglets joignables au clavier, dans l'ordre du rail : ceux d'un groupe replié n'y sont pas.
 export const navTabs = (groups: readonly CardTabGroup[], activeId: string, manual: boolean): CardTabId[] =>
   groups.filter((g) => groupOpen(g, activeId, manual)).flatMap((g) => g.tabs.map((t) => t.id));
