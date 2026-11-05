@@ -9,6 +9,7 @@ way back); the work is `guildery.service.sessions.Sessions`.
   supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
   incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
                             listed, read-only (guildery.api.cli._incidents)
+  supervise <verb> [<card>] [opts] [-- text]   a supervisor's verb from its session (SupervisorVerbs.call, SUP-9)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -23,7 +24,9 @@ a card that is not orchestrated, a guard of its state); 4 unavailable (the disk 
 
 `supervise` and `incidents` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` and
 `incidents` write nothing;
-`wake` is 3 when held or refused (a flag, a cap, a running wake, a supervisor that calls), 1 when the run did not start.
+`wake` is 3 when held or refused (a flag, a cap, a running wake, a supervisor that calls), 1 when the run did not start; a
+supervisor's verb (`guildery.service.supervise_verbs.SupervisorVerbs`) is 3 when refused (the caller, NO_IMPROVE, custody, the
+class, a cap), 1 when its effect failed.
 """
 from __future__ import annotations
 
@@ -39,6 +42,7 @@ from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
+from guildery.service.supervise_verbs import SupervisorVerbs
 from guildery.service.supervision import Supervision
 from guildery.service.switches import supervisor_caller
 
@@ -181,9 +185,9 @@ class _Usage(Exception):
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None,
          out: TextIO | None = None, err: TextIO | None = None, sessions: Sessions | None = None,
-         journal: CardJournal | None = None, supervision: Supervision | None = None) -> int:
+         journal: CardJournal | None = None, supervision: Supervision | None = None, verbs: SupervisorVerbs | None = None) -> int:
     """`home`: the tree this script is part of (its bin/); the state it works on is GUILDERY_HOME's (guildery.conf).
-    `sessions`, `journal`, `supervision`: the services, for a test; otherwise built on the real adapters (`card` builds no
+    `sessions`, `journal`, `supervision`, `verbs`: the services, for a test; otherwise built on the real adapters (`card` builds no
     `Sessions`)."""
     out, err = out or sys.stdout, err or sys.stderr
     argv = list(argv)
@@ -196,7 +200,8 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "supervise":
         try:
             return _supervise.main(rest, out, lambda supervised: supervision or Supervision.for_tree(home, environ, supervised=supervised),
-                                   err=err, by=lambda: supervisor_caller(home, os.environ if environ is None else environ) or "director")
+                                   err=err, by=lambda: supervisor_caller(home, os.environ if environ is None else environ) or "director",
+                                   verbs=lambda: verbs or SupervisorVerbs.for_tree(home, environ))
         except _supervise.Usage as e:
             err.write(f"{e}\n")
             out.write(_supervise.USAGE)

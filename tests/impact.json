@@ -182,6 +182,8 @@
   "src/guildery/api/cli/_supervise.py": ["tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_cards.py": ["tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_supervise.py"],
   "src/guildery/service/_tick_supervise.py": ["tests/guildery/test_tick_supervise.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_tick_dry.py", "tests/test_architecture.py"],
+  "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/domain/testrun.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_release_merge.py",
