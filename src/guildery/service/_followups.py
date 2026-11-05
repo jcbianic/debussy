@@ -271,9 +271,10 @@ class Control:
         return self._o._cloud.improve_where(value)
 
     def card_mode(self, value: str = "") -> str:
-        """How a new idea of the Guildery's board is run, `classic` or `orchestrated` (operating/workers.json card_mode, classic when
-        absent; `value` sets it, every other key kept). SessionError 2 for another value."""
-        from guildery.domain.card_log import MODES
+        """How a new idea of the Guildery's board is run, `classic` or `orchestrated` (operating/workers.json card_mode: orchestrated
+        when absent or anything but "classic", unless operating/prompts/orchestrator.md is not installed, then classic: what the board
+        says too; `value` sets it, every other key kept). SessionError 2 for another value."""
+        from guildery.domain.card_log import MODES, ORCHESTRATOR, board_mode
         from guildery.service.sessions import SessionError
         o = self._o
         path = Path(o._settings.get("WORKERS_FILE") or o._home / "operating/workers.json")
@@ -284,7 +285,7 @@ class Control:
                 raise SessionError(f"card_mode: {' or '.join(MODES)}, not « {value} »", 2)
             doc["card_mode"] = value
             o._store.write(path, doc)
-        return "orchestrated" if doc.get("card_mode") == "orchestrated" else "classic"
+        return board_mode(doc.get("card_mode"), (o._home / ORCHESTRATOR).is_file())
 
     def deliver(self, id: str) -> "Told":
         """What waits in runtime/tell/<session> for session `id` (a run of it, any) is delivered now as one resume, as the end of a

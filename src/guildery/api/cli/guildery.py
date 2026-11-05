@@ -110,7 +110,8 @@ guildery improve-where [local|cloud]   where a new improve-* runs: on this machi
 guildery card-mode [classic|orchestrated]  how a new idea of the Guildery's board is run: the classic
                                        chain (AIOps frames, a builder builds) or an orchestrated card (one
                                        session, its journal). Without argument: the value in force
-                                       (operating/workers.json card_mode, classic when absent)
+                                       (operating/workers.json card_mode, orchestrated when absent
+                                       and operating/prompts/orchestrator.md is installed, else classic)
 guildery stop <id>                     stop a session (SIGTERM its group); a cloud
                                        session: its watcher only, the session goes on
                                        on claude.ai/code until archived there, which

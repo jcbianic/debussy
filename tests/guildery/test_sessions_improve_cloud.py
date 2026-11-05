@@ -119,14 +119,17 @@ class Setting(ImproveCase):
         self.assertIn("local or cloud", err)
         self.assertEqual((self.home / "operating/workers.json").read_text(), before)
 
-    def test_card_mode_reads_classic_by_default_and_is_set_keeping_the_rest_of_the_file(self):
+    def test_card_mode_reads_orchestrated_when_absent_with_the_prompt_and_classic_without(self):
         self.assertEqual(self.cli("card-mode"), (0, "classic\n", ""))
+        self.put("operating/prompts/orchestrator.md", "orchestrator\n")
+        self.assertEqual(self.cli("card-mode"), (0, "orchestrated\n", ""))
         self.put("operating/workers.json", {"pool": 6, "improve_where": "cloud"})
         self.assertEqual(self.cli("card-mode", "orchestrated"), (0, "orchestrated\n", ""))
         doc = json.loads((self.home / "operating/workers.json").read_text())
         self.assertEqual((doc["card_mode"], doc["pool"], doc["improve_where"]), ("orchestrated", 6, "cloud"))
         self.assertEqual(self.cli("card-mode"), (0, "orchestrated\n", ""))
         self.assertEqual(self.cli("card-mode", "classic"), (0, "classic\n", ""))
+        self.assertEqual(self.cli("card-mode"), (0, "classic\n", ""))
 
     def test_card_mode_refuses_another_value(self):
         code, out, err = self.cli("card-mode", "x")
