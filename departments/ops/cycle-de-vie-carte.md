@@ -36,7 +36,8 @@ est installé (sinon `classic`), et seul un `classic` explicite garde l'ancien c
 une carte déjà armée suit le mode de son journal). Une idée du board self en mode orchestré n'écrit pas à
 AIOps : elle écrit une ligne `armed` dans le journal de la carte (`memory/log/cards/<id>.jsonl`), et **une seule session**,
 `card-<id>`, la mène de bout en bout : `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
-→ `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes).
+→ `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes). Dès le `validate` du Directeur, le board range la carte
+en « En atterrissage », « à venir » tant qu'aucun marqueur `bin/land` ni session ne la tient ; la porte 2c, elle, attend toujours `ready`.
 
 | Qui | Quoi | Où ça cale, qui relance |
 |---|---|---|
