@@ -101,7 +101,6 @@ class Agents(unittest.TestCase):
         for word in ("cd <worktree> &&", "bin/land", "git push", "reset --hard", "operating/NO_"):
             self.assertIn(word, body)
 
-
     def test_the_reviewer_picks_between_two_whole_diffs(self):
         body = read(AGENTS / "card-reviewer.md")
         for needle in ("PICK: standard | min", "improve-<id>-min", "whole diff"):
@@ -190,6 +189,11 @@ class Orchestrator(unittest.TestCase):
     def test_the_smallest_diff_duel_runs_unless_minimal_false(self):
         for needle in ("improve-{{CARD_ID}}-min", "worktree add -b improve-{{CARD_ID}}-min", "smallest diff possible",
                        "minimal: false", "PICK", "git restore --source", "branch -D improve-{{CARD_ID}}-min", "per candidate"):
+            self.assertIn(needle, self.text, needle)
+
+    def test_the_duel_survives_a_restart_and_orders_its_review_rounds(self):
+        for needle in ("worktree list", "own implementer, in its own worktree", "ask the reviewer again", "right after that PICK",
+                       "on `improve-{{CARD_ID}}` alone", "and, during the duel, its -min sibling"):
             self.assertIn(needle, self.text, needle)
 
 

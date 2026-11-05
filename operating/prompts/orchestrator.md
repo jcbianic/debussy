@@ -51,7 +51,7 @@ The sub-agents never write the journal (`card-designer` included). You are its o
 - Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}`: no file, no commit. **All the code of the card is in
-  `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`**, which `card build` creates (branch `improve-{{CARD_ID}}`).
+  `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (and, during the duel, its -min sibling), which `card build` creates (branch `improve-{{CARD_ID}}`).
   What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs, the
   conception's `brief.md`; `card-designer` writes only in its `conception/` folder).
 - Never target the console **v1** (`bin/console`, `bridge/console/`): it is on ice (`operating/ice.md`). A card, an
@@ -148,7 +148,8 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
    Keep that absolute path: every instruction you give a sub-agent carries it.
    **Smallest-diff duel**: unless the framing has `minimal: false`, also run
    `git -C {{GUILDERY_HOME}} worktree add -b improve-{{CARD_ID}}-min {{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}-min main`
-   (you create and remove this worktree: the implementer cannot run `git worktree`). Steps 3 to 5 then hold for two candidates.
+   (you create and remove this worktree: the implementer cannot run `git worktree`), only if `git -C {{GUILDERY_HOME}} worktree list`
+   does not already show it (after a restart it does: reuse it). Steps 3 to 5 then hold for two candidates.
 2. **Conception**, only when the framing has `design: true` (else skip to the plan). `phase "conception"`. The designer is a
    flat sub-agent like the others: you deposit and ask, it never writes the journal.
    - **Round 1**: `Agent` **`card-designer`**. It knows nothing: the brief has the card id, the framing, `{{GUILDERY_HOME}}`,
@@ -188,7 +189,10 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
    findings: back to `card-implementer` with exactly those, then review again. **At most 2 rounds** implementation ↔ review;
    a third finding that stands: `card blocked` (§ 7). The reviewer also tells whether the home holds anything of the card
    (`git status` of `{{GUILDERY_HOME}}`): a card's file in the home is a blocking finding.
-   Duel: the reviewer gets both worktrees and ends with `PICK: standard|min`: one whole candidate, no mixing. On `min`,
+   Duel: the reviewer gets both worktrees and ends with `PICK: standard|min`: one whole candidate, no mixing (no PICK line:
+   ask the reviewer again). Findings go back to each candidate's own implementer, in its own worktree. A PICK counts only on a
+   round where at least one candidate has no blocking finding; the loser is removed right after that PICK; any later round is
+   on `improve-{{CARD_ID}}` alone. Both candidates still blocked after round 2: `card blocked` (§ 7). On `min`,
    `card-implementer` runs `git restore --source=improve-{{CARD_ID}}-min --staged --worktree -- :/` in the standard worktree and
    commits once « adopt the minimal candidate » (not a reset). Either way, then you run `git -C {{GUILDERY_HOME}} worktree remove`
    on the `-min` worktree and `git -C {{GUILDERY_HOME}} branch -D improve-{{CARD_ID}}-min`. Proofs and landing only see `improve-{{CARD_ID}}`.
