@@ -90,6 +90,15 @@ export function stepAt(nodes: readonly Pick<DagNodeView, "step" | "phase">[], i:
 
 export const nextIndex = (i: number, d: number, n: number) => Math.max(0, Math.min(n - 1, i + d));
 
+// Les touches du bottom sheet : ← et → passent au sous-agent précédent ou suivant. Rien avec un modificateur (raccourcis du navigateur), rien dans un champ
+// de saisie ou un contenteditable (le curseur garde ses flèches), rien pour une autre touche : Échap est laissé à la primitive, qui ferme et rend le focus.
+export type SheetKeyInput = { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; targetTag: string; editable: boolean };
+export function sheetKey(e: SheetKeyInput): "prev" | "next" | undefined {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return undefined;
+  if (e.editable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.targetTag.toUpperCase())) return undefined;
+  return e.key === "ArrowLeft" ? "prev" : e.key === "ArrowRight" ? "next" : undefined;
+}
+
 export type DagStat = { key: "duration" | "agents" | "wait" | "runs" | "tools" | "cost"; value: string };
 const minutesOf = (ms: number) => ms / 60_000;
 export function stats(dag: CardDagView): DagStat[] {

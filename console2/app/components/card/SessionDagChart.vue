@@ -59,6 +59,13 @@ function go(d: number) {
   select(id);
   svg.value?.querySelector<SVGGElement>(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
+// Rend le focus au nœud choisi (celui que ◀ ▶ du sheet ont pu changer) après l'avoir amené au milieu : ←/→ et Entrée du graphe y reprennent.
+function focusSelected() {
+  if (!sel.value) return;
+  reveal(sel.value);
+  svg.value?.querySelector<SVGGElement>(`[data-id="${CSS.escape(sel.value)}"]`)?.focus({ preventScroll: true });
+}
+defineExpose({ focusSelected });
 function onKey(e: KeyboardEvent, id: string) {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(id); }
   else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }

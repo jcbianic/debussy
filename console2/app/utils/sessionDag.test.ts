@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
 import { L as LABELS } from "./labels.ts";
-import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, stats, stepAt, subSession, H, LH, TOP, W, X0 } from "./sessionDag.ts";
+import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, sheetKey, stats, stepAt, subSession, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
 const idx = (id: string) => FIX.nodes.findIndex((n) => n.id === id);
@@ -279,4 +279,29 @@ test("labels : le bottom sheet de sous-session a toutes ses clés (sections, ari
   assert.equal((S.rank as (i: number, n: number) => string)(2, 5), "agent 2 / 5");
   // Une seule source pour les noms de champs d'un livrable : le panneau d'avant.
   assert.equal(LABELS.card.dag.panel.fields.status, "Statut");
+});
+
+// Les touches du sheet : ←/→ passent d'un sous-agent à l'autre, rien d'autre n'est pris (Échap reste à la primitive, qui ferme et rend le focus).
+const key = (over: Partial<Parameters<typeof sheetKey>[0]>) => sheetKey({ key: "ArrowLeft", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, targetTag: "DIV", editable: false, ...over });
+
+test("sheetKey : ← va au précédent, → au suivant", () => {
+  assert.equal(key({ key: "ArrowLeft" }), "prev");
+  assert.equal(key({ key: "ArrowRight" }), "next");
+});
+
+test("sheetKey : avec un modificateur, rien (Alt+←, Ctrl+→, Cmd+←, Maj+→ sont au navigateur)", () => {
+  for (const m of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+    assert.equal(key({ key: "ArrowLeft", [m]: true }), undefined, m);
+    assert.equal(key({ key: "ArrowRight", [m]: true }), undefined, m);
+  }
+});
+
+test("sheetKey : dans un champ de saisie ou un contenteditable, rien (le curseur garde ses flèches)", () => {
+  for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) assert.equal(key({ targetTag: tag }), undefined, tag);
+  assert.equal(key({ key: "ArrowRight", targetTag: "DIV", editable: true }), undefined);
+  assert.equal(key({ targetTag: "BUTTON" }), "prev");
+});
+
+test("sheetKey : toute autre touche donne rien, Échap compris (la primitive le ferme)", () => {
+  for (const k of ["Escape", "Enter", " ", "ArrowUp", "ArrowDown", "Tab", "a"]) assert.equal(key({ key: k }), undefined, k);
 });

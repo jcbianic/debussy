@@ -12,6 +12,7 @@ const { dag, state, error, reload } = useCardDag(computed(() => props.card.task)
 const D = L.card.dag;
 const selected = ref<string>();
 const open = ref(false);
+const chart = ref<{ focusSelected: () => void } | null>(null);
 const sub = computed(() => (dag.value && selected.value ? subSession(dag.value, selected.value) : undefined));
 // Un nœud qui disparaît d'une relecture ferme le sheet : il n'a plus rien à montrer.
 watch(sub, (s) => { if (!s) open.value = false; });
@@ -23,8 +24,8 @@ const { thread } = useAgentThread(computed(() => props.card.task), computed(() =
     <p v-if="state === 'loading'" class="msg" role="status">{{ D.loading }}</p>
     <p v-else-if="state === 'error'" class="msg bad" role="alert">{{ D.unavailable }} : {{ error }} <button type="button" class="retry" @click="reload()">{{ D.retry }}</button></p>
     <p v-else-if="dag && !dag.nodes.length" class="msg" role="status">{{ D.empty }}</p>
-    <CardSessionDagChart v-else-if="dag" v-model:selected="selected" :dag="dag" @open="open = true" />
-    <CardSubSessionSheet v-model:open="open" :sub="sub" :thread="thread" @select="selected = $event" />
+    <CardSessionDagChart v-else-if="dag" ref="chart" v-model:selected="selected" :dag="dag" @open="open = true" />
+    <CardSubSessionSheet v-model:open="open" :sub="sub" :thread="thread" @select="selected = $event" @closed="chart?.focusSelected()" />
   </section>
 </template>
 

@@ -3,12 +3,12 @@
 // le livrable et le message au coordinateur, les artefacts, ce que l'orchestrateur en retient, le budget et le fil. Présentation seule : tout vient du
 // modèle `subSession` (utils/sessionDag.ts), le fil est lu par le conteneur (SessionDag), les textes sont dans L.card.dag.sheet ; aucun v-html.
 import type { AgentThreadView } from "../../../contract-guildery/orchestrated";
-import { agentBudget, agentThreadTarget } from "~/utils/sessionDag";
+import { agentBudget, agentThreadTarget, sheetKey } from "~/utils/sessionDag";
 import type { SubSessionView } from "~/utils/sessionDag";
 
 const props = defineProps<{ sub?: SubSessionView; thread?: AgentThreadView | null }>();
 const open = defineModel<boolean>("open", { default: false });
-const emit = defineEmits<{ select: [id: string] }>();
+const emit = defineEmits<{ select: [id: string]; closed: [] }>();
 const D = L.card.dag;
 const S = D.sheet;
 
@@ -27,6 +27,24 @@ const meta = computed(() => {
   m.push(...agentBudget(n));
   return m;
 });
+// ←/→ dans le sheet, écoutées sur le document tant qu'il est ouvert (la primitive n'a pas d'élément racine où les poser ; son piège à focus garde les
+// frappes ici : le graphe ne les reçoit pas) : le sous-agent d'avant ou d'après, rien aux bouts.
+// Échap n'est pas pris : la primitive ferme. À la fermeture, le focus ne revient pas au nœud d'où on est parti (la primitive le ferait) mais à celui que
+// ◀ ▶ ont choisi : on le dit au conteneur (`closed`), qui le rend au graphe, pour que ←/→ et Entrée y continuent.
+function onKeydown(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  const dir = sheetKey({ key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: t?.tagName ?? "", editable: !!t?.isContentEditable });
+  if (!dir) return;
+  e.preventDefault();
+  const id = props.sub?.[dir];
+  if (id) emit("select", id);
+}
+watch(open, (o) => {
+  if (o) document.addEventListener("keydown", onKeydown);
+  else document.removeEventListener("keydown", onKeydown);
+}, { flush: "post" });
+onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
+function onCloseAutoFocus(e: Event) { e.preventDefault(); emit("closed"); }
 const toolMax = computed(() => Math.max(1, ...(node.value?.tools ?? []).map((t) => t.n)));
 // Les noms de commits et de tests se lisent mieux en chasse fixe.
 const monoKey = (key: string) => key === "commits" || key === "tests";
@@ -47,6 +65,7 @@ watch(() => [props.thread?.steps.length, props.thread?.live], async () => {
   <USlideover
     v-model:open="open" side="bottom"
     :ui="{ content: 'h-[92dvh] rounded-t-lg', wrapper: 'flex-1 min-w-0', body: 'p-0 sm:p-0 min-h-0' }"
+    :content="{ onCloseAutoFocus }"
   >
     <template #title>{{ node?.title ?? S.title }}</template>
     <template #description>
