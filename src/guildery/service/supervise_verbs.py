@@ -42,6 +42,7 @@ orchestrated path with source boardmaster whatever the board's card_mode; one li
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -468,15 +469,17 @@ class SupervisorVerbs:
         return hold
 
     def _line(self, by: str, verb: str, ctx: dict, cost: float | None, result: str, hold: dict | None) -> None:
-        """One ledger line: Supervision.act, or with `hold` the same line plus its `hold` id (under the ledger's lock)."""
+        """One ledger line: Supervision.act, or with `hold` the same line plus its `hold` id (under the ledger's lock), its cost
+        the reservation's unless `cost` is a finite number >= 0 (> 0 for an answered turn)."""
         if hold is None:
             self._sup.act(by, verb, **ctx, cost_usd=cost, result=result)
             return
         line: dict = {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "by": by, "verb": verb}
         line.update({k: v for k, v in ctx.items() if v})
-        if cost is not None:
-            line["cost_usd"] = cost
-        line.update(result=result, hold=hold["hold"])
+        known = isinstance(cost, (int, float)) and not isinstance(cost, bool) and math.isfinite(cost) and cost >= 0
+        if not known or (cost == 0 and result.startswith("ok")):   # unknown, nan or a free answer: the reservation stands
+            cost = hold["cost_usd"]
+        line.update(cost_usd=cost, result=result, hold=hold["hold"])
         with self._store.lock(self._home / SUP / "actions.lock"):
             self._store.append(self._home / ACTIONS, json.dumps(line, ensure_ascii=False) + "\n")
 

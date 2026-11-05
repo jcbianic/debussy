@@ -700,6 +700,21 @@ class Aside(Verbs):
                                                  "cwd": "/x", "cost_usd": 4.4})
         self.assertEqual(self.call("aside", card="c1", text="q").code, 0)     # 4.4 + 0.02 + 0.5 <= 5: the 0.5 reserved is gone
 
+    def test_an_unknown_nan_or_zero_cost_keeps_the_reservation_in_the_ledger(self):
+        # review 2 P3: an answer whose cost is not a finite number > 0 never makes the aside free nor the day's spend nan
+        self.card()
+        for cost in (float("nan"), None, 0.0, -0.3, float("inf")):
+            with self.subTest(cost=cost):
+                (self.home / LEDGER).unlink(missing_ok=True)
+                self.asker = FakeAsk(Answer(0, "a", cost))
+                self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+                pending, ok = self.ledger()
+                self.assertEqual((ok["result"], ok["cost_usd"]), ("ok digest", 0.5))
+        self.asker = FakeAsk(Answer(1, "", float("nan")))
+        (self.home / LEDGER).unlink()
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
+        self.assertEqual(self.ledger()[-1]["cost_usd"], 0.5)
+
     def test_fork_and_fallback_share_one_time_budget_under_a_bash_tool_s_120_s(self):
         self.forking()
 
