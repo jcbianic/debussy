@@ -114,13 +114,11 @@ test("les places d'auto-amélioration : un pas borné de 0 à pool - 1, sinon ri
   assert.equal(poolStep(pool(0, 2), +1), 1);
 });
 
-test("la jauge des places : improve segments, running pris, la file à part", () => {
+test("la jauge des places : improve segments, running pris, la file hors des segments", () => {
   const pool = (improve: number, running: number, queued: number, full = false) => ({ max: 13, improve, running, queued, workers: 0, full });
-  assert.deepEqual(poolGauge(pool(6, 5, 3)), { segments: ["taken", "taken", "taken", "taken", "taken", "free"], queued: 3, full: false });   // la file reste hors des segments
+  assert.deepEqual(poolGauge(pool(6, 5, 3)), { segments: ["taken", "taken", "taken", "taken", "taken", "free"] });   // la file reste hors des segments
   assert.deepEqual(poolGauge(pool(6, 7, 0)).segments, ["taken", "taken", "taken", "taken", "taken", "taken"]);   // running au-delà de improve : pas de segment de trop
   assert.deepEqual(poolGauge(pool(0, 0, 0)).segments, []);
-  assert.equal(poolGauge(pool(6, 6, 2, true)).full, true);
-  assert.equal(poolGauge(pool(6, 1, 0, false)).full, false);
 });
 
 test("la commande des places est valide pour le contrat", () => {

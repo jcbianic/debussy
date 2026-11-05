@@ -26,7 +26,7 @@ async function set(to: number | null) {
       <small v-if="pool.full" class="full">{{ L.pool.full }}</small>
     </div>
     <div class="step">
-      <span v-if="bar" class="gauge" role="meter" :aria-label="L.pool.gauge(pool.running, pool.improve)" aria-valuemin="0" :aria-valuemax="pool.improve" :aria-valuenow="pool.running">
+      <span v-if="bar" class="gauge" role="meter" :aria-label="L.pool.gauge(pool.running, pool.improve)" aria-valuemin="0" :aria-valuemax="pool.improve" :aria-valuenow="Math.min(pool.running, pool.improve)">
         <i v-for="(s, i) in bar.segments" :key="i" :class="s" />
       </span>
       <UButton icon="i-lucide-minus" color="neutral" variant="outline" size="sm" :aria-label="L.pool.less" :title="less === null ? L.pool.atMin : L.pool.less" :disabled="less === null || !!busy.pool" @click="set(less)" />
@@ -39,6 +39,6 @@ async function set(to: number | null) {
 <style scoped>
 .pool { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .txt { display: flex; flex-direction: column; gap: 2px; font-size: 13px; } .txt small { color: var(--sk-ink3); font-size: 12px; } .txt .full { color: var(--sk-warn); font-weight: 600; }
-.step { display: inline-flex; align-items: center; gap: 10px; } .step output { min-width: 2ch; text-align: center; font: 600 18px/1 var(--sk-font-display); }
-.gauge { display: inline-flex; gap: 3px; } .gauge i { width: 10px; height: 14px; border-radius: 3px; background: var(--sk-sunk); } .gauge i.taken { background: var(--sk-accent); }
+.step { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; } .step output { min-width: 2ch; text-align: center; font: 600 18px/1 var(--sk-font-display); }
+.gauge { display: inline-flex; gap: 3px; } .gauge i { width: 10px; height: 14px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1px var(--sk-line2); } .gauge i.taken { background: var(--sk-accent); box-shadow: none; }
 </style>
