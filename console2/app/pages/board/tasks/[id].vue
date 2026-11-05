@@ -2,7 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, resolveTab, visibleGroups, type CardTabGroup, type CardTabId } from "~/utils/cardTabs";
+import { defaultTabFor, groupOpen, groupSummary, keyTarget, navTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -152,14 +152,20 @@ const counts = computed<Partial<Record<TabId, number>>>(() => ({
 }));
 // Entrées sans contenu : visibles mais atténuées.
 const empty = (id: string) => (id === "pistes" && !hasPistes.value) || (id === "ecrans" && !keys.value.length) || (id === "metriques" && !detail.value.metrics?.length) || (id === "tests" && !runs.value.length);
-const tabEls = ref<HTMLElement[]>([]);
-function onKey(e: KeyboardEvent, i: number) {
-  const n = TABS.value.length;
-  const to = { ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key as string];
+// Observabilité est repliée ; un clic l'ouvre pour la visite de cette carte (l'onglet actif qui y est l'ouvre aussi, sans rien retenir).
+const manualObs = ref(false);
+watch(taskId, () => (manualObs.value = false));
+const open = (g: Group) => groupOpen(g, tab.value, manualObs.value);
+const toggleObs = (g: Group) => { manualObs.value = !open(g); };
+const NAV = computed(() => navTabs(SHOWN.value, tab.value, manualObs.value));
+const tabEls = ref<Record<string, HTMLElement>>({});
+function onKey(e: KeyboardEvent, id: string) {
+  const to = keyTarget(e.key, NAV.value.indexOf(id as TabId), NAV.value.length);
   if (to === undefined) return;
   e.preventDefault();
-  setTab(TABS.value[to]!.id, false);
-  nextTick(() => tabEls.value[to]?.focus());
+  const next = NAV.value[to]!;
+  setTab(next, false);
+  nextTick(() => tabEls.value[next]?.focus());
 }
 
 // Hauteur de la barre d'action : réserve de défilement en bas, pour ce qui prend le focus au-dessus d'elle.
@@ -203,12 +209,16 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
     <CardScopeWait v-if="card.scopeWait" :scope="card.scopeWait" />
     <main class="main">
       <div class="rail" role="tablist" :aria-label="L.card.content" aria-orientation="vertical">
-        <div v-for="g in SHOWN" :key="g.name" class="grp" :data-hot="hot(g) || undefined">
-          <span class="gname"><span v-if="g.pip" class="pip" :style="{ background: stepTint(g.pip) }" aria-hidden="true" />{{ g.name }}</span>
+        <div v-for="(g, gi) in SHOWN" :key="g.name" class="grp" :data-hot="hot(g) || undefined">
+          <button v-if="g.collapsible" type="button" class="gname gtoggle" :aria-expanded="open(g)" :aria-controls="`tabs-${gi}`" @click="toggleObs(g)">
+            {{ g.name }}<template v-if="!open(g)"> · {{ groupSummary(g.tabs.length) }} ›</template>
+          </button>
+          <span v-else class="gname"><span v-if="g.pip" class="pip" :style="{ background: stepTint(g.pip) }" aria-hidden="true" />{{ g.name }}</span>
+          <div v-show="open(g)" :id="`tabs-${gi}`" class="gtabs">
           <button
-            v-for="t in g.tabs" :id="`tab-${t.id}`" :key="t.id" :ref="(el) => { if (el) tabEls[TABS.findIndex((x) => x.id === t.id)] = el as HTMLElement }" type="button" role="tab"
+            v-for="t in g.tabs" :id="`tab-${t.id}`" :key="t.id" :ref="(el) => { if (el) tabEls[t.id] = el as HTMLElement }" type="button" role="tab"
             :aria-selected="tab === t.id" :aria-controls="`panel-${t.id}`" :tabindex="tab === t.id ? 0 : -1" class="tab" :data-empty="empty(t.id) || undefined"
-            @click="setTab(t.id)" @keydown="onKey($event, TABS.findIndex((x) => x.id === t.id))"
+            @click="setTab(t.id)" @keydown="onKey($event, t.id)"
           >
             <span class="tl">{{ labelOf(t) }}</span>
             <span v-if="t.id === 'echanges' && detail.core?.exchanges?.awaiting" class="dot" :aria-label="L.card.exchanges.awaiting" />
@@ -220,6 +230,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
             <span v-if="counts[t.id]" class="cnt num" :class="{ warn: t.id === 'metriques' }">{{ counts[t.id] }}</span>
             <span v-if="t.id === 'diff' && (draftCount || artDraftCount)" class="cnt draft num" :title="`${draftCount + artDraftCount} brouillon(s) de commentaire`">{{ draftCount + artDraftCount }} <UIcon name="i-lucide-message-square-text" class="size-3" /></span>
           </button>
+          </div>
         </div>
         <p v-if="status === 'loading'" class="later" role="status">{{ L.card.loading }}</p>
         <p v-else-if="status === 'error'" class="later bad" role="alert">{{ L.card.detailUnavailable }} : {{ loadError }} <button type="button" class="retry" @click="reload()">{{ L.card.retry }}</button></p>
@@ -266,6 +277,9 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
 .later { margin: 0; padding: 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--sk-ink3); }
 .grp { display: flex; flex-direction: column; gap: 2px; }
 .gname { display: flex; align-items: center; gap: 7px; padding: 0 10px 4px; font-size: 12px; color: var(--sk-ink3); }
+.gtabs { display: flex; flex-direction: column; gap: 2px; }
+.gtoggle { border: 0; background: none; font: inherit; font-size: 12px; text-align: left; cursor: pointer; width: 100%; }
+.gtoggle:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; border-radius: var(--sk-radius); }
 .grp[data-hot] .gname { color: var(--sk-ink); font-weight: 600; }
 .pip { width: 8px; height: 8px; border-radius: 99px; border: 1px solid var(--sk-line2); }
 .tab { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; text-align: left; }
@@ -290,5 +304,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
   .rail { position: static; flex-direction: row; gap: 4px 16px; overflow-x: auto; border-bottom: 1px solid var(--sk-line); }
   .grp { flex-direction: row; align-items: center; gap: 2px; flex: none; }
   .gname { padding: 0 4px 0 0; }
+  .gtabs { flex-direction: row; }
+  .gtoggle { width: auto; }
 }
 </style>

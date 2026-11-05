@@ -5,16 +5,16 @@ import { L } from "./labels.ts";
 
 const T = L.card.tabs;
 const G = L.card.groups;
-// `pip` : l'étape dont la pastille teinte le groupe (vide : aucun). Échanges est le premier onglet de Cadrage : un groupe d'un seul onglet n'en est pas un.
+// `pip` : l'étape dont la pastille teinte le groupe (vide : aucun). `collapsible` : le groupe est replié tant qu'on n'y est pas. Échanges est le premier onglet de Cadrage : un groupe d'un seul onglet n'en est pas un.
 export const CARD_GROUPS = [
   { name: G.framing, pip: "framing", tabs: [{ id: "echanges", label: T.echanges }, { id: "cadrage", label: T.cadrage }, { id: "pistes", label: T.pistes }, { id: "questions", label: T.questions }, { id: "prototype", label: T.prototype }] },
   { name: G.review, pip: "review", tabs: [{ id: "diff", label: T.diff }, { id: "tests", label: T.tests }, { id: "ecrans", label: T.ecrans }, { id: "metriques", label: T.metriques }] },
   { name: G.delivery, pip: "delivered", tabs: [{ id: "livraison", label: T.livraison }, { id: "livrables", label: T.livrables }, { id: "postmortem", label: T.postmortem }] },
-  { name: G.observability, pip: "", tabs: [{ id: "dag", label: T.dag }, { id: "sessions", label: T.sessions }, { id: "orchestration", label: T.orchestration }, { id: "journal", label: T.journal }] },
+  { name: G.observability, pip: "", collapsible: true, tabs: [{ id: "dag", label: T.dag }, { id: "sessions", label: T.sessions }, { id: "orchestration", label: T.orchestration }, { id: "journal", label: T.journal }] },
 ] as const;
 
 export type CardTabId = (typeof CARD_GROUPS)[number]["tabs"][number]["id"];
-export type CardTabGroup = { name: string; pip: string; tabs: { id: CardTabId; label: string }[] };
+export type CardTabGroup = { name: string; pip: string; collapsible?: boolean; tabs: { id: CardTabId; label: string }[] };
 
 // Les groupes dont au moins un onglet existe, réduits à ces onglets.
 export const visibleGroups = (hasTab: (id: CardTabId) => boolean): CardTabGroup[] =>
@@ -40,3 +40,26 @@ export const resolveTab = (vue: string, visibleIds: readonly string[], fallback:
   const id = ALIAS[vue] ?? vue;
   return (visibleIds.find((x) => x === id) as CardTabId | undefined) ?? fallback;
 };
+
+// Ouverture d'un groupe : un groupe repliable (Observabilité) est replié par défaut ; il s'ouvre si l'onglet actif y est (et se
+// referme quand l'onglet en sort) ou après un clic explicite (`manual`, propre à la visite de la carte). Les autres sont toujours ouverts.
+export const groupOpen = (g: { collapsible?: boolean; tabs: readonly { id: string }[] }, activeId: string, manual: boolean): boolean =>
+  !g.collapsible || manual || g.tabs.some((t) => t.id === activeId);
+
+// Les onglets joignables au clavier, dans l'ordre du rail : ceux d'un groupe replié n'y sont pas.
+export const navTabs = (groups: readonly CardTabGroup[], activeId: string, manual: boolean): CardTabId[] =>
+  groups.filter((g) => groupOpen(g, activeId, manual)).flatMap((g) => g.tabs.map((t) => t.id));
+
+// Touche → indice visé parmi `n` onglets depuis `i` : flèches avec bouclage, Début, Fin ; toute autre touche : rien.
+export const keyTarget = (key: string, i: number, n: number): number | undefined => {
+  switch (key) {
+    case "ArrowDown": case "ArrowRight": return (i + 1) % n;
+    case "ArrowUp": case "ArrowLeft": return (i - 1 + n) % n;
+    case "Home": return 0;
+    case "End": return n - 1;
+    default: return undefined;
+  }
+};
+
+// Le résumé d'un groupe replié : le nombre d'onglets VISIBLES, pas les déclarés.
+export const groupSummary = (count: number): string => `${count} ${count === 1 ? "vue" : "vues"}`;
