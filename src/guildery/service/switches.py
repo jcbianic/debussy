@@ -41,6 +41,7 @@ from guildery.domain import limits
 from guildery.domain import switches as rules
 from guildery.domain.moment import PARIS
 from guildery.repository.host import Host, for_platform
+from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 
 TICK = "guildery-tick.service"
@@ -63,6 +64,16 @@ def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, setti
         return ""
     role = rec.get("role") if isinstance(rec, dict) else None
     return role if isinstance(role, str) and limits.is_supervisor(role) else ""
+
+
+def tree_supervisor_caller(code_root: Path | str, environ: Mapping[str, str] | None) -> str:
+    """supervisor_caller for a script of the tree `code_root`: its guildery.conf read with `environ` (GUILDERY_STATE_DIR on an
+    instance moves the records); an unreadable instance falls back to `code_root`'s runtime/sessions/."""
+    try:
+        settings = Settings.load(code_root, environ)
+    except ValueError:
+        settings = None
+    return supervisor_caller(code_root, environ, settings)
 
 
 @dataclass(frozen=True)
