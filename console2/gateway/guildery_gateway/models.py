@@ -816,3 +816,36 @@ class EffectiveSettingsView(View):
     orphans: list[str]
     envOverrides: list[str]
     obsoleteEnv: list[str]
+
+
+# ── contract-guildery/supervision.ts (SUP-12, extension Guildery) : GET /api/supervision, des instants seulement ──
+class SupervisionSlotView(View):
+    card: str
+    assignedAt: str
+    endedAt: str | None = None
+    outcome: Literal["landed", "close", "reassigned"] | None = None
+
+
+class SupervisionInstanceView(View):
+    id: str
+    board: str
+    createdAt: str
+    retiredAt: str | None = None
+    failures: int
+    lastFailureAt: str | None = None
+    down: bool                      # vivante et 2 réveils ratés de suite (taskmaster_wake.FAILURES)
+    slots: list[SupervisionSlotView]
+
+
+class BoardMasterView(View):
+    state: Literal["absent", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque (SUP-13)
+    failures: int
+
+
+class SupervisionView(View):
+    at: str                         # l'instant de la lecture : la console en tire les âges
+    mode: Literal["off", "dry", "on"]
+    paused: Literal["NO_IMPROVE", "PAUSE"] | None = None
+    down: list[str]
+    instances: list[SupervisionInstanceView]
+    boardMaster: BoardMasterView
