@@ -50,6 +50,23 @@ test("l'installation : JSON en corps, vers /api/voice/setup", async () => {
   assert.equal(calls[0]!.url, "http://x/api/voice/setup");
 });
 
+test("couper et rallumer : {enabled} en JSON vers /api/voice/state, le 409 du cœur revient tel quel", async () => {
+  const { calls, doFetch } = spy(() => new Response('{"ok":true,"enabled":false}', { headers: { "content-type": "application/json" } }));
+  const r = await relayVoice("http://x/", "state", { body: '{"enabled":false}', session: "abc" }, doFetch);
+  assert.ok("body" in r && r.status === 200);
+  assert.equal(calls[0]!.url, "http://x/api/voice/state");
+  assert.equal(calls[0]!.init.method, "POST");
+  assert.equal(calls[0]!.init.body, '{"enabled":false}');
+  assert.equal((calls[0]!.init.headers as Record<string, string>)["content-type"], "application/json");
+  const already = spy(() => new Response('{"error":"la voix est déjà coupée"}', { status: 409, headers: { "content-type": "application/json" } }));
+  const refused = await relayVoice("http://x", "state", { body: '{"enabled":false}' }, already.doFetch);
+  assert.ok("body" in refused && refused.status === 409 && refused.contentType === "application/json");
+  const none = spy();
+  assert.equal((await relayVoice("", "state", { body: "{}" }, none.doFetch)).status, 404);
+  assert.equal((await relayVoice("http://x", "state", { body: "x".repeat(4001) }, none.doFetch)).status, 413);
+  assert.equal(none.calls.length, 0);
+});
+
 test("un cœur muet : 502", async () => {
   const down = (async () => { throw new Error("ECONNREFUSED"); }) as unknown as typeof fetch;
   const r = await relayVoice("http://x", "speak", { body: "{}" }, down);
