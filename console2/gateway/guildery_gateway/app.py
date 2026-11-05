@@ -438,6 +438,18 @@ async def presence(request: Request) -> Response:
         return respond(r.receipt, r.status)
 
 
+@app.post("/api/supervision/message")
+async def supervision_message(request: Request) -> JSONResponse:
+    """Un message du Director à un superviseur (supervision.send, SUP-12) : {to, text}, déposé dans sa boîte ; personne n'est réveillé.
+    {ok, to, file, at} ; un refus est un reçu, comme /api/command (mêmes gardes : Origin absente, Host local, JSON, accès, session)."""
+    try:
+        await guard_write(request)
+        to, text = sup_mod.parse_message(await read_body(request, sup_mod.MESSAGE_BODY, f"message trop grand ({sup_mod.MESSAGE_BODY} octets au plus)"))
+        return respond(await run_in_threadpool(sup_mod.send, to, text))
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
 # ------------------------------------------------------------------ extension Voix
 # Mêmes gardes que /api/command (guard_write), mêmes réponses que la v1 : `{error}` et le statut de guildery.service.voice.Refused. Le code est
 # celui du service (workers, verrous, texte lisible) ; ici, le transport seul.
