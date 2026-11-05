@@ -194,6 +194,16 @@ def account(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_stale_branch_ahead():
+    """`steps._AHEAD` retient 2 s si une branche est en avance sur main : celle qu'un test (test_diff_comments) a lue sur son dépôt jetable
+    ne doit pas être celle du test suivant, sinon l'ordre des tests décide de l'étape d'une carte (landing au lieu de go-sent)."""
+    from guildery_gateway import steps
+    steps._AHEAD.clear()
+    yield
+    steps._AHEAD.clear()
+
+
+@pytest.fixture(autouse=True)
 def no_leftover_remote_audit():
     """L'audit de l'accès distant (runtime/remote.json) qu'un test écrit n'est pas celui du suivant : retiré s'il n'existait pas avant le test."""
     existed = (HOME / "runtime/remote.json").exists()
