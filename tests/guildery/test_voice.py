@@ -5,6 +5,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ case "$1" in
   serve|speak-serve) echo "voice: pas installé" >&2; exit 2 ;;
   status) echo '{"dir": "/v", "dictation": false, "reading": false, "gpu": ""}' ;;
   setup) echo "installation"; exit 0 ;;
+  remove) echo '{"dir": "/v", "removed": ["venv"]}' ;;
   transcribe) echo '{"text": "bonjour tout le monde", "audio_s": 1.5}' ;;
   speak) cat >/dev/null; printf 'RIFFaudio-one'; printf 'audio-two'
          echo '{"device": "cpu", "audio_s": 2.0}' >&2 ;;
@@ -225,6 +227,59 @@ class Install(Case):
         self.write("#!/bin/sh\necho 'voice: cassé' >&2; exit 1\n")
         s = self.voice.status()
         self.assertEqual((s["dictation"], s["reading"], s["error"]), (False, False, "voice: cassé"))
+
+
+class Uninstall(Case):
+    """uninstall(): the workers stopped, then `bin/voice remove`; refused 409 while an install, a dictation or a reading runs."""
+
+    def test_removes_and_says_what_went(self):
+        self.assertEqual(V.uninstall(self.voice), {"dir": "/v", "removed": ["venv"]})
+        self.assertEqual(self.events, [("voice.remove", {"dir": "/v", "removed": ["venv"]})])
+
+    def test_another_bin_voice_process_is_a_409_with_its_line(self):
+        self.write(FAKE.replace("""remove) echo '{"dir": "/v", "removed": ["venv"]}'""",
+                                """remove) echo "voice: un autre processus bin/voice tourne (pid 1)" >&2; exit 5"""))
+        with self.assertRaises(V.Refused) as e:
+            V.uninstall(self.voice)
+        self.assertEqual(e.exception.status, 409)
+        self.assertIn("un autre processus bin/voice tourne (pid 1)", e.exception.msg)
+        self.assertEqual(self.events, [])
+
+    def test_another_failure_is_a_500(self):
+        self.write(FAKE.replace("""remove) echo '{"dir": "/v", "removed": ["venv"]}'""", """remove) echo "voice: disque en lecture seule" >&2; exit 1"""))
+        with self.assertRaises(V.Refused) as e:
+            V.uninstall(self.voice)
+        self.assertEqual((e.exception.status, e.exception.msg), (500, "disque en lecture seule"))
+
+    def test_not_while_the_install_runs(self):
+        self.write(FAKE.replace('setup) echo "installation"; exit 0', 'setup) sleep 3'))
+        self.voice.install()
+        with self.assertRaises(V.Refused) as e:
+            V.uninstall(self.voice)
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "l'installation est en cours"))
+        self.assertEqual(self.events, [])
+
+    def test_not_while_a_dictation_is_under_way(self):
+        self.write(FAKE.replace("transcribe) echo", "transcribe) sleep 2; echo"))
+        t = threading.Thread(target=self.voice.transcribe, args=(b"webm", False, 0.0))
+        t.start()
+        time.sleep(0.5)
+        try:
+            with self.assertRaises(V.Refused) as e:
+                V.uninstall(self.voice)
+        finally:
+            t.join()
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "une dictée ou une lecture est en cours"))
+
+    def test_not_while_a_reading_is_under_way(self):
+        with self.voice._reading:
+            with self.assertRaises(V.Refused) as e:
+                V.uninstall(self.voice)
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "une dictée ou une lecture est en cours"))
+
+    def test_the_locks_are_released_afterwards(self):
+        V.uninstall(self.voice)
+        self.assertEqual(self.voice.transcribe(b"webm", False, 0.0), {"text": "bonjour tout le monde"})
 
 
 class Off(Case):

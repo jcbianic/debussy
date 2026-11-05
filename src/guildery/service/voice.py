@@ -11,6 +11,8 @@ Each console only does the transport.
   close()                           the workers stopped
   turn(voice, switches, on)         (module) the voice cut (VOICE_OFF written, the workers closed) or turned back on; raises Refused 409
                                     when it already is. While it is cut, transcribe, warm, speak_request and speak refuse 409
+  uninstall(voice)                  (module) the workers stopped, then `bin/voice remove` (several GB gone); refuses 409 while an install,
+                                    a dictation or a reading runs, or when another bin/voice process does; returns {dir, removed}
 
 `bin/voice` does the work (setup, Whisper, Piper); `repository.voice` keeps its two resident workers; this holds the locks that make
 it one at a time (the GPU's), the one-shot fallbacks, the events and the status each failure answers. Nothing of an audio or of its
@@ -328,3 +330,34 @@ def turn(voice: Voice, switches: Switches, on: bool) -> None:
     if not on:
         voice.close()
     voice._log("voice.on" if on else "voice.off")
+
+
+REMOVE_TIMEOUT = 600   # s: deleting several GB of venv and models
+
+
+def uninstall(voice: Voice) -> dict:
+    """The voice removed from the disk: the workers stopped, then `bin/voice remove` (only what setup put under its folder). Refused 409
+    while an install, a dictation or a reading runs (those locks are held until it is done), and with bin/voice's own line when another
+    bin/voice process runs (exit 5). voice.remove journals the folder and the sub-folders removed, nothing of their content."""
+    if voice._setup.running():
+        raise Refused(409, "l'installation est en cours")
+    held = [lock for lock in (voice._dictating, voice._reading) if lock.acquire(blocking=False)]
+    try:
+        if len(held) < 2:
+            raise Refused(409, "une dictée ou une lecture est en cours")
+        voice.close()
+        r = command.run([str(voice._bin), "remove"], timeout=REMOVE_TIMEOUT)
+        why = (r.err.strip().splitlines() or [""])[-1].removeprefix("voice: ")[:300]
+        if r.code == 5:
+            raise Refused(409, why or "un autre processus bin/voice tourne")
+        try:
+            out = json.loads(r.out) if r.code == 0 else None
+        except ValueError:
+            out = None
+        if not isinstance(out, dict):
+            raise Refused(503 if r.code == 127 else 504 if r.code == 124 else 500, why or "désinstallation impossible")
+    finally:
+        for lock in held:
+            lock.release()
+    voice._log("voice.remove", dir=out.get("dir"), removed=out.get("removed", []))
+    return out
