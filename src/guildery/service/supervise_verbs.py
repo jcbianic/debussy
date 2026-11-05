@@ -16,8 +16,10 @@
   9. the effect, then one line of the ledger `ok …` (Supervision.act: by the instance, the verb, the card, its run or, for a verb
      on no card, the caller's session, the episode).
 Steps 2 to 8 refuse with Done 3 and one ledger line `refused: <why>`, and write nothing else (a log is allowed under NO_IMPROVE).
-The caps are read and the line written under runtime/supervision/verbs.lock, so two calls never both pass a cap. An aside's
-turn (up to SUP_ASIDE_TIMEOUT_S) runs outside it: under the lock a `pending` line reserves SUP_ASIDE_USD (supervise_caps counts it
+The caps are read and the line written under runtime/supervision/verbs.lock, so two calls never both pass a cap. The check of
+an aside's day's cap and its reservation also hold runtime/supervision/wake.lock (taken inside verbs.lock, never the other
+way: a wake holds wake.lock alone), so an aside and a wake at once never both pass the family's cap. An aside's turn (up to
+SUP_ASIDE_TIMEOUT_S) runs outside them: under the locks a `pending` line reserves SUP_ASIDE_USD (supervise_caps counts it
 in both caps), after the turn its final line (same `hold` id) supersedes it; a turn killed meanwhile leaves the reservation counted.
 
 The episode a cap « per episode » counts in comes from `episode(card_class)` (default supervise_caps.default_episode: card,
@@ -66,7 +68,8 @@ from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, Scan, Supervision, landed_cards, proposals
+from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, WAKE_LOCK, Scan, Supervision, landed_cards,
+                                         proposals)
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
@@ -206,9 +209,10 @@ class SupervisorVerbs:
                 return self._refuse(by, c, ctx, why)
             if c.verb != "aside":
                 return self._effect(by, c, ctx, effect)
-            if why := self._aside_cap(who):
-                return self._refuse(by, c, ctx, why)
-            hold = self._reserve(by, ctx)
+            with self._store.lock(self._home / WAKE_LOCK):   # the wakes' gate too (always verbs.lock, then wake.lock)
+                if why := self._aside_cap(who):
+                    return self._refuse(by, c, ctx, why)
+                hold = self._reserve(by, ctx)
         return self._effect(by, c, ctx, effect, hold)   # the turn, the verbs' lock released: its reservation stands for it
 
     def _effect(self, by: str, c: Call, ctx: dict, effect: Callable[[], tuple[str, str, float | None]], hold: dict | None = None) -> Done:
