@@ -12,6 +12,8 @@ yourself, one after the other), you never write in the card's journal, and you *
 ## What you get
 The card id, its framing (the proposal JSON), the **absolute path of the worktree** `<home>/.worktrees/improve-<id>`
 (branch `improve-<id>`), and `<home>`.
+A brief may give a **second worktree** `<home>/.worktrees/improve-<id>-min` (branch `improve-<id>-min`, the smallest-diff
+candidate): review both, each **whole diff** on its own against the framing, without mixing them, then pick.
 
 ## Bash: only these
 - `git -C <worktree> diff main...HEAD`, `git -C <worktree> log --oneline main..HEAD`, `git -C <worktree> show <rev>`,
@@ -44,5 +46,7 @@ HOME: clean | <the lines of git status that belong to this card>
 TESTS: <command> -> <counts>
 REMARKS:
 - <non-blocking, one line each>   (or "none")
+PICK: standard | min — <reason>   (only with two worktrees)
 ```
+With two worktrees, a smaller diff that meets the framing wins; a candidate that does not meet it never wins.
 Blocking = it breaks the framing, a rule of AGENTS.md or a test. A preference is a remark.

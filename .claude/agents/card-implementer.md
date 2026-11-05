@@ -16,6 +16,9 @@ The brief gives the card id and the **absolute path of the worktree**, `<home>/.
 **never** edit, create or delete a file there, never stage or commit there. Check before each edit that the absolute
 path you write starts with the worktree. Every Bash command starts with `cd <worktree> && …`: the shell does not keep
 your directory between commands, and a bare command would run in the home.
+The worktree may be the minimal candidate's, `improve-<id>-min`. When the brief says "adopt the minimal candidate", in the
+standard worktree run `git restore --source=improve-<id>-min --staged --worktree -- :/`, then `bin/test --fast` and one
+commit "adopt the minimal candidate".
 
 ## What you do
 1. Read `<worktree>/AGENTS.md`, the files of your slice and the tests next to them.

@@ -102,6 +102,16 @@ class Agents(unittest.TestCase):
             self.assertIn(word, body)
 
 
+    def test_the_reviewer_picks_between_two_whole_diffs(self):
+        body = read(AGENTS / "card-reviewer.md")
+        for needle in ("PICK: standard | min", "improve-<id>-min", "whole diff"):
+            self.assertIn(needle, body, needle)
+
+    def test_the_implementer_may_adopt_the_minimal_candidate(self):
+        body = read(AGENTS / "card-implementer.md")
+        for needle in ("improve-<id>-min", "git restore --source=improve-<id>-min"):
+            self.assertIn(needle, body, needle)
+
     def test_the_designer_deposits_protos_under_conception_and_returns_the_media(self):
         body = read(AGENTS / "card-designer.md")
         for needle in ("runtime/cards/<id>/conception/", "proto-<variant>-<size>.png", "proto-<variant>-<size>.txt", "at most 3 variants",
