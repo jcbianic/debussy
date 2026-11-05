@@ -262,7 +262,7 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
 .fields li { overflow-wrap: anywhere; }
 .fields .mono { font-family: var(--sk-font-mono); font-size: 12px; }
 .fields .pairs { margin: 0 0 0 4px; padding-left: 8px; border-left: 2px solid var(--sk-line2); }
-.fields .pairs dt { margin: 4px 0 0; font-size: 11px; }
+.fields .pairs dt { margin: 4px 0 0; font-family: var(--sk-font-mono); font-size: 11px; text-transform: none; letter-spacing: 0; }
 .bars { display: grid; gap: 3px; }
 .bars div { display: grid; grid-template-columns: 62px 1fr 26px; gap: 6px; align-items: center; font-family: var(--sk-font-mono); font-size: 11.5px; color: var(--sk-ink2); }
 .bars i { display: block; height: 8px; background: var(--sk-accent); border-radius: 1px; opacity: .75; }
