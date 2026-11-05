@@ -1,6 +1,7 @@
 """The supervision board (SUP-12): what the console's Supervision panel reads, built from the registry, the supervisors' files
 and the session records, writing nothing. A throwaway home seeded by console2/gateway/tests/supervision_fixture.py, an
 injected clock."""
+import json
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -11,7 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "console2/gateway/tests"))
 
 import supervision_fixture  # noqa: E402
-from guildery.domain import supervision_board  # noqa: E402
+from guildery.domain import supervise_caps, supervision_board  # noqa: E402
 from guildery.service.supervision_board import SupervisionBoard  # noqa: E402
 from tests.support import tmp_home  # noqa: E402
 
@@ -166,6 +167,59 @@ class Overview(Case):
         before = self.tree()
         self.board().overview()
         self.assertEqual(self.tree(), before)
+
+
+class ActivityCase(Case):
+    """The fixture's activity (SUP-16): what the board's supervisor panel reads beyond the overview, on top of seed()."""
+
+    def setUp(self):
+        super().setUp()
+        self.activity = supervision_fixture.seed_activity(self.home, T0)
+
+    def ledger(self) -> list[dict]:
+        p = self.home / "runtime/supervision/actions.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()]
+
+
+class Activity(ActivityCase):
+    def test_the_four_seeded_cards_fold_as_orchestrated_cards_with_their_go(self):
+        from guildery.service.card_journal import CardJournal
+        journals = CardJournal.for_tree(ROOT, self.env).journals()
+        cards = self.seeded["cards"]
+        self.assertEqual(sorted(c for c, j in journals.items() if j.mode == "orchestrated"), cards)
+        self.assertTrue(all(journals[c].go_at is not None for c in cards))
+
+    def test_tm_self_1_s_ledger_has_each_verb_its_aside_held_once_and_its_wake_a_reason(self):
+        lines = self.ledger()
+        mine = [l for l in supervise_caps.settled(lines) if l["by"] == "tm-self-1"]
+        self.assertEqual(sorted({l["verb"] for l in mine}), ["aside", "escalate", "look", "memo", "note", "nudge", "stop"])
+        self.assertEqual(len([l for l in lines if l.get("hold")]), 2)
+        self.assertEqual([l["result"] for l in mine if l["verb"] == "aside"][0][:2], "ok")
+        self.assertTrue(next(l for l in mine if l["verb"] == "nudge")["result"].startswith("refused: "))
+        wake = [l for l in lines if l["verb"] == "wake"][-1]
+        self.assertEqual((wake["by"], wake["run"]), ("tick", "w-tm1"))
+        self.assertIn("run-silent", wake["reason"])
+
+    def test_tm_self_1_signed_a_diagnosis_and_an_escalated_note_on_its_cards(self):
+        s0, s1, _, _ = self.seeded["cards"]
+        notes = {}
+        for card in (s0, s1):
+            for l in (self.home / f"memory/log/cards/{card}.jsonl").read_text().splitlines():
+                d = json.loads(l)
+                if d["kind"] == "note":
+                    notes[card] = (d["from"], d["by"], d["topic"])
+        self.assertEqual(notes, {s0: ("taskmaster", "tm-self-1", "diagnosis"), s1: ("taskmaster", "tm-self-1", "escalated")})
+
+    def test_its_escalation_waits_unread_in_the_board_master_s_inbox(self):
+        bm = self.board().overview()["board_master"]
+        self.assertEqual([(m["from"], m["state"]) for m in bm["threads"] if m["state"] == "pending"], [("tm-self-1", "pending")])
+
+    def test_tm_self_0_retired_yesterday_with_five_ended_slots(self):
+        tm0 = next(i for i in self.board().overview()["instances"] if i["id"] == "tm-self-3")
+        self.assertIsNotNone(tm0["retired_at"])
+        self.assertEqual(len(tm0["slots"]), 5)
+        self.assertTrue(all(s["ended_at"] is not None for s in tm0["slots"]))
+        self.assertEqual(self.activity["retired"], ["tm-self-3"])
 
 
 if __name__ == "__main__":
