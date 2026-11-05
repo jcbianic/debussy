@@ -141,6 +141,8 @@ class Said(Orchestrated):
         self.land()
         [text] = self.told()
         self.assertIn(f"bin/land {SLUG} landed (exit 0): post your last `say update`", text)
+        self.assertIn("\nEngine relay, not the Director", text)   # the tell's own header, sender engine
+        self.assertNotIn("The Director wrote", text)
         self.assertFalse((self.home / f"runtime/land/{SLUG}").exists())
         self.assertEqual(self.mails(), {})
 

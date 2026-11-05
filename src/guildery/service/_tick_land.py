@@ -129,12 +129,13 @@ def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
 
 
 def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None) -> None:
-    """What bin/land or the gates have to say about `slug`: told to its orchestrator's last run (`owner`, Sessions.tell: queued on disk
-    even when no resume is possible) or, with no such run, a `from: land` mail to the governor."""
+    """What bin/land or the gates have to say about `slug`: told to its orchestrator's last run (`owner`, Sessions.tell with sender
+    `engine`, whose header says it is a relay: queued on disk even when no resume is possible) or, with no such run, a `from: land`
+    mail to the governor."""
     if owner is None:
         return p.post("governor", key, f"from: land\n\n{text}\n")
     try:
-        x.sessions.tell(owner, f"Engine relay (bin/land, the tick), not typed in this session: {text}")
+        x.sessions.tell(owner, f"From bin/land, through the tick: {text}", sender="engine")
         p.log(f"land: {slug} told to {owner}")
     except SessionError as e:   # the message is already queued unless it was invalid (2)
         p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
