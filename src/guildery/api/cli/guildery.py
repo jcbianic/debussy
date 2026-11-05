@@ -174,9 +174,13 @@ Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, n
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
-# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards. Not in
-# Sessions.open: a supervisor's `nudge` resumes a card's run through tell -> open from inside its session.
-_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived")
+# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
+# agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
+# open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
+_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "card-mode", "improve-where")
+# The runner's internal verbs: a supervisor's own runner calls them on its own run (GUILDERY_SESSION_ID, review 2 Q3); on any
+# other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
+_OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
@@ -225,7 +229,7 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "spawn" and rest[:1] in (["-h"], ["--help"]):
         out.write(USAGE)
         return 0
-    if verb in _NOT_A_SUPERVISOR_S:
+    if verb in _NOT_A_SUPERVISOR_S or (verb in _OWN_RUN_ONLY and rest[:1] != [env.get("GUILDERY_SESSION_ID", "")]):
         who = supervisor_caller(code_root, env, tree_settings(code_root, env))
         if who:
             err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
