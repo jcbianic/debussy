@@ -222,5 +222,24 @@ class PinnedTest(unittest.TestCase):
         self.assertEqual(supervision.LAND_RETRIES, _tick_land.LAND_RETRIES)
 
 
+class ConfTest(unittest.TestCase):
+    """guildery.conf's SUP_*_MIN, read as bash would source them (test_settings checks the parity with bash)."""
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def settings(self, **env):
+        from guildery.repository.settings import Settings
+        return Settings.load(self.ROOT, env)
+
+    def test_the_real_file_sets_the_defaults(self):
+        s = self.settings()
+        self.assertEqual([s.get(k) for k in ("SUP_SILENT_MIN", "SUP_TOOL_MIN", "SUP_HELD_MIN", "SUP_LAND_MIN", "SUP_WAIT_MIN")],
+                         ["20", "45", "60", "30", "30"])
+        self.assertEqual(Thresholds.of(s.number), Thresholds())
+
+    def test_the_environment_overrides_a_threshold(self):
+        th = Thresholds.of(self.settings(SUP_SILENT_MIN="5").number)
+        self.assertEqual((th.silent_s, th.tool_s), (300, 2700))
+
+
 if __name__ == "__main__":
     unittest.main()
