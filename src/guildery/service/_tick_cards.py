@@ -143,13 +143,11 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
 
 
 def _retry_refusal(p: Pass, cid: str, doc: dict, st: dict) -> str:
-    """Why the .retry `doc` is not honoured, "" when it is (review 3 S1.4: the file is writable by hand). `by: tick` as ever; a
-    supervisor's (tm-<board>-<n>, boardmaster) needs the `ok` line its `retry` or `stop` wrote in the action ledger for this card
-    and run, one not backing an earlier retry (`retry_backed`); the Director's, or a legacy plain timestamp, DIRECTOR_RETRIES a
-    Paris day (`retry_day`, `retries`)."""
+    """Why the .retry `doc` is not honoured, "" when it is (review 3 S1.4: the file is writable by hand, by a supervisor too). A
+    supervisor's (tm-<board>-<n>, boardmaster) needs the `ok` line its `retry` or `stop` wrote in the action ledger for this card and
+    run, one not backing an earlier retry (`retry_backed`); any other (the Director's, the tick's own `by: tick`, a legacy plain
+    timestamp) counts DIRECTOR_RETRIES a Paris day (`retry_day`, `retries`)."""
     by = str(doc.get("by") or "")
-    if by == "tick":
-        return ""
     if supervise_caps.kind_of(by):
         run, backed = str(doc.get("run") or ""), moment.parse(st["retry_backed"]) if st["retry_backed"] else None
         for line in str(p.store.read(p.home / episodes.ACTIONS) or "").splitlines():

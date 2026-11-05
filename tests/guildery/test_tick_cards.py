@@ -410,6 +410,17 @@ class Supervise(Cards):
         self.step()
         self.assertEqual(self.state()["respawns"], 0)
 
+    def test_a_hand_written_retry_by_tick_counts_ten_a_paris_day_too(self):
+        """Review 3 (S1.4 follow-up): `by: tick` was honoured with no limit and a supervisor can write that file by hand."""
+        self.armed()
+        self.put_run(id="r1", status="stopped")
+        for i in range(11):
+            self.put("runtime/cards/d1.engine.json", {**json.loads((self.home / "runtime/cards/d1.engine.json").read_text()), "respawns": 2}
+                     if (self.home / "runtime/cards/d1.engine.json").exists() else {"told": 0, "respawns": 2, "capped_said": True})
+            self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "tick", "run": "r0"})
+            self.step()
+            self.assertEqual(self.state()["respawns"], 0 if i < 10 else 2, i)
+
     def test_a_json_retry_zeroes_the_tries_like_the_legacy_one(self):
         self.armed()
         self.put_run(status="lost")
