@@ -169,6 +169,7 @@
    "tests/test_release_off.py",
    "tests/test_verify_prefetch.py"
   ],
+  "src/guildery/domain/custody.py": ["tests/guildery/test_custody.py", "tests/test_architecture.py"],
   "src/guildery/domain/supervision.py": ["tests/guildery/test_supervision.py", "tests/guildery/test_supervision_scan.py", "tests/test_architecture.py"],
   "src/guildery/service/supervision.py": ["tests/guildery/test_supervision_scan.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_supervise.py": ["tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
