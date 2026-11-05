@@ -98,15 +98,19 @@ def send(to: str, text: str) -> dict:
     return {"ok": True, "to": to, "file": str(path.relative_to(home)), "at": iso(_now())}
 
 
-def scan() -> list:
-    """Le scan du superviseur sur l'état lu (GUILDERY_HOME = state_home())."""
-    return Supervision.for_tree(CODE_ROOT, _env()).scan()
+def scan(cards=None) -> list:
+    """Le scan du superviseur sur l'état lu (GUILDERY_HOME = state_home()) ; `cards` donné, celles-là seulement."""
+    return Supervision.for_tree(CODE_ROOT, _env()).scan(cards)
 
 
-def waits() -> dict[str, WaitingDirectorView]:
-    """{carte: ce qu'elle attend du Director} ; {} sur toute erreur (le board reste lisible sans)."""
+def waits(cards=None) -> dict[str, WaitingDirectorView]:
+    """{carte: ce qu'elle attend du Director} ; {} sur toute erreur (le board reste lisible sans). `cards` : les seules cartes à
+    classer (celles dont le journal attend le Director : une autre n'est jamais awaiting-director ni director-overdue), le scan
+    entier lisant les runs, les événements et les transcripts de chaque carte vivante à chaque recalcul du snapshot."""
+    if cards is not None and not cards:
+        return {}
     try:
-        scans = scan()
+        scans = scan(cards)
     except Exception:   # noqa: BLE001 : une source illisible ne coupe pas le snapshot
         return {}
     out: dict[str, WaitingDirectorView] = {}
