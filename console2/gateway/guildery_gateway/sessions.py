@@ -9,10 +9,12 @@ Le fil (écart local n° 2) et l'usage : lus par Sessions.output (guildery.servi
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
 
+from guildery.domain import run_reading
 from guildery.domain.policy import Policy
 from guildery.repository.settings import Settings
 from guildery.service.sessions import SessionError, Sessions
@@ -29,6 +31,7 @@ PROFILE = "improve"
 FRAMING_PROFILE = "cadrage"
 ORCHESTRATION_PROFILE = "orchestration"
 SELF = "self"
+AGENTS_SCAN_MAX = 64   # sous-agents examinés par run (les plus récemment touchés), pour borner le coût d'une tuile
 
 
 def task_of(role) -> str | None:
@@ -50,6 +53,29 @@ def orchestrating_of(s: dict) -> str | None:
     """La carte <id> qu'orchestre le run `card-<id>` (son rôle) tant qu'il tourne ; None sinon (fini, ou `card-` sans id)."""
     m = re.fullmatch(r"card-(.+)", s.get("role") or "")
     return m[1] if m and s.get("status") == "running" else None
+
+
+def active_agents(s: dict) -> int | None:
+    """Les sous-agents d'un run encore au travail : un `agent-*.meta.json` de <transcript>/subagents/ non marqué `finished`
+    (la règle reste celle de run_reading.subagent) dont le .jsonl a bougé depuis le début du run. None sans `transcript`."""
+    if not s.get("transcript"):
+        return None
+    d = Path(s["transcript"]).with_suffix("") / "subagents"
+    try:
+        since = parse(s["started_at"]).timestamp()
+        metas = sorted(d.glob("agent-*.meta.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:AGENTS_SCAN_MAX]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return 0
+    n = 0
+    for m in metas:
+        aid = m.name[len("agent-"):-len(".meta.json")]
+        try:
+            if (run_reading.subagent(aid, json.loads(m.read_text()), (), 0).finished is not True
+                    and m.with_name(f"agent-{aid}.jsonl").stat().st_mtime >= since):
+                n += 1
+        except (OSError, ValueError):
+            continue
+    return n
 
 
 def card_of(s: dict) -> str | None:

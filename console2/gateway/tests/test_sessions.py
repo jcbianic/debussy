@@ -1,8 +1,11 @@
 """T1 : /api/sessions, /api/session/:id, /api/session/:id/thread et /api/card/:id sur l'état factice. Seules les sessions improve-<id> sont exposées."""
 import json
+import os
 import re
+import time
 
-from conftest import DAY, HOME, proposal, put, session
+from conftest import DAY, HOME, proposal, put, session, stamp
+from guildery_gateway import sessions as sess_mod
 
 C1, D1, F1, G1, J1 = (f"{DAY}-{x}1" for x in "cdfgj")
 
@@ -273,3 +276,27 @@ def test_journal_ids_are_stable_and_unique(client):
     j = detail(client, F1)["journal"]
     assert len({e["id"] for e in j}) == len(j) and all(re.fullmatch(r".+Z:[a-z]+:\d+", e["id"]) for e in j)
     assert j == detail(client, F1)["journal"]
+
+
+def test_active_agents_counts_unfinished_subagents_touched_since_the_run_started():
+    uuid = "aa-active-agents"
+    folder = f"claude/{uuid}/subagents"
+    rec = {"started_at": stamp(30), "transcript": str(HOME / f"claude/{uuid}.jsonl")}
+    recent = time.time()
+    old = recent - 3600
+    made = []
+    try:
+        for name, meta, mtime in (("a1", '{"finished": true}', recent), ("a2", "{}", recent), ("a3", "{}", old),
+                                  ("a4", '{"finished": false}', recent), ("a5", "not json", recent)):
+            made.append(put(f"{folder}/agent-{name}.meta.json", meta))
+            j = put(f"{folder}/agent-{name}.jsonl", "")
+            made.append(j)
+            os.utime(j, (mtime, mtime))
+        assert sess_mod.active_agents(rec) == 2
+        assert sess_mod.active_agents({**rec, "transcript": str(HOME / "claude/missing.jsonl")}) == 0
+        assert sess_mod.active_agents({"started_at": rec["started_at"]}) is None
+    finally:
+        for p in made:
+            p.unlink()
+        (HOME / folder).rmdir()
+        (HOME / folder).parent.rmdir()
