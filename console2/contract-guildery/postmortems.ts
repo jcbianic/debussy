@@ -27,6 +27,10 @@ export type PostmortemSummaryView = {
   judged: boolean;            // un jugement de modèle est là
 };
 
+// Les filtres de la liste (chacun optionnel ; un filtre invalide : 400 qui nomme son champ). `instance` : son rapport et les rapports du
+// Board Master qui le couvrent ; `since` : un jour AAAA-MM-JJ (Paris) ou un instant ISO.
+export type PostmortemQuery = { kind?: PostmortemKind; instance?: string; cause?: string; since?: string };
+
 // GET /api/postmortems : les faits les plus récents d'abord, 200 au plus (truncated quand il y en a plus).
 export type PostmortemsView = {
   n: number;
