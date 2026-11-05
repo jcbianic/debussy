@@ -2,7 +2,7 @@
 // Le DAG de session d'une carte orchestrée (maquette validée, cartes-orchestrees.html) : les couloirs à gauche, le DAG en SVG défilant, le panneau
 // du nœud choisi. Présentation seule : la géométrie vient de `layout`, le stade de `stepAt`, les textes de `stats` (utils/sessionDag.ts).
 import type { CardDagView } from "../../../contract-guildery/orchestrated";
-import { H, LANE_W, LH, W, layout, nextIndex, stats, stepAt } from "~/utils/sessionDag";
+import { H, LANE_W, LH, W, layout, nextIndex, readable, stats, stepAt } from "~/utils/sessionDag";
 
 const props = defineProps<{ dag: CardDagView }>();
 const D = L.card.dag;
@@ -72,6 +72,16 @@ const meta = computed(() => {
   if (n.run) m.push(`run ${n.run}`);
   return m;
 });
+// Brief, résumé rendu et retenu : un JSON s'affiche en champs libellés, tout autre texte tel quel.
+const texts = computed(() => {
+  const n = cur.value?.node;
+  if (!n) return [];
+  return ([["brief", n.brief], ["returned", n.returned], ["kept", n.kept]] as const)
+    .filter((t): t is readonly ["brief" | "returned" | "kept", string] => !!t[1])
+    .map(([id, text]) => ({ id, title: D.panel[id], text, fields: readable(text) }));
+});
+// Les noms de commits et de tests se lisent mieux en chasse fixe.
+const monoKey = (key: string) => key === "commits" || key === "tests";
 const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map((t) => t.n)));
 </script>
 
@@ -141,9 +151,20 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
           <div class="sample">{{ D.kinds[cur.node.kind] }}<template v-if="cur.node.digest"> · {{ D.digest }}</template></div>
           <h3>{{ cur.node.title }}</h3>
           <div class="meta"><span v-for="m in meta" :key="m">{{ m }}</span></div>
-          <template v-if="cur.node.brief"><h4>{{ D.panel.brief }}</h4><div class="box">{{ cur.node.brief }}</div></template>
-          <template v-if="cur.node.returned"><h4>{{ D.panel.returned }}</h4><div class="box">{{ cur.node.returned }}</div></template>
-          <template v-if="cur.node.kept"><h4>{{ D.panel.kept }}</h4><div class="box kept">{{ cur.node.kept }}</div></template>
+          <template v-for="t in texts" :key="t.id">
+            <h4>{{ t.title }}</h4>
+            <div class="box" :class="{ kept: t.id === 'kept' }">
+              <dl v-if="t.fields" class="fields">
+                <template v-for="f in t.fields" :key="f.key">
+                  <dt>{{ D.panel.fields[f.key] ?? f.key }}</dt>
+                  <dd v-if="f.kind === 'text'" :class="{ mono: monoKey(f.key) }">{{ f.text }}</dd>
+                  <dd v-else-if="f.kind === 'list'" :class="{ mono: monoKey(f.key) }"><ul><li v-for="(it, i) in f.items" :key="i">{{ it }}</li></ul></dd>
+                  <dd v-else><dl class="pairs"><template v-for="[k, v] in f.pairs" :key="k"><dt>{{ k }}</dt><dd :class="{ mono: monoKey(f.key) }">{{ v }}</dd></template></dl></dd>
+                </template>
+              </dl>
+              <template v-else>{{ t.text }}</template>
+            </div>
+          </template>
           <template v-if="cur.node.note"><h4>{{ D.panel.note }}</h4><div class="box">{{ cur.node.note }}</div></template>
           <template v-if="cur.node.command"><h4>{{ D.panel.command }}</h4><div class="box mono">{{ cur.node.command }}</div></template>
           <template v-if="cur.node.tools?.length">
@@ -232,6 +253,16 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
 .side .box { background: var(--sk-sunk); border-radius: var(--sk-radius); padding: 8px 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sk-ink); }
 .side .box.mono { font-family: var(--sk-font-mono); font-size: 12px; }
 .side .box.kept { background: var(--st-delivered); border-left: 3px solid var(--sk-ok); }
+.side .box:has(.fields) { white-space: normal; }
+.fields, .fields dd, .fields ul { margin: 0; }
+.fields dt { margin: 8px 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--sk-ink3); overflow-wrap: anywhere; }
+.fields dt:first-child { margin-top: 0; }
+.fields dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fields ul { padding-left: 16px; }
+.fields li { overflow-wrap: anywhere; }
+.fields .mono { font-family: var(--sk-font-mono); font-size: 12px; }
+.fields .pairs { margin: 0 0 0 4px; padding-left: 8px; border-left: 2px solid var(--sk-line2); }
+.fields .pairs dt { margin: 4px 0 0; font-size: 11px; }
 .bars { display: grid; gap: 3px; }
 .bars div { display: grid; grid-template-columns: 62px 1fr 26px; gap: 6px; align-items: center; font-family: var(--sk-font-mono); font-size: 11.5px; color: var(--sk-ink2); }
 .bars i { display: block; height: 8px; background: var(--sk-accent); border-radius: 1px; opacity: .75; }
