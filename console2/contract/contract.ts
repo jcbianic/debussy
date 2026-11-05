@@ -86,7 +86,7 @@ export type Command =
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
   // ÉCART LOCAL Guildery : `cardMode` choisit le mode de CETTE carte (sans `context` seulement), sinon le défaut du board (LOCAL-PATCHES.md n° 11) ;
-  // `screen` dit la page que le Director regarde (sans `context` de production seulement, /^\S{1,200}$/ ; LOCAL-PATCHES.md n° 15).
+  // `screen` est la page que le Directeur regarde (sans `context` seulement, sans espace, 200 caractères au plus) (LOCAL-PATCHES.md n° 15).
   | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }
   // Interactions consultatives (ADR 0005) : journalisées, lues par le moteur à l'itération suivante, jamais bloquantes.
   // Réponse à une question du dernier cadrage : une option, un texte, ou les deux. Une seule réponse par question.
@@ -352,11 +352,9 @@ export function parseCommand(raw: unknown): Command {
       only(["kind", "description", "context", "cardMode", "screen"]);
       if (c.cardMode !== undefined && c.cardMode !== "classic" && c.cardMode !== "orchestrated") throw new ContractError("cardMode : classic ou orchestrated", "cardMode");
       if (c.cardMode === "orchestrated" && c.context !== undefined && c.context !== "self") throw new ContractError("orchestrée : Auto-amélioration seulement", "cardMode");
+      if (c.screen !== undefined && (typeof c.screen !== "string" || !/^\S{1,200}$/.test(c.screen))) throw new ContractError("screen : 200 caractères au plus, sans espace", "screen");
+      if (c.screen !== undefined && c.context !== undefined && c.context !== "self") throw new ContractError("screen : Auto-amélioration seulement", "screen");
       if (c.context !== undefined && (typeof c.context !== "string" || c.context === "")) throw new ContractError("contexte invalide", "context");
-      if (c.screen !== undefined) {
-        if (typeof c.screen !== "string" || !/^\S{1,200}$/.test(c.screen)) throw new ContractError("screen : une page, sans blanc, 200 caractères au plus", "screen");
-        if (c.context !== undefined && c.context !== "self") throw new ContractError("screen : Auto-amélioration seulement", "screen");
-      }
       if (typeof c.description !== "string" || c.description.trim() === "") throw new ContractError("description vide", "description");
       if (c.description.trim().length > MAX_DESCRIPTION) throw new ContractError(`description trop longue (${MAX_DESCRIPTION} caractères max)`, "description");
       return { kind: "problem", description: c.description.trim(), ...(c.context === undefined ? {} : { context: c.context }), ...(c.cardMode === undefined ? {} : { cardMode: c.cardMode }), ...(c.screen === undefined ? {} : { screen: c.screen }) };

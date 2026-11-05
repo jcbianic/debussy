@@ -32,7 +32,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import moment, stage as stg
-from ..domain.card_log import ORCHESTRATOR, Journal, board_mode, screen_fault
+from ..domain.card_log import ORCHESTRATOR, Journal, board_mode
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -429,10 +429,8 @@ class ProposalFlow:
         paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
         card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
         wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
-        idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid. `screen` (the page the
-        Director looks at, Self only; context for the framer, never a scope): written on the `armed` line of an orchestrated card after
-        screen_fault checks it (invalid, field `screen`, nothing written); a classic idea or a production context ignores it, and the
-        duplicate check reads the idea's text alone."""
+        idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid.
+        `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule."""
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
         if mode == "orchestrated" and context:
@@ -444,9 +442,6 @@ class ProposalFlow:
             raise FlowRefused("invalid", "contexte invalide", "context")
         if self._paused():
             raise FlowRefused("conflict", self._off_msg())
-        armed = not context and (mode or self.modes.get("self").cards) == "orchestrated"
-        if armed and (fault := screen_fault(screen)):
-            raise FlowRefused("invalid", fault, "screen")
         with self._lock:
             msgs, now = self._messages(), self._clock()
             for m in msgs:   # the v1 lets the same idea be dropped twice: refused here
@@ -459,7 +454,7 @@ class ProposalFlow:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({cid}) : elle est en cours de cadrage")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if armed:
+                if not context and (mode or self.modes.get("self").cards) == "orchestrated":
                     self._arm(pid, wanted, screen)
                 else:
                     self._send_idea(pid, wanted, context)
@@ -470,7 +465,7 @@ class ProposalFlow:
     DUPLICATE_S = 300
 
     def _arm(self, pid: str, wanted: str, screen: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted`: its journal's first line (with the `screen` it was dropped from, if any), then the tick is woken to start its session."""
+        """Arm the orchestrated card `pid` on idea `wanted`: its journal's first line, then the tick is woken to start its session."""
         try:
             self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="", **({"screen": screen} if screen else {}))
         except CardRefused as e:

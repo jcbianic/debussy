@@ -271,11 +271,11 @@ jamais du journal d'erreurs.
 +  blocked?: { kind: "delivery" | "framing"; reason: string; at: string; pool?: { running: number; max: number } };
 ```
 
-## 15. La page que le Director regarde, envoyée avec l'idée (`problem.screen`), 2026-11-05 (proposition 2026-11-05-d27)
+## 15. La page d'où part une idée Self (`problem.screen`), 2026-11-05
 
-La modale « Nouvelle tâche » envoie la page que le Director regarde, pour que l'agent sache de quel écran parle l'idée. La commande `problem` gagne `screen?` : une chaîne sans blanc, de 1 à 200 caractères (`/^\S{1,200}$/`). Servi pour Self seulement : avec un `context` de production, `invalid`, champ `screen` (comme `cardMode: orchestrated`, n° 11). Côté gateway : `parse_problem` l'accepte (le service juge la longueur et les caractères), `ProposalFlow.idea(..., screen=)`. Additif : un champ facultatif de plus.
+La modale « Nouvelle tâche » envoie la page que le Directeur regarde, pour que l'orchestrateur sache ce que « cette page » désigne. La commande `problem` gagne `screen?` : un chemin sans espace, 200 caractères au plus ; n'est servi que pour le board self (pas de `context` de production) : sinon `invalid`, champ `screen`. Côté gateway : `parse_problem` l'accepte, `ProposalFlow.idea(..., screen=)` l'écrit sur la ligne `armed` d'une carte orchestrée.
 
-Fichier : `console2/contract/contract.ts` (`Command` : `problem` ; `parseCommand` case `problem`). Additif.
+Fichier : `console2/contract/contract.ts`
 
 ```diff
 @@ contract/contract.ts, Command

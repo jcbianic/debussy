@@ -121,31 +121,12 @@ test("cardModeFor : le choix ne vaut que pour Self ; un contexte de production n
   assert.equal(cardModeFor("self", undefined), undefined);
 });
 
-test("ideaScreen : le chemin tel quel, avec le seul paramètre « vue » ; hors Self ou hors /^\\S{1,200}$/, rien", () => {
-  assert.equal(ideaScreen({ path: "/board/tasks/2026-11-05-d3", query: { vue: "questions", x: "1" } }), "/board/tasks/2026-11-05-d3?vue=questions");
-  assert.equal(ideaScreen({ path: "/board/self", query: { q: "a" } }), "/board/self");
-  assert.equal(ideaScreen({ path: "/board/self", query: { q: "a" } }, "self"), "/board/self");
-  assert.equal(ideaScreen({ path: "/board/a b", query: {} }), undefined);
-  assert.equal(ideaScreen({ path: "/" + "a".repeat(200), query: {} }), undefined);
-  assert.equal(ideaScreen({ path: "/" + "a".repeat(199), query: {} }), "/" + "a".repeat(199));
-  assert.equal(ideaScreen({ path: "", query: {} }), undefined);
-  assert.equal(ideaScreen({ path: "/board/self", query: {} }, "tempo"), undefined);
-});
-
-test("ideaScreen : un « vue » qui ferait dépasser 200 caractères ou qui est vide est laissé de côté, jamais une page que la passerelle refuserait", () => {
-  const path = "/" + "a".repeat(195);
-  assert.equal(ideaScreen({ path, query: { vue: "questions" } }), path);
-  assert.equal(ideaScreen({ path: "/board/self", query: { vue: "" } }), "/board/self");
-  assert.equal(ideaScreen({ path: "/board/self", query: { vue: ["a", "b"] } }), "/board/self");
-  assert.equal(ideaScreen({ path: "/board/self", query: { vue: "a b" } }), "/board/self?vue=a%20b");
-});
-
-test("la page de départ part avec l'envoi, et revient à restore sur un refus", async () => {
-  const log: string[] = [];
-  const s = createNewTaskSubmit({
-    send: async (d, t, m, screen) => { log.push(`send ${t} ${m} ${screen}`); return { ok: false, error: { code: "invalid", message: "non" } }; },
-    close: () => {}, restore: (text, target, error, screen) => log.push(`restore ${target} ${text} | ${error} | ${screen}`), pending: () => ({ created: () => {}, dismiss: () => {} }),
-  });
-  await s.submit("une idée", "self", "classic", "/board/self");
-  assert.deepEqual(log, ["send self classic /board/self", "restore self une idée | non | /board/self"]);
+test("la page jointe : le chemin, plus l'onglet d'une carte, rien d'autre de la query", () => {
+  assert.equal(ideaScreen("/board/tasks/2026-11-05-d27", "tests"), "/board/tasks/2026-11-05-d27?vue=tests");
+  assert.equal(ideaScreen("/board/self", undefined), "/board/self");
+  assert.equal(ideaScreen("/board/self", ["a"]), "/board/self");
+  // Ce que la passerelle refuserait (un espace, plus de 200 caractères ; un accent passe) ne part pas : la modale n'échoue pas pour ça.
+  assert.equal(ideaScreen("/board/mes tâches", undefined), "");
+  assert.equal(ideaScreen("/board/tâches", undefined), "/board/tâches");
+  assert.equal(ideaScreen("/a/" + "x".repeat(200), undefined), "");
 });

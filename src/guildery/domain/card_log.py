@@ -5,9 +5,8 @@ journal: one JSON object per line, appended, never rewritten. Each line is
 `{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
 engine), `kind` one of KINDS, then the fields of that kind:
 
-- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional, the page the
-  Director was looking at: at most SCREEN_MAX safe characters, no space; context for the framer, never scope). The only
-  line a new journal may start with; the last one sets the mode and the screen (a later armed without one clears it).
+- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional: the
+  page the Director was on, 1 to 200 characters without a space). The only line a new journal may start with; the last one sets the mode.
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
@@ -32,6 +31,7 @@ another ask, a text alone, validate and refuse leave it as it was. It never move
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -45,7 +45,6 @@ SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
 MODES = ("classic", "orchestrated")
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
-SCREEN_MAX = 200   # the longest `screen` of an armed line
 OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
@@ -61,7 +60,6 @@ class Journal:
     mode: str = ""                      # classic | orchestrated ('' = no armed line: no such card)
     idea: str = ""
     context: str = ""
-    screen: str = ""                    # the page the Director was looking at when he wrote the idea ('' = none)
     armed_at: datetime | None = None
     verdict: str | None = None          # the last go|later|reframe|close
     verdict_at: datetime | None = None
@@ -93,17 +91,6 @@ def _text(v, limit: int, field: str, *, empty: bool = False) -> str | None:
         return f"{field}: empty"
     if len(v) > limit:
         return f"{field}: {len(v)} > {limit}"
-    return None
-
-
-def screen_fault(v) -> str | None:
-    """Why `v` is no `screen` (`screen: <what>`), else None: text of at most SCREEN_MAX characters, none a space, a control or `<>"'`\\`."""
-    if not isinstance(v, str):
-        return "screen: not text"
-    if len(v) > SCREEN_MAX:
-        return f"screen: {len(v)} > {SCREEN_MAX}"
-    if any(c.isspace() or not c.isprintable() or c in "<>\"'`\\" for c in v):
-        return "screen: a space or an unsafe character"
     return None
 
 
@@ -168,8 +155,8 @@ def entry_faults(entry: dict) -> list[str]:
             out.append(f"mode: one of {'|'.join(MODES)}")
         out.append(_text(entry.get("idea"), 4000, "idea"))
         out.append(_text(entry.get("context"), 80, "context", empty=True))
-        if "screen" in entry:
-            out.append(screen_fault(entry["screen"]))
+        if "screen" in entry and (not isinstance(entry["screen"], str) or not re.fullmatch(r"\S{1,200}", entry["screen"])):
+            out.append("screen: 1 to 200 characters, no space")
     elif kind == "say":
         if entry.get("type") not in SAY_TYPES:
             out.append(f"type: one of {'|'.join(SAY_TYPES)}")
@@ -202,7 +189,7 @@ def entry_faults(entry: dict) -> list[str]:
 
 def fold(entries: Iterable[dict]) -> Journal:
     """The journal's state from its lines, in file order; invalid lines are ignored."""
-    mode = idea = context = screen = ""
+    mode = idea = context = ""
     armed_at = verdict_at = go_at = last_at = None
     verdict = None
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
@@ -222,7 +209,7 @@ def fold(entries: Iterable[dict]) -> Journal:
         at, kind = moment.parse(e["at"]), e["kind"]
         last_at = at
         if kind == "armed":
-            mode, idea, context, screen, armed_at = e["mode"], e["idea"], e["context"], e.get("screen", ""), at
+            mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
         elif kind == "frame":
             verdict_pending, frame_qs, frame_ids = True, [q for q in e["questions"]], tuple(e["questions"])
             reframing, reframing_at = "", None
@@ -270,7 +257,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     open_qs = tuple(frame_qs + asks)
     ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
     return Journal(
-        mode=mode, idea=idea, context=context, screen=screen, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
+        mode=mode, idea=idea, context=context, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,

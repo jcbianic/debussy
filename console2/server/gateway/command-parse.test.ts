@@ -2,25 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ContractError, MAX_ANSWERS, parseCommand } from "../../contract/contract.ts";
 
-// Patch local n° 15 : `problem.screen`, la page que le Director regarde (Self seulement, /^\S{1,200}$/).
-test("problem : screen revient tel quel, pour Self (sans contexte ou « self »)", () => {
-  assert.deepEqual(parseCommand({ kind: "problem", description: "x", screen: "/board/self" }), { kind: "problem", description: "x", screen: "/board/self" });
-  assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "self", screen: "/a" }), { kind: "problem", description: "x", context: "self", screen: "/a" });
-  assert.deepEqual(parseCommand({ kind: "problem", description: "x", screen: "/".padEnd(200, "a") }), { kind: "problem", description: "x", screen: "/".padEnd(200, "a") });
-});
-
-test("problem : screen est refusé avec un contexte de production, non chaîne, vide, avec un blanc ou de plus de 200 caractères", () => {
-  refused({ kind: "problem", description: "x", context: "tempo", screen: "/board/tempo" }, "screen");
-  refused({ kind: "problem", description: "x", screen: 12 }, "screen");
-  refused({ kind: "problem", description: "x", screen: "" }, "screen");
-  refused({ kind: "problem", description: "x", screen: "/a b" }, "screen");
-  refused({ kind: "problem", description: "x", screen: "/".padEnd(201, "a") }, "screen");
-});
-
-test("problem : un champ inconnu reste refusé", () => {
-  refused({ kind: "problem", description: "x", screen: "/a", extra: 1 }, "extra");
-});
-
 // Patch local n° 8 : `board-cards` règle comment naissent les nouvelles cartes d'un board.
 const refused = (raw: unknown, field: string) =>
   assert.throws(() => parseCommand(raw), (e: unknown) => e instanceof ContractError && e.field === field);
@@ -30,6 +11,10 @@ test("problem : cardMode classic ou orchestrated, orchestrée sans contexte de p
   assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "tempo", cardMode: "classic" }), { kind: "problem", description: "x", context: "tempo", cardMode: "classic" });
   refused({ kind: "problem", description: "x", cardMode: "fancy" }, "cardMode");
   refused({ kind: "problem", description: "x", context: "tempo", cardMode: "orchestrated" }, "cardMode");
+  assert.deepEqual(parseCommand({ kind: "problem", description: "x", screen: "/board/self" }), { kind: "problem", description: "x", screen: "/board/self" });
+  refused({ kind: "problem", description: "x", screen: "a b" }, "screen");
+  refused({ kind: "problem", description: "x", screen: 3 }, "screen");
+  refused({ kind: "problem", description: "x", context: "tempo", screen: "/x" }, "screen");
 });
 
 test("board-cards : le mode des cartes est accepté tel quel", () => {

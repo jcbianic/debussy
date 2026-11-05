@@ -212,9 +212,8 @@ def parse_retry(raw: dict) -> str:
 
 
 def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
-    """La description, le contexte, le mode (`cardMode`, None : le défaut du board) et la page (`screen`, `""` sans) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
-    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json). La page n'est pour Self que : une chaîne,
-    dont la longueur et les caractères sont jugés par le service (FlowRefused, champ `screen`)."""
+    """La description, le contexte, le mode (`cardMode`, None : le défaut du board) et la page (`screen`, "" : aucune, Self seulement) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
+    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
     extra = sorted(set(raw) - {"kind", "description", "context", "cardMode", "screen"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
@@ -226,18 +225,18 @@ def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
     mode = raw.get("cardMode")
     if mode not in (None, "classic", "orchestrated"):
         raise Refused(400, refusal("invalid", "cardMode : classic ou orchestrated", "cardMode"))
-    screen = raw.get("screen", "")
-    if not isinstance(screen, str):
-        raise Refused(400, refusal("invalid", "screen : une chaîne", "screen"))
+    screen = raw.get("screen")
+    if screen is not None and (not isinstance(screen, str) or not re.fullmatch(r"\S{1,200}", screen)):
+        raise Refused(400, refusal("invalid", "screen : 200 caractères au plus, sans espace", "screen"))
     ctx = raw.get("context", "self")
     if ctx == "self":
-        return text.strip(), "", mode, screen
-    if screen:
-        raise Refused(400, refusal("invalid", "screen : Auto-amélioration seulement", "screen"))
+        return text.strip(), "", mode, screen or ""
     if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
         raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
     if mode == "orchestrated":
         raise Refused(400, refusal("invalid", "orchestrée : Auto-amélioration seulement", "cardMode"))
+    if screen is not None:
+        raise Refused(400, refusal("invalid", "screen : Auto-amélioration seulement", "screen"))
     return text.strip(), ctx, mode, ""
 
 
@@ -459,7 +458,7 @@ def send_idea(text: str, context: str = "", mode: str | None = None, screen: str
             pid = flow.get().intakes.go(context, text)
             production.forget_intake(context)
             return pid
-        return flow.get().idea(text, context, mode, screen=screen)
+        return flow.get().idea(text, context, mode, screen)
     except FlowRefused as e:
         raise flow_refusal(e)
 

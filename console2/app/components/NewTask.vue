@@ -10,8 +10,8 @@ const toast = useToast();
 const onCard = useCardRoute(); // sur une page de carte, le bouton vit dans la sidebar
 const text = ref("");
 const failure = ref("");
-// La page d'où s'ouvre la modale, jointe à l'idée de Self (retirable) ; lue à l'ouverture seulement, la réouverture après un échec la garde.
-const screen = ref<string | undefined>();
+// La page d'où s'ouvre la modale, jointe à la tâche pour Self ; `close` ne la vide pas, pour qu'un envoi refusé qui rouvre la modale la garde.
+const from = ref("");
 const canSend = computed(() => gw.can("problem"));
 // Où naît la tâche : un contexte de production déclaré par l'instance (Tempo…), ou Self (l'auto-amélioration du Guildery). Des onglets à
 // leur couleur, Self d'abord ; ⌥1, ⌥2, ⌥3 les choisissent, la modale ouverte (même dans la zone de texte).
@@ -39,14 +39,14 @@ watch(newTask, (open) => {
   if (!open) { newTaskFrom.value = { from: "screen" }; return; }
   if (kept) { kept = false; return; }
   cardMode.value = boardCards.value ?? "classic";
-  screen.value = ideaScreen(route);
-  const here = screenContext({ path: route.path, card: onCard.value ? card(onCard.value)?.context : undefined, filter: context.value });
-  target.value = newTaskContext(newTaskFrom.value, { known: tabs.value.map((t) => t.value), screen: here, last: last.value || undefined });
+  from.value = ideaScreen(route.path, route.query.vue);
+  const screen = screenContext({ path: route.path, card: onCard.value ? card(onCard.value)?.context : undefined, filter: context.value });
+  target.value = newTaskContext(newTaskFrom.value, { known: tabs.value.map((t) => t.value), screen, last: last.value || undefined });
 });
 // Optimiste : la modale se ferme au clic, le toast « Envoi au cadrage… » devient « Tâche <id> créée » au reçu ;
 // un refus ou une panne rouvre la modale avec le texte saisi (ajouté devant ce qui a été tapé depuis) et l'alerte.
 const { sending, submit: send } = createNewTaskSubmit({
-  send: (description, to, mode, page) => addProblem(description, to, mode, page),
+  send: (description, to, mode) => addProblem(description, to, mode, from.value || undefined),
   close: () => { failure.value = ""; text.value = ""; newTask.value = false; },
   restore: (typed, to, error) => { text.value = text.value.trim() ? `${typed}\n\n${text.value}` : typed; failure.value = error; if (!newTask.value) { kept = true; target.value = to; newTask.value = true; } },
   pending: (to) => {
@@ -59,7 +59,7 @@ const { sending, submit: send } = createNewTaskSubmit({
     };
   },
 });
-const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value, chooseMode.value ? cardModeFor(target.value, cardMode.value) : undefined, target.value === "self" ? screen.value : undefined); };
+const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value, chooseMode.value ? cardModeFor(target.value, cardMode.value) : undefined); };
 const pick = (i: number) => { const t = tabs.value[i]; if (newTask.value && prod.value.length && t) target.value = t.value; };
 defineShortcuts({
   meta_j: () => canSend.value && openNewTask({ from: "screen" }),
@@ -92,10 +92,9 @@ defineShortcuts({
             </button>
           </div>
         </UFormField>
-        <div v-if="target === 'self' && screen" class="from">
-          <span class="from-l">Depuis : <code>{{ screen }}</code></span>
-          <UButton label="Retirer" icon="i-lucide-x" size="xs" color="neutral" variant="ghost" aria-label="Retirer la page jointe" @click="screen = undefined" />
-        </div>
+        <UFormField v-if="from && target === 'self'" label="Page jointe">
+          <div class="from">Depuis : {{ from }}<UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" aria-label="Retirer la page jointe" @click="from = ''" /></div>
+        </UFormField>
         <UFormField label="Ce qui ne va pas" required><UTextarea v-model="text" :rows="6" autofocus class="w-full" placeholder="Ex. : les revues restent muettes quand le diff est vide" @keydown.meta.enter.prevent="submit" /></UFormField>
         <VoiceMic v-model="text" />
         <UAlert v-if="failure" color="error" variant="subtle" icon="i-lucide-triangle-alert" title="Tâche refusée" :description="failure" />
@@ -113,8 +112,7 @@ defineShortcuts({
 .fab:hover { transform: scale(1.06); } .fab:active { transform: scale(.97); }
 .fab.shifted { right: min(448px, calc(100vw - 80px)); }
 .f { display: flex; flex-direction: column; gap: 16px; }
-.from { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
-.from-l { min-width: 0; overflow-wrap: anywhere; }
+.from { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: transparent; color: var(--sk-ink2); font: inherit; cursor: pointer; }
 .tab .dot { width: 8px; height: 8px; border-radius: 99px; background: var(--c); }

@@ -7,42 +7,32 @@ export type CardMode = "classic" | "orchestrated";
 // Le mode de la carte ne se choisit que pour Self (et seulement si la passerelle le sert : `board` défini) ; production : aucun.
 export const cardModeFor = (target: string, chosen: CardMode | undefined): CardMode | undefined => (target === "self" ? chosen : undefined);
 type Deps = {
-  send: (description: string, target: string, cardMode?: CardMode, screen?: string) => Promise<Receipt>;
+  send: (description: string, target: string, cardMode?: CardMode) => Promise<Receipt>;
   // La modale : fermée et vidée au clic ; rouverte avec le texte et le refus en cas d'échec.
   close: () => void;
-  restore: (text: string, target: string, error: string, screen?: string) => void;
+  restore: (text: string, target: string, error: string) => void;
   // Le toast d'envoi ; renvoie de quoi le passer en confirmation ou le retirer.
   pending: (target: string) => { created: (task: string | undefined) => void; dismiss: () => void };
 };
 
-// La page d'où naît une idée de Self, jointe au cadrage (`screen` de la commande `problem`) : le chemin de la route tel quel, avec le seul
-// paramètre « vue » (l'onglet de la fiche). La passerelle refuse tout ce qui n'est pas /^\S{1,200}$/ : on ne l'envoie donc jamais, on rend undefined.
-const SCREEN = /^\S{1,200}$/;
-export function ideaScreen(route: { path: string; query?: Record<string, unknown> }, target = "self"): string | undefined {
-  if (target !== "self" || !SCREEN.test(route.path)) return undefined;
-  const vue = route.query?.vue;
-  const withVue = typeof vue === "string" && vue ? `${route.path}?vue=${encodeURIComponent(vue)}` : undefined;
-  return withVue && SCREEN.test(withVue) ? withVue : route.path;
-}
-
 export function createNewTaskSubmit(deps: Deps) {
   // Le garde-fou anti-double envoi : un seul envoi à la fois, même la modale rouverte entre-temps.
   const sending = ref(false);
-  async function submit(text: string, target: string, cardMode?: CardMode, screen?: string): Promise<void> {
+  async function submit(text: string, target: string, cardMode?: CardMode): Promise<void> {
     if (!text.trim() || sending.value) return;
     sending.value = true;
     deps.close();
     const toast = deps.pending(target);
     let receipt: Receipt;
     try {
-      receipt = await deps.send(text, target, cardMode, screen);
+      receipt = await deps.send(text, target, cardMode);
     } catch (e) {
       receipt = { ok: false, error: { code: "unavailable", message: (e as Error).message || String(e) } };
     }
     sending.value = false;
     if (receipt.ok) { toast.created(receipt.task); return; }
     toast.dismiss();
-    deps.restore(text, target, receipt.error.message, screen);
+    deps.restore(text, target, receipt.error.message);
   }
   return { sending, submit };
 }
@@ -61,6 +51,13 @@ export function screenContext(s: { path: string; card?: string; filter: string }
   const m = /^\/board\/(self|production)(?:[/?#]|$)/.exec(s.path);
   return m ? boardContext(m[1]!, s.filter) : undefined;
 }
+
+// La page d'où naît l'idée, jointe à la tâche (Self) : le chemin, plus l'onglet d'une carte, rien d'autre de la query. Ce que la passerelle
+// refuserait (un espace, plus de 200 caractères : /^\S{1,200}$/) n'est pas joint : la modale n'échoue pas pour ça.
+export const ideaScreen = (path: string, vue: unknown): string => {
+  const s = typeof vue === "string" && vue ? `${path}?vue=${vue}` : path;
+  return /^\S{1,200}$/.test(s) ? s : "";
+};
 
 // L'onglet actif à l'ouverture. « + » d'un board → son contexte (production non filtrée : le dernier envoyé s'il est de production, sinon
 // le premier contexte de production) ; FAB → Self ; sidebar et ⌘J → le contexte de l'écran, sinon le dernier envoyé, sinon Self.

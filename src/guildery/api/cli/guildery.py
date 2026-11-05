@@ -329,8 +329,7 @@ def _gist(e: dict) -> str:
     """One line of what a journal entry says."""
     k = e["kind"]
     if k == "armed":
-        screen = f" [depuis {e['screen']}]" if e.get("screen") else ""
-        text = f"{e['mode']}{screen} {e['idea']}"
+        text = f"{e['mode']} (depuis {e['screen']}) {e['idea']}" if e.get("screen") else f"{e['mode']} {e['idea']}"
     elif k == "say":
         text = f"[{e['type']}] {e['text']}"
     elif k == "frame":

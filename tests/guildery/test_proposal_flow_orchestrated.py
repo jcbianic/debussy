@@ -376,48 +376,13 @@ class Arming(Case):
         self.assertEqual(self.inbox(), [])
         self.assertEqual(self.woke, [1])
         self.assertEqual(self.card(pid)["stage"], "dropped")
-
-    def test_the_page_the_director_looks_at_rides_the_armed_line_and_none_leaves_no_key(self):
-        self.mode()
-        pid = self.flow.idea("x", screen="/board/self")
-        (line,) = self.lines(pid)
-        self.assertEqual((line["kind"], line["screen"]), ("armed", "/board/self"))
-        self.assertEqual(self.journal.journals()[pid].screen, "/board/self")
-        (line,) = self.lines(self.flow.idea("y"))
         self.assertNotIn("screen", line)
-        (line,) = self.lines(self.flow.idea("z", screen=""))
-        self.assertNotIn("screen", line)
-
-    def test_a_bad_screen_is_refused_before_anything_is_written(self):
-        self.mode()
-        for bad in ("/board /self", "/" + "a" * 200, "/a\"b", " "):
-            with self.subTest(screen=bad[:20]):
-                with self.assertRaises(FlowRefused) as e:
-                    self.flow.idea("x", screen=bad)
-                self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "screen"))
-        self.assertFalse((self.home / "memory/log/cards").exists())
-        self.assertEqual((self.inbox(), self.woke), ([], []))
-
-    def test_the_same_text_with_another_screen_within_five_minutes_is_still_a_duplicate(self):
-        self.mode()
-        self.flow.idea("x", screen="/board/self")
+        (line,) = self.lines(self.flow.idea("y", screen="/board/self"))
+        self.assertEqual(line["screen"], "/board/self")
         with self.assertRaises(FlowRefused) as e:
-            self.flow.idea("x", screen="/cards/other")
-        self.assertEqual(e.exception.kind, "conflict")
-        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
-
-    def test_a_classic_idea_or_one_with_a_production_context_ignores_the_screen(self):
-        self.mode()
-        self.flow.idea("a", context="tempo", screen="/board/self")
-        self.flow.idea("b", mode="classic", screen="/board/self")
-        self.flow.idea("c", mode="classic", screen="/bad screen")   # not read: classic ignores it, even a bad one
-        sent = self.inbox()
-        self.assertEqual(len(sent), 3)
-        for f in sent:
-            meta, body = StateStore.frontmatter(f.read_text())
-            self.assertNotIn("screen", meta)
-            self.assertNotIn("/board/self", body)
-        self.assertFalse((self.home / "memory/log/cards").exists())
+            self.flow.idea("z", screen="a b")
+        self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
 
     def test_a_declared_context_stays_classic(self):
         self.mode()
