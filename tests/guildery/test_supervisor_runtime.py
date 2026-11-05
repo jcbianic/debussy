@@ -130,5 +130,92 @@ class WakeOpens(Sup):
         self.assertEqual(self.agent.launches, [])
 
 
+
+class InboxOutbox(Sup):
+    """runtime/supervision/inbox/<role>/<stamp>.md (front matter from, at) goes in the next wake's brief, oldest first; it is
+    consumed (moved to done/) only once that wake ended done. outbox/<role>.jsonl keeps the supervisor's replies."""
+
+    def inbox(self, role="tm-self-1", sub=""):
+        d = self.home / "runtime/supervision/inbox" / role / sub
+        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+
+    def test_a_post_is_a_file_with_its_sender_and_instant(self):
+        p = self.sup().post("tm-self-1", "Regarde c1, il tourne en rond.", sender="director")
+        self.assertEqual(p.parent, self.home / "runtime/supervision/inbox/tm-self-1")
+        self.assertEqual(p.read_text(), "---\nfrom: director\nat: 2026-11-03T13:00:00+01:00\n---\nRegarde c1, il tourne en rond.\n")
+
+    def test_two_posts_show_oldest_first_in_the_brief(self):
+        sup = self.sup()
+        sup.post("tm-self-1", "first word", sender="director")
+        self.now += timedelta(minutes=1)
+        sup.post("tm-self-1", "second word", sender="boardmaster")
+        self.wake()
+        text = self.prompt()
+        inbox = text[text.index("## Inbox"):text.index("## Cards in custody")]
+        self.assertLess(inbox.index("first word"), inbox.index("second word"))
+        self.assertIn("from director", inbox)
+        self.assertIn("from boardmaster", inbox)
+
+    def test_two_posts_in_the_same_instant_keep_their_order(self):
+        sup = self.sup()
+        a, b = sup.post("tm-self-1", "a", sender="tick"), sup.post("tm-self-1", "b", sender="tick")
+        self.assertLess(a.name, b.name)
+
+    def test_a_done_wake_consumes_what_its_brief_showed(self):
+        sup = self.sup()
+        sup.post("tm-self-1", "one", sender="director")
+        sup.post("tm-self-1", "two", sender="director")
+        w = self.wake()
+        self.assertEqual(sup.settle("tm-self-1"), [])          # still running: nothing moves
+        self.end(self.svc.list()[0], cost=0.1)
+        moved = sup.settle("tm-self-1")
+        self.assertEqual(len(moved), 2)
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual(self.inbox(sub="done"), sorted(moved))
+        self.assertEqual(sup.settle("tm-self-1"), [])          # settled once
+        self.assertEqual(self.record(w.run)["status"], "done")
+
+    def test_a_failed_or_lost_wake_consumes_nothing(self):
+        sup = self.sup()
+        sup.post("tm-self-1", "one", sender="director")
+        self.wake()
+        self.end(self.svc.list()[0], rc=1, error=True)
+        self.assertEqual(sup.settle("tm-self-1"), [])
+        self.assertEqual(len(self.inbox()), 1)
+        w = self.wake()                                        # the next wake shows it again
+        self.assertIn("one", self.prompt())
+        self.agent.vanish(w.run)
+        self.svc.wait(w.run)
+        self.assertEqual(self.record(w.run)["status"], "lost")
+        self.assertEqual(sup.settle("tm-self-1"), [])
+        self.assertEqual(len(self.inbox()), 1)
+
+    def test_a_post_after_the_wake_waits_for_the_next_one(self):
+        sup = self.sup()
+        sup.post("tm-self-1", "before", sender="director")
+        self.wake()
+        self.now += timedelta(seconds=5)
+        late = sup.post("tm-self-1", "after", sender="director")
+        self.end(self.svc.list()[0], cost=0.1)
+        self.assertEqual(len(sup.settle("tm-self-1")), 1)
+        self.assertEqual(self.inbox(), [late.name])
+
+    def test_a_reply_is_one_line_of_the_outbox(self):
+        sup = self.sup()
+        line = sup.reply("tm-self-1", "c1 attend un rebase, je relance.")
+        self.assertEqual(line, {"at": "2026-11-03T13:00:00+01:00", "role": "tm-self-1", "text": "c1 attend un rebase, je relance."})
+        sup.reply("tm-self-1", "fait")
+        rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/tm-self-1.jsonl").read_text().splitlines()]
+        self.assertEqual([r["text"] for r in rows], ["c1 attend un rebase, je relance.", "fait"])
+
+    def test_inbox_and_outbox_take_only_a_supervisor_and_some_text(self):
+        sup = self.sup()
+        for call in (lambda: sup.post("../x", "t", sender="director"), lambda: sup.post("tm-self-1", " ", sender="director"),
+                     lambda: sup.post("tm-self-1", "t", sender="a\nb"), lambda: sup.reply("card-c1", "t"),
+                     lambda: sup.reply("boardmaster", ""), lambda: sup.settle("x/y")):
+            with self.assertRaises(ValueError):
+                call()
+
+
 if __name__ == "__main__":
     unittest.main()
