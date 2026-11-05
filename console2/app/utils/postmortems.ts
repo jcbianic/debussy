@@ -79,7 +79,7 @@ export function pmWord(doc: Pick<PostmortemReport, "status" | "judgment" | "seal
   ] };
 }
 
-const money = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
+const money = (n: number) => `${n.toFixed(2).replace(".", ",")}\u00a0$`;   // insécable : « $ » ne passe pas seul à la ligne
 const of = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 // La ligne déduite d'un rapport : ses issues, ses incidents (part remédiée), ses gestes (refusés), ses réveils (ratés), leur coût.

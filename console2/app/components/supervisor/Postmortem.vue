@@ -46,6 +46,7 @@ const OUT: Record<string, string> = { landed: "livrée", close: "fermée", reass
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 const when = (iso?: string | null) => (iso ? `${day(iso)} ${hhmmLocal(iso)}` : "…");
 const span = (from?: string | null, to?: string | null) => (from && to && day(from) === day(to) ? `${when(from)} → ${hhmmLocal(to)}` : `${when(from)} → ${when(to)}`);
+const cards = (n: number) => `${n} carte${n > 1 ? "s" : ""}`;
 const known = computed(() => (inst.value?.slots ?? []).map((s) => ({ card: s.card, guard: s.endedAt ? `${hhmmLocal(s.assignedAt)} → ${hhmmLocal(s.endedAt)}` : hhmmLocal(s.assignedAt), out: s.outcome ? OUT[s.outcome] ?? s.outcome : "en cours" })));
 </script>
 
@@ -88,7 +89,7 @@ const known = computed(() => (inst.value?.slots ?? []).map((s) => ({ card: s.car
       <header class="rh">
         <UIcon name="i-lucide-file-text" class="size-4" />
         <b>Post-mortem {{ tm ? `de ${tm.instance}` : report.id }}</b>
-        <span v-if="tm" class="muted">· retiré le {{ when(tm.retired_at) }}, {{ tm.slots.length }} cartes</span>
+        <span v-if="tm" class="muted">· retiré le {{ when(tm.retired_at) }}, {{ cards(tm.slots.length) }}</span>
         <span v-if="bm" class="muted num">· {{ span(bm.period[0], bm.period[1]) }}</span>
         <span class="badge" :data-tone="pmStatusBadge(report.status).tone" :title="pmStatusBadge(report.status).title">{{ pmStatusBadge(report.status).text }}</span>
       </header>
@@ -96,7 +97,7 @@ const known = computed(() => (inst.value?.slots ?? []).map((s) => ({ card: s.car
       <h3>En une ligne <span class="tag">déduit</span></h3>
       <p class="line">{{ pmReportLine(report) }}</p>
       <template v-if="tm">
-        <h3>Ses {{ tm.slots.length }} cartes</h3>
+        <h3>{{ tm.slots.length > 1 ? `Ses ${tm.slots.length} cartes` : "Sa carte" }}</h3>
         <div class="tbl" role="table" aria-label="Ses cartes">
           <div class="tr th" role="row"><span>Carte</span><span>Garde</span><span>Délai</span><span>Incidents</span><span>Issue</span></div>
           <div v-for="s in tm.slots" :key="s.card" class="tr" role="row" :data-out="s.outcome">
@@ -159,10 +160,10 @@ h3 { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font: 600 
 .rtop, .rcov { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .rolls li[data-on] { border-color: var(--sk-accent); }
 .rid { border: 0; background: none; padding: 0; color: var(--sk-ink); font-weight: 600; cursor: pointer; text-decoration: underline dotted; }
-.cov { color: var(--sk-accent); font-size: 12.5px; text-decoration: none; } .cov:hover { text-decoration: underline; }
+.cov { color: var(--sk-accent); font-size: 12.5px; text-decoration: none; white-space: nowrap; } .cov:hover { text-decoration: underline; }
 .cov + .cov { margin-left: 6px; } .rcov .cov + .cov { margin-left: 0; }
 .sign { display: inline-block; width: 1.1em; color: var(--sk-ink3); font-weight: 600; }
-.ev { font: 11.5px var(--sk-font-mono); overflow-wrap: anywhere; }
+.ev { font: 11.5px var(--sk-font-mono); overflow-wrap: break-word; }
 @media (max-width: 760px) {
   .tr { grid-template-columns: minmax(0, 1fr) auto auto; }
   .tr > :nth-child(3), .tr > :nth-child(4) { display: none; }
