@@ -222,6 +222,12 @@ class PinnedTest(unittest.TestCase):
         self.assertEqual(supervision.AUTO_TRIES, _tick_cards.CARD_AUTO_TRIES)
         self.assertEqual(supervision.LAND_RETRIES, _tick_land.LAND_RETRIES)
 
+    def test_both_supervisors_and_the_panel_share_one_failures_count(self):
+        # review 3 S1.6: the panel's `down` used the task-master's FAILURES for the Board Master too
+        from guildery.domain import boardmaster_wake, supervision_board, taskmaster_wake
+        self.assertEqual({taskmaster_wake.FAILURES, boardmaster_wake.FAILURES}, {supervision.FAILURES})
+        self.assertEqual((supervision_board.down(supervision.FAILURES - 1), supervision_board.down(supervision.FAILURES)), (False, True))
+
 
 class ConfTest(unittest.TestCase):
     """guildery.conf's SUP_*_MIN, read as bash would source them (test_settings checks the parity with bash)."""

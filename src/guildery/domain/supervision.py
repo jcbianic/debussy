@@ -29,8 +29,8 @@ The ladder (design § 3, plus `stopped`, a deliberate stop that must not wake a 
   later             verdict later
   restarting        no run going: the tick starts or resumes one
   moving            a run going with recent activity
-AUTO_TRIES and LAND_RETRIES copy the tick's private constants (_tick_cards.CARD_AUTO_TRIES, _tick_land.LAND_RETRIES): a
-test pins them.
+AUTO_TRIES and LAND_RETRIES are the tick's: _tick_cards.CARD_AUTO_TRIES and _tick_land.LAND_RETRIES read them (a test pins
+them). FAILURES is the supervisors' (taskmaster_wake.FAILURES, boardmaster_wake.FAILURES, supervision_board.down).
 """
 from __future__ import annotations
 
@@ -49,6 +49,7 @@ CLASSES = ("closed", "budget", "blocked", "restarts-spent", "stopped", "run-sile
 JUDGMENT = ("budget", "blocked", "restarts-spent", "run-silent", "land-stuck", "director-overdue")
 AUTO_TRIES = 2       # _tick_cards.CARD_AUTO_TRIES: resumes of a card's run before the tick gives up
 LAND_RETRIES = 2     # _tick_land.LAND_RETRIES: extra bin/land runs of a branch refused 3 at the same head
+FAILURES = 2         # consecutive failed wakes that hold a supervisor (a task-master or the Board Master) for the backoff
 _AGENT_TOOLS = ("Agent", "Task")
 
 

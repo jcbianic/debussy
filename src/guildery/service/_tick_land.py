@@ -42,13 +42,14 @@ import json
 import re
 from pathlib import Path
 
+from guildery.domain import supervision
 from guildery.repository.git import GitError
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
 
-LAND_RETRIES = 2   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
+LAND_RETRIES = supervision.LAND_RETRIES   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
 
 
 def land(p: Pass, x: Ports) -> None:

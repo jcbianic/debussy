@@ -32,7 +32,7 @@ from datetime import datetime
 from . import episodes, moment, supervision
 from .supervision import CardClass, Signals, Thresholds
 
-FAILURES = 2          # consecutive failed wakes that hold the instance for the backoff (and raise incident.board once)
+FAILURES = supervision.FAILURES   # consecutive failed wakes that hold the instance for the backoff (and raise incident.board once)
 JOURNAL_LINES = 5     # the last journal lines a changed card shows
 _RUN_CLASSES = ("budget", "restarts-spent", "stopped", "run-silent", "restarting", "moving", "held")
 _WAIT_CLASSES = ("director-overdue", "awaiting-director")

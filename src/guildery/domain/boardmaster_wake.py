@@ -48,9 +48,8 @@ from . import moment
 from .custody import CAPACITY, Registry
 from .episodes import Episode
 from .incidents import Incident
-from .supervision import JUDGMENT
+from .supervision import FAILURES, JUDGMENT
 
-FAILURES = 2          # consecutive failed wakes that hold the Board Master for the backoff (and raise incident.board once)
 PROPOSALS_DAY = 2     # the Board Master's proposals a Paris day (supervise_caps.RULES["propose"])
 MEMO_CHARS = 300      # a task-master's memo, as the brief cuts it
 DAY_S, WEEK_S = 86400, 7 * 86400

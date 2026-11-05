@@ -43,14 +43,14 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes, moment, supervise_caps
+from guildery.domain import episodes, moment, supervise_caps, supervision
 
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
 STEP = "3'' cards"
-CARD_AUTO_TRIES = 2
+CARD_AUTO_TRIES = supervision.AUTO_TRIES   # the supervision's restarts-spent class reads the same
 STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
