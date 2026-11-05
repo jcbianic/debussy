@@ -8,6 +8,7 @@ import os
 
 from guildery.service.supervision import Supervision
 
+from . import exchanges
 from .clock import iso
 from .models import WaitingDirectorView
 from .paths import CODE_ROOT, state_home
@@ -31,6 +32,7 @@ def waits() -> dict[str, WaitingDirectorView]:
         c = s.card_class
         if c.cls not in WAITING or c.since is None:
             continue
-        out[c.card] = WaitingDirectorView(since=iso(c.since), item=c.key, gesture="go" if c.key == "verdict" else "answer", cta="",
-                                          overdue=True if c.cls == "director-overdue" else None)
+        since = iso(c.since)
+        gesture, cta = exchanges.pending(c.card, exchanges.thread_of(c.card) or [], c.key, since)
+        out[c.card] = WaitingDirectorView(since=since, item=c.key, gesture=gesture, cta=cta, overdue=True if c.cls == "director-overdue" else None)
     return out

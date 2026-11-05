@@ -98,3 +98,37 @@ def test_an_answered_ask_and_a_classic_card_wait_for_nothing(client):
     present()
     assert "waitingDirector" not in card(client)
     assert "waitingDirector" not in card(client, CLASSIC)
+
+
+def test_an_open_question_asks_for_an_answer_with_its_recommendation(client):
+    write(*armed_and_go(), line(40, "ask", **ask()))
+    w = card(client)["waitingDirector"]
+    assert (w["gesture"], w["cta"]) == ("answer", "Quelle forme pour l'onglet ? · recommandé : Onglet")
+
+
+def test_a_frame_waiting_40_min_asks_for_the_go(client):
+    write(line(45, "armed", "engine", mode="orchestrated", idea="Un onglet d'échanges", context=""),
+          line(40, "frame", file=f"memory/log/proposals/{ID}.json", title="Onglet Échanges", questions=["f1", "f2"]))
+    present()
+    c = card(client)
+    w = c["waitingDirector"]
+    assert (w["item"], w["gesture"], w["cta"], w["overdue"]) == ("verdict", "go", "Le cadrage attend ton Go : Onglet Échanges", True)
+    assert c["step"] == "awaiting-verdict"
+
+
+def test_an_open_validation_asks_to_validate(client):
+    write(*armed_and_go(), line(20, "ask", **ask("v1", True, "Les preuves sont déposées : valides-tu ?")))
+    c = card(client)
+    w = c["waitingDirector"]
+    assert (w["item"], w["gesture"], w["cta"]) == ("v1", "validate", "Les preuves sont déposées : valides-tu ?")
+    assert c["step"] == "validation"
+
+
+def test_a_supervisors_flag_note_after_the_ask_is_the_call_to_action(client):
+    write(*armed_and_go(),
+          line(45, "note", "taskmaster", text="Une note d'avant la question.", topic="flag", by="tm-self-1"),
+          line(40, "ask", **ask()),
+          line(9, "note", "taskmaster", text="Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.", topic="flag", by="tm-self-1"),
+          line(8, "note", "taskmaster", text="Diagnostic : rien ne bouge.", topic="diagnosis", by="tm-self-1"))
+    w = card(client)["waitingDirector"]
+    assert (w["gesture"], w["cta"]) == ("answer", "Choisis entre A (onglet) et B (page) ; l'orchestrateur recommande A.")
