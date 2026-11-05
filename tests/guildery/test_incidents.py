@@ -56,6 +56,19 @@ class Normalize(unittest.TestCase):
             self.assertIn(c, incidents.CAUSES)
         self.assertNotIn("stopped", incidents.CAUSES)   # a deliberate stop is a gesture, not an incident
 
+    def test_the_ticks_board_incidents_with_no_v_nor_board_are_this_boards(self):
+        # The exact shapes _tick_supervise / _tick_boardmaster and Supervision log (no `v`, no `board`).
+        failed = {"ts": "2026-11-05T10:00:00+01:00", "kind": "incident.board", "cause": "supervisor-failed",
+                  "instance": "tm-self-1", "failures": 2, "run": "r", "status": "failed"}
+        capped = {"ts": "2026-11-05T10:00:00+01:00", "kind": "incident.board", "cause": "supervisor-capped",
+                  "family": "tm-self", "spent": 3, "cap": 2}
+        f, c = incidents.normalize(failed), incidents.normalize(capped)
+        self.assertEqual((f.kind, f.cause, f.v, f.board, f.detail), ("incident.board", "supervisor-failed", 2, "self", "tm-self-1"))
+        self.assertEqual((c.cause, c.board, c.detail), ("supervisor-capped", "self", "tm-self"))
+        a = incidents.aggregate([failed, capped], datetime(2026, 11, 5, tzinfo=timezone.utc), datetime(2026, 11, 6, tzinfo=timezone.utc),
+                                board="self")
+        self.assertEqual((a["n"], sorted(a["by_cause"])), (2, ["supervisor-capped", "supervisor-failed"]))
+
     def test_two_lines_of_one_episode_count_once(self):
         e = v2("d1:run-silent:20261105T100000")
         self.assertEqual(len(incidents.dedup([incidents.normalize(x) for x in (e, dict(e), V1)])), 2)
