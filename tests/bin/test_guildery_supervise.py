@@ -177,3 +177,11 @@ class SuperviseVerbs(Verbs):
             with self.subTest(args=args):
                 self.assertEqual(self.cli(*args)[0], 2)
         self.assertFalse((self.home / "runtime/supervision/actions.jsonl").exists())
+
+    def test_a_note_and_a_memo_take_their_text_after_the_double_dash(self):
+        self.card()
+        self.assertEqual(self.cli("note", "c1", "--topic", "flag", "--", "Le", "Director", "doit", "trancher.")[0], 0)
+        last = json.loads((self.home / "memory/log/cards/c1.jsonl").read_text().splitlines()[-1])
+        self.assertEqual((last["topic"], last["text"]), ("flag", "Le Director doit trancher."))
+        self.assertEqual(self.cli("memo", "--", "fini")[0], 0)
+        self.assertEqual((self.home / "memory/log/supervision/tm-self-1.md").read_text(), "fini\n")

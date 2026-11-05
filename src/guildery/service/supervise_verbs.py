@@ -20,7 +20,9 @@ The caps are read and the line written under runtime/supervision/verbs.lock, so 
 The episode a cap « per episode » counts in comes from `episode(card_class)` (default supervise_caps.default_episode: card,
 class and key; SUP-2 will pass its own ids).
 
-Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps).
+Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps); note (a journal line `note` from
+taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
+message in the Board Master's inbox, Supervision.post).
 """
 from __future__ import annotations
 
@@ -32,14 +34,15 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from guildery.domain import supervise_caps
+from guildery.domain.card_log import NOTE_TOPICS
 from guildery.domain.moment import PARIS
 from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service.card_journal import ID, CardJournal
+from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
 from guildery.service.sessions import SessionError, Sessions
-from guildery.service.supervision import ACTIONS, ENGINE, Scan, Supervision
+from guildery.service.supervision import ACTIONS, ENGINE, MEMO, Scan, Supervision
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
@@ -174,6 +177,22 @@ class SupervisorVerbs:
             rows += [f"- {s.at or ''} {s.kind}: {' '.join(str(s.text).split())[:300]}" for s in steps] or ["(none)"]
         return "\n".join(rows) + "\n", ""
 
+    def _note(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        try:
+            line = self._cards.record(c.card, "note", "taskmaster", text=c.text.strip(), topic=c.topic,
+                                      episode=self._episode(scan.card_class))
+        except CardRefused as e:
+            raise _Refused(f"note: {e}", e.code if e.code in (2, 3) else 1) from e
+        return f"note {c.card} ({c.topic}) {line['at']}\n", c.topic
+
+    def _memo(self, c: Call, who: str, scan: None) -> tuple[str, str]:
+        self._store.write(self._home / MEMO.format(who), c.text.strip() + "\n")
+        return f"memo {MEMO.format(who)}\n", ""
+
+    def _escalate(self, c: Call, who: str, scan: None) -> tuple[str, str]:
+        path = self._sup.post("boardmaster", c.text.strip(), sender=who)
+        return f"escalated to the Board Master ({path.name})\n", path.name
+
     # ------------------------------------------------------------------ internal
 
     def _refuse(self, by: str, c: Call, ctx: dict, why: str) -> Done:
@@ -203,6 +222,8 @@ def _faults(c: Call, rule: supervise_caps.Rule) -> str:
         return f"{c.verb}: missing {', '.join(missing)}"
     if extra := sorted(given - set(rule.needs)):
         return f"{c.verb}: takes no {', '.join(extra)}"
+    if c.topic and c.topic not in NOTE_TOPICS:
+        return f"{c.verb}: topic one of {'|'.join(NOTE_TOPICS)}"
     if c.card and not ID.fullmatch(c.card):
         return f"{c.verb}: invalid card id {c.card!r}"
     if rule.chars and len(c.text.strip()) > rule.chars:
