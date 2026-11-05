@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Card } from "~/data/types";
+import { liveLine, shortMinutes } from "~/utils/boardModel";
 import { foldedCardParts } from "~/utils/foldedCard";
 const props = defineProps<{ card: Card; inline?: boolean }>();
 const { session, folded, density, closable, snap } = useConsole();
@@ -11,7 +12,7 @@ const { of: liveOf, activity: activityOf } = useBoardLive();
 const act = computed(() => activityOf(props.card));
 const live = computed(() => liveOf(props.card.task));
 const liveCost = computed(() => live.value.reduce((n, l) => n + (l.costUsd ?? 0), 0));
-const liveText = computed(() => { const l = live.value[0]; return l ? `${l.role} · ${short(l.minutes)}${live.value.length > 1 ? ` +${live.value.length - 1}` : ""}${liveCost.value > 0 ? ` · ${liveCost.value.toFixed(2)} $` : ""}` : ""; });
+const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents));
 const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker);
 // En ligne (cartes d'un groupe, étapes terminées) ou densité « repliée » : une ligne, le nom d'abord.
 const isFolded = computed(() => folded.value[props.card.task] ?? (props.inline || density.value === "compact"));
@@ -27,7 +28,7 @@ async function copyId() {
 }
 
 // La durée dit toujours de quoi elle parle : temps passé dans l'étape courante, ou délai de livraison pour une carte livrée.
-const short = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} j`);
+const short = shortMinutes;
 const landingQueued = computed(() => props.card.landing?.phase === "queued");
 const landingLabel = computed(() => (landingQueued.value ? L.tile.landingQueued : L.tile.landingRunning));
 const landingHint = computed(() => (landingQueued.value ? L.tile.landingQueuedHint : L.tile.landingRunningHint));

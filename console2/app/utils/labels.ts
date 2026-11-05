@@ -63,6 +63,7 @@ export const L = {
   },
 
   tile: {
+    agents: (n: number) => `+${n} agent${n > 1 ? "s" : ""}`,
     orchestrated: "Orchestrée", orchestratedHint: "Carte orchestrée : une seule session, l'orchestrateur, la conduit et te parle dans l'onglet Échanges", phase: (p: string) => `Phase : ${p}`,
     copyId: (id: string) => `Copier ${id}`, copyIdAria: (id: string) => `Copier l'identifiant ${id}`, copied: (id: string) => `Identifiant ${id} copié`,
     expand: "Déplier la carte", fold: "Replier la carte", close: "Fermer", closeCard: (id: string) => `Fermer la carte ${id}`,

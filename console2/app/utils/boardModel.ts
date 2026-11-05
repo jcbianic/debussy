@@ -4,6 +4,8 @@
 // du titre par des règles ordonnées (la première qui correspond gagne). Un sujet déduit se reconnaît à `inferred`.
 // Vivant : une carte est vivante quand elle consomme du quota maintenant, c'est-à-dire qu'une session tourne pour elle.
 
+import { L } from "./labels.ts";
+
 export type SubjectCard = { task: string; title: string; theme?: string };
 export type Subject = { name: string; inferred: boolean };
 
@@ -57,6 +59,17 @@ export function splitRecent<T extends { sinceMin: number }>(cards: T[], n = 12):
 
 // Ce qu'une carte consomme en ce moment. `where` : sur cette machine ou dans le nuage (ce qui pèse sur la machine).
 export type Live = { id: string; role: string; minutes: number; costUsd?: number; budgetUsd?: number; where?: "local" | "cloud"; waitingHuman?: boolean };
+
+// Une durée en minutes, dite en min, h ou j.
+export const shortMinutes = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} j`);
+
+// La ligne « ce que la carte consomme » : rôle · durée, sessions en plus, agents au travail sous l'orchestrateur, coût.
+export function liveLine(live: Live[], agents?: number): string {
+  const l = live[0];
+  if (!l) return "";
+  const cost = live.reduce((n, x) => n + (x.costUsd ?? 0), 0);
+  return `${l.role} · ${shortMinutes(l.minutes)}${live.length > 1 ? ` +${live.length - 1}` : ""}${agents && agents > 0 ? ` · ${L.tile.agents(agents)}` : ""}${cost > 0 ? ` · ${cost.toFixed(2)} $` : ""}`;
+}
 
 // Tâche → ses sessions vivantes, la plus ancienne d'abord. Une carte peut en avoir plusieurs (build + review).
 export function liveByTask<S extends { task: string }>(sessions: S[], toLive: (s: S) => Live | null): Map<string, Live[]> {

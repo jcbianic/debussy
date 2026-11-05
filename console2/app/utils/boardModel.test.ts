@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityOf, burnOf, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, burnOf, liveLine, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -94,4 +94,15 @@ test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le re
   assert.deepEqual(recent.map((c) => c.sinceMin), recent.map((c) => c.sinceMin).sort((a, b) => a - b));
   assert.ok(Math.max(...recent.map((c) => c.sinceMin)) < Math.min(...archive.map((c) => c.sinceMin)));
   assert.deepEqual(splitRecent(cards.slice(0, 5)).archive, []);
+});
+
+test("liveLine says role, duration, extra sessions, agents and cost", () => {
+  const r = { id: "r", role: "Orchestration", minutes: 12 };
+  assert.equal(liveLine([r], 2), "Orchestration · 12 min · +2 agents");
+  assert.equal(liveLine([r], 1), "Orchestration · 12 min · +1 agent");
+  assert.equal(liveLine([r], 0), "Orchestration · 12 min");
+  assert.equal(liveLine([r]), "Orchestration · 12 min");
+  assert.equal(liveLine([{ id: "b", role: "Construction", minutes: 12, costUsd: 0.3 }, { id: "v", role: "Revue", minutes: 3, costUsd: 0.2 }]), "Construction · 12 min +1 · 0.50 $");
+  assert.equal(liveLine([]), "");
+  assert.equal(liveLine([{ id: "r", role: "Orchestration", minutes: 90 }]), "Orchestration · 1 h");
 });
