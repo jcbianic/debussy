@@ -164,3 +164,15 @@ test("pool-set : les places d'auto-amélioration, un entier de 0 à 23 (la passe
   bad({ kind: "pool-set", improve: "3" }, "improve");
   bad({ kind: "pool-set", improve: 3, pool: 9 }, "pool");
 });
+
+test("services-restart : un sous-ensemble sans doublon de console2 et gateway (tick passe par Réveiller)", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "services-restart", units: ["console2", "gateway"] }), { kind: "services-restart", units: ["console2", "gateway"] });
+  assert.deepEqual(parseReleaseCommand({ kind: "services-restart", units: ["gateway"] }), { kind: "services-restart", units: ["gateway"] });
+  bad({ kind: "services-restart" }, "units");
+  bad({ kind: "services-restart", units: [] }, "units");
+  assert.throws(() => parseReleaseCommand({ kind: "services-restart", units: ["tick"] }), (e: unknown) => e instanceof ContractError && e.field === "units" && e.message.includes("Réveiller"));
+  bad({ kind: "services-restart", units: ["foo"] }, "units");
+  bad({ kind: "services-restart", units: ["console2", "console2"] }, "units");
+  bad({ kind: "services-restart", units: "console2" }, "units");
+  bad({ kind: "services-restart", units: ["gateway"], now: true }, "now");
+});

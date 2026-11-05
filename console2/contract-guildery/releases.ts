@@ -176,7 +176,10 @@ export type ReleaseCommand =
   | { kind: "gh-refresh" }                                                                    // = /api/refresh : relire GitHub
   | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string } // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
   | { kind: "pace-set"; pace: PaceName }                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
-  | { kind: "pool-set"; improve: number };                                                   // les places d'auto-amélioration (IMPROVE_MAX, operating/workers.json) : un entier de 0 à pool - 1
+  | { kind: "pool-set"; improve: number }                                                    // les places d'auto-amélioration (IMPROVE_MAX, operating/workers.json) : un entier de 0 à pool - 1
+  | { kind: "services-restart"; units: ServiceUnit[] };                                      // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`)
+export const SERVICE_UNITS = ["console2", "gateway"] as const;
+export type ServiceUnit = (typeof SERVICE_UNITS)[number];
 export const SWITCH_NAMES = ["pause", "build", "discord", "verify"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
@@ -195,7 +198,7 @@ export type AskChoice = (typeof ASK_CHOICES)[number];
 export const MAIL_KINDS: readonly ReleaseCommandKind[] = ["ask-answer", "ask-brief", "mail-send"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set", "services-restart"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -373,6 +376,16 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       only(["improve"]);
       if (typeof c.improve !== "number" || !Number.isInteger(c.improve) || c.improve < 0 || c.improve > 23) throw new ContractError("improve : un entier de 0 à 23", "improve");
       return { kind, improve: c.improve };
+    }
+    case "services-restart": {
+      only(["units"]);
+      if (!Array.isArray(c.units) || c.units.length === 0) throw new ContractError("units : console2 et/ou gateway", "units");
+      for (const u of c.units) {
+        if (u === "tick") throw new ContractError("units : le tick se réveille par « Réveiller » (wake), il ne redémarre pas", "units");
+        if (!(SERVICE_UNITS as readonly unknown[]).includes(u)) throw new ContractError("units : console2 et/ou gateway", "units");
+      }
+      if (new Set(c.units).size !== c.units.length) throw new ContractError("units : sans doublon", "units");
+      return { kind, units: c.units as ServiceUnit[] };
     }
     case "pace-set": {
       only(["pace"]);

@@ -18,6 +18,7 @@ SAMPLES = {
     "review-answer": {"id": "1.6.0", "finding": "f1", "verdict": "fix"}, "ship-merge": {"id": "1.6.0", "head": "abc1234"}, "pr-verdict": {"id": "1.6.0", "pr": 12, "verdict": "approve"},
     "switch-set": {"name": "pause", "enabled": False}, "line-set": {"line": "improve", "enabled": False}, "wake": {}, "quota-reread": {}, "gh-refresh": {}, "budget-set": {},
     "pace-set": {"pace": "pause"}, "pool-set": {"improve": 2},
+    "services-restart": {"units": ["console2"]},
 }
 
 
