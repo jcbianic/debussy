@@ -123,7 +123,16 @@ export const L = {
       steps: { framing: "Cadrage", "awaiting-verdict": "Attente du verdict", "go-sent": "Go transmis", building: "Construction", validation: "À valider", landing: "En atterrissage", delivered: "Livrée", closed: "Fermée" } as Record<string, string>,
       stats: { duration: "Durée", agents: "Agents", wait: "Attente Directeur", runs: "Runs", tools: "Outils des agents", cost: "Coût" } as Record<string, string>,
       toggles: { returns: "Retours des agents", waits: "Attentes du Directeur", captions: "Légendes" },
-      panel: { brief: "Brief envoyé par l'orchestrateur", returned: "Résumé rendu par l'agent", kept: "Ce que l'orchestrateur en retire", note: "Ce qui se passe", command: "Commande", tools: "Outils de l'agent", transcript: "Transcript", thread: "Fil", threadLive: "relu toutes les 5 s tant que l'agent tourne", threadEmpty: "Aucun fil à lire pour cet agent.", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
+      panel: { note: "Ce qui se passe", command: "Commande", transcript: "Transcript", threadLive: "relu toutes les 5 s tant que l'agent tourne", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
+      // Le bottom sheet d'une sous-session (SubSessionSheet) : plein large, ◀ ▶ entre les sous-agents du DAG.
+      sheet: {
+        title: "Sous-session", description: "Le détail d'un nœud du DAG : sa consigne, ce qu'il a produit, ce qu'il a rendu à son coordinateur.",
+        rank: (i: number, n: number) => `agent ${i} / ${n}`,
+        prev: "◀", next: "▶", prevAria: "Sous-agent précédent", nextAria: "Sous-agent suivant", closeAria: "Fermer la sous-session",
+        running: "en cours", partial: "liste peut-être incomplète", files: "Fichiers écrits", commits: "Commits",
+        sections: { brief: "Consigne de départ", returned: "Livrable et message au coordinateur", artifacts: "Artefacts", kept: "Ce que l'orchestrateur en retire", budget: "Budget, modèle et outils", tools: "Outils de l'agent", thread: "Fil", node: "Ce nœud" },
+        empty: { brief: "Aucune consigne lue pour cet agent.", returned: "Rien rendu pour l'instant.", artifacts: "Aucun fichier écrit.", kept: "Rien n'est retenu pour l'instant.", thread: "Aucun fil à lire pour cet agent." },
+      },
       budget: { cost: "≈", costMin: "(minimum)", in: "entrée", out: "sortie", cacheRead: "cache lu", cacheWrite: "cache écrit" },
       prev: "◀ Précédent", next: "Suivant ▶", prevAria: "Nœud précédent", nextAria: "Nœud suivant", digest: "digest", toolsUnit: "outils", stage: "stade", phase: "phase", live: "en direct",
       graphAria: "DAG de la session : orchestrateur, sous-agents, Directeur, tick",

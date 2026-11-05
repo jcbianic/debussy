@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
+import { L as LABELS } from "./labels.ts";
 import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, stats, stepAt, subSession, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
@@ -259,4 +260,23 @@ test("subSession : un chemin d'artefact se dit depuis son worktree, sinon tel qu
 
 test("subSession : un id inconnu ne donne rien", () => {
   assert.equal(subSession(FIX, "nulle-part"), undefined);
+});
+
+// Le bottom sheet ne porte aucun texte en dur : chaque clé de L.card.dag.sheet que SubSessionSheet.vue lit existe et dit quelque chose.
+test("labels : le bottom sheet de sous-session a toutes ses clés (sections, aria ◀ ▶ et fermer, vides, rang « agent i / n »)", () => {
+  const S = LABELS.card.dag.sheet as unknown as Record<string, unknown>;
+  assert.ok(S, "L.card.dag.sheet");
+  const text = (path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], S);
+  for (const k of [
+    "title", "description", "prevAria", "nextAria", "closeAria", "prev", "next", "running", "partial", "files", "commits",
+    "sections.brief", "sections.returned", "sections.artifacts", "sections.kept", "sections.budget", "sections.tools", "sections.thread", "sections.node",
+    "empty.brief", "empty.returned", "empty.artifacts", "empty.kept", "empty.thread",
+  ]) {
+    const v = text(k);
+    assert.equal(typeof v, "string", k);
+    assert.ok((v as string).length > 0, k);
+  }
+  assert.equal((S.rank as (i: number, n: number) => string)(2, 5), "agent 2 / 5");
+  // Une seule source pour les noms de champs d'un livrable : le panneau d'avant.
+  assert.equal(LABELS.card.dag.panel.fields.status, "Statut");
 });
