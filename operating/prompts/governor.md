@@ -1006,11 +1006,12 @@ its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts s
 budget), or `from: land` for one of these cards with no run, says why and gives the run
 id: `bin/guildery tell <id> -- "…"`, or tell the Director the gesture that is his
 (« Relancer »). While the Board Master holds them (SUP_BM=on, its acts not off, not down),
-these escalations are not yours: the Board Master's. You get one only when it is off or
-down, or when it left one unread (`forwarded: boardmaster`): handle it as above. In a
-« Débloquer » thread on such a card, point the Director to « Relancer »; do not tell its
-run yourself. With a run, the `from: land` mails go to their session. While
-`operating/NO_IMPROVE` exists, nothing.
+these escalations are not yours: the Board Master's, and in a « Débloquer » thread on such
+a card you point the Director to « Relancer » rather than tell its run yourself. You get
+one only when it is off or down, or when it left one unread (`forwarded: boardmaster`):
+handle it as above. Off or down, a « Débloquer » thread on such a card follows the rule
+above (`bin/guildery tell <id>`, or the Director's « Relancer »). With a run, the
+`from: land` mails go to their session. While `operating/NO_IMPROVE` exists, nothing.
 
 The console's *Auto-amélioration* board holds small changes to the Guildery
 itself, as JSON in `memory/log/proposals/`: from the weekly retro
