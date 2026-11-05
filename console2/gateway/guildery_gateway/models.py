@@ -958,3 +958,53 @@ class SupervisionView(View):
     instances: list[SupervisionInstanceView]
     boardMaster: BoardMasterView
     asides: list[SupervisionAsideView]
+
+
+# ── GET /api/incidents (SUP-12) : de simples entrées, listées et agrégées (guildery.domain.incidents) ──
+class IncidentRemedyView(View):
+    at: str | None = None
+    by: str
+    act: str
+    run: str | None = None
+
+
+class IncidentView(View):
+    at: str | None = None           # écrit à la fermeture de l'épisode
+    kind: Literal["incident.card", "incident.board", "incident.core"]
+    cause: str
+    v: int
+    episode: str | None = None
+    board: str | None = None
+    card: str | None = None
+    step: str | None = None
+    detail: str | None = None
+    since: str | None = None
+    until: str | None = None
+    durationS: float | None = None
+    detectedBy: str | None = None
+    remedies: list[IncidentRemedyView]
+    outcome: Literal["moved", "cleared", "director-acted", "closed", "superseded"] | None = None
+
+
+class IncidentCardCountView(View):
+    card: str
+    n: int
+
+
+class IncidentBucketView(View):
+    key: str                        # la cause, ou l'étape ("" : sans étape)
+    n: int
+    p50S: float | None = None
+    p90S: float | None = None
+    remediedPct: int
+    outcomes: dict[str, int]        # issue (ou "none") -> nombre
+    topCards: list[IncidentCardCountView]
+
+
+class IncidentsView(View):
+    days: int
+    n: int                          # tous ceux qui passent les filtres (la liste en garde 200 au plus)
+    truncated: bool | None = None
+    list: list[IncidentView]
+    byCause: list[IncidentBucketView]
+    byStep: list[IncidentBucketView]
