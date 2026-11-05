@@ -180,6 +180,8 @@ const banners = computed(() => {
 
     <SupervisorPanel v-if="kind === 'self' && sel.sup && sel.sup !== 'boardmaster' && sup.view.value" :view="sup.view.value" :id="sel.sup" :tab="sel.tab" :now="sup.now.value" @tab="tab" @clear="pick(null)" />
 
+    <SupervisorBoardMaster v-if="kind === 'self' && sel.sup === 'boardmaster' && sup.view.value" :view="sup.view.value" :tab="sel.tab" :now="sup.now.value" @tab="tab" @clear="pick(null)" />
+
     <BoardSupervisorFilter v-if="kind === 'self' && sel.sup" :sup="sel.sup" :summary="filtered.summary" :gray="sel.gray" @clear="pick(null)" @gray="gray" />
 
     <div class="cols" role="region" :aria-label="L.board.columns" tabindex="0">
