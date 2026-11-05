@@ -69,7 +69,8 @@ The sub-agents never write the journal (`card-designer` included). You are its o
 The engine restarts you at every Director's gesture (his answer, a verdict) and after a failure; you have no memory of
 the previous run but the journal.
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread` : the whole card, oldest first. Its first line (`armed`) is the
-   Director's idea. A restart prompt starting with « The Director wrote to you from the console » or « Relance du moteur »
+   Director's idea; it may carry a `screen`, shown as `[depuis /page]`: the console page the Director was looking at when he
+   wrote it (context for you, never a scope). A restart prompt starting with « The Director wrote to you from the console » or « Relance du moteur »
    is a relay: of an `answer` entry of the journal, or of a message of `bin/land`. The journal is the truth, not the relay's wording.
    `thread` cuts each line to 200 characters: the Director's full note or answer is the `text` of the `answer` line in
    `{{GUILDERY_HOME}}/memory/log/cards/{{CARD_ID}}.jsonl` (read it, never write it by hand).
@@ -105,7 +106,8 @@ Say `say update` first. Then you decide **who frames**, reading the idea:
   its scope is unclear, its size is M or L, or it touches `core` or a module.
 
 Call them with `Agent` (`subagent_type`: `card-po`, `card-architect`). **They are flat and know nothing of your context**:
-the brief you give has everything: the card id `{{CARD_ID}}`, the Director's idea verbatim, the absolute home
+the brief you give has everything: the card id `{{CARD_ID}}`, the Director's idea verbatim (and, when `armed` carries a
+`screen`, the page he was looking at: « la page qu'il regardait : contexte, jamais périmètre »), the absolute home
 `{{GUILDERY_HOME}}`, the answers already given (a reframe's note, a settled question), what to read, and the rules they
 must keep (AGENTS.md, console v1 on ice, absolute paths). Their replies are JSON, in the formats their instructions give.
 Each Director's answer is copied verbatim into the brief (question id, option label or his text) of the sub-agent whose

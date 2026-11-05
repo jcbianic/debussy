@@ -62,6 +62,14 @@ class Verbs(Card):
                                                               ["orchestrator", "blocked", "pas de réseau"]])
         self.assertTrue(rows[0].startswith("2026-11-04T12:00:00+01:00 "))
 
+    def test_thread_puts_the_screen_before_a_long_idea_so_the_200_cut_keeps_it(self):
+        self.journal.record(ID, "armed", sender="engine", mode="orchestrated", idea="x" * 300, context="", screen="/board/self")
+        code, out, _ = self.run_card(ID, "thread")
+        self.assertEqual(code, 0)
+        gist = out.splitlines()[0].split(" ", 3)[3]
+        self.assertTrue(gist.startswith("orchestrated [depuis /board/self] xxx"), gist)
+        self.assertEqual(len(gist), 200)
+
     def test_invalid_arguments_are_2_with_the_help(self):
         self.arm()
         for args in ((ID, "nope"), (ID,), ("bad id", "say", "update", "x"), (ID, "say", "chat", "x"), (ID, "say", "update", " "), (ID, "phase"), (ID, "blocked"),
