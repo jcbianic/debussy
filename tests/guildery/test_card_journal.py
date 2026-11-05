@@ -10,9 +10,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.domain import card_log  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal, CardRefused  # noqa: E402
+from guildery.service.custody import Custody  # noqa: E402
 from guildery.service.switches import Switches  # noqa: E402
 from tests.guildery.test_framing import CARD, doc, proposal  # noqa: E402
 
@@ -338,9 +340,29 @@ class SessionSigner(unittest.TestCase):
 
     def test_no_session_an_unknown_one_or_another_role_is_refused(self):
         self.session("card-d1-1", "card-d1")
-        self.session("tm-1", "tm-self-1")   # a task-master: its custody is SUP-8's, none yet
+        self.session("tm-1", "tm-self-1")   # a task-master, no registry yet: the card is in no custody
         for sid in (None, "", "nope", "../x", "card-d1-1", "tm-1"):
             self.assertEqual(self.code(sid), 3, sid)
+
+    def custody(self, *verdicts):
+        """Settle the custody registry with the card given a Go, then `verdicts`."""
+        at = "2026-11-05T10:00:00+01:00"
+        lines = [{"at": at, "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "i", "context": ""}]
+        lines += [{"at": at, "from": "director", "kind": "answer", "verdict": v} for v in ("go", *verdicts)]
+        Custody(self.home, StateStore(self.home)).settle({ID: card_log.fold(lines)}, [])
+
+    def test_the_task_master_holding_the_card_signs_with_its_instance(self):
+        self.custody()
+        self.session("tm-1", "tm-self-1")
+        self.session("tm-2", "tm-self-2")
+        self.assertEqual(self.note("tm-1")["by"], "tm-self-1")
+        self.assertEqual(self.code("tm-2"), 3)
+
+    def test_once_the_cards_slot_ended_its_task_master_may_not_sign(self):
+        self.custody()
+        self.custody("close")
+        self.session("tm-1", "tm-self-1")
+        self.assertEqual(self.code("tm-1"), 3)
 
 
 class Reading(Case):
