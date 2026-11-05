@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The spike of SUP-10 (design § 9, tier 3): is `claude -p --resume S --fork-session --no-session-persistence --tools ""` a
 side question that leaves the session S alone? Run by the Director on the live machine (it spends a few cents of the scout
-model; `--big` some tens of cents of the card model), never by bin/test (no `test_` prefix: tests/guildery/test_spike_aside.py
+model; `--big` some tens of cents of the card model), never by bin/test (no `test_` prefix: tests/test_spike_aside.py
 runs it against a fake `claude`).
 
     python3 tests/spike/aside_fork.py [--claude PATH] [--live] [--big]
@@ -17,7 +17,8 @@ S` « remember the code word PLUM-<r> »; then the checks:
                        and S.jsonl only grows (its old bytes the same);
   --big                the fork again on a ~50k-token seed on the card model (MODEL_default), budget SUP_ASIDE_USD;
   --live               a fork while S runs `sleep 40` in Bash (once its Bash tool_use is in the transcript): S still ends 0,
-                       no CANARY-<r> in its transcript.
+                       no CANARY-<r> in its transcript; failed when, at the fork, the tool_use was not there or S had ended
+                       (the 120 s wait ran out, S refused or exited: the fork proved nothing live; `why` says which).
 The report (JSON) goes to stdout and to runtime/spike/aside-report.json. Exit 0 every check holds, 1 one failed, 77 skipped (no
 `claude`, no --fork-session in its --help, not logged in, a network error). The cleanup removes only its cwd and its own slug
 folder of CLAUDE_CONFIG_DIR/projects/ (~/.claude/projects/).
@@ -45,6 +46,7 @@ from guildery.repository.settings import Settings  # noqa: E402
 SKIP, FAIL, PASS = 77, 1, 0
 FORK_USD = 0.2
 TIMEOUT_S = 300
+POLL_S = 0.2       # --live: how often the transcript is read for the Bash tool_use
 _NO_LOGIN = re.compile(r"not logged in|/login|api key|authenticat|unauthori[sz]ed|oauth", re.I)
 _NETWORK = re.compile(r"ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|network|connection error|getaddrinfo", re.I)
 
@@ -163,7 +165,8 @@ class Spike:
                    rc=rc, answer=answer[:300], grew=len(new) - len(old), stderr=err[:300])
 
     def live(self, session: str) -> None:
-        """A fork while S runs `sleep 40` in Bash: S still ends 0 and its transcript never sees the canary."""
+        """A fork while S runs `sleep 40` in Bash: S still ends 0 and its transcript never sees the canary. Only a fork made while
+        the Bash tool_use was in the transcript and S still running proves it: otherwise the check fails, its `why` said."""
         argv = [self.claude, "-p", "--resume", session, "--model", self.scout, "--tools", "Bash", "--permission-mode",
                 "bypassPermissions", "--output-format", "json", "--setting-sources", "project,local", "--strict-mcp-config",
                 "--settings", SETTINGS]
@@ -175,7 +178,8 @@ class Spike:
             main.stdin.close()
             end = time.time() + 120
             while time.time() < end and main.poll() is None and not _bash_in_flight(path.read_bytes()[size:]):
-                time.sleep(1)
+                time.sleep(POLL_S)
+            seen, running = _bash_in_flight(path.read_bytes()[size:]), main.poll() is None   # at the fork: what it proves
             frc, fdoc, ferr = self.fork(session, self.scout, FORK_USD)
             try:
                 out, err = main.communicate(timeout=TIMEOUT_S)
@@ -186,8 +190,10 @@ class Spike:
             if main.poll() is None:   # the fork raised: never leave the session running
                 main.kill()
                 main.communicate()
-        self.check("live", main.returncode == 0 and frc == 0 and f"CANARY-{self.r}".encode() not in path.read_bytes(),
-                   main_rc=main.returncode, fork_rc=frc, fork_answer=str(fdoc.get("result") or "")[:300], stderr=(err + ferr)[:300])
+        why = "" if seen and running else "no Bash tool_use in the transcript before the fork" if not seen else "the session had ended before the fork"
+        self.check("live", seen and running and main.returncode == 0 and frc == 0 and f"CANARY-{self.r}".encode() not in path.read_bytes(),
+                   bash_in_flight=seen, main_running=running, main_rc=main.returncode, fork_rc=frc,
+                   fork_answer=str(fdoc.get("result") or "")[:300], stderr=(err + ferr)[:300], **({"why": why} if why else {}))
 
     def run(self, big: bool, live: bool) -> int:
         self.cwd.mkdir(parents=True)
