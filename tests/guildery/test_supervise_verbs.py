@@ -601,6 +601,26 @@ class Aside(Verbs):
         self.assertIn("NO_IMPROVE", self.refused("aside", card="c1", text="q").reason)
         self.assertEqual(self.asker.asks, [])
 
+    def test_three_asides_per_card_per_day_the_board_master_s_counted(self):
+        self.card()
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q0").code, 0)
+        for n in (1, 2):
+            self.assertEqual(self.call("aside", card="c1", text=f"q{n}").code, 0)
+        self.assertIn("3 per card per day", self.refused("aside", card="c1", text="q3").reason)
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q4").code, 0)
+        self.now += timedelta(hours=12)        # 01:00 in Paris the next day
+        self.assertEqual(self.call("aside", card="c1", text="q5").code, 0)
+
+    def test_an_aside_the_family_s_day_cannot_pay_is_refused(self):
+        self.card()
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-03T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 4.6})
+        done = self.refused("aside", card="c1", text="q")          # 4.6 spent + 0.5 > 5 (SUP_TM_DAY_USD)
+        self.assertIn("tm-self", done.reason)
+        self.assertEqual(self.asker.asks, [])
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q").code, 0)   # the Board Master's own cap
+
     def test_an_aside_needs_its_question_at_most_1000_characters(self):
         self.card()
         self.assertEqual(self.call("aside", card="c1").code, 2)

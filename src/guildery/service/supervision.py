@@ -52,7 +52,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import incidents, limits, moment, presence, supervision
+from guildery.domain import incidents, limits, moment, presence, supervise_caps, supervision
 from guildery.domain.incidents import Incident
 from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository.settings import Settings
@@ -185,7 +185,7 @@ class Supervision:
             if switches.on(flag):
                 return Wake("held", cause=flag, reason=switches.refusal(flag))
         runs = self._sessions.list()
-        family = _family(instance)
+        family = supervise_caps.family_of(instance)
         cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
         spent = self._spent(family, runs, now)
         if spent >= cap:
@@ -284,22 +284,8 @@ class Supervision:
 
     def _spent(self, family: str, runs: list[Session], now: datetime) -> float:
         """The family's spend of `now`'s Paris day: ended runs' cost, running ones' budget, the ledger's costs."""
-        day = now.astimezone(PARIS).date()
-
-        def today(at: str) -> bool:
-            t = moment.parse(at) if at else None
-            return t is not None and t.astimezone(PARIS).date() == day
-
-        total = 0.0
-        for r in runs:
-            if _family(r.role) == family and today(r.started_at):
-                total += (r.budget_usd if r.running else r.cost_usd) or 0.0
-        for line in _jsonl(self._home / ACTIONS):
-            cost = line.get("cost_usd")
-            if (isinstance(cost, (int, float)) and not isinstance(cost, bool) and _family(str(line.get("by") or "")) == family
-                    and today(str(line.get("at") or ""))):
-                total += cost
-        return round(total, 2)
+        return supervise_caps.spent(family, ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in runs),
+                                    _jsonl(self._home / ACTIONS), now=now, tz=PARIS)
 
     def _say_capped(self, family: str, spent: float, cap: float, now: datetime) -> None:
         """One incident.board supervisor-capped per family and Paris day (the day's events are read first)."""
@@ -454,17 +440,6 @@ def _inbox_text(files: list[Path]) -> str:
             head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
         out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
     return "\n".join(out) or "(empty)"
-
-
-def _family(role: str) -> str:
-    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
-    if role == "boardmaster":
-        return role
-    if role.startswith("dispatch-") and len(role) > len("dispatch-"):
-        return "tm-" + role[len("dispatch-"):]
-    if role.startswith("tm-") and role.count("-") >= 2:
-        return role.rsplit("-", 1)[0]
-    return ""
 
 
 def _usd(x: float) -> str:

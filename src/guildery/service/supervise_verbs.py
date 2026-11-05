@@ -199,6 +199,12 @@ class SupervisorVerbs:
         memory/log/supervision/asides.jsonl; never to the run, its session or the card's journal. A turn that fails is
         _Failed with its cost (SUP_ASIDE_USD when unknown), nothing kept."""
         usd = self._settings.number("SUP_ASIDE_USD", 0.5)
+        family = supervise_caps.family_of(who)
+        cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
+        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in self._sessions.list(settle=False))
+        spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
+        if spent + usd > cap:
+            raise _Refused(f"aside: {family} spent {spent:g}/{cap:g} $ today, an aside of {usd:g} $ would pass the cap")
         q = c.text.strip()
         a = self._asker.ask(Ask(self._digest(c.card, scan, who, q), self._settings.get("MODEL_scout") or "claude-haiku-4-5", usd,
                                 tempfile.gettempdir(), timeout_s=self._settings.number("SUP_ASIDE_TIMEOUT_S", 180)))

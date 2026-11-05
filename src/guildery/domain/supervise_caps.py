@@ -4,9 +4,11 @@
         why the call is refused ("" when allowed): the caller's kind (tm, boardmaster), the card's class, then the caps
     RULES[verb]           the Rule: who, the classes, the caps, the text limit, the arguments it needs
     kind_of(role)         tm for a tm-<board>-<n>, boardmaster for the Board Master, "" for any other role
+    family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), boardmaster
+    spent(family, runs, lines, now=…, tz=…)   what a family spent in the Paris day of `now` (runs and ledger costs)
     default_episode(c)    <card>:<class>:<key>, the episode a cap « per episode » counts in (SUP-2 brings its own ids)
 
-A cap counts the ledger's lines (runtime/supervision/actions.jsonl, as dicts) of the same verb whose result starts with « ok »:
+A Rule's `by_kind` overrides its caps for one kind of caller (`Rule.of(kind)`). A cap counts the ledger's lines (runtime/supervision/actions.jsonl, as dicts) of the same verb whose result starts with « ok »:
 per episode (same card and episode), per card per day, per card for its lifetime, per caller per day (same `by`), per wake
 (same `by` and `run`: a verb that targets no run stores the caller's session in `run`). A day is the Paris day of `now` (the
 `tz` the service passes); a line whose `at` is no instant counts for no day. No I/O, no clock.
@@ -14,7 +16,7 @@ per episode (same card and episode), per card per day, per card for its lifetime
 The table (design § 8.2; NUDGE: the classes a task-master may move, not the Director's waits, a landing, a held start, a later
 or a budget):
   look           tm, bm   any live class   free
-  aside          tm, bm   any live class   1000 characters (its caps and cost guard: supervise_verbs)
+  aside          tm, bm   any live class   tm 3 per card per day (every aside on the card counts), bm 6 per day, 1000 characters
   note           tm, bm   any live class   6 per card per day, 600 characters
   nudge, rebase  tm       NUDGE            1 per episode
   stop           tm       run-silent       1 per episode, 2 per card per day
@@ -29,7 +31,8 @@ or a budget):
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, tzinfo
 
 from . import moment
@@ -53,15 +56,21 @@ class Rule:
     day: int = 0
     wake: int = 0
     chars: int = 0
+    by_kind: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
 
     @property
     def card(self) -> bool:
         return "card" in self.needs
 
+    def of(self, kind: str) -> "Rule":
+        """The rule for a caller of `kind`: its caps overridden by `by_kind[kind]`, itself when it has none."""
+        caps = self.by_kind.get(kind)
+        return replace(self, **caps) if caps else self
+
 
 RULES = {
     "look": Rule((TM, BM), ("card",)),
-    "aside": Rule((TM, BM), ("card", "text"), chars=1000),
+    "aside": Rule((TM, BM), ("card", "text"), chars=1000, by_kind={TM: {"card_day": 3}, BM: {"day": 6}}),
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
     "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1),
     "rebase": Rule((TM,), ("card",), NUDGE, episode=1),
@@ -85,6 +94,35 @@ def kind_of(role: str) -> str:
     return ""
 
 
+def family_of(role: str) -> str:
+    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
+    if role == BM:
+        return role
+    if role.startswith("dispatch-") and len(role) > len("dispatch-"):
+        return "tm-" + role[len("dispatch-"):]
+    if role.startswith("tm-") and role.count("-") >= 2:
+        return role.rsplit("-", 1)[0]
+    return ""
+
+
+def spent(family: str, runs: Iterable[tuple[str, str, float]], lines: Iterable[dict], *, now: datetime, tz: tzinfo) -> float:
+    """What `family` spent in the day (in `tz`) of `now`: its runs started that day, each (role, started_at, usd: the budget of a
+    running one, the cost of an ended one), and the ledger's numeric cost_usd of its members' lines that day; to the cent."""
+    day = now.astimezone(tz).date()
+
+    def today(at: str) -> bool:
+        t = moment.parse(at) if at else None
+        return t is not None and t.astimezone(tz).date() == day
+
+    total = sum(usd or 0.0 for role, at, usd in runs if family_of(role) == family and today(at))
+    for line in lines:
+        cost = line.get("cost_usd")
+        if (isinstance(cost, (int, float)) and not isinstance(cost, bool) and family_of(str(line.get("by") or "")) == family
+                and today(str(line.get("at") or ""))):
+            total += cost
+    return round(total, 2)
+
+
 def default_episode(c: CardClass) -> str:
     """The episode a cap « per episode » counts in: the card, its class and the key of that class (a new run, a new episode)."""
     return f"{c.card}:{c.cls}:{c.key}"
@@ -98,6 +136,7 @@ def refusal(verb: str, *, kind: str, card_class: str = "", lines: Iterable[dict]
         return f"{verb}: unknown verb"
     if kind not in rule.who:
         return f"{verb}: {' or '.join(_WHO[k] for k in rule.who)}'s verb, not {_WHO.get(kind, repr(kind))}'s"
+    rule = rule.of(kind)
     if rule.card and rule.classes is not None and card_class not in rule.classes:
         return f"{verb}: the card is {card_class}, not {' | '.join(rule.classes)}"
     day = now.astimezone(tz).date()
