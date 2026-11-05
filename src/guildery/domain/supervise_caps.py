@@ -29,10 +29,19 @@ or a budget):
   report         bm       no card          1 per wake, 1500 characters
   tell-director  bm       no card          3 per day
   message        bm       no card          4 per day, 1500 characters: a message in a task-master's inbox (it answers by escalate)
+  propose        bm       no card          2 per day, 3000 characters: an idea JSON for the self board (design § 11)
+
+    proposal_faults(doc) -> [str]   what is wrong with a proposal's document {idea, cause (incidents.CAUSES), evidence (episode
+        ids, at least one), expected_effect}; [] when nothing is (the verb's arguments: Done 2)
+    evidence_refusal(doc, incidents, open_, now) -> str   why the evidence does not hold ("" when it does): fewer than
+        EVIDENCE_MIN distinct episode ids among the incidents of the doc's cause in the last EVIDENCE_DAYS days, or an open
+        Board Master card on that cause already (`open_`: open_cards' map)
+    open_cards(lines, journals, landed) -> {cause: [card]}   the proposals (memory/log/supervision/proposals.jsonl's lines)
+        whose card is armed, not closed and not landed: the retro and the Board Master propose nothing more on those causes
 
     acts_refusal(verb, kind, flag) -> str   why SUP_BM_ACTS (`flag`) holds the Board Master's `verb` ("" when it does not; a
         task-master is never held): ACTS[flag] are the verbs it allows. off (default, and any unknown word): look, aside, memo,
-        report (it reads and writes its own files); talk adds note, tell-director, message; on adds retry, reassign. Its
+        report (it reads and writes its own files); talk adds note, tell-director, message; on adds retry, reassign, propose. Its
         mutating acts stay off until SUP-14 reroutes the governor's escalations to it (one owner per act).
 """
 from __future__ import annotations
@@ -43,6 +52,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, tzinfo
 
 from . import moment
+from .incidents import CAUSES, Incident
 from .supervision import CardClass
 
 TM, BM = "tm", "boardmaster"
@@ -90,10 +100,13 @@ RULES = {
     "report": Rule((BM,), ("text",), (), wake=1, chars=1500),
     "tell-director": Rule((BM,), ("text",), (), day=3),
     "message": Rule((BM,), ("to", "text"), (), day=4, chars=1500),
+    "propose": Rule((BM,), ("text",), (), day=2, chars=3000),
 }
+EVIDENCE_MIN = 2      # incident episodes of the same cause a proposal cites
+EVIDENCE_DAYS = 7
 _OFF = ("look", "aside", "memo", "report")
 _TALK = _OFF + ("note", "tell-director", "message")
-ACTS = {"off": _OFF, "talk": _TALK, "on": _TALK + ("retry", "reassign")}
+ACTS = {"off": _OFF, "talk": _TALK, "on": _TALK + ("retry", "reassign", "propose")}
 
 
 def acts_refusal(verb: str, kind: str, flag: str) -> str:
@@ -195,3 +208,52 @@ def refusal(verb: str, *, kind: str, card_class: str = "", lines: Iterable[dict]
         if cap and len(counted) >= cap:
             return f"{verb}: cap spent, {what}"
     return ""
+
+
+def proposal_faults(doc) -> list[str]:
+    """What is wrong with a proposal's document (the module's doc), [] when nothing is."""
+    if not isinstance(doc, Mapping):
+        return ["proposal: a JSON object {idea, cause, evidence, expected_effect}"]
+    out = []
+    for key in ("idea", "cause", "evidence", "expected_effect"):
+        v = doc.get(key)
+        if key == "cause":
+            if v not in CAUSES:
+                out.append("cause: not an incident cause")
+        elif key == "evidence":
+            if not isinstance(v, list) or not v or not all(isinstance(e, str) and e.strip() for e in v):
+                out.append("evidence: a list of episode ids")
+        elif not isinstance(v, str):
+            out.append(f"{key}: not text")
+        elif not v.strip():
+            out.append(f"{key}: empty")
+    return out
+
+
+def evidence_refusal(doc: Mapping, incidents: Iterable[Incident], open_: Mapping[str, list[str]], now: datetime) -> str:
+    """Why the proposal `doc`'s evidence does not hold, "" when it does (the module's doc)."""
+    cause = doc["cause"]
+    since = now.timestamp() - EVIDENCE_DAYS * 86400
+    known = {i.episode for i in incidents if i.episode and i.cause == cause and i.at is not None and i.at.timestamp() >= since}
+    n = len(set(doc["evidence"]) & known)
+    if n < EVIDENCE_MIN:
+        return (f"propose: {n} of the episodes cited {'is an incident' if n == 1 else 'are incidents'} of cause {cause} in the last "
+                f"{EVIDENCE_DAYS} days, {EVIDENCE_MIN} at least")
+    if open_.get(cause):
+        return f"propose: an open Board Master card on {cause} already ({', '.join(open_[cause])})"
+    return ""
+
+
+def open_cards(lines: Iterable[Mapping], journals: Mapping, landed: Iterable[str] = ()) -> dict[str, list[str]]:
+    """{cause: [card]} of the proposals whose card is armed, not closed and not landed."""
+    landed = set(landed)
+    out: dict[str, list[str]] = {}
+    for line in lines:
+        card, cause = line.get("card"), line.get("cause")
+        j = journals.get(card) if isinstance(card, str) else None
+        if j is None or not j.mode or j.verdict == "close" or card in landed or not isinstance(cause, str):
+            continue
+        out.setdefault(cause, [])
+        if card not in out[cause]:
+            out[cause].append(card)
+    return out

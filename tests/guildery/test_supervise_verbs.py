@@ -163,10 +163,10 @@ class Look(Verbs):
                 self.assertEqual(self.verbs().call(call).code, 2)
         self.assertEqual(self.ledger(), [])
 
-    def test_a_verb_still_to_come_says_so(self):
-        done = self.call("propose", self.bm, text="x")
-        self.assertEqual(done.code, 2)
-        self.assertIn("not yet", done.reason)
+    def test_a_proposal_that_is_no_idea_json_is_2_and_writes_nothing(self):
+        for text in ("x", "{}", '{"idea": "i", "cause": "nope", "evidence": ["a", "b"], "expected_effect": "e"}'):
+            done = self.call("propose", self.bm, text=text)
+            self.assertEqual(done.code, 2, text)
         self.assertEqual(self.ledger(), [])
 
 
@@ -734,6 +734,110 @@ class BoardMasterActs(Verbs):
         for n in range(4):
             self.assertEqual(self.call("message", self.bm, to="tm-self-1", text=f"m{n}").code, 0)
         self.assertIn("4 per day", self.refused("message", self.bm, to="tm-self-1", text="m4").reason)
+
+
+class Propose(Verbs):
+    """SUP-13 slice 6: `propose -- <idea json>` (the Board Master, SUP_BM_ACTS on, 2 a day): {idea, cause, evidence, expected_effect},
+    the evidence >= 2 incident episodes of that cause in the last 7 days and no open Board Master card on it; the idea goes
+    through the injected `ideas` port (ProposalFlow.idea, orchestrated, source boardmaster) and one line of
+    memory/log/supervision/proposals.jsonl."""
+
+    def setUp(self):
+        super().setUp()
+        self.proposed = []
+
+    def ideas(self, text):
+        self.proposed.append(text)
+        pid = f"2026-11-03-d{len(self.proposed)}"
+        self.line(pid, "armed", "engine", mode="orchestrated", idea=text[:100], context="", source="boardmaster")
+        return pid
+
+    def verbs(self, environ=None, **kw):
+        kw.setdefault("ideas", self.ideas)
+        return super().verbs(environ, **kw)
+
+    def incident(self, episode, cause="run-silent", ts="2026-11-03T10:00:00+01:00"):
+        p = self.home / f"memory/log/events/{ts[:10]}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"ts": ts, "kind": "incident.card", "v": 2, "episode": episode, "board": "self", "card": "c9",
+                                 "cause": cause, "detail": "", "step": "build", "since": ts, "until": ts, "duration_s": 600,
+                                 "detected_by": "tick", "remedies": [], "outcome": "cleared"}) + "\n")
+        return episode
+
+    def doc(self, *evidence, cause="run-silent"):
+        return json.dumps({"idea": f"Borner bin/test ({cause})", "cause": cause, "evidence": list(evidence),
+                           "expected_effect": "Plus de run figé sur bin/test."})
+
+    def proposals(self):
+        p = self.home / "memory/log/supervision/proposals.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_two_episodes_of_the_cause_in_7_days_make_a_proposal_through_the_port(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2", ts="2026-10-28T10:00:00+01:00")
+        done = self.call("propose", self.bm, text=self.doc(a, b))
+        self.assertEqual(done.code, 0, done)
+        [text] = self.proposed
+        self.assertIn("Borner bin/test (run-silent)", text)
+        self.assertIn("c9:run-silent:1, c9:run-silent:2", text)
+        self.assertIn("Plus de run figé sur bin/test.", text)
+        [line] = self.proposals()
+        self.assertEqual({k: line[k] for k in ("card", "cause", "episodes", "title")},
+                         {"card": "2026-11-03-d1", "cause": "run-silent", "episodes": [a, b], "title": "Borner bin/test (run-silent)"})
+        self.assertEqual(self.results()[-1], ("propose", "ok"))
+
+    def test_citing_one_episode_is_3_one_refused_line_and_the_port_untouched(self):
+        a = self.incident("c9:run-silent:1")
+        self.assertIn("2 at least", self.refused("propose", self.bm, text=self.doc(a)).reason)
+        self.assertEqual(self.proposed, [])
+
+    def test_mixed_causes_or_episodes_older_than_7_days_are_3(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:blocked:1", "blocked")
+        old = self.incident("c9:run-silent:0", ts="2026-10-26T10:00:00+01:00")
+        self.refused("propose", self.bm, text=self.doc(a, b))
+        self.refused("propose", self.bm, text=self.doc(a, old))
+        self.refused("propose", self.bm, text=self.doc(a, "c9:run-silent:unknown"))
+        self.assertEqual(self.proposed, [])
+
+    def test_an_open_board_master_card_on_the_cause_holds_a_second_one(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")
+        self.assertEqual(self.call("propose", self.bm, text=self.doc(a, b)).code, 0)
+        self.assertIn("2026-11-03-d1", self.refused("propose", self.bm, text=self.doc(a, b)).reason)
+        self.line("2026-11-03-d1", "answer", "director", verdict="close")     # closed: the cause is free again
+        self.assertEqual(self.call("propose", self.bm, text=self.doc(a, b)).code, 0)
+
+    def test_the_third_of_a_paris_day_is_refused(self):
+        for cause in ("run-silent", "blocked", "land-stuck"):
+            self.incident(f"c9:{cause}:1", cause)
+            self.incident(f"c9:{cause}:2", cause)
+        for cause in ("run-silent", "blocked"):
+            self.assertEqual(self.call("propose", self.bm, text=self.doc(f"c9:{cause}:1", f"c9:{cause}:2", cause=cause)).code, 0)
+        self.assertIn("2 per day", self.refused("propose", self.bm, text=self.doc("c9:land-stuck:1", "c9:land-stuck:2",
+                                                                                     cause="land-stuck")).reason)
+
+    def test_no_improve_pause_a_task_master_or_acts_below_on_refuse_it(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")
+        self.put("operating/PAUSE", "pause\n")
+        self.assertIn("PAUSE", self.refused("propose", self.bm, text=self.doc(a, b)).reason)
+        (self.home / "operating/PAUSE").unlink()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("NO_IMPROVE", self.refused("propose", self.bm, text=self.doc(a, b)).reason)
+        (self.home / "operating/NO_IMPROVE").unlink()
+        self.assertIn("Board Master", self.refused("propose", text=self.doc(a, b)).reason)
+        self.acts = "talk"
+        self.build()
+        self.assertIn("SUP_BM_ACTS=talk", self.refused("propose", self.bm, text=self.doc(a, b)).reason)
+        self.assertEqual(self.proposed, [])
+
+    def test_a_port_that_refuses_is_3(self):
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")
+
+        def refusing(text):
+            raise ValueError("idée déjà déposée à l'instant")
+        done = self.verbs(self.bm, ideas=refusing).call(Call("propose", text=self.doc(a, b)))
+        self.assertEqual(done.code, 3)
+        self.assertIn("déjà déposée", done.reason)
+        self.assertEqual((self.proposals(), self.results()[-1][1]), ([], "refused"))
 
 
 if __name__ == "__main__":

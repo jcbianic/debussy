@@ -73,6 +73,7 @@ OUTBOX = SUP + "/outbox/{}.jsonl"
 ACTIONS = SUP + "/actions.jsonl"
 MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
+PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
 BOARD_HEADER = "## The board"   # the Board Master's brief opens with it (SUP-13), where a task-master's says « ## Cards in custody »
@@ -104,7 +105,8 @@ bin/guildery supervise report -- "text"                           1 per wake, 15
 bin/guildery supervise tell-director -- "text"                    3 per day
 bin/guildery supervise message --to <tm> -- "text"                4 per day: to a task-master's inbox (it wakes it; it answers by escalate)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
-bin/guildery supervise propose -- <idea json>                     comes with SUP-13: it answers « not yet » meanwhile
+bin/guildery supervise propose -- '{"idea": "…", "cause": "<incident cause>", "evidence": ["<episode id>", "<episode id>"], "expected_effect": "…"}'
+                                                                  2 per day: >= 2 incident episodes of that cause in the last 7 days, no open card of yours on it
 SUP_BM_ACTS holds your acts: off look, aside, memo, report; talk adds note, tell-director, message; on adds retry, reassign, propose
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, SUP_BM_ACTS; every call is a line of the ledger)""",
 }
@@ -426,6 +428,27 @@ class Supervision:
         doc = self._store.read(self._home / PRESENCE)
         spans = presence.spans_of(self._events(since))
         return presence.director_active(now, doc if isinstance(doc, dict) else None, since, spans)
+
+
+def proposals(home: Path | str) -> list[dict]:
+    """The Board Master's proposals, memory/log/supervision/proposals.jsonl's lines that name a card, oldest first."""
+    return [d for d in _jsonl(Path(home) / PROPOSALS) if isinstance(d.get("card"), str)]
+
+
+def landed_cards(home: Path | str, cards: set[str], since: str = "") -> set[str]:
+    """The cards among `cards` whose improve-<card> has a land.ok in the event log (memory/log/events/, the days from `since`,
+    a Paris day YYYY-MM-DD, on)."""
+    slugs = {f"improve-{c}": c for c in cards}
+    out: set[str] = set()
+    if not slugs:
+        return out
+    for f in _glob(Path(home) / EVENTS, "*.jsonl"):
+        if f.stem < since:
+            continue
+        for e in _jsonl(f):
+            if e.get("kind") == "land.ok" and e.get("slug") in slugs:
+                out.add(slugs[e["slug"]])
+    return out
 
 
 def _role(role: str) -> None:

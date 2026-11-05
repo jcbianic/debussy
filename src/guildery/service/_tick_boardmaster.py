@@ -20,13 +20,13 @@ A dry run (--dry-run) prints `act: wake boardmaster (<reason>)` and writes nothi
 """
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from guildery.domain import boardmaster_wake, custody, episodes, moment, supervise_caps
 from guildery.domain.custody import Registry
 from guildery.repository.state_store import PARIS
+from guildery.service import supervision
 from guildery.service._tick_pass import Pass, Ports
 
 BM = "boardmaster"
@@ -38,8 +38,6 @@ BRIEF = "runtime/supervision/briefs/boardmaster.md"
 CARDS = "runtime/supervision/cards"
 BOARD = "runtime/supervision/board.json"
 MEMO = "memory/log/supervision/{}.md"
-PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
-EVENTS = "memory/log/events"
 
 
 def _mode(p: Pass) -> str:
@@ -195,54 +193,20 @@ def _acts_flag(p: Pass) -> str:
 
 
 def _proposals(p: Pass, x: Ports) -> list[dict]:
-    """memory/log/supervision/proposals.jsonl, each line with its card's state: open (armed, not closed, not landed), closed or
-    landed (bin/land's land.ok of improve-<card>)."""
-    lines = []
-    try:
-        text = (p.home / PROPOSALS).read_text(errors="replace")
-    except OSError:
-        return []
-    for line in text.splitlines():
-        try:
-            d = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(d, dict) and isinstance(d.get("card"), str):
-            lines.append(d)
+    """memory/log/supervision/proposals.jsonl, each line with its card's state: landed (bin/land's land.ok of improve-<card>),
+    closed (no journal, or its verdict close) or open."""
+    lines = supervision.proposals(p.home)
     if not lines:
         return []
     try:
         journals = x.cards.journals() if x.cards is not None else {}
     except Exception:
         journals = {}
-    landed = _landed(p, {d["card"] for d in lines}, min(str(d.get("at") or "")[:10] for d in lines))
+    landed = supervision.landed_cards(p.home, {d["card"] for d in lines}, min(str(d.get("at") or "")[:10] for d in lines))
     for d in lines:
         j = journals.get(d["card"])
         d["state"] = "landed" if d["card"] in landed else "closed" if j is None or j.verdict == "close" else "open"
     return lines
-
-
-def _landed(p: Pass, cards: set[str], since: str) -> set[str]:
-    """The cards among `cards` whose improve-<card> has a land.ok in the event log, from the day `since` on."""
-    slugs = {f"improve-{c}": c for c in cards}
-    out = set()
-    for f in _glob(p.home / EVENTS, "*.jsonl"):
-        if f.stem < since:
-            continue
-        try:
-            text = f.read_text(errors="replace")
-        except OSError:
-            continue
-        for line in text.splitlines():
-            if '"land.ok"' not in line:
-                continue
-            try:
-                e = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(e, dict) and e.get("kind") == "land.ok" and e.get("slug") in slugs:
-                out.add(slugs[e["slug"]])
-    return out
 
 
 def _incidents(x: Ports) -> list:

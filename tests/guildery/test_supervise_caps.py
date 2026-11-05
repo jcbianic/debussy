@@ -10,7 +10,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from guildery.domain import supervise_caps  # noqa: E402
+from guildery.domain import incidents, supervise_caps  # noqa: E402
+from guildery.domain.card_log import Journal  # noqa: E402
 from guildery.domain.supervision import CardClass  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -253,6 +254,42 @@ class Acts(unittest.TestCase):
         lines = [line("message", by="boardmaster")] * 4
         self.assertIn("4 per day", refusal("message", lines, kind="boardmaster", by="boardmaster", card=""))
         self.assertIn("Board Master", refusal("message"))
+
+
+def inc(episode, cause="run-silent", at="2026-11-04T10:00:00+01:00"):
+    return incidents.Incident("incident.card", cause, datetime.fromisoformat(at), episode=episode)
+
+
+GOOD = {"idea": "Borner bin/test", "cause": "run-silent", "evidence": ["e1", "e2"], "expected_effect": "Moins de runs figés."}
+
+
+class Proposals(unittest.TestCase):
+    """SUP-13 slice 6: the Board Master's `propose`: its document, its evidence, the open cards per cause."""
+
+    def test_the_document_s_faults(self):
+        self.assertEqual(supervise_caps.proposal_faults(GOOD), [])
+        self.assertEqual(supervise_caps.proposal_faults("x"), ["proposal: a JSON object {idea, cause, evidence, expected_effect}"])
+        bad = {"idea": "", "cause": "nope", "evidence": ["e1", 3], "expected_effect": " "}
+        self.assertEqual(supervise_caps.proposal_faults(bad), ["idea: empty", "cause: not an incident cause",
+                                                              "evidence: a list of episode ids", "expected_effect: empty"])
+        self.assertEqual(supervise_caps.proposal_faults(GOOD | {"evidence": []}), ["evidence: a list of episode ids"])
+
+    def test_two_distinct_episodes_of_the_cause_in_7_days_and_no_open_card(self):
+        now = NOW
+        two = [inc("e1"), inc("e2"), inc("e3", "blocked")]
+        self.assertEqual(supervise_caps.evidence_refusal(GOOD, two, {}, now), "")
+        self.assertIn("1 of", supervise_caps.evidence_refusal(GOOD | {"evidence": ["e1", "e1"]}, two, {}, now))
+        self.assertIn("2 at least", supervise_caps.evidence_refusal(GOOD | {"evidence": ["e1", "e3"]}, two, {}, now))
+        old = [inc("e1"), inc("e2", at="2026-10-28T09:00:00+01:00")]
+        self.assertIn("2 at least", supervise_caps.evidence_refusal(GOOD, old, {}, now))
+        self.assertIn("d7", supervise_caps.evidence_refusal(GOOD, two, {"run-silent": ["d7"]}, now))
+
+    def test_open_cards_per_cause(self):
+        lines = [{"card": "d1", "cause": "run-silent"}, {"card": "d2", "cause": "blocked"}, {"card": "d3", "cause": "held"},
+                 {"card": "d4", "cause": "land-stuck"}]
+        journals = {"d1": Journal(mode="orchestrated", verdict="go"), "d2": Journal(mode="orchestrated", verdict="close"),
+                    "d3": Journal(mode="orchestrated")}
+        self.assertEqual(supervise_caps.open_cards(lines, journals, landed={"d3"}), {"run-silent": ["d1"]})
 
 
 if __name__ == "__main__":

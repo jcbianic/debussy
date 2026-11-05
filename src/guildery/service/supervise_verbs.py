@@ -32,7 +32,10 @@ zeroes the tries and resumes the run it names); stop (under the card's lock, the
 Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
 runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
 (runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
-of a live task-master's inbox from boardmaster, Supervision.post: it wakes it). propose answers 2, not yet (SUP-13).
+of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
+expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
+no open Board Master card on it, supervise_caps.evidence_refusal; dropped through the `ideas` port, ProposalFlow.idea on the
+orchestrated path with source boardmaster whatever the board's card_mode; one line of memory/log/supervision/proposals.jsonl).
 """
 from __future__ import annotations
 
@@ -56,8 +59,9 @@ from guildery.repository.state_store import StateStore
 from guildery.service._tick_cards import GRANT, RETRY
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
+from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, Scan, Supervision
+from guildery.service.supervision import ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, Scan, Supervision, landed_cards, proposals
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
@@ -67,7 +71,12 @@ STEPS = 40
 REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
-NOT_YET = {"propose": "propose: not yet (SUP-13)"}
+NOT_YET: dict[str, str] = {}
+IDEA = """{idea}
+
+Cause : {cause} — épisodes d'incident : {episodes}.
+Effet attendu : {effect}
+(Proposée par le Board Master, supervise propose.)"""
 FORK_FRAME = """[A side question from {who}, a supervisor of this card. This is a separate, lightweight fork of your conversation: \
 you have NO tools, nothing you write here joins your run, and only {who} reads it. Answer only from what you already know from \
 the conversation, in a few sentences.]
@@ -118,13 +127,16 @@ class _Failed(Exception):
 class SupervisorVerbs:
     """`home`: the state (GUILDERY_HOME); `supervision` its scan and ledger, `cards` its journals, `sessions` its runs, `custody` the
     task-masters' registry; `clock()` the aware now; `environ` the caller's (GUILDERY_SESSION_ID); `episode(card_class)` the
-    episode of a card's class; `asker` the side questions of `aside` (default: ClaudeAsk, the `claude` of PATH)."""
+    episode of a card's class; `asker` the side questions of `aside` (default: ClaudeAsk, the `claude` of PATH); `ideas(text)`
+    the port `propose` drops its idea through, the card's id back, ValueError when refused (for_tree: ProposalFlow.idea on
+    the orchestrated path, source boardmaster)."""
 
     def __init__(self, home: Path | str, store: StateStore, settings: Settings, supervision: Supervision, cards: CardJournal,
                  sessions: Sessions, custody: Custody, *, clock: Callable[[], datetime] | None = None,
                  environ: Mapping[str, str] | None = None, episode: Callable[[CardClass], str] = supervise_caps.default_episode,
-                 asker: SideAsk | None = None):
+                 asker: SideAsk | None = None, ideas: Callable[[str], str] | None = None):
         self._home, self._store, self._settings = Path(home), store, settings
+        self._ideas = ideas
         self._sup, self._cards, self._sessions, self._custody = supervision, cards, sessions, custody
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._environ = dict(environ or {})
@@ -141,8 +153,13 @@ class SupervisorVerbs:
         store = StateStore(state)
         cards = CardJournal.for_tree(code_root, env)
         sessions = Sessions.for_tree(code_root, env, supervised=True)
+        def ideas(text: str) -> str:
+            try:
+                return ProposalFlow.for_tree(state, store, settings).idea(text, mode="orchestrated", source="boardmaster")
+            except FlowRefused as e:
+                raise ValueError(str(e)) from e
         return cls(state, store, settings, Supervision(state, store, settings, cards, sessions, environ=env), cards, sessions,
-                   Custody(state, store), environ=env)
+                   Custody(state, store), environ=env, ideas=ideas)
 
     def call(self, c: Call) -> Done:
         """The verb `c`, its guards first (the module's doc): Done 0, 2 invalid, 3 refused (one ledger line), 1 failed."""
@@ -373,6 +390,34 @@ class SupervisorVerbs:
         self._sup.reply(who, c.text.strip())
         return "told the Director (runtime/supervision/outbox/boardmaster.jsonl)\n", "", None
 
+    def _propose(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
+        """An idea for the self board (design § 11): refused under PAUSE, when its evidence does not hold
+        (supervise_caps.evidence_refusal: >= 2 episodes of its cause in 7 days, no open Board Master card on it) or when the
+        port refuses it; else dropped through `ideas` and one line {at, card, cause, episodes, title} of proposals.jsonl."""
+        switches = Switches(self._home, self._settings)
+        if switches.on("PAUSE"):
+            raise _Refused(switches.refusal("PAUSE"))
+        doc = json.loads(c.text)
+        lines = proposals(self._home)
+        landed = landed_cards(self._home, {d["card"] for d in lines}, min((str(d.get("at") or "")[:10] for d in lines), default=""))
+        open_ = supervise_caps.open_cards(lines, self._cards.journals(), landed)
+        if why := supervise_caps.evidence_refusal(doc, self._sup.incidents(supervise_caps.EVIDENCE_DAYS), open_, self._clock()):
+            raise _Refused(why)
+        if self._ideas is None:
+            raise _Failed("propose: no idea port")
+        episodes = list(dict.fromkeys(doc["evidence"]))
+        text = IDEA.format(idea=doc["idea"].strip(), cause=doc["cause"], episodes=", ".join(episodes),
+                           effect=" ".join(doc["expected_effect"].split()))
+        try:
+            card = self._ideas(text)
+        except ValueError as e:
+            raise _Refused(f"propose: {e}") from e
+        title = doc["idea"].strip().split("\n")[0][:90]
+        line = {"at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"), "card": card, "cause": doc["cause"],
+                "episodes": episodes, "title": title}
+        self._store.append(self._home / PROPOSALS, json.dumps(line, ensure_ascii=False) + "\n")
+        return f"proposed {card} ({doc['cause']})\n", card, None
+
     def _message(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         """A message in the task-master's inbox (Supervision.post, from boardmaster): it wakes it; it answers by escalate."""
         live = {i.id for i in self._custody.registry().instances if i.retired_at is None}
@@ -432,4 +477,11 @@ def _faults(c: Call, rule: supervise_caps.Rule) -> str:
         return f"{c.verb}: invalid card id {c.card!r}"
     if rule.chars and len(c.text.strip()) > rule.chars:
         return f"{c.verb}: {len(c.text.strip())} characters, {rule.chars} at most"
+    if c.verb == "propose":
+        try:
+            doc = json.loads(c.text)
+        except ValueError:
+            doc = None
+        if faults := supervise_caps.proposal_faults(doc):
+            return f"{c.verb}: {'; '.join(faults)}"
     return ""
