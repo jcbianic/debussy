@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
-import { agentBudget, edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
+import { agentBudget, agentThreadTarget, edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
 const idx = (id: string) => FIX.nodes.findIndex((n) => n.id === id);
@@ -168,4 +168,17 @@ test("agentBudget : sans coût ni jetons, rien ; l'un sans l'autre, seulement l'
 
 test("stats : les coûts par agent ne s'ajoutent jamais au total, qui reste celui des runs", () => {
   assert.equal(stats(FIX).find((s) => s.key === "cost")!.value, "$8.04");
+});
+
+test("agentThreadTarget : un nœud d'agent qui a un agentId se lit ; live = l'agent tourne", () => {
+  const po = FIX.nodes.find((n) => n.id === "po")!;
+  assert.deepEqual(agentThreadTarget(po), { agentId: "a3268586e44bfefbd", live: false });
+  assert.deepEqual(agentThreadTarget({ ...po, running: true }), { agentId: "a3268586e44bfefbd", live: true });
+});
+
+test("agentThreadTarget : ni un nœud qui n'est pas un agent, ni un agent sans agentId (ancien transcript), ni rien", () => {
+  assert.equal(agentThreadTarget(FIX.nodes.find((n) => n.id === "o1")!), undefined);
+  assert.equal(agentThreadTarget({ ...FIX.nodes.find((n) => n.id === "o1")!, agentId: "x1" }), undefined);
+  assert.equal(agentThreadTarget(FIX.nodes.find((n) => n.id === "ar")!), undefined);
+  assert.equal(agentThreadTarget(undefined), undefined);
 });

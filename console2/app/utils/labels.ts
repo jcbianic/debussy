@@ -115,7 +115,7 @@ export const L = {
       steps: { framing: "Cadrage", "awaiting-verdict": "Attente du verdict", "go-sent": "Go transmis", building: "Construction", validation: "À valider", landing: "En atterrissage", delivered: "Livrée", closed: "Fermée" } as Record<string, string>,
       stats: { duration: "Durée", agents: "Agents", wait: "Attente Directeur", runs: "Runs", tools: "Outils des agents", cost: "Coût" } as Record<string, string>,
       toggles: { returns: "Retours des agents", waits: "Attentes du Directeur", captions: "Légendes" },
-      panel: { brief: "Brief envoyé par l'orchestrateur", returned: "Résumé rendu par l'agent", kept: "Ce que l'orchestrateur en retire", note: "Ce qui se passe", command: "Commande", tools: "Outils de l'agent", transcript: "Transcript", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
+      panel: { brief: "Brief envoyé par l'orchestrateur", returned: "Résumé rendu par l'agent", kept: "Ce que l'orchestrateur en retire", note: "Ce qui se passe", command: "Commande", tools: "Outils de l'agent", transcript: "Transcript", thread: "Fil", threadLive: "relu toutes les 5 s tant que l'agent tourne", threadEmpty: "Aucun fil à lire pour cet agent.", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
       budget: { cost: "≈", costMin: "(minimum)", in: "entrée", out: "sortie", cacheRead: "cache lu", cacheWrite: "cache écrit" },
       prev: "◀ Précédent", next: "Suivant ▶", prevAria: "Nœud précédent", nextAria: "Nœud suivant", digest: "digest", toolsUnit: "outils", stage: "stade", phase: "phase", live: "en direct",
       graphAria: "DAG de la session : orchestrateur, sous-agents, Directeur, tick",

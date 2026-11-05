@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Le DAG de session d'une carte orchestrée (maquette validée, cartes-orchestrees.html) : les couloirs à gauche, le DAG en SVG défilant, le panneau
 // du nœud choisi. Présentation seule : la géométrie vient de `layout`, le stade de `stepAt`, les textes de `stats` (utils/sessionDag.ts).
-import type { CardDagView } from "../../../contract-guildery/orchestrated";
-import { H, LANE_W, LH, W, agentBudget, layout, nextIndex, readable, stats, stepAt } from "~/utils/sessionDag";
+import type { AgentThreadView, CardDagView, DagNodeView } from "../../../contract-guildery/orchestrated";
+import { H, LANE_W, LH, W, agentBudget, agentThreadTarget, layout, nextIndex, readable, stats, stepAt } from "~/utils/sessionDag";
 
-const props = defineProps<{ dag: CardDagView }>();
+// `thread` : le fil du sous-agent du nœud choisi, lu par le conteneur (SessionDag) ; le graphe lui dit le nœud choisi par `select`.
+const props = defineProps<{ dag: CardDagView; thread?: AgentThreadView | null }>();
+const emit = defineEmits<{ select: [node: DagNodeView | undefined] }>();
 const D = L.card.dag;
 
 const lay = computed(() => layout(props.dag));
@@ -16,6 +18,7 @@ const initial = () => (props.dag.nodes.find((n) => n.running) ?? props.dag.nodes
 const sel = ref<string | undefined>(initial());
 watch(() => props.dag, () => { if (!sel.value || !byId.value.has(sel.value)) sel.value = initial(); });
 const cur = computed(() => (sel.value ? byId.value.get(sel.value) : undefined));
+watch(() => cur.value?.node, (n) => emit("select", n), { immediate: true });
 const near = computed(() => {
   const s = new Set<string>();
   if (!sel.value) return s;
@@ -83,6 +86,14 @@ const texts = computed(() => {
 });
 // Les noms de commits et de tests se lisent mieux en chasse fixe.
 const monoKey = (key: string) => key === "commits" || key === "tests";
+// Le fil d'un agent : défile dans sa boîte, qui reste en bas tant qu'il est en direct (une nouvelle étape se lit sans toucher à rien).
+const wantsThread = computed(() => agentThreadTarget(cur.value?.node) !== undefined);
+const threadBox = ref<HTMLElement | null>(null);
+watch(() => [props.thread?.steps.length, props.thread?.live], async () => {
+  if (!props.thread?.live) return;
+  await nextTick();
+  if (threadBox.value) threadBox.value.scrollTop = threadBox.value.scrollHeight;
+}, { flush: "post" });
 const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map((t) => t.n)));
 </script>
 
@@ -171,6 +182,13 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
           <template v-if="cur.node.tools?.length">
             <h4>{{ D.panel.tools }}</h4>
             <div class="bars"><div v-for="t in cur.node.tools" :key="t.name"><span>{{ t.name }}</span><i :style="{ width: `${Math.round((t.n / toolMax) * 100)}%` }" /><b class="num">{{ t.n }}</b></div></div>
+          </template>
+          <template v-if="wantsThread">
+            <h4>{{ D.panel.thread }}<small v-if="thread?.live" class="live"> · {{ D.panel.threadLive }}</small></h4>
+            <p v-if="thread && !thread.steps.length" class="threadempty">{{ D.panel.threadEmpty }}</p>
+            <ol v-else-if="thread" ref="threadBox" class="thread" :aria-label="D.panel.thread">
+              <li v-for="(s, i) in thread.steps" :key="i"><span class="at">{{ clock(s.at) }}</span><span class="kd">{{ s.kind }}</span><span class="tx">{{ s.text }}</span></li>
+            </ol>
           </template>
           <template v-if="cur.node.transcript"><h4>{{ D.panel.transcript }}</h4><div class="box mono">{{ cur.node.transcript }}</div></template>
           <div class="navbtns">
@@ -264,6 +282,12 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
 .fields .mono { font-family: var(--sk-font-mono); font-size: 12px; }
 .fields .pairs { margin: 0 0 0 4px; padding-left: 8px; border-left: 2px solid var(--sk-line2); }
 .fields .pairs dt { margin: 4px 0 0; font-family: var(--sk-font-mono); font-size: 11px; text-transform: none; letter-spacing: 0; }
+.side h4 .live { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.threadempty { margin: 0; font-size: 12.5px; color: var(--sk-ink3); }
+.thread { list-style: none; margin: 0; padding: 6px 8px; max-height: 240px; overflow-y: auto; background: var(--sk-sunk); border-radius: var(--sk-radius); font-family: var(--sk-font-mono); font-size: 11.5px; }
+.thread li { display: grid; grid-template-columns: auto 44px minmax(0, 1fr); gap: 0 8px; padding: 1px 0; }
+.thread .at, .thread .kd { color: var(--sk-ink3); }
+.thread .tx { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sk-ink); }
 .bars { display: grid; gap: 3px; }
 .bars div { display: grid; grid-template-columns: 62px 1fr 26px; gap: 6px; align-items: center; font-family: var(--sk-font-mono); font-size: 11.5px; color: var(--sk-ink2); }
 .bars i { display: block; height: 8px; background: var(--sk-accent); border-radius: 1px; opacity: .75; }

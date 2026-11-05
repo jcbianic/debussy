@@ -146,3 +146,9 @@ export function agentBudget(node: Pick<DagNodeView, "costUsd" | "tokens" | "cost
   }
   return out;
 }
+
+// Ce que le panneau lit du fil d'un nœud : l'id du sous-agent et s'il tourne (`running`). Rien pour un nœud qui n'est pas un agent ni pour un
+// agent sans `agentId` (transcript d'avant) : pas de fil à demander.
+export function agentThreadTarget(node: Pick<DagNodeView, "kind" | "agentId" | "running"> | undefined): { agentId: string; live: boolean } | undefined {
+  return node?.kind === "agent" && node.agentId ? { agentId: node.agentId, live: node.running === true } : undefined;
+}
