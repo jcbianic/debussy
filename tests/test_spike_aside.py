@@ -18,7 +18,7 @@ from tests.support import ROOT
 SCRIPT = ROOT / "tests/spike/aside_fork.py"
 
 # A fake Claude Code: --help, a seed (--session-id), a resume (appends), a fork (--fork-session, --no-session-persistence:
-# writes nothing). FAKE_MODE=leak: the fork appends its question to the original transcript; FAKE_MODE=nologin: every
+# writes nothing). FAKE_MODE=notool: the --live resume answers at once, no Bash tool ever runs. FAKE_MODE=leak: the fork appends its question to the original transcript; FAKE_MODE=nologin: every
 # call says it is not logged in. A resume with --tools Bash (--live) writes its prompt at once, its Bash tool_use 0.2 s later,
 # then « runs » it 2 s; each fork appends to CLAUDE_CONFIG_DIR/forks whether that tool_use was in the transcript.
 FAKE = r'''#!{python}
@@ -57,6 +57,10 @@ else:
         if mode == "leak":
             with open(path, "a") as f:
                 f.write(turn(q, answer))
+    elif opt("--tools") == "Bash" and mode == "notool":
+        answer = "DONE"
+        with open(path, "a") as f:
+            f.write(turn(q, answer))
     elif opt("--tools") == "Bash":
         import time
         with open(path, "a") as f:
@@ -145,6 +149,16 @@ class Spike(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assertTrue({c["name"]: c["ok"] for c in json.loads(out)["checks"]}["live"])
         self.assertEqual((self.claude_dir / "forks").read_text().splitlines()[-1], "tool_use")
+
+    def test_live_fails_when_no_bash_tool_was_in_flight_at_the_fork(self):
+        """Review 2, R5: the session ended without ever running its Bash tool; the fork that followed proves nothing live."""
+        self.fake("notool")
+        code, out, err = self.run_spike("--live")
+        self.assertEqual(code, 1, out + err)
+        [live] = [c for c in json.loads(out)["checks"] if c["name"] == "live"]
+        self.assertFalse(live["ok"])
+        self.assertEqual((live["bash_in_flight"], live["main_running"]), (False, False))
+        self.assertEqual((self.claude_dir / "forks").read_text().splitlines()[-1], "no tool_use")
 
     def test_it_cleans_up_its_own_folders_only(self):
         self.fake()
