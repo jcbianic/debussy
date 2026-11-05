@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.custody import Custody as CustodyService  # noqa: E402
 from guildery.service.supervision import Supervision  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
 
@@ -26,6 +27,7 @@ class Supervise(hb.Beat):
         cards = CardJournal(self.home, self.store, self.svc._settings, self.git_, clock=lambda: self.now)
         h._ports.cards = cards
         h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, cards, self.svc, clock=lambda: self.now)
+        h._ports.custody = CustodyService(self.home, self.store, clock=lambda: self.now)
         return h
 
     def line(self, cid, kind, sender="orchestrator", **f):
@@ -170,6 +172,29 @@ class Episodes(Supervise):
         self.assertIn("    act: log incident.card d1", self.dry_lines())
         self.assertEqual(self.incidents(), [])
         self.assertEqual((self.home / "runtime/supervision/cards/d1.json").read_text(), before)
+
+
+class Custody(Supervise):
+    """Custody settles inside the step (SUP-11 slice 1): an armed card with a Go is held by tm-self-1; nothing is woken while
+    SUP_WAKE is off (the default)."""
+
+    def test_an_armed_card_with_a_go_is_held_by_tm_self_1(self):
+        self.armed()
+        self.go()
+        doc = json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
+        self.assertEqual([s["card"] for s in doc["slots"]], ["d1"])
+        self.assertEqual(self.agent.launches, [])
+
+    def test_a_dry_run_writes_no_registry(self):
+        self.armed()
+        self.go(dry=True)
+        self.assertFalse((self.home / "runtime/supervision/tm").exists())
+
+    def test_the_step_line_says_the_wake_is_off(self):
+        self.armed()
+        self.go(dry=True)
+        [line] = self.lines()
+        self.assertTrue(line.endswith(", wake off"), line)
 
 
 if __name__ == "__main__":
