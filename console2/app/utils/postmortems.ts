@@ -4,7 +4,7 @@
 // (postmortems.sample.json, capturé par console2/gateway/tests/test_postmortems_wiring.py).
 import type { PostmortemDetailView, PostmortemQuery, PostmortemStatus, PostmortemSummaryView, PostmortemsView } from "../../contract-guildery/postmortems.ts";
 import { POSTMORTEM_SCHEMA, type PostmortemReport } from "../../contract-guildery/postmortem-view.ts";
-import { httpMessage, httpStatus } from "./httpError.ts";
+import { httpMessage } from "./httpError.ts";
 
 export type PmList = { available: true; n: number; truncated: boolean; list: PostmortemSummaryView[] } | { available: false; reason: string };
 export type PmDetail = Omit<PostmortemDetailView, "doc"> & { doc: PostmortemReport };
@@ -18,15 +18,14 @@ export function pmQuery(q: PostmortemQuery): string {
   return p.size ? `?${p}` : "";
 }
 
-// Un 404 sur la liste : un cœur d'avant SUP-17 (la passerelle d'aujourd'hui la sert toujours) ; un 400 (un filtre refusé) ou un 502 gardent leur message.
-const OFF = "le cœur ne sert pas les post-mortems (avant SUP-17)";
-
+// Une erreur garde le message du relais (server/gateway/relay-postmortems.ts) : la démo (404), un cœur d'avant SUP-17 (404), un filtre
+// refusé (400, le message du cœur), un cœur muet (502).
 export async function pmRead(get: Get, q: PostmortemQuery): Promise<PmList> {
   try {
     const r = await get<PostmortemsView>("/api/postmortems", filters(q));
     return { available: true, n: r?.n ?? 0, truncated: r?.truncated === true, list: Array.isArray(r?.list) ? r.list : [] };
   } catch (e) {
-    return { available: false, reason: httpStatus(e) === 404 ? OFF : httpMessage(e) };
+    return { available: false, reason: httpMessage(e) };
   }
 }
 
