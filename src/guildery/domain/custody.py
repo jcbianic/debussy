@@ -4,8 +4,11 @@ A task-master instance `tm-<board>-<n>` has CAPACITY slots for its lifetime: a s
 ended (never removed, never refilled) when the card ends. No I/O, no clock: the caller passes the registry, the cards' facts
 and `now`.
 
-  plan(reg, cards, now)   one pass: cards from their Go on, oldest Go first, to the newest instance of the board with an unused
-                          slot, else a new instance (n = 1 + the highest n ever, retired ones included)
+  plan(reg, cards, now)   one pass: the slots of the ended cards ended (landed | close; a card absent from `cards` keeps its
+                          slot), the cards from their Go on, oldest Go first, to the newest instance of the board with an unused
+                          slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance whose slots
+                          all ended retires when it is full or no longer the newest (it would never get a card again)
+  faults(reg)             what breaks the rules (over CAPACITY, a card live twice, a retired instance with a live card, an id twice)
   holder(reg, card)       the instance with a live slot for the card, None when the card is in no custody
   facts(journals, classes) the cards' facts: their Go (Journal.go_at) and their end (verdict close, or the class closed/landed)
   of_doc / to_doc         an instance from/to its file runtime/supervision/tm/<id>.json; unknown keys (other writers': the
@@ -97,8 +100,19 @@ def _spawn(instances: list[Instance], board: str, now: datetime) -> Instance:
 
 
 def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self") -> Plan:
-    """One pass over the registry: assign the cards that have a Go, are not ended and are in no custody."""
+    """One pass over the registry: end the slots of the cards that ended (a card absent from `cards` is left as it is: a read
+    that missed it must not free its slot), assign the cards that have a Go, are not ended and are in no custody, then retire
+    the board's instances whose slots all ended and that are full or no longer the newest."""
     instances = list(reg.instances)
+    released = []
+    for k, inst in enumerate(instances):
+        slots = list(inst.slots)
+        for j, s in enumerate(slots):
+            out = cards[s.card].outcome if s.ended_at is None and s.card in cards else None
+            if out is not None:
+                slots[j] = replace(s, ended_at=now, outcome=out)
+                released.append((s.card, inst.id, out))
+        instances[k] = replace(inst, slots=tuple(slots))
     assigned, spawned = [], []
     waiting = sorted((c.go_at, cid) for cid, c in cards.items()
                      if c.go_at is not None and c.outcome is None and holder(Registry(tuple(instances)), cid) is None)
@@ -110,7 +124,35 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
             k = len(instances) - 1
         instances[k] = replace(instances[k], slots=instances[k].slots + (Slot(cid, now),))
         assigned.append((cid, instances[k].id))
-    return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned))
+    retired = []
+    newest = _newest(instances, board)
+    for k, inst in enumerate(instances):
+        if inst.board == board and inst.retired_at is None and all(s.ended_at is not None for s in inst.slots) \
+                and (len(inst.slots) >= CAPACITY or k != newest):
+            instances[k] = replace(inst, retired_at=now)
+            retired.append(inst.id)
+    return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired))
+
+
+def faults(reg: Registry) -> list[str]:
+    """What breaks custody's rules: an instance over CAPACITY slots, a card live twice, a retired instance with a live card,
+    an id twice. Empty when the registry is sound."""
+    out, seen, where = [], set(), {}
+    for inst in reg.instances:
+        if len(inst.slots) > CAPACITY:
+            out.append(f"{inst.id}: {len(inst.slots)} slots, over {CAPACITY}")
+        live = [s.card for s in inst.slots if s.ended_at is None]
+        for card in sorted(set(live)):
+            if live.count(card) > 1:
+                out.append(f"{inst.id}: {card} live in {live.count(card)} slots")
+            where.setdefault(card, []).append(inst.id)
+        if inst.retired_at is not None:
+            out += [f"{inst.id}: retired with {card} live" for card in sorted(set(live))]
+        if inst.id in seen:
+            out.append(f"{inst.id}: id twice")
+        seen.add(inst.id)
+    out += [f"{card}: live in {', '.join(ids)}" for card, ids in sorted(where.items()) if len(ids) > 1]
+    return out
 
 
 def facts(journals: Mapping[str, Journal], classes: Iterable[CardClass]) -> dict[str, Card]:
