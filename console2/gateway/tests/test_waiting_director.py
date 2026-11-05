@@ -1,0 +1,100 @@
+"""Une carte orchestrée qui attend le Director (SUP-5, LOCAL-PATCHES.md n° 16) : `CardView.waitingDirector` {since, item, gesture, cta, overdue?},
+tiré du même scan que celui du superviseur (guildery.service.supervision : classes awaiting-director et director-overdue), pour que la console
+et le superviseur disent toujours la même chose. `overdue` : attendue depuis SUP_WAIT_MIN (30 min) ET le Director présent à la console depuis
+la question (runtime/presence.json, événements presence.span) ; un Director absent ne rend jamais une carte en retard. Les instants du journal
+sont relatifs au vrai « maintenant » : le scan lit l'horloge."""
+import json
+from datetime import timedelta
+
+import pytest
+from conftest import DAY, HOME, NOW, proposal, stamp
+
+ID = f"{DAY}-w1"
+CLASSIC = f"{DAY}-w2"
+JOURNAL = HOME / "memory/log/cards" / f"{ID}.jsonl"
+PRESENCE = HOME / "runtime/presence.json"
+EVENTS = HOME / f"memory/log/events/{DAY}.jsonl"
+QUESTIONS = [{"id": f"f{n}", "text": f"Question {n} ?", "options": [{"id": "a", "label": "Oui"}, {"id": "b", "label": "Non"}],
+              "recommendation": {"option": "a", "why": "parce que"}} for n in (1, 2)]
+
+
+def line(minutes_ago: int, kind: str, sender: str = "orchestrator", **f) -> str:
+    return json.dumps({"at": stamp(minutes_ago), "from": sender, "kind": kind, **f}, ensure_ascii=False)
+
+
+def ask(qid="q2", validate=False, text="Quelle forme pour l'onglet ?"):
+    return {"id": qid, "text": text, "options": [{"id": "a", "label": "Onglet"}, {"id": "b", "label": "Page"}],
+            "recommendation": {"option": "a", "why": "plus simple"}, "validate": validate}
+
+
+def write(*lines: str):
+    JOURNAL.parent.mkdir(parents=True, exist_ok=True)
+    JOURNAL.write_text("\n".join(lines) + "\n")
+
+
+def armed_and_go():
+    return [line(60, "armed", "engine", mode="orchestrated", idea="Un onglet d'échanges", context=""),
+            line(55, "frame", file=f"memory/log/proposals/{ID}.json", title="Onglet Échanges", questions=["f1", "f2"]),
+            line(50, "answer", "director", verdict="go")]
+
+
+def present(start_min: int = 38, last_min: int = 1):
+    """Le Director à la console : une plage vivante de `start_min` à `last_min` minutes avant maintenant."""
+    PRESENCE.parent.mkdir(parents=True, exist_ok=True)
+    PRESENCE.write_text(json.dumps({"span_start": stamp(start_min), "last_active_at": stamp(last_min), "last_seen_at": stamp(last_min),
+                                    "route": "board-kind", "device": "127.0.0.1"}))
+
+
+@pytest.fixture(autouse=True)
+def cards():
+    proposal(ID, "Carte qui attend", questions=QUESTIONS)
+    proposal(CLASSIC, "Carte classique")
+    events = EVENTS.read_text() if EVENTS.exists() else None
+    yield
+    for p in (JOURNAL, PRESENCE, HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+        p.unlink(missing_ok=True)
+    if events is None:
+        EVENTS.unlink(missing_ok=True)
+    else:
+        EVENTS.write_text(events)
+
+
+def card(client, task=ID) -> dict:
+    return next(c for c in client.get("/api/state").json()["cards"] if c["task"] == task)
+
+
+def test_an_ask_waiting_40_min_on_a_present_director_is_overdue(client):
+    write(*armed_and_go(), line(40, "ask", **ask()))
+    calm = card(client)
+    present()
+    c = card(client)
+    w = c["waitingDirector"]
+    assert (w["item"], w["since"], w["overdue"]) == ("q2", stamp(40), True)
+    assert "overdue" not in calm["waitingDirector"] and calm["rev"] != c["rev"]   # le retard qui bascule relit la carte
+
+
+def test_an_absent_director_never_makes_a_card_overdue(client):
+    write(*armed_and_go(), line(40, "ask", **ask()))
+    w = card(client)["waitingDirector"]
+    assert (w["item"], w["since"]) == ("q2", stamp(40)) and "overdue" not in w
+
+
+def test_presence_that_ended_before_the_ask_does_not_count(client):
+    write(*armed_and_go(), line(40, "ask", **ask()))
+    with EVENTS.open("a") as f:
+        f.write(json.dumps({"ts": stamp(41), "kind": "presence.span", "start": stamp(70), "end": stamp(41), "minutes": 29.0, "device": "x"}) + "\n")
+    assert "overdue" not in card(client)["waitingDirector"]
+
+
+def test_a_recent_ask_waits_without_being_overdue_even_with_the_director_present(client):
+    write(*armed_and_go(), line(10, "ask", **ask()))
+    present(9, 1)
+    w = card(client)["waitingDirector"]
+    assert w["since"] == stamp(10) and "overdue" not in w
+
+
+def test_an_answered_ask_and_a_classic_card_wait_for_nothing(client):
+    write(*armed_and_go(), line(40, "ask", **ask()), line(5, "answer", "director", question="q2", option="a"))
+    present()
+    assert "waitingDirector" not in card(client)
+    assert "waitingDirector" not in card(client, CLASSIC)

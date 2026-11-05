@@ -21,6 +21,7 @@ from . import stats as stats_mod
 from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import exchanges as exchanges_mod
+from . import supervision as supervision_mod
 from . import flow
 from . import pool as pool_mod
 from . import mail as mail_mod
@@ -31,6 +32,7 @@ from .clock import iso, now_iso, parse, utc
 from .paths import state_home
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
+    WaitingDirectorView,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
@@ -95,7 +97,8 @@ def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | 
 
 
 def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
-              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None, pool: dict | None = None) -> CardView:
+              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None, pool: dict | None = None,
+              waits: dict[str, WaitingDirectorView] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     msgs = (threads or {}).get(c["id"], [])
     out = dict(
@@ -131,6 +134,8 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
             out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
     if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
         out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
+    if (wait := (waits or {}).get(c["id"])):   # elle attend le Director (SUP-5) : le scan du superviseur, tel quel
+        out["waitingDirector"] = wait
     if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
         out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
@@ -140,6 +145,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         "_landing": (landing_marks or {}).get(f"improve-{c['id']}"),
         "_journal": exchanges_mod.fingerprint(c["id"]),
         "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], [])),
+        "_wait": wait.dump() if wait else None,   # le retard qui bascule (la présence du Director) relit la fiche
         "_pr": (p.step, p.at, p.url) if (p := pr_of(c)) else None}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
     return CardView(**out)
@@ -309,7 +315,8 @@ class Source:
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
         marks = land.active_landings(state_home())
         pool = pool_mod.counts(sess)
-        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool) for c in cards}
+        waits = supervision_mod.waits() if orch else {}
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
             contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
