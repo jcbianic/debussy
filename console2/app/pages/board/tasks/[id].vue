@@ -56,7 +56,7 @@ const GROUPS = [
   { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }, { id: "prototype", label: L.card.tabs.prototype }] },
   { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
   { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "livrables", label: L.card.tabs.livrables }, { id: "postmortem", label: L.card.tabs.postmortem }] },
-  { name: L.card.groups.observability, pip: "", tabs: [{ id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
+  { name: L.card.groups.observability, pip: "", tabs: [{ id: "dag", label: L.card.tabs.dag }, { id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
 ] as const;
 type TabId = (typeof GROUPS)[number]["tabs"][number]["id"];
 type Group = { name: string; pip: string; tabs: { id: TabId; label: string }[] };
@@ -65,6 +65,8 @@ const hasTab = (id: TabId): boolean => {
   switch (id) {
     // Le fil du journal : seulement pour une carte dont le journal est en mode orchestrated (le cœur ne sert `exchanges` que pour elle).
     case "echanges": return has("card-exchanges") && !!d.core?.exchanges;
+    // Le DAG de session : seulement pour une carte orchestrée (le cœur ne sert `exchanges` que pour elle) ; lu à part, au cœur, jamais simulé.
+    case "dag": return !!d.core?.exchanges;
     case "cadrage": return true;
     // Vrai cœur : un onglet n'existe que si le cœur a produit sa section (un cadrage sans question ni piste n'en a pas).
     case "pistes": return full.value ? has("card-pistes") : !!d.pistes;
@@ -96,7 +98,7 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Onglet par défaut d'une étape (clic sur l'étape, et onglet initial de la page) : le premier disponible.
 const PREFER: Record<string, TabId[]> = {
-  framing: ["echanges", "cadrage"], "awaiting-verdict": ["echanges", "questions", "cadrage"], building: ["echanges", "sessions", "livraison", "journal"], "go-sent": ["echanges", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
+  framing: ["echanges", "cadrage"], "awaiting-verdict": ["echanges", "questions", "cadrage"], building: ["echanges", "dag", "sessions", "livraison", "journal"], "go-sent": ["echanges", "dag", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
   review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
@@ -249,6 +251,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardMetricsPane v-else-if="tab === 'metriques'" :detail="detail" />
         <CardPostmortemPane v-else-if="tab === 'postmortem'" :card="card" :detail="detail" />
         <CardOrchestrationPane v-else-if="tab === 'orchestration'" :card="card" :detail="detail" />
+        <CardSessionDag v-else-if="tab === 'dag'" :card="card" />
         <CardSessionGraph v-else-if="tab === 'sessions'" :detail="detail" :focus="focus" />
         <!-- PROTOTYPE JETABLE 2026-11-03-d3 : ?variant=A|B|C montre les variantes du Journal ; sans lui, le Journal actuel. -->
         <JournalProto v-else-if="protoVariant" :detail="detail" :variant="protoVariant" />
