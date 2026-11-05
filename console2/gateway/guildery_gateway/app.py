@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import access as access_mod
 from . import auth as auth_mod
+from . import board_files as board_files_mod
 from . import commands
 from . import release_commands as rc_mod
 from . import consumption as cons_mod
@@ -294,6 +295,20 @@ def context_intake(ident: str, fresh: str = "") -> JSONResponse:
     """Les entrées d'un contexte de production (production.intake_view, MAPPING.md § 28) : ses issues à faire entrer dans le flow, groupées par
     leur statut au projet GitHub. Lues sur GitHub à la demande (gardées TTL_S, `fresh=1` relit). 404 : contexte inconnu ou sans entrées."""
     view = prod_mod.intake_view(ident, fresh=fresh == "1") if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", ident) else None
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/board/{kind}/files")
+async def board_files(kind: str) -> JSONResponse:
+    """Les fichiers qui définissent un board, en lecture seule (board_files.listing). 404 : un board sans liste (« self » seul)."""
+    view = await run_in_threadpool(board_files_mod.listing, kind)
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/board/{kind}/file")
+async def board_file(kind: str, path: str = "") -> JSONResponse:
+    """Le texte brut d'un fichier de cette liste (board_files.content). Tout refus (hors liste, lien, trop gros, secret) : 404, sans dire pourquoi."""
+    view = await run_in_threadpool(board_files_mod.content, kind, path)
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 

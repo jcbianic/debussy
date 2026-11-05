@@ -147,6 +147,29 @@ class BoardWhereView(View):
     default: Literal["local", "cloud"]
 
 
+# Extensions Guildery (hors contrat vendu) : les fichiers qui définissent un board, en lecture seule (GET /api/board/{kind}/files et /file, board_files.py).
+class BoardFileEntryView(View):
+    path: str
+    label: str
+    format: Literal["json", "yaml", "md", "text"]
+    bytes: int
+
+
+class BoardFilesView(View):
+    """La liste des fichiers du catalogue d'un board qui existent dans le home (le board « self » seul pour l'instant)."""
+    kind: str
+    files: list[BoardFileEntryView]
+
+
+class BoardFileView(View):
+    """Le contenu brut d'un de ces fichiers : `text`, tel quel (jamais interprété), `bytes` sa taille."""
+    kind: str
+    path: str
+    format: Literal["json", "yaml", "md", "text"]
+    bytes: int
+    text: str
+
+
 class Context(View):
     id: str
     label: str
