@@ -971,6 +971,58 @@ class SupervisionView(View):
 
 
 # ── GET /api/incidents (SUP-12) : de simples entrées, listées et agrégées (guildery.domain.incidents) ──
+# ── GET /api/supervision/instances/{id} (SUP-16) : le détail d'un superviseur, pour l'onglet Actions de sa fiche sur le board ──
+class SupervisorActionView(View):
+    at: str
+    verb: str
+    card: str | None = None
+    run: str | None = None
+    episode: str | None = None
+    costUsd: float | None = None
+    result: str                     # ok … | pending | failed: … | refused: <pourquoi>
+
+
+class SupervisorWakeRecordView(View):
+    run: str
+    startedAt: str | None = None
+    endedAt: str | None = None
+    status: str
+    costUsd: float | None = None
+    reason: str                     # "" : inconnue
+
+
+class SupervisorNoteLineView(View):
+    at: str
+    card: str
+    topic: str
+    text: str
+
+
+class SupervisorAsideLineView(View):
+    at: str
+    card: str
+    q: str
+    a: str
+    tier: str | None = None
+    costUsd: float | None = None
+
+
+class SupervisorSpendView(View):
+    wakesUsd: float
+    asidesUsd: float
+
+
+class SupervisorDetailView(View):
+    id: str
+    at: str
+    actions: list[SupervisorActionView]
+    wakes: list[SupervisorWakeRecordView]
+    notes: list[SupervisorNoteLineView]
+    asides: list[SupervisorAsideLineView]
+    spentToday: SupervisorSpendView
+    postmortem: dict | None = None  # SUP-17 le remplira
+
+
 class IncidentRemedyView(View):
     at: str | None = None
     by: str

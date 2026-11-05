@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MESSAGE_MAX_BYTES, relayIncidents, relaySupervision, relaySupervisionMessage } from "./relay-supervision.ts";
+import { MESSAGE_MAX_BYTES, relayIncidents, relaySupervision, relaySupervisionMessage, relaySupervisorDetail } from "./relay-supervision.ts";
 
 type Call = { url: string; init?: RequestInit };
 const spy = (answer: () => Response = () => new Response(JSON.stringify({ at: "x" }))) => {
@@ -24,6 +24,16 @@ test("la supervision relayée telle quelle ; un cœur qui ne la sert pas : 404 ;
   assert.equal(calls[0]!.url, "http://127.0.0.1:8910/api/supervision");
   assert.equal((await relaySupervision("http://x", spy(() => new Response("", { status: 404 })).doFetch)).status, 404);
   assert.equal((await relaySupervision("http://x", down)).status, 502);
+});
+
+test("le détail d'un superviseur : son id seul part au cœur, un id invalide est refusé avant ; sans cœur 404", async () => {
+  const { calls, doFetch } = spy();
+  await relaySupervisorDetail("http://x", "tm-self-1", doFetch);
+  assert.equal(calls[0]!.url, "http://x/api/supervision/instances/tm-self-1");
+  assert.equal((await relaySupervisorDetail("http://x", "../state", doFetch)).status, 400);
+  assert.equal(calls.length, 1);
+  assert.equal((await relaySupervisorDetail("", "tm-self-1", doFetch)).status, 404);
+  assert.equal((await relaySupervisorDetail("http://x", "tm-self-9", spy(() => new Response("", { status: 404 })).doFetch)).status, 404);
 });
 
 test("les incidents : instance (la garde d'un task-master, SUP-16) passe aussi", async () => {
