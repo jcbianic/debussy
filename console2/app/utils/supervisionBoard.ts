@@ -2,7 +2,7 @@
 // ligne de supervision d'une tuile, la fiche à onglets au-dessus du kanban. Fonctions pures sur la vue de GET /api/supervision (le cœur
 // ne sert que des instants : les âges se calculent ici d'un `nowMs` passé) ; rien ici ne lit ni n'agit.
 import type { SupervisionInstanceView, SupervisionView } from "../../contract-guildery/supervision.ts";
-import { ATTENTION, classLabel, durOf } from "./supervision.ts";
+import { ATTENTION, classLabel, costLine, durOf } from "./supervision.ts";
 
 export const SLOTS = 5;                  // les places d'une instance quand elle ne dit pas les siennes (SUP_TM_SLOTS, SUP-17)
 export const RETIRED_SHOWN_MS = 2 * 24 * 3600_000;   // un retiré garde sa puce 2 jours
@@ -147,4 +147,79 @@ function tile(id: string, slot: SupervisionInstanceView["slots"][number], nowMs:
   const since = slot.classSince ? Date.parse(slot.classSince) : Number.NaN;
   const cls = c && ATTENTION.has(c) ? { key: c, text: Number.isNaN(since) ? classLabel(c) : `${classLabel(c)} · ${durOf(Math.max(0, (nowMs - since) / 1000))}` } : null;
   return { holder: id, cls, incidents: slot.episodes.length };
+}
+
+// ── La fiche d'un task-master (P1) : son en-tête, ses onglets, l'onglet Tickets ──
+type Slot = SupervisionInstanceView["slots"][number];
+const OUTCOME: Record<string, string> = { landed: "livrée", close: "fermée", reassigned: "réassignée" };
+const WAKE: Record<string, string> = { running: "en cours", done: "fini", failed: "raté", stopped: "arrêté", lost: "perdu", unknown: "?" };
+const MODE: Record<string, string> = { off: "réveils coupés", dry: "réveils à blanc", on: "réveils actifs" };
+
+export type TicketRow =
+  | { kind: "slot"; n: number; card: string; guard: string; state: { kind: "outcome" | "class"; text: string; attention?: boolean } | null;
+      episode: string | null; note: { topic: string; at: string; text: string } | null }
+  | { kind: "free"; n: string; text: string };
+
+const age = (iso: string | undefined, nowMs: number) => (iso ? durOf(Math.max(0, (nowMs - Date.parse(iso)) / 1000)) : "");
+
+function ticket(s: Slot, n: number, nowMs: number, hhmm: (iso: string) => string): TicketRow {
+  const guard = s.endedAt ? `${hhmm(s.assignedAt)} → ${hhmm(s.endedAt)}` : hhmm(s.assignedAt);
+  const state = s.endedAt
+    ? (s.outcome ? { kind: "outcome" as const, text: OUTCOME[s.outcome] ?? s.outcome } : null)
+    : s.cardClass ? { kind: "class" as const, text: s.classSince ? `${classLabel(s.cardClass)} · ${age(s.classSince, nowMs)}` : classLabel(s.cardClass), attention: ATTENTION.has(s.cardClass) } : null;
+  const e = s.episodes[0];
+  const episode = e ? [`ouvert depuis ${e.since ? hhmm(e.since) : "?"}`, e.step, e.detail].filter(Boolean).join(" · ") : null;
+  const note = s.lastNote ? { topic: s.lastNote.topic, at: hhmm(s.lastNote.at), text: s.lastNote.text } : null;
+  return { kind: "slot", n, card: s.card, guard, state, episode, note };
+}
+
+// Ses places dans l'ordre : les finies, les vivantes, puis une ligne pour les places libres (jusqu'à sa capacité).
+export function ticketsOf(i: SupervisionInstanceView, nowMs: number, hhmm: (iso: string) => string): TicketRow[] {
+  const ordered = [...i.slots.filter((s) => s.endedAt), ...i.slots.filter((s) => !s.endedAt)];
+  const rows: TicketRow[] = ordered.map((s, k) => ticket(s, k + 1, nowMs, hhmm));
+  const cap = capacityOf(i);
+  const free = cap - i.slots.length;
+  if (free > 0 && !i.retiredAt) {
+    const n = i.slots.length + 1;
+    rows.push({ kind: "free", n: free > 1 ? `${n}–${cap}` : String(n), text: `${plural(free, "place libre", "places libres")} : l'instance prend ses prochaines cartes jusqu'à ${cap}, puis se retire.` });
+  }
+  return rows;
+}
+
+export type PanelHead = { id: string; state: string; pips: ("ended" | "live" | "free")[]; cards: string; wake: string; mode: string; failures: string;
+                          cost: { text: string; pct: number; over: boolean } };
+
+export function panelHead(view: SupervisionView | null | undefined, id: string, hhmm: (iso: string) => string): PanelHead | null {
+  const i = view?.instances.find((x) => x.id === id);
+  if (!view || !i) return null;
+  const cap = capacityOf(i);
+  const ended = i.slots.filter((s) => s.endedAt).length;
+  const live = i.slots.length - ended;
+  const pips = [...Array(ended).fill("ended"), ...Array(live).fill("live"), ...Array(Math.max(0, cap - i.slots.length)).fill("free")];
+  const state = i.retiredAt ? "retiré" : i.down ? "en panne" : i.wake?.status === "running" ? "réveillé" : "au repos";
+  const w = i.wake;
+  const wake = w?.at ? [hhmm(w.at), WAKE[w.status] ?? w.status, ...(w.wakesToday ? [`${w.wakesToday} aujourd'hui`] : [])].join(" · ") : "jamais réveillé";
+  const fam = view.costs.find((c) => c.family === `tm-${i.board}`) ?? { family: `tm-${i.board}`, spentUsd: 0, capUsd: 0 };
+  const c = costLine(fam);
+  return { id, state, pips, cards: `${i.slots.length}/${cap} cartes${ended ? ` · ${plural(ended, "finie", "finies")}` : ""}`, wake,
+           mode: MODE[view.mode] ?? view.mode, failures: plural(i.failures, "échec", "échecs"), cost: { text: c.text, pct: c.pct, over: c.over } };
+}
+
+// Ce que chaque onglet compte : les places (vivantes + finies), les épisodes ouverts (et les incidents de sa garde une fois lus), les
+// gestes (une fois lus), les messages en attente, « retiré » pour le post-mortem ; un onglet sans rien à compter n'a pas de pastille.
+export function tabCounts(view: SupervisionView | null | undefined, id: string, read: { incidents?: number; actions?: number } = {}): Partial<Record<Tab, string>> {
+  const i = view?.instances.find((x) => x.id === id);
+  if (!i) return {};
+  const ended = i.slots.filter((s) => s.endedAt).length;
+  const live = i.slots.length - ended;
+  const open = i.slots.reduce((n, s) => n + (s.endedAt ? 0 : s.episodes.length), 0);
+  const pending = i.threads.filter((m) => m.state === "pending").length;
+  const out: Partial<Record<Tab, string>> = {};
+  out.tickets = live ? `${live}${ended ? ` + ${plural(ended, "finie", "finies")}` : ""}` : plural(ended, "finie", "finies");
+  const inc = [read.incidents !== undefined ? String(read.incidents) : "", open ? `${open} ouvert${open > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  if (inc) out.incidents = inc;
+  if (read.actions) out.actions = String(read.actions);
+  if (pending) out.parler = `${pending} en attente`;
+  if (i.retiredAt) out.postmortem = "retiré";
+  return out;
 }
