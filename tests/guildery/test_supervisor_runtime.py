@@ -295,6 +295,7 @@ class Ledger(Sup):
         self.assertEqual([(l["by"], l["verb"], l["run"], l["result"]) for l in self.lines()],
                          [("tick", "wake", w.run, "opened tm-self-1"), ("director", "wake", d.run, "opened boardmaster")])
         self.assertNotIn("cost_usd", self.lines()[0])   # what it costs is its record's
+        self.assertEqual(self.lines()[1]["reason"], "urgent")   # why it was woken (SUP-16: the board's Réveils list)
 
     def test_a_held_wake_writes_nothing(self):
         self.put("operating/NO_IMPROVE", "pause\n")
