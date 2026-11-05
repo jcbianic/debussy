@@ -775,6 +775,8 @@ class ProposalFlow:
             return "construction : " + j.phase if j.phase else "construction", "guildery", None
         if f.ready:
             return "prête : le tick la lande (bin/land)", "guildery", None
+        if f.awaiting:
+            return "question posée", "director", None
         if j.validated and not j.blocked:
             return "validée : l'orchestrateur la prépare pour l'atterrissage", "guildery", None
         return "calée : l'orchestrateur ne tourne plus" + (f" ({j.blocked})" if j.blocked else ""), "governor", None
