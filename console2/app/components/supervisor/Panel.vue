@@ -58,6 +58,7 @@ watch(() => props.tab, () => nextTick(reveal));
       <SupervisorTickets v-if="tab === 'tickets'" :instance="inst" :now="now" />
       <SupervisorIncidents v-else-if="tab === 'incidents'" :view="view" :id="id" :now="now" @count="(n) => (read = { ...read, incidents: n })" />
       <SupervisorActions v-else-if="tab === 'actions'" :view="view" :id="id" @count="(n) => (read = { ...read, actions: n })" />
+      <SupervisorParler v-else-if="tab === 'parler'" :view="view" :id="id" :now="now" />
       <p v-else class="soon">Cet onglet n'est pas encore branché.</p>
     </div>
   </section>
