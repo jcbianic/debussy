@@ -48,7 +48,9 @@ export function useCardDetail(task: Ref<string> | string) {
 
   return {
     detail, full, closed, status, refreshing, reload, loadError: computed(() => entry.value?.error), siblings, totals,
-    can: a.can, recordPostmortem: a.recordPostmortem, isSending: a.isSending, answer: a.answer, askClarification: a.askClarification, askStatus: a.askStatus, sendMessage: a.sendMessage,
+    can: a.can, recordPostmortem: a.recordPostmortem, isSending: a.isSending, answer: a.answer,
+    sendAnswers: a.sendAnswers, answerDrafts: a.answerDrafts, setAnswerDraft: a.setAnswerDraft, clearAnswerDrafts: a.clearAnswerDrafts,
+    askClarification: a.askClarification, askStatus: a.askStatus, sendMessage: a.sendMessage,
     sendComments: a.sendComments, choosePiste: a.choosePiste, reviewProof: a.reviewProof, commentProof: a.commentProof, regenerateProof: a.regenerateProof,
     proofDrafts: a.proofDrafts, addProofDraft: a.addProofDraft, removeProofDraft: a.removeProofDraft, sendProofDrafts: a.sendProofDrafts,
     openQuestions: o.openQuestions, comments: o.comments, draftCount: o.draftCount, addComment: o.addComment, removeComment: o.removeComment,
