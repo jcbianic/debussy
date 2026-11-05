@@ -90,13 +90,15 @@ export function stepAt(nodes: readonly Pick<DagNodeView, "step" | "phase">[], i:
 
 export const nextIndex = (i: number, d: number, n: number) => Math.max(0, Math.min(n - 1, i + d));
 
-// Les touches du bottom sheet : ← et → passent au sous-agent précédent ou suivant. Rien avec un modificateur (raccourcis du navigateur), rien dans un champ
-// de saisie ou un contenteditable (le curseur garde ses flèches), rien pour une autre touche : Échap est laissé à la primitive, qui ferme et rend le focus.
+// Les touches du bottom sheet : ← et → passent au sous-agent précédent ou suivant, Échap ferme. Rien avec un modificateur (raccourcis du navigateur), rien dans
+// un champ de saisie ou un contenteditable (le curseur garde ses flèches, le champ garde son Échap), rien pour une autre touche. Échap est pris ici et non laissé
+// à la primitive : les defineShortcuts({ escape }) du dock et du menu tournent avant elle sur `window`, y font `preventDefault`, et la primitive, qui ne ferme
+// que si l'événement n'est pas `defaultPrevented`, ne fermait plus.
 export type SheetKeyInput = { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; targetTag: string; editable: boolean };
-export function sheetKey(e: SheetKeyInput): "prev" | "next" | undefined {
+export function sheetKey(e: SheetKeyInput): "prev" | "next" | "close" | undefined {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return undefined;
   if (e.editable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.targetTag.toUpperCase())) return undefined;
-  return e.key === "ArrowLeft" ? "prev" : e.key === "ArrowRight" ? "next" : undefined;
+  return e.key === "ArrowLeft" ? "prev" : e.key === "ArrowRight" ? "next" : e.key === "Escape" ? "close" : undefined;
 }
 
 export type DagStat = { key: "duration" | "agents" | "wait" | "runs" | "tools" | "cost"; value: string };

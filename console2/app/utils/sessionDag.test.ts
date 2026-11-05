@@ -293,10 +293,16 @@ test("sheetKey : ← va au précédent, → au suivant", () => {
   assert.equal(key({ key: "ArrowRight" }), "next");
 });
 
-test("sheetKey : avec un modificateur, rien (Alt+←, Ctrl+→, Cmd+←, Maj+→ sont au navigateur)", () => {
+test("sheetKey : Échap ferme, y compris depuis un bouton (le sheet le prend lui-même : les raccourcis globaux du dock et du menu l'avaient rendu inopérant)", () => {
+  assert.equal(key({ key: "Escape" }), "close");
+  assert.equal(key({ key: "Escape", targetTag: "BUTTON" }), "close");
+});
+
+test("sheetKey : avec un modificateur, rien (Alt+←, Ctrl+→, Cmd+←, Maj+→, Maj+Échap sont au navigateur)", () => {
   for (const m of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
     assert.equal(key({ key: "ArrowLeft", [m]: true }), undefined, m);
     assert.equal(key({ key: "ArrowRight", [m]: true }), undefined, m);
+    assert.equal(key({ key: "Escape", [m]: true }), undefined, m);
   }
 });
 
@@ -306,6 +312,11 @@ test("sheetKey : dans un champ de saisie ou un contenteditable, rien (le curseur
   assert.equal(key({ targetTag: "BUTTON" }), "prev");
 });
 
-test("sheetKey : toute autre touche donne rien, Échap compris (la primitive le ferme)", () => {
-  for (const k of ["Escape", "Enter", " ", "ArrowUp", "ArrowDown", "Tab", "a"]) assert.equal(key({ key: k }), undefined, k);
+test("sheetKey : Échap dans un champ de saisie ou un contenteditable, rien (le champ le garde)", () => {
+  for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) assert.equal(key({ key: "Escape", targetTag: tag }), undefined, tag);
+  assert.equal(key({ key: "Escape", targetTag: "DIV", editable: true }), undefined);
+});
+
+test("sheetKey : toute autre touche donne rien", () => {
+  for (const k of ["Enter", " ", "ArrowUp", "ArrowDown", "Tab", "a"]) assert.equal(key({ key: k }), undefined, k);
 });

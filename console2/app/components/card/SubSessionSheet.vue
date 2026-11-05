@@ -27,23 +27,27 @@ const meta = computed(() => {
   m.push(...agentBudget(n));
   return m;
 });
-// ←/→ dans le sheet, écoutées sur le document tant qu'il est ouvert (la primitive n'a pas d'élément racine où les poser ; son piège à focus garde les
-// frappes ici : le graphe ne les reçoit pas) : le sous-agent d'avant ou d'après, rien aux bouts.
-// Échap n'est pas pris : la primitive ferme. À la fermeture, le focus ne revient pas au nœud d'où on est parti (la primitive le ferait) mais à celui que
-// ◀ ▶ ont choisi : on le dit au conteneur (`closed`), qui le rend au graphe, pour que ←/→ et Entrée y continuent.
+// ←/→ et Échap dans le sheet, écoutés sur le document tant qu'il est ouvert (la primitive n'a pas d'élément racine où les poser ; son piège à focus garde les
+// frappes ici : le graphe ne les reçoit pas) : ←/→ le sous-agent d'avant ou d'après (rien aux bouts), Échap ferme.
+// Échap est pris ici, en phase de capture, et arrêté : la primitive ne ferme que si l'événement n'est pas `defaultPrevented` et l'écoute sur `window`, où les
+// defineShortcuts({ escape }) du dock et du menu passent avant elle et le préviennent (ils se déclenchent dès que le focus n'est pas dans un champ). Arrêté ici,
+// l'événement n'atteint ni l'un ni l'autre : Échap ne ferme que le sheet, pas aussi le dock.
+// À la fermeture, par Échap comme par le bouton, le focus ne revient pas au nœud d'où on est parti (la primitive le ferait) mais à celui que ◀ ▶ ont choisi :
+// la primitive démonte alors son piège à focus, onCloseAutoFocus dit `closed` au conteneur, qui le rend au graphe, pour que ←/→ et Entrée y continuent.
 function onKeydown(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
-  const dir = sheetKey({ key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: t?.tagName ?? "", editable: !!t?.isContentEditable });
-  if (!dir) return;
+  const k = sheetKey({ key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: t?.tagName ?? "", editable: !!t?.isContentEditable });
+  if (!k) return;
   e.preventDefault();
-  const id = props.sub?.[dir];
+  if (k === "close") { e.stopPropagation(); open.value = false; return; }
+  const id = props.sub?.[k];
   if (id) emit("select", id);
 }
 watch(open, (o) => {
-  if (o) document.addEventListener("keydown", onKeydown);
-  else document.removeEventListener("keydown", onKeydown);
+  if (o) document.addEventListener("keydown", onKeydown, true);
+  else document.removeEventListener("keydown", onKeydown, true);
 }, { flush: "post" });
-onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
+onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown, true));
 function onCloseAutoFocus(e: Event) { e.preventDefault(); emit("closed"); }
 const toolMax = computed(() => Math.max(1, ...(node.value?.tools ?? []).map((t) => t.n)));
 // Les noms de commits et de tests se lisent mieux en chasse fixe.
@@ -160,7 +164,7 @@ watch(() => [props.thread?.steps.length, props.thread?.live], async () => {
 
 <style scoped>
 .kind { color: var(--sk-warn); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; }
-.rank, .live { font-family: var(--sk-font-mono); font-size: 12px; color: var(--sk-ink2); }
+.rank, .live { white-space: nowrap; font-family: var(--sk-font-mono); font-size: 12px; color: var(--sk-ink2); }
 .sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 16px; font-size: 13.5px; color: var(--sk-ink); }
 .col { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .right { margin-top: 14px; }
