@@ -3,6 +3,7 @@ heartbeat's steps `_tick_cards` and `_tick_land`).
 
     escalate(p, x, kind, key, cid, mail) -> "governor" | "boardmaster"
     sweep(p, x, now) -> int     the pending escalations forwarded to the governor this pass
+    hand_over(p, names) -> int  the escalations among `names` (a stopped wake's) forwarded to the governor at once
 
 `kind`: card-blocked, card-capped, card-budget (`from: cards`) or land (`from: land`, an orchestrated card with no run of
 card-<id>); `key` the governor mail's slug; `mail` the governor's mail as it is written today. The route is
@@ -15,9 +16,11 @@ sweep, each cards pass (before its « no orchestrated card » return: the superv
 Board Master's inbox that from_bm reads as an escalation (from cards or land; a task-master's or the Director's message is
 never touched) is forwarded when escalation.forward_due says so: the route went back to the governor (SUP_BM or its acts off,
 down, PAUSE), or it is SUP_BM_ESCALATE_MIN (30) minutes old, unless the Board Master's last wake (wakes/boardmaster.json) listed
-it and is running or ended done (consumed: Supervision.settle moves it to done/). Forwarded: the governor's mail as it was
-plus a `forwarded: boardmaster` line, posted first, then the file moved to inbox/boardmaster/forwarded/: a crash between the
-two may say it twice, never lose it.
+it and is running or ended done (consumed: Supervision.settle moves it to done/). A wake that ends done consumes it; one that
+ends stopped hands it to the governor: hand_over, called by the Board Master's liveness before Supervision.settle, forwards
+the escalations that wake listed at once (the Director stopped it: nobody acted on them), settle moves only the rest.
+Forwarded: the governor's mail as it was plus a `forwarded: boardmaster` line, posted first, then the file moved to
+inbox/boardmaster/forwarded/: a crash between the two may say it twice, never lose it.
 """
 from __future__ import annotations
 
@@ -70,11 +73,35 @@ def sweep(p: Pass, x: Ports, now: datetime) -> int:
         age = (now - at).total_seconds() if at is not None else now.timestamp() - (p.mtime(f) or now.timestamp())
         if not escalation.forward_due(age, f.name in seen, route_now(p, x, e.kind), min_s):
             continue
-        p.post("governor", e.key, escalation.forwarded(e.mail))   # first: a crash before the move says it twice, never loses it
-        p.move(f, folder / "forwarded")
-        p.log(f"cards: {e.cid} {e.kind}, forwarded from the boardmaster to the governor")
+        _forward(p, f, e)
         n += 1
     return n
+
+
+def hand_over(p: Pass, names) -> int:
+    """The escalations among the inbox files `names` (a stopped wake's list), forwarded to the governor now; the others left."""
+    folder = p.home / INBOX
+    if p.dry:
+        return 0
+    n = 0
+    for name in names:
+        f = folder / str(name)
+        if f.name != name or not f.is_file():
+            continue
+        try:
+            e = escalation.from_bm(f.read_text(errors="replace"))
+        except OSError:
+            continue
+        if e is not None:
+            _forward(p, f, e)
+            n += 1
+    return n
+
+
+def _forward(p: Pass, f, e) -> None:
+    p.post("governor", e.key, escalation.forwarded(e.mail))   # first: a crash before the move says it twice, never loses it
+    p.move(f, f.parent / "forwarded")
+    p.log(f"cards: {e.cid} {e.kind}, forwarded from the boardmaster to the governor")
 
 
 def _seen(p: Pass, x: Ports) -> set[str]:

@@ -268,7 +268,8 @@ class Supervision:
 
     def settle(self, role: str) -> list[str]:
         """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` or `stopped` (what
-        the tick takes as seen; a failed or lost one leaves them for the next wake); their names, [] when nothing moved."""
+        the tick takes as seen; a failed or lost one leaves them for the next wake); their names, [] when nothing moved. A
+        stopped Board Master's escalations are not among them: the tick forwarded them to the governor first (_tick_escalate)."""
         _role(role)
         doc = self._store.read(self._home / WAKES.format(role))
         if not isinstance(doc, dict) or not doc.get("inbox") or doc.get("settled"):

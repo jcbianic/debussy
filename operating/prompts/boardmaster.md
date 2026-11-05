@@ -62,7 +62,8 @@ Go through the brief in this order and stop when nothing is left that needs you.
    gone, `supervise retry <card>` (at `talk`, SUP_BM_ACTS holds `retry`: `tell-director` asking for « Relancer » on that
    card, or a `message` to its task-master, who may retry); a card that needs a stop, a grant or a nudge, a `message` to
    its task-master; nothing when the card already moves. Seeing it in a wake that ends `done` consumes it, act or not:
-   a done wake consumes the escalation, so one you leave without a gesture that carries it stays silent. One no wake of
+   a done wake consumes the escalation, so one you leave without a gesture that carries it stays silent; a wake that ends
+   `stopped` hands it to the governor. One no wake of
    yours saw within SUP_BM_ESCALATE_MIN minutes (30), or every pending one when you go off or down, is forwarded to the governor
    (`forwarded: boardmaster`): the tick never drops one, and never leaves it in both places.
 2. **The flow.** A card long in a judgment class with no act in its open episode means its task-master did not see it or
