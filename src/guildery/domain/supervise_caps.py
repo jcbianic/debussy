@@ -19,15 +19,15 @@ or a budget):
   look           tm, bm   any live class   free
   aside          tm, bm   any live class   tm 3 per card per day (every aside on the card counts), bm 6 per day, 1000 characters
   note           tm, bm   any live class   6 per card per day, 600 characters
-  nudge, rebase  tm       NUDGE            1 per episode
+  nudge, rebase  tm       NUDGE            1 per episode (nudge: 1500 characters)
   stop           tm       run-silent       1 per episode, 2 per card per day
   retry          tm, bm   restarts-spent   1 per episode
   grant          tm       budget           1 per card for its lifetime
-  escalate       tm       no card          3 per day
+  escalate       tm       no card          3 per day, 1500 characters
   memo           tm, bm   no card          1 per wake, 2000 characters
   reassign       bm       any live class   3 per day
   report         bm       no card          1 per wake, 1500 characters
-  tell-director  bm       no card          3 per day
+  tell-director  bm       no card          3 per day, 1500 characters
   message        bm       no card          4 per day, 1500 characters: a message in a task-master's inbox (it answers by escalate)
   propose        bm       no card          2 per day, 3000 characters: an idea JSON for the self board (design § 11)
 
@@ -89,16 +89,16 @@ RULES = {
     "look": Rule((TM, BM), ("card",)),
     "aside": Rule((TM, BM), ("card", "text"), chars=1000, by_kind={TM: {"card_day": 3}, BM: {"day": 6}}),
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
-    "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1),
+    "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1, chars=1500),
     "rebase": Rule((TM,), ("card",), NUDGE, episode=1),
     "stop": Rule((TM,), ("card", "run"), ("run-silent",), episode=1, card_day=2),
     "retry": Rule((TM, BM), ("card",), ("restarts-spent",), episode=1),
     "grant": Rule((TM,), ("card", "text"), ("budget",), card_life=1),
-    "escalate": Rule((TM,), ("text",), (), day=3),
+    "escalate": Rule((TM,), ("text",), (), day=3, chars=1500),
     "memo": Rule((TM, BM), ("text",), (), wake=1, chars=2000),
     "reassign": Rule((BM,), ("card", "to"), day=3),
     "report": Rule((BM,), ("text",), (), wake=1, chars=1500),
-    "tell-director": Rule((BM,), ("text",), (), day=3),
+    "tell-director": Rule((BM,), ("text",), (), day=3, chars=1500),
     "message": Rule((BM,), ("to", "text"), (), day=4, chars=1500),
     "propose": Rule((BM,), ("text",), (), day=2, chars=3000),
 }

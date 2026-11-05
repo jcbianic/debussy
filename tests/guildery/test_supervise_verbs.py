@@ -248,6 +248,18 @@ class Escalate(Verbs):
         self.assertIn("from: tm-self-1", msg.read_text())
         self.assertIn("c1 tourne depuis 3 h sans avancer.", msg.read_text())
 
+    def test_the_output_says_whether_the_board_master_reads_it(self):
+        """Review 1, Y7: SUP_BM off (the default) or dry, nobody reads it; the task-master's escalated note is the signal."""
+        out = self.call("escalate", text="c1 bloquée").out
+        self.assertIn("the Board Master is off (SUP_BM=off)", out)
+        self.assertIn("--topic escalated", out)
+        conf = self.home / "guildery.conf"
+        conf.write_text(conf.read_text() + 'SUP_BM="on"\n')
+        self.now += timedelta(minutes=1)
+        out = self.call("escalate", text="c1 bloquée encore").out
+        self.assertTrue(out.startswith("escalated to the Board Master ("), out)
+        self.assertNotIn("is off", out)
+
     def test_the_fourth_of_a_day_is_refused(self):
         for n in range(3):
             self.now += timedelta(minutes=1)

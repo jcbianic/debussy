@@ -18,9 +18,10 @@ caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names
 
 The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
 (tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
-SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; at or over the cap,
-held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
-at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first).
+SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; when that plus the wake's
+SUP_WAKE_USD goes over the cap, held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
+at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first). The
+gate and the open hold runtime/supervision/wake.lock: two wakes at once never both pass it.
     sup.incidents(days)   # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
@@ -71,6 +72,7 @@ WAKES = SUP + "/wakes/{}.json"
 INBOX = SUP + "/inbox/{}"
 OUTBOX = SUP + "/outbox/{}.jsonl"
 ACTIONS = SUP + "/actions.jsonl"
+WAKE_LOCK = SUP + "/wake.lock"   # held by `wake` from its gate to its record
 MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
@@ -88,12 +90,12 @@ _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free
 bin/guildery supervise aside <card> -- "question"                 3 per card per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
-bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited
+bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited, 1500 characters
 bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
-bin/guildery supervise escalate -- "text"                         3 per day (to the Board Master)
+bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, custody; every call is a line of the ledger)""",
     "boardmaster": """bin/guildery supervise look <card>                               free
@@ -102,7 +104,7 @@ bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise reassign <card> --to new|<tm>              3 per day
 bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
-bin/guildery supervise tell-director -- "text"                    3 per day
+bin/guildery supervise tell-director -- "text"                    3 per day, 1500 characters
 bin/guildery supervise message --to <tm> -- "text"                4 per day: to a task-master's inbox (it wakes it; it answers by escalate)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 bin/guildery supervise propose -- '{"idea": "…", "cause": "<incident cause>", "evidence": ["<episode id>", "<episode id>"], "expected_effect": "…"}'
@@ -190,13 +192,19 @@ class Supervision:
         for flag in ("NO_IMPROVE", "PAUSE"):
             if switches.on(flag):
                 return Wake("held", cause=flag, reason=switches.refusal(flag))
+        with self._store.lock(self._home / WAKE_LOCK):   # the gate and the open at once: two callers never both pass it
+            return self._gate_and_open(instance, reason, brief, by, now)
+
+    def _gate_and_open(self, instance: str, reason: str, brief: str, by: str, now: datetime) -> Wake:
         runs = self._sessions.list()
         family = supervise_caps.family_of(instance)
         cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        budget = self._settings.number("SUP_WAKE_USD", 1)
         spent = self._spent(family, runs, now)
-        if spent >= cap:
+        if spent + budget > cap:   # the wake's own budget counts, as an aside's does
             self._say_capped(family, spent, cap, now)
-            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today (supervisor-capped)")
+            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today, a wake costs up to "
+                                                       f"{_usd(budget)} $ (supervisor-capped)")
         running = [r for r in runs if r.running and limits.is_supervisor(r.role)]
         if len(running) >= self._settings.number("SUP_CONCURRENT", 2):
             return Wake("held", cause="concurrent", reason=f"{len(running)} supervisor wake(s) running (SUP_CONCURRENT)")
@@ -205,7 +213,7 @@ class Supervision:
         inbox = self._inbox(instance)
         prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
         try:
-            run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
+            run = self._sessions.open(instance, prompt, budget_usd=budget, tools=WAKE_TOOLS)
         except SessionError as e:
             if e.code == 3:
                 return Wake("held", cause=e.cause or "refused", reason=e.reason)
@@ -467,15 +475,21 @@ def _body(kind: str, brief: str) -> list[str]:
 
 
 def _inbox_text(files: list[Path]) -> str:
-    """Each message, oldest first: « - from <sender> · <at> » then its body."""
+    """Each message, oldest first: « - from <sender> · <at> » then its body, every line quoted (« > »): only that header line
+    names a sender, a body that writes one stays inside its quote."""
     out = []
     for f in files:
         head, body = {}, _read(f)
         if body.startswith("---\n") and "\n---\n" in body[4:]:
             front, body = body[4:].split("\n---\n", 1)
             head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
-        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
+        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{quoted(body)}")
     return "\n".join(out) or "(empty)"
+
+
+def quoted(text: str) -> str:
+    """`text` with every line behind « > » (« > » alone for an empty one): a body put into a prompt."""
+    return "\n".join(f"> {l}" if l.strip() else ">" for l in text.rstrip().splitlines())
 
 
 def _usd(x: float) -> str:
