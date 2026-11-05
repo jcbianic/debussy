@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chipsOf, selectionOf, selectionQuery } from "./supervisionBoard.ts";
-import { at, fixtureView, T0 } from "./supervisionBoard.fixture.ts";
+import { chipsOf, custody, filterBoard, selectionOf, selectionQuery } from "./supervisionBoard.ts";
+import { at, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 const line = (c: { lines: string[] }) => c.lines.join(" · ");
@@ -57,4 +57,47 @@ test("selectionOf : ?sup, ?tab et ?gray de l'URL, un superviseur ou un onglet in
   assert.deepEqual(selectionQuery({ context: "x", sup: "old" }, { sup: "tm-self-2", tab: "actions", gray: true }), { context: "x", sup: "tm-self-2", tab: "actions", gray: "1" });
   assert.deepEqual(selectionQuery({ context: "x", sup: "tm-self-1", tab: "actions", gray: "1" }, { sup: null, tab: "tickets", gray: false }), { context: "x" });
   assert.deepEqual(selectionQuery({}, { sup: "tm-self-1", tab: "tickets", gray: false }), { sup: "tm-self-1" });
+});
+
+// Le board semé : s0 livrée, s1 et s2 en construction (tm-self-1), s3 en construction (tm-self-2), c9 une carte classique sans garde.
+const board = () => [
+  { id: "framing", label: "Cadrage", cards: [] as { task: string }[] },
+  { id: "building", label: "Construction", cards: [{ task: S1 }, { task: S2 }, { task: S3 }] },
+  { id: "review", label: "À valider", cards: [{ task: "c9" }] },
+  { id: "delivered", label: "Livrée", cards: [{ task: S0 }] },
+];
+
+test("custody : les cartes de sa garde (finies comprises), les finies, celles des autres superviseurs ; le Board Master et un inconnu : aucun filtre", () => {
+  const c = custody(fixtureView(), "tm-self-1")!;
+  assert.deepEqual([...c.cards].sort(), [S0, S1, S2]);
+  assert.deepEqual([...c.ended], [S0]);
+  assert.ok(c.others.has(S3) && c.others.has("2026-11-04-s1") && !c.others.has(S1));
+  assert.equal(custody(fixtureView(), "boardmaster"), null);
+  assert.equal(custody(fixtureView(), "tm-self-9"), null);
+  assert.equal(custody(null, "tm-self-1"), null);
+});
+
+test("filterBoard « masquer » : toutes les colonnes gardées, ses seules cartes, les étapes vides repliées à leur titre", () => {
+  const f = filterBoard(board(), custody(fixtureView(), "tm-self-1"), "hide");
+  assert.deepEqual(f.columns.map((c) => [c.id, c.cards.map((x) => x.task), c.collapsed]),
+    [["framing", [], true], ["building", [S1, S2], false], ["review", [], true], ["delivered", [S0], false]]);
+  assert.equal(f.summary, "3 cartes (1 finie) · 1 carte d'un autre superviseur masquée · 1 autre carte masquée");
+  assert.deepEqual([...f.dimmed], []);
+});
+
+test("filterBoard « griser » : rien ne disparaît, les autres cartes sont grisées, aucune étape repliée", () => {
+  const f = filterBoard(board(), custody(fixtureView(), "tm-self-1"), "dim");
+  assert.deepEqual(f.columns.map((c) => [c.cards.length, c.collapsed]), [[0, false], [3, false], [1, false], [1, false]]);
+  assert.deepEqual([...f.dimmed].sort(), [S3, "c9"].sort());
+  assert.equal(f.summary, "3 cartes (1 finie) · 1 carte d'un autre superviseur grisée · 1 autre carte grisée");
+});
+
+test("filterBoard : sans garde (le Board Master tient tout le board), le board tel quel ; une garde sans carte au board le dit", () => {
+  const f = filterBoard(board(), null, "hide");
+  assert.deepEqual(f.columns.map((c) => c.cards.length), [0, 3, 1, 1]);
+  assert.equal(f.summary, null);
+  assert.ok(f.columns.every((c) => !c.collapsed));
+  const v = fixtureView();
+  v.instances[0]!.slots = [];
+  assert.equal(filterBoard(board(), custody(v, "tm-self-1"), "hide").summary, "aucune de ses cartes au board · 1 carte d'un autre superviseur masquée · 4 autres cartes masquées");
 });

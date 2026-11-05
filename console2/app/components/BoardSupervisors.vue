@@ -22,7 +22,8 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
     <ul class="chips" role="list">
       <li v-for="c in banner.chips" :key="c.id">
         <button type="button" class="chip" :data-tone="c.tone" :aria-pressed="selected === c.id" :title="c.kind === 'bm' ? 'Le Board Master tient tout le board : sa fiche, sans filtre' : `Les cartes de ${c.id} sur le board, et sa fiche`" @click="$emit('select', c.id)">
-          <span class="t"><UIcon :name="c.kind === 'bm' ? 'i-lucide-crown' : 'i-lucide-user-cog'" class="size-4" /><b>{{ c.title }}</b><span v-if="c.badge" class="badge">{{ c.badge }}</span></span>
+          <span class="t"><UIcon :name="c.kind === 'bm' ? 'i-lucide-crown' : 'i-lucide-user-cog'" class="size-4" /><b>{{ c.title }}</b><span v-if="c.badge && c.tone === 'down'" class="badge">{{ c.badge }}</span></span>
+          <span v-if="c.badge && c.tone !== 'down'" class="badge">{{ c.badge }}</span>
           <span class="l">{{ c.lines.slice(0, 2).join(" · ") }}</span>
           <span v-if="c.lines.length > 2" class="l">{{ c.lines.slice(2).join(" · ") }}</span>
         </button>
@@ -42,13 +43,13 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
 .note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sk-warn); white-space: nowrap; }
 .chips { flex: 1 1 auto; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
 .chips li { flex: none; }
-.chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: 100%; min-width: 170px; max-width: 250px; padding: 5px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface, var(--sk-raised)); color: var(--sk-ink); text-align: left; cursor: pointer; font: 12px/1.35 var(--sk-font-ui); }
+.chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: 100%; min-width: 150px; max-width: 250px; padding: 5px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface, var(--sk-raised)); color: var(--sk-ink); text-align: left; cursor: pointer; font: 12px/1.35 var(--sk-font-ui); }
 .chip:hover { border-color: var(--sk-line2); }
 .chip[aria-pressed="true"] { border-color: var(--sk-accent); box-shadow: inset 0 0 0 1px var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 7%, var(--sk-raised)); }
 .chip[data-tone="down"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 6%, var(--sk-raised)); }
 .chip[data-tone="dashed"] { border-style: dashed; border-color: var(--sk-line2); }
 .chip[data-tone="retired"] { border-style: dashed; color: var(--sk-ink2); }
-.t { display: flex; align-items: center; gap: 6px; font: 600 13px var(--sk-font-mono); }
+.t { display: flex; align-items: center; gap: 6px; font: 600 13px var(--sk-font-mono); white-space: nowrap; }
 .badge { padding: 0 6px; border-radius: 99px; font: 600 11px var(--sk-font-ui); background: var(--sk-sunk); color: var(--sk-ink2); white-space: nowrap; }
 .chip[data-tone="down"] .badge { background: color-mix(in oklab, var(--sk-bad) 15%, transparent); color: var(--sk-bad); }
 .chip[data-tone="dashed"] .badge { border: 1px dashed var(--sk-line2); background: none; }
@@ -58,7 +59,8 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
 .lnk { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font: 600 12.5px var(--sk-font-ui); text-decoration: none; white-space: nowrap; }
 @media (max-width: 760px) {
   .sups { flex-wrap: wrap; gap: 8px; padding: 8px; }
-  .lead { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-right: 0; padding-right: 0; }
+  .lead { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-right: 0; padding-right: 0; min-width: 0; }
+  .note { white-space: normal; }
   .chips { flex-basis: 100%; order: 3; }
   .cost { flex-direction: row; align-items: center; gap: 10px; margin-left: auto; border-left: 0; padding-left: 0; }
 }

@@ -4,6 +4,7 @@ import { needsHuman } from "~/utils/home";
 import { overdueBanner } from "~/utils/waiting";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 import { boardContext } from "~/utils/newTask";
+import { custody, filterBoard } from "~/utils/supervisionBoard";
 import type { BoardWhereView, ProductionContextView } from "../../../contract-guildery/production";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
@@ -33,6 +34,11 @@ const addHere = () => openNewTask({ from: "board", context: boardContext(kind, c
 // seulement, sur un cœur qui sert le courrier ; le board de production aura les siennes (carte suivante).
 const dock = useChatDock();
 const canTalk = computed(() => kind === "self" && mailLive.value);
+// Les superviseurs (SUP-16) : le bandeau sous l'en-tête, la sélection dans l'URL (?sup, ?tab, ?gray). La vue de la supervision est
+// relue toutes les 30 s par ce board seul (le bandeau « en panne » lit la même, sans relire).
+const sup = useSupervision({ poll: kind === "self" });
+const { sel, pick, gray } = useBoardSelection();
+const waits = computed(() => new Set(columns.value.flatMap((c) => c.cards).filter((c) => c.waitingDirector).map((c) => c.task)));
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
 const bySubject = usePref<boolean>("debussy-board-subjects", false);
@@ -51,7 +57,9 @@ const visible = computed(() =>
 );
 // Colonnes empilées : plusieurs étapes dans une même colonne, pour donner de la largeur aux cartes. Même disposition pour les deux boards
 // (DEFAULT_STACKS) ; seules les étapes changent (celles du workflow du contexte pour la production).
-const stacks = computed(() => stacksFor(kind, columns.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
+// Le filtre d'un superviseur (SUP-16) : ses seules cartes (« Masquer les autres ») ou les autres grisées ; le Board Master : aucun filtre.
+const filtered = computed(() => filterBoard(visible.value, kind === "self" && sel.value.sup ? custody(sup.view.value, sel.value.sup) : null, sel.value.gray ? "dim" : "hide"));
+const stacks = computed(() => stacksFor(kind, columns.value.map((s) => s.id)).map((ids) => ids.map((id) => filtered.value.columns.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards, collapsed: c.collapsed }))));
 const delivered = computed(() => snap.value?.stats?.delivered);
 const medianMin = computed(() => (delivered.value?.medianMs == null ? null : delivered.value.medianMs / 60000));
 // La cible est celle du cœur, jamais une valeur par défaut d'ici : sans `stats` il n'y a ni résumé ni retard.
@@ -111,11 +119,6 @@ const cardsIcon = computed(() => CARD_MODES.find((x) => x.value === cards.value)
 // Les cartes qui t'attendent alors que tu es là (SUP-5, `waitingDirector.overdue`) : un bandeau, qui ne fait que mener à la plus ancienne.
 const nowMs = useState<number>("now", () => Date.now());
 const overdue = computed(() => overdueBanner(columns.value.flatMap((c) => c.cards), nowMs.value));
-// Les superviseurs (SUP-16) : le bandeau sous l'en-tête, la sélection dans l'URL (?sup, ?tab, ?gray). La vue de la supervision est
-// relue toutes les 30 s par ce board seul (le bandeau « en panne » lit la même, sans relire).
-const sup = useSupervision({ poll: kind === "self" });
-const { sel, pick } = useBoardSelection();
-const waits = computed(() => new Set(columns.value.flatMap((c) => c.cards).filter((c) => c.waitingDirector).map((c) => c.task)));
 const banners = computed(() => {
   if (kind !== "production") return [];
   const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
@@ -175,8 +178,10 @@ const banners = computed(() => {
       <button type="button" class="lnk" @click="filter = filter === 'live' ? 'all' : 'live'">{{ filter === "live" ? L.board.showAll : L.board.onlyThose }}</button>
     </div>
 
+    <BoardSupervisorFilter v-if="kind === 'self' && sel.sup" :sup="sel.sup" :summary="filtered.summary" :gray="sel.gray" @clear="pick(null)" @gray="gray" />
+
     <div class="cols" role="region" :aria-label="L.board.columns" tabindex="0">
-      <BoardColumn v-for="st in stacks" :key="st[0]!.step.id" :sections="st" :by-subject="bySubject" />
+      <BoardColumn v-for="st in stacks" :key="st[0]!.step.id" :sections="st" :by-subject="bySubject" :dimmed="filtered.dimmed" />
     </div>
 
   </div>

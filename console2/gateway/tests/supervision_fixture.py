@@ -132,7 +132,9 @@ def seed_activity(home: Path | str, now: datetime) -> dict:
                 {"at": _zulu(m(go + 5)), "from": "orchestrator", "kind": "frame", "file": f"memory/log/proposals/{cid}.json",
                  "title": title, "questions": []},
                 {"at": _zulu(m(go)), "from": "director", "kind": "answer", "verdict": "go"},
-                {"at": _zulu(m(go - 3)), "from": "orchestrator", "kind": "phase", "label": "building"}]
+                {"at": _zulu(m(go - 3)), "from": "orchestrator", "kind": "phase", "label": "building"},
+                {"at": _zulu(m(go - 4)), "from": "orchestrator", "kind": "build", "worktree": f".worktrees/improve-{cid}",
+                 "branch": f"improve-{cid}"}]
         _lines(home, f"memory/log/cards/{cid}.jsonl", rows)
         if cid != s0:
             _put(home, f"runtime/sessions/card-{cid}-r.json", {"id": f"card-{cid}-r", "role": f"card-{cid}", "status": "running",
