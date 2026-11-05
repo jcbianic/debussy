@@ -16,6 +16,14 @@ watch(() => props.id, () => (read.value = {}));
 const counts = computed(() => tabCounts(props.view, props.id, read.value));
 const LABEL: Record<string, string> = { tickets: "Tickets", incidents: "Incidents", actions: "Actions", parler: "Parler", postmortem: "Post-mortem" };
 const folded = ref(false);
+// Au téléphone les onglets défilent : l'onglet choisi (celui de l'URL) est ramené en vue.
+const tabsEl = ref<HTMLElement | null>(null);
+function reveal() {
+  const el = tabsEl.value?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (tabsEl.value && el) tabsEl.value.scrollLeft = Math.max(0, el.offsetLeft - 12);
+}
+onMounted(reveal);
+watch(() => props.tab, () => nextTick(reveal));
 </script>
 
 <template>
@@ -40,7 +48,7 @@ const folded = ref(false);
         <UButton icon="i-lucide-x" label="Board complet" color="neutral" variant="outline" size="sm" @click="$emit('clear')" />
       </div>
     </header>
-    <nav class="tabs" role="tablist" aria-label="Onglets de la fiche">
+    <nav ref="tabsEl" class="tabs" role="tablist" aria-label="Onglets de la fiche">
       <button v-for="t in TM_TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" @click="$emit('tab', t); folded = false">
         {{ LABEL[t] }}<span v-if="counts[t]" class="cnt num">{{ counts[t] }}</span>
       </button>
@@ -49,6 +57,7 @@ const folded = ref(false);
     <div v-if="!folded" class="body" role="tabpanel">
       <SupervisorTickets v-if="tab === 'tickets'" :instance="inst" :now="now" />
       <SupervisorIncidents v-else-if="tab === 'incidents'" :view="view" :id="id" :now="now" @count="(n) => (read = { ...read, incidents: n })" />
+      <SupervisorActions v-else-if="tab === 'actions'" :view="view" :id="id" @count="(n) => (read = { ...read, actions: n })" />
       <p v-else class="soon">Cet onglet n'est pas encore branché.</p>
     </div>
   </section>

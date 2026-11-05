@@ -1,6 +1,6 @@
 // La vue de GET /api/supervision que la passerelle sert sur l'état semé par supervision_fixture.seed puis seed_activity (SUP-16), à
 // T0 = 2026-11-05T14:00Z (15:00 à Paris), écrite à la main : les tests des utilitaires du board la lisent comme la console la recevrait.
-import type { SupervisionView } from "../../contract-guildery/supervision.ts";
+import type { SupervisionView, SupervisorDetailView } from "../../contract-guildery/supervision.ts";
 
 export const T0 = Date.parse("2026-11-05T14:00:00.000Z");
 export const at = (minAgo: number) => new Date(T0 - minAgo * 60_000).toISOString().replace(/\.000Z$/, "Z");
@@ -58,4 +58,22 @@ export const fixtureView = (): SupervisionView => ({
     { at: at(50), by: "tm-self-1", card: S1, q: "Que fait bin/test ?", a: "Il attend le port 8910.", costUsd: 0.03 },
   ],
   custodyFaults: [],
+});
+
+// GET /api/supervision/instances/tm-self-1, raccourci : quatre gestes, une note, une question de côté, deux réveils.
+export const fixtureDetail = (): SupervisorDetailView => ({
+  id: "tm-self-1", at: at(0),
+  actions: [
+    { at: at(2), verb: "memo", run: "w-tm1", result: "ok" },
+    { at: at(16), verb: "escalate", run: "w-tm1", result: "ok 1.md" },
+    { at: at(21), verb: "nudge", card: S1, run: "r1", episode: `${S1}:run-silent:20261105T1413`, result: "refused: nudge: run-silent takes a stop, not a nudge" },
+    { at: at(26), verb: "aside", card: S1, run: "r1", episode: `${S1}:run-silent:20261105T1413`, costUsd: 0.03, result: "ok digest" },
+  ],
+  wakes: [
+    { run: "w-tm1", startedAt: at(30), endedAt: at(1), status: "done", costUsd: 0.42, reason: `changed: ${S1} run-silent` },
+    { run: "w-tm1a", startedAt: at(160), endedAt: at(152), status: "done", costUsd: 0.15, reason: "" },
+  ],
+  notes: [{ at: at(20), card: S1, topic: "escalated", text: "port 8910 : un nettoyage." }],
+  asides: [{ at: at(35), card: S1, q: "Et le sous-agent ?", a: "Fini.", tier: "digest", costUsd: 0.02 }],
+  spentToday: { wakesUsd: 0.57, asidesUsd: 0.03 },
 });
