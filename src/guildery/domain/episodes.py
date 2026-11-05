@@ -30,10 +30,10 @@ every tick, so a reader deduplicates on it.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 
-from . import moment, stage
+from . import moment, stage, supervision
 from .supervision import CardClass, Signals, Thresholds
 
 ACTIONS = "runtime/supervision/actions.jsonl"
@@ -121,10 +121,11 @@ def step(open_: dict[str, Episode], c: CardClass | None, sig: Signals | None, th
     kept: dict[str, Episode] = {}
     ended: list[Ended] = []
     for cause, e in open_.items():
-        same = want is not None and want[0] == cause and c.key == e.key
-        waiting = cause == "director-wait" and c is not None and c.cls == "awaiting-director" and c.key == e.key
+        key = c is not None and (c.key == e.key or (cause == "director-wait" and supervision.same_key(e.key, c.key)))
+        same = want is not None and want[0] == cause and key
+        waiting = cause == "director-wait" and c is not None and c.cls == "awaiting-director" and key
         if same or waiting:
-            kept[cause] = e
+            kept[cause] = replace(e, key=c.key)   # an old bare key (before review 1's X2) takes its stamp
         else:
             ended.append(Ended(e, now, c.cls if c is not None else GONE, superseded=want is not None))
     if want is not None and want[0] not in kept:

@@ -77,6 +77,21 @@ class Decide(unittest.TestCase):
         # another card's ask with the same id is not flagged by it
         self.assertTrue(go(State(flagged=("d15|q2",)), [cls("d16", "director-overdue", "q2")]).wake)
 
+    def test_seen_and_flagged_persisted_with_the_bare_item_key_are_the_same_ask(self):
+        # review 2 P5: state written before review 1's X2 (key `q2`, now `q2@<when it opened>`): no extra wake
+        overdue = cls("d15", "director-overdue", "q2@2026-11-05T13:00:00Z")
+        old = State(digest="x", seen={"d15": "director-overdue|q2"}, flagged=("d15|q2",))
+        d = go(old, [overdue])
+        self.assertEqual((d.wake, d.save), (False, True))
+        waiting = cls("d15", "awaiting-director", "q2@2026-11-05T13:00:00Z")
+        self.assertEqual(go(State(digest="x", seen={"d15": "awaiting-director|q2"}), [waiting]).wake, False)
+        # a stamped key is never matched loosely: a reframe of q2 is a new ask
+        reframed = cls("d15", "director-overdue", "q2@2026-11-05T14:00:00Z")
+        self.assertTrue(go(State(digest="x", seen={"d15": "director-overdue|q2@2026-11-05T13:00:00Z"},
+                                 flagged=("d15|q2@2026-11-05T13:00:00Z",)), [reframed]).wake)
+        # another item is another ask
+        self.assertTrue(go(old, [cls("d15", "director-overdue", "q3@2026-11-05T13:00:00Z")]).wake)
+
     def test_the_state_reads_a_wake_document_and_nothing_malformed(self):
         s = state_of({"digest": "h", "seen": {"d1": "moving|R1", "d2": 3}, "flagged": ["d15|q2", 4]}, retired=True)
         self.assertEqual(s, State("h", {"d1": "moving|R1"}, ("d15|q2",), True, False))

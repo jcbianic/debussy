@@ -85,7 +85,13 @@ def _flags(c: CardClass, flagged: Iterable[str]) -> set[str]:
 
 def judged(c: CardClass, state: State) -> bool:
     """Whether the instance already judged `c` (or it needs no judgment)."""
-    return not supervision.needs_judgment(c, _flags(c, state.flagged)) or state.seen.get(c.card) == mark_of(c)
+    return not supervision.needs_judgment(c, _flags(c, state.flagged)) or _seen(state.seen.get(c.card), c)
+
+
+def _seen(mark: str | None, c: CardClass) -> bool:
+    """Whether `seen`'s mark of the card is `c`'s (an old bare director key, before review 1's X2, matches its item)."""
+    cls, _, key = (mark or "").partition("|")
+    return mark == mark_of(c) or (mark is not None and cls == c.cls and c.cls in _WAIT_CLASSES and supervision.same_key(key, c.key))
 
 
 def decide(state: State, classes: list[CardClass], inbox: list[str], *, failures: int, last_failure_at: datetime | None,
@@ -220,7 +226,7 @@ def brief(classes: list[CardClass], seen: Mapping[str, str], signals: Mapping[st
     lines: list[str] = []
     same = []
     for c in sorted(classes, key=lambda c: c.card):
-        if seen.get(c.card) == mark_of(c):
+        if _seen(seen.get(c.card), c):
             same.append(f"{c.card} ({c.cls})")
             continue
         prev = seen[c.card].split("|", 1)[0] if c.card in seen else "new"

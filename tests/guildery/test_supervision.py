@@ -146,7 +146,8 @@ class JudgmentTest(unittest.TestCase):
         c = supervision.classify(idle(journal=journal(ask("q2", 41)), wait_since=ago(41), wait_item="q2", director_active=True), TH, NOW)
         self.assertTrue(supervision.needs_judgment(c))
         self.assertFalse(supervision.needs_judgment(c, flagged=("q2@2026-11-05T14:19:00Z",)))
-        self.assertTrue(supervision.needs_judgment(c, flagged=("q2",)))   # the same id opened at another time: another ask
+        self.assertTrue(supervision.needs_judgment(c, flagged=("q2@2026-11-05T13:00:00Z",)))   # the same id opened at another time
+        self.assertFalse(supervision.needs_judgment(c, flagged=("q2",)))   # a bare key, written before X2: the same ask (P5)
 
     def test_only_the_judgment_classes_need_it(self):
         self.assertTrue(supervision.needs_judgment(supervision.classify(running(25), TH, NOW), flagged=("R1",)))
