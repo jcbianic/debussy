@@ -49,7 +49,24 @@ def test_the_filters_narrow_the_list_and_the_aggregate(client, seeded):
     assert client.get("/api/incidents?board=prod").json()["n"] == 0
 
 
-@pytest.mark.parametrize("query,field", [("days=0", "days"), ("days=91", "days"), ("days=x", "days"), ("cause=nope", "cause"),
+def test_an_instance_keeps_the_incidents_of_its_custody_inside_each_slot_s_window(client, seeded):
+    s0, _, _, s3 = seeded["cards"]
+    body = client.get("/api/incidents?instance=tm-self-1").json()
+    assert body["n"] == 2 and [(i["card"], i["cause"]) for i in body["list"]] == [(s0, "restarts-spent"), (s0, "run-silent")]
+    assert [(i["card"], i["cause"]) for i in client.get("/api/incidents?instance=tm-self-2").json()["list"]] == [(s3, "blocked")]
+    # an episode of s3 that began before tm-self-2 took the card is not its own
+    early = {"ts": "2026-11-05T14:45:00+01:00", "kind": "incident.card", "v": 2, "episode": f"{s3}:held:20261105T1320", "board": "self",
+             "card": s3, "cause": "held", "step": "building", "since": "2026-11-05T13:20:00+01:00", "until": "2026-11-05T14:45:00+01:00",
+             "duration_s": 5100, "detected_by": "tick", "remedies": [], "outcome": "moved"}
+    with (HOME / "memory/log/events/2026-11-05.jsonl").open("a") as f:
+        f.write(json.dumps(early) + "\n")
+    assert client.get("/api/incidents").json()["n"] == 4
+    assert client.get("/api/incidents?instance=tm-self-2").json()["n"] == 1
+    assert client.get("/api/incidents?instance=tm-self-1&cause=run-silent").json()["n"] == 1
+
+
+@pytest.mark.parametrize("query,field", [("days=0", "days"), ("instance=tm-self-9", "instance"), ("instance=tm-x", "instance"),
+                                         ("instance=boardmaster", "instance"), ("days=91", "days"), ("days=x", "days"), ("cause=nope", "cause"),
                                          ("card=../x", "card"), ("board=Self!", "board")])
 def test_a_bad_filter_is_refused_with_its_field(client, query, field):
     r = client.get(f"/api/incidents?{query}")

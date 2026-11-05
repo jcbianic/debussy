@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agoOf, bmNote, bmStateLabel, costLine, downBanner, incidentsQuery, incidentFilterOf, modeNote, recipients } from "./supervision.ts";
+import { agoOf, bmNote, bmStateLabel, costLine, downBanner, incidentAggregate, incidentRows, incidentsQuery, incidentFilterOf, modeNote, openEpisodes, recipients } from "./supervision.ts";
+import type { IncidentView } from "../../contract-guildery/supervision.ts";
 import type { SupervisionView } from "../../contract-guildery/supervision.ts";
 
 const NOW = Date.parse("2026-11-05T14:00:00.000Z");
@@ -88,4 +89,39 @@ test("costLine : la part du plafond dépensée, au-delà marquée", () => {
   assert.deepEqual(costLine({ family: "tm-self", spentUsd: 0.42, capUsd: 5 }), { label: "Task-masters (self)", text: "0,42 $ / 5 $", pct: 8, over: false });
   assert.equal(costLine({ family: "boardmaster", spentUsd: 6, capUsd: 6 }).over, true);
   assert.equal(costLine({ family: "boardmaster", spentUsd: 0, capUsd: 0 }).pct, 0);
+});
+
+const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+const incident = (o: Partial<IncidentView>): IncidentView => ({ kind: "incident.card", cause: "run-silent", v: 2, remedies: [], ...o });
+
+test("incidentsQuery : la garde d'un task-master passe en `instance`, et revient de la requête", () => {
+  assert.equal(incidentsQuery({ instance: "tm-self-1", days: 90 }), "?days=90&instance=tm-self-1");
+  assert.deepEqual(incidentFilterOf({ instance: "tm-self-1" }), { instance: "tm-self-1" });
+});
+
+test("incidentAggregate : le compte, p50 et p90 des durées, la part remédiée, les issues", () => {
+  const list = [incident({ durationS: 600, outcome: "cleared", remedies: [{ by: "tm-self-1", act: "stop" }] }),
+                incident({ durationS: 3000, outcome: "moved", remedies: [{ by: "tm-self-1", act: "stop" }] })];
+  assert.deepEqual(incidentAggregate(list), { n: 2, p50: "10 min", p90: "50 min", remedied: "100 %", outcomes: "résolue seule 1 · repartie 1" });
+  assert.deepEqual(incidentAggregate([]), { n: 0, p50: "–", p90: "–", remedied: "–", outcomes: "" });
+});
+
+test("incidentRows : une ligne par incident (fin, carte, cause, étape, durée, remèdes, issue), une issue choisie seule", () => {
+  const list = [incident({ at: "2026-11-05T12:30:00Z", card: "c1", cause: "restarts-spent", step: "building", durationS: 600, outcome: "cleared",
+                           episode: "c1:restarts-spent:x", since: "2026-11-05T12:20:00Z", until: "2026-11-05T12:30:00Z",
+                           remedies: [{ at: "2026-11-05T12:30:00Z", by: "tm-self-1", act: "stop", run: "r0" }] }),
+                incident({ at: "2026-11-05T12:10:00Z", card: "c1", durationS: 3000, outcome: "moved" })];
+  const rows = incidentRows(list, "", paris);
+  assert.deepEqual(rows.map((r) => [r.end, r.card, r.cause, r.step, r.dur, r.remedies, r.outcome]),
+    [["13:30", "c1", "relances épuisées", "building", "10 min", "stop", "résolue seule"], ["13:10", "c1", "run silencieux", "–", "50 min", "–", "repartie"]]);
+  assert.deepEqual([rows[0]!.window, rows[0]!.detail], ["13:20 → 13:30", ["13:30 · stop par tm-self-1 · run r0"]]);
+  assert.equal(incidentRows(list, "moved", paris).length, 1);
+});
+
+test("openEpisodes : les épisodes ouverts des places vivantes d'un task-master, à part du journal", () => {
+  const v = view({ instances: [inst("tm-self-1", { slots: [
+    { card: "c1", assignedAt: at(100), episodes: [{ id: "c1:run-silent:x", cause: "run-silent", since: at(50), step: "building", detail: "tool Bash in flight" }] },
+    { card: "c0", assignedAt: at(200), endedAt: at(150), episodes: [] }] })] });
+  assert.deepEqual(openEpisodes(v, "tm-self-1", NOW, paris), [{ card: "c1", cause: "run silencieux", text: "depuis 14:10 (50 min) · building · tool Bash in flight" }]);
+  assert.deepEqual(openEpisodes(v, "tm-self-9", NOW, paris), []);
 });

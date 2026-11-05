@@ -1,7 +1,7 @@
 // La supervision des cartes orchestrées (SUP-12) : ce que le panneau Supervision, la page Incidents et le bandeau du board en disent.
 // Fonctions pures : l'instant de maintenant est passé (les âges se calculent ici des instants servis : le cœur n'en sert aucun, sa réponse
 // ne change donc pas d'une minute à l'autre). Rien ici n'agit ; un message part par useSupervision().send.
-import type { BoardMasterState, BoardMasterView, IncidentFilter, SupervisionCostView, SupervisionView } from "../../contract-guildery/supervision.ts";
+import type { BoardMasterState, BoardMasterView, IncidentFilter, IncidentView, SupervisionCostView, SupervisionView } from "../../contract-guildery/supervision.ts";
 
 export const SUPERVISION_POLL_MS = 30_000;
 export const INCIDENT_DAYS = 7;          // la fenêtre par défaut de GET /api/incidents
@@ -83,7 +83,7 @@ export function costLine(c: SupervisionCostView): { label: string; text: string;
 export function incidentsQuery(f: IncidentFilter): string {
   const p = new URLSearchParams();
   if (f.days && f.days !== INCIDENT_DAYS) p.set("days", String(f.days));
-  for (const k of ["cause", "card", "board"] as const) if (f[k]) p.set(k, f[k]!);
+  for (const k of ["cause", "card", "board", "instance"] as const) if (f[k]) p.set(k, f[k]!);
   return p.size ? `?${p}` : "";
 }
 
@@ -91,7 +91,7 @@ export function incidentFilterOf(q: Record<string, unknown>): IncidentFilter {
   const f: IncidentFilter = {};
   const days = typeof q.days === "string" && /^\d+$/.test(q.days) ? Number(q.days) : undefined;
   if (days && days >= 1 && days <= INCIDENT_DAYS_MAX) f.days = days;
-  for (const k of ["cause", "card", "board"] as const) if (typeof q[k] === "string" && q[k]) f[k] = q[k] as string;
+  for (const k of ["cause", "card", "board", "instance"] as const) if (typeof q[k] === "string" && q[k]) f[k] = q[k] as string;
   return f;
 }
 
@@ -113,3 +113,45 @@ const OUTCOME: Record<string, string> = { moved: "repartie", cleared: "résolue 
 export const outcomeLabel = (o: string | undefined): string => (o ? OUTCOME[o] ?? o : "–");
 // Les classes qui demandent un jugement (un réveil du task-master) : la console les met en avant.
 export const ATTENTION = new Set(["budget", "blocked", "restarts-spent", "run-silent", "land-stuck", "director-overdue"]);
+
+// ── L'onglet Incidents de la fiche d'un task-master sur le board (SUP-16) ──
+// Le centile au rang le plus proche (comme guildery.domain.incidents.aggregate) d'une liste triée.
+const rank = (xs: number[], p: number) => xs[Math.max(0, Math.ceil((p / 100) * xs.length) - 1)]!;
+
+// L'agrégat de la liste lue : le compte, p50 et p90 des durées, la part remédiée, les issues dans l'ordre où elles paraissent.
+export function incidentAggregate(list: IncidentView[]): { n: number; p50: string; p90: string; remedied: string; outcomes: string } {
+  const durs = list.map((i) => i.durationS).filter((d): d is number => typeof d === "number").sort((a, b) => a - b);
+  const counts = new Map<string, number>();
+  for (const i of list) if (i.outcome) counts.set(i.outcome, (counts.get(i.outcome) ?? 0) + 1);
+  return {
+    n: list.length,
+    p50: durs.length ? durOf(rank(durs, 50)) : "–",
+    p90: durs.length ? durOf(rank(durs, 90)) : "–",
+    remedied: list.length ? `${Math.round((100 * list.filter((i) => i.remedies.length).length) / list.length)} %` : "–",
+    outcomes: [...counts].map(([o, n]) => `${outcomeLabel(o)} ${n}`).join(" · "),
+  };
+}
+
+export type IncidentRow = { key: string; end: string; card: string; cause: string; causeKey: string; step: string; dur: string; remedies: string;
+                            outcome: string; outcomeKey: string; episode: string; window: string; detail: string[] };
+
+// Les lignes de la table (la plus récente d'abord, comme servie), `outcome` donné : celles de cette issue seule. `detail` : les remèdes
+// datés, que la ligne dépliée montre avec l'épisode et sa fenêtre.
+export function incidentRows(list: IncidentView[], outcome: string, hhmm: (iso: string) => string): IncidentRow[] {
+  return list.filter((i) => !outcome || i.outcome === outcome).map((i, k) => ({
+    key: `${i.episode ?? ""}-${k}`, end: i.at ? hhmm(i.at) : "–", card: i.card ?? "–", cause: causeLabel(i.cause), causeKey: i.cause, step: i.step ?? "–",
+    dur: durOf(i.durationS), remedies: [...new Set(i.remedies.map((r) => r.act))].join(", ") || "–", outcome: outcomeLabel(i.outcome),
+    outcomeKey: i.outcome ?? "", episode: i.episode ?? "", window: i.since && i.until ? `${hhmm(i.since)} → ${hhmm(i.until)}` : "",
+    detail: i.remedies.map((r) => [r.at ? hhmm(r.at) : "", `${r.act} par ${r.by}`, r.run ? `run ${r.run}` : ""].filter(Boolean).join(" · ")),
+  }));
+}
+
+// Les épisodes encore ouverts d'un task-master (ses places vivantes) : ils ne sont pas encore au journal, ils s'y écrivent à leur fin.
+export function openEpisodes(view: SupervisionView | null | undefined, id: string, nowMs: number, hhmm: (iso: string) => string): { card: string; cause: string; text: string }[] {
+  const i = view?.instances.find((x) => x.id === id);
+  if (!i) return [];
+  return i.slots.filter((s) => !s.endedAt).flatMap((s) => s.episodes.map((e) => ({
+    card: s.card, cause: causeLabel(e.cause),
+    text: [e.since ? `depuis ${hhmm(e.since)} (${durOf(Math.max(0, (nowMs - Date.parse(e.since)) / 1000))})` : "", e.step, e.detail ?? ""].filter(Boolean).join(" · "),
+  })));
+}

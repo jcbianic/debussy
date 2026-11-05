@@ -1,6 +1,6 @@
 // Les relais BFF de la supervision (SUP-12, extension Guildery, contract-guildery/supervision.ts) : logique pure, sans Nitro, pour être testée.
 //  - `relaySupervision` : GET /api/supervision tel quel ;
-//  - `relayIncidents` : GET /api/incidents, seuls days, cause, card et board passent ; un refus 400 du cœur garde son message ;
+//  - `relayIncidents` : GET /api/incidents, seuls days, cause, card, board et instance (SUP-16) passent ; un refus 400 du cœur garde son message ;
 //  - `relaySupervisionMessage` : POST /api/supervision/message, le corps tel quel avec le login et l'adresse du navigateur (comme une
 //    commande) ; le reçu du cœur revient tel quel, un refus aussi. Rien n'est gardé ni journalisé ici.
 // Rien n'est simulé : sans cœur (démo), 404 ; un cœur qui ne les sert pas répond 404 lui-même ; s'il ne répond pas, 502.
@@ -8,7 +8,7 @@ import { CLIENT_IP_HEADER, SESSION_HEADER } from "./http-gateway.ts";
 import { relayUrl, type Relayed } from "./relay.ts";
 
 const DEMO = "Cette console n'a pas de supervision réelle (données simulées)";
-export const INCIDENT_PARAMS = ["days", "cause", "card", "board"] as const;
+export const INCIDENT_PARAMS = ["days", "cause", "card", "board", "instance"] as const;
 export const MESSAGE_MAX_BYTES = 16 * 1024;   // supervision.MESSAGE_BODY de la passerelle
 
 export function relaySupervision(coreUrl: string, doFetch: typeof fetch = fetch): Promise<Relayed> {

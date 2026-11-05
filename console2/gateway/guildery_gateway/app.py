@@ -210,11 +210,12 @@ async def supervision() -> JSONResponse:
 
 
 @app.get("/api/incidents")
-async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None) -> JSONResponse:
+async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None,
+                    instance: str | None = None) -> JSONResponse:
     """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
-    cause, carte, board. Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+    cause, carte, board, et la garde d'un task-master (`instance`, SUP-16). Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
     try:
-        args = inc_mod.parse(days, cause, card, board)
+        args = inc_mod.parse(days, cause, card, board, instance)
     except commands.Refused as r:
         return respond(r.receipt, r.status)
     return respond((await run_in_threadpool(inc_mod.view, *args)).dump())

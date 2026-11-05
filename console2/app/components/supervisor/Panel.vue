@@ -6,11 +6,14 @@ import type { SupervisionView } from "../../../contract-guildery/supervision";
 import { panelHead, tabCounts, TM_TABS, type Tab } from "~/utils/supervisionBoard";
 import { hhmmLocal } from "~/utils/cards";
 
-const props = defineProps<{ view: SupervisionView; id: string; tab: Tab; now: number; counts?: { incidents?: number; actions?: number } }>();
+const props = defineProps<{ view: SupervisionView; id: string; tab: Tab; now: number }>();
 defineEmits<{ tab: [t: Tab]; clear: [] }>();
 const inst = computed(() => props.view.instances.find((i) => i.id === props.id));
 const head = computed(() => panelHead(props.view, props.id, hhmmLocal));
-const counts = computed(() => tabCounts(props.view, props.id, props.counts));
+// Ce que les onglets ont lu (le nombre d'incidents de sa garde, de gestes) s'ajoute aux comptes de la vue ; remis à zéro au changement.
+const read = ref<{ incidents?: number; actions?: number }>({});
+watch(() => props.id, () => (read.value = {}));
+const counts = computed(() => tabCounts(props.view, props.id, read.value));
 const LABEL: Record<string, string> = { tickets: "Tickets", incidents: "Incidents", actions: "Actions", parler: "Parler", postmortem: "Post-mortem" };
 const folded = ref(false);
 </script>
@@ -45,6 +48,7 @@ const folded = ref(false);
     </nav>
     <div v-if="!folded" class="body" role="tabpanel">
       <SupervisorTickets v-if="tab === 'tickets'" :instance="inst" :now="now" />
+      <SupervisorIncidents v-else-if="tab === 'incidents'" :view="view" :id="id" :now="now" @count="(n) => (read = { ...read, incidents: n })" />
       <p v-else class="soon">Cet onglet n'est pas encore branché.</p>
     </div>
   </section>
