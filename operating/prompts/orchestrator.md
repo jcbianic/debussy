@@ -51,7 +51,7 @@ The sub-agents never write the journal (`card-designer` included). You are its o
 - Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}`: no file, no commit. **All the code of the card is in
-  `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (and, during the duel, its -min sibling), which `card build` creates (branch `improve-{{CARD_ID}}`).
+  `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (`card build` creates it, branch `improve-{{CARD_ID}}`) and, during the duel, its -min sibling, created by you, not by `card build`.
   What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs, the
   conception's `brief.md`; `card-designer` writes only in its `conception/` folder).
 - Never target the console **v1** (`bin/console`, `bridge/console/`): it is on ice (`operating/ice.md`). A card, an
@@ -191,8 +191,8 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
    (`git status` of `{{GUILDERY_HOME}}`): a card's file in the home is a blocking finding.
    Duel: the reviewer gets both worktrees and ends with `PICK: standard|min`: one whole candidate, no mixing (no PICK line:
    ask the reviewer again). Findings go back to each candidate's own implementer, in its own worktree. A PICK counts only on a
-   round where at least one candidate has no blocking finding; the loser is removed right after that PICK; any later round is
-   on `improve-{{CARD_ID}}` alone. Both candidates still blocked after round 2: `card blocked` (§ 7). On `min`,
+   round where at least one candidate has no blocking finding; once the PICK is applied, the `-min` worktree and branch are removed, whichever
+   candidate won; any later round is on `improve-{{CARD_ID}}` alone. Both candidates still blocked after round 2: `card blocked` (§ 7). On `min`,
    `card-implementer` runs `git restore --source=improve-{{CARD_ID}}-min --staged --worktree -- :/` in the standard worktree and
    commits once « adopt the minimal candidate » (not a reset). Either way, then you run `git -C {{GUILDERY_HOME}} worktree remove`
    on the `-min` worktree and `git -C {{GUILDERY_HOME}} branch -D improve-{{CARD_ID}}-min`. Proofs and landing only see `improve-{{CARD_ID}}`.

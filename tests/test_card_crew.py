@@ -192,9 +192,11 @@ class Orchestrator(unittest.TestCase):
             self.assertIn(needle, self.text, needle)
 
     def test_the_duel_survives_a_restart_and_orders_its_review_rounds(self):
-        for needle in ("worktree list", "own implementer, in its own worktree", "ask the reviewer again", "right after that PICK",
+        for needle in ("worktree list", "own implementer, in its own worktree", "ask the reviewer again", "once the PICK is applied",
                        "on `improve-{{CARD_ID}}` alone", "and, during the duel, its -min sibling"):
             self.assertIn(needle, self.text, needle)
+        self.assertNotIn("the loser is removed", self.text)
+        self.assertIn("created by you, not by `card build`", self.text)
 
 
 class Skill(unittest.TestCase):
