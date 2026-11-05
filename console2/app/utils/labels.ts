@@ -62,6 +62,13 @@ export const L = {
     groupStep: (label: string) => `Grouper ${label} par sujet`,
   },
 
+  // Une carte orchestrée qui attend le Director (SUP-5, utils/waiting.ts) : la tuile, le bandeau du board, le bouton de la fiche.
+  waiting: {
+    since: (d: string) => `T'attend depuis ${d}`,
+    banner: (n: number, title: string, d: string) => (n > 1 ? `${n} cartes t'attendent : la plus ancienne, « ${title} », depuis ${d}` : `1 carte t'attend : « ${title} », depuis ${d}`),
+    open: "Ouvrir",
+  },
+
   tile: {
     orchestrated: "Orchestrée", orchestratedHint: "Carte orchestrée : une seule session, l'orchestrateur, la conduit et te parle dans l'onglet Échanges", phase: (p: string) => `Phase : ${p}`,
     copyId: (id: string) => `Copier ${id}`, copyIdAria: (id: string) => `Copier l'identifiant ${id}`, copied: (id: string) => `Identifiant ${id} copié`,

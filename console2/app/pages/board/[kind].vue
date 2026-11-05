@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { stacksFor } from "~/utils/boardModel";
 import { needsHuman } from "~/utils/home";
+import { overdueBanner } from "~/utils/waiting";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 import { boardContext } from "~/utils/newTask";
 import type { BoardWhereView, ProductionContextView } from "../../../contract-guildery/production";
@@ -107,6 +108,9 @@ const cards = computed<CardModeValue | undefined>({
   },
 });
 const cardsIcon = computed(() => CARD_MODES.find((x) => x.value === cards.value)?.icon ?? "i-lucide-user-round");
+// Les cartes qui t'attendent alors que tu es là (SUP-5, `waitingDirector.overdue`) : un bandeau, qui ne fait que mener à la plus ancienne.
+const nowMs = useState<number>("now", () => Date.now());
+const overdue = computed(() => overdueBanner(columns.value.flatMap((c) => c.cards), nowMs.value));
 const banners = computed(() => {
   if (kind !== "production") return [];
   const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
@@ -153,6 +157,7 @@ const banners = computed(() => {
 
     <BuildSwitch />
 
+    <p v-if="overdue" class="readbar overdue" data-tone="warn" role="status"><UIcon name="i-lucide-hourglass" class="size-4" />{{ overdue.text }}<NuxtLink class="lnk" :to="`/board/tasks/${overdue.first.task}`">{{ L.waiting.open }}</NuxtLink></p>
     <p v-for="b in banners" :key="b.text" class="readbar" :data-tone="b.tone" role="status"><UIcon :name="b.tone === 'warn' ? 'i-lucide-cloud-off' : 'i-lucide-loader'" class="size-4" />{{ b.text }}</p>
 
     <div v-if="burn.sessions" class="burnbar" role="status">
