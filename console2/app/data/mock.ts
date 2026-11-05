@@ -8,6 +8,15 @@ export const BLOCKED_DEMO: Record<string, { kind: "delivery" | "framing"; reason
   "si-0147": { kind: "framing", reason: "réponse illisible : aucun objet JSON", sinceMin: 20 },
 };
 
+// Cartes de la démo qui attendent le Director (SUP-5, `CardView.waitingDirector`) : une par geste que la démo sait montrer. La question
+// de si-0141 (en construction) attend depuis 41 min alors qu'il est là (`overdue`) ; le cadrage de si-0142 attend son Go, à l'heure.
+// Une validation n'a pas d'étape « À valider » dans la démo : elle se voit sur un vrai cœur.
+export const WAITING_DEMO: Record<string, { sinceMin: number; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true }> = {
+  "si-0141": { sinceMin: 41, item: "q2", gesture: "answer", overdue: true,
+    cta: "Choisis entre A (message court, 72 caractères) et B (message complet replié) ; l'orchestrateur recommande A parce que la barre de menu le coupe." },
+  "si-0142": { sinceMin: 38, item: "verdict", gesture: "go", cta: "Le cadrage attend ton Go : Une commande Bash par appel" },
+};
+
 export const NOW_LABEL = "mer. 28 oct. 2026, 10:30";
 
 export const steps: Step[] = [

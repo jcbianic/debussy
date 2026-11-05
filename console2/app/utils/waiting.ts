@@ -30,3 +30,10 @@ export function overdueBanner(cards: Waits[], nowMs: number): { n: number; first
   const first = late[0];
   return first ? { n: late.length, first, text: L.waiting.banner(late.length, first.title, shortDur(first.min)) } : null;
 }
+
+// Le bouton de la fiche : une question se répond dans l'onglet Échanges (l'action y mène) ; un Go ou une validation se donnent dans
+// la barre de verdict, qui est déjà là : `verdict` ne fait naître aucun second bouton. null sans attente.
+export function ctaOf(card: Pick<Waits, "waitingDirector">): { text: string; action: "tab:echanges" | "verdict" } | null {
+  const w = card.waitingDirector;
+  return w ? { text: w.cta, action: w.gesture === "answer" ? "tab:echanges" : "verdict" } : null;
+}

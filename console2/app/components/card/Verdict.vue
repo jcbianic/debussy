@@ -2,9 +2,10 @@
 import type { Card, CardDetail } from "~/data/types";
 import { VERDICT_STEPS } from "~/utils/home";
 import { reframing } from "~/utils/cards";
+import { ctaOf, waitLine } from "~/utils/waiting";
 import type { ProductionContextView } from "../../../contract-guildery/production";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
-const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
+const emit = defineEmits<{ "open-tab": [tab: "questions" | "echanges"] }>();
 const { gw, verdict, threadFor, closable } = useConsole();
 // Un vrai cœur n'offre le verdict que s'il l'annonce (`capabilities`) ; la démo (mock) l'annonce toujours.
 const canVerdict = computed(() => gw.can("verdict"));
@@ -69,12 +70,16 @@ const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?
 const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : ""));
-const attn = computed(() => !isReframing.value && (awaiting.value || open.value.length > 0));   // le recadrage attendu n'est pas son tour
+// Une carte orchestrée qui attend le Director (SUP-5) : sa phrase (la note du superviseur, sinon la question et sa recommandation) et depuis
+// quand. Une question mène à l'onglet Échanges ; un Go ou une validation restent ceux de la barre de verdict, sans second bouton.
+const cta = computed(() => ctaOf(props.card));
+const waited = computed(() => waitLine(props.card, nowMs.value));
+const attn = computed(() => !isReframing.value && (awaiting.value || open.value.length > 0 || !!cta.value));   // le recadrage attendu n'est pas son tour
 const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(open.value.length) : L.card.verdict.questionsOpen(open.value.length)));
 </script>
 
 <template>
-  <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
+  <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :data-overdue="card.waitingDirector?.overdue || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
       <template v-if="isReframing">
         <p class="ask" role="status"><UIcon name="i-lucide-loader-circle" class="size-5 ic spin" aria-hidden="true" />{{ L.card.verdict.reframing }}</p>
@@ -83,6 +88,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
       <template v-else-if="awaiting">
         <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ open.length && fromCore && !validating ? L.card.verdict.answerOrGo : reframed ? L.card.verdict.reframed(answered.length) : words.ask }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
+        <p v-if="cta" class="hint wide cta">{{ cta.text }}<template v-if="waited"> · {{ waited.text }}</template></p>
         <p v-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
         <p v-else-if="validating || !open.length" class="hint">{{ words.hint }}</p>
       </template>
@@ -102,6 +108,10 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
       <template v-else-if="card.testQueue?.retryable">
         <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Les tests de la carte attendent trop : {{ queueLine }}.</p>
         <p class="hint wide">« Relancer » arrête la livraison en cours puis la relance. « Fermer la carte » reste possible.</p>
+      </template>
+      <template v-else-if="cta">
+        <p class="ask"><UIcon name="i-lucide-hand" class="size-5 ic" aria-hidden="true" />{{ cta.text }}</p>
+        <p v-if="waited" class="hint wide" :data-warn="waited.overdue || undefined">{{ waited.text }}</p>
       </template>
       <template v-else-if="open.length">
         <p class="ask"><UIcon name="i-lucide-hand" class="size-5 ic" />{{ open.length > 1 ? `${open.length} questions attendent ta réponse` : "Une question attend ta réponse" }}</p>
@@ -131,6 +141,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <CardRetryButton :task="card.task" size="lg" :orchestrated="!!card.orchestrated" />
         <UButton v-if="closable(card) && (stopped || card.blocked)" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="lg" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" />
       </template>
+      <UButton v-else-if="cta?.action === 'tab:echanges'" :label="L.waiting.answer" size="lg" icon="i-lucide-message-circle-reply" trailing-icon="i-lucide-arrow-right" :aria-label="L.waiting.answerAria(card.task)" @click="emit('open-tab', 'echanges')" />
       <UButton v-else-if="open.length && !isReframing" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
       <UButton v-if="thread" label="Orchestration" icon="i-lucide-messages-square" color="neutral" variant="outline" :aria-label="`Orchestration${thread.unread ? `, ${thread.unread} non lus` : ''}`" @click="dock.show(thread.id)">
         <template v-if="thread.unread" #trailing><span class="badge num">{{ thread.unread }}</span></template>
@@ -151,6 +162,8 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
 .calm { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--sk-ink2); }
 .hint { font-size: 12.5px; color: var(--sk-ink2); max-width: 34ch; }
 .bar[data-stopped] { min-height: 64px; background: color-mix(in oklab, var(--sk-bad) 8%, var(--sk-raised)); border-top: 2px dashed var(--sk-bad); }
+.bar[data-overdue] { border-top-color: var(--sk-warn); }
+.hint[data-warn] { color: var(--sk-warn); font-weight: 600; }
 .ask.stop { font-size: 15px; } .ask.stop .ic { color: var(--sk-bad); flex: none; } .hint.wide { max-width: 80ch; }
 .qbtn { align-self: flex-start; }
 .note { flex: 1 1 260px; min-width: 260px; max-width: 560px; }
