@@ -35,6 +35,7 @@ def pending(role: str) -> list:
 
 def test_a_message_to_a_task_master_is_one_inbox_file_from_the_director_and_wakes_nothing(wakes):   # noqa: F811
     before = pending("tm-self-1")
+    ledger = ACTIONS.read_text() if ACTIONS.exists() else ""   # un test d'avant (« Relancer ») a pu y écrire : seul ce que CE message ajoute compte
     r = send({"to": "tm-self-1", "text": "Laisse s1 tranquille jusqu'à demain."})
     assert r.status_code == 200, r.text
     body = r.json()
@@ -44,7 +45,7 @@ def test_a_message_to_a_task_master_is_one_inbox_file_from_the_director_and_wake
     text = new[0].read_text()
     assert "\nfrom: director\n" in text and text.rstrip().endswith("Laisse s1 tranquille jusqu'à demain.")
     assert wakes == [] and not (HOME / "runtime/supervision/wakes/tm-self-2.json").exists()
-    assert "director" not in (ACTIONS.read_text() if ACTIONS.exists() else "")   # pas une ligne du ledger
+    assert (ACTIONS.read_text() if ACTIONS.exists() else "") == ledger   # pas une ligne du ledger
 
 
 def test_a_message_to_the_board_master_while_absent_waits_in_its_inbox():
