@@ -373,5 +373,21 @@ class BoardMode(unittest.TestCase):
                 self.assertEqual(L.board_mode(raw, installed), want)
 
 
+class Source(unittest.TestCase):
+    """SUP-13: an armed line may say who proposed the card (`source`, one of SOURCES: the Board Master); fold keeps it."""
+
+    def test_a_known_source_is_well_formed_an_unknown_one_is_a_fault(self):
+        row = Lines().armed().rows[0]
+        self.assertEqual(L.entry_faults(row | {"source": "boardmaster"}), [])
+        self.assertEqual(L.entry_faults(row | {"source": "retro"}), [f"source: one of {'|'.join(L.SOURCES)}"])
+
+    def test_fold_keeps_the_source_of_the_last_armed_line(self):
+        lines = Lines().armed()
+        lines.rows[0]["source"] = "boardmaster"
+        self.assertEqual(lines.go().fold().source, "boardmaster")
+        self.assertEqual(Lines().armed().fold().source, "")
+        self.assertEqual(lines.armed().fold().source, "")
+
+
 if __name__ == "__main__":
     unittest.main()
