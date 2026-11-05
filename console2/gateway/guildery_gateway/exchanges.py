@@ -1,6 +1,7 @@
 """Les échanges d'une carte orchestrée (`card-exchanges`, LOCAL-PATCHES.md n° 9) : son journal, memory/log/cards/<id>.jsonl, lu en
 lecture seule par guildery.service.card_journal.CardJournal (`journals`, `thread` : jamais `record`), et servi en `CardDetailView.exchanges`.
-Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier. Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
+Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier ; une `note` du taskmaster (un superviseur) en est une aussi,
+avec son `topic` et son `by`, sans rien changer à l'état servi (`awaiting`, `openQuestions`, `ready` : le pli du journal l'ignore). Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
 from __future__ import annotations
 
 import os
@@ -131,6 +132,8 @@ def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, d
         out["text"] = e["worktree"]
     elif kind == "blocked":
         out["text"] = e["why"]
+    elif kind == "note":   # l'avis d'un superviseur : une ligne à part, qui ne touche ni l'attente ni les questions
+        out |= {"text": e["text"], "topic": e["topic"], "by": e["by"]}
     return ExchangeView(**out)
 
 
