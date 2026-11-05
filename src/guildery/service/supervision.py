@@ -75,6 +75,7 @@ MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
+BOARD_HEADER = "## The board"   # the Board Master's brief opens with it (SUP-13), where a task-master's says « ## Cards in custody »
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
 _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
 _STUB_PROMPT = """[SUP-7 PLACEHOLDER ROLE PROMPT: the task-master's and the Board Master's own prompts come with SUP-11 and SUP-13.]
@@ -306,10 +307,11 @@ class Supervision:
                  f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget,
                  "## Memo (your previous sessions)", memo.rstrip("\n"),
                  "## Inbox", _inbox_text(inbox),
-                 "## Cards in custody", brief.rstrip("\n") or "(none)",
+                 *_body(kind, brief),
                  "## Your verbs and caps", _VERBS[kind],
                  _END[kind]]
         return "\n".join(parts) + "\n"
+
     def incidents(self, days: int = 7) -> list[Incident]:
         """The incident.* entries of the event log's last `days` Paris days (today's included), normalized, oldest first,
         one per episode (guildery.domain.incidents)."""
@@ -427,6 +429,15 @@ class Supervision:
 def _role(role: str) -> None:
     if not _INSTANCE.fullmatch(role or ""):
         raise ValueError(f"not a supervisor: {role!r} (tm-<board>-<n> or boardmaster)")
+
+
+def _body(kind: str, brief: str) -> list[str]:
+    """The brief under its header: « ## Cards in custody » for a task-master; « ## The board » for the Board Master, unless its
+    brief opens with that header already (it carries the acts' flag and the day's proposals on that line)."""
+    text = brief.rstrip("\n")
+    if kind == "boardmaster":
+        return [text] if text.startswith(BOARD_HEADER) else [BOARD_HEADER, text or "(none)"]
+    return ["## Cards in custody", text or "(none)"]
 
 
 def _inbox_text(files: list[Path]) -> str:

@@ -21,6 +21,8 @@ SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
               runtime/supervision/briefs/<id>.md, taken as seen; on one Supervision.wake per instance whose cards changed into
               a class that needs judgment, or whose inbox holds a message (guildery.domain.taskmaster_wake.decide). A held wake
               (cap, limits, busy) says nothing and is tried again next pass.
+SUP-13: then the Board Master (guildery.service._tick_boardmaster, SUP_BM off|dry|on): its liveness and its wake, about hourly
+when the board changed, at once for its inbox; the step line ends `, boardmaster <what>` unless SUP_BM is off.
 
 Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log
 incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
@@ -34,6 +36,7 @@ from pathlib import Path
 from guildery.domain import custody, episodes, taskmaster_wake
 from guildery.domain.supervision import Thresholds
 from guildery.repository.state_store import PARIS
+from guildery.service._tick_boardmaster import boardmaster
 from guildery.service._tick_pass import Pass, Ports
 
 STEP = "3''' supervise"
@@ -70,7 +73,13 @@ def supervise(p: Pass, x: Ports) -> None:
             x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
         except Exception as e:   # custody never stops the step
             p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
-    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {_taskmasters(p, x, scans, now, seen)}")
+    tail = _taskmasters(p, x, scans, now, seen)
+    try:
+        bm = boardmaster(p, x, scans, now, seen)
+    except Exception as e:   # the Board Master never stops the step
+        p.log(f"supervise: boardmaster failed ({type(e).__name__}: {e})")
+        bm = ""
+    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {tail}" + (f", {bm}" if bm else ""))
 
 
 def _mode(p: Pass) -> str:
