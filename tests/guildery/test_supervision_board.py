@@ -91,6 +91,53 @@ class Overview(Case):
         (self.home / "operating/NO_IMPROVE").write_text("x\n")
         self.assertEqual(self.board().overview()["paused"], "NO_IMPROVE")
 
+    def test_the_day_s_spend_of_each_family_against_its_cap(self):
+        self.assertEqual(self.board().overview()["costs"],
+                         [{"family": "tm-self", "spent_usd": 0.42, "cap_usd": 5}, {"family": "boardmaster", "spent_usd": 0, "cap_usd": 6}])
+
+    def test_an_instance_s_last_wake_and_the_day_s_count(self):
+        tm1, tm2 = self.board().overview()["instances"]
+        self.assertEqual({k: tm1["wake"][k] for k in ("run", "status", "wakes_today")}, {"run": "w-tm1", "status": "done", "wakes_today": 2})
+        self.assertIn("run-silent", tm1["wake"]["reason"])
+        self.assertIsNone(tm2["wake"])
+
+    def test_a_live_slot_carries_its_card_s_class_and_open_episodes_an_ended_one_none(self):
+        s0, s1, s2, _ = self.seeded["cards"]
+        slots = {s["card"]: s for s in self.board().overview()["instances"][0]["slots"]}
+        self.assertEqual(slots[s1]["card_class"], "run-silent")
+        self.assertEqual([(e["cause"], e["step"]) for e in slots[s1]["episodes"]], [("run-silent", "building")])
+        self.assertTrue(slots[s1]["episodes"][0]["id"].startswith(f"{s1}:run-silent:"))
+        self.assertEqual((slots[s2]["card_class"], slots[s2]["episodes"]), ("moving", []))
+        self.assertEqual((slots[s0]["card_class"], slots[s0]["episodes"]), (None, []))
+
+    def test_a_memo_is_an_excerpt_and_its_instant(self):
+        tm1, tm2 = self.board().overview()["instances"]
+        self.assertIn("bin/test figé", tm1["memo"]["text"])
+        self.assertIsNotNone(tm1["memo"]["at"])
+        self.assertIsNone(tm2["memo"])
+
+    def test_a_thread_is_the_inbox_read_and_pending_and_the_replies_oldest_first(self):
+        tm1 = self.board().overview()["instances"][0]
+        self.assertEqual([(e["from"], e["state"]) for e in tm1["threads"]],
+                         [("director", "read"), ("tm-self-1", "reply"), ("director", "pending")])
+        self.assertEqual(tm1["threads"][-1]["text"], "Et maintenant ?")
+
+    def test_the_board_master_s_report_word_to_the_director_and_thread_even_while_absent(self):
+        bm = self.board().overview()["board_master"]
+        self.assertEqual(bm["state"], "absent")
+        self.assertTrue(bm["report"]["text"].startswith("Rien d'urgent"))
+        self.assertEqual([t["text"][:len(self.seeded["cards"][3])] for t in bm["tell_director"]], [self.seeded["cards"][3]])
+        self.assertEqual([e["state"] for e in bm["threads"]], ["reply"])
+
+    def test_the_side_questions_newest_first_twenty_at_most(self):
+        o = self.board().overview()
+        self.assertEqual([a["q"] for a in o["asides"]], ["Et le sous-agent ?", "Que fait bin/test ?"])
+        with (self.home / "memory/log/supervision/asides.jsonl").open("a") as f:
+            for n in range(25):
+                f.write(f'{{"at": "2026-11-05T15:{n:02d}:00+01:00", "by": "boardmaster", "card": "x", "q": "q{n}", "a": "a"}}\n')
+        asides = self.board().overview()["asides"]
+        self.assertEqual((len(asides), asides[0]["q"]), (20, "q24"))
+
     def test_reading_writes_nothing(self):
         before = self.tree()
         self.board().overview()

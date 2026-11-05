@@ -819,11 +819,42 @@ class EffectiveSettingsView(View):
 
 
 # ── contract-guildery/supervision.ts (SUP-12, extension Guildery) : GET /api/supervision, des instants seulement ──
+class SupervisionEpisodeView(View):
+    id: str
+    cause: str
+    since: str | None = None
+    step: str
+    detail: str | None = None
+
+
 class SupervisionSlotView(View):
     card: str
     assignedAt: str
     endedAt: str | None = None
     outcome: Literal["landed", "close", "reassigned"] | None = None
+    cardClass: str | None = None    # la classe de la carte (runtime/supervision/cards/<id>.json), slot vivant seulement
+    classSince: str | None = None
+    episodes: list[SupervisionEpisodeView]
+
+
+class SupervisionWakeView(View):
+    run: str
+    at: str | None = None
+    reason: str
+    status: str                     # running | done | failed | stopped | lost | unknown
+    wakesToday: int
+
+
+class SupervisionMemoView(View):
+    text: str
+    at: str
+
+
+class SupervisionMessageView(View):
+    at: str
+    from_: str = Field(alias="from")
+    text: str
+    state: Literal["pending", "read", "reply"]
 
 
 class SupervisionInstanceView(View):
@@ -835,11 +866,43 @@ class SupervisionInstanceView(View):
     lastFailureAt: str | None = None
     down: bool                      # vivante et 2 réveils ratés de suite (taskmaster_wake.FAILURES)
     slots: list[SupervisionSlotView]
+    wake: SupervisionWakeView | None = None
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionCostView(View):
+    family: str                     # tm-<board> | boardmaster
+    spentUsd: float
+    capUsd: float
+
+
+class BoardMasterReportView(View):
+    text: str
+    at: str | None = None
+
+
+class SupervisionToldView(View):
+    at: str
+    text: str
 
 
 class BoardMasterView(View):
     state: Literal["absent", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque (SUP-13)
     failures: int
+    report: BoardMasterReportView | None = None
+    tellDirector: list[SupervisionToldView]
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionAsideView(View):
+    at: str
+    by: str
+    card: str
+    q: str
+    a: str
+    costUsd: float | None = None
 
 
 class SupervisionView(View):
@@ -847,5 +910,7 @@ class SupervisionView(View):
     mode: Literal["off", "dry", "on"]
     paused: Literal["NO_IMPROVE", "PAUSE"] | None = None
     down: list[str]
+    costs: list[SupervisionCostView]
     instances: list[SupervisionInstanceView]
     boardMaster: BoardMasterView
+    asides: list[SupervisionAsideView]

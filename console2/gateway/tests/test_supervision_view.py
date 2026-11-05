@@ -37,8 +37,23 @@ def test_the_overview_is_served_with_instants_only(client, seeded):
     slots = body["instances"][0]["slots"]
     assert [s["card"] for s in slots] == [s0, s1, s2] and slots[0]["outcome"] == "landed" and slots[0]["endedAt"].endswith("Z")
     assert "outcome" not in slots[1]
-    assert body["boardMaster"] == {"state": "absent", "failures": 0}
+    assert body["boardMaster"]["state"] == "absent" and body["boardMaster"]["failures"] == 0
     assert not any(k.lower().endswith(("age", "ages", "agemin")) for k in _keys(body))
+
+
+def test_costs_wakes_classes_episodes_threads_report_and_asides(client, seeded):
+    body = client.get("/api/supervision").json()
+    _, s1, _, s3 = seeded["cards"]
+    assert body["costs"] == [{"family": "tm-self", "spentUsd": 0.42, "capUsd": 5}, {"family": "boardmaster", "spentUsd": 0, "capUsd": 6}]
+    tm1 = body["instances"][0]
+    assert tm1["wake"]["run"] == "w-tm1" and tm1["wake"]["status"] == "done" and tm1["wake"]["wakesToday"] == 2
+    slot = next(s for s in tm1["slots"] if s["card"] == s1)
+    assert slot["cardClass"] == "run-silent" and [e["cause"] for e in slot["episodes"]] == ["run-silent"] and slot["classSince"].endswith("Z")
+    assert [(m["from"], m["state"]) for m in tm1["threads"]] == [("director", "read"), ("tm-self-1", "reply"), ("director", "pending")]
+    assert "bin/test" in tm1["memo"]["text"]
+    bm = body["boardMaster"]
+    assert bm["report"]["text"].startswith("Rien d'urgent") and bm["tellDirector"][0]["text"].startswith(s3)
+    assert [a["q"] for a in body["asides"]] == ["Et le sous-agent ?", "Que fait bin/test ?"] and body["asides"][0]["costUsd"] == 0.02
 
 
 def test_reading_writes_nothing(client):
@@ -50,10 +65,13 @@ def test_reading_writes_nothing(client):
 def test_the_typescript_contract_names_the_model_s_fields():
     """Dérive : chaque type de contract-guildery/supervision.ts a les champs du modèle du même nom."""
     ts = (ROOT / "console2/contract-guildery/supervision.ts").read_text(encoding="utf-8")
-    for name in ("SupervisionView", "SupervisionInstanceView", "SupervisionSlotView", "BoardMasterView"):
+    for name in ("SupervisionView", "SupervisionInstanceView", "SupervisionSlotView", "SupervisionEpisodeView", "SupervisionWakeView",
+                 "SupervisionMemoView", "SupervisionMessageView", "SupervisionCostView", "BoardMasterView", "BoardMasterReportView",
+                 "SupervisionToldView", "SupervisionAsideView"):
         block = re.search(rf"export type {name} = \{{(.*?)\n\}};", ts, re.S)
         assert block, name
-        assert set(re.findall(r"^\s+(\w+)\??:", block[1], re.M)) == set(getattr(models, name).model_fields), name
+        fields = {f.alias or n for n, f in getattr(models, name).model_fields.items()}
+        assert set(re.findall(r"^\s+(\w+)\??:", block[1], re.M)) == fields, name
 
 
 def _keys(d):
