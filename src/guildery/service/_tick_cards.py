@@ -15,6 +15,8 @@ a close:
      `ready`, no `blocked`, no `later`), is resumed with a nudge, CARD_AUTO_TRIES times at most, then one mail `from: cards`
      tells the governor; a `stopped` run is a deliberate gesture, resumed once only by a retry that names it (below);
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
+  The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
+  Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
 
 `runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
 also read. The card's cap is CARD_BUDGET_USD plus every grant, and a grant dated after the last run's start lifts that run's
@@ -27,6 +29,8 @@ A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, 
 `held_since` (its instant) and `held_why` (the limits' cause: PAUSE, POOL, five-hour...) in the state, kept by the refusals
 that follow and cleared by a start or a resume (the supervision's `held` class, SUP-2). Each resume is one line of the action
 ledger runtime/supervision/actions.jsonl {at, by: tick, verb: resume, card, run: <the new run>}, an incident's remedy.
+First, _tick_escalate.sweep: the escalations left unread in the Board Master's inbox, or whose route went back to the
+governor, forwarded to him (SUP-14).
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
@@ -37,6 +41,7 @@ from pathlib import Path
 
 from guildery.domain import episodes, moment
 
+from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
@@ -56,6 +61,10 @@ def cards(p: Pass, x: Ports) -> None:
         return p.step(f"{STEP}: orchestrated cards' sessions started, resumed and told (not run under --dry-run)")
     if p.switches.on("NO_IMPROVE"):
         return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
+    try:
+        _tick_escalate.sweep(p, x, p.clock())
+    except Exception as e:   # the forwarding never stops the step
+        p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
     live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
@@ -131,7 +140,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     if over or cost >= cap:
         if not st["budget_said"]:
             what = f"son dernier run ({last.id}) a dépassé son plafond de {last.budget_exceeded} $" if over else f"{cost:.2f} $ cumulés pour un plafond de {cap:g} $"
-            _mail(p, cid, "card-budget", f"carte {cid} : {what}. Plus aucun run n'est démarré. Le governor peut `tell {last.id if last else role}` s'il veut la relancer.")
+            _mail(p, x, cid, "card-budget", f"carte {cid} : {what}. Plus aucun run n'est démarré. Le governor peut `tell {last.id if last else role}` s'il veut la relancer.")
             st["budget_said"] = True
         return
     st["budget_said"] = False
@@ -171,7 +180,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         return
     if st["respawns"] >= CARD_AUTO_TRIES:
         if not st["capped_said"]:
-            _mail(p, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
+            _mail(p, x, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
                   f"de suite sans que le journal attende quoi que ce soit ; le moteur ne la relance plus. `tell {last.id}` pour la reprendre.")
             st["capped_said"] = True
         return
@@ -242,14 +251,15 @@ def _blocked(p: Pass, cid: str, st: dict, last, x: Ports) -> None:
     if not lines or str(lines[-1].get("at", "")) <= st["blocked_said"]:
         return
     e = lines[-1]
-    _mail(p, cid, "card-blocked", f"carte {cid} bloquée ({e.get('at')}) : {e.get('why')}. Session card-{cid}, run {last.id if last else '(aucun)'} : "
+    _mail(p, x, cid, "card-blocked", f"carte {cid} bloquée ({e.get('at')}) : {e.get('why')}. Session card-{cid}, run {last.id if last else '(aucun)'} : "
           f"`tell {last.id if last else 'card-' + cid}` pour la débloquer.")
     st["blocked_said"] = str(e.get("at"))
 
 
-def _mail(p: Pass, cid: str, slug: str, text: str) -> None:
-    p.post("governor", f"{slug}-{cid}", f"---\nfrom: cards\ncard: {cid}\nat: {p.iso()}\n---\n[@cards] {text}\n")
-    p.log(f"cards: {cid} {slug}, told to the governor")
+def _mail(p: Pass, x: Ports, cid: str, slug: str, text: str) -> None:
+    """One `from: cards` escalation: the governor's mail, or the Board Master's inbox while it holds them (_tick_escalate)."""
+    to = _tick_escalate.escalate(p, x, slug, f"{slug}-{cid}", cid, f"---\nfrom: cards\ncard: {cid}\nat: {p.iso()}\n---\n[@cards] {text}\n")
+    p.log(f"cards: {cid} {slug}, told to the {to}")
 
 
 def _prompt(p: Pass, cid: str, j, template: str) -> str:
