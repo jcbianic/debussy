@@ -283,6 +283,7 @@ class Supervise(Cards):
             if ".retry" in str(path):
                 store.read = read
                 store.write(retry, new)
+                self.ledger(verb="retry", run="r1")    # its ok line: what backs a supervisor's retry (review 3 S1.4)
             return got
         store.read = racing
         h.step("cards")
@@ -342,6 +343,72 @@ class Supervise(Cards):
         self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual(self.state()["respawns"], 1)
+
+    def ledger(self, by="tm-self-1", verb="stop", run="r1", result="ok", minutes=0):
+        at = (self.now + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        p = self.home / "runtime/supervision/actions.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"at": at, "by": by, "verb": verb, "card": "d1", "run": run, "episode": "e", "result": result}) + "\n")
+
+    def test_a_supervisor_retry_counts_only_with_its_ok_line_in_the_ledger_once(self):
+        # review 3 S1.4: a .retry written by hand with a supervisor's `by` zeroed the tries on every pass
+        self.armed()
+        self.put_run(status="stopped")
+        retry = {"at": self.now.isoformat(timespec="seconds"), "by": "tm-self-1", "run": "r1"}
+        self.put("runtime/cards/d1.retry", retry)
+        self.ledger(result="refused: not in custody")
+        self.ledger(by="tm-self-2")
+        self.ledger(run="r0")
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.assertTrue(any("retry by tm-self-1 ignored" in l for l in self.cards_log()), self.cards_log())
+        self.ledger(minutes=1)                       # SupervisorVerbs' `stop`: Sessions.stop, the .retry, then its ok line
+        self.put("runtime/cards/d1.retry", retry)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertTrue(any("resumed after r1 (stopped)" in l for l in self.cards_log()))
+        # the same ok line never backs a second retry
+        self.put("runtime/cards/d1.engine.json", {**self.state(), "respawns": 2})
+        self.put("runtime/cards/d1.retry", retry)
+        self.step()
+        self.assertEqual(self.state()["respawns"], 2)
+
+    def test_a_supervise_retry_then_one_pass_resumes_the_card(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        self.put("runtime/sessions/S-tm.json", {"id": "S-tm", "role": "tm-self-1", "agent": "claude", "status": "done", "session": "S-tm",
+                                                "started_at": "2026-11-03T09:00:00+01:00", "scope": {}, "cwd": "/x"})
+        self.put("runtime/supervision/tm/tm-self-1.json", {"id": "tm-self-1", "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [{"card": "d1", "assigned_at": "2026-11-01T09:00:00+01:00"}], "failures": 0})
+        env = {"GUILDERY_SESSION_ID": "S-tm"}
+        settings = Settings.load(self.home, {}, now=NOW.timestamp())
+        cards = CardJournal(self.home, self.store, settings, self.git_, clock=lambda: self.now, signer=lambda cid: None)
+        sup = Supervision(self.home, self.store, settings, cards, self.svc, clock=lambda: self.now, environ=env)
+        verbs = SupervisorVerbs(self.home, self.store, settings, sup, cards, self.svc, Custody(self.home, self.store),
+                                clock=lambda: self.now, environ=env)
+        self.assertEqual(verbs.call(Call("retry", card="d1")).code, 0)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["respawns"], 1)
+
+    def test_the_director_s_retries_count_ten_a_paris_day(self):
+        self.armed()
+        self.put_run(id="r1", status="stopped")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        for i in range(11):
+            self.put("runtime/cards/d1.engine.json", {**json.loads((self.home / "runtime/cards/d1.engine.json").read_text()), "respawns": 2})
+            self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"} if i % 2
+                     else "2026-01-01T00:00:00+00:00\n")
+            self.step()
+            self.assertEqual(self.state()["respawns"], 0 if i < 10 else 2, i)
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.now += timedelta(days=1)
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        self.step()
+        self.assertEqual(self.state()["respawns"], 0)
 
     def test_a_json_retry_zeroes_the_tries_like_the_legacy_one(self):
         self.armed()

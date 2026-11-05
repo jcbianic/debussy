@@ -24,7 +24,10 @@ budget_exceeded; budget_said is reset once the card is under its cap again. A re
 
 `runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed (renamed to <id>.retry.taken before it is read, so
 a retry a supervisor writes meanwhile is never deleted unread: it waits for the next pass): JSON {"at", "by": director|<role>, "run": <run id>},
-a plain timestamp (legacy) still read. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
+a plain timestamp (legacy) still read. The file is writable by hand, so it is read under runtime/supervision/verbs.lock and
+honoured (_retry_refusal) when `by` is tick; a supervisor's only with the `ok` line its `retry` or `stop` wrote in the action
+ledger for this card and run, each line backing one retry; the Director's (or a legacy one) DIRECTOR_RETRIES a Paris day; one
+not honoured is removed and logged, its tries left. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
 naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
 A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again. The first one is
 `held_since` (its instant) and `held_why` (the limits' cause: PAUSE, POOL, five-hour...) in the state, kept by the refusals
@@ -40,7 +43,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes, moment
+from guildery.domain import episodes, moment, supervise_caps
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
@@ -52,7 +55,10 @@ RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
 MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
-_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": ""}
+DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
+VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
+_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
+               "retry_day": "", "retries": 0, "retry_backed": ""}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -115,19 +121,57 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
     named = None   # the run a « Relancer » names: the only way a stopped run is resumed
     taken = retry.with_name(retry.name + ".taken")   # renamed before it is read: a retry written meanwhile waits for the next pass
     if retry.exists() and not p.dry:
-        retry.replace(taken)
-        st["respawns"], st["capped_said"] = 0, False
-        try:
-            doc = json.loads(p.store.read(taken))
-        except ValueError:   # the legacy plain timestamp
-            doc = None
-        named = str(doc["run"]) if isinstance(doc, dict) and doc.get("run") else None
-        p.remove(taken)
+        with p.store.lock(p.home / VERBS_LOCK):   # a supervisor's retry and its ledger line are written under it: both or none
+            retry.replace(taken)
+            try:
+                doc = json.loads(p.store.read(taken))
+            except ValueError:   # the legacy plain timestamp
+                doc = None
+            doc = doc if isinstance(doc, dict) else {}
+            why = _retry_refusal(p, cid, doc, st)
+            p.remove(taken)
+        if why:
+            p.log(f"cards: {cid} retry by {doc.get('by') or 'director'} ignored: {why}")
+        else:
+            st["respawns"], st["capped_said"] = 0, False
+            named = str(doc["run"]) if doc.get("run") else None
     try:
         _drive(p, x, cid, j, template, runs, st, role, done, named)
     finally:
         if json.dumps(st, sort_keys=True) != before:
             p.write(p.home / STATE.format(cid), st)
+
+
+def _retry_refusal(p: Pass, cid: str, doc: dict, st: dict) -> str:
+    """Why the .retry `doc` is not honoured, "" when it is (review 3 S1.4: the file is writable by hand). `by: tick` as ever; a
+    supervisor's (tm-<board>-<n>, boardmaster) needs the `ok` line its `retry` or `stop` wrote in the action ledger for this card
+    and run, one not backing an earlier retry (`retry_backed`); the Director's, or a legacy plain timestamp, DIRECTOR_RETRIES a
+    Paris day (`retry_day`, `retries`)."""
+    by = str(doc.get("by") or "")
+    if by == "tick":
+        return ""
+    if supervise_caps.kind_of(by):
+        run, backed = str(doc.get("run") or ""), moment.parse(st["retry_backed"]) if st["retry_backed"] else None
+        for line in str(p.store.read(p.home / episodes.ACTIONS) or "").splitlines():
+            try:
+                a = json.loads(line)
+            except ValueError:
+                continue
+            at = moment.parse(a.get("at")) if isinstance(a, dict) and isinstance(a.get("at"), str) else None
+            if (at is None or a.get("by") != by or a.get("verb") not in ("retry", "stop") or a.get("card") != cid
+                    or str(a.get("run") or "") != run or str(a.get("result") or "").split(" ", 1)[0] != "ok"
+                    or (backed is not None and at <= backed)):
+                continue
+            st["retry_backed"] = a["at"]
+            return ""
+        return f"no ok retry or stop of {by} on {run or 'no run'} in the action ledger"
+    day = p.clock().astimezone(moment.PARIS).date().isoformat()
+    if st["retry_day"] != day:
+        st["retry_day"], st["retries"] = day, 0
+    if st["retries"] >= DIRECTOR_RETRIES:
+        return f"{DIRECTOR_RETRIES} retries already today"
+    st["retries"] += 1
+    return ""
 
 
 def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int],
