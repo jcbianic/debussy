@@ -93,16 +93,17 @@ class Cloud:
 
     # ------------------------------------------------------------------ the Director's message
 
-    def tell(self, rec: dict, message: str):
-        """Queued into the cloud session by Claude Code (which returns at once), whether a turn runs or not; a copy
-        in runtime/tell/<session>/sent/. The session works again and nobody watches its end: its branch is held."""
-        from guildery.service.sessions import SessionError, Told
+    def tell(self, rec: dict, message: str, sender: str = "director"):
+        """Queued into the cloud session by Claude Code (which returns at once), whether a turn runs or not, under the header of
+        its `sender` (Sessions' `_tell_header`); a copy in runtime/tell/<session>/sent/. The session works again and nobody
+        watches its end: its branch is held."""
+        from guildery.service.sessions import SessionError, Told, _tell_header
         o = self._o
         key = rec.get("session") or rec["id"]
         at = o._now()
         improve = ImproveCloud.is_improve(rec)
         front = self._improve.before_tell(rec) if improve else ""
-        text = f"The Director wrote to you from the console ({at}). Act on it, then end with a short answer to him (French, plain).\n\n{front}{message}\n"
+        text = f"{_tell_header([sender], at)}\n{front}{message}\n"
         try:
             o._runner.cloud_send(key, text)
         except CloudError as e:
@@ -112,7 +113,7 @@ class Cloud:
             self._improve.resume_watch(rec)
         now = o._clock()
         stamp = now.strftime("%Y%m%dT%H%M%S") + f"{now.microsecond * 1000:09d}"
-        o._store.write(o._tell / key / "sent" / f"{stamp}.md", f"---\nfrom: director\nat: {at}\nto: {rec['id']}\n---\n{message}\n")
+        o._store.write(o._tell / key / "sent" / f"{stamp}.md", f"---\nfrom: {sender}\nat: {at}\nto: {rec['id']}\n---\n{message}\n")
         return Told("queued", key)
 
     # ------------------------------------------------------------------ what a closed record may leave behind

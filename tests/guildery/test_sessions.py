@@ -348,6 +348,43 @@ class Tell(Case):
         self.assertEqual(self.record(told.run)["resumed_from"], s.id)
         self.assertEqual(self.agent.launches[-1][1], s.id)
 
+    def idle(self):
+        s = self.svc.open("dept-qa", "go")
+        self.agent.progress(s.id, cost_est=0, transcript="/t/a.jsonl")
+        self.end(s, result="ok")
+        return s
+
+    def test_the_sender_sets_the_front_matter_and_the_header_never_says_the_director_for_another(self):
+        for sender, head in (("engine", "Engine relay, not the Director"),
+                             ("taskmaster", "Supervisor note, not the Director: advice, never an answer nor a Go"),
+                             ("boardmaster", "Supervisor note, not the Director: advice, never an answer nor a Go")):
+            s = self.idle()
+            self.assertEqual(self.svc.tell(s.id, f"from {sender}", sender=sender).outcome, "resumed")
+            prompt = self.agent.launches[-1][0].prompt_file.read_text()
+            self.assertTrue(prompt.startswith(head), prompt)
+            self.assertNotIn("The Director wrote", prompt)
+            [sent] = (self.home / "runtime/tell" / s.id / "sent").glob("*.md")
+            self.assertTrue(sent.read_text().startswith(f"---\nfrom: {sender}\n"), sender)
+
+    def test_a_mixed_batch_names_each_sender_under_a_neutral_header(self):
+        s = self.svc.open("dept-qa", "go")
+        self.agent.progress(s.id, cost_est=0.1, transcript="/t/a.jsonl")
+        self.svc.tell(s.id, "le footer", sender="director")
+        self.svc.tell(s.id, "il tourne en rond", sender="taskmaster")
+        self.agent.finish(s.id, result="done")
+        self.svc.wait(s.id)
+        prompt = self.agent.launches[-1][0].prompt_file.read_text()
+        self.assertFalse(prompt.startswith("The Director wrote"), prompt)
+        self.assertIn("## 2026-11-03T13:00:00+01:00 · the Director\nle footer", prompt)
+        self.assertIn("## 2026-11-03T13:00:00+01:00 · supervisor note (advice, not the Director)\nil tourne en rond", prompt)
+
+    def test_an_unknown_sender_is_2_and_queues_nothing(self):
+        s = self.idle()
+        with self.assertRaises(SessionError) as c:
+            self.svc.tell(s.id, "x", sender="bot")
+        self.assertEqual(c.exception.code, 2)
+        self.assertEqual(list((self.home / "runtime/tell").glob("**/*.md")), [])
+
     def test_refusals(self):
         s = self.svc.open("dept-qa", "go", thread="dept-qa-20261103-120000")
         with self.assertRaises(SessionError) as c:
