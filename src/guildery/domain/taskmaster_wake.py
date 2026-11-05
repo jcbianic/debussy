@@ -11,7 +11,8 @@ passes the instance's state (the `wake` sub-document of runtime/supervision/tm/<
       the inbox holds n messages                     wake, reason `inbox (n)`
       a card needing judgment whose `cls|key` is     wake, reason `changed: d14 run-silent, d15 blocked`
         not what the instance last judged (`seen`)
-      the digest changed, nothing needs judgment     save the digest and `seen` at once, no wake
+      the digest (or `flagged`) changed, nothing     save the digest and `seen` at once, no wake
+        needs judgment
       otherwise                                      nothing
   A wake's digest, `seen` and `flagged` are what to commit once it ends done (or stopped): until then they are pending, and a
   failed, lost or over-budget wake leaves the last committed ones, so the same change is tried again. `flagged` holds
@@ -94,6 +95,25 @@ def _seen(mark: str | None, c: CardClass) -> bool:
     return mark == mark_of(c) or (mark is not None and cls == c.cls and c.cls in _WAIT_CLASSES and supervision.same_key(key, c.key))
 
 
+def _kept(flagged: Iterable[str], classes: list[CardClass]) -> tuple[str, ...]:
+    """The flags of the cards still in custody; an old bare one (`card|item`, before review 1's X2) is rewritten once to the
+    stamped key of the class it matches, or dropped if it matches none, so its loose match never outlives that ask (review 3)."""
+    now = {c.card: c for c in classes}
+    out: list[str] = []
+    for f in flagged:
+        card, _, key = f.partition("|")
+        c = now.get(card)
+        if c is None:
+            continue
+        if "@" not in key:
+            if not supervision.same_key(key, c.key):
+                continue
+            f = f"{card}|{c.key}"
+        if f not in out:
+            out.append(f)
+    return tuple(out)
+
+
 def decide(state: State, classes: list[CardClass], inbox: list[str], *, failures: int, last_failure_at: datetime | None,
            now: datetime, backoff_s: float) -> Decision:
     """This pass's decision for one instance (the table of the module's doc)."""
@@ -105,8 +125,7 @@ def decide(state: State, classes: list[CardClass], inbox: list[str], *, failures
         return Decision(held="failed")
     digest = supervision.digest(classes, inbox)
     seen = {c.card: mark_of(c) for c in classes}
-    cards = {c.card for c in classes}
-    kept = tuple(f for f in state.flagged if f.split("|", 1)[0] in cards)
+    kept = _kept(state.flagged, classes)
     fresh = [c for c in sorted(classes, key=lambda c: c.card) if not judged(c, state)]
     flagged = kept + tuple(f"{c.card}|{c.key}" for c in classes
                            if c.cls == "director-overdue" and f"{c.card}|{c.key}" not in kept)
@@ -115,7 +134,7 @@ def decide(state: State, classes: list[CardClass], inbox: list[str], *, failures
     if fresh:
         return Decision(wake=True, reason="changed: " + ", ".join(f"{c.card} {c.cls}" for c in fresh), digest=digest, seen=seen,
                         flagged=flagged)
-    if digest != state.digest:
+    if digest != state.digest or kept != state.flagged:
         return Decision(save=True, digest=digest, seen=seen, flagged=kept)
     return Decision()
 
