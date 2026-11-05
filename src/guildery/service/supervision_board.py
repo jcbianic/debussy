@@ -14,7 +14,8 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
                counts it (guildery.domain.supervise_caps.spent: the records' cost or running budget, the ledger's costs)
   per instance its last wake (runtime/supervision/wakes/<id>.json and the record it names: status; the day's wakes from the
                tick's `wake` sub-document), each live slot's card class and open episodes (runtime/supervision/cards/<id>.json,
-               one file per slot, never a scan), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
+               one file per slot, never a scan), each slot's last task-master note (its card's journal, memory/log/cards/<id>.jsonl:
+               guildery.domain.supervision_board.last_note), its memo (memory/log/supervision/<id>.md, an excerpt) and its thread
   thread       the inbox messages (inbox/<role>/*.md pending, inbox/<role>/done/*.md read) and the replies (outbox/<role>.jsonl),
                oldest first, the newest 30 (guildery.domain.supervision_board.thread)
   board_master mode (SUP_BM, as the tick reads it), state (absent while operating/prompts/boardmaster.md is missing, off while
@@ -45,6 +46,7 @@ from guildery.service.switches import Switches
 BOARD_MASTER = SUP + "/boardmaster.json"
 REPORT = SUP + "/board.json"
 CARDS = SUP + "/cards/{}.json"
+JOURNAL = "memory/log/cards/{}.jsonl"   # guildery.service.card_journal.CARDS_DIR: a slot's last note
 ASIDES_MAX = 20
 TELL_MAX = 5
 TEXT_MAX = 2000
@@ -104,7 +106,8 @@ class SupervisionBoard:
                           key=lambda e: e["id"])
         return {"card": s.card, "assigned_at": s.assigned_at, "ended_at": s.ended_at, "outcome": s.outcome,
                 "card_class": doc.get("class") if isinstance(doc.get("class"), str) else None,
-                "class_since": _when(doc.get("since")), "episodes": episodes}
+                "class_since": _when(doc.get("since")), "episodes": episodes,
+                "last_note": rules.last_note(_jsonl(self._home / JOURNAL.format(s.card)))}
 
     def _wake(self, inst: Instance, runs: list[Session], now: datetime) -> dict | None:
         doc = self._doc(WAKES.format(inst.id))
