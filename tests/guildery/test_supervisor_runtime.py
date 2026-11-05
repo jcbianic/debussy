@@ -255,5 +255,97 @@ class Ledger(Sup):
         self.assertEqual(self.lines(), [])
 
 
+
+class Caps(Sup):
+    """The gate inside `wake`: the flags (NO_IMPROVE, PAUSE: held, no event), then the family's spend of the Paris day (refused
+    at spent >= cap, one incident.board supervisor-capped a day), then SUP_CONCURRENT, then the same instance running.
+    Spend: ended records' cost_usd, running ones' budget_usd, the ledger's cost_usd. tm-<board>-<n> and dispatch-<board>
+    share family tm-<board> (SUP_TM_DAY_USD 5); boardmaster is apart (SUP_BM_DAY_USD 6)."""
+    n = 0
+
+    def spent(self, role, cost, at="2026-11-03T10:00:00+01:00", status="done"):
+        self.n += 1
+        self.put(f"runtime/sessions/old{self.n}.json", {"id": f"old{self.n}", "role": role, "agent": "claude", "model": "m", "status": status,
+                                                       "started_at": at, "ended_at": at, "session": f"old{self.n}", "cwd": "/x", "title": "t",
+                                                       "scope": {}, "worker": False, "pid": 1, "cost_usd": cost, "budget_usd": 1.0})
+
+    def events(self):
+        p = self.home / "memory/log/events/2026-11-03.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def capped(self):
+        return [e for e in self.events() if e.get("kind") == "incident.board"]
+
+    def test_at_the_cap_no_wake_and_one_incident_a_day(self):
+        self.spent("tm-self-1", 3.0)
+        self.spent("tm-self-2", 2.0)
+        for _ in range(3):
+            w = self.wake()
+            self.assertEqual((w.status, w.cause), ("held", "capped"))
+        self.assertEqual(self.agent.launches, [])
+        [e] = self.capped()
+        self.assertEqual({k: e[k] for k in ("cause", "family", "spent", "cap")},
+                         {"cause": "supervisor-capped", "family": "tm-self", "spent": 5.0, "cap": 5.0})
+
+    def test_the_dispatcher_spends_from_its_board_s_task_masters_cap(self):
+        self.spent("dispatch-self", 3.0)
+        self.spent("tm-self-1", 2.1)
+        self.assertEqual(self.wake("tm-self-2").cause, "capped")
+        self.assertEqual(len(self.capped()), 1)
+
+    def test_under_the_cap_it_opens_and_the_brief_says_the_day_s_budget(self):
+        self.spent("tm-self-1", 3.99)
+        w = self.wake()
+        self.assertEqual(w.status, "opened")
+        self.assertIn("Budget today: 3.99/5 $", self.prompt())
+
+    def test_a_running_wake_counts_its_budget_and_the_ledger_its_costs(self):
+        self.spent("tm-self-1", 3.5)
+        self.sup().act("tm-self-1", "aside", card="c1", cost_usd=0.5, result="ok")
+        self.assertEqual(self.wake("tm-self-2").status, "opened")   # 4.0 spent: opens, its budget (1) now counts
+        self.assertEqual(self.wake("tm-self-3").cause, "capped")    # 5.0
+
+    def test_the_board_master_is_capped_apart(self):
+        self.spent("tm-self-1", 9.0)
+        self.assertEqual(self.wake("boardmaster").status, "opened")
+        self.end(self.svc.list()[0], cost=0.2)
+        self.spent("boardmaster", 5.8)
+        w = self.wake("boardmaster")
+        self.assertEqual(w.cause, "capped")
+        [e] = [e for e in self.capped() if e["family"] == "boardmaster"]
+        self.assertEqual((e["spent"], e["cap"]), (6.0, 6.0))
+
+    def test_another_day_s_spend_does_not_count(self):
+        self.spent("tm-self-1", 9.0, at="2026-11-02T23:59:00+01:00")
+        self.assertEqual(self.wake().status, "opened")
+
+    def test_the_paris_day_counts_not_utc(self):
+        self.spent("tm-self-1", 9.0, at="2026-11-02T23:30:00+00:00")   # 00:30 in Paris, 2026-11-03
+        self.assertEqual(self.wake().cause, "capped")
+
+    def test_the_flags_hold_before_the_cap_and_say_nothing(self):
+        self.spent("tm-self-1", 9.0)
+        for flag, path in (("NO_IMPROVE", "operating/NO_IMPROVE"), ("PAUSE", "operating/PAUSE")):
+            with self.subTest(flag=flag):
+                self.put(path, "motif\n")
+                self.assertEqual((self.wake().status, self.wake().cause), ("held", flag))
+                (self.home / path).unlink()
+        self.assertEqual(self.capped(), [])
+
+    def test_a_running_wake_of_the_same_instance_holds_the_next(self):
+        self.wake()
+        w = self.wake()
+        self.assertEqual((w.status, w.cause), ("held", "busy"))
+        self.assertEqual(len(self.agent.launches), 1)
+
+    def test_sup_concurrent_running_supervisors_hold_the_next(self):
+        self.wake("tm-self-1")
+        self.wake("boardmaster")
+        w = self.wake("tm-other-1")
+        self.assertEqual((w.status, w.cause), ("held", "concurrent"))
+        self.end(self.svc.list(status="running")[0], cost=0.1)
+        self.assertEqual(self.wake("tm-other-1").status, "opened")
+
+
 if __name__ == "__main__":
     unittest.main()

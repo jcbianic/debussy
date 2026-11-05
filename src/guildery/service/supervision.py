@@ -16,6 +16,12 @@ prompt (operating/prompts/taskmaster.md or boardmaster.md; a placeholder until S
 the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the inbox, the cards in custody (the
 caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
+The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
+(tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
+SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; at or over the cap,
+held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
+at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first).
+
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
 
   - its journal (memory/log/cards/<id>.jsonl): the state, the `blocked` line's instant, the Director's oldest open item;
@@ -44,12 +50,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import moment, presence, supervision
+from guildery.domain import limits, moment, presence, supervision
 from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import Session, SessionError, Sessions
+from guildery.service.switches import Switches
 
 TAIL_BYTES = 64 * 1024
 ENGINE = "runtime/cards/{}.engine.json"
@@ -163,8 +170,24 @@ class Supervision:
         if not _INSTANCE.fullmatch(instance or ""):
             raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
         now = self._clock()
+        switches = Switches(self._home, self._settings)
+        for flag in ("NO_IMPROVE", "PAUSE"):
+            if switches.on(flag):
+                return Wake("held", cause=flag, reason=switches.refusal(flag))
+        runs = self._sessions.list()
+        family = _family(instance)
+        cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        spent = self._spent(family, runs, now)
+        if spent >= cap:
+            self._say_capped(family, spent, cap, now)
+            return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today (supervisor-capped)")
+        running = [r for r in runs if r.running and limits.is_supervisor(r.role)]
+        if len(running) >= self._settings.number("SUP_CONCURRENT", 2):
+            return Wake("held", cause="concurrent", reason=f"{len(running)} supervisor wake(s) running (SUP_CONCURRENT)")
+        if any(r.role == instance for r in running):
+            return Wake("held", cause="busy", reason=f"a wake of {instance} is running")
         inbox = self._inbox(instance)
-        prompt = self._prompt(instance, reason, brief, now, inbox)
+        prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
         try:
             run = self._sessions.open(instance, prompt, budget_usd=self._settings.number("SUP_WAKE_USD", 1), tools=WAKE_TOOLS)
         except SessionError as e:
@@ -247,16 +270,44 @@ class Supervision:
         self._store.append(self._home / OUTBOX.format(role), json.dumps(line, ensure_ascii=False) + "\n")
         return line
 
+    # ------------------------------------------------------------------ caps
+
+    def _spent(self, family: str, runs: list[Session], now: datetime) -> float:
+        """The family's spend of `now`'s Paris day: ended runs' cost, running ones' budget, the ledger's costs."""
+        day = now.astimezone(PARIS).date()
+
+        def today(at: str) -> bool:
+            t = moment.parse(at) if at else None
+            return t is not None and t.astimezone(PARIS).date() == day
+
+        total = 0.0
+        for r in runs:
+            if _family(r.role) == family and today(r.started_at):
+                total += (r.budget_usd if r.running else r.cost_usd) or 0.0
+        for line in _jsonl(self._home / ACTIONS):
+            cost = line.get("cost_usd")
+            if (isinstance(cost, (int, float)) and not isinstance(cost, bool) and _family(str(line.get("by") or "")) == family
+                    and today(str(line.get("at") or ""))):
+                total += cost
+        return round(total, 2)
+
+    def _say_capped(self, family: str, spent: float, cap: float, now: datetime) -> None:
+        """One incident.board supervisor-capped per family and Paris day (the day's events are read first)."""
+        for e in self._events(now):
+            if e.get("kind") == "incident.board" and e.get("cause") == "supervisor-capped" and e.get("family") == family:
+                return
+        self._store.log("incident.board", when=now, cause="supervisor-capped", family=family, spent=spent, cap=cap)
+
     def _inbox(self, role: str) -> list[Path]:
         folder = self._home / INBOX.format(role)
         return sorted(folder.glob("*.md")) if folder.is_dir() else []
 
-    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path]) -> str:
+    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> str:
         kind = _kind(instance)
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = _read(self._home / MEMO.format(instance)) or "(none yet)"
         parts = [role.rstrip("\n"), "",
-                 f"## Wake {instance} · {_iso(now)} · reason: {reason}",
+                 f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget,
                  "## Memo (your previous sessions)", memo.rstrip("\n"),
                  "## Inbox", _inbox_text(inbox),
                  "## Cards in custody", brief.rstrip("\n") or "(none)",
@@ -385,6 +436,35 @@ def _inbox_text(files: list[Path]) -> str:
             head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
         out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
     return "\n".join(out) or "(empty)"
+
+
+def _family(role: str) -> str:
+    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
+    if role == "boardmaster":
+        return role
+    if role.startswith("dispatch-") and len(role) > len("dispatch-"):
+        return "tm-" + role[len("dispatch-"):]
+    if role.startswith("tm-") and role.count("-") >= 2:
+        return role.rsplit("-", 1)[0]
+    return ""
+
+
+def _usd(x: float) -> str:
+    return f"{round(x, 2):g}"
+
+
+def _jsonl(p: Path):
+    try:
+        text = p.read_text(errors="replace")
+    except OSError:
+        return
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            yield d
 
 
 def _kind(instance: str) -> str:
