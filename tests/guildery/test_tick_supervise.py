@@ -401,6 +401,14 @@ class WakeDry(WakeCase):
         self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
         self.assertEqual(self.launches(), [])
 
+    def test_an_inbox_message_is_said_once_not_every_tick(self):
+        self.tick(0)
+        Liveness.post(self)
+        for k in range(1, 6):
+            self.tick(k)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+        self.assertEqual(self.launches(), [])
+
     def test_a_dry_run_under_on_prints_the_wake_and_writes_nothing(self):
         self.mode = "on"
         self.tick(0)
@@ -580,6 +588,14 @@ class BoardMasterDry(BoardMasterCase):
         self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
         self.tick(61)
         self.assertEqual(len([l for l in self.log() if "would wake" in l]), 2)
+        self.assertEqual(self.bms(), [])
+
+    def test_an_inbox_message_is_said_once_not_every_tick(self):
+        self.tick(0)
+        self.post(sender="director")
+        for k in range(1, 6):
+            self.tick(k)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 2)   # the first tick's board, then the inbox once
         self.assertEqual(self.bms(), [])
 
     def test_a_dry_run_under_on_prints_the_wake_and_writes_nothing(self):

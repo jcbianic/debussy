@@ -18,9 +18,9 @@ SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
               while it runs): done or stopped commits what it was shown; the 2nd failure in a row is one incident.board
               supervisor-failed and a message in the Board Master's inbox, then SUP_FAIL_BACKOFF_MIN of hold
   wakes       SUP_WAKE: off (default) nobody; dry a `supervise: would wake <id> (<reason>)` line in tick.log and the brief in
-              runtime/supervision/briefs/<id>.md, taken as seen; on one Supervision.wake per instance whose cards changed into
-              a class that needs judgment, or whose inbox holds a message (guildery.domain.taskmaster_wake.decide). A held wake
-              (cap, limits, busy) says nothing and is tried again next pass.
+              runtime/supervision/briefs/<id>.md, taken as seen (said once per digest, an inbox included); on one
+              Supervision.wake per instance whose cards changed into a class that needs judgment, or whose inbox holds a message
+              (guildery.domain.taskmaster_wake.decide). A held wake (cap, limits, busy) says nothing and is tried again next pass.
 SUP-13: then the Board Master (guildery.service._tick_boardmaster, SUP_BM off|dry|on): its liveness and its wake, about hourly
 when the board changed, at once for its inbox; the step line ends `, boardmaster <what>` unless SUP_BM is off.
 
@@ -189,6 +189,8 @@ def _wake(p: Pass, x: Ports, inst, running: bool, scans: dict, now: datetime, se
             x.custody.mark(inst.id, {**doc, **commit})
         return
     if not d.wake:
+        return
+    if mode == "dry" and d.digest == state.digest:   # already said (the inbox names are in the digest): no loop on an inbox
         return
     if p.dry:
         tally["would"] += 1
