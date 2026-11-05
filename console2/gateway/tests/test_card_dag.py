@@ -84,7 +84,7 @@ def test_an_orchestrated_card_serves_its_dag_with_runs_agents_and_edges(restore,
     assert po["transcript"] == "subagents/agent-a1.jsonl" and po["tools"] == [{"name": "Read", "n": 1}] and po["caption"] == "1 appels · 0,01 $"
     assert po["agentId"] == "a1" and po["tokens"] == {"in": 1200, "out": 400, "cacheRead": 10700, "cacheWrite": 300}
     assert po["costUsd"] == pytest.approx(0.00822) and "costApprox" not in po and only_agents_carry_a_budget(nodes)
-    retire = nodes["Retire"]
+    retire = nodes["Retenu"]
     assert retire["digest"] is True and retire["kept"] == "Je garde le besoin"
     assert nodes["Lit idée"]["note"] == "Réveil : une idée" and nodes["↺ Reprise"]["running"] is True
     assert nodes["Go"]["lane"] == "director" and nodes["Go"]["step"] == "go-sent" and nodes["Go"]["waitFrom"] == nodes["Frame"]["id"]

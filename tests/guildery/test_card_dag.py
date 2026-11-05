@@ -116,7 +116,9 @@ class Scenario(unittest.TestCase):
         digests = [n for n in self.dag.nodes if n.digest]
         self.assertEqual(len(digests), 4)
         self.assertEqual([n.kept for n in digests], ["Garde le besoin", "Garde le besoin", "Garde le plan", "Garde le commit"])
-        self.assertTrue(all(n.lane == "orchestrator" and n.label == "Retire" for n in digests))
+        self.assertTrue(all(n.lane == "orchestrator" for n in digests))
+        # the box names the card's step where the orchestrator read the return: the framing before any phase, the last phase after
+        self.assertEqual([n.label for n in digests], ["Cadrage", "Cadrage", "Retenu", "Revue"])
         self.assertEqual(digests[2].caption, "Garde le plan")
         self.assertEqual(digests[0].at, "2026-11-05T10:09:00Z")
 
@@ -185,9 +187,9 @@ class Scenario(unittest.TestCase):
     def test_edges_follow_the_spine_dispatch_and_return(self):
         by = {(self.byid[e.source].label, self.byid[e.target].label, e.kind) for e in self.dag.edges}
         self.assertIn(("Lit idée", "po", "dispatch"), by)
-        self.assertIn(("po", "Retire", "return"), by)
+        self.assertIn(("po", "Cadrage", "return"), by)
         self.assertIn(("Armée", "Lit idée", "human"), by)
-        self.assertIn(("Lit idée", "Retire", "flow"), by)
+        self.assertIn(("Lit idée", "Cadrage", "flow"), by)
         self.assertIn(("Frame", "Réponse", "human"), by)
         self.assertIn(("Réponse", "↺ Reprise", "human"), by)
         self.assertIn(("↺ Reprise", "planner", "dispatch"), by)
@@ -226,7 +228,7 @@ class Scenario(unittest.TestCase):
 
     def test_a_phase_entry_sets_the_phase_of_the_next_node(self):
         self.assertEqual([n.phase for n in self.dag.nodes if n.phase], ["relecture"])
-        self.assertEqual([n.label for n in self.dag.nodes if n.phase], ["Retire"])   # the implementer's digest, 11:59
+        self.assertEqual([n.label for n in self.dag.nodes if n.phase], ["Revue"])   # the implementer's digest, 11:59
         self.assertEqual(by_label(self.dag, "Preuve")[0].command, f"bin/guildery card {CARD} proof bridge/review/improve-x.png")
 
     def test_land_refused_then_ok(self):
@@ -249,6 +251,21 @@ class Scenario(unittest.TestCase):
         self.assertEqual(by_label(self.dag, "Frame")[0].command, f"bin/guildery card {CARD} frame --file memory/log/proposals/{CARD}.json")
         self.assertEqual(by_label(self.dag, "Ready")[0].command, f"bin/guildery card {CARD} ready")
         self.assertEqual(self.dag.nodes[1].command, f"claude -p --session-id {S}")
+
+    def test_a_digest_box_names_the_last_phase_of_the_journal_in_9_characters_at_most(self):
+        phases = [("plan", "Plan"), ("planification", "Plan"), ("implémentation", "Dév."), ("revue", "Revue"), ("preuves", "Preuves"),
+                  ("Conception", "Concept."), ("Relecture", "Revue"), ("atterrissage", "Retenu")]
+        entries, subs, steps = [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context="")], [], []
+        for i, (phase, _) in enumerate(phases):
+            m = 10 + 2 * i
+            entries.append(jl(f"10:{m:02d}", "phase", label=phase))
+            subs.append(sub(f"a{i}", "card-implementer", f"10:{m:02d}", f"10:{m + 1:02d}", f"t{i}"))
+            steps += [call(f"10:{m:02d}", f"t{i}"), Step(z(f"10:{m + 1:02d}"), "say", f"Garde {i}")]
+        d = D.build(CARD, [run(1, "10:00")], steps, subs, entries, [])
+        digests = [n for n in d.nodes if n.digest]
+        self.assertEqual([n.label for n in digests], [want for _, want in phases])
+        self.assertTrue(all(len(n.label) <= 9 for n in digests))
+        self.assertEqual([n.caption for n in digests], [f"Garde {i}" for i in range(len(phases))])   # the caption still keeps the say
 
     def test_say_entries_are_no_nodes(self):
         d = D.build(CARD, [], [], [], [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context=""),
