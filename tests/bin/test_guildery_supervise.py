@@ -185,3 +185,13 @@ class SuperviseVerbs(Verbs):
         self.assertEqual((last["topic"], last["text"]), ("flag", "Le Director doit trancher."))
         self.assertEqual(self.cli("memo", "--", "fini")[0], 0)
         self.assertEqual((self.home / "memory/log/supervision/tm-self-1.md").read_text(), "fini\n")
+
+    def test_reassign_takes_its_destination_and_stop_its_run(self):
+        self.card()
+        code, out, _ = self.cli("reassign", "c1", "--to", "new", environ=self.bm)
+        self.assertEqual(code, 0)
+        self.assertIn("tm-self-3", out)
+        code, _, err = self.cli("stop", "c1", "--run", "R-none", environ=self.bm)
+        self.assertEqual(code, 3)
+        self.assertIn("task-master", err)
+        self.assertEqual(self.cli("aside", "c1", "--", "q?")[0], 2)
