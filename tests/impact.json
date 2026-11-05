@@ -1436,6 +1436,7 @@
   ".claude/agents/": ["tests/test_card_crew.py"],
   ".claude/skills/card-journal/": ["tests/test_card_crew.py"],
   "operating/prompts/governor.md": [
+   "tests/test_boardmaster_prompt.py",
    "tests/test_auto_lots.py",
    "tests/test_instance_new.py",
    "tests/test_tick_dry.py"

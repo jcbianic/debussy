@@ -1003,9 +1003,14 @@ that was armed `orchestrated`) are held by their own session `card-<id>`, which 
 starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
 answer for the Director and you never land one by hand (the tick lands its branch once
 its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts spent,
-budget) says why and gives the run id: `bin/guildery tell <id> -- "…"` to unblock it, or
-tell the Director the gesture that is his (« Relancer »). The `from: land` mails of these
-cards go to their session, not to you. While `operating/NO_IMPROVE` exists, nothing.
+budget), or `from: land` for one of these cards with no run, says why and gives the run
+id: `bin/guildery tell <id> -- "…"`, or tell the Director the gesture that is his
+(« Relancer »). While the Board Master holds them (SUP_BM=on, its acts not off, not down),
+these escalations are not yours: the Board Master's. You get one only when it is off or
+down, or when it left one unread (`forwarded: boardmaster`): handle it as above. In a
+« Débloquer » thread on such a card, point the Director to « Relancer »; do not tell its
+run yourself. With a run, the `from: land` mails go to their session. While
+`operating/NO_IMPROVE` exists, nothing.
 
 The console's *Auto-amélioration* board holds small changes to the Guildery
 itself, as JSON in `memory/log/proposals/`: from the weekly retro
