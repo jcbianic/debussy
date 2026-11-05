@@ -58,6 +58,15 @@ const MdBlocks: FunctionalComponent<{ blocks: Block[] }> = (p) => p.blocks.map(b
 const markdownOf = (body: string): Block[] | null => {
   try { return parseMarkdown(body.slice(0, TEXT_MAX)); } catch { return null; }
 };
+// Une seule analyse par fichier et par changement de texte (pas à chaque rendu, ni deux fois dans le gabarit) : null = pas de rendu markdown.
+const blocksBySrc = computed(() => {
+  const out: Record<string, Block[] | null> = {};
+  for (const f of props.files) {
+    const body = texts.value[f.src]?.body;
+    if (body !== undefined && isMarkdown(f.name)) out[f.src] = markdownOf(body);
+  }
+  return out;
+});
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 async function readText(f: Deliverable) {
@@ -101,7 +110,7 @@ watch(() => props.files.find((f) => f.source === "note")?.src, openNote);
             <p v-if="texts[f.src]?.state === 'loading'" class="muted">{{ L.card.deliverables.loading }}</p>
             <p v-else-if="texts[f.src]?.state === 'error'" class="muted">{{ L.card.deliverables.failed }}</p>
             <template v-else-if="texts[f.src]?.body !== undefined">
-              <div v-if="isMarkdown(f.name) && markdownOf(texts[f.src]!.body!)" class="md"><MdBlocks :blocks="markdownOf(texts[f.src]!.body!)!" /></div>
+              <div v-if="blocksBySrc[f.src]" class="md"><MdBlocks :blocks="blocksBySrc[f.src]!" /></div>
               <pre v-else class="text">{{ texts[f.src]!.body!.slice(0, TEXT_MAX) }}</pre>
               <p v-if="texts[f.src]!.body!.length > TEXT_MAX" class="muted">{{ L.card.deliverables.truncated }}</p>
             </template>

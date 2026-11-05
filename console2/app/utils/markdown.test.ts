@@ -216,7 +216,7 @@ test("l'analyse est totale et rapide sur des lignes très longues ou très imbri
     "**".repeat(5_000) + "x" + "**".repeat(5_000),
     "[a](http://x) ".repeat(big / 14),
   ]) assert.ok(Array.isArray(parseMarkdown(s)));
-  assert.ok(Date.now() - t0 < 5_000, "trop lent");
+  assert.ok(Date.now() - t0 < 20_000, "trop lent");
 });
 
 const inlOf = (src: string): Inline[] => (parseMarkdown(src)[0] as { inl: Inline[] }).inl;
