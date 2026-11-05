@@ -124,5 +124,47 @@ Unchanged cards: d16 (moving), d17 (landing)
         self.assertNotIn("Unchanged cards", text)
 
 
+class Reframe(unittest.TestCase):
+    """A reframed card asks the Director again: its second overdue verdict is a new ask, not the first one flagged (review X2)."""
+    T0 = datetime(2026, 11, 5, 9, 0, tzinfo=timezone.utc)
+
+    def lines(self, n_frames: int) -> list[dict]:
+        z = lambda t: t.isoformat()   # noqa: E731
+        out = [{"at": z(self.T0), "from": "director", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": ""},
+               {"at": z(self.T0), "from": "orchestrator", "kind": "frame", "file": "f.md", "title": "t", "questions": []}]
+        if n_frames > 1:
+            out += [{"at": z(self.T0 + timedelta(hours=1)), "from": "director", "kind": "answer", "verdict": "reframe", "text": "redo"},
+                    {"at": z(self.T0 + timedelta(hours=2)), "from": "orchestrator", "kind": "frame", "file": "f2.md", "title": "t2",
+                     "questions": []}]
+        return out
+
+    def classify(self, lines, now):
+        from guildery.domain.card_log import fold
+        since, item = supervision.wait_of(lines)
+        sig = Signals(card="d1", journal=fold(lines), run_id="r1", run_status="done", wait_since=since, wait_item=item,
+                      director_active=True)
+        return supervision.classify(sig, supervision.Thresholds(), now), sig
+
+    def test_the_second_overdue_frame_wakes_again_and_is_its_own_episode(self):
+        from guildery.domain import episodes
+        th = supervision.Thresholds()
+        now1 = self.T0 + timedelta(minutes=40)
+        c1, sig1 = self.classify(self.lines(1), now1)
+        d = decide(State(), [c1], [], failures=0, last_failure_at=None, now=now1, backoff_s=0)
+        self.assertTrue(d.wake)
+        st = State(d.digest, d.seen, d.flagged)
+        open_, _ = episodes.step({}, c1, sig1, th, now1)
+        moving = CardClass("d1", "moving", "r2", self.T0, False)
+        d = decide(st, [moving], [], failures=0, last_failure_at=None, now=self.T0, backoff_s=0)
+        st = State(d.digest, d.seen, d.flagged) if d.save else st
+        now2 = self.T0 + timedelta(hours=5)
+        c2, sig2 = self.classify(self.lines(2), now2)
+        self.assertEqual((c2.cls, sig2.wait_item), ("director-overdue", "verdict"))
+        self.assertTrue(decide(st, [c2], [], failures=0, last_failure_at=None, now=now2, backoff_s=0).wake)
+        kept, ended = episodes.step(open_, c2, sig2, th, now2)
+        self.assertEqual(len(ended), 1)
+        self.assertNotEqual(kept["director-wait"].id, open_["director-wait"].id)
+
+
 if __name__ == "__main__":
     unittest.main()

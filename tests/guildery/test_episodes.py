@@ -119,7 +119,7 @@ class Step(unittest.TestCase):
         sig = Signals(card="d1", journal=j, run_id="R1", run_status="done", wait_since=T, wait_item="q1", director_active=True)
         self.assertEqual(w.tick(sig, at(1800)).cls, "director-overdue")
         [o] = w.open.values()
-        self.assertEqual((o.cause, o.since, o.key), ("director-wait", T, "q1"))
+        self.assertEqual((o.cause, o.since, o.key), ("director-wait", T, "q1@2026-11-05T14:00:00Z"))
         self.assertEqual(w.tick(replace(sig, director_active=False), at(2400)).cls, "awaiting-director")
         self.assertEqual([x.id for x in w.open.values()], [o.id])
         self.assertEqual(w.ended, [])

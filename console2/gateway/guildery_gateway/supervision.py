@@ -115,6 +115,7 @@ def waits() -> dict[str, WaitingDirectorView]:
         if c.cls not in WAITING or c.since is None:
             continue
         since = iso(c.since)
-        gesture, cta = exchanges.pending(c.card, exchanges.thread_of(c.card) or [], c.key, since)
-        out[c.card] = WaitingDirectorView(since=since, item=c.key, gesture=gesture, cta=cta, overdue=True if c.cls == "director-overdue" else None)
+        item = s.signals.wait_item   # the item's id (the class key adds when it opened)
+        gesture, cta = exchanges.pending(c.card, exchanges.thread_of(c.card) or [], item, since)
+        out[c.card] = WaitingDirectorView(since=since, item=item, gesture=gesture, cta=cta, overdue=True if c.cls == "director-overdue" else None)
     return out

@@ -11,6 +11,7 @@ No I/O, no clock: the caller passes the signals and `now`.
   in_flight(lines, live)                the newest tool call of a transcript tail with no result yet, an Agent/Task call
                                         whose sub-agent is live (its tool_use id in `live`) not counted: it is no leaf
   wait_of(entries)                      when the Director's oldest open item (frame, question, validation) opened, and its id
+                                        (the director classes' key is `<id>@<when it opened>`: one per ask, a reframe's too)
 
 The ladder (design § 3, plus `stopped`, a deliberate stop that must not wake a supervisor):
   closed            verdict close, or landed
@@ -164,7 +165,9 @@ def classify(sig: Signals, th: Thresholds, now: datetime) -> CardClass:
         return _class(sig, "land-stuck", f"{sig.land_refusal[0]}@{_stamp(sig.land_since)}", sig.land_since)
     if j.awaiting == "director":
         overdue = sig.wait_since is not None and _age(sig.wait_since, now) >= th.wait_s and sig.director_active
-        return _class(sig, "director-overdue" if overdue else "awaiting-director", sig.wait_item, sig.wait_since)
+        # The key is the item and when it opened: a reframe's new `verdict` (or a question id reused) is a new ask.
+        key = f"{sig.wait_item}@{_stamp(sig.wait_since)}" if sig.wait_since else sig.wait_item
+        return _class(sig, "director-overdue" if overdue else "awaiting-director", key, sig.wait_since)
     if sig.held_since is not None:
         return _class(sig, "held", _stamp(sig.held_since), sig.held_since)
     if j.ready:
