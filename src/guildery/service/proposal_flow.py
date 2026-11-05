@@ -530,8 +530,8 @@ class ProposalFlow:
             }.get(st, "elle n'a plus rien à avancer"))
 
     def _resume(self, card: Card, facts: CardFacts, st: Stage, auto: bool) -> str:
-        """« Relancer » on an orchestrated card: runtime/cards/<id>.retry (the tick's chore zeroes its tries and resumes the session
-        card-<id>), the incident and a wake. Refused while its session runs, while it waits for the Director, once ready, delivered,
+        """« Relancer » on an orchestrated card: runtime/cards/<id>.retry, JSON {at, by, run} (the tick's chore zeroes its tries and
+        resumes the session card-<id>, a stopped last run too when `run` names it), the incident and a wake. Refused while its session runs, while it waits for the Director, once ready, delivered,
         closed or put off. Returns `card-<id>`."""
         why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.LANDED, Stage.CLOSED)
                else "elle attend ton verdict" if facts.awaiting
@@ -541,11 +541,12 @@ class ProposalFlow:
         if why:
             raise FlowRefused("conflict", why)
         role = f"card-{card.id}"
+        o = facts.orchestrator
         try:
-            self._store.write(f"runtime/cards/{card.id}.retry", self._clock().isoformat(timespec="seconds") + "\n")
+            self._store.write(f"runtime/cards/{card.id}.retry", {"at": self._clock().isoformat(timespec="seconds"),
+                                                                 "by": "tick" if auto else "director", "run": o.id if o else None})
         except OSError as e:
             raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-        o = facts.orchestrator
         since = (o.ended_at or o.started_at) if o else None
         self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "card session resume asked", role)
         self._wake()
@@ -675,7 +676,7 @@ class ProposalFlow:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
-            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None
+            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,

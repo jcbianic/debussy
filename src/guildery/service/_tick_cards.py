@@ -13,10 +13,12 @@ a close:
   3. a queue that waits with no run going is served by Control.deliver;
   4. a last run `failed` or `lost` (not over its budget), or `done` while the journal waits for nothing (no `awaiting`, no
      `ready`, no `blocked`, no `later`), is resumed with a nudge, CARD_AUTO_TRIES times at most, then one mail `from: cards`
-     tells the governor; a `stopped` run is a deliberate gesture and never restarted;
+     tells the governor; a `stopped` run is a deliberate gesture, resumed once only by a retry that names it (below);
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
 
-`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed. The tick is the only writer of the state file.
+`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed: JSON {"at", "by": director|<role>, "run": <run id>},
+a plain timestamp (legacy) still read. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
+naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
 A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again.
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
@@ -89,17 +91,24 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
     st = _state(p, cid)
     before = json.dumps(st, sort_keys=True)
     retry = p.home / RETRY.format(cid)
+    named = None   # the run a « Relancer » names: the only way a stopped run is resumed
     if retry.exists():
         st["respawns"], st["capped_said"] = 0, False
+        try:
+            doc = json.loads(p.store.read(retry))
+        except ValueError:   # the legacy plain timestamp
+            doc = None
+        named = str(doc["run"]) if isinstance(doc, dict) and doc.get("run") else None
         p.remove(retry)
     try:
-        _drive(p, x, cid, j, template, runs, st, role, done)
+        _drive(p, x, cid, j, template, runs, st, role, done, named)
     finally:
         if json.dumps(st, sort_keys=True) != before:
             p.write(p.home / STATE.format(cid), st)
 
 
-def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int]) -> None:
+def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int],
+           named: str | None = None) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
     if j.blocked:
@@ -141,12 +150,12 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             return
         except SessionError as e:
             return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
-    if last.running or last.status == "stopped":
+    if last.running or (last.status == "stopped" and named != last.id):
         return
     waits = j.awaiting or j.ready or j.blocked or j.verdict == "later"
     if last.status == "done" and waits:
         return
-    if last.status not in ("failed", "lost", "done"):
+    if last.status not in ("failed", "lost", "done", "stopped"):
         return
     if st["respawns"] >= CARD_AUTO_TRIES:
         if not st["capped_said"]:
