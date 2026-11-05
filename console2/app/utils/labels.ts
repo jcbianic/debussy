@@ -175,8 +175,8 @@ export const L = {
       questionsOpen: (n: number) => `${n} ${plural(n, "question ouverte", "questions ouvertes")}`,
       // Les questions du cadrage, chaque moment sa seule chose à faire (proposition 2026-11-04-d6) : répondre, attendre le recadrage, trancher.
       answerOrGo: "Réponds, ou Go : la recommandation fait foi",
-      reframing: "Attends : AIOps recadre avec ta réponse",
-      reframingHint: "Go et Ajuster reviennent avec le cadrage recadré. Rien à renvoyer : ta réponse est déjà chez AIOps.",
+      reframing: "Cadrage en cours",
+      reframingHint: "AIOps recadre : ta réponse ou ta note est déjà chez lui. Go et Ajuster reviennent avec le cadrage recadré.",
       reframed: (n: number) => `Recadrée avec ${n > 1 ? `tes ${n} réponses` : "ta réponse"} : Go si ça te va, Ajuster sinon`,
       poolFull: (r: string) => `Carte retenue : ${r}.`, poolHint: "Aucune session ne tourne pour elle : le pool d'auto-amélioration est plein. Elle repart seule dès qu'une place se libère ; tu peux aussi en ouvrir une ici.",
       framingFailed: (r: string) => `Cadrage en échec : ${r}.`, framingRetry: "Le cœur ne le relance pas seul : « Relancer » refait le cadrage.",

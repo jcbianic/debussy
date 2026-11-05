@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Card, CardDetail } from "~/data/types";
+import { reframing } from "~/utils/cards";
 const props = defineProps<{ card: Card; detail: CardDetail; siblings: { label: string; index: number; list: Card[]; prev?: Card; next?: Card } }>();
 
 // Copier l'identifiant : retour immédiat (coche), annoncé aux lecteurs d'écran.
@@ -23,15 +24,9 @@ const state = computed(() => {
   const since = L.card.since(short(c.sinceMin));
   // Livraison arrêtée sans reprise : une carte bloquée ne se présente jamais comme saine ni comme un verdict à donner.
   if (dstatus.value.kind === "stopped") return { label: L.card.status.stopped, since: dstatus.value.sinceMin === undefined ? "" : L.card.since(short(dstatus.value.sinceMin)), ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
-  // AIOps recadre avec ta réponse ou ta note (Ajuster) : la carte est en « Cadrage », rien n'est à toi ; elle revient à « À trancher » au
-  // cadrage réécrit (proposition 2026-11-04-d12).
-  // Sur un Ajuster plus récent que ta dernière réponse, c'est ta note (la règle de la passerelle, steps.adjusting) ; sinon ta réponse.
-  if (c.framing?.status === "adjusting" && c.step === "framing") {
-    const latest = (mins: number[]) => (mins.length ? Math.min(...mins) : Infinity);
-    const answer = latest(props.detail.questions.flatMap((q) => (q.status === "answered" && q.answer ? [q.answer.atMin] : [])));
-    const byNote = !(answer < Infinity && answer <= latest(props.detail.journal.filter((e) => e.kind === "verdict" && e.text.startsWith("Recadrage demandé")).map((e) => e.atMin)));
-    return { label: stepLabel(c.step), since, ask: `Rien à faire : AIOps recadre avec ${byNote ? "ta note" : "ta réponse"}`, tone: "calm", icon: "i-lucide-hourglass" };
-  }
+  // Cadrage en cours (réponse à une question ou Ajuster) : la balle est chez AIOps, rien n'est à toi ; la carte revient à « À trancher »
+  // au cadrage réécrit. Texte neutre : « ta note » ou « ta réponse » serait faux pour une carte orchestrée.
+  if (reframing(c)) return { label: L.tile.reframing, since, ask: L.tile.reframingHint, tone: "calm", icon: "i-lucide-loader-circle" };
   // Refusée à « À valider » (Ajuster) : sa note est repartie à la session de la carte, qui redépose son avant/après.
   if (c.framing?.status === "adjusting" && c.step !== "awaiting-verdict") {
     const n = ((c.framing as { note?: string }).note ?? "").trim();
@@ -98,7 +93,7 @@ const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.d
     <div class="titlerow">
       <h1 :title="card.title">{{ card.title }}</h1>
       <div class="state" :data-tone="state.tone" role="status">
-        <UIcon :name="state.icon" class="size-4 ic" :class="state.tone === 'calm' && 'spin'" aria-hidden="true" />
+        <UIcon :name="state.icon" class="size-4 ic" :class="state.icon === 'i-lucide-loader-circle' && 'spin'" aria-hidden="true" />
         <span class="l1"><b>{{ state.label }}</b> <span class="num">{{ state.since }}</span></span>
         <span class="sep" aria-hidden="true" />
         <span class="l2">{{ state.ask }}</span>
@@ -149,4 +144,6 @@ h1 { margin: 0; max-width: 48ch; font: var(--sk-title-weight) 30px/1.15 var(--sk
 .state[data-tone="blocked"] .l2 { color: var(--sk-ink); font-weight: 600; }
 .state[data-tone="blocked"] .sep { align-self: stretch; height: auto; }
 .state[data-tone="calm"] .ic { color: var(--sk-accent); }
+.spin { animation: spin 1.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>

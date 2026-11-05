@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardDetail } from "~/data/types";
 import { VERDICT_STEPS } from "~/utils/home";
+import { reframing } from "~/utils/cards";
 import type { ProductionContextView } from "../../../contract-guildery/production";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
@@ -34,17 +35,9 @@ const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefin
 // Une réponse ou un Ajuster plus récents que le cadrage le mettent « en ajustement » et la carte repasse en « Cadrage » (la passerelle,
 // proposition 2026-11-04-d12) : AIOps recadre, Go et Ajuster reviennent avec le cadrage réécrit, à « À trancher ».
 const answered = computed(() => props.detail.questions.filter((q) => q.status === "answered" && q.asAtVersion !== undefined));
-const reframing = computed(() => props.card.step === "framing" && props.card.framing?.status === "adjusting");
-// Recadrée sur un Ajuster plus récent que ta dernière réponse : c'est ta note qu'AIOps a (la règle de la passerelle, steps.adjusting ; la
-// carte du client ne porte pas la note, toCard la laisse). Réponses et journal de la fiche sont datés à la même horloge.
-const latest = (mins: number[]) => (mins.length ? Math.min(...mins) : Infinity);
-const byNote = computed(() => {
-  const answer = latest(props.detail.questions.flatMap((q) => (q.status === "answered" && q.answer ? [q.answer.atMin] : [])));
-  return !(answer < Infinity && answer <= latest(props.detail.journal.filter((e) => e.kind === "verdict" && e.text.startsWith("Recadrage demandé")).map((e) => e.atMin)));
-});
-const reframingText = computed(() => byNote.value
-  ? { ask: "Attends : AIOps recadre avec ta note", hint: "Go et Ajuster reviennent avec le cadrage réécrit. Rien à renvoyer : ta note est déjà chez AIOps." }
-  : { ask: L.card.verdict.reframing, hint: L.card.verdict.reframingHint });
+// Cadrage en cours : la balle est chez AIOps (réponse à une question ou Ajuster), l'orchestrée comme l'autre ; la règle est `reframing()`.
+// Le texte est neutre (« réponse » ou « note » selon le journal serait faux pour une carte orchestrée).
+const isReframing = computed(() => reframing(props.card));
 const reframed = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "awaiting-verdict" && !open.value.length && answered.value.length > 0);
 const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
 // Le mode du board (proposition 2026-11-04-d16) : en « Les deux », Go part au défaut et un second Go part à l'autre lieu. Le board
@@ -71,21 +64,21 @@ async function decide(v: "validate" | "adjust" | "reject" | "later", where?: "lo
   // Une rafale de Go : la fiche ouvre aussitôt la suivante qui attend le même verdict sur le même tableau ; aucune, retour au tableau.
   if (v === "validate") { const { next, board } = after(column, decided); await navigateTo(next ? `/board/tasks/${next.task}` : board); }
 }
-defineShortcuts({ meta_enter: () => awaiting.value && !reframing.value && canVerdict.value && !note.value.trim() && decide("validate") });
+defineShortcuts({ meta_enter: () => awaiting.value && !isReframing.value && canVerdict.value && !note.value.trim() && decide("validate") });
 const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));
 const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : ""));
-const attn = computed(() => !reframing.value && (awaiting.value || open.value.length > 0));   // le recadrage attendu n'est pas son tour
+const attn = computed(() => !isReframing.value && (awaiting.value || open.value.length > 0));   // le recadrage attendu n'est pas son tour
 const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(open.value.length) : L.card.verdict.questionsOpen(open.value.length)));
 </script>
 
 <template>
   <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
-      <template v-if="reframing">
-        <p class="ask"><UIcon name="i-lucide-hourglass" class="size-5 ic" />{{ reframingText.ask }}</p>
-        <p class="hint wide">{{ reframingText.hint }}</p>
+      <template v-if="isReframing">
+        <p class="ask" role="status"><UIcon name="i-lucide-loader-circle" class="size-5 ic spin" aria-hidden="true" />{{ L.card.verdict.reframing }}</p>
+        <p class="hint wide">{{ L.card.verdict.reframingHint }}</p>
       </template>
       <template v-else-if="awaiting">
         <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ open.length && fromCore && !validating ? L.card.verdict.answerOrGo : reframed ? L.card.verdict.reframed(answered.length) : words.ask }}</p>
@@ -119,14 +112,14 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
       </template>
     </div>
 
-    <div v-if="awaiting && !reframing && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
+    <div v-if="awaiting && !isReframing && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
       <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" :placeholder="words.placeholder" class="w-full" aria-label="Note du verdict" />
     </div>
     <div v-else class="grow" />
 
     <div class="acts">
       <template v-if="awaiting">
-        <template v-if="canVerdict && !reframing">
+        <template v-if="canVerdict && !isReframing">
         <UButton :label="words.go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" :title="boardWhere && !validating ? `La session part ${placeOf(boardWhere.default)}` : undefined" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
         <UButton v-if="other" :label="`Go ${other}`" :icon="other === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" color="primary" variant="soft" size="lg" :loading="sending" :disabled="sending" :title="`La session part ${placeOf(other)}`" @click="decide('validate', other)" />
         <UButton :label="words.adjust" :icon="words.adjustIcon" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
@@ -138,7 +131,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <CardRetryButton :task="card.task" size="lg" :orchestrated="!!card.orchestrated" />
         <UButton v-if="closable(card) && (stopped || card.blocked)" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="lg" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" />
       </template>
-      <UButton v-else-if="open.length && !reframing" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
+      <UButton v-else-if="open.length && !isReframing" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
       <UButton v-if="thread" label="Orchestration" icon="i-lucide-messages-square" color="neutral" variant="outline" :aria-label="`Orchestration${thread.unread ? `, ${thread.unread} non lus` : ''}`" @click="dock.show(thread.id)">
         <template v-if="thread.unread" #trailing><span class="badge num">{{ thread.unread }}</span></template>
       </UButton>
@@ -153,6 +146,8 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
 .left { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
 .left p { margin: 0; }
 .ask { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; } .ic { color: var(--sk-human); }
+.spin { animation: spin 1.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .calm { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--sk-ink2); }
 .hint { font-size: 12.5px; color: var(--sk-ink2); max-width: 34ch; }
 .bar[data-stopped] { min-height: 64px; background: color-mix(in oklab, var(--sk-bad) 8%, var(--sk-raised)); border-top: 2px dashed var(--sk-bad); }

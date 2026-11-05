@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { Card, CardDetail } from "~/data/types";
+import { reframing } from "~/utils/cards";
 
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const f = computed(() => props.card.framing?.fields);
 const status = computed(() => props.card.framing?.status);
 const statusLabel = { "awaiting-verdict": "attend un verdict", adjusting: "en ajustement", validated: "validé", rejected: "rejeté" } as const;
+// Étape Cadrage et cadrage en ajustement : AIOps recadre, ce n'est plus « en ajustement » côté Director.
+const rf = computed(() => reframing(props.card));
 const statusColor = { "awaiting-verdict": "warning", adjusting: "neutral", validated: "success", rejected: "error" } as const;
 
 // Un champ de périmètre est une liste de chemins si chaque entrée ressemble à un fichier ou un dossier.
@@ -23,7 +26,8 @@ const sessionLink = computed(() => (props.card.session ? `/sessions/${props.card
     <div v-if="f" class="framing">
       <header class="bar">
         <span class="ver mono">v{{ card.framing!.version }}</span>
-        <UBadge :label="statusLabel[status!]" :color="statusColor[status!]" variant="subtle" />
+        <UBadge v-if="rf" :label="L.tile.reframing.toLowerCase()" color="neutral" variant="subtle" :ui="{ leadingIcon: 'animate-spin motion-reduce:animate-none' }" leading-icon="i-lucide-loader-circle" role="status" />
+        <UBadge v-else :label="statusLabel[status!]" :color="statusColor[status!]" variant="subtle" />
         <span v-if="f.trigger" class="trig">Déclencheur : {{ f.trigger }}</span>
       </header>
 

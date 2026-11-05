@@ -40,6 +40,8 @@ les surcharger via `labels.ts`. `rejected` et `review`/`landing` n'existent pas 
 
 **Révisé le 2026-11-03 (proposition d13)** : self a son étape `landing` (« En atterrissage »), après `validation` ; `building` v1 = `go-sent` + `building` + `landing` v2 (une carte self ; `landing` d'un contexte de production reste sa PR ouverte vers la base). Un contexte qui déclare `landing` (Tempo, « PR vers staging ») garde l'id ; `merge_steps` garde le libellé de self, comme pour `delivered`. Le board self range ses colonnes avec `SELF_STACKS` (`boardModel.ts` `stacksFor`) : `[framing, awaiting-verdict] | [go-sent, building, review] | [validation, landing, delivered, closed, rejected]` ; « À valider » ouvre la 3e colonne avec la mise en avant de « Attente du verdict » (`BoardColumn.vue`, `VERDICT_STEPS`, même compteur « à toi »). Les boards de production gardent `DEFAULT_STACKS`.
 
+**Révisé le 2026-11-05 (carte 2026-11-05-d17)** : orchestrée : réponse à une question du cadrage ou Ajuster → Cadrage (journal), 2026-11-05-d17. Le journal de carte porte `reframing` jusqu'au prochain `frame` ; le board et la fiche montrent « Cadrage en cours » (spinner, ni Go ni Ajuster, rien « à toi ») tant que `reframing()` (`cards.ts`) est vrai.
+
 Libellés d'écran dans `console2/app/utils/labels.ts` ; les libellés d'étape viennent du snapshot (`guildery_gateway/steps.py`).
 
 ## 3. Champs de `CardView`
