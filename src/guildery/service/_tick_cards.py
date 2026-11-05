@@ -16,6 +16,10 @@ a close:
      tells the governor; a `stopped` run is a deliberate gesture, resumed once only by a retry that names it (below);
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
 
+`runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
+also read. The card's cap is CARD_BUDGET_USD plus every grant, and a grant dated after the last run's start lifts that run's
+budget_exceeded; budget_said is reset once the card is under its cap again. A resume keeps its run's cap (Sessions.open).
+
 `runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed: JSON {"at", "by": director|<role>, "run": <run id>},
 a plain timestamp (legacy) still read. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
 naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
@@ -28,9 +32,10 @@ Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes
+from guildery.domain import episodes, moment
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
@@ -38,6 +43,7 @@ STEP = "3'' cards"
 CARD_AUTO_TRIES = 2
 STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
+GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": ""}
 
@@ -118,8 +124,9 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     if j.blocked:
         _blocked(p, cid, st, last, x)
     cost = sum(r.cost_usd or 0 for r in runs)
-    cap = p.settings.number("CARD_BUDGET_USD", 60)
-    over = last is not None and bool(last.budget_exceeded)
+    grants = _grants(p, cid)
+    cap = p.settings.number("CARD_BUDGET_USD", 60) + sum(usd for usd, _ in grants)
+    over = last is not None and bool(last.budget_exceeded) and not _granted_since(grants, last)
     if over or cost >= cap:
         if not st["budget_said"]:
             what = f"son dernier run ({last.id}) a dépassé son plafond de {last.budget_exceeded} $" if over else f"{cost:.2f} $ cumulés pour un plafond de {cap:g} $"
@@ -200,6 +207,25 @@ def _held(p: Pass, st: dict, e: SessionError) -> None:
     """A refusal of the limits: held since the first one (kept), its cause."""
     if not st["held_since"]:
         st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
+
+
+def _grants(p: Pass, cid: str) -> list[tuple[float, datetime | None]]:
+    """The card's grants, (usd, when): runtime/cards/<id>.grant.json {"grants": [{usd, by, at, why}]}, a bare grant object
+    also read; an unreadable file, or a grant whose usd is no positive number, counts for nothing."""
+    doc = p.store.read(p.home / GRANT.format(cid))
+    items = doc.get("grants") if isinstance(doc, dict) and "grants" in doc else [doc]
+    out = []
+    for g in items if isinstance(items, list) else []:
+        usd = g.get("usd") if isinstance(g, dict) else None
+        if isinstance(usd, (int, float)) and not isinstance(usd, bool) and usd > 0:
+            out.append((float(usd), moment.parse(g["at"]) if isinstance(g.get("at"), str) else None))
+    return out
+
+
+def _granted_since(grants: list[tuple[float, datetime | None]], run) -> bool:
+    """Whether a grant is dated after `run` started: it lifts that run's budget_exceeded."""
+    start = moment.parse(run.started_at) if run.started_at else None
+    return start is not None and any(at is not None and at > start for _, at in grants)
 
 
 def _answers(x: Ports, cid: str) -> list[dict]:
