@@ -12,7 +12,6 @@ const groups = [
   { label: "Ressources", items: [
     { label: gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page, icon: "i-lucide-gauge", to: "/instance/quota" },
     { label: "Machine", icon: "i-lucide-cpu", to: "/instance/machine" },
-    { label: "Versions et déploiement", icon: "i-lucide-git-branch", to: "/instance/versions" },
   ] },
 ];
 const current = (to: string) => {
