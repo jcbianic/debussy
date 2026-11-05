@@ -211,10 +211,11 @@ def parse_retry(raw: dict) -> str:
     return _task(raw)
 
 
-def parse_problem(raw: dict) -> tuple[str, str, str | None]:
-    """La description, le contexte et le mode (`cardMode`, None : le défaut du board) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
-    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
-    extra = sorted(set(raw) - {"kind", "description", "context", "cardMode"})
+def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
+    """La description, le contexte, le mode (`cardMode`, None : le défaut du board) et la page (`screen`, `""` sans) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
+    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json). La page n'est pour Self que : une chaîne,
+    dont la longueur et les caractères sont jugés par le service (FlowRefused, champ `screen`)."""
+    extra = sorted(set(raw) - {"kind", "description", "context", "cardMode", "screen"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
     text = raw.get("description")
@@ -225,14 +226,19 @@ def parse_problem(raw: dict) -> tuple[str, str, str | None]:
     mode = raw.get("cardMode")
     if mode not in (None, "classic", "orchestrated"):
         raise Refused(400, refusal("invalid", "cardMode : classic ou orchestrated", "cardMode"))
+    screen = raw.get("screen", "")
+    if not isinstance(screen, str):
+        raise Refused(400, refusal("invalid", "screen : une chaîne", "screen"))
     ctx = raw.get("context", "self")
     if ctx == "self":
-        return text.strip(), "", mode
+        return text.strip(), "", mode, screen
+    if screen:
+        raise Refused(400, refusal("invalid", "screen : Auto-amélioration seulement", "screen"))
     if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
         raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
     if mode == "orchestrated":
         raise Refused(400, refusal("invalid", "orchestrée : Auto-amélioration seulement", "cardMode"))
-    return text.strip(), ctx, mode
+    return text.strip(), ctx, mode, ""
 
 
 def _answer_item(raw: dict, prefix: str = "") -> tuple[str, str | None, str | None]:
@@ -444,7 +450,7 @@ def send_retry(task: str) -> str:
         raise flow_refusal(e)
 
 
-def send_idea(text: str, context: str = "", mode: str | None = None) -> str:
+def send_idea(text: str, context: str = "", mode: str | None = None, screen: str = "") -> str:
     """L'idée déposée par le service ; rend son id. Refused sinon. Rien n'est écrit en cas de refus (NO_IMPROVE et idée vide sont refusés avant toute écriture).
     Dans un contexte qui a des entrées, une description qui n'est que la référence d'une issue (<propriétaire>/<dépôt>#<n>) est le Go de cette
     entrée : ContextIntakes.go (l'entrée relue sur GitHub, refusée si elle n'en est plus une ou si elle est déjà lancée)."""
@@ -453,7 +459,7 @@ def send_idea(text: str, context: str = "", mode: str | None = None) -> str:
             pid = flow.get().intakes.go(context, text)
             production.forget_intake(context)
             return pid
-        return flow.get().idea(text, context, mode)
+        return flow.get().idea(text, context, mode, screen=screen)
     except FlowRefused as e:
         raise flow_refusal(e)
 

@@ -10,7 +10,7 @@ from guildery_gateway import commands, flow
 
 class Flow:
     def __init__(self, refuse: FlowRefused | None = None):
-        self.refuse, self.sent = refuse, []
+        self.refuse, self.sent, self.ideas = refuse, [], []
 
     def decide(self, card_id, verdict, note="", where=None):
         if self.refuse:
@@ -18,9 +18,10 @@ class Flow:
         self.sent.append((card_id, verdict, note))
         return "improve-t1" if verdict == "validate" else "m1"
 
-    def idea(self, text, context="", mode=None):
+    def idea(self, text, context="", mode=None, screen=""):
         if self.refuse:
             raise self.refuse
+        self.ideas.append((text, context, mode, screen))
         return "d1"
 
 
@@ -42,3 +43,11 @@ def test_a_refusal_of_the_service_is_a_receipt_with_its_kind(monkeypatch, kind, 
     with pytest.raises(commands.Refused) as e:
         commands.send_idea("x")
     assert e.value.status == status
+
+
+def test_the_page_of_an_idea_is_passed_on_to_the_service(monkeypatch):
+    f = Flow()
+    monkeypatch.setattr(flow, "get", lambda: f)
+    assert commands.send_idea("x", "", None, "/board/self") == "d1"
+    assert commands.send_idea("y") == "d1"
+    assert f.ideas == [("x", "", None, "/board/self"), ("y", "", None, "")]

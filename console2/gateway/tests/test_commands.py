@@ -431,6 +431,26 @@ def test_problem_card_mode_orchestrated_arms_a_card_and_classic_goes_to_aiops(cl
     assert r.status_code == 200 and len(written()) == 1
 
 
+def test_problem_screen_is_written_on_the_armed_row_of_the_card(client):
+    events = HOME / f"memory/log/events/{DAY}.jsonl"   # arming a card appends an event to the shared fake day's file: put it back
+    before = events.read_bytes() if events.exists() else None
+    try:
+        r = problem(client, "Une idée vue depuis le board", extra={"cardMode": "orchestrated", "screen": "/board/self"})
+    finally:
+        events.write_bytes(before) if before is not None else events.unlink(missing_ok=True)
+    assert r.status_code == 200
+    rows = [json.loads(line) for line in (HOME / f"memory/log/cards/{r.json()['task']}.jsonl").read_text().splitlines()]
+    (armed,) = [row for row in rows if row.get("kind") == "armed"]
+    assert armed["screen"] == "/board/self"
+
+
+def test_problem_screen_is_validated_and_needs_self(client):
+    for extra, field in (({"screen": "/x", "context": "production"}, "screen"), ({"screen": 3}, "screen"), ({"cardMode": "orchestrated", "screen": "/une page"}, "screen")):
+        r = problem(client, extra=extra)
+        assert r.status_code == 400 and r.json()["error"]["field"] == field, extra
+    assert written() == []
+
+
 def test_problem_card_mode_is_validated_and_orchestrated_needs_self(client):
     for extra in ({"cardMode": "fancy"}, {"cardMode": 3}, {"cardMode": "orchestrated", "context": "production"}):
         r = problem(client, extra=extra)
