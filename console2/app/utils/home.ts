@@ -5,11 +5,11 @@ import type { Activity, Card, Session } from "../data/types.ts";
 import { ROLE_LABEL, sinceMinutes } from "./sessions.ts";
 import { ACTIVITY_LABEL } from "./vocab.ts";
 
-export type HCard = Pick<Card, "task" | "context" | "step" | "sinceMin" | "title" | "framing" | "blocked" | "deliveryMin">;
+export type HCard = Pick<Card, "task" | "context" | "step" | "sinceMin" | "title" | "framing" | "blocked" | "deliveryMin" | "waitingDirector">;
 export type WaitItem = {
-  kind: "verdict" | "blocked"; task: string; context: string; title: string; waitedMin: number;
-  version?: number; blocked?: NonNullable<Card["blocked"]>;
-  key: string; // verdict : `task:vN` ; bloquée : `task:b:<at>`. Change quand l'attente change.
+  kind: "verdict" | "blocked" | "director"; task: string; context: string; title: string; waitedMin: number;
+  version?: number; blocked?: NonNullable<Card["blocked"]>; waiting?: NonNullable<Card["waitingDirector"]>;
+  key: string; // verdict : `task:vN` ; bloquée : `task:b:<at>` ; attend le Director : `task:d:<item>`. Change quand l'attente change.
 };
 
 const MIN = 60_000;
@@ -17,8 +17,11 @@ const MIN = 60_000;
 export const VERDICT_STEPS = ["awaiting-verdict", "validation"];
 export const toVerdict = (c: HCard) => VERDICT_STEPS.includes(c.step) && !c.blocked;
 
-// Ce qui attend l'humain : un cadrage à trancher, ou une carte bloquée jusqu'à une action (relançable).
-export const needsHuman = (c: Pick<Card, "step" | "blocked">): boolean => VERDICT_STEPS.includes(c.step) || !!c.blocked;
+// Ce qui attend l'humain : un cadrage à trancher, une carte bloquée jusqu'à une action (relançable), ou une carte orchestrée qui
+// attend le Director (une question, un Go, une validation : `waitingDirector`, SUP-5).
+export const needsHuman = (c: Pick<Card, "step" | "blocked" | "waitingDirector">): boolean => VERDICT_STEPS.includes(c.step) || !!c.blocked || !!c.waitingDirector;
+// Ni verdict ni bloquée : une carte qui n'est à toi que parce qu'elle attend le Director (sa question, en construction). Comptée une seule fois.
+const toDirector = (c: HCard) => !!c.waitingDirector && !VERDICT_STEPS.includes(c.step) && !c.blocked;
 // « all » = aucun filtre ; un contexte filtre strictement (Self n'est pas ajouté d'office).
 export const inContext = (c: Pick<Card, "context">, ctx: string): boolean => ctx === "all" || c.context === ctx;
 
@@ -35,8 +38,10 @@ export function featuredOf(cards: HCard[], ctx: string, exclude?: string): HCard
 // La clé d'une attente : elle change quand l'attente change (nouvelle version du cadrage, nouveau blocage). C'est ce que « nouveau » compare d'une visite à l'autre.
 export const verdictKey = (c: Pick<HCard, "task" | "framing">): string => `${c.task}:v${c.framing?.version ?? 0}`;
 export const blockedKey = (task: string, at: string): string => `${task}:b:${at}`;
+export const directorKey = (task: string, item: string): string => `${task}:d:${item}`;
 // Toutes les attentes en cours, tous contextes confondus.
-export const waitKeys = (cards: HCard[]): string[] => cards.filter(needsHuman).map((c) => (c.blocked ? blockedKey(c.task, c.blocked.at) : verdictKey(c)));
+export const waitKeys = (cards: HCard[]): string[] =>
+  cards.filter(needsHuman).map((c) => (c.blocked ? blockedKey(c.task, c.blocked.at) : toDirector(c) ? directorKey(c.task, c.waitingDirector!.item) : verdictKey(c)));
 
 // Depuis quand une carte bloquée attend : la date du blocage ; à défaut (date illisible), son temps dans l'étape.
 const blockedMin = (c: HCard, nowMs: number) => {
@@ -44,8 +49,14 @@ const blockedMin = (c: HCard, nowMs: number) => {
   return Number.isNaN(t) ? c.sinceMin : Math.max(0, (nowMs - t) / MIN);
 };
 
+// Depuis quand une carte attend le Director : l'ouverture de sa question ; à défaut (date illisible), son temps dans l'étape.
+const directorMin = (c: HCard, nowMs: number) => {
+  const t = Date.parse(c.waitingDirector!.since);
+  return Number.isNaN(t) ? c.sinceMin : Math.max(0, (nowMs - t) / MIN);
+};
+
 export function waitingFor(cards: HCard[], ctx: string, nowMs: number): {
-  featured?: HCard; verdicts: WaitItem[]; blocked: WaitItem[]; elsewhere: { n: number; contexts: string[] }; calm: boolean;
+  featured?: HCard; verdicts: WaitItem[]; blocked: WaitItem[]; director: WaitItem[]; elsewhere: { n: number; contexts: string[] }; calm: boolean;
 } {
   const featured = featuredOf(cards, ctx);
   const here = cards.filter((c) => inContext(c, ctx));
@@ -57,13 +68,18 @@ export function waitingFor(cards: HCard[], ctx: string, nowMs: number): {
     .filter((c) => c.blocked)
     .map((c): WaitItem => ({ kind: "blocked", task: c.task, context: c.context, title: c.title, waitedMin: blockedMin(c, nowMs), blocked: c.blocked!, key: blockedKey(c.task, c.blocked!.at) }))
     .sort(byWait);
+  const director: WaitItem[] = here
+    .filter(toDirector)
+    .map((c): WaitItem => ({ kind: "director", task: c.task, context: c.context, title: c.title, waitedMin: directorMin(c, nowMs), waiting: c.waitingDirector!, key: directorKey(c.task, c.waitingDirector!.item) }))
+    .sort(byWait);
   const away = cards.filter((c) => needsHuman(c) && !inContext(c, ctx));
   return {
     ...(featured ? { featured } : {}),
     verdicts,
     blocked,
+    director,
     elsewhere: { n: away.length, contexts: [...new Set(away.map((c) => c.context))].sort() },
-    calm: !featured && !verdicts.length && !blocked.length,
+    calm: !featured && !verdicts.length && !blocked.length && !director.length,
   };
 }
 

@@ -96,9 +96,10 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
 // session). `known: false` = le cœur ne dit pas ses sessions : jamais « à l'arrêt ». Le cœur dit « atterrissage » de lui-même
 // (`landing`) : une preuve positive, valable même quand ses sessions sont inconnues.
 export type Activity = "needs-you" | "landing" | "live" | "idle" | "done" | "unknown";
-export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" } }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; waitingDirector?: unknown }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
-  if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker) return "needs-you";
+  // Une carte orchestrée qui attend le Director (SUP-5) est à toi, même si sa session tourne encore.
+  if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker || card.waitingDirector) return "needs-you";
   if (card.landing) return "landing";
   if (live) return "live";
   return known ? "idle" : "unknown";

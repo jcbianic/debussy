@@ -85,3 +85,9 @@ test("une carte orchestrée garde sa phase, sa raison et ce qu'elle attend ; une
   assert.deepEqual(toCard({ ...view, orchestrated: o }, NOW).orchestrated, o);
   assert.equal(toCard(view, NOW).orchestrated, undefined);
 });
+
+test("une carte qui attend le Director garde son attente telle que le cœur la sert (SUP-5) ; sans elle, rien", () => {
+  const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ? · recommandé : Onglet", overdue: true as const };
+  assert.deepEqual(toCard({ ...view, waitingDirector: w }, NOW).waitingDirector, w);
+  assert.equal(toCard(view, NOW).waitingDirector, undefined);
+});

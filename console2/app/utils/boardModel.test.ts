@@ -95,3 +95,10 @@ test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le re
   assert.ok(Math.max(...recent.map((c) => c.sinceMin)) < Math.min(...archive.map((c) => c.sinceMin)));
   assert.deepEqual(splitRecent(cards.slice(0, 5)).archive, []);
 });
+
+test("une carte en construction qui attend le Director est à toi, même avec une session qui tourne (SUP-5)", () => {
+  const done = (s: string) => s === "delivered";
+  const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ?" };
+  assert.equal(activityOf({ step: "building", waitingDirector: w }, true, true, done), "needs-you");
+  assert.equal(activityOf({ step: "building", waitingDirector: w }, false, false, done), "needs-you");
+});

@@ -189,3 +189,27 @@ test("verdictKey, blockedKey, waitKeys : une clé par attente, la même que cell
   const w = waitingFor([a, b, c, d], "all", NOW);
   assert.deepEqual(waitKeys([a, b, c, d]).sort(), [w.featured && verdictKey(w.featured), ...w.verdicts.map((i) => i.key), ...w.blocked.map((i) => i.key)].sort());
 });
+
+const asking = (task: string, minAgo: number, o: Partial<HCard> = {}): HCard =>
+  card(task, { waitingDirector: { since: at(minAgo), item: "q2", gesture: "answer", cta: "Quelle forme ?" }, ...o });
+
+test("une carte en construction qui attend le Director est à toi, et listée à part : la liste dit ce que compte le compteur (SUP-5)", () => {
+  assert.equal(needsHuman(asking("o", 12)), true);
+  const cards = [asking("o", 12), asking("p", 40), card("q"), verdict("v", 5, { waitingDirector: { since: at(5), item: "verdict", gesture: "go", cta: "Go ?" } })];
+  const w = waitingFor(cards, "all", NOW);
+  assert.deepEqual(w.director.map((i) => [i.kind, i.task, Math.round(i.waitedMin)]), [["director", "p", 40], ["director", "o", 12]]);
+  assert.equal(w.featured?.task, "v");   // un cadrage à trancher reste un verdict : compté une fois
+  assert.equal(w.calm, false);
+  assert.deepEqual(w.director[0]!.waiting, cards[1]!.waitingDirector);
+  assert.deepEqual(waitKeys(cards).sort(), ["o:d:q2", "p:d:q2", "v:v0"]);
+});
+
+test("un seul compte, attentes du Director comprises : à la une + verdicts + bloquées + à toi = les cartes qui ont besoin de l'humain", () => {
+  const cards = [verdict("a", 30), asking("b", 50, { context: "data" }), asking("c", 20), blockedCard("d", 10, { waitingDirector: { since: at(10), item: "q1", gesture: "answer", cta: "?" } }), card("e")];
+  for (const ctx of ["all", "self", "data"]) {
+    const w = waitingFor(cards, ctx, NOW);
+    const n = (w.featured ? 1 : 0) + w.verdicts.length + w.blocked.length + w.director.length;
+    assert.equal(n, cards.filter((c) => inContext(c, ctx) && needsHuman(c)).length, ctx);
+    assert.equal(n + w.elsewhere.n, cards.filter(needsHuman).length, ctx);
+  }
+});
