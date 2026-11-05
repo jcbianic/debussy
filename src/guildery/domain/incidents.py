@@ -8,6 +8,8 @@ machine. The Board Master and the weekly retro read them later. Three generation
   v1       incident.card with no `v` (ProposalFlow._incident, a stalled card restarted): {card, step, since, wait_s, by,
            unblocked, message} -> cause `stall-restart`, detected_by = by, remedies [{by, act: unblocked}], duration = wait_s,
            outcome None
+  board    incident.board with no `v` nor `board`, as the tick and Supervision log them ({cause, instance|family, ...}):
+           read as v2 on this board ("self"), the instance or family as its detail
   core     incident.core of the gateway (a slow request): {method, path, ms, count} -> cause `core-slow`, duration = ms / 1000
 
   normalize(event) -> Incident | None   None for any other kind, or a cause outside CAUSES
@@ -78,9 +80,7 @@ def normalize(event) -> Incident | None:
         ms = _num(event.get("ms"))
         return Incident(kind, "core-slow", at, v=1, detail=f"{_str(event.get('method'))} {_str(event.get('path'))}".strip(),
                         duration_s=ms / 1000 if ms is not None else None)
-    if event.get("v") is None:
-        if kind != "incident.card":
-            return None
+    if event.get("v") is None and kind == "incident.card":
         by = _str(event.get("by"))
         return Incident(kind, "stall-restart", at, v=1, board="self", card=_str(event.get("card")), step=_str(event.get("step")),
                         since=_when(event.get("since")), until=at, duration_s=_num(event.get("wait_s")), detected_by=by,
@@ -90,8 +90,9 @@ def normalize(event) -> Incident | None:
         return None
     remedies = event.get("remedies")
     outcome = event.get("outcome")
-    return Incident(kind, cause, at, v=int(_num(event.get("v")) or 2), episode=_str(event.get("episode")), board=_str(event.get("board")),
-                    card=_str(event.get("card")), step=_str(event.get("step")), detail=_str(event.get("detail")),
+    return Incident(kind, cause, at, v=int(_num(event.get("v")) or 2), episode=_str(event.get("episode")),
+                    board=_str(event.get("board")) or "self", card=_str(event.get("card")), step=_str(event.get("step")),
+                    detail=_str(event.get("detail")) or _str(event.get("instance")) or _str(event.get("family")),
                     since=_when(event.get("since")), until=_when(event.get("until")), duration_s=_num(event.get("duration_s")),
                     detected_by=_str(event.get("detected_by")),
                     remedies=tuple(r for r in remedies if isinstance(r, dict)) if isinstance(remedies, list) else (),
