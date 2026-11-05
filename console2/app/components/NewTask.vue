@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { ProductionContextView } from "../../contract-guildery/production";
+import { cardModeFor, type CardMode } from "~/utils/newTask";
 // FAB + modale : décrire un problème depuis n'importe quel écran. Le cœur cadre le problème et rend une proposition à trancher.
 const { newTask, newTaskFrom, openNewTask } = useOverlays();
 const dock = useChatDock();
-const { gw, addProblem, contexts, context, card } = useConsole();
+const { gw, snap, addProblem, contexts, context, card } = useConsole();
 const route = useRoute();
 const toast = useToast();
 const onCard = useCardRoute(); // sur une page de carte, le bouton vit dans la sidebar
@@ -18,6 +20,15 @@ const tabs = computed(() => [
   ...prod.value.map((c) => ({ value: c.id, label: c.label, color: c.color })),
 ]);
 const targetLabel = computed(() => tabs.value.find((o) => o.value === target.value)?.label ?? "");
+// Le mode de la carte, par idée : proposé pour Self quand la passerelle sert le mode des cartes (le même `cards` du contexte « self » que le
+// sélecteur de l'en-tête du board, qui donne la valeur par défaut). Présélectionné sur celui du board à chaque ouverture ; jamais pour un produit.
+const boardCards = computed(() => ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.cards);
+const cardMode = ref<CardMode>("classic");
+const CARD_MODES = [
+  { value: "classic", label: "Classique", icon: "i-lucide-user-round", hint: "Le cadrage passe par AIOps, comme avant." },
+  { value: "orchestrated", label: "Orchestrée", icon: "i-lucide-workflow", hint: "Une session dédiée cadre, construit et te tient au courant dans l'onglet Échanges." },
+] as const;
+const chooseMode = computed(() => boardCards.value !== undefined && target.value === "self");
 // Le dernier contexte envoyé, retenu en préférence : il sert quand l'écran n'en porte pas (utils/newTask.ts, newTaskContext).
 const last = usePref<string>("debussy-new-task-context", "");
 // À l'ouverture : l'onglet que dicte l'origine (« + » d'un board, FAB, sidebar ou ⌘J). Rouverte après un échec : le produit choisi reste (`kept`).
@@ -25,13 +36,14 @@ let kept = false;
 watch(newTask, (open) => {
   if (!open) { newTaskFrom.value = { from: "screen" }; return; }
   if (kept) { kept = false; return; }
+  cardMode.value = boardCards.value ?? "classic";
   const screen = screenContext({ path: route.path, card: onCard.value ? card(onCard.value)?.context : undefined, filter: context.value });
   target.value = newTaskContext(newTaskFrom.value, { known: tabs.value.map((t) => t.value), screen, last: last.value || undefined });
 });
 // Optimiste : la modale se ferme au clic, le toast « Envoi au cadrage… » devient « Tâche <id> créée » au reçu ;
 // un refus ou une panne rouvre la modale avec le texte saisi (ajouté devant ce qui a été tapé depuis) et l'alerte.
 const { sending, submit: send } = createNewTaskSubmit({
-  send: (description, to) => addProblem(description, to),
+  send: (description, to, mode) => addProblem(description, to, mode),
   close: () => { failure.value = ""; text.value = ""; newTask.value = false; },
   restore: (typed, to, error) => { text.value = text.value.trim() ? `${typed}\n\n${text.value}` : typed; failure.value = error; if (!newTask.value) { kept = true; target.value = to; newTask.value = true; } },
   pending: (to) => {
@@ -44,7 +56,7 @@ const { sending, submit: send } = createNewTaskSubmit({
     };
   },
 });
-const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value); };
+const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value, chooseMode.value ? cardModeFor(target.value, cardMode.value) : undefined); };
 const pick = (i: number) => { const t = tabs.value[i]; if (newTask.value && prod.value.length && t) target.value = t.value; };
 defineShortcuts({
   meta_j: () => canSend.value && openNewTask({ from: "screen" }),
@@ -67,6 +79,13 @@ defineShortcuts({
             <button v-for="(t, i) in tabs" :key="t.value" type="button" role="tab" class="tab" :aria-selected="target === t.value" :style="{ '--c': t.color }" @click="target = t.value">
               <i class="dot" aria-hidden="true" /><span>{{ t.label }}</span>
               <span v-if="i < 3" class="keys" aria-hidden="true"><UKbd value="alt" size="sm" /><UKbd :value="String(i + 1)" size="sm" /></span>
+            </button>
+          </div>
+        </UFormField>
+        <UFormField v-if="chooseMode" label="Mode de la carte" :help="CARD_MODES.find((m) => m.value === cardMode)?.hint">
+          <div class="tabs" role="tablist" aria-label="Mode de la carte">
+            <button v-for="m in CARD_MODES" :key="m.value" type="button" role="tab" class="tab" :aria-selected="cardMode === m.value" :style="{ '--c': 'var(--sk-accent)' }" @click="cardMode = m.value">
+              <UIcon :name="m.icon" class="size-4" aria-hidden="true" /><span>{{ m.label }}</span>
             </button>
           </div>
         </UFormField>
