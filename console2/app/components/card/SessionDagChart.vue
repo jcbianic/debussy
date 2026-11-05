@@ -2,7 +2,7 @@
 // Le DAG de session d'une carte orchestrée (maquette validée, cartes-orchestrees.html) : les couloirs à gauche, le DAG en SVG défilant, le panneau
 // du nœud choisi. Présentation seule : la géométrie vient de `layout`, le stade de `stepAt`, les textes de `stats` (utils/sessionDag.ts).
 import type { CardDagView } from "../../../contract-guildery/orchestrated";
-import { H, LANE_W, LH, W, layout, nextIndex, readable, stats, stepAt } from "~/utils/sessionDag";
+import { H, LANE_W, LH, W, agentBudget, layout, nextIndex, readable, stats, stepAt } from "~/utils/sessionDag";
 
 const props = defineProps<{ dag: CardDagView }>();
 const D = L.card.dag;
@@ -70,6 +70,7 @@ const meta = computed(() => {
   if (n.model) m.push(n.model);
   if (n.calls) m.push(`${n.calls} ${D.toolsUnit}`);
   if (n.run) m.push(`run ${n.run}`);
+  m.push(...agentBudget(n));
   return m;
 });
 // Brief, résumé rendu et retenu : un JSON s'affiche en champs libellés, tout autre texte tel quel.

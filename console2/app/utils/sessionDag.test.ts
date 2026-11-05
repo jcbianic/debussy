@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
-import { edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
+import { agentBudget, edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
 const idx = (id: string) => FIX.nodes.findIndex((n) => n.id === id);
@@ -145,4 +145,27 @@ test("readable : un objet JSON devient des champs, statut, commits, tests d'abor
 test("readable : texte simple, JSON tronqué, tableau, scalaire, objet vide → null (le panneau garde le texte brut)", () => {
   for (const t of ["Garde le besoin…", '{"status":"done","commits":["2b9', '["a"]', '"done"', "42", "{}"]) assert.equal(readable(t), null, t);
   assert.deepEqual(readable(' {"status":"done"}\n'), [{ key: "status", kind: "text", text: "done" }]);
+});
+
+test("agentBudget : le coût d'un sous-agent est une estimation (« ≈ »), puis ses jetons en k à virgule", () => {
+  const po = FIX.nodes.find((n) => n.id === "po")!;
+  assert.deepEqual(agentBudget(po), ["≈ 0,42 $", "1,2 k entrée · 400 sortie · 11 k cache lu"]);
+});
+
+test("agentBudget : un fichier lu en partie dit que le coût est un minimum, l'écriture du cache n'apparaît que si elle est non nulle", () => {
+  const pr = FIX.nodes.find((n) => n.id === "pr")!;
+  assert.deepEqual(agentBudget(pr), ["≈ 0,31 $ (minimum)", "950 entrée · 2,1 k sortie · 48 k cache lu · 3,4 k cache écrit"]);
+});
+
+test("agentBudget : sans coût ni jetons, rien ; l'un sans l'autre, seulement l'un", () => {
+  assert.deepEqual(agentBudget(FIX.nodes.find((n) => n.id === "ar")!), []);
+  assert.deepEqual(agentBudget(FIX.nodes.find((n) => n.id === "o1")!), []);
+  const po = FIX.nodes.find((n) => n.id === "po")!;
+  assert.deepEqual(agentBudget({ ...po, tokens: undefined }), ["≈ 0,42 $"]);
+  assert.deepEqual(agentBudget({ ...po, costUsd: undefined }), ["1,2 k entrée · 400 sortie · 11 k cache lu"]);
+  assert.deepEqual(agentBudget({ ...po, costUsd: 0, tokens: undefined }), ["≈ 0,00 $"]);
+});
+
+test("stats : les coûts par agent ne s'ajoutent jamais au total, qui reste celui des runs", () => {
+  assert.equal(stats(FIX).find((s) => s.key === "cost")!.value, "$8.04");
 });

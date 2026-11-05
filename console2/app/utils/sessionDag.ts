@@ -1,7 +1,8 @@
 // Le DAG de session d'une carte orchestrée : la géométrie de la maquette validée (couloirs, bandes de run, reprises, attentes, arêtes) et ses
 // textes de statistiques. Pur : le composant dessine ce qu'il reçoit ici, rien n'est calculé dans le gabarit.
 import type { CardDagView, DagEdgeView, DagLane, DagNodeView } from "../../contract-guildery/orchestrated.ts";
-import { dur } from "./format.ts";
+import { dur, fmtCost, fmtTokens } from "./format.ts";
+import { L } from "./labels.ts";
 
 export const X0 = 52, STEP = 78, LH = 68, TOP = 40, W = 62, H = 34, LANE_W = 112;
 const RUN_PAD = 6, TAIL = 30, WAIT_MIN = 30, WAIT_MAX = 140, WAIT_PX_PER_MIN = 0.6, ARC = 8;
@@ -130,4 +131,18 @@ export function readable(text: string): ReadableField[] | null {
     if (isObject(v)) return { key, kind: "pairs", pairs: Object.entries(v).map(([k, x]): [string, string] => [k, flat(x)]) };
     return { key, kind: "text", text: flat(v) };
   });
+}
+
+// Le budget d'un nœud d'agent, en puces du panneau : le coût (toujours une estimation au barème, donc « ≈ » ; « (minimum) » quand le fichier du
+// sous-agent n'a été lu qu'en partie), puis ses jetons en k. Vide sans l'un ni l'autre. Jamais ajouté à `stats` : c'est déjà dans le total des runs.
+export function agentBudget(node: Pick<DagNodeView, "costUsd" | "tokens" | "costApprox">): string[] {
+  const B = L.card.dag.budget, out: string[] = [];
+  if (node.costUsd !== undefined) out.push(`${B.cost} ${fmtCost(node.costUsd)}${node.costApprox ? ` ${B.costMin}` : ""}`);
+  const t = node.tokens;
+  if (t) {
+    const parts = [`${fmtTokens(t.in)} ${B.in}`, `${fmtTokens(t.out)} ${B.out}`, `${fmtTokens(t.cacheRead)} ${B.cacheRead}`];
+    if (t.cacheWrite > 0) parts.push(`${fmtTokens(t.cacheWrite)} ${B.cacheWrite}`);
+    out.push(parts.join(" · "));
+  }
+  return out;
 }

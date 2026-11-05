@@ -116,6 +116,7 @@ export const L = {
       stats: { duration: "Durée", agents: "Agents", wait: "Attente Directeur", runs: "Runs", tools: "Outils des agents", cost: "Coût" } as Record<string, string>,
       toggles: { returns: "Retours des agents", waits: "Attentes du Directeur", captions: "Légendes" },
       panel: { brief: "Brief envoyé par l'orchestrateur", returned: "Résumé rendu par l'agent", kept: "Ce que l'orchestrateur en retire", note: "Ce qui se passe", command: "Commande", tools: "Outils de l'agent", transcript: "Transcript", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
+      budget: { cost: "≈", costMin: "(minimum)", in: "entrée", out: "sortie", cacheRead: "cache lu", cacheWrite: "cache écrit" },
       prev: "◀ Précédent", next: "Suivant ▶", prevAria: "Nœud précédent", nextAria: "Nœud suivant", digest: "digest", toolsUnit: "outils", stage: "stade", phase: "phase", live: "en direct",
       graphAria: "DAG de la session : orchestrateur, sous-agents, Directeur, tick",
       partial: "Transcript lu en partie : les nœuds les plus anciens manquent.", empty: "Aucun run : la session n'a pas encore démarré.",
