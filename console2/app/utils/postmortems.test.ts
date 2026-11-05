@@ -23,13 +23,13 @@ test("pmQuery : les filtres de la liste en chaîne de requête, les vides omis",
   assert.equal(pmQuery({ kind: "bm", cause: "", since: "2026-11-01" }), "?kind=bm&since=2026-11-01");
 });
 
-test("pmRead : la liste servie (n, truncated, list) ; un 404 dit un cœur sans post-mortems, un filtre refusé ou un cœur muet leur message", async () => {
+test("pmRead : la liste servie (n, truncated, list) ; une erreur garde le message du relais (démo ou cœur d'avant SUP-17, filtre refusé, cœur muet)", async () => {
   const read = await pmRead(answers(SAMPLE.list), {});
   assert.equal(read.available, true);
   const ok = read as Extract<PmList, { available: true }>;
   assert.deepEqual([ok.n, ok.truncated, ok.list.map((p) => p.id)], [7, false, ["bm-1", "tm-self-9", "tm-self-8", "tm-self-7", "tm-self-6", "tm-self-5", "tm-self-4"]]);
-  const off = await pmRead(fails(httpError(404, "Ce cœur ne sert pas encore les post-mortems")), {});
-  assert.deepEqual(off, { available: false, reason: "le cœur ne sert pas les post-mortems (avant SUP-17)" });
+  const off = await pmRead(fails(httpError(404, "Ce cœur ne sert pas les post-mortems (avant SUP-17)")), {});
+  assert.deepEqual(off, { available: false, reason: "Ce cœur ne sert pas les post-mortems (avant SUP-17)" });
   assert.deepEqual(await pmRead(fails(httpError(400, "cause : run-silent, …")), { cause: "x" }), { available: false, reason: "cause : run-silent, …" });
   assert.deepEqual(await pmRead(fails(httpError(502, "Le cœur ne répond pas")), {}), { available: false, reason: "Le cœur ne répond pas" });
 });
