@@ -167,7 +167,7 @@ const toolMax = computed(() => Math.max(1, ...(cur.value?.node.tools ?? []).map(
   --ln-orch: var(--sk-accent); --ln-plan: var(--sk-info); --ln-impl: var(--sk-ink3); --ln-proof: var(--sk-ok); --ln-dir: var(--sk-human); --ln-land: var(--sk-ink2);
   --ln-po: color-mix(in oklab, var(--st-framing) 35%, var(--sk-warn) 65%);
   --ln-arch: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-info) 40%);
-  --ln-rev: color-mix(in oklab, var(--st-review) 30%, var(--sk-info) 35%, var(--sk-bad) 35%);
+  --ln-rev: color-mix(in oklab, color-mix(in oklab, var(--st-review) 25%, var(--sk-info)) 60%, var(--sk-bad));
   --bg-of: 16%;
   container-type: inline-size;
   background: var(--sk-surface); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; min-width: 0;
