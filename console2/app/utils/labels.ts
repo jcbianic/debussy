@@ -396,6 +396,7 @@ export const L = {
   // Réglages › Interrupteurs : les mêmes drapeaux que la v1 (operating/), les mêmes mots. Les libellés de chaque interrupteur sont dans utils/switches.ts.
   pool: { title: "Places d'auto-amélioration", hint: (max: number) => `Sessions d'auto-amélioration (une par carte) qui peuvent tourner en même temps, sur un pool de ${max} sessions. Le reste va aux chantiers.`,
     value: (running: number, improve: number) => `${running} en cours sur ${improve} places`, less: "Une place de moins", more: "Une place de plus", full: "Plein : les cartes attendent une place.",
+    gauge: (running: number, improve: number) => `${running} places prises sur ${improve}`,
     queued: (n: number) => `${n} Go en file`, atMin: "Aucune place : l'auto-amélioration ne démarre rien.", atMax: (max: number) => `Au plus ${max - 1} : il faut garder une place aux chantiers.`,
     set: (n: number) => `Places d'auto-amélioration : ${n}`, failed: "Refusé" },
   switches: { page: "Interrupteurs", intro: "Les drapeaux de operating/ que la boucle lit : le geste écrit le même fichier que la console de la v1.",
