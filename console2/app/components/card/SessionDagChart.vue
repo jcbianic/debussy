@@ -30,14 +30,18 @@ const showReturns = ref(true), showWaits = ref(true), showCaps = ref(true);
 const scroller = ref<HTMLElement | null>(null);
 const svg = ref<SVGSVGElement | null>(null);
 
-function select(id: string) {
-  sel.value = id;
+// Amène le nœud au milieu du DAG défilant (sans animation à l'ouverture et pour qui préfère moins de mouvement).
+function reveal(id: string, instant = false) {
   const p = byId.value.get(id), box = scroller.value;
   if (!p || !box) return;
-  const left = Math.max(0, p.x - box.clientWidth / 2);
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  box.scrollTo({ left, behavior: reduce ? "auto" : "smooth" });
+  box.scrollTo({ left: Math.max(0, p.x - box.clientWidth / 2), behavior: instant || reduce ? "auto" : "smooth" });
 }
+function select(id: string) {
+  sel.value = id;
+  reveal(id);
+}
+onMounted(() => { if (sel.value) reveal(sel.value, true); });
 function go(d: number) {
   const n = lay.value.nodes;
   if (!n.length) return;
