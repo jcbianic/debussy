@@ -4,10 +4,11 @@ A task-master instance `tm-<board>-<n>` has CAPACITY slots for its lifetime: a s
 ended (never removed, never refilled) when the card ends. No I/O, no clock: the caller passes the registry, the cards' facts
 and `now`.
 
-  plan(reg, cards, now)   one pass: the slots of the ended cards ended (landed | close; a card absent from `cards` keeps its
-                          slot), the cards from their Go on, oldest Go first, to the newest instance of the board with an unused
-                          slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance whose slots
-                          all ended retires when it is full or no longer the newest (it would never get a card again)
+  plan(reg, cards, now, hidden=)  one pass: the slots of the ended cards ended (landed | close; a card absent from `cards`
+                          keeps its slot), the cards from their Go on, oldest Go first, to the newest instance of the board with
+                          an unused slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance
+                          whose slots all ended retires when it is full or no longer the newest (it would never get a card
+                          again). `hidden`: the unreadable instances, set aside (plan's doc), their possible cards `orphans`
   reassign(reg, card, to, now)  the card moved to "new" (a fresh instance) or to an instance with an unused slot, its old slot
                           ended `reassigned` (it still counts); CustodyRefused when it cannot be
   wake_ended(inst, status, now) the consecutive failures after a wake (FAIL_STATUSES: one more; done: back to 0)
@@ -58,6 +59,7 @@ class Instance:
 @dataclass(frozen=True)
 class Registry:
     instances: tuple[Instance, ...] = ()
+    unreadable: tuple[str, ...] = ()    # the files of runtime/supervision/tm/ that are no instance (Custody: read, never planned)
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,8 @@ class Plan:
     spawned: tuple[str, ...] = ()
     released: tuple[tuple[str, str, str], ...] = ()
     retired: tuple[str, ...] = ()
+    orphans: tuple[str, ...] = ()       # cards left unassigned: their holder may be an unreadable instance (plan's `hidden`)
+    faults: tuple[str, ...] = ()        # what the service said this pass (Custody.settle: once per distinct set), else ()
 
 
 def number(instance_id: str) -> int:
@@ -92,21 +96,34 @@ def holder(reg: Registry, card: str) -> str | None:
     return None
 
 
-def _newest(instances: list[Instance], board: str) -> int | None:
-    """The index of the board's instance with the highest n, None when the board has none."""
+def _newest(instances: list[Instance], board: str, hidden: Iterable[str] = ()) -> int | None:
+    """The index of the board's instance with the highest n, None when the board has none or when an unreadable one
+    (`hidden`) has a higher n (it cannot take a card: a fresh instance does)."""
     mine = [i for i, inst in enumerate(instances) if inst.board == board]
-    return max(mine, key=lambda i: number(instances[i].id)) if mine else None
+    k = max(mine, key=lambda i: number(instances[i].id)) if mine else None
+    top = max((number(h) for h in hidden if h.startswith(f"tm-{board}-")), default=0)
+    return None if k is None or top > number(instances[k].id) else k
 
 
-def _spawn(instances: list[Instance], board: str, now: datetime) -> Instance:
-    n = 1 + max((number(i.id) for i in instances if i.board == board), default=0)
+def _spawn(instances: list[Instance], board: str, now: datetime, hidden: Iterable[str] = ()) -> Instance:
+    n = 1 + max([number(i.id) for i in instances if i.board == board] + [number(h) for h in hidden if h.startswith(f"tm-{board}-")],
+                default=0)
     return Instance(id=f"tm-{board}-{n}", board=board, created_at=now)
 
 
-def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self") -> Plan:
+def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self",
+         hidden: Mapping[str, datetime] | None = None) -> Plan:
     """One pass over the registry: end the slots of the cards that ended (a card absent from `cards` is left as it is: a read
     that missed it must not free its slot), assign the cards that have a Go, are not ended and are in no custody, then retire
-    the board's instances whose slots all ended and that are full or no longer the newest."""
+    the board's instances whose slots all ended and that are full or no longer the newest.
+
+    `hidden`: the instances whose file cannot be read ({id: the file's last write}): what they hold is unknown, so the
+    registry is the readable ones, and a card in none of them is assigned only when its Go is later than every unreadable
+    file's last write (no write of that file can hold it); the others are `orphans`, left unassigned until the file is read
+    again. Their ids keep their numbers (a spawn takes the next n), and a newer unreadable instance takes no card: a fresh one
+    does. So no card is ever live in two instances once the file is repaired, and no instance goes over CAPACITY."""
+    hidden = dict(hidden or {})
+    blind = max(hidden.values(), default=None)
     instances = list(reg.instances)
     released = []
     for k, inst in enumerate(instances):
@@ -120,22 +137,25 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
     assigned, spawned = [], []
     waiting = sorted((c.go_at, cid) for cid, c in cards.items()
                      if c.go_at is not None and c.outcome is None and holder(Registry(tuple(instances)), cid) is None)
+    orphans = tuple(cid for go, cid in waiting if blind is not None and go <= blind)
     for _, cid in waiting:
-        k = _newest(instances, board)
+        if cid in orphans:
+            continue
+        k = _newest(instances, board, hidden)
         if k is None or instances[k].retired_at is not None or len(instances[k].slots) >= CAPACITY:
-            instances.append(_spawn(instances, board, now))
+            instances.append(_spawn(instances, board, now, hidden))
             spawned.append(instances[-1].id)
             k = len(instances) - 1
         instances[k] = replace(instances[k], slots=instances[k].slots + (Slot(cid, now),))
         assigned.append((cid, instances[k].id))
     retired = []
-    newest = _newest(instances, board)
+    newest = _newest(instances, board, hidden)
     for k, inst in enumerate(instances):
         if inst.board == board and inst.retired_at is None and all(s.ended_at is not None for s in inst.slots) \
                 and (len(inst.slots) >= CAPACITY or k != newest):
             instances[k] = replace(inst, retired_at=now)
             retired.append(inst.id)
-    return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired))
+    return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired), orphans)
 
 
 class CustodyRefused(Exception):

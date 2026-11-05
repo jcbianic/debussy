@@ -218,6 +218,23 @@ class Custody(Supervise):
         self.assertEqual([s["card"] for s in doc["slots"]], ["d1"])
         self.assertEqual(self.agent.launches, [])
 
+    def test_an_unreadable_instance_file_is_said_once_in_tick_log_and_a_new_card_still_gets_custody(self):
+        # review 3 S3.2: the corrupt file froze custody with no line in tick.log
+        self.armed()
+        self.go()
+        f = self.home / "runtime/supervision/tm/tm-self-1.json"
+        f.write_text("{garbage")
+        os.utime(f, (self.now.timestamp(),) * 2)
+        self.now += timedelta(minutes=5)
+        self.armed("d2")
+        for _ in range(3):
+            self.go()
+            self.now += timedelta(minutes=1)
+        said = [l for l in self.log() if "custody" in l]
+        self.assertEqual(said, ["supervise: custody: tm-self-1.json: unreadable (set aside, not repaired; waiting: d1)"])
+        doc = json.loads((self.home / "runtime/supervision/tm/tm-self-2.json").read_text())
+        self.assertEqual([s["card"] for s in doc["slots"]], ["d2"])
+
     def test_a_dry_run_writes_no_registry(self):
         self.armed()
         self.go(dry=True)

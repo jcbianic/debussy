@@ -14,7 +14,8 @@ lines of the action ledger runtime/supervision/actions.jsonl within the episode.
                                         written again: a tick killed between the write and the state replays into nothing
 
 SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
-  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released
+  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released; an
+              unreadable instance file set aside (its possible cards wait), said once in tick.log with its incident.board
   liveness    each instance's last wake (runtime/supervision/wakes/<id>.json, whoever started it), once ended, counted once in
               its file runtime/supervision/tm/<id>.json (`wake`: digest, seen, flagged, run, status, counted, day; `pending`
               while it runs): done or stopped commits what it was shown; the 2nd failure in a row is one incident.board
@@ -76,7 +77,10 @@ def supervise(p: Pass, x: Ports) -> None:
             p.log(f"supervise: {cid} failed ({type(e).__name__}: {e})")
     if not idle and x.custody is not None and x.cards is not None:
         try:
-            x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+            plan = x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+            if plan.faults:   # said once per distinct set (custody-refused.json), its incident.board custody-orphan logged
+                p.log(f"supervise: custody: {'; '.join(plan.faults)} (set aside, not repaired; waiting: "
+                      f"{', '.join(plan.orphans) or 'none'})")
         except Exception as e:   # custody never stops the step
             p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
     tail = _taskmasters(p, x, scans, now, seen)
