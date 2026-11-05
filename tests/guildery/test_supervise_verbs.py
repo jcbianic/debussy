@@ -6,6 +6,7 @@ its kind allowed the verb, operating/NO_IMPROVE, a live orchestrated card, a tas
 Hermetic: a throwaway home, Sessions on a FakeAgent (test_sessions' Case), the clock NOW (Paris day 2026-11-03)."""
 import json
 import sys
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -593,6 +594,24 @@ class Aside(Verbs):
         tell = self.home / "runtime/tell"
         self.assertEqual([p for p in tell.rglob("*") if p.is_file()] if tell.exists() else [], [])
         self.assertEqual(self.record(run.id)["status"], "running")
+
+    def test_a_digest_aside_runs_in_a_fresh_private_folder_removed_after(self):
+        self.card()
+        seen = []
+
+        class Probe(FakeAsk):
+            def ask(self, a):
+                p = Path(a.cwd)
+                seen.append((a.cwd, p.is_dir() and (p.stat().st_mode & 0o777), sorted(p.iterdir()) if p.is_dir() else None))
+                return super().ask(a)
+        self.asker = Probe()
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        (cwd1, mode, files), (cwd2, _, _) = seen
+        self.assertNotEqual(cwd1, tempfile.gettempdir())
+        self.assertNotEqual(cwd1, cwd2)
+        self.assertEqual((mode, files), (0o700, []))
+        self.assertFalse(Path(cwd1).exists())
 
     def test_the_board_master_asks_too(self):
         self.card("c2")
