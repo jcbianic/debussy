@@ -11,9 +11,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service._tick_cards import _relay  # noqa: E402
+from guildery.repository.settings import Settings  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.custody import Custody  # noqa: E402
+from guildery.service.supervise_verbs import Call, SupervisorVerbs  # noqa: E402
+from guildery.service.supervision import Supervision  # noqa: E402
 from guildery.service.sessions import SessionError  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
+from tests.guildery.test_sessions import NOW  # noqa: E402
 
 PROMPT = "You run card {{CARD_ID}}.\nUse {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n"
 
@@ -405,6 +410,26 @@ class Grants(Cards):
         self.step()
         self.assertEqual(self.opens(), [])
         self.assertTrue(self.state()["budget_said"])
+
+    def test_a_supervise_grant_then_one_pass_moves_the_card_off_class_budget(self):
+        self.over_the_card()
+        self.step()
+        self.put("runtime/sessions/S-tm.json", {"id": "S-tm", "role": "tm-self-1", "agent": "claude", "status": "done", "session": "S-tm",
+                                                "started_at": "2026-11-03T09:00:00+01:00", "scope": {}, "cwd": "/x"})
+        self.put("runtime/supervision/tm/tm-self-1.json", {"id": "tm-self-1", "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [{"card": "d1", "assigned_at": "2026-11-01T09:00:00+01:00"}], "failures": 0})
+        env = {"GUILDERY_SESSION_ID": "S-tm"}
+        settings = Settings.load(self.home, {}, now=NOW.timestamp())
+        cards = CardJournal(self.home, self.store, settings, self.git_, clock=lambda: self.now, signer=lambda cid: None)
+        sup = Supervision(self.home, self.store, settings, cards, self.svc, clock=lambda: self.now, environ=env)
+        verbs = SupervisorVerbs(self.home, self.store, settings, sup, cards, self.svc, Custody(self.home, self.store),
+                                clock=lambda: self.now, environ=env)
+        self.assertEqual([s.card_class.cls for s in sup.scan()], ["budget"])
+        self.assertEqual(verbs.call(Call("grant", card="d1", text="la preuve reste à faire")).code, 0)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertNotEqual([s.card_class.cls for s in Supervision(self.home, self.store, settings, cards, self.svc,
+                                                                    clock=lambda: self.now).scan()], ["budget"])
 
     def test_an_unreadable_grant_file_is_ignored(self):
         self.over_the_card()

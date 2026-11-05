@@ -25,7 +25,8 @@ taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/lo
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
 resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
 zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
-Sessions.stop and a .retry naming it, the tick resumes it once).
+Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
+runtime/cards/<id>.grant.json, its why the text).
 """
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.card_journal import ID, CardJournal, CardRefused
-from guildery.service._tick_cards import RETRY
+from guildery.service._tick_cards import GRANT, RETRY
 from guildery.service.custody import Custody
 from guildery.service.sessions import SessionError, Sessions
 from guildery.service.supervision import ACTIONS, ENGINE, MEMO, Scan, Supervision
@@ -234,6 +235,19 @@ class SupervisorVerbs:
             self._sessions.stop(c.run)
             self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, c.run))
         return f"stop {c.card}: {c.run} stopped, the tick resumes it once at its next pass\n", ""
+
+    def _grant(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        """One run's budget more for the card, CARD_RUN_BUDGET_USD, appended to runtime/cards/<id>.grant.json under the card's
+        lock (a bare grant object of the Director's kept as the first): the tick's cap is CARD_BUDGET_USD plus the grants."""
+        usd = self._settings.number("CARD_RUN_BUDGET_USD", 20)
+        path = self._home / GRANT.format(c.card)
+        with self._store.lock(self._home / CARD_LOCK.format(c.card)):
+            doc = self._store.read(path)
+            grants = doc.get("grants") if isinstance(doc, dict) and "grants" in doc else [doc] if isinstance(doc, dict) else []
+            grants = [g for g in grants if isinstance(g, dict)] if isinstance(grants, list) else []
+            at = self._clock().astimezone(PARIS).isoformat(timespec="seconds")
+            self._store.write(path, {"grants": [*grants, {"usd": usd, "by": who, "at": at, "why": c.text.strip()}]})
+        return f"grant {c.card}: {usd:g} $ more, the tick lifts its budget at its next pass\n", f"{usd:g} $"
 
     # ------------------------------------------------------------------ internal
 
