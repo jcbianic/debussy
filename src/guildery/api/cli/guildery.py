@@ -347,6 +347,8 @@ def _gist(e: dict) -> str:
         text = e["branch"]
     elif k == "blocked":
         text = e["why"]
+    elif k == "note":
+        text = f"[{e['topic']}] {e['text']}"
     else:
         text = ""
     return " ".join(text.split())[:200]

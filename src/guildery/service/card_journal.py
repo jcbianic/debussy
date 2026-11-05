@@ -46,10 +46,37 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
                      ".gif": "image", ".webp": "image", ".md": "md"}   # what bridge/review serves of a card's proof
 PROOF_SUFFIXES = (*DELIVERABLE_KINDS, ".txt")
-_VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready", "frame": "frame"}
-_SENDER = {"armed": "engine", "answer": "director"}   # who writes these lines; every other line is the orchestrator's
+SESSIONS_DIR = "runtime/sessions"
+SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
+_VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready",
+            "frame": "frame", "note": "note"}
+_SENDER = {"armed": "engine", "answer": "director", "note": "taskmaster"}   # who writes these lines; every other line is the orchestrator's
 _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id", "topic"),
-                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",)}
+                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by")}
+
+
+def _in_custody(instance: str, cid: str) -> bool:
+    """Whether the card `cid` is in the custody of the task-master `instance`: none is yet."""
+    return False   # SUP-8: the custody registry
+
+
+def _session_signer(store: StateStore, environ: Mapping[str, str]) -> Callable[[str], str | None]:
+    """The signer of the calling session (GUILDERY_SESSION_ID, its record runtime/sessions/<id>.json): `boardmaster` for the Board
+    Master, the instance for a task-master that has the card in custody, else None (the note is refused)."""
+    sid = environ.get("GUILDERY_SESSION_ID") or ""
+
+    def sign(cid: str) -> str | None:
+        if not SESSION_ID.fullmatch(sid):
+            return None
+        rec = store.read(f"{SESSIONS_DIR}/{sid}.json")
+        role = rec.get("role") if isinstance(rec, dict) else None
+        if role == "boardmaster":
+            return "boardmaster"
+        if isinstance(role, str) and role.startswith("tm-") and _in_custody(role, cid):
+            return role
+        return None
+
+    return sign
 
 
 class CardRefused(Exception):
@@ -63,10 +90,13 @@ class CardRefused(Exception):
 
 class CardJournal:
     """`home`: the state's root (GUILDERY_HOME), `store` its files, `settings` guildery.conf, `git` its checkout (the worktree of a
-    build); `clock()` the aware now (default: Paris)."""
+    build); `clock()` the aware now (default: Paris); `signer(card id)` the name a supervisor `note` is signed with (its `by`), None
+    when the caller may not write one (default: no signer, every note refused)."""
 
-    def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, *, clock: Callable[[], datetime] | None = None):
+    def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, *, clock: Callable[[], datetime] | None = None,
+                 signer: Callable[[str], str | None] | None = None):
         self._home, self._store, self._git = Path(home), store, git
+        self._signer = signer
         self._switches = Switches(self._home, settings)
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._folded: dict[Path, tuple[tuple[int, int], Journal]] = {}   # journal file -> (its mtime_ns and size, its fold)
@@ -78,7 +108,8 @@ class CardJournal:
         code_root = Path(code_root)
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
-        return cls(state, StateStore(state), settings, Git(state))
+        store = StateStore(state)
+        return cls(state, store, settings, Git(state), signer=_session_signer(store, env))
 
     # ------------------------------------------------------------------ reading
 
@@ -113,8 +144,10 @@ class CardJournal:
     def record(self, card_id: str, kind: str, sender: str = "orchestrator", **fields) -> dict:
         """Add one line of `kind` from `sender` and return it. `armed` (the engine's) is the only line a new journal takes; the
         others need an armed orchestrated card and obey `card_log.refusal` (an `ask` with `validate` is a `validate`).
-        An `armed` line is the engine's, an `answer` the Director's, every other the orchestrator's (else CardRefused 2);
-        the orchestrator's are refused while operating/NO_IMPROVE holds. An `ask` without an `id` gets the first free `q<n>`."""
+        An `armed` line is the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
+        CardRefused 2); the orchestrator's and the taskmaster's are refused while operating/NO_IMPROVE holds. An `ask` without an `id`
+        gets the first free `q<n>`. A `note` is signed by the journal (`by`, from the signer; a caller's `by` is 2), and refused (3)
+        when the signer gives no name: no supervisor session, or a card outside its custody."""
         return self._commit(card_id, kind, sender, fields)
 
     def frame(self, card_id: str, doc: dict) -> Path:
@@ -182,7 +215,9 @@ class CardJournal:
             raise CardRefused(2, f"kind: one of {'|'.join(card_log.KINDS)}", (f"kind: one of {'|'.join(card_log.KINDS)}",))
         if sender != _SENDER.get(kind, "orchestrator"):
             raise CardRefused(2, f"from: a {kind} line is the {_SENDER.get(kind, 'orchestrator')}'s", (f"from: {_SENDER.get(kind, 'orchestrator')}",))
-        if sender == "orchestrator" and self._switches.on("NO_IMPROVE"):
+        if kind == "note" and "by" in fields:
+            raise CardRefused(2, "by: a note is signed by the journal", ("by: set by the journal from the calling session",))
+        if sender in ("orchestrator", "taskmaster") and self._switches.on("NO_IMPROVE"):
             raise CardRefused(3, self._switches.refusal("NO_IMPROVE"))
         try:
             with self._store.lock(f"{LOCKS_DIR}/{cid}.lock"):
@@ -191,6 +226,11 @@ class CardJournal:
                 if kind != "armed":
                     self._guard(j, self._verb(kind, fields), kind=kind, cid=cid, fields=fields)
                 fields = {k: v.strip() if isinstance(v, str) else v for k, v in fields.items()}
+                if kind == "note":
+                    by = self._signer(cid) if self._signer else None
+                    if not by:
+                        raise CardRefused(3, "note: no supervisor session holds this card (task-master in custody, or the Board Master)")
+                    fields["by"] = by
                 if kind == "ask" and not fields.get("id"):
                     fields["id"] = card_log.question_id(entries)
                 if precheck:
