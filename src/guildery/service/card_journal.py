@@ -36,6 +36,7 @@ from ..domain.moment import PARIS
 from ..repository.git import Git, GitError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
+from .custody import Custody
 from .switches import Switches
 
 CARDS_DIR = "memory/log/cards"
@@ -55,12 +56,12 @@ _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "ans
                  "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by")}
 
 
-def _in_custody(instance: str, cid: str) -> bool:
-    """Whether the card `cid` is in the custody of the task-master `instance`: none is yet."""
-    return False   # SUP-8: the custody registry
+def _in_custody(home: Path, store: StateStore, instance: str, cid: str) -> bool:
+    """Whether the card `cid` is in the custody of the task-master `instance` (the registry runtime/supervision/tm/)."""
+    return Custody(home, store).holder(cid) == instance
 
 
-def _session_signer(store: StateStore, environ: Mapping[str, str]) -> Callable[[str], str | None]:
+def _session_signer(home: Path, store: StateStore, environ: Mapping[str, str]) -> Callable[[str], str | None]:
     """The signer of the calling session (GUILDERY_SESSION_ID, its record runtime/sessions/<id>.json): `boardmaster` for the Board
     Master, the instance for a task-master that has the card in custody, else None (the note is refused)."""
     sid = environ.get("GUILDERY_SESSION_ID") or ""
@@ -72,7 +73,7 @@ def _session_signer(store: StateStore, environ: Mapping[str, str]) -> Callable[[
         role = rec.get("role") if isinstance(rec, dict) else None
         if role == "boardmaster":
             return "boardmaster"
-        if isinstance(role, str) and role.startswith("tm-") and _in_custody(role, cid):
+        if isinstance(role, str) and role.startswith("tm-") and _in_custody(home, store, role, cid):
             return role
         return None
 
@@ -109,7 +110,7 @@ class CardJournal:
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
         store = StateStore(state)
-        return cls(state, store, settings, Git(state), signer=_session_signer(store, env))
+        return cls(state, store, settings, Git(state), signer=_session_signer(state, store, env))
 
     # ------------------------------------------------------------------ reading
 
