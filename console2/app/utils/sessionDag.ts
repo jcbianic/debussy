@@ -1,0 +1,105 @@
+// Le DAG de session d'une carte orchestrée : la géométrie de la maquette validée (couloirs, bandes de run, reprises, attentes, arêtes) et ses
+// textes de statistiques. Pur : le composant dessine ce qu'il reçoit ici, rien n'est calculé dans le gabarit.
+import type { CardDagView, DagEdgeView, DagLane, DagNodeView } from "../../contract-guildery/orchestrated.ts";
+import { dur } from "./format.ts";
+
+export const X0 = 52, STEP = 78, LH = 68, TOP = 40, W = 62, H = 34, LANE_W = 112;
+const RUN_PAD = 6, TAIL = 30, WAIT_MIN = 30, WAIT_MAX = 140, WAIT_PX_PER_MIN = 0.6, ARC = 8;
+// L'ordre des couloirs, de haut en bas.
+export const LANE_ORDER: DagLane[] = ["director", "orchestrator", "po", "architect", "planner", "implementer", "reviewer", "prover", "land", "other"];
+
+export type EdgeMarker = "a" | "g" | "h" | "l";
+export type DagLayout = {
+  lanes: { lane: DagLane; y: number }[];
+  nodes: { node: DagNodeView; x: number; y: number; i: number }[];
+  runs: { n: number; x1: number; x2: number; label: string }[];
+  resumes: number[];
+  waits: { id: string; x1: number; x2: number; y: number; label: string }[];
+  edges: { from: string; to: string; kind: DagEdgeView["kind"]; marker: EdgeMarker; d: string }[];
+  width: number;
+  height: number;
+};
+
+// Règle de la maquette : même couloir, un fil ; de l'orchestrateur vers un agent, un dispatch ; d'un agent vers l'orchestrateur, un retour ;
+// avec le Directeur, un geste humain ; le reste (tick, land) est du fil.
+export function edgeKind(a: DagLane, b: DagLane): DagEdgeView["kind"] {
+  if (a === b) return "flow";
+  if (a === "orchestrator" && b !== "director" && b !== "land") return "dispatch";
+  if (b === "orchestrator" && a !== "director" && a !== "land") return "return";
+  if (a === "director" || b === "director") return "human";
+  return "flow";
+}
+const MARKER: Record<DagEdgeView["kind"], EdgeMarker> = { dispatch: "a", return: "g", human: "h", flow: "l" };
+const minutes = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 60_000;
+
+export function layout(dag: CardDagView): DagLayout {
+  const lanes = LANE_ORDER.filter((l) => dag.nodes.some((n) => n.lane === l)).map((lane, r) => ({ lane, y: TOP + r * LH }));
+  const rank = new Map(lanes.map((l, r) => [l.lane, r]));
+  const at = new Map<string, { node: DagNodeView; x: number; y: number; i: number }>();
+  let x = X0;
+  const nodes = dag.nodes.map((node, i) => {
+    if (i) {
+      const from = node.waitFrom ? at.get(node.waitFrom) : undefined;
+      const gap = from ? Math.min(WAIT_MAX, Math.max(WAIT_MIN, Math.round(minutes(from.node.at, node.at) * WAIT_PX_PER_MIN))) : 0;
+      x += STEP + gap;
+    }
+    const placed = { node, x, y: TOP + rank.get(node.lane)! * LH + LH / 2, i };
+    at.set(node.id, placed);
+    return placed;
+  });
+
+  const runs = dag.runs.flatMap((r) => {
+    const mine = nodes.filter((p) => p.node.run === r.n);
+    if (!mine.length) return [];
+    const mn = r.state === "running" ? undefined : Math.max(1, minutes(r.startedAt, r.endedAt ?? dag.at));
+    return [{ n: r.n, x1: mine[0]!.x - W / 2 - RUN_PAD, x2: mine.at(-1)!.x + W / 2 + RUN_PAD, label: `run ${r.n} · ${mn === undefined ? "en cours" : dur(mn)}` }];
+  });
+  const waits = nodes.flatMap((p) => {
+    const from = p.node.waitFrom ? at.get(p.node.waitFrom) : undefined;
+    return from ? [{ id: p.node.id, x1: from.x + W / 2 - 10, x2: p.x - W / 2 - 4, y: p.y, label: `attend ${dur(minutes(from.node.at, p.node.at))}` }] : [];
+  });
+  const edges = dag.edges.flatMap((e) => {
+    const a = at.get(e.from), b = at.get(e.to);
+    if (!a || !b) return [];
+    const kind = e.kind ?? edgeKind(a.node.lane, b.node.lane);
+    const ex = b.x - W / 2;
+    let d: string;
+    if (a.node.lane === b.node.lane) d = `M${a.x + W / 2} ${a.y}H${ex}`;
+    else {
+      const down = b.y > a.y;
+      d = `M${a.x} ${a.y + (down ? H / 2 : -H / 2)}V${b.y + (down ? -ARC : ARC)}Q${a.x} ${b.y} ${a.x + ARC} ${b.y}H${ex}`;
+    }
+    return [{ from: e.from, to: e.to, kind, marker: MARKER[kind], d }];
+  });
+  return {
+    lanes, nodes, runs, resumes: runs.slice(1).map((r) => r.x1), waits, edges,
+    width: (nodes.at(-1)?.x ?? X0) + W / 2 + TAIL, height: TOP + lanes.length * LH + 8,
+  };
+}
+
+// Le stade et la phase au nœud i : les derniers posés en remontant (un nœud sans stade garde celui d'avant).
+export function stepAt(nodes: readonly Pick<DagNodeView, "step" | "phase">[], i: number): { step?: string; phase?: string } {
+  let step: string | undefined, phase: string | undefined;
+  for (let j = Math.min(i, nodes.length - 1); j >= 0 && !(step && phase); j--) {
+    step ??= nodes[j]!.step;
+    phase ??= nodes[j]!.phase;
+  }
+  return step || phase ? { step, phase } : {};
+}
+
+export const nextIndex = (i: number, d: number, n: number) => Math.max(0, Math.min(n - 1, i + d));
+
+export type DagStat = { key: "duration" | "agents" | "wait" | "runs" | "tools" | "cost"; value: string };
+const minutesOf = (ms: number) => ms / 60_000;
+export function stats(dag: CardDagView): DagStat[] {
+  const s = dag.stats;
+  const out: DagStat[] = [
+    { key: "duration", value: dur(minutesOf(s.durationMs)) },
+    { key: "agents", value: s.agents ? `${s.agents} · ${dur(minutesOf(s.agentMs))}` : "0" },
+    { key: "wait", value: dur(minutesOf(s.waitMs)) },
+    { key: "runs", value: s.runs > 1 ? `${s.runs} (dont ${s.runs - 1} reprise${s.runs > 2 ? "s" : ""})` : String(s.runs) },
+    { key: "tools", value: String(s.tools) },
+  ];
+  if (s.costUsd !== undefined) out.push({ key: "cost", value: `$${s.costUsd.toFixed(2)}` });
+  return out;
+}
