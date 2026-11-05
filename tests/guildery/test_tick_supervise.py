@@ -370,6 +370,20 @@ class Liveness(WakeCase):
         self.assertEqual([(e["status"], e["failures"]) for e in failures], [("over-budget", 1)])
         self.assertEqual(len(self.launches()), 2)   # the same change, tried once more
 
+    def test_a_wake_that_ends_after_the_last_card_left_is_counted(self):
+        # the board empties while the wake runs (review X4): its end is still counted and its inbox settled
+        self.tick(0)
+        self.post()
+        self.tick(1)
+        [launch] = self.launches()
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.tick(2)                     # d1 leaves the scan: its state file goes
+        self.finish(cost=0.03)
+        self.tick(3)                     # no orchestrated card left
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["run"], wake["status"], wake["counted"], wake["day"]["cost_usd"]), (launch.id, "done", True, 0.03))
+        self.assertEqual((self.inbox("tm-self-1"), len(self.inbox("tm-self-1", "done"))), ([], 1))
+
     def test_the_day_s_cost_is_counted_once_and_the_next_brief_says_it(self):
         self.tick(0)
         self.tick(21)
@@ -565,6 +579,18 @@ class BoardMasterLiveness(BoardMasterCase):
         self.finish_bm()
         self.tick(64)
         self.assertEqual((self.down(), self.state()["failures"], len(self.boards())), (None, 0, 1))
+
+
+class BoardMasterNoCard(BoardMasterCase):
+    def test_a_message_to_the_board_master_is_delivered_with_no_card_on_the_board(self):
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.tick(0)
+        self.assertEqual(self.bms(), [])
+        self.post(text="Director: how is the board?", sender="director")
+        for k in range(1, 4):
+            self.tick(k)
+        [launch] = self.bms()
+        self.assertIn("reason: urgent: inbox (1)", launch.prompt_file.read_text())
 
 
 class BoardMasterDry(BoardMasterCase):
