@@ -443,6 +443,46 @@ class Stop(Verbs):
         self.refused("stop", self.bm, card="c1", run=run.id)
 
 
+class Grant(Verbs):
+    GRANT = "runtime/cards/c1.grant.json"
+
+    def budget(self, cid="c1"):
+        """card-<id>'s run ended and the tick said the budget: class budget."""
+        run = self.card(cid)
+        self.end(run, cost=20.5)
+        self.put(f"runtime/cards/{cid}.engine.json", {"told": 0, "respawns": 0, "budget_said": True})
+        return run
+
+    def test_a_grant_appends_one_run_budget_with_its_why(self):
+        self.budget()
+        self.assertEqual(self.call("grant", card="c1", text="il reste la preuve à déposer").code, 0)
+        self.assertEqual(json.loads((self.home / self.GRANT).read_text()),
+                         {"grants": [{"usd": 20, "by": "tm-self-1", "at": "2026-11-03T13:00:00+01:00", "why": "il reste la preuve à déposer"}]})
+
+    def test_a_grant_keeps_the_ones_before_it(self):
+        self.budget()
+        self.put(self.GRANT, {"grants": [{"usd": 20, "by": "director", "at": "2026-11-02T10:00:00+01:00", "why": "d"}]})
+        self.call("grant", card="c1", text="w")
+        self.assertEqual([g["by"] for g in json.loads((self.home / self.GRANT).read_text())["grants"]], ["director", "tm-self-1"])
+
+    def test_one_grant_per_card_for_its_lifetime(self):
+        self.budget()
+        self.call("grant", card="c1", text="w")
+        self.now += timedelta(days=3)
+        self.assertIn("1 per card", self.refused("grant", card="c1", text="again").reason)
+
+    def test_a_grant_needs_its_why_and_a_card_over_budget(self):
+        self.budget()
+        self.assertEqual(self.call("grant", card="c1").code, 2)
+        self.card("c3")
+        self.registry("tm-self-1", "c1", "c3")
+        self.assertIn("moving", self.refused("grant", card="c3", text="w").reason)
+
+    def test_the_board_master_does_not_grant(self):
+        self.budget()
+        self.refused("grant", self.bm, card="c1", text="w")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
