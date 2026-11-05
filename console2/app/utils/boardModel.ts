@@ -79,10 +79,11 @@ export function liveLine(live: Live[], agents?: number, stage?: { step: string; 
 
 // Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (préfixe d'un mot-clé), sinon l'étape.
 export function stageVerb(step: string, phase?: string): string {
-  if (step === "framing") return L.tile.stage.framing;
+  if (step === "framing") return L.tile.stageFraming;
   const p = (phase ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
-  const key = p ? Object.keys(L.tile.stage).find((k) => p.startsWith(k)) : undefined;
-  return key ? L.tile.stage[key] : stepLabel(step);
+  const stages = L.tile.stage;
+  const key = p ? (Object.keys(stages) as (keyof typeof stages)[]).find((k) => p.startsWith(k)) : undefined;
+  return (key && stages[key]) || stepLabel(step);
 }
 
 // Tâche → ses sessions vivantes, la plus ancienne d'abord. Une carte peut en avoir plusieurs (build + review).

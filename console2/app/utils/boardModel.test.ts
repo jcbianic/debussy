@@ -143,6 +143,7 @@ test("stageVerb names the stage: Cadrage at framing, else the journal phase by p
   assert.equal(b("revue"), "Review");
   assert.equal(b("preuves"), "Preuves");
   assert.equal(b("build"), "Préparation");
+  assert.equal(stageVerb("building", "framing"), "Construction");
   assert.equal(stageVerb("building"), "Construction");
   assert.equal(b("relecture"), "Construction");
   assert.equal(stageVerb("review", ""), "Review");
