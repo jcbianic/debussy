@@ -112,6 +112,31 @@ class Compact(Case):
         self.assertEqual(self.compact("weekly"), 0)
         self.assertIn("## Board Master cards (open, by cause)\n(none)\n", self.prompt(f"weekly-{DAY}.prompt.md"))
 
+    def test_weekly_carries_the_post_mortems_in_two_layers_without_double_counting(self):
+        # SUP-17: the roll-ups sealed in the week first, then the task-master reports no roll-up covers
+        def tm(n, day):
+            at = f"2026-11-0{day}T10:00:00+01:00"
+            return {"v": 1, "kind": "tm", "id": f"tm-self-{n}", "instance": f"tm-self-{n}", "status": "facts-only", "facts_at": at,
+                    "sealed_at": at, "slots": [], "metrics": {"cards": 5, "landed": 4, "episodes": 2}, "findings": [], "judgment": None,
+                    "index": {"causes": ["run-silent"], "outcomes": ["landed"], "period": [at, at]}}
+        for n in range(1, 8):
+            self.put_text(f"memory/log/supervision/postmortems/tm-self-{n}.json", json.dumps(tm(n, 1 if n <= 5 else 2)))
+        bm = {"v": 1, "kind": "bm", "id": "bm-1", "covers": [f"tm-self-{n}" for n in range(1, 6)], "status": "facts-only",
+              "facts_at": "2026-11-01T11:00:00+01:00", "sealed_at": "2026-11-01T11:00:00+01:00",
+              "metrics": {"instances": 5, "cards": 25, "landed": 20, "episodes": 10}, "recurring": [], "suggestions": [],
+              "judgment": None, "index": {"causes": [], "outcomes": [], "period": [None, None]}}
+        self.put_text("memory/log/supervision/postmortems/bm-1.json", json.dumps(bm))
+        self.assertEqual(self.compact("weekly"), 0)
+        p = self.prompt(f"weekly-{DAY}.prompt.md")
+        block = p.split("## Post-mortems (computed, trust these numbers)\n```json\n", 1)[1]
+        agg = json.loads(block[:block.index("```")])
+        self.assertEqual((agg["instances"], agg["cards"], [r["id"] for r in agg["rollups"]], [r["id"] for r in agg["uncovered"]]),
+                         (7, 35, ["bm-1"], ["tm-self-6", "tm-self-7"]))
+
+    def test_weekly_with_no_post_mortem_says_none(self):
+        self.assertEqual(self.compact("weekly"), 0)
+        self.assertIn("## Post-mortems (computed, trust these numbers)\n(none)\n", self.prompt(f"weekly-{DAY}.prompt.md"))
+
     def test_production_takes_the_first_free_pass_and_consumes_the_note(self):
         self.put_text("runtime/compact/production-note.txt", "look at X")
         self.put_text(f"memory/log/production/{DAY}-p1.md", "report 1")

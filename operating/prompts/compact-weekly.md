@@ -96,6 +96,17 @@ grounds the proposal; `proof` is the change's own.
   its cards still open: **never propose on a cause listed there**, its card
   holds it; say in the review that it is in hand. You stay the weekly
   synthesis: everything that is not about card flow is yours.
+- **Post-mortems.** *Post-mortems (computed)* holds the week's post-mortems in
+  two layers: the Board Master's roll-ups sealed this week (`rollups`, each
+  with the five task-master reports it `covers` and its own numbers), then
+  the task-master reports no roll-up covers (`uncovered`). Count an instance
+  once: a covered report is in its roll-up, never also on its own
+  (`instances`, `cards`, `landed`, `episodes` are already summed that way).
+  `recurring` lists the themes seen in two instances or more; a suggestion
+  `covered_by` a card is in the Board Master's hands: do not propose on it.
+  A suggestion is a lead to check in the code and the incidents, not evidence
+  by itself; a `facts-only` report has no judgment, only the tick's facts.
+  `bin/guildery postmortems <id>` shows one. None this week: say nothing.
 - **Incidents.** The events `incident.*` are the week's blockages, one entry
   per episode, written when it ended (no lifecycle: what happened, not what
   is open). `bin/guildery incidents --days 7` computes the counts below

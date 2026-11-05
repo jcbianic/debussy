@@ -283,5 +283,36 @@ class Uncovered(unittest.TestCase):
         self.assertEqual(postmortem.uncovered(docs, bm, 0), [])
 
 
+
+class Aggregate(unittest.TestCase):
+    """The weekly retro's two layers: the roll-ups sealed in the week with their own numbers, then the task-master reports no
+    roll-up covers; a report a roll-up covers is never counted twice."""
+
+    def setUp(self):
+        sug = {"text": "bin/test timeout", "cause": "run-silent", "evidence": ["f1"], "expected_effect": "fewer silences"}
+        five = [tm(n, iso(1 + n, "10:00"), repeat=["run-silent"] if n in (1, 2) else []) for n in range(1, 6)]
+        self.bm1 = postmortem.rollup("bm-1", five, [], [], [], at(7, "09:00")) | {"status": "facts-only", "sealed_at": iso(7, "09:00")}
+        self.uncovered = [tm(6, iso(7, "10:00"), repeat=["blocked"], suggestions=[sug | {"cause": "blocked"}]),
+                          tm(7, iso(8, "10:00"), repeat=["blocked", "run-silent"])]
+        self.docs = five + self.uncovered
+
+    def test_bm_1_and_two_uncovered_count_seven_instances_once(self):
+        agg = postmortem.aggregate(self.docs, [self.bm1], at(2, "00:00"), at(9, "00:00"), open_causes={"blocked": "d32"})
+        self.assertEqual((agg["instances"], agg["cards"], agg["landed"], agg["episodes"]), (7, 7, 7, 14))
+        self.assertEqual([r["id"] for r in agg["rollups"]], ["bm-1"])
+        self.assertEqual([r["id"] for r in agg["uncovered"]], ["tm-self-6", "tm-self-7"])
+
+    def test_recurring_themes_come_from_the_roll_up_and_the_uncovered_reports_only(self):
+        agg = postmortem.aggregate(self.docs, [self.bm1], at(2, "00:00"), at(9, "00:00"), open_causes={"blocked": "d32"})
+        self.assertEqual(agg["recurring"], [
+            {"theme": "repeat-cause run-silent", "n": 3, "instances": ["tm-self-1", "tm-self-2", "tm-self-7"]},
+            {"theme": "repeat-cause blocked", "n": 2, "instances": ["tm-self-6", "tm-self-7"]}])
+        self.assertEqual(agg["suggestions"], [{"text": "bin/test timeout", "cause": "blocked", "from": ["tm-self-6"], "covered_by": "d32"}])
+
+    def test_a_roll_up_sealed_outside_the_week_is_left_out_and_its_reports_stay_covered(self):
+        agg = postmortem.aggregate(self.docs, [self.bm1], at(8, "00:00"), at(9, "00:00"))
+        self.assertEqual((agg["rollups"], [r["id"] for r in agg["uncovered"]], agg["instances"]), ([], ["tm-self-7"], 1))
+
+
 if __name__ == "__main__":
     unittest.main()
