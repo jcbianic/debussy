@@ -2,8 +2,10 @@
 their episodes opened and closed, one incident.card v2 written per closed episode, never one per tick. The Beat fixture of
 test_heartbeat (a throwaway home); the journals, the runs and their files are written by hand, the clock injected."""
 import json
+import os
 import sys
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,6 +70,106 @@ class Guards(Supervise):
         self.assertEqual(self.lines(), ["3''' supervise: no orchestrated card"])
         self.go()
         self.assertFalse((self.home / "runtime/supervision").exists())
+
+
+class Episodes(Supervise):
+    """A run silent for 30 ticks, then moving: one incident, written when the episode closes."""
+
+    def setUp(self):
+        super().setUp()
+        self.armed()
+        self.t0 = self.now
+        self.session("R1", "card-d1", "", self.t0 - timedelta(hours=1), status="running")
+        self.stream = self.home / "runtime/logs/R1.jsonl"
+        self.stream.write_text("{}\n")
+        self.touch(self.t0)
+
+    def touch(self, when):
+        os.utime(self.stream, (when.timestamp(), when.timestamp()))
+
+    def at(self, minutes):
+        self.now = self.t0 + timedelta(minutes=minutes)
+
+    def incidents(self):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.card"]
+        return out
+
+    def state(self):
+        return json.loads((self.home / "runtime/supervision/cards/d1.json").read_text())
+
+    def test_thirty_silent_ticks_then_moving_write_one_incident_v2(self):
+        for k in range(30):   # silent from 20 min on, one tick a minute
+            self.at(20 + k)
+            self.go()
+            self.assertEqual(self.incidents(), [])
+        self.assertEqual((self.state()["class"], list(self.state()["episodes"])), ("run-silent", ["run-silent"]))
+        for k in (50, 51):    # its files move again: moving, twice
+            self.at(k)
+            self.touch(self.now)
+            self.go()
+        [i] = self.incidents()
+        self.assertEqual((i["v"], i["cause"], i["card"], i["outcome"], i["duration_s"], i["episode"]),
+                         (2, "run-silent", "d1", "cleared", 50 * 60, "d1:run-silent:20261103T120000"))
+        self.assertEqual((self.state()["class"], self.state()["episodes"]), ("moving", {}))
+
+    def test_a_tick_resume_in_the_episode_is_its_remedy(self):
+        self.at(25)
+        self.go()
+        (self.home / "runtime/supervision").mkdir(parents=True, exist_ok=True)
+        (self.home / "runtime/supervision/actions.jsonl").write_text(
+            json.dumps({"at": self.t0.isoformat(), "by": "tick", "verb": "resume", "card": "d1", "run": "R1"}) + "\n")
+        self.at(30)
+        self.touch(self.now)
+        self.go()
+        [i] = self.incidents()
+        self.assertEqual((i["outcome"], [r["act"] for r in i["remedies"]]), ("moved", ["resume"]))
+
+    def test_a_crash_between_the_write_and_the_state_replays_into_no_second_line(self):
+        self.at(25)
+        self.go()
+        before = (self.home / "runtime/supervision/cards/d1.json").read_text()
+        self.at(30)
+        self.touch(self.now)
+        self.go()
+        (self.home / "runtime/supervision/cards/d1.json").write_text(before)   # the state as the crash left it
+        self.go()
+        self.assertEqual(len(self.incidents()), 1)
+
+    def test_a_closed_card_closes_its_episode_and_its_state_goes(self):
+        self.at(25)
+        self.go()
+        self.line("d1", "answer", "director", verdict="close")
+        self.at(26)
+        self.go()
+        [i] = self.incidents()
+        self.assertEqual(i["outcome"], "closed")
+        self.assertFalse((self.home / "runtime/supervision/cards/d1.json").exists())
+        self.go()
+        self.assertEqual(len(self.incidents()), 1)
+
+    def test_the_state_file_is_written_only_when_it_changes(self):
+        self.at(25)
+        self.go()
+        f = self.home / "runtime/supervision/cards/d1.json"
+        os.utime(f, (1, 1))
+        self.at(26)
+        self.go()
+        self.assertEqual(f.stat().st_mtime, 1)
+
+    def test_a_dry_run_says_the_incident_and_writes_nothing(self):
+        self.at(25)
+        self.go()
+        self.at(30)
+        self.touch(self.now)
+        before = (self.home / "runtime/supervision/cards/d1.json").read_text()
+        self.out.truncate(0)
+        self.out.seek(0)
+        self.go(dry=True)
+        self.assertIn("    act: log incident.card d1", self.dry_lines())
+        self.assertEqual(self.incidents(), [])
+        self.assertEqual((self.home / "runtime/supervision/cards/d1.json").read_text(), before)
 
 
 if __name__ == "__main__":
