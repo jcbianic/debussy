@@ -12,6 +12,7 @@ and `now`.
   reassign(reg, card, to, now)  the card moved to "new" (a fresh instance) or to an instance with an unused slot, its old slot
                           ended `reassigned` (it still counts); CustodyRefused when it cannot be
   wake_ended(inst, status, now) the consecutive failures after a wake (FAIL_STATUSES: one more; done: back to 0)
+  ended_as(status, over_budget=, timed_out=)  the status a wake's end counts as (over-budget, timed-out, else the record's)
   faults(reg)             what breaks the rules (over CAPACITY, a card live twice, a retired instance with a live card, an id twice)
   holder(reg, card)       the instance with a live slot for the card, None when the card is in no custody
   facts(journals, classes) the cards' facts: their Go (Journal.go_at) and their end (verdict close, or the class closed/landed)
@@ -31,7 +32,8 @@ from .supervision import CardClass
 
 CAPACITY = 5
 OUTCOMES = ("landed", "close", "reassigned")
-FAIL_STATUSES = ("failed", "lost", "over-budget")   # a wake ended so counts one failure of its instance
+TIMED_OUT = "timed-out"   # a wake the tick stopped after SUP_WAKE_MAX_MIN (_tick_supervise: its record says stopped)
+FAIL_STATUSES = ("failed", "lost", "over-budget", TIMED_OUT)   # a wake ended so counts one failure of its instance
 ID = re.compile(r"tm-([a-z0-9]+)-([1-9][0-9]*)")
 _KNOWN = ("id", "board", "created_at", "retired_at", "slots", "failures", "last_failure_at")
 
@@ -199,6 +201,14 @@ def wake_ended(inst: Instance, status: str, now: datetime) -> Instance:
     if status == "done":
         return replace(inst, failures=0)
     return inst
+
+
+def ended_as(status: str, *, over_budget: bool, timed_out: bool) -> str:
+    """How a supervisor's wake ended, as its liveness counts it: over-budget (its run went over its cap), timed-out (a stopped
+    run the tick stopped after SUP_WAKE_MAX_MIN: its wake file says so), else its record's status."""
+    if over_budget:
+        return "over-budget"
+    return TIMED_OUT if timed_out and status == "stopped" else status
 
 
 def faults(reg: Registry) -> list[str]:

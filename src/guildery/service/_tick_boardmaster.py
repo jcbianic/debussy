@@ -118,7 +118,7 @@ def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:
         return True
     if p.dry or (doc.get("run") == run_id and doc.get("counted")):
         return False
-    status = "over-budget" if rec.budget_exceeded else rec.status
+    status = custody.ended_as(rec.status, over_budget=rec.budget_exceeded, timed_out=wf.get("timed_out") == run_id)
     pending = doc.pop("pending", None) if doc.get("run") == run_id else None
     doc.pop("pending", None)
     if status in ("done", "stopped"):
