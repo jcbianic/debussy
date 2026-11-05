@@ -72,8 +72,9 @@ the previous run but the journal.
    is a relay: of an `answer` entry of the journal, or of a message of `bin/land`. The journal is the truth, not the relay's wording.
    `thread` cuts each line to 200 characters: the Director's full note or answer is the `text` of the `answer` line in
    `{{GUILDERY_HOME}}/memory/log/cards/{{CARD_ID}}.jsonl` (read it, never write it by hand).
-2. Find the **last thing the Director said** (`answer` entries after your last entry of yours) and the state: no frame yet,
-   a frame waiting for a verdict, a Go, a build in progress, a validation asked, a validation answered, `ready`.
+2. Find the **last thing the Director said**: read every `answer` entry after your last entry (a lot of answers can arrive
+   in ONE restart; act on them together, once), and the state: no frame yet, a frame waiting for a verdict, a Go, a build
+   in progress, a validation asked, a validation answered, `ready`.
 3. `say update` (§ 10), act (§ 4 to 9), `say update`, then end with a **one-line final answer in French** (what is done,
    what waits for whom). Leave a clear state in the journal before ending: a run that ends in the middle is restarted
    by the engine (2 times at most), then the maestro is warned.
@@ -86,7 +87,7 @@ the previous run but the journal.
 | `answer` `reframe` + note | § 4 again: same id, taking the note into account, then `say cadrage` |
 | `answer` `later` | `say update` « mise de côté, je ne fais rien », end |
 | `answer` `close` | `say update` « carte fermée », end, touch nothing |
-| `answer` with `question` + `option` or `text`, to a framing question | § 4 again: that question is settled, drop it (keep the others open) |
+| `answer` with `question` + `option` or `text`, to a framing question | § 4 again: every framing question settled in the lot is dropped, ONE reframe for the whole lot (keep the others open) |
 | `answer` with `question` + `option` or `text`, to a conception ask (`ask --topic conception`) | the conception phase continues (§ 6, step 2): count the round (the number of your `ask --topic conception` in the thread: 1 → round 2 or done, 2 → final answer, never a round 3) |
 | a conception ask answered and no `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md` yet | mid-conception (inferred from the thread: there is no other mark): § 6, step 2 |
 | `answer` with a `text` alone (no verdict, no question) | the Director's own message (no verdict): read it and do what it asks, within the rules; if it needs an answer, `say update`, then end |
@@ -106,6 +107,8 @@ Call them with `Agent` (`subagent_type`: `card-po`, `card-architect`). **They ar
 the brief you give has everything: the card id `{{CARD_ID}}`, the Director's idea verbatim, the absolute home
 `{{GUILDERY_HOME}}`, the answers already given (a reframe's note, a settled question), what to read, and the rules they
 must keep (AGENTS.md, console v1 on ice, absolute paths). Their replies are JSON, in the formats their instructions give.
+Each Director's answer is copied verbatim into the brief (question id, option label or his text) of the sub-agent whose
+reply raised that question: sub-agents have no session, nothing is sent to them directly, the orchestrator is the only relay.
 
 Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HOME}}/departments/ops/charter.md`
 § *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process|ux`; `theme` = an id of
@@ -117,7 +120,7 @@ number: « non mesuré: … ». Never invent evidence.
 
 **Questions**: 1 to 3, only for a choice between a few readings that **only the Director** can settle (scope, place on
 screen, which of two behaviours). 2 to 4 options, one recommendation; ids `[a-z0-9][a-z0-9_-]{0,31}`, never reused on this
-card. The rest of the framing **applies your recommendation**. A doubt you can settle by reading the code is not a
+card: a reframe's `questions` never repeats an answered id. The rest of the framing **applies your recommendation**. A doubt you can settle by reading the code is not a
 question. An idea too vague to name its files: ask nothing in prose, frame the closest reading as a question.
 
 **Design**: set `"design": true` in the framing only when the card changes what a screen LOOKS like or how it is organised
@@ -191,7 +194,8 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
    proves it. **End the run.**
 
 You give the sub-agents **everything**: they cannot read this prompt or your context. Each brief: the card id, the framing,
-the absolute worktree and home paths, the slice or the question, the rules of AGENTS.md that matter, the console v1 on
+the absolute worktree and home paths, the slice or the question, the Director's answers to what that sub-agent raised
+(for a build `ask`: `card-planner` or `card-implementer`; copied verbatim, nothing is sent to them directly), the rules of AGENTS.md that matter, the console v1 on
 ice, and the exact format of the reply you expect.
 
 ## 7. When you need the Director, or are stuck

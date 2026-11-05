@@ -137,7 +137,9 @@ class Orchestrator(unittest.TestCase):
     def test_the_rules_are_there(self):
         for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/guildery spawn", "card-po", "card-architect", "card-planner",
                        "card-implementer", "card-reviewer", "card-prover", "bin/console", "improve-{{CARD_ID}}", "end the run",
-                       "departments/ops/charter.md", "operating/proofs.json", "operating/improvement-themes.json", "AGENTS.md"):
+                       "departments/ops/charter.md", "operating/proofs.json", "operating/improvement-themes.json", "AGENTS.md",
+                       "every `answer` entry after your last entry", "act on them together, once", "ONE reframe",
+                       "copied verbatim into the brief", "the orchestrator is the only relay", "never repeats an answered id"):
             self.assertIn(needle, self.text, needle)
 
     def test_the_planner_runs_in_opus_and_no_other_call_passes_a_model(self):
