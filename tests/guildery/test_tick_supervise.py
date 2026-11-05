@@ -121,12 +121,45 @@ class Episodes(Supervise):
         self.go()
         (self.home / "runtime/supervision").mkdir(parents=True, exist_ok=True)
         (self.home / "runtime/supervision/actions.jsonl").write_text(
-            json.dumps({"at": self.t0.isoformat(), "by": "tick", "verb": "resume", "card": "d1", "run": "R1"}) + "\n")
+            json.dumps({"at": (self.t0 + timedelta(minutes=1)).isoformat(), "by": "tick", "verb": "resume", "card": "d1", "run": "R1"})
+            + "\n")   # after the episode's since: its start is exclusive (review 3 S3.1)
         self.at(30)
         self.touch(self.now)
         self.go()
         [i] = self.incidents()
         self.assertEqual((i["outcome"], [r["act"] for r in i["remedies"]]), ("moved", ["resume"]))
+
+    def test_a_stop_and_nudge_then_a_new_silence_count_each_ledger_line_in_one_incident(self):
+        # review 3 S3.1: the nudged run starts at the instant of episode 1's gestures; when it goes silent too, episode 2's
+        # window opened at that instant and claimed episode 1's lines a second time
+        def act(verb, run, episode=None, **f):
+            line = {"at": self.now.isoformat(), "by": "tm-self-1" if episode else "tick", "verb": verb, "card": "d1", "run": run,
+                    **({"episode": episode, "result": "ok"} if episode else {}), **f}
+            with open(self.home / "runtime/supervision/actions.jsonl", "a") as fh:
+                fh.write(json.dumps(line) + "\n")
+        self.at(25)
+        self.go()                                                    # R1 silent: episode 1
+        self.at(26)
+        act("stop", "R1", "d1:run-silent:R1")
+        act("nudge", "R1", "d1:stopped:R1")
+        act("resume", "R2")                                          # no episode id: by its time
+        self.session("R1", "card-d1", "", self.t0 - timedelta(hours=1), status="stopped")
+        self.session("R2", "card-d1", "", self.now, status="running")
+        self.stream = self.home / "runtime/logs/R2.jsonl"
+        self.stream.write_text("{}\n")
+        self.touch(self.now)
+        act("aside", "R2", "d1:moving:R2")                           # on the new run, while it moves: no incident's
+        self.go()                                                    # R2 moving: episode 1 ends
+        self.at(50)
+        self.go()                                                    # R2 silent since 26: episode 2, since = the gestures
+        self.at(51)
+        act("stop", "R2", "d1:run-silent:R2")
+        self.at(52)
+        self.touch(self.now)
+        self.go()
+        i1, i2 = self.incidents()
+        self.assertEqual([r["act"] for r in i1["remedies"]], ["stop", "nudge", "resume"])
+        self.assertEqual([(r["act"], r["run"]) for r in i2["remedies"]], [("stop", "R2")])
 
     def test_a_crash_between_the_write_and_the_state_replays_into_no_second_line(self):
         self.at(25)

@@ -19,8 +19,10 @@ same cause closes the old episode and opens a new one. Its id, `<card>:<cause>:<
 every tick, so a reader deduplicates on it.
 
   step(open_, c, sig, th, now) -> (open episodes by cause, [Ended])   c None: the card is gone (closed, landed, unarmed)
-  incident(e, actions, board)  -> the incident.card v2 fields; remedies = the card's acts in [since, until] (no look, no
-                                  refused, failed or pending line: an aside counts once)
+  incident(e, actions, board, after) -> the incident.card v2 fields; remedies = the card's acts in (since, until], never at
+                                  or before `after` (the card's last incident's until): each line in one incident at most; a
+                                  line naming an episode only in the episode of its key (no look, no refused, failed or
+                                  pending line: an aside counts once)
   outcome: closed (the card closed or was gone), superseded (another episode took over), director-acted (a remedy by the
            Director), moved (another remedy), cleared (none)
   load(doc) / dump(open_)       the open episodes of runtime/supervision/cards/<id>.json, `episodes`
@@ -156,14 +158,31 @@ def _acted(a: dict) -> bool:
     return a.get("verb") != "look" and ("result" not in a or str(a.get("result") or "").startswith("ok"))
 
 
-def incident(e: Ended, actions: list[dict], board: str = BOARD) -> dict:
+def _ours(a: dict, ep: Episode) -> bool:
+    """A supervisor's line names the episode it acted in (`episode`: card:class:key, supervise_caps.default_episode): it is
+    this episode's only when its card and key are this episode's (the class may have moved on: a nudge after a stop is
+    `stopped`, an overdue wait goes on as awaiting-director). A line with no id (the tick's resume, the Director's retry) is
+    attributed by its time alone."""
+    tag = a.get("episode")
+    if not isinstance(tag, str) or not tag:
+        return True
+    card, _, rest = tag.partition(":")
+    _, _, key = rest.partition(":")
+    return card == ep.card and (supervision.same_key(ep.key, key) or supervision.same_key(key, ep.key))
+
+
+def incident(e: Ended, actions: list[dict], board: str = BOARD, after: datetime | None = None) -> dict:
     """The fields of the incident.card v2 the closed episode leaves (the event log adds `ts` and `kind`). `actions`: the
-    action ledger's lines (dicts); the card's within [since, until] are its remedies, their `verb` its `act`."""
+    action ledger's lines (dicts); the card's within (start, until] are its remedies, their `verb` its `act`, where start is
+    the episode's since or `after` (the until of the card's last incident) if later: exclusive, so a line at the instant one
+    episode closes and the next one starts (a stop, a nudge and the new run they start) is the first one's only. A line
+    with an episode id is moreover this episode's only if the id's key is its key (_ours)."""
     ep = e.episode
+    start = max(ep.since, after) if after is not None else ep.since
     remedies = []
     for a in actions:
         t = moment.parse(a.get("at")) if isinstance(a, dict) and isinstance(a.get("at"), str) else None
-        if t is None or a.get("card") != ep.card or not ep.since <= t <= e.until or not _acted(a):
+        if t is None or a.get("card") != ep.card or not start < t <= e.until or not _acted(a) or not _ours(a, ep):
             continue
         remedies.append({"at": _paris(t), "by": str(a.get("by") or ""), "act": str(a.get("verb") or ""), "run": a.get("run")})
     return {"v": 2, "episode": ep.id, "board": board, "card": ep.card, "cause": ep.cause, "detail": ep.detail, "step": ep.step,

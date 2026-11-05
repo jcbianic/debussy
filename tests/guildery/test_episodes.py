@@ -92,6 +92,27 @@ class Step(unittest.TestCase):
         self.assertEqual(doc["remedies"], [{"at": "2026-11-05T15:05:40+01:00", "by": "tm-self-1", "act": "aside", "run": None}])
         self.assertEqual(doc["outcome"], "moved")
 
+    def test_a_line_without_an_episode_id_counts_after_since_up_to_until_and_after_the_last_incident(self):
+        # review 3 S3.1: the window's start is exclusive and starts no earlier than the card's last incident's until, so a line
+        # at the instant one episode closes and the next one starts belongs to the first only
+        e = episodes.Ended(episodes.Episode("d1:run-silent:x", "d1", "run-silent", "R2", at(0), at(1200)), at(1800), "moving")
+        line = lambda s: json.loads(episodes.action(at(s), "tick", "resume", "d1", run="R2"))
+        acts = lambda doc: [r["at"][11:19] for r in doc["remedies"]]
+        lines = [line(0), line(60), line(600), line(1800), line(1860)]
+        self.assertEqual(acts(episodes.incident(e, lines)), ["15:01:00", "15:10:00", "15:30:00"])
+        self.assertEqual(acts(episodes.incident(e, lines, after=at(60))), ["15:10:00", "15:30:00"])
+        self.assertEqual(acts(episodes.incident(e, lines, after=at(-600))), ["15:01:00", "15:10:00", "15:30:00"])
+
+    def test_a_line_with_an_episode_id_belongs_only_to_the_episode_of_its_key(self):
+        e = episodes.Ended(episodes.Episode("d1:run-silent:x", "d1", "run-silent", "R1", at(0), at(1200)), at(1800), "moving")
+        line = lambda verb, ep: json.loads(episodes.action(at(600), "tm-self-1", verb, "d1", run="R", episode=ep, result="ok"))
+        doc = episodes.incident(e, [line("stop", "d1:run-silent:R1"), line("nudge", "d1:stopped:R1"),
+                                    line("aside", "d1:moving:R2"), line("note", "d9:run-silent:R1")])
+        self.assertEqual([r["act"] for r in doc["remedies"]], ["stop", "nudge"])
+        w = episodes.Ended(episodes.Episode("d1:director-wait:x", "d1", "director-wait", "q1@2026-11-05T14:00:00Z", at(0), at(1200)),
+                           at(1800), "moving")
+        self.assertEqual([r["act"] for r in episodes.incident(w, [line("note", "d1:director-overdue:q1")])["remedies"]], ["note"])
+
     def test_a_director_retry_in_the_window_is_director_acted(self):
         w = Walk(Thresholds())
         self.assertEqual(w.tick(running(), at(1200)).cls, "run-silent")
