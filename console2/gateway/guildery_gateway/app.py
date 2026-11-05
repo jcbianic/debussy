@@ -20,6 +20,7 @@ from . import auth as auth_mod
 from . import commands
 from . import release_commands as rc_mod
 from . import consumption as cons_mod
+from . import dag as dag_mod
 from . import switches as switches_mod
 from . import voice as voice_mod
 from . import detail as detail_mod
@@ -293,6 +294,13 @@ def context_intake(ident: str, fresh: str = "") -> JSONResponse:
     """Les entrées d'un contexte de production (production.intake_view, MAPPING.md § 28) : ses issues à faire entrer dans le flow, groupées par
     leur statut au projet GitHub. Lues sur GitHub à la demande (gardées TTL_S, `fresh=1` relit). 404 : contexte inconnu ou sans entrées."""
     view = prod_mod.intake_view(ident, fresh=fresh == "1") if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", ident) else None
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/card/{task}/dag")
+async def card_dag(task: str) -> JSONResponse:
+    """Le DAG de session d'une carte orchestrée (dag.dag_view, MAPPING.md § 29). 404 : tâche mal formée, carte classique ou inconnue."""
+    view = await run_in_threadpool(dag_mod.dag_view, task) if re.fullmatch(r"[\w-]+", task) else None
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 

@@ -644,6 +644,77 @@ class ExchangesView(View):
     entries: list[ExchangeView]
 
 
+# ── DAG de session d'une carte orchestrée (MAPPING.md § 29, contract-guildery/orchestrated.ts) ──
+DagLane = Literal["director", "orchestrator", "po", "architect", "planner", "implementer", "reviewer", "prover", "land", "other"]
+
+
+class DagRunView(View):
+    n: int
+    session: str
+    startedAt: str
+    endedAt: str | None = None
+    state: Literal["running", "done", "failed"]
+    costUsd: float | None = None
+
+
+class DagToolView(View):
+    name: str
+    n: int
+
+
+class DagNodeView(View):
+    id: str
+    lane: DagLane
+    kind: Literal["director", "orchestrator", "agent", "land", "land-refused"]
+    label: str
+    caption: str | None = None
+    at: str
+    endedAt: str | None = None
+    run: int | None = None
+    digest: Literal[True] | None = None
+    step: str | None = None
+    phase: str | None = None
+    title: str
+    brief: str | None = None
+    returned: str | None = None
+    kept: str | None = None
+    note: str | None = None
+    command: str | None = None
+    model: str | None = None
+    tools: list[DagToolView] | None = None
+    calls: int | None = None
+    transcript: str | None = None
+    waitFrom: str | None = None
+    running: Literal[True] | None = None
+
+
+class DagEdgeView(View):
+    from_: str = Field(alias="from")   # `from` est un mot réservé de Python
+    to: str
+    kind: Literal["dispatch", "return", "human", "flow"]
+
+
+class DagStatsView(View):
+    durationMs: int
+    agents: int
+    agentMs: int
+    waitMs: int
+    runs: int
+    tools: int
+    costUsd: float | None = None
+
+
+class CardDagView(View):
+    task: str
+    at: str
+    live: bool
+    partial: Literal[True] | None = None
+    runs: list[DagRunView]
+    nodes: list[DagNodeView]
+    edges: list[DagEdgeView]
+    stats: DagStatsView
+
+
 class CardDetailView(View):
     task: str
     rev: str
