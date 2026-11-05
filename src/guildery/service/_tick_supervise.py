@@ -24,8 +24,10 @@ SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
 SUP-13: then the Board Master (guildery.service._tick_boardmaster, SUP_BM off|dry|on): its liveness and its wake, about hourly
 when the board changed, at once for its inbox; the step line ends `, boardmaster <what>` unless SUP_BM is off.
 
-Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. A dry run prints `act: log
-incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
+Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. With no orchestrated card, the
+episodes and custody are skipped, the supervisors' liveness and wakes still run once a wake was ever started (a file in
+runtime/supervision/wakes/) or the Board Master's inbox holds a message: a wake ending after the last card left is counted.
+A dry run prints `act: log incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
 """
 from __future__ import annotations
 
@@ -41,7 +43,8 @@ from guildery.service._tick_pass import Pass, Ports
 
 STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
-WAKES = "runtime/supervision/wakes/{}.json"     # the last run of each supervisor, written by Supervision.wake (whoever calls it)
+WAKES_DIR = "runtime/supervision/wakes"
+WAKES = WAKES_DIR + "/{}.json"     # the last run of each supervisor, written by Supervision.wake (whoever calls it)
 INBOX = "runtime/supervision/inbox/{}"
 BRIEFS = "runtime/supervision/briefs/{}.md"     # SUP_WAKE=dry: the last brief a wake would have had, per instance
 DEDUP_DAYS = 2
@@ -57,7 +60,8 @@ def supervise(p: Pass, x: Ports) -> None:
     sup = x.supervision
     scans = {s.card_class.card: s for s in sup.scan()} if sup is not None else {}
     kept = {f.stem for f in _glob(p.home / CARDS)}
-    if not scans and not kept:
+    idle = not scans and not kept
+    if idle and not _glob(p.home / WAKES_DIR) and not _names(p.home / INBOX.format("boardmaster")):
         return p.step(f"{STEP}: no orchestrated card")
     now = p.clock()
     th = Thresholds.of(p.settings.number)
@@ -68,7 +72,7 @@ def supervise(p: Pass, x: Ports) -> None:
             written += _card(p, cid, scans.get(cid), th, now, seen)
         except Exception as e:   # one card never stops the others
             p.log(f"supervise: {cid} failed ({type(e).__name__}: {e})")
-    if x.custody is not None and x.cards is not None:
+    if not idle and x.custody is not None and x.cards is not None:
         try:
             x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
         except Exception as e:   # custody never stops the step
