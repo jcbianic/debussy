@@ -24,7 +24,8 @@ Verbs: look (class, run, tool in flight, engine and land state, the run's last 4
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
 resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
-zeroes the tries and resumes the run it names).
+zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
+Sessions.stop and a .retry naming it, the tick resumes it once).
 """
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ from guildery.service.supervision import ACTIONS, ENGINE, MEMO, Scan, Supervisio
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
+CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
 REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
@@ -218,6 +220,20 @@ class SupervisorVerbs:
         """runtime/cards/<id>.retry {at, by, run}: the tick zeroes the card's tries and resumes its last run."""
         self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
         return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", ""
+
+    def _stop(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        """Under the card's lock (card_journal's): the runs read again (settled), the newest of card-<id> must be `c.run` and
+        running; then Sessions.stop and a .retry naming it, so the tick resumes it once. A run the tick started after the scan
+        is the newest: the one named is then refused, never the new one stopped."""
+        with self._store.lock(self._home / CARD_LOCK.format(c.card)):
+            last = next((s for s in self._sessions.list() if s.role == f"card-{c.card}"), None)
+            if last is None or last.id != c.run:
+                raise _Refused(f"stop: {c.run} is no longer the last run of card-{c.card} ({last.id if last else 'none'} is)")
+            if not last.running:
+                raise _Refused(f"stop: {c.run} is not running ({last.status})")
+            self._sessions.stop(c.run)
+            self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, c.run))
+        return f"stop {c.card}: {c.run} stopped, the tick resumes it once at its next pass\n", ""
 
     # ------------------------------------------------------------------ internal
 
