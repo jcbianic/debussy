@@ -45,7 +45,7 @@ from datetime import datetime, timedelta
 
 from . import incidents as incidents_
 from . import moment
-from .custody import CAPACITY, Registry
+from .custody import Registry
 from .episodes import Episode
 from .incidents import Incident
 from .supervision import FAILURES, JUDGMENT
@@ -221,7 +221,7 @@ def brief(rows: Iterable[Row], incidents: Iterable[Incident], episodes_open: Ite
         day = (i.extra.get("wake") or {}).get("day") if isinstance(i.extra.get("wake"), Mapping) else None
         day = day if isinstance(day, Mapping) and day.get("date") == today.isoformat() else {}
         memo = _one(memos.get(i.id) or "", MEMO_CHARS)
-        tms.append(f"{i.id} {len(i.slots)}/{CAPACITY} ({' '.join(live) or 'no card'}) · failures {i.failures} · "
+        tms.append(f"{i.id} {len(i.slots)}/{i.capacity} ({' '.join(live) or 'no card'}) · failures {i.failures} · "
                    f"{int(day.get('wakes') or 0)} wakes {float(day.get('cost_usd') or 0):g} $" + (f" · memo « {memo} »" if memo else ""))
     lines.append("Task-masters: " + (" ; ".join(tms) or "none"))
     lines.append("Costs today: " + (" · ".join(f"{fam} {spent:g}/{cap:g} $" for fam, (spent, cap) in costs.items()) or "none"))

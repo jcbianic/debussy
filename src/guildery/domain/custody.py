@@ -1,19 +1,20 @@
 """custody: which task-master instance holds which orchestrated card (SUP-8, design § 7), pure.
 
-A task-master instance `tm-<board>-<n>` has CAPACITY slots for its lifetime: a slot is taken when a card is assigned and
+A task-master instance `tm-<board>-<n>` has its own `capacity` slots for its lifetime (SUP_TM_SLOTS at its spawn, recorded in
+its file; a file without one: CAPACITY, 5): a slot is taken when a card is assigned and
 ended (never removed, never refilled) when the card ends. No I/O, no clock: the caller passes the registry, the cards' facts
 and `now`.
 
-  plan(reg, cards, now, hidden=)  one pass: the slots of the ended cards ended (landed | close; a card absent from `cards`
+  plan(reg, cards, now, hidden=, capacity=)  one pass: the slots of the ended cards ended (landed | close; a card absent from `cards`
                           keeps its slot), the cards from their Go on, oldest Go first, to the newest instance of the board with
                           an unused slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance
                           whose slots all ended retires when it is full or no longer the newest (it would never get a card
                           again). `hidden`: the unreadable instances, set aside (plan's doc), their possible cards `orphans`
-  reassign(reg, card, to, now)  the card moved to "new" (a fresh instance) or to an instance with an unused slot, its old slot
+  reassign(reg, card, to, now, capacity=)  the card moved to "new" (a fresh instance) or to an instance with an unused slot, its old slot
                           ended `reassigned` (it still counts); CustodyRefused when it cannot be
   wake_ended(inst, status, now) the consecutive failures after a wake (FAIL_STATUSES: one more; done: back to 0)
   ended_as(status, over_budget=, timed_out=)  the status a wake's end counts as (over-budget, timed-out, else the record's)
-  faults(reg)             what breaks the rules (over CAPACITY, a card live twice, a retired instance with a live card, an id twice)
+  faults(reg)             what breaks the rules (over its own capacity, a card live twice, a retired instance with a live card, an id twice)
   holder(reg, card)       the instance with a live slot for the card, None when the card is in no custody
   facts(journals, classes) the cards' facts: their Go (Journal.go_at) and their end (verdict close, or the class closed/landed)
   of_doc / to_doc         an instance from/to its file runtime/supervision/tm/<id>.json; unknown keys (other writers': the
@@ -35,7 +36,7 @@ OUTCOMES = ("landed", "close", "reassigned")
 TIMED_OUT = "timed-out"   # a wake the tick stopped after SUP_WAKE_MAX_MIN (_tick_supervise: its record says stopped)
 FAIL_STATUSES = ("failed", "lost", "over-budget", TIMED_OUT)   # a wake ended so counts one failure of its instance
 ID = re.compile(r"tm-([a-z0-9]+)-([1-9][0-9]*)")
-_KNOWN = ("id", "board", "created_at", "retired_at", "slots", "failures", "last_failure_at")
+_KNOWN = ("id", "board", "created_at", "retired_at", "slots", "failures", "last_failure_at", "capacity")
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Instance:
     retired_at: datetime | None = None
     failures: int = 0                   # consecutive failed wakes
     last_failure_at: datetime | None = None
+    capacity: int = CAPACITY            # its slots for its lifetime, set at its spawn (a file without it: CAPACITY)
     extra: Mapping = field(default_factory=dict, hash=False)   # the file's keys this module does not own
 
 
@@ -107,14 +109,14 @@ def _newest(instances: list[Instance], board: str, hidden: Iterable[str] = ()) -
     return None if k is None or top > number(instances[k].id) else k
 
 
-def _spawn(instances: list[Instance], board: str, now: datetime, hidden: Iterable[str] = ()) -> Instance:
+def _spawn(instances: list[Instance], board: str, now: datetime, hidden: Iterable[str] = (), capacity: int = CAPACITY) -> Instance:
     n = 1 + max([number(i.id) for i in instances if i.board == board] + [number(h) for h in hidden if h.startswith(f"tm-{board}-")],
                 default=0)
-    return Instance(id=f"tm-{board}-{n}", board=board, created_at=now)
+    return Instance(id=f"tm-{board}-{n}", board=board, created_at=now, capacity=capacity)
 
 
 def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self",
-         hidden: Mapping[str, datetime] | None = None) -> Plan:
+         hidden: Mapping[str, datetime] | None = None, capacity: int = CAPACITY) -> Plan:
     """One pass over the registry: end the slots of the cards that ended (a card absent from `cards` is left as it is: a read
     that missed it must not free its slot), assign the cards that have a Go, are not ended and are in no custody, then retire
     the board's instances whose slots all ended and that are full or no longer the newest.
@@ -123,7 +125,8 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
     registry is the readable ones, and a card in none of them is assigned only when its Go is later than every unreadable
     file's last write (no write of that file can hold it); the others are `orphans`, left unassigned until the file is read
     again. Their ids keep their numbers (a spawn takes the next n), and a newer unreadable instance takes no card: a fresh one
-    does. So no card is ever live in two instances once the file is repaired, and no instance goes over CAPACITY."""
+    does. So no card is ever live in two instances once the file is repaired, and no instance goes over its own capacity.
+    `capacity`: the slots of an instance spawned by this pass (the others keep theirs)."""
     hidden = dict(hidden or {})
     blind = max(hidden.values(), default=None)
     instances = list(reg.instances)
@@ -144,8 +147,8 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
         if cid in orphans:
             continue
         k = _newest(instances, board, hidden)
-        if k is None or instances[k].retired_at is not None or len(instances[k].slots) >= CAPACITY:
-            instances.append(_spawn(instances, board, now, hidden))
+        if k is None or instances[k].retired_at is not None or len(instances[k].slots) >= instances[k].capacity:
+            instances.append(_spawn(instances, board, now, hidden, capacity))
             spawned.append(instances[-1].id)
             k = len(instances) - 1
         instances[k] = replace(instances[k], slots=instances[k].slots + (Slot(cid, now),))
@@ -154,7 +157,7 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
     newest = _newest(instances, board, hidden)
     for k, inst in enumerate(instances):
         if inst.board == board and inst.retired_at is None and all(s.ended_at is not None for s in inst.slots) \
-                and (len(inst.slots) >= CAPACITY or k != newest):
+                and (len(inst.slots) >= inst.capacity or k != newest):
             instances[k] = replace(inst, retired_at=now)
             retired.append(inst.id)
     return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired), orphans)
@@ -164,9 +167,9 @@ class CustodyRefused(Exception):
     """A reassignment refused: the card in no custody, the target unknown, retired, full, or the card's own holder."""
 
 
-def reassign(reg: Registry, card: str, to: str, now: datetime) -> Plan:
-    """Move `card` from its holder to `to`: "new" (a fresh instance of the holder's board) or an instance that is not retired
-    and has an unused slot. The old slot ends `reassigned` and still counts toward its instance's CAPACITY."""
+def reassign(reg: Registry, card: str, to: str, now: datetime, capacity: int = CAPACITY) -> Plan:
+    """Move `card` from its holder to `to`: "new" (a fresh instance of the holder's board, `capacity` slots) or an instance that
+    is not retired and has an unused slot. The old slot ends `reassigned` and still counts toward its instance's capacity."""
     src = holder(reg, card)
     if src is None:
         raise CustodyRefused(f"{card}: in no custody")
@@ -174,7 +177,7 @@ def reassign(reg: Registry, card: str, to: str, now: datetime) -> Plan:
     k = next(i for i, inst in enumerate(instances) if inst.id == src)
     spawned: tuple[str, ...] = ()
     if to == "new":
-        instances.append(_spawn(instances, instances[k].board, now))
+        instances.append(_spawn(instances, instances[k].board, now, capacity=capacity))
         spawned = (instances[-1].id,)
         d = len(instances) - 1
     else:
@@ -185,8 +188,8 @@ def reassign(reg: Registry, card: str, to: str, now: datetime) -> Plan:
             raise CustodyRefused(f"{card}: already held by {to}")
         if instances[d].retired_at is not None:
             raise CustodyRefused(f"{to}: retired")
-        if len(instances[d].slots) >= CAPACITY:
-            raise CustodyRefused(f"{to}: its {CAPACITY} slots are used")
+        if len(instances[d].slots) >= instances[d].capacity:
+            raise CustodyRefused(f"{to}: its {instances[d].capacity} slots are used")
     instances[k] = replace(instances[k], slots=tuple(replace(s, ended_at=now, outcome="reassigned")
                                                      if s.card == card and s.ended_at is None else s for s in instances[k].slots))
     instances[d] = replace(instances[d], slots=instances[d].slots + (Slot(card, now),))
@@ -212,12 +215,12 @@ def ended_as(status: str, *, over_budget: bool, timed_out: bool) -> str:
 
 
 def faults(reg: Registry) -> list[str]:
-    """What breaks custody's rules: an instance over CAPACITY slots, a card live twice, a retired instance with a live card,
+    """What breaks custody's rules: an instance over its own capacity, a card live twice, a retired instance with a live card,
     an id twice. Empty when the registry is sound."""
     out, seen, where = [], set(), {}
     for inst in reg.instances:
-        if len(inst.slots) > CAPACITY:
-            out.append(f"{inst.id}: {len(inst.slots)} slots, over {CAPACITY}")
+        if len(inst.slots) > inst.capacity:
+            out.append(f"{inst.id}: {len(inst.slots)} slots, over {inst.capacity}")
         live = [s.card for s in inst.slots if s.ended_at is None]
         for card in sorted(set(live)):
             if live.count(card) > 1:
@@ -270,15 +273,18 @@ def of_doc(doc) -> Instance | None:
     raw = doc.get("slots")
     slots = [_slot(s) for s in raw] if isinstance(raw, list) else [None]
     failures = doc.get("failures", 0)
-    if created is None or not isinstance(doc.get("board"), str) or None in slots or not isinstance(failures, int):
+    cap = doc.get("capacity", CAPACITY)
+    if created is None or not isinstance(doc.get("board"), str) or None in slots or not isinstance(failures, int) \
+            or type(cap) is not int or cap < 1:
         return None
     return Instance(id=doc["id"], board=doc["board"], created_at=created, slots=tuple(slots), retired_at=_at(doc.get("retired_at")),
-                    failures=failures, last_failure_at=_at(doc.get("last_failure_at")),
+                    failures=failures, last_failure_at=_at(doc.get("last_failure_at")), capacity=cap,
                     extra={k: v for k, v in doc.items() if k not in _KNOWN})
 
 
 def to_doc(inst: Instance) -> dict:
-    """The instance as its file's JSON: the absent optional keys left out, `extra`'s keys after the owned ones."""
+    """The instance as its file's JSON: the absent optional keys left out (`capacity` when it is CAPACITY, as an old file reads),
+    `extra`'s keys after the owned ones."""
     doc = {"id": inst.id, "board": inst.board, "created_at": _iso(inst.created_at)}
     if inst.retired_at is not None:
         doc["retired_at"] = _iso(inst.retired_at)
@@ -287,4 +293,6 @@ def to_doc(inst: Instance) -> dict:
     doc["failures"] = inst.failures
     if inst.last_failure_at is not None:
         doc["last_failure_at"] = _iso(inst.last_failure_at)
+    if inst.capacity != CAPACITY:
+        doc["capacity"] = inst.capacity
     return doc | dict(inst.extra)
