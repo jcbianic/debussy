@@ -7,6 +7,8 @@ way back); the work is `guildery.service.sessions.Sessions`.
   card <id> frame|ask|say|build|phase|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
   supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
+  incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
+                            listed, read-only (guildery.api.cli._incidents)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -19,7 +21,8 @@ Exit 0 done; 1 not found, or the run did not start; 2 invalid (arguments, a refu
 1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE,
 a card that is not orchestrated, a guard of its state); 4 unavailable (the disk or git failed).
 
-`supervise` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` writes nothing;
+`supervise` and `incidents` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` and
+`incidents` write nothing;
 `wake` is 3 when held or refused (a flag, a cap, a running wake, a supervisor that calls), 1 when the run did not start.
 """
 from __future__ import annotations
@@ -39,7 +42,7 @@ from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.supervision import Supervision
 from guildery.service.switches import supervisor_caller
 
-from . import _supervise
+from . import _incidents, _supervise
 
 USAGE = """guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
@@ -165,7 +168,7 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
 Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
 """
-USAGE += CARD_USAGE + _supervise.USAGE
+USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
@@ -197,6 +200,13 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         except _supervise.Usage as e:
             err.write(f"{e}\n")
             out.write(_supervise.USAGE)
+            return 2
+    if verb == "incidents":
+        try:
+            return _incidents.main(rest, out, lambda: supervision or Supervision.for_tree(home, environ))
+        except _incidents.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_incidents.USAGE)
             return 2
     if verb not in _VERBS:
         err.write(f"unknown command: {verb}\n")
