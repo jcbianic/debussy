@@ -170,7 +170,8 @@
    "tests/test_verify_prefetch.py"
   ],
   "src/guildery/domain/postmortem.py": ["tests/guildery/test_postmortem.py", "tests/guildery/test_postmortems.py", "tests/test_architecture.py"],
-  "src/guildery/service/postmortems.py": ["tests/guildery/test_postmortems.py", "tests/test_architecture.py"],
+  "src/guildery/service/postmortems.py": ["tests/guildery/test_postmortems.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/service/_tick_postmortem.py": ["tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/domain/custody.py": ["tests/guildery/test_custody.py", "tests/guildery/test_custody_registry.py", "tests/test_architecture.py"],
   "src/guildery/service/custody.py": ["tests/guildery/test_custody_registry.py", "tests/guildery/test_card_journal.py", "tests/test_architecture.py"],
   "src/guildery/domain/incidents.py": ["tests/guildery/test_incidents.py", "tests/test_architecture.py"],

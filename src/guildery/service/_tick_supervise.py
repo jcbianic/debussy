@@ -28,10 +28,13 @@ SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
               (guildery.domain.taskmaster_wake.decide). A held wake (cap, limits, busy) says nothing and is tried again next pass.
 SUP-13: then the Board Master (guildery.service._tick_boardmaster, SUP_BM off|dry|on): its liveness and its wake, about hourly
 when the board changed, at once for its inbox; the step line ends `, boardmaster <what>` unless SUP_BM is off.
+SUP-17: last, the post-mortems (guildery.service._tick_postmortem, SUP_PM_TM / SUP_PM_BM off|det|llm): a retired instance's
+report, the roll-ups; the step line ends `, postmortems <what>` when one was written, sealed or woken.
 
 Skipped under --followup, while operating/NO_IMPROVE exists and while operating/PAUSE does. With no orchestrated card, the
 episodes and custody are skipped, the supervisors' liveness and wakes still run once a wake was ever started (a file in
-runtime/supervision/wakes/) or the Board Master's inbox holds a message: a wake ending after the last card left is counted.
+runtime/supervision/wakes/), the Board Master's inbox holds a message or a post-mortem waits: a wake ending after the last card
+left is counted.
 A dry run prints `act: log incident.card <id>` per incident and `act: wake <id> (<reason>)` per wake it would open, and writes nothing.
 """
 from __future__ import annotations
@@ -45,6 +48,7 @@ from guildery.domain.supervision import Thresholds
 from guildery.repository.state_store import PARIS
 from guildery.service._tick_boardmaster import boardmaster
 from guildery.service._tick_pass import Pass, Ports
+from guildery.service._tick_postmortem import postmortems, waiting
 
 STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
@@ -66,7 +70,7 @@ def supervise(p: Pass, x: Ports) -> None:
     scans = {s.card_class.card: s for s in sup.scan()} if sup is not None else {}
     kept = {f.stem for f in _glob(p.home / CARDS)}
     idle = not scans and not kept
-    if idle and not _glob(p.home / WAKES_DIR) and not _names(p.home / INBOX.format("boardmaster")):
+    if idle and not _glob(p.home / WAKES_DIR) and not _names(p.home / INBOX.format("boardmaster")) and not _waiting(p, x):
         return p.step(f"{STEP}: no orchestrated card")
     now = p.clock()
     th = Thresholds.of(p.settings.number)
@@ -95,7 +99,21 @@ def supervise(p: Pass, x: Ports) -> None:
     except Exception as e:   # the Board Master never stops the step
         p.log(f"supervise: boardmaster failed ({type(e).__name__}: {e})")
         bm = ""
-    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {tail}" + (f", {bm}" if bm else ""))
+    try:
+        pm = postmortems(p, x, now)
+    except Exception as e:   # the post-mortems never stop the step
+        p.log(f"supervise: postmortems failed ({type(e).__name__}: {e})")
+        pm = ""
+    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {tail}" + (f", {bm}" if bm else "")
+           + (f", {pm}" if pm else ""))
+
+
+def _waiting(p: Pass, x: Ports) -> bool:
+    try:
+        return waiting(p, x)
+    except Exception as e:   # unreadable: the idle step stays idle, said
+        p.log(f"supervise: postmortems unreadable ({type(e).__name__}: {e})")
+        return False
 
 
 def _mode(p: Pass) -> str:
