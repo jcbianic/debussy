@@ -1420,6 +1420,7 @@
    "tests/bin/test_delivery_base.py"
   ],
   "operating/prompts/orchestrator.md": ["tests/test_card_crew.py"],
+  "operating/prompts/taskmaster.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   ".claude/agents/": ["tests/test_card_crew.py"],
   ".claude/skills/card-journal/": ["tests/test_card_crew.py"],
   "operating/prompts/governor.md": [

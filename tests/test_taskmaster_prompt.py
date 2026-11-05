@@ -1,0 +1,48 @@
+"""operating/prompts/taskmaster.md, the task-master's role prompt (SUP-11, design § 4, § 8.2, § 8.4): what a wake's prompt
+starts with. Its rules, the classes it judges, and its verbs exactly the task-master's (the caps' RULES and the brief's list)."""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.domain.supervise_caps import RULES  # noqa: E402
+from guildery.domain.supervision import JUDGMENT  # noqa: E402
+from guildery.service import supervision  # noqa: E402
+
+PROMPT = ROOT / "operating/prompts/taskmaster.md"
+
+
+class TaskmasterPrompt(unittest.TestCase):
+    def setUp(self):
+        self.text = PROMPT.read_text()
+
+    def test_a_wake_s_prompt_starts_with_this_file(self):
+        self.assertEqual(ROOT / supervision.ROLE_PROMPTS["tm"], PROMPT)
+
+    def test_it_says_the_rules_a_task_master_keeps(self):
+        for needle in ("End with `supervise memo`", "never answer for the Director", "never a Go", "operating/NO_IMPROVE",
+                       "--topic flag", "once per ask", "costs a run", "exit 3", "from: engine", "escalate", "do nothing"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
+    def test_every_class_that_wakes_it_has_its_ladder(self):
+        for cls in JUDGMENT:
+            with self.subTest(cls=cls):
+                self.assertIn(f"`{cls}`", self.text)
+
+    def test_its_verbs_are_exactly_the_task_master_s(self):
+        named = set(re.findall(r"supervise ([a-z-]+)", self.text))
+        self.assertEqual(named, {v for v, r in RULES.items() if "tm" in r.who})
+        self.assertEqual(named, set(re.findall(r"supervise ([a-z-]+)", supervision._VERBS["tm"])))
+
+    def test_no_board_master_verb_and_no_template_token(self):
+        for verb in ("reassign", "report", "tell-director", "propose"):
+            self.assertNotIn(f"supervise {verb}", self.text)
+        self.assertNotIn("{{", self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
