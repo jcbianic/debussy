@@ -1,7 +1,7 @@
 """supervision: what each live orchestrated card is doing, gathered from the home and classified (SUP-1, design § 3, § 5).
 
     sup = Supervision.for_tree(code_root)
-    sup.scan()      # [Scan(card_class, signals)], one per armed orchestrated card not closed, by card id
+    sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
 
 Read-only: scan() writes nothing (the session records are read as they stand, `list(settle=False)`). Per card it reads
 
@@ -46,9 +46,10 @@ EVENTS = "memory/log/events"
 
 @dataclass(frozen=True)
 class Scan:
-    """One card: its class and the signals it came from."""
+    """One card: its class, the signals it came from, and the instant of the scan (`at`, what their ages are counted from)."""
     card_class: CardClass
     signals: Signals
+    at: datetime
 
 
 class Supervision:
@@ -85,7 +86,7 @@ class Supervision:
         out = []
         for cid in sorted(live):
             sig = self._signals(cid, live[cid], runs.get(cid), now)
-            out.append(Scan(supervision.classify(sig, th, now), sig))
+            out.append(Scan(supervision.classify(sig, th, now), sig, now))
         return out
 
     # ------------------------------------------------------------------ signals
