@@ -77,7 +77,7 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
         return "boardmaster running" if running else "boardmaster idle"
     if p.dry:
         p.act("wake", BM, f"({d.reason})")
-        return "boardmaster would wake" if mode == "dry" else "boardmaster 1 woken"
+        return "boardmaster would wake" if mode == "dry" else "boardmaster woken"
     text = _brief(p, x, [boardmaster_wake.Row(cid, s.card_class.cls, s.card_class.since, episodes.step_id(s.signals, now),
                                               s.card_class.judgment, s.signals.held_why) for cid, s in sorted(live.items())],
                   incidents, now, seen)

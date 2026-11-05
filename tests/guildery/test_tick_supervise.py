@@ -586,7 +586,7 @@ class BoardMasterDry(BoardMasterCase):
         self.bm = "on"
         self.tick(0, dry=True)
         self.assertIn("    act: wake boardmaster (changed: 1 live)", self.dry_lines())
-        self.assertTrue(self.lines()[0].endswith(", wake off, boardmaster 1 woken"), self.lines())
+        self.assertTrue(self.lines()[0].endswith(", wake off, boardmaster woken"), self.lines())
         self.assertEqual((self.state(), self.bms()), (None, []))
 
 
