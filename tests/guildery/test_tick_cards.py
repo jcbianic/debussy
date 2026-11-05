@@ -312,5 +312,43 @@ class Supervise(Cards):
         self.assertEqual(self.state()["respawns"], 1)
 
 
+class Held(Cards):
+    """SUP-2: a refusal of the limits is `held_since` / `held_why` in the engine state (the supervision's `held` class), and every
+    resume is a line of the action ledger (an incident's remedy)."""
+
+    def refuse(self, h, cause="PAUSE"):
+        h._ports.sessions.open = lambda *a, **k: (_ for _ in ()).throw(SessionError(f"refusing to spawn: {cause}", 3, cause))
+
+    def test_a_refused_start_is_held_since_its_first_refusal_and_a_start_clears_it(self):
+        self.armed()
+        first = self.now.isoformat(timespec="seconds")
+        h = self.beat()
+        self.refuse(h)
+        h.step("cards")
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), (first, "PAUSE"))
+        self.now += timedelta(minutes=5)
+        h = self.beat()
+        self.refuse(h, "five-hour")
+        h.step("cards")
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), (first, "PAUSE"))   # the first instant kept
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), ("", ""))
+
+    def test_a_refused_resume_is_held_and_a_resume_clears_it_and_is_an_action(self):
+        self.armed()
+        self.put_run(status="lost")
+        h = self.beat()
+        self.refuse(h, "POOL")
+        h.step("cards")
+        self.assertEqual((self.state()["held_why"], self.state()["respawns"]), ("POOL", 0))
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.state()["held_since"], "")
+        [line] = (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()
+        self.assertEqual({k: v for k, v in json.loads(line).items() if k != "at"},
+                         {"by": "tick", "verb": "resume", "card": "d1", "run": launch.id})
+
+
 if __name__ == "__main__":
     unittest.main()

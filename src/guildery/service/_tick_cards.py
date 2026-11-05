@@ -19,7 +19,10 @@ a close:
 `runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed: JSON {"at", "by": director|<role>, "run": <run id>},
 a plain timestamp (legacy) still read. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
 naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
-A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again.
+A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again. The first one is
+`held_since` (its instant) and `held_why` (the limits' cause: PAUSE, POOL, five-hour...) in the state, kept by the refusals
+that follow and cleared by a start or a resume (the supervision's `held` class, SUP-2). Each resume is one line of the action
+ledger runtime/supervision/actions.jsonl {at, by: tick, verb: resume, card, run: <the new run>}, an incident's remedy.
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
@@ -27,6 +30,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from guildery.domain import episodes
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
@@ -35,7 +39,7 @@ CARD_AUTO_TRIES = 2
 STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 PROMPT = "operating/prompts/orchestrator.md"
-_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False}
+_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": ""}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -124,7 +128,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         return
     st["budget_said"] = False
     if last is None:
-        n = _spawn(p, x, cid, j, template, role)
+        n = _spawn(p, x, cid, j, template, role, st)
         if n:
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
@@ -164,26 +168,38 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["capped_said"] = True
         return
     try:
-        x.sessions.open(role, _nudge(cid, last), resume=last.id)
+        s = x.sessions.open(role, _nudge(cid, last), resume=last.id)
     except SessionError as e:
         if e.code == 3:
+            _held(p, st, e)
             return p.log(f"cards: {cid} resume held: {e.reason}")
         st["respawns"] += 1
         return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
+    st["held_since"], st["held_why"] = "", ""
+    p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
     st["respawns"] += 1
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 
 
-def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str) -> bool:
+def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
     try:
         s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
                             budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
     except SessionError as e:
+        if e.code == 3:
+            _held(p, st, e)
         p.log(f"cards: {cid} {'held' if e.code == 3 else 'not started'} ({e.code}): {e.reason}")
         return False
+    st["held_since"], st["held_why"] = "", ""
     p.log(f"cards: {cid} session {role} started ({s.id})")
     return True
+
+
+def _held(p: Pass, st: dict, e: SessionError) -> None:
+    """A refusal of the limits: held since the first one (kept), its cause."""
+    if not st["held_since"]:
+        st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
 
 
 def _answers(x: Ports, cid: str) -> list[dict]:
