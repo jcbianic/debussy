@@ -175,3 +175,17 @@ def test_only_a_framed_card_is_reframing():
     assert steps.step_of(FRAMED, other) == steps.VERDICT
     assert steps.step_of({**FRAMED, "stage": "closed"}, msgs) == "closed"
     assert steps.step_of({**FRAMED, "stage": "dropped", "framed_at": None}, msgs) == steps.FRAMING
+
+
+@pytest.mark.parametrize("orch_step, ready, validated, expected", [
+    ("go-sent", False, True, LANDING),
+    ("building", False, True, LANDING),
+    ("go-sent", True, False, LANDING),
+    ("go-sent", False, False, GO_SENT),
+    ("building", False, False, "building"),
+    ("awaiting-verdict", False, True, "awaiting-verdict"),
+    ("validation", False, True, "validation"),
+    ("delivered", False, True, "delivered"),
+])
+def test_an_orchestrated_card_validated_or_ready_is_landing(orch_step, ready, validated, expected):
+    assert steps.step_of(_card(orch_step=orch_step, orch_ready=ready, orch_validated=validated)) == expected

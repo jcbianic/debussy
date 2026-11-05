@@ -288,7 +288,7 @@ class Source:
             if (cid := sess_mod.orchestrating_of(s)) and cid not in agents and (n := sess_mod.active_agents(s)) is not None:
                 agents[cid] = n
         # Une carte orchestrée : son étape est celle du moteur (stage_of), son journal donne la phase et ce qu'elle attend du Director.
-        cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_phase": orch[c.id].phase or "",
+        cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_validated": orch[c.id].validated, "orch_phase": orch[c.id].phase or "",
                             "orch_awaiting": orch[c.id].awaiting == "director", "orch_validating": orch[c.id].validating,
                             "orch_agents": agents.get(c.id)} if c.id in orch else {})
                  for c in flow.get().board()]
