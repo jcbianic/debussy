@@ -3,7 +3,7 @@
 An orchestrated card is run by one session, its orchestrator, which talks to the Director through the card's
 journal: one JSON object per line, appended, never rewritten. Each line is
 `{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
-engine), `kind` one of KINDS, then the fields of that kind:
+engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 
 - armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional: the
   page the Director was on, 1 to 200 characters without a space). The only line a new journal may start with; the last one sets the mode.
@@ -14,6 +14,8 @@ engine), `kind` one of KINDS, then the fields of that kind:
   TOPICS: `conception` marks a question of the design phase; a validation has none).
 - answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000); at least
   one of verdict, question or text. A text alone (no verdict, no question) is the Director's own message: it raises nothing.
+- note (taskmaster): text (1 to 600), topic flag|diagnosis|act|escalated, by (the supervisor instance that signs it),
+  episode (optional). A supervisor's advice: `fold` skips it whole (`last_at` included), it answers nothing.
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
@@ -39,14 +41,15 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked")
-SENDERS = ("orchestrator", "director", "engine")
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note")
+SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
 MODES = ("classic", "orchestrated")
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
+NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
@@ -184,6 +187,13 @@ def entry_faults(entry: dict) -> list[str]:
         out.append(_text(entry.get("branch"), 200, "branch"))
     elif kind == "blocked":
         out.append(_text(entry.get("why"), 500, "why"))
+    elif kind == "note":
+        out.append(_text(entry.get("text"), 600, "text"))
+        if entry.get("topic") not in NOTE_TOPICS:
+            out.append(f"topic: one of {'|'.join(NOTE_TOPICS)}")
+        out.append(_text(entry.get("by"), 80, "by"))
+        if entry.get("episode") is not None:
+            out.append(_text(entry["episode"], 80, "episode"))
     return [f for f in out if f]
 
 
@@ -207,6 +217,8 @@ def fold(entries: Iterable[dict]) -> Journal:
         if entry_faults(e):
             continue
         at, kind = moment.parse(e["at"]), e["kind"]
+        if kind == "note":   # a supervisor's advice: no state of the card moves, not even last_at
+            continue
         last_at = at
         if kind == "armed":
             mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
@@ -266,7 +278,7 @@ def fold(entries: Iterable[dict]) -> Journal:
 
 
 def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:
-    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer) is refused on a card in state `j`, else None.
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer, note) is refused on a card in state `j`, else None.
     `answer` is the Director's reply: refused on a closed card, or when the `question` given is not open any more.
     `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
     card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
@@ -279,6 +291,8 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
     went = j.verdict == "go"
     if j.verdict == "close":
         return "carte fermée"
+    if verb == "note":
+        return None
     if verb == "answer":
         return "question déjà répondue ou inconnue" if question and question not in j.open_questions else None
     if verb == "frame":

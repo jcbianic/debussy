@@ -313,6 +313,44 @@ class AnswerRefusal(unittest.TestCase):
         self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "answer"))
 
 
+class SupervisorNote(unittest.TestCase):
+    """A `note` from `taskmaster`: advice from a supervisor, never a state change of the card."""
+
+    def note(self, r, **f):
+        return r.add("note", "taskmaster", **({"text": "le run tourne en rond", "topic": "flag", "by": "tm-self-1"} | f))
+
+    def test_a_well_formed_note_has_no_faults(self):
+        self.assertEqual(L.entry_faults(self.note(Lines()).rows[0]), [])
+        self.assertEqual(L.entry_faults(self.note(Lines(), topic="act", episode="e-3").rows[0]), [])
+        for topic in ("flag", "diagnosis", "act", "escalated"):
+            self.assertEqual(L.entry_faults(self.note(Lines(), topic=topic).rows[0]), [], topic)
+
+    def test_a_malformed_note_is_refused_field_by_field(self):
+        row = self.note(Lines()).rows[0]
+        self.assertEqual(L.entry_faults(row | {"text": ""}), ["text: empty"])
+        self.assertEqual(L.entry_faults(row | {"text": "t" * 601}), ["text: 601 > 600"])
+        self.assertEqual(L.entry_faults(row | {"topic": "chat"}), ["topic: one of flag|diagnosis|act|escalated"])
+        self.assertEqual(L.entry_faults({k: v for k, v in row.items() if k != "topic"}), ["topic: one of flag|diagnosis|act|escalated"])
+        self.assertEqual(L.entry_faults(row | {"by": ""}), ["by: empty"])
+        self.assertEqual(L.entry_faults({k: v for k, v in row.items() if k != "by"}), ["by: not text"])
+        self.assertEqual(L.entry_faults(row | {"episode": 3}), ["episode: not text"])
+        self.assertEqual(L.entry_faults(row | {"from": "bot"}), ["from: one of orchestrator|director|engine|taskmaster"])
+
+    def test_a_note_changes_nothing_of_the_journal_last_at_included(self):
+        for r in (Lines().armed(), Lines().armed().frame("q1"), Lines().armed().frame().go().ask("q2"),
+                  Lines().armed().frame().go().build().add("ready"), Lines().armed().frame().go().proof().ask("v", validate=True),
+                  Lines().armed().frame().go().build().add("blocked", why="coincée")):
+            before = r.fold()
+            self.assertEqual(self.note(r).fold(), before, r.rows[-2]["kind"])
+
+    def test_a_note_is_allowed_on_any_open_orchestrated_card(self):
+        for r in (Lines().armed(), Lines().armed().frame("q1"), Lines().armed().frame().go().build().add("ready")):
+            self.assertIsNone(L.refusal(r.fold(), "note"))
+        self.assertEqual(L.refusal(Lines().armed().frame().answer(verdict="close").fold(), "note"), "carte fermée")
+        self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "note"))
+        self.assertEqual(L.refusal(L.Journal(), "note"), "carte inconnue")
+
+
 class QuestionId(unittest.TestCase):
     def test_free_id_never_reused(self):
         self.assertEqual(L.question_id([]), "q1")
