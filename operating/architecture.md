@@ -94,6 +94,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `card_log.py` | le journal d'une carte orchestrée (`memory/log/cards/<id>.jsonl`, une ligne JSON par parole) : ce qu'est une ligne valide, le repli du journal en un état (Go, attente du Directeur, validation, prête, preuves), les refus par verbe (dont `answer` : carte fermée, question plus ouverte) ; une réponse du Directeur a un verdict, une question ou un texte seul (message libre, rien ne se lève) ; ni E/S ni horloge | `entry_faults`, `fold`, `refusal`, `question_id`, `Journal` ; constantes `KINDS`, `SENDERS`, `VERDICTS` | n/a (nouveau) |
 | `card_dag.py` | le DAG de la session d'une carte orchestrée : les runs de `card-<id>` (reprises), les sous-agents natifs par couloir (po, architecte, planner, implementer, reviewer, preuves, autre), ce que l'orchestrateur en retire, les attentes du Directeur, les refus et le succès de `bin/land` ; étapes de la console par nœud, arêtes (dispatch, return, human, flow), 400 nœuds au plus ; ni E/S ni horloge (entrées : `run_reading.Step` et `Subagent`, les lignes du journal, les événements `land.*`) | `build`, `edge_kind`, `Dag`, `DagNode`, `DagEdge`, `DagRun` ; constantes `LANES`, `AGENT_LANES` | n/a (nouveau) |
 | `custody.py` | la garde des cartes orchestrées par les maîtres de tâches (SUP-8) : une instance `tm-<board>-<n>` a 5 places pour sa vie ; une carte entre en garde à son Go (la plus ancienne d'abord, chez l'instance la plus récente qui a une place libre, sinon une nouvelle instance, `n` jamais réutilisé), sa place se ferme quand elle atterrit ou se ferme (jamais rendue ; une carte absente de la lecture garde la sienne), l'instance se retire quand ses places sont toutes fermées et qu'elle est pleine ou dépassée ; réassignation, échecs consécutifs des réveils ; ni E/S ni horloge | `plan`, `holder`, `facts`, `reassign`, `wake_ended`, `faults`, `of_doc`, `to_doc`, `Registry`, `Instance`, `Slot`, `Card`, `Plan`, `CustodyRefused` ; constantes `CAPACITY`, `FAIL_STATUSES` | n/a (nouveau) |
+| `supervision_board.py` | ce que lit le panneau Supervision de la console (SUP-12), sans rien écrire : les instances du registre (via `Custody.registry()`) et leurs places, la classe et les épisodes ouverts de chaque carte vivante (`runtime/supervision/cards/<id>.json`), le dernier réveil, le mémo (extrait), le fil (boîte en attente et lue, réponses), la dépense du jour de chaque famille contre son plafond (`supervise_caps.spent`), le Board Master (absent sans `operating/prompts/boardmaster.md`, son rapport, ce qu'il dit au Directeur), les questions de côté ; des instants seulement, aucun âge (règles pures : `domain/supervision_board.py`) | `SupervisionBoard`: `for_tree`, `overview` | `GET /api/supervision` de la passerelle |
 | `instance.py` | validité d'une nouvelle instance, son `instance.conf`, la découpe du roster (modèle « fork », déclaré remplacé par Roots, gardé tant qu'il sert) | `check_repo`, `keep_departments`, `instance_conf`, `cut_roster`, `cut_workflows`, `layout`, `plain` | la logique pure de `bin/instance-new` |
 
 ### 3.2 `repository` : ports et adaptateurs
@@ -204,10 +205,10 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 
 **Orchestration (donne les données et les commandes, ne dessine rien)**
 - `console2/app/composables/*.ts` : un composable par besoin (`useBoardLive`, `useCardDetail` + `card-detail/{load,actions,overlays}`, `useCommand`,
-  `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervisor`, `usePoll`…) ; le modèle pur est dans
-  `console2/app/utils/*.ts` (`boardModel`, `cardView`, `consumption`…) et `console2/wire/delta.ts` (deltas du flux).
+  `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervisor`, `useSupervision`, `usePoll`…) ; le modèle pur est dans
+  `console2/app/utils/*.ts` (`boardModel`, `cardView`, `consumption`, `supervision`…) et `console2/wire/delta.ts` (deltas du flux).
 - `console2/server/` (Nitro) : `api/**` relaie vers la passerelle (`state`, `stream`, `card/[task]`, `session/[id]`, `release/[id]`, `mail`,
-  `command.post`, `host`, `settings`, `switches`, `consumption`, `review/media`, `health`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
+  `command.post`, `host`, `settings`, `switches`, `consumption`, `review/media`, `health`, `supervision`, `incidents`, `supervision/message.post` par `gateway/relay-supervision.ts`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
   `gateway/{guard,csrf,errors,artifact}` et `utils/{gateway,guard}`. Le TLS, le cookie et le CSRF restent ici.
 - `console2/contract/` : le contrat de la passerelle, vendu depuis Debussy (`LOCAL-PATCHES.md` liste les écarts).
 
@@ -216,7 +217,10 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
   `console2/app/pages/**`, `layouts/default.vue`, `app.vue`.
 
 **Passerelle** (`console2/gateway/guildery_gateway/`, FastAPI) : traduit le contrat en appels du paquet `guildery` (`app.py`, `state.py`, `stream.py`,
-`commands.py`, `releases.py`, `sessions.py`, `consumption.py`, `mail.py`, `loops.py`…). `loops.py` tient les tâches de fond de l'ancienne
+`commands.py`, `releases.py`, `sessions.py`, `consumption.py`, `mail.py`, `loops.py`…). La supervision (SUP-12) : `supervision.py` sert `GET /api/supervision`
+(`SupervisionBoard.overview`) et `POST /api/supervision/message` (un fichier `from: director` de `runtime/supervision/inbox/<to>/` par `Supervision.post`, aucun réveil ;
+409 sous NO_IMPROVE), `incidents.py` sert `GET /api/incidents?days&cause&card&board` (`Supervision.incidents` et `domain/incidents.aggregate`, comme
+`bin/guildery incidents --json`) ; leurs types sont dans `console2/contract-guildery/supervision.ts`. Pages : `/control/supervision`, `/control/incidents`. `loops.py` tient les tâches de fond de l'ancienne
 console (`watcher()` de `bin/console`) quand l'unité `guildery-console` est inactive (`GATEWAY_LOOPS=auto`). Plusieurs modules citent encore
 `bin/console` dans leurs commentaires (parité), aucun ne l'importe.
 

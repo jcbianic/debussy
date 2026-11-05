@@ -146,15 +146,16 @@ class Supervision:
         self._logs = Path(settings.get("LOGS") or Path(settings.get("RUNTIME") or self._home / "runtime") / "logs")
 
     @classmethod
-    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None, *, supervised: bool = False) -> "Supervision":
+    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None, *, supervised: bool = False,
+                 clock: Callable[[], datetime] | None = None) -> "Supervision":
         """The service on the real adapters: guildery.conf of the tree `code_root`, its GUILDERY_HOME the state. A reader's
         Sessions by default (`supervised=False`, what `scan` needs); `supervised=True` for `wake`: the runs it starts settle
-        themselves (they call back bin/guildery)."""
+        themselves (they call back bin/guildery). `clock`: the aware now (the console's gateway passes its own)."""
         env = dict(os.environ if environ is None else environ)
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
         return cls(state, StateStore(state), settings, CardJournal.for_tree(code_root, env),
-                   Sessions.for_tree(code_root, env, supervised=supervised), environ=env)
+                   Sessions.for_tree(code_root, env, supervised=supervised), clock=clock, environ=env)
 
     def scan(self) -> list[Scan]:
         """Every armed orchestrated card whose verdict is not close, classified, by card id."""

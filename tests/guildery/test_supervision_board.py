@@ -1,0 +1,148 @@
+"""The supervision board (SUP-12): what the console's Supervision panel reads, built from the registry, the supervisors' files
+and the session records, writing nothing. A throwaway home seeded by console2/gateway/tests/supervision_fixture.py, an
+injected clock."""
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "console2/gateway/tests"))
+
+import supervision_fixture  # noqa: E402
+from guildery.domain import supervision_board  # noqa: E402
+from guildery.service.supervision_board import SupervisionBoard  # noqa: E402
+from tests.support import tmp_home  # noqa: E402
+
+T0 = datetime(2026, 11, 5, 14, 0, tzinfo=timezone.utc)   # 15:00 in Paris
+
+
+class Domain(unittest.TestCase):
+    def test_an_instance_is_down_from_its_second_failure_in_a_row(self):
+        self.assertEqual([supervision_board.down(n) for n in (0, 1, 2, 3)], [False, False, True, True])
+
+    def test_an_unknown_wake_mode_reads_off(self):
+        self.assertEqual([supervision_board.mode(w) for w in ("off", "dry", "on", " on ", "", "nope", None)],
+                         ["off", "dry", "on", "on", "off", "off", "off"])
+
+    def test_the_board_master_is_absent_without_its_prompt_whatever_else(self):
+        state = supervision_board.board_master_state
+        self.assertEqual(state(prompt=False, failures=5, running=True), "absent")
+        self.assertEqual(state(prompt=True, failures=2, running=False), "down")
+        self.assertEqual(state(prompt=True, failures=0, running=True), "running")
+        self.assertEqual(state(prompt=True, failures=1, running=False), "idle")
+
+    def test_an_excerpt_is_cut_at_a_word_and_says_so(self):
+        self.assertEqual(supervision_board.excerpt("  court  "), "court")
+        self.assertEqual(supervision_board.excerpt("un deux trois quatre", 10), "un deux …")
+
+    def test_a_thread_is_oldest_first_and_keeps_the_newest(self):
+        at = lambda h: datetime(2026, 11, 5, h, tzinfo=timezone.utc)   # noqa: E731
+        msgs = [{"at": at(9), "text": "b"}, {"at": None, "text": "sans date"}]
+        replies = [{"at": at(8), "text": "a"}, {"at": at(10), "text": "c"}]
+        self.assertEqual([e["text"] for e in supervision_board.thread(msgs, replies)], ["a", "b", "c"])
+        self.assertEqual([e["text"] for e in supervision_board.thread(msgs, replies, limit=2)], ["b", "c"])
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        self.now = T0
+        self.seeded = supervision_fixture.seed(self.home, T0)
+        self.env = {"GUILDERY_HOME": str(self.home), "HOME": str(self.home)}
+
+    def board(self, **env) -> SupervisionBoard:
+        return SupervisionBoard.for_tree(ROOT, {**self.env, **env}, clock=lambda: self.now)
+
+    def tree(self) -> dict:
+        return {str(p.relative_to(self.home)): p.read_bytes() for p in sorted(self.home.rglob("*")) if p.is_file()}
+
+
+class Overview(Case):
+    def test_the_second_instance_failed_twice_and_is_the_one_down(self):
+        o = self.board().overview()
+        self.assertEqual(o["at"], T0)
+        self.assertEqual([(i["id"], i["failures"], i["down"]) for i in o["instances"]],
+                         [("tm-self-1", 0, False), ("tm-self-2", 2, True)])
+        self.assertEqual(o["down"], ["tm-self-2"])
+
+    def test_the_slots_are_the_registry_s_ended_ones_included(self):
+        s0, s1, s2, _ = self.seeded["cards"]
+        tm1 = self.board().overview()["instances"][0]
+        self.assertEqual([(s["card"], s["outcome"]) for s in tm1["slots"]], [(s0, "landed"), (s1, None), (s2, None)])
+        self.assertIsNotNone(tm1["slots"][0]["ended_at"])
+
+    def test_the_board_master_is_absent_while_its_prompt_is_missing(self):
+        self.assertEqual(self.board().overview()["board_master"]["state"], "absent")
+        (self.home / "operating/prompts").mkdir(parents=True, exist_ok=True)
+        (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
+        self.assertEqual(self.board().overview()["board_master"]["state"], "idle")
+
+    def test_the_wake_mode_is_off_for_an_unknown_word(self):
+        self.assertEqual(self.board(SUP_WAKE="nope").overview()["mode"], "off")
+        self.assertEqual(self.board(SUP_WAKE="dry").overview()["mode"], "dry")
+
+    def test_no_improve_then_pause_say_why_supervision_is_held(self):
+        self.assertIsNone(self.board().overview()["paused"])
+        (self.home / "operating").mkdir(exist_ok=True)
+        (self.home / "operating/PAUSE").write_text("x\n")
+        self.assertEqual(self.board().overview()["paused"], "PAUSE")
+        (self.home / "operating/NO_IMPROVE").write_text("x\n")
+        self.assertEqual(self.board().overview()["paused"], "NO_IMPROVE")
+
+    def test_the_day_s_spend_of_each_family_against_its_cap(self):
+        self.assertEqual(self.board().overview()["costs"],
+                         [{"family": "tm-self", "spent_usd": 0.42, "cap_usd": 5}, {"family": "boardmaster", "spent_usd": 0, "cap_usd": 6}])
+
+    def test_an_instance_s_last_wake_and_the_day_s_count(self):
+        tm1, tm2 = self.board().overview()["instances"]
+        self.assertEqual({k: tm1["wake"][k] for k in ("run", "status", "wakes_today")}, {"run": "w-tm1", "status": "done", "wakes_today": 2})
+        self.assertIn("run-silent", tm1["wake"]["reason"])
+        self.assertIsNone(tm2["wake"])
+
+    def test_a_live_slot_carries_its_card_s_class_and_open_episodes_an_ended_one_none(self):
+        s0, s1, s2, _ = self.seeded["cards"]
+        slots = {s["card"]: s for s in self.board().overview()["instances"][0]["slots"]}
+        self.assertEqual(slots[s1]["card_class"], "run-silent")
+        self.assertEqual([(e["cause"], e["step"]) for e in slots[s1]["episodes"]], [("run-silent", "building")])
+        self.assertTrue(slots[s1]["episodes"][0]["id"].startswith(f"{s1}:run-silent:"))
+        self.assertEqual((slots[s2]["card_class"], slots[s2]["episodes"]), ("moving", []))
+        self.assertEqual((slots[s0]["card_class"], slots[s0]["episodes"]), (None, []))
+
+    def test_a_memo_is_an_excerpt_and_its_instant(self):
+        tm1, tm2 = self.board().overview()["instances"]
+        self.assertIn("bin/test figé", tm1["memo"]["text"])
+        self.assertIsNotNone(tm1["memo"]["at"])
+        self.assertIsNone(tm2["memo"])
+
+    def test_a_thread_is_the_inbox_read_and_pending_and_the_replies_oldest_first(self):
+        tm1 = self.board().overview()["instances"][0]
+        self.assertEqual([(e["from"], e["state"]) for e in tm1["threads"]],
+                         [("director", "read"), ("tm-self-1", "reply"), ("director", "pending")])
+        self.assertEqual(tm1["threads"][-1]["text"], "Et maintenant ?")
+
+    def test_the_board_master_s_report_word_to_the_director_and_thread_even_while_absent(self):
+        bm = self.board().overview()["board_master"]
+        self.assertEqual(bm["state"], "absent")
+        self.assertTrue(bm["report"]["text"].startswith("Rien d'urgent"))
+        self.assertEqual([t["text"][:len(self.seeded["cards"][3])] for t in bm["tell_director"]], [self.seeded["cards"][3]])
+        self.assertEqual([e["state"] for e in bm["threads"]], ["reply"])
+
+    def test_the_side_questions_newest_first_twenty_at_most(self):
+        o = self.board().overview()
+        self.assertEqual([a["q"] for a in o["asides"]], ["Et le sous-agent ?", "Que fait bin/test ?"])
+        with (self.home / "memory/log/supervision/asides.jsonl").open("a") as f:
+            for n in range(25):
+                f.write(f'{{"at": "2026-11-05T15:{n:02d}:00+01:00", "by": "boardmaster", "card": "x", "q": "q{n}", "a": "a"}}\n')
+        asides = self.board().overview()["asides"]
+        self.assertEqual((len(asides), asides[0]["q"]), (20, "q24"))
+
+    def test_reading_writes_nothing(self):
+        before = self.tree()
+        self.board().overview()
+        self.assertEqual(self.tree(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -33,6 +33,8 @@ from . import production as prod_mod
 from . import media as media_mod
 from . import presence as presence_mod
 from . import releases as rel_mod
+from . import incidents as inc_mod
+from . import supervision as sup_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import settings as settings_mod
@@ -198,6 +200,24 @@ def extensions() -> JSONResponse:
 def switches() -> JSONResponse:
     """L'état des interrupteurs de la v1 (switches.py, extension Guildery) : les drapeaux de operating/, lus sans rien écrire."""
     return respond(switches_mod.view().dump())
+
+
+@app.get("/api/supervision")
+async def supervision() -> JSONResponse:
+    """Le panneau Supervision (supervision.view, SUP-12, contract-guildery/supervision.ts) : les task-masters, leurs cartes, le Board Master.
+    Des instants seulement, aucun âge ; lecture seule."""
+    return respond((await run_in_threadpool(sup_mod.view)).dump())
+
+
+@app.get("/api/incidents")
+async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None) -> JSONResponse:
+    """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
+    cause, carte, board. Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+    try:
+        args = inc_mod.parse(days, cause, card, board)
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+    return respond((await run_in_threadpool(inc_mod.view, *args)).dump())
 
 
 @app.get("/api/settings")
@@ -414,6 +434,18 @@ async def presence(request: Request) -> Response:
         route, active = presence_mod.parse(await read_body(request, presence_mod.MAX_BODY, f"présence trop grande ({presence_mod.MAX_BODY} octets au plus)"))
         await run_in_threadpool(presence_mod.record, route, active, ip)
         return Response(status_code=204, headers={"cache-control": "no-store"})
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.post("/api/supervision/message")
+async def supervision_message(request: Request) -> JSONResponse:
+    """Un message du Director à un superviseur (supervision.send, SUP-12) : {to, text}, déposé dans sa boîte ; personne n'est réveillé.
+    {ok, to, file, at} ; un refus est un reçu, comme /api/command (mêmes gardes : Origin absente, Host local, JSON, accès, session)."""
+    try:
+        await guard_write(request)
+        to, text = sup_mod.parse_message(await read_body(request, sup_mod.MESSAGE_BODY, f"message trop grand ({sup_mod.MESSAGE_BODY} octets au plus)"))
+        return respond(await run_in_threadpool(sup_mod.send, to, text))
     except commands.Refused as r:
         return respond(r.receipt, r.status)
 

@@ -1,24 +1,106 @@
 """Ce qu'une carte orchestrée attend du Director (SUP-5, `CardView.waitingDirector`, LOCAL-PATCHES.md n° 13) : lu du scan du superviseur
 (guildery.service.supervision.Supervision.scan, en lecture seule), jamais recalculé ici, pour que la console et le superviseur disent toujours la
 même chose. Une carte de classe `awaiting-director` ou `director-overdue` attend ; `overdue` est la seconde (attendue depuis SUP_WAIT_MIN alors que
-le Director était présent à la console après la question). Le bouton de la console ne fait que mener au geste : rien ici ne relance ni ne répond."""
+le Director était présent à la console après la question). Le bouton de la console ne fait que mener au geste : rien ici ne relance ni ne répond.
+
+`view()` : GET /api/supervision (SUP-12, contract-guildery/supervision.ts `SupervisionView`), la lecture de
+guildery.service.supervision_board.SupervisionBoard mise sur le fil : clés en camelCase, instants en ISO UTC « Z », jamais un âge (la
+console le calcule de `at` : la réponse ne change pas d'une minute à l'autre). Rien n'est écrit.
+
+`send(to, text)` : POST /api/supervision/message (SUP-12), un message du Director à un task-master vivant ou au Board Master, un fichier
+`from: director` de runtime/supervision/inbox/<to>/ (Supervision.post). Il ne réveille personne : le tick lit la boîte à son prochain passage
+(guildery.domain.taskmaster_wake.decide : une boîte non vide réveille l'instance) ; tant que SUP_WAKE=off, rien ne se passe et le message
+attend. Un message au Board Master absent (SUP-13) attend dans sa boîte. Ce n'est pas une ligne du ledger (actions.jsonl ne compte que les
+gestes des superviseurs). Refusé avant toute écriture : corps invalide ou destinataire inconnu (400), instance retirée ou
+operating/NO_IMPROVE (409)."""
 from __future__ import annotations
 
+import json
 import os
+import re
+from datetime import datetime, timezone
 
+from guildery.repository.state_store import StateStore
+from guildery.service.custody import Custody
 from guildery.service.supervision import Supervision
+from guildery.service.supervision_board import SupervisionBoard
 
 from . import exchanges
+from .commands import Refused, refusal
 from .clock import iso
-from .models import WaitingDirectorView
+from .models import SupervisionView, WaitingDirectorView
 from .paths import CODE_ROOT, state_home
 
 WAITING = ("awaiting-director", "director-overdue")
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _env() -> dict:
+    return {**os.environ, "GUILDERY_HOME": str(state_home())}
+
+
+def board() -> SupervisionBoard:
+    return SupervisionBoard.for_tree(CODE_ROOT, _env(), clock=_now)
+
+
+def wire(v):
+    """La lecture du paquet sur le fil : clés snake_case en camelCase, datetimes en ISO « Z », valeurs None retirées (récursif)."""
+    if isinstance(v, dict):
+        return {re.sub(r"_([a-z])", lambda m: m[1].upper(), k): wire(x) for k, x in v.items() if x is not None}
+    if isinstance(v, (list, tuple)):
+        return [wire(x) for x in v]
+    if isinstance(v, datetime):
+        return iso(v)
+    return v
+
+
+def view() -> SupervisionView:
+    return SupervisionView.model_validate(wire(board().overview()))
+
+
+MESSAGE_MAX = 2000                  # caractères du texte
+MESSAGE_BODY = 16 * 1024            # octets du corps
+TO = re.compile(r"tm-[a-z0-9]+-[1-9][0-9]*|boardmaster")
+
+
+def parse_message(raw: bytes) -> tuple[str, str]:
+    """(to, text) d'un corps `{to, text}`, rien d'autre. Refused(400) sinon."""
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or set(d) != {"to", "text"}:
+        raise Refused(400, refusal("invalid", "message : {to, text} attendus, rien d'autre"))
+    if not isinstance(d["to"], str) or not TO.fullmatch(d["to"]):
+        raise Refused(400, refusal("invalid", "message : un task-master (tm-<board>-<n>) ou boardmaster", "to"))
+    if not isinstance(d["text"], str) or not d["text"].strip():
+        raise Refused(400, refusal("invalid", "message : un texte", "text"))
+    if len(d["text"]) > MESSAGE_MAX:
+        raise Refused(400, refusal("invalid", f"message : {MESSAGE_MAX} caractères au plus", "text"))
+    return d["to"], d["text"].strip()
+
+
+def send(to: str, text: str) -> dict:
+    """Le message déposé : {ok, to, file (relatif à l'état), at}. Refused avant toute écriture."""
+    home = state_home()
+    if (home / "operating/NO_IMPROVE").exists():
+        raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun message"))
+    if to != "boardmaster":
+        inst = next((i for i in Custody(home, StateStore(home)).registry().instances if i.id == to), None)
+        if inst is None:
+            raise Refused(400, refusal("invalid", f"{to} : aucun task-master de ce nom", "to"))
+        if inst.retired_at is not None:
+            raise Refused(409, refusal("conflict", f"{to} est retiré : écris au Board Master, ou au task-master vivant de la carte"))
+    path = Supervision.for_tree(CODE_ROOT, _env(), clock=_now).post(to, text, sender="director")
+    return {"ok": True, "to": to, "file": str(path.relative_to(home)), "at": iso(_now())}
+
+
 def scan() -> list:
     """Le scan du superviseur sur l'état lu (GUILDERY_HOME = state_home())."""
-    return Supervision.for_tree(CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(state_home())}).scan()
+    return Supervision.for_tree(CODE_ROOT, _env()).scan()
 
 
 def waits() -> dict[str, WaitingDirectorView]:

@@ -816,3 +816,151 @@ class EffectiveSettingsView(View):
     orphans: list[str]
     envOverrides: list[str]
     obsoleteEnv: list[str]
+
+
+# ── contract-guildery/supervision.ts (SUP-12, extension Guildery) : GET /api/supervision, des instants seulement ──
+class SupervisionEpisodeView(View):
+    id: str
+    cause: str
+    since: str | None = None
+    step: str
+    detail: str | None = None
+
+
+class SupervisionSlotView(View):
+    card: str
+    assignedAt: str
+    endedAt: str | None = None
+    outcome: Literal["landed", "close", "reassigned"] | None = None
+    cardClass: str | None = None    # la classe de la carte (runtime/supervision/cards/<id>.json), slot vivant seulement
+    classSince: str | None = None
+    episodes: list[SupervisionEpisodeView]
+
+
+class SupervisionWakeView(View):
+    run: str
+    at: str | None = None
+    reason: str
+    status: str                     # running | done | failed | stopped | lost | unknown
+    wakesToday: int
+
+
+class SupervisionMemoView(View):
+    text: str
+    at: str
+
+
+class SupervisionMessageView(View):
+    at: str
+    from_: str = Field(alias="from")
+    text: str
+    state: Literal["pending", "read", "reply"]
+
+
+class SupervisionInstanceView(View):
+    id: str
+    board: str
+    createdAt: str
+    retiredAt: str | None = None
+    failures: int
+    lastFailureAt: str | None = None
+    down: bool                      # vivante et 2 réveils ratés de suite (taskmaster_wake.FAILURES)
+    slots: list[SupervisionSlotView]
+    wake: SupervisionWakeView | None = None
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionCostView(View):
+    family: str                     # tm-<board> | boardmaster
+    spentUsd: float
+    capUsd: float
+
+
+class BoardMasterReportView(View):
+    text: str
+    at: str | None = None
+
+
+class SupervisionToldView(View):
+    at: str
+    text: str
+
+
+class BoardMasterView(View):
+    state: Literal["absent", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque (SUP-13)
+    failures: int
+    report: BoardMasterReportView | None = None
+    tellDirector: list[SupervisionToldView]
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionAsideView(View):
+    at: str
+    by: str
+    card: str
+    q: str
+    a: str
+    costUsd: float | None = None
+
+
+class SupervisionView(View):
+    at: str                         # l'instant de la lecture : la console en tire les âges
+    mode: Literal["off", "dry", "on"]
+    paused: Literal["NO_IMPROVE", "PAUSE"] | None = None
+    down: list[str]
+    costs: list[SupervisionCostView]
+    instances: list[SupervisionInstanceView]
+    boardMaster: BoardMasterView
+    asides: list[SupervisionAsideView]
+
+
+# ── GET /api/incidents (SUP-12) : de simples entrées, listées et agrégées (guildery.domain.incidents) ──
+class IncidentRemedyView(View):
+    at: str | None = None
+    by: str
+    act: str
+    run: str | None = None
+
+
+class IncidentView(View):
+    at: str | None = None           # écrit à la fermeture de l'épisode
+    kind: Literal["incident.card", "incident.board", "incident.core"]
+    cause: str
+    v: int
+    episode: str | None = None
+    board: str | None = None
+    card: str | None = None
+    step: str | None = None
+    detail: str | None = None
+    since: str | None = None
+    until: str | None = None
+    durationS: float | None = None
+    detectedBy: str | None = None
+    remedies: list[IncidentRemedyView]
+    outcome: Literal["moved", "cleared", "director-acted", "closed", "superseded"] | None = None
+
+
+class IncidentCardCountView(View):
+    card: str
+    n: int
+
+
+class IncidentBucketView(View):
+    key: str                        # la cause, ou l'étape ("" : sans étape)
+    n: int
+    p50S: float | None = None
+    p90S: float | None = None
+    remediedPct: int
+    outcomes: dict[str, int]        # issue (ou "none") -> nombre
+    topCards: list[IncidentCardCountView]
+
+
+class IncidentsView(View):
+    days: int
+    n: int                          # tous ceux qui passent les filtres (la liste en garde 200 au plus)
+    truncated: bool | None = None
+    list: list[IncidentView]
+    byCause: list[IncidentBucketView]
+    byStep: list[IncidentBucketView]
