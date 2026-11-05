@@ -88,12 +88,12 @@ _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free
 bin/guildery supervise aside <card> -- "question"                 3 per card per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
-bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited
+bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited, 1500 characters
 bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
-bin/guildery supervise escalate -- "text"                         3 per day (to the Board Master)
+bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, custody; every call is a line of the ledger)""",
     "boardmaster": """bin/guildery supervise look <card>                               free
@@ -102,7 +102,7 @@ bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise reassign <card> --to new|<tm>              3 per day
 bin/guildery supervise report -- "text"                           1 per wake, 1500 characters at most
-bin/guildery supervise tell-director -- "text"                    3 per day
+bin/guildery supervise tell-director -- "text"                    3 per day, 1500 characters
 bin/guildery supervise message --to <tm> -- "text"                4 per day: to a task-master's inbox (it wakes it; it answers by escalate)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most
 bin/guildery supervise propose -- '{"idea": "…", "cause": "<incident cause>", "evidence": ["<episode id>", "<episode id>"], "expected_effect": "…"}'
@@ -467,15 +467,21 @@ def _body(kind: str, brief: str) -> list[str]:
 
 
 def _inbox_text(files: list[Path]) -> str:
-    """Each message, oldest first: « - from <sender> · <at> » then its body."""
+    """Each message, oldest first: « - from <sender> · <at> » then its body, every line quoted (« > »): only that header line
+    names a sender, a body that writes one stays inside its quote."""
     out = []
     for f in files:
         head, body = {}, _read(f)
         if body.startswith("---\n") and "\n---\n" in body[4:]:
             front, body = body[4:].split("\n---\n", 1)
             head = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)
-        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{body.rstrip()}")
+        out.append(f"- from {head.get('from', '?')} · {head.get('at', '?')}\n{quoted(body)}")
     return "\n".join(out) or "(empty)"
+
+
+def quoted(text: str) -> str:
+    """`text` with every line behind « > » (« > » alone for an empty one): a body put into a prompt."""
+    return "\n".join(f"> {l}" if l.strip() else ">" for l in text.rstrip().splitlines())
 
 
 def _usd(x: float) -> str:
