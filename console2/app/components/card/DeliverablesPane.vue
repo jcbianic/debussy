@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // L'onglet Livrables (groupe Livraison, `card-deliverables`) : la note de preuve, les fichiers que la session a déposés hors paires avant/après
 // et prototype, le rapport d'étude. Lecture seule : une ligne par fichier, qui s'ouvre sur place (image dans la visionneuse ProofImage,
-// vidéo lue, .md mis en forme par utils/markdown (nœuds Vue, jamais de v-html ni de HTML du fichier interprété), .txt / .log en texte brut).
+// vidéo lue, .md mis en forme par utils/markdown (nœuds Vue, jamais de v-html ni de HTML du fichier interprété ; gras, italique, code en ligne
+// et liens, ceux-ci cliquables seulement en http(s)), .txt / .log en texte brut).
 // La note s'ouvre d'office : c'est la preuve qu'exige bin/land.
 import { h, type FunctionalComponent, type VNode, type VNodeChild } from "vue";
 import type { Deliverable } from "~/composables/card-detail/load";
@@ -13,12 +14,23 @@ const open = ref<Set<string>>(new Set());
 const texts = ref<Record<string, { state: "loading" | "ready" | "error"; body?: string }>>({});
 const gallery = computed(() => props.files.filter((f) => f.kind === "image").map((f) => ({ src: f.src, alt: L.card.deliverables.alt(f.name) })));
 // Les blocs markdown dessinés en nœuds Vue : la balise vient d'une table fixe (jamais du fichier), le texte est toujours un enfant chaîne,
-// donc échappé par Vue. Le seul attribut tiré du fichier est la langue du code (`data-lang`, déjà filtrée par le parseur, jamais une classe ni
-// un style) ; l'alignement d'une colonne passe par une classe d'une liste fixe.
+// donc échappé par Vue. Les seuls attributs tirés du fichier sont la langue du code (`data-lang`, déjà filtrée par le parseur, jamais une classe ni
+// un style) et l'adresse d'un lien (`href`, validée http(s) par le parseur et revérifiée ici, sinon le lien n'est que son texte) ; l'alignement
+// d'une colonne passe par une classe d'une liste fixe.
 const HEADING_TAG: Record<HeadingLevel, string> = { 1: "h1", 2: "h2", 3: "h3", 4: "h4", 5: "h5", 6: "h6" };
 const ALIGN_CLASS: Record<"left" | "center" | "right", string> = { left: "al-left", center: "al-center", right: "al-right" };
 const alignClass = (a: Align | undefined): string | undefined => (a ? ALIGN_CLASS[a] : undefined);
-const inlineNode = (i: Inline): VNodeChild => i.v;
+function inlineNode(i: Inline): VNodeChild {
+  switch (i.t) {
+    case "text": return i.v;
+    case "strong": return h("strong", i.children.map(inlineNode));
+    case "em": return h("em", i.children.map(inlineNode));
+    case "code": return h("code", i.v);
+    case "link":
+      if (!isHttpUrl(i.href)) return i.children.map(inlineNode);
+      return h("a", { href: i.href, target: "_blank", rel: "noopener noreferrer" }, i.children.map(inlineNode));
+  }
+}
 const itemNode = (it: ListItem | SubItem): VNode => {
   const sub = "sub" in it ? it.sub : undefined;
   return h("li", [...it.inl.map(inlineNode), ...(sub ? [h(sub.t, sub.t === "ol" ? { start: sub.start } : null, sub.items.map(itemNode))] : [])]);
@@ -125,7 +137,10 @@ watch(() => props.files.find((f) => f.source === "note")?.src, openNote);
 .md :deep(h4), .md :deep(h5), .md :deep(h6) { font-size: 14px; color: var(--sk-ink2); }
 .md :deep(p) { margin: 0 0 0.7em; }
 .md :deep(pre) { margin: 0 0 0.7em; padding: 10px 12px; overflow-x: auto; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); font-size: 12.5px; line-height: 1.5; }
-.md :deep(pre code) { font-family: var(--sk-font-mono); white-space: pre; overflow-wrap: normal; }
+.md :deep(pre code) { padding: 0; border-radius: 0; background: none; font-size: inherit; font-family: var(--sk-font-mono); white-space: pre; overflow-wrap: normal; }
+.md :deep(code) { padding: 1px 5px; border-radius: 4px; background: var(--sk-sunk); font-family: var(--sk-font-mono); font-size: 0.9em; }
+.md :deep(a) { color: var(--sk-accent); text-decoration: underline; text-underline-offset: 2px; }
+.md :deep(a:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .md :deep(ul), .md :deep(ol) { margin: 0 0 0.7em; padding-left: 1.5em; }
 .md :deep(li ul), .md :deep(li ol) { margin: 0.2em 0 0; }
 .md :deep(li) { margin: 0.15em 0; }

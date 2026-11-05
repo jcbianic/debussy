@@ -1,12 +1,20 @@
 // Markdown minimal des livrables (onglet Livrables) : le texte du fichier devient une liste de blocs, que le composant dessine avec des nœuds
 // Vue (balises fixes, texte en enfant : jamais de v-html, le HTML du fichier reste du texte). Pur, sans Vue ni Nuxt, jamais d'exception.
-// Les blocs et les inlines sont des unions étiquetées par `t` : on en ajoute (gras, italique, code, lien) en étendant l'union et le parseur,
-// sans toucher à ce qui existe. Les blocs à contenu portent leurs inlines dans `inl` (cellules et items compris).
+// Les blocs et les inlines sont des unions étiquetées par `t` : on en ajoute en étendant l'union et le parseur, sans toucher à ce qui existe.
+// Les blocs à contenu portent leurs inlines dans `inl` (cellules et items compris). Les inlines sont du texte, du gras (`**` `__`), de
+// l'italique (`*` `_`), du code (`` ` ``, contenu littéral) et des liens `[texte](url)` ; un lien n'est gardé que si l'adresse est http(s), sinon
+// la source reste du texte. Une marque non fermée reste littérale ; un `_` au milieu d'un mot n'est pas une marque. L'analyse des inlines a un
+// budget de caractères parcourus (proportionnel à la longueur) et une profondeur bornée : une ligne pathologique reste du texte, jamais lente.
 // Limites assumées : pas de code indenté ni de HTML ; une citation ne continue pas « paresseusement » sans `>` ; dans une liste, tout ce qui
 // est indenté est du texte (pas de bloc de code dans un item) ; une sous-liste n'a qu'un niveau, les niveaux plus profonds sont aplatis dedans ;
 // les citations imbriquées s'arrêtent à MAX_DEPTH niveaux (le reste est du texte), pour que l'analyse reste totale.
 
-export type Inline = { t: "text"; v: string };
+export type Inline =
+  | { t: "text"; v: string }
+  | { t: "strong"; children: Inline[] }
+  | { t: "em"; children: Inline[] }
+  | { t: "code"; v: string }
+  | { t: "link"; href: string; children: Inline[] };
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type Align = null | "left" | "center" | "right";
 export type SubItem = { inl: Inline[] };
@@ -30,7 +38,123 @@ const HEADING = /^(#{1,6})[ \t]+(.*)$/;   // 1 à 6 dièses puis une espace : se
 const MARKER = /^[ \t]*([-*+]|(\d{1,9})[.)])(?:[ \t]+(.*))?$/;   // puce ou numéro, puis une espace (ou rien : item vide)
 const LANG = /^[\w+#.-]{1,32}$/;   // la langue d'une clôture n'est gardée que si c'est un simple mot
 const SEPARATOR_CELL = /^:?-+:?$/;
-const inlines = (text: string): Inline[] => [{ t: "text", v: text }];
+const MAX_INLINE_DEPTH = 6;   // marques imbriquées : au-delà, le texte reste littéral
+const HTTP_URL = /^https?:\/\/[^\s\x00-\x1f\x7f()<>"'\\]+$/i;   // seule adresse gardée dans un lien : http(s) avec au moins un caractère après le schéma
+
+/** Vrai pour une adresse que l'on peut mettre dans un lien cliquable : http(s) seulement, sans blanc, parenthèse, guillemet ni chevron. */
+export const isHttpUrl = (url: string): boolean => HTTP_URL.test(url);
+
+const isSpace = (c: string | undefined): boolean => c === undefined || c === " " || (c <= " " ? true : c > "\x7f" && /\s/.test(c));
+const isWord = (c: string | undefined): boolean => {
+  if (c === undefined) return false;
+  if (c < "\x80") return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9");
+  return /[\p{L}\p{N}]/u.test(c);
+};
+
+/** Le prochain délimiteur fermant de `L` caractères `c` à partir de `from` ; -1 sinon. Les paires de même longueur ouvertes puis fermées entre-temps sont sautées. */
+function findCloser(src: string, from: number, c: string, L: 1 | 2, bud: { n: number }): number {
+  let k = from, open = 0;
+  while (k < src.length) {
+    const s = src.indexOf(c, k);
+    if (s < 0) { bud.n -= src.length - k; return -1; }
+    let e = s;
+    while (src[e] === c) e++;
+    bud.n -= e - k;
+    if (bud.n < 0) return -1;
+    const before = src[s - 1], after = src[e];
+    if ((L === 2 ? e - s >= 2 : e - s === 1)) {
+      const canClose = s > from && !isSpace(before) && (c === "*" || !isWord(after));
+      const canOpen = !isSpace(after) && (c === "*" || !isWord(before));
+      if (canClose && open === 0) return e - L;
+      if (canClose) open--;
+      else if (canOpen) open++;
+    }
+    k = e;
+  }
+  return -1;
+}
+
+/** Une marque (`*` ou `_`) qui s'ouvre en `i`, de longueur `L` : l'inline et l'indice qui suit sa fermeture ; null si elle ne se ferme pas. */
+function markAt(src: string, i: number, L: 1 | 2, depth: number, noLink: boolean, bud: { n: number }): { node: Inline; next: number } | null {
+  const c = src[i]!;
+  if (isSpace(src[i + L])) return null;
+  if (c === "_" && isWord(src[i - 1])) return null;
+  const close = findCloser(src, i + L, c, L, bud);
+  if (close < 0) return null;
+  const children = parseInline(src.slice(i + L, close), depth + 1, noLink, bud);
+  return { node: L === 2 ? { t: "strong", children } : { t: "em", children }, next: close + L };
+}
+
+/** Un lien `[texte](url)` qui s'ouvre en `i` ; null si ce n'en est pas un ou si l'adresse n'est pas http(s) (la source reste alors du texte). */
+function linkAt(src: string, i: number, depth: number, bud: { n: number }): { node: Inline; next: number } | null {
+  let k = i + 1, d = 1;
+  for (; k < src.length; k++) {
+    bud.n--;
+    if (bud.n < 0) return null;
+    const ch = src[k];
+    if (ch === "[") d++;
+    else if (ch === "]" && --d === 0) break;
+  }
+  if (k >= src.length || k === i + 1 || src[k + 1] !== "(") return null;
+  const start = k + 2;
+  let e = start;
+  while (e < src.length && src[e] !== ")" && src[e] !== "(" && !/\s/.test(src[e]!)) e++;   // l'adresse s'arrête au premier blanc ou parenthèse : aucun balayage long
+  bud.n -= e - start;
+  if (src[e] !== ")") return null;
+  const href = src.slice(start, e);
+  if (!isHttpUrl(href)) return null;
+  return { node: { t: "link", href, children: parseInline(src.slice(i + 1, k), depth + 1, true, bud) }, next: e + 1 };
+}
+
+/** Le texte d'une ligne en inlines : gras, italique, code, liens http(s) ; tout le reste est du texte. Jamais vide : un texte vide donne un texte vide. */
+function parseInline(src: string, depth: number, noLink: boolean, bud: { n: number }): Inline[] {
+  if (depth >= MAX_INLINE_DEPTH) return [{ t: "text", v: src }];
+  const out: Inline[] = [];
+  const text = (v: string) => {
+    if (!v) return;
+    const last = out[out.length - 1];
+    if (last?.t === "text") last.v += v;
+    else out.push({ t: "text", v });
+  };
+  let i = 0, from = 0;   // `from` : début du texte pas encore rendu
+  const take = (node: Inline, at: number, next: number) => { text(src.slice(from, at)); out.push(node); i = from = next; };
+  while (i < src.length) {
+    const c = src[i]!;
+    if (c === "`") {
+      let n = 1;
+      while (src[i + n] === "`") n++;
+      let k = i + n, found = -1;
+      while (found < 0 && k < src.length && bud.n >= 0) {
+        const s = src.indexOf("`", k);
+        if (s < 0) { bud.n -= src.length - k; break; }
+        let e = s;
+        while (src[e] === "`") e++;
+        bud.n -= e - k;
+        if (e - s === n) found = s;
+        k = e;
+      }
+      if (found >= 0 && bud.n >= 0) take({ t: "code", v: src.slice(i + n, found) }, i, found + n);
+      else i += n;   // pas de fermeture : la série de ` reste du texte, sans la rebalayer caractère par caractère
+    } else if (c === "*" || c === "_") {
+      let r = 1;
+      while (src[i + r] === c) r++;
+      const strong = r >= 2 ? markAt(src, i, 2, depth, noLink, bud) : null;
+      if (strong) { take(strong.node, i, strong.next); continue; }
+      const em = markAt(src, i + r - 1, 1, depth, noLink, bud);   // une série de `**` non fermée peut finir en `*` + italique
+      if (em) { take(em.node, i + r - 1, em.next); continue; }
+      i += r;
+    } else if (c === "[" && !noLink) {
+      const link = linkAt(src, i, depth, bud);
+      if (link) take(link.node, i, link.next);
+      else i++;
+    } else i++;
+  }
+  text(src.slice(from));
+  return out.length ? out : [{ t: "text", v: "" }];
+}
+
+/** Les inlines d'un texte : budget de parcours proportionnel à sa longueur. */
+const inlines = (text: string): Inline[] => parseInline(text, 0, false, { n: 4 * text.length + 500 });
 
 /** Largeur de l'indentation d'une ligne (une tabulation vaut 4). S'arrête au premier caractère qui n'est pas un blanc. */
 function indentOf(s: string): number {
@@ -112,9 +236,10 @@ function parseList(lines: string[], i: number): { block: Block; next: number } {
   const items: ListItem[] = [];
   let cur: ListItem | null = null;
   let last: { inl: Inline[] } | null = null;   // l'item (ou le sous-item) qui reçoit les lignes de continuation
+  const raws = new Map<{ inl: Inline[] }, string>();   // le texte brut de chaque item : les inlines ne sont lus qu'une fois les continuations jointes
   const append = (target: { inl: Inline[] }, text: string) => {
-    const head = target.inl[0]!;
-    head.v = head.v ? `${head.v} ${text}` : text;
+    const head = raws.get(target)!;
+    raws.set(target, head ? `${head} ${text}` : text);
   };
   let j = i;
   while (j < lines.length) {
@@ -141,11 +266,13 @@ function parseList(lines: string[], i: number): { block: Block; next: number } {
           sub = mk.ordered ? { t: "ol", start: mk.start, items: [] } : { t: "ul", items: [] };
           cur.sub = sub;
         }
-        const si: SubItem = { inl: inlines(mk.text) };
+        const si: SubItem = { inl: [] };
+        raws.set(si, mk.text);
         sub.items.push(si);
         last = si;
       } else if (mk.ordered === first.ordered) {
-        cur = { inl: inlines(mk.text) };
+        cur = { inl: [] };
+        raws.set(cur, mk.text);
         items.push(cur);
         last = cur;
       } else break;
@@ -153,6 +280,7 @@ function parseList(lines: string[], i: number): { block: Block; next: number } {
     else break;
     j++;
   }
+  for (const [item, raw] of raws) item.inl = inlines(raw);
   return { block: first.ordered ? { t: "ol", start: first.start, items } : { t: "ul", items }, next: j };
 }
 

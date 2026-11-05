@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMarkdown, parseMarkdown } from "./markdown.ts";
+import { isMarkdown, parseMarkdown, type Inline } from "./markdown.ts";
 
 test("un nom de fichier en .md (casse libre) est du markdown, rien d'autre", () => {
   assert.equal(isMarkdown("improve-x.md"), true);
@@ -66,7 +66,7 @@ test("la langue d'une clôture n'est gardée que si elle est un simple mot sûr"
 });
 
 test("du code en ligne entre trois accents graves n'ouvre pas de bloc", () => {
-  assert.deepEqual(parseMarkdown("```code``` ici"), [{ t: "p", inl: tx("```code``` ici") }]);
+  assert.deepEqual(parseMarkdown("```code``` ici"), [{ t: "p", inl: [{ t: "code", v: "code" }, ...tx(" ici")] }]);
 });
 
 test("-, * et + font une seule liste à puces", () => {
@@ -117,7 +117,7 @@ test("une liste interrompt un paragraphe, un changement de sorte de liste en ouv
 });
 
 test("du gras en début de ligne n'est pas une puce", () => {
-  assert.deepEqual(parseMarkdown("**fort** dit"), [{ t: "p", inl: tx("**fort** dit") }]);
+  assert.deepEqual(parseMarkdown("**fort** dit"), [{ t: "p", inl: [{ t: "strong", children: tx("fort") }, ...tx(" dit")] }]);
 });
 
 test("un tableau : en-tête, alignements, lignes courtes complétées, cellules en trop écartées", () => {
@@ -202,6 +202,125 @@ test("l'analyse est totale et rapide sur des lignes très longues ou très imbri
     "1." + " ".repeat(big),
     "```" + "`".repeat(big),
     ("- a\n" + "  ".repeat(50)).repeat(5_000),
+    "*a ".repeat(big / 3),
+    "**a ".repeat(big / 4),
+    "[a](".repeat(big / 4),
+    "[".repeat(big),
+    "`".repeat(big),
+    "*a**".repeat(big / 4),
+    "*".repeat(big),
+    "[*a_**".repeat(big / 12),
+    "*".repeat(100) + "a" + "*".repeat(100),
+    "*_".repeat(50_000),
+    "*[".repeat(50_000) + "x" + "](http://a)".repeat(50_000),
+    "**".repeat(5_000) + "x" + "**".repeat(5_000),
+    "[a](http://x) ".repeat(big / 14),
   ]) assert.ok(Array.isArray(parseMarkdown(s)));
   assert.ok(Date.now() - t0 < 5_000, "trop lent");
+});
+
+const inlOf = (src: string): Inline[] => (parseMarkdown(src)[0] as { inl: Inline[] }).inl;
+const strong = (...children: Inline[]): Inline => ({ t: "strong", children });
+const em = (...children: Inline[]): Inline => ({ t: "em", children });
+const code = (v: string): Inline => ({ t: "code", v });
+const link = (href: string, ...children: Inline[]): Inline => ({ t: "link", href, children });
+
+test("**gras** et __gras__ donnent du fort, *it* et _it_ de l'italique", () => {
+  assert.deepEqual(inlOf("a **gras** b"), [...tx("a "), strong(...tx("gras")), ...tx(" b")]);
+  assert.deepEqual(inlOf("__gras__"), [strong(...tx("gras"))]);
+  assert.deepEqual(inlOf("a *it* b"), [...tx("a "), em(...tx("it")), ...tx(" b")]);
+  assert.deepEqual(inlOf("_it_"), [em(...tx("it"))]);
+  assert.deepEqual(inlOf("**a *b* c**"), [strong(...tx("a "), em(...tx("b")), ...tx(" c"))]);
+  assert.deepEqual(inlOf("*a **b** c*"), [em(...tx("a "), strong(...tx("b")), ...tx(" c"))]);
+  assert.deepEqual(inlOf("_a _b_ c_"), [em(...tx("a "), em(...tx("b")), ...tx(" c"))]);
+  assert.deepEqual(inlOf("***x***"), [strong(em(...tx("x")))]);
+});
+
+test("les soulignés au milieu d'un mot restent du texte, comme une étoile entourée d'espaces", () => {
+  assert.deepEqual(inlOf("snake_case_name"), tx("snake_case_name"));
+  assert.deepEqual(inlOf("__init__ et a__b__c"), [strong(...tx("init")), ...tx(" et a__b__c")]);
+  assert.deepEqual(inlOf("2 * 3 * 4"), tx("2 * 3 * 4"));
+  assert.deepEqual(inlOf("a_ b _c"), tx("a_ b _c"));
+});
+
+test("le code en ligne garde son contenu mot pour mot, sans marque ni HTML interprétés", () => {
+  assert.deepEqual(inlOf("`a **b** <i>`"), [code("a **b** <i>")]);
+  assert.deepEqual(inlOf("x `a` y `b`"), [...tx("x "), code("a"), ...tx(" y "), code("b")]);
+  assert.deepEqual(inlOf("``a ` b``"), [code("a ` b")]);
+  assert.deepEqual(inlOf("`non fermé"), tx("`non fermé"));
+  assert.deepEqual(inlOf("`[a](https://x.y)`"), [code("[a](https://x.y)")]);
+});
+
+test("un lien http(s) garde son adresse et son texte en enfants, casse du schéma libre", () => {
+  assert.deepEqual(inlOf("voir [doc](https://x.y/a?b=1) ici"), [...tx("voir "), link("https://x.y/a?b=1", ...tx("doc")), ...tx(" ici")]);
+  assert.deepEqual(inlOf("[x](HTTP://X)"), [link("HTTP://X", ...tx("x"))]);
+  assert.deepEqual(inlOf("[x](http://a.b)"), [link("http://a.b", ...tx("x"))]);
+  assert.deepEqual(inlOf("[le **gras** `c`](https://x.y)"), [link("https://x.y", ...tx("le "), strong(...tx("gras")), ...tx(" "), code("c"))]);
+});
+
+test("un lien qui n'est pas http(s) reste le texte source, jamais cliquable", () => {
+  for (const src of [
+    "[x](javascript:alert(1))",
+    "[x](data:text/html,<script>alert(1)</script>)",
+    "[x](/relative)",
+    "[x](  jAvAsCrIpT:alert(1))",
+    "[x](//evil.example/a)",
+    "[x](ftp://a.b)",
+    "[x](mailto:a@b.c)",
+    "[x](https://)",
+    "[x](https://a b)",
+    "[x](java\tscript:alert(1))",
+    "[x](https:javascript:alert(1))",
+    "[x]()",
+  ]) {
+    const inl = inlOf(src);
+    assert.ok(!JSON.stringify(inl).includes('"link"'), src);
+    assert.deepEqual(inl, tx(src), src);
+  }
+});
+
+test("une marque ou un lien non fermé reste littéral", () => {
+  assert.deepEqual(inlOf("**a"), tx("**a"));
+  assert.deepEqual(inlOf("a **b"), tx("a **b"));
+  assert.deepEqual(inlOf("*a"), tx("*a"));
+  assert.deepEqual(inlOf("[a]("), tx("[a]("));
+  assert.deepEqual(inlOf("[a](https://x"), tx("[a](https://x"));
+  assert.deepEqual(inlOf("[a"), tx("[a"));
+  assert.deepEqual(inlOf("[a] (https://x.y)"), tx("[a] (https://x.y)"));
+  assert.deepEqual(inlOf("**a*"), [...tx("*"), em(...tx("a"))]);
+});
+
+test("les marques marchent dans les titres, les items, les sous-items, les cellules et les citations", () => {
+  const b = strong(...tx("b"));
+  assert.deepEqual(parseMarkdown("## un **b**"), [{ t: "h", level: 2, inl: [...tx("un "), b] }]);
+  assert.deepEqual(parseMarkdown("- **b**\n  suite `c`\n  - *i*"), [
+    { t: "ul", items: [{ inl: [b, ...tx(" suite "), code("c")], sub: { t: "ul", items: [{ inl: [em(...tx("i"))] }] } }] },
+  ]);
+  assert.deepEqual(parseMarkdown("1. **b**\n   - [l](https://x.y)"), [
+    { t: "ol", start: 1, items: [{ inl: [b], sub: { t: "ul", items: [{ inl: [link("https://x.y", ...tx("l"))] }] } }] },
+  ]);
+  assert.deepEqual(parseMarkdown("| **a** | `b` |\n|---|---|\n| [l](https://x.y) | _i_ |"), [
+    {
+      t: "table",
+      head: [[strong(...tx("a"))], [code("b")]],
+      rows: [[[link("https://x.y", ...tx("l"))], [em(...tx("i"))]]],
+      align: [null, null],
+    },
+  ]);
+  assert.deepEqual(parseMarkdown("> un **b**"), [{ t: "quote", blocks: [{ t: "p", inl: [...tx("un "), b] }] }]);
+});
+
+test("une marque ne traverse pas les paragraphes, un bloc de code reste littéral", () => {
+  assert.deepEqual(parseMarkdown("**a\n\nb**"), [{ t: "p", inl: tx("**a") }, { t: "p", inl: tx("b**") }]);
+  assert.deepEqual(parseMarkdown("```\n**a** [x](https://y.z)\n```"), [{ t: "code", lang: "", text: "**a** [x](https://y.z)" }]);
+});
+
+test("l'imbrication des marques est bornée : au-delà, le texte reste littéral, sans lever", () => {
+  let src = "x";
+  for (let k = 0; k < 40; k++) src = k % 2 ? `**a ${src} a**` : `_a ${src} a_`;
+  const depthOf = (inl: Inline[]): number => Math.max(0, ...inl.map((i) => ("children" in i ? 1 + depthOf(i.children) : 0)));
+  const inl = inlOf(src);
+  assert.ok(depthOf(inl) <= 8, String(depthOf(inl)));
+  assert.ok(depthOf(inl) >= 3);
+  assert.ok(JSON.stringify(inl).includes("x"));
 });
