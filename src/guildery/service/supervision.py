@@ -257,14 +257,14 @@ class Supervision:
         return path
 
     def settle(self, role: str) -> list[str]:
-        """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` (a failed or
-        lost one leaves them for the next wake); their names, [] when nothing moved."""
+        """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` or `stopped` (what
+        the tick takes as seen; a failed or lost one leaves them for the next wake); their names, [] when nothing moved."""
         _role(role)
         doc = self._store.read(self._home / WAKES.format(role))
         if not isinstance(doc, dict) or not doc.get("inbox") or doc.get("settled"):
             return []
         run = next((s for s in self._sessions.list() if s.id == doc.get("run")), None)
-        if run is None or run.status != "done":
+        if run is None or run.status not in ("done", "stopped"):
             return []
         folder = self._home / INBOX.format(role)
         moved = []

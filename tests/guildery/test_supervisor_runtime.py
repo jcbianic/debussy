@@ -208,6 +208,17 @@ class InboxOutbox(Sup):
         self.assertEqual(sup.settle("tm-self-1"), [])
         self.assertEqual(len(self.inbox()), 1)
 
+    def test_a_stopped_wake_consumes_what_its_brief_showed(self):
+        # the tick takes a stopped wake as seen: a message it left would relaunch a wake every pass (review X6)
+        sup = self.sup()
+        sup.post("tm-self-1", "one", sender="director")
+        w = self.wake()
+        self.svc.stop(w.run)
+        self.svc.wait(w.run)
+        self.assertEqual(self.record(w.run)["status"], "stopped")
+        self.assertEqual(len(sup.settle("tm-self-1")), 1)
+        self.assertEqual((self.inbox(), len(self.inbox(sub="done"))), ([], 1))
+
     def test_a_post_after_the_wake_waits_for_the_next_one(self):
         sup = self.sup()
         sup.post("tm-self-1", "before", sender="director")

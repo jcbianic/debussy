@@ -384,6 +384,17 @@ class Liveness(WakeCase):
         self.assertEqual((wake["run"], wake["status"], wake["counted"], wake["day"]["cost_usd"]), (launch.id, "done", True, 0.03))
         self.assertEqual((self.inbox("tm-self-1"), len(self.inbox("tm-self-1", "done"))), ([], 1))
 
+    def test_a_stopped_wake_consumes_its_inbox_and_is_not_relaunched(self):
+        self.tick(0)
+        self.post()
+        self.tick(1)
+        run = self.launches()[-1].id
+        self.svc.stop(run)
+        self.svc.wait(run)
+        self.tick(2)
+        self.tick(3)
+        self.assertEqual((len(self.launches()), self.inbox("tm-self-1"), self.tm()["wake"]["status"]), (1, [], "stopped"))
+
     def test_the_day_s_cost_is_counted_once_and_the_next_brief_says_it(self):
         self.tick(0)
         self.tick(21)
