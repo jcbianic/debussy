@@ -1,6 +1,7 @@
 """Les échanges d'une carte orchestrée (`card-exchanges`, LOCAL-PATCHES.md n° 9) : son journal, memory/log/cards/<id>.jsonl, lu en
 lecture seule par guildery.service.card_journal.CardJournal (`journals`, `thread` : jamais `record`), et servi en `CardDetailView.exchanges`.
-Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier. Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
+Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier ; une `note` du taskmaster (un superviseur) en est une aussi,
+avec son `topic` et son `by`, sans rien changer à l'état servi (`awaiting`, `openQuestions`, `ready` : le pli du journal l'ignore). Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
 from __future__ import annotations
 
 import os
@@ -10,6 +11,7 @@ from guildery.domain.card_log import Journal, is_design_file
 from guildery.service.card_journal import CARDS_DIR, CardJournal, CardRefused
 
 from . import detail
+from .clock import parse
 from .models import (
     ExchangeAnswerView, ExchangeAskView, ExchangeOptionView, ExchangeProofView, ExchangesView, ExchangeView, QuestionRecommendationView,
 )
@@ -59,6 +61,39 @@ def options_of(task: str, qid: str) -> set[str] | None:
         return {o["id"] for o in asks[-1]["options"]}
     q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
     return {o["id"] for o in q["options"]} if q else None
+
+
+def pending(task: str, entries: list[dict], item: str, since: str | None = None) -> tuple[str, str]:
+    """Le geste qu'attend l'item `item` du Director (SUP-5, `waitingDirector`) et la phrase qui le dit : `verdict` -> go (« Le cadrage attend ton
+    Go : <titre> ») ; une demande de validation -> validate (son texte) ; une question (ask ou question du cadrage) -> answer (son texte et l'option
+    recommandée). La dernière note `flag` d'un superviseur écrite à `since` ou après (des instants ISO comparés en instants) ET sur cet item remplace
+    la phrase : son `episode` (`<carte>:<classe>:<item>`, celui que `supervise note` enregistre) nomme l'item ; une note sur un autre item, ou qui
+    n'en nomme aucun, ne parle jamais pour celui-ci (deux questions ouvertes, la note sur A ne devient pas l'appel de B une fois A répondue)."""
+    if item == "verdict":
+        frame = next((e for e in reversed(entries) if e.get("kind") == "frame"), None)
+        gesture, text = "go", f"Le cadrage attend ton Go : {frame['title']}" if frame else "Le cadrage attend ton Go"
+    elif (a := next((e for e in reversed(entries) if e.get("kind") == "ask" and e.get("id") == item), None)) and a.get("validate"):
+        gesture, text = "validate", a["text"]
+    else:
+        q = a or next((x for x in detail.framed_questions(task) if x["id"] == item), None)
+        gesture, text = "answer", _with_recommendation(q) if q else ""
+    t0 = parse(since) if since else None
+    flags = [e for e in entries if e.get("kind") == "note" and e.get("topic") == "flag" and _item_of(e) == item
+             and t0 and (t := parse(str(e.get("at") or ""))) and t >= t0]
+    return gesture, (flags[-1]["text"] if flags else text)
+
+
+def _item_of(note: dict) -> str:
+    """L'item d'une note de superviseur : le dernier champ de son `episode` `<carte>:<classe>:<item>` (supervise_caps.default_episode), "" sans."""
+    parts = str(note.get("episode") or "").split(":", 2)
+    return parts[2].split("@", 1)[0] if len(parts) == 3 else ""   # `<item>@<instant d'ouverture>` pour les classes d'attente du Director
+
+
+def _with_recommendation(q: dict) -> str:
+    """« <question> · recommandé : <libellé> » (une ask : `recommendation.option`, une question du cadrage : la même forme)."""
+    rec = (q.get("recommendation") or {}).get("option")
+    label = next((o["label"].strip() for o in q.get("options") or [] if o.get("id") == rec), None)
+    return f"{q['text'].strip()} · recommandé : {label}" if label else q["text"].strip()
 
 
 def journal_answers(entries: list[dict]) -> dict[str, dict]:
@@ -131,6 +166,8 @@ def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, d
         out["text"] = e["worktree"]
     elif kind == "blocked":
         out["text"] = e["why"]
+    elif kind == "note":   # l'avis d'un superviseur : une ligne à part, qui ne touche ni l'attente ni les questions
+        out |= {"text": e["text"], "topic": e["topic"], "by": e["by"]}
     return ExchangeView(**out)
 
 

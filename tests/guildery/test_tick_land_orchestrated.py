@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.supervision import Supervision  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
 from tests.guildery.test_heartbeat import HEAD, NOW  # noqa: E402
 
@@ -141,6 +142,8 @@ class Said(Orchestrated):
         self.land()
         [text] = self.told()
         self.assertIn(f"bin/land {SLUG} landed (exit 0): post your last `say update`", text)
+        self.assertIn("\nEngine relay, not the Director", text)   # the tell's own header, sender engine
+        self.assertNotIn("The Director wrote", text)
         self.assertFalse((self.home / f"runtime/land/{SLUG}").exists())
         self.assertEqual(self.mails(), {})
 
@@ -153,6 +156,51 @@ class Said(Orchestrated):
         self.put(f"runtime/land.hold/{SLUG}", "")
         self.land()
         self.assertEqual(list(self.mails()), [f"held-{SLUG}.md"])
+
+
+class Routed(Orchestrated):
+    """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
+    card-<id> is one message in the Board Master's inbox, no governor mail; a classic card and the hold keep their path."""
+
+    def beat(self, **kw):
+        h = super().beat(**{"conf": 'SUP_BM="on" SUP_BM_ACTS="talk"\n', **kw})
+        h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, h._ports.cards, self.svc, clock=lambda: self.now)
+        return h
+
+    def bm_inbox(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def test_a_missing_proof_without_any_card_run_goes_to_the_board_master_once(self):
+        self.ready()
+        self.proposal(proof={"types": ["capture"]})
+        self.land()
+        self.land()
+        self.assertEqual((self.mails(), self.told()), ({}, []))
+        [f] = self.bm_inbox()
+        text = f.read_text()
+        self.assertTrue(text.startswith("---\nfrom: land\n"), text)
+        self.assertIn(f"[escalation land] card {CID} · key proof-{SLUG}", text)
+        self.assertIn("preuve manquante", text)
+
+    def test_a_refusal_without_any_card_run_goes_to_the_board_master(self):
+        self.ready()
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+        self.land()
+        self.assertEqual(self.mails(), {})
+        [f] = self.bm_inbox()
+        self.assertIn(f"key land-{SLUG}", f.read_text())
+
+    def test_a_classic_card_and_a_hold_keep_the_governor_mail(self):
+        self.session("r9", SLUG, "", NOW - timedelta(hours=2), status="done")
+        self.proposal(proof={"types": ["capture"]})
+        self.land()
+        self.assertEqual(list(self.mails()), [f"proof-{SLUG}.md"])
+        self.ready()
+        self.put(f"runtime/land.hold/{SLUG}", "")
+        self.land()
+        self.assertIn(f"held-{SLUG}.md", list(self.mails()))
+        self.assertEqual(self.bm_inbox(), [])
 
 
 if __name__ == "__main__":

@@ -3,7 +3,10 @@ import type { Card } from "~/data/types";
 import { liveLine, shortMinutes } from "~/utils/boardModel";
 import { reframing } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
-const props = defineProps<{ card: Card; inline?: boolean }>();
+import { waitLine } from "~/utils/waiting";
+import { tileSupervision } from "~/utils/supervisionBoard";
+// `dim` : grisée par le filtre d'un superviseur sur le board (SUP-16, « Griser ») : la carte d'un autre, lisible mais en retrait.
+const props = defineProps<{ card: Card; inline?: boolean; dim?: boolean }>();
 const { session, folded, density, closable, snap } = useConsole();
 const { closing, closeCard } = useCloseCard();
 const s = computed(() => session(props.card.session));
@@ -17,7 +20,14 @@ const stage = computed(() => ({ step: props.card.step, phase: props.card.orchest
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
-const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker);
+const needsYou = computed(() => props.card.step === "awaiting-verdict" || !!props.card.blocker || !!props.card.waitingDirector);
+// Une carte orchestrée qui attend le Director (SUP-5) : « T'attend depuis N min », en alerte quand le cœur la dit en retard.
+const wait = computed(() => waitLine(props.card, nowMs.value));
+// La supervision d'une carte du Guildery (SUP-16) : la vue partagée de GET /api/supervision (relue par le board, jamais par une tuile) ;
+// la classe seulement quand elle demande un jugement, le task-master qui la garde, ses épisodes ouverts (un lien vers ses incidents).
+const { view: supView } = useSupervision({ poll: false });
+const supLine = computed(() => (props.card.context === "self" ? tileSupervision(supView.value, props.card.task, nowMs.value) : null));
+const incidentsTo = computed(() => (supLine.value ? `/board/self?sup=${supLine.value.holder}&tab=incidents` : ""));
 // En ligne (cartes d'un groupe, étapes terminées) ou densité « repliée » : une ligne, le nom d'abord.
 const isFolded = computed(() => folded.value[props.card.task] ?? (props.inline || density.value === "compact"));
 const toggle = () => (folded.value[props.card.task] = !isFolded.value);
@@ -45,6 +55,7 @@ const age = computed(() => {
   if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(short(c.deliveryMin)), warn: target !== undefined && c.deliveryMin > target, title: `Délai de livraison : ${short(c.deliveryMin)} du Go à l'atterrissage${target !== undefined ? ` (cible ${short(target)})` : ""}. Livré ${ago(c.sinceMin)}.` };
   if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
+  if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
@@ -71,13 +82,14 @@ const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.
 // Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
 const canPlay = computed(() => !canRetry.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
-const ask = computed(() => (props.card.blocker ? L.tile.answer : L.tile.decide));
+const answers = computed(() => !!props.card.blocker || props.card.waitingDirector?.gesture === "answer");
+const ask = computed(() => (answers.value ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
 const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", pending: "i-lucide-loader-circle" })[props.card.pr?.checks ?? "pending"]);
 </script>
 
 <template>
-  <article class="card" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
+  <article class="card" :data-dim="dim || undefined" :data-step="card.step" :data-needs-you="needsYou || undefined" :data-overdue="card.waitingDirector?.overdue || undefined" :data-folded="isFolded || undefined" :data-activity="act" :data-reframing="rf || undefined">
     <span class="note" aria-hidden="true" />
 
     <!-- Replié : une ligne -->
@@ -97,6 +109,11 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
       <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
+      <p v-if="supLine" class="supl" data-testid="tile-supervision">
+        <span v-if="supLine.cls" class="cls" :data-cls="supLine.cls.key" :title="`Classe de supervision : ${supLine.cls.text}`"><UIcon name="i-lucide-shield-alert" class="size-3.5" aria-hidden="true" />{{ supLine.cls.text }}</span>
+        <span class="holder" :title="`Gardée par le task-master ${supLine.holder}`"><UIcon name="i-lucide-user-cog" class="size-3.5" aria-hidden="true" />{{ supLine.holder }}</span>
+        <NuxtLink v-if="supLine.incidents" class="inc" :to="incidentsTo" :title="`Ses épisodes ouverts, dans la fiche de ${supLine.holder}`">{{ supLine.incidents }} incident{{ supLine.incidents > 1 ? "s" : "" }}</NuxtLink>
+      </p>
     </div>
 
     <!-- Déplié -->
@@ -111,6 +128,12 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span class="mode" :title="L.tile.orchestratedHint"><UIcon name="i-lucide-workflow" class="size-3" aria-hidden="true" />{{ L.tile.orchestrated }}</span>
         <span v-if="card.orchestrated.phase" class="phase">{{ L.tile.phase(card.orchestrated.phase) }}</span>
         <span v-else class="phase why">{{ card.orchestrated.why }}</span>
+      </p>
+
+      <p v-if="supLine" class="supl" data-testid="tile-supervision">
+        <span v-if="supLine.cls" class="cls" :data-cls="supLine.cls.key" :title="`Classe de supervision : ${supLine.cls.text}`"><UIcon name="i-lucide-shield-alert" class="size-3.5" aria-hidden="true" />{{ supLine.cls.text }}</span>
+        <span class="holder" :title="`Gardée par le task-master ${supLine.holder}`"><UIcon name="i-lucide-user-cog" class="size-3.5" aria-hidden="true" />{{ supLine.holder }}</span>
+        <NuxtLink v-if="supLine.incidents" class="inc" :to="incidentsTo" :title="`Ses épisodes ouverts, dans la fiche de ${supLine.holder}`">{{ supLine.incidents }} incident{{ supLine.incidents > 1 ? "s" : "" }}</NuxtLink>
       </p>
 
       <header class="top">
@@ -134,7 +157,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" :orchestrated="!!card.orchestrated" /></div>
       <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
-      <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
+      <div v-if="needsYou" class="ask"><UIcon :name="answers ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
     </div>
     <span class="sr-only" role="status">{{ copied ? L.tile.copied(card.task) : "" }}</span>
   </article>
@@ -142,6 +165,11 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 
 <style scoped>
 .orch { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--sk-ink2); min-width: 0; }
+.supl { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; min-width: 0; grid-column: 1 / -1; }
+.supl .cls { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-left: 3px solid var(--sk-warn); border-radius: 3px; background: color-mix(in oklab, var(--sk-warn) 14%, transparent); color: var(--sk-ink); font-weight: 600; white-space: nowrap; }
+.supl .cls[data-cls="blocked"], .supl .cls[data-cls="restarts-spent"], .supl .cls[data-cls="budget"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 12%, transparent); }
+.supl .holder { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-line2); border-radius: 99px; font: 600 11px var(--sk-font-mono); color: var(--sk-ink2); white-space: nowrap; }
+.supl .inc { position: relative; z-index: 2; color: var(--sk-warn); font-weight: 600; text-decoration: none; white-space: nowrap; } .supl .inc:hover { text-decoration: underline; }
 .orch .mode { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink); font-weight: 600; font-size: 11px; white-space: nowrap; }
 .orch .phase { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .card { position: relative; display: flex; gap: 10px; padding: 10px 12px; color: var(--sk-ink); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
@@ -174,6 +202,7 @@ html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 
 .card[data-activity="live"]::after { content: ""; position: absolute; left: 0; top: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--sk-ok) 50%, transparent); animation: sweep 1.8s linear infinite; pointer-events: none; }
 @keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 .card[data-activity="idle"] { opacity: .72; } .card[data-activity="idle"]:hover { opacity: 1; } .card[data-reframing] { opacity: 1; }
+.card[data-dim], .card[data-dim][data-activity] { opacity: .38; filter: grayscale(.85); } .card[data-dim]:hover { opacity: .75; }
 .live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 99px; background: var(--sk-ok); color: #fff; font-weight: 700; }
 .live .led { background: #fff; }
 .idle { display: inline-flex; color: var(--sk-ink3); }
@@ -205,6 +234,7 @@ html.dark .ask { background: var(--sk-human); }
 .pip { width: 9px; height: 9px; border-radius: 99px; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
 .card[data-folded] { padding: 6px 8px 6px 10px; }
 .card[data-folded][data-needs-you] .title { font-weight: 700; }
+.card[data-overdue], html[data-skin] .card[data-overdue] { box-shadow: inset 3px 0 0 var(--sk-warn); }   /* en retard sur un Director présent (SUP-5) : au-dessus du fond d'un habillage */
 
 /* ── Strip : bande teintée par étape ── */
 html[data-skin="strip"] .card { background: var(--sk-raised); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); box-shadow: 0 1px 0 var(--sk-line); overflow: hidden; }

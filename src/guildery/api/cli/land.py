@@ -18,7 +18,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Callable, Mapping, Optional, Sequence
 
 
 def _main_worktree(tree: Path) -> Optional[Path]:
@@ -28,7 +28,9 @@ def _main_worktree(tree: Path) -> Optional[Path]:
     return Path(common[: -len("/.git")]) if p.returncode == 0 and common.endswith("/.git") else None
 
 
-def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[[str, list], None] = os.execv) -> int:
+def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[[str, list], None] = os.execv,
+         environ: "Optional[Mapping[str, str]]" = None) -> int:
+    """`environ`: the caller's environment (default: this process's), for the guard: a supervisor's session lands nothing."""
     args = list(argv)
     full = args[:1] == ["--full-suite"] and len(args) == 3
     status = args == ["--status"]
@@ -52,6 +54,15 @@ def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[
         sys.stderr.flush()
         execv(str(judge), [str(judge), *args])
         return 1   # only when execv is a test's
+    # A supervisor (tm-*, boardmaster, dispatch-*) lands nothing: judged here, by the home's code, after the handover (nothing of
+    # the package is imported before it), --status alone stays readable. A cheap guard, not a sandbox: a supervisor has Bash.
+    if not status:
+        from guildery.service.switches import supervisor_caller, tree_settings
+        env = os.environ if environ is None else environ
+        who = supervisor_caller(main_tree, env, tree_settings(main_tree, env))
+        if who:
+            print(f"land: refused, {who} is a supervisor: landing is the tick's and the Director's, never a supervisor's", file=sys.stderr)
+            return 1
     if land is None:
         from guildery.service.land import Land
         land = Land(main_tree)

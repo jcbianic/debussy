@@ -48,6 +48,9 @@ export type HistRow = {
   cost?: number; quota?: number; turns?: number; maxTurns?: number;
 };
 
+// Ce qu'une carte orchestrée attend du Director (patch n° 16) : `overdue` quand elle attend depuis 30 min alors qu'il est à la console.
+export type WaitingDirector = { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
+
 export type Card = {
   context: Context; theme?: string; task: string; step: StepId; sinceMin: number; title: string; trigger: string;
   framing?: Framing; session?: string; where?: "local" | "cloud"; pr?: { n: number; state: "draft" | "open" | "merged" | "closed"; checks: "pass" | "fail" | "pending" };
@@ -59,6 +62,7 @@ export type Card = {
   landing?: { phase: "queued" | "running"; since: string }; // bin/land en file ou en cours pour la carte (`CardView.landing`) : pas une session
   scopeWait?: { session: string; since: string; text: string }; // le périmètre du builder qui attend ton verdict (`CardView.scopeWait`)
   orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number }; // une carte orchestrée : sa phase, ce que le moteur dit d'elle (`CardView.orchestrated`, patch n° 10)
+  waitingDirector?: WaitingDirector; // elle attend le Director : depuis quand, quel geste, la phrase du bouton (`CardView.waitingDirector`, patch n° 16, SUP-5)
   testQueue?: CardTestQueue;  // sa suite de tests attend son tour ou s'exécute (`CardView.testQueue`)
   awaitingMerge?: true;       // à l'atterrissage, la PR attend une fusion humaine (fusion automatique désactivée)
   rev?: string;               // empreinte du contenu : le détail se recharge quand elle change

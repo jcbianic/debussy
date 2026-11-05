@@ -193,6 +193,22 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `Exchange*Vie
 +  exchanges?: ExchangesView;
 ```
 
+Amendement, 2026-11-05 (SUP-6, la note d'un superviseur) : le journal gagne l'expéditeur `taskmaster` et le genre `note` (un avis d'un superviseur de
+carte, task-master ou Board Master : `text`, `topic` flag|diagnosis|act|escalated, `by` qui la signe). La passerelle la sert comme une entrée de plus,
+avec `topic` et `by` ; elle ne change ni `awaiting`, ni `openQuestions`, ni `ready`. Additif : deux valeurs d'union et deux champs optionnels ; un cœur
+qui n'écrit pas de note ne les sert jamais, une console qui ne les connaît pas montre la ligne comme un échange ordinaire.
+
+```diff
+@@ contract/detail.ts, ExchangeView
+-  from: "orchestrator" | "director" | "engine";
+-  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked";
++  from: "orchestrator" | "director" | "engine" | "taskmaster";
++  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked" | "note";
+@@ contract/detail.ts, ExchangeView, après proof
++  topic?: "flag" | "diagnosis" | "act" | "escalated";
++  by?: string;
+```
+
 ## 10. Une carte orchestrée sur le board (`CardView.orchestrated`), et `message` servi pour elle seule, 2026-11-05 (lot 5 des cartes orchestrées)
 
 Le board et la fiche ne savaient pas qu'une carte est orchestrée : ni son mode, ni la phase de son journal, ni pourquoi elle attend. `CardView.orchestrated` (absent
@@ -281,4 +297,24 @@ Fichier : `console2/contract/contract.ts`
 @@ contract/contract.ts, Command
 -  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
 +  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }
+```
+
+## 16. Une carte orchestrée qui attend le Director (`CardView.waitingDirector`), 2026-11-05 (SUP-5)
+
+Une carte orchestrée dont le journal attend le Director (un cadrage à trancher, une question, une demande de validation) porte `waitingDirector` : `since`
+(quand l'item le plus ancien s'est ouvert, l'`at` de sa ligne du journal), `item` (`verdict` pour le cadrage, sinon l'id de la question), `gesture` (`go`,
+`answer` ou `validate` : ce que le Director a à faire), `cta` (la phrase qui le dit : la note `flag` d'un superviseur postérieure à `since`, sinon un texte
+tiré de la question et de sa recommandation) et `overdue` (vrai quand la carte attend depuis `SUP_WAIT_MIN` alors que le Director était présent à la console
+après la question). La passerelle le tire du scan du superviseur (`guildery.service.supervision.Supervision.scan`, classes `awaiting-director` et
+`director-overdue`) : la console et le superviseur disent la même chose. L'âge de l'attente n'est pas servi (il changerait la rev chaque minute) : la console
+le calcule de `since`. Le bouton qui en naît ne fait que mener au geste (l'onglet Échanges, la barre de verdict) : rien n'est relancé ni répondu à sa place.
+Additif : un champ optionnel ; absent, la carte n'attend rien du Director (ou le cœur ne le sert pas).
+
+Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.waitingDirector`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 16, `waitingDirector`).
+@@ CardView, après orchestrated
++  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
 ```

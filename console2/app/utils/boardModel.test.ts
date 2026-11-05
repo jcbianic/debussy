@@ -169,3 +169,10 @@ test("stageVerb names the stage: Cadrage at framing, else the journal phase by p
   assert.equal(stageVerb("review", ""), "Review");
   assert.equal(stageVerb("go-sent"), "Go transmis");
 });
+
+test("une carte en construction qui attend le Director est à toi, même avec une session qui tourne (SUP-5)", () => {
+  const done = (s: string) => s === "delivered";
+  const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ?" };
+  assert.equal(activityOf({ step: "building", waitingDirector: w }, true, true, done), "needs-you");
+  assert.equal(activityOf({ step: "building", waitingDirector: w }, false, false, done), "needs-you");
+});

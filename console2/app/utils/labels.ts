@@ -62,6 +62,14 @@ export const L = {
     groupStep: (label: string) => `Grouper ${label} par sujet`,
   },
 
+  // Une carte orchestrée qui attend le Director (SUP-5, utils/waiting.ts) : la tuile, le bandeau du board, le bouton de la fiche.
+  waiting: {
+    since: (d: string) => `T'attend depuis ${d}`,
+    banner: (n: number, title: string, d: string) => (n > 1 ? `${n} cartes t'attendent : la plus ancienne, « ${title} », depuis ${d}` : `1 carte t'attend : « ${title} », depuis ${d}`),
+    open: "Ouvrir",
+    answer: "Répondre", answerAria: (task: string) => `Répondre à la question de ${task}, dans l'onglet Échanges`,
+  },
+
   tile: {
     agents: (n: number) => `+${n} agent${n > 1 ? "s" : ""}`,
     orchestrated: "Orchestrée", orchestratedHint: "Carte orchestrée : une seule session, l'orchestrateur, la conduit et te parle dans l'onglet Échanges", phase: (p: string) => `Phase : ${p}`,
@@ -142,7 +150,11 @@ export const L = {
     exchanges: {
       intro: "Le fil de la carte : ce que son orchestrateur te dit et te demande, ce que tu as répondu, les preuves déposées. Tu y réponds aussi, d'un clic ou par écrit.",
       say: { update: "Avancement", plan: "Plan", cadrage: "Cadrage" } as Record<string, string>,
-      from: { orchestrator: "Orchestrateur", director: "Toi", engine: "Moteur" } as Record<string, string>,
+      from: { orchestrator: "Orchestrateur", director: "Toi", engine: "Moteur", taskmaster: "Superviseur de carte" } as Record<string, string>,
+      // La note d'un superviseur de carte (SUP-6) : un avis à l'orchestrateur, pas une question pour toi.
+      noteTopic: { flag: "Signal", diagnosis: "Diagnostic", act: "Correctif appliqué", escalated: "Remonté" } as Record<string, string>,
+      noteOf: "Note", signedBy: (by: string) => `signée ${by}`,
+      showNotes: (n: number) => `Afficher les notes du superviseur (${n})`, hideNotes: "Masquer les notes du superviseur",
       armed: "Idée reçue", framed: "Cadrage déposé", ask: "Question", validate: "Demande de validation", recommended: "recommandé", answered: "répondu", closedAsk: "tranchée par le Go",
       awaiting: "à toi", awaitingFrame: "Ton verdict est attendu : Go, Ajuster ou Rejeter dans la barre du bas.", answerOf: "Ta réponse",
       phase: "Phase", ready: "Prête : le tick la lande", blocked: "Bloquée", build: "Worktree créé", proof: "Preuve déposée", note: "Note de preuve",

@@ -3,10 +3,12 @@
 An orchestrated card is run by one session, its orchestrator, which talks to the Director through the card's
 journal: one JSON object per line, appended, never rewritten. Each line is
 `{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
-engine), `kind` one of KINDS, then the fields of that kind:
+engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 
 - armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional: the
-  page the Director was on, 1 to 200 characters without a space). The only line a new journal may start with; the last one sets the mode.
+  page the Director was on, 1 to 200 characters without a space), source (optional, one of SOURCES: who proposed the
+  card when it is not the Director, the Board Master). The only line a new journal may start with; the last one sets
+  the mode and the source.
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
@@ -14,6 +16,8 @@ engine), `kind` one of KINDS, then the fields of that kind:
   TOPICS: `conception` marks a question of the design phase; a validation has none).
 - answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000); at least
   one of verdict, question or text. A text alone (no verdict, no question) is the Director's own message: it raises nothing.
+- note (taskmaster): text (1 to 600), topic flag|diagnosis|act|escalated, by (the supervisor instance that signs it),
+  episode (optional). A supervisor's advice: `fold` skips it whole (`last_at` included), it answers nothing.
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
@@ -39,14 +43,16 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked")
-SENDERS = ("orchestrator", "director", "engine")
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note")
+SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
 MODES = ("classic", "orchestrated")
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
+SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
+NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
@@ -61,6 +67,7 @@ class Journal:
     idea: str = ""
     context: str = ""
     armed_at: datetime | None = None
+    source: str = ""                    # the armed line's source ('' = the Director's idea)
     verdict: str | None = None          # the last go|later|reframe|close
     verdict_at: datetime | None = None
     go_at: datetime | None = None       # the last go
@@ -157,6 +164,8 @@ def entry_faults(entry: dict) -> list[str]:
         out.append(_text(entry.get("context"), 80, "context", empty=True))
         if "screen" in entry and (not isinstance(entry["screen"], str) or not re.fullmatch(r"\S{1,200}", entry["screen"])):
             out.append("screen: 1 to 200 characters, no space")
+        if "source" in entry and entry["source"] not in SOURCES:
+            out.append(f"source: one of {'|'.join(SOURCES)}")
     elif kind == "say":
         if entry.get("type") not in SAY_TYPES:
             out.append(f"type: one of {'|'.join(SAY_TYPES)}")
@@ -184,12 +193,19 @@ def entry_faults(entry: dict) -> list[str]:
         out.append(_text(entry.get("branch"), 200, "branch"))
     elif kind == "blocked":
         out.append(_text(entry.get("why"), 500, "why"))
+    elif kind == "note":
+        out.append(_text(entry.get("text"), 600, "text"))
+        if entry.get("topic") not in NOTE_TOPICS:
+            out.append(f"topic: one of {'|'.join(NOTE_TOPICS)}")
+        out.append(_text(entry.get("by"), 80, "by"))
+        if entry.get("episode") is not None:
+            out.append(_text(entry["episode"], 80, "episode"))
     return [f for f in out if f]
 
 
 def fold(entries: Iterable[dict]) -> Journal:
     """The journal's state from its lines, in file order; invalid lines are ignored."""
-    mode = idea = context = ""
+    mode = idea = context = source = ""
     armed_at = verdict_at = go_at = last_at = None
     verdict = None
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
@@ -207,9 +223,11 @@ def fold(entries: Iterable[dict]) -> Journal:
         if entry_faults(e):
             continue
         at, kind = moment.parse(e["at"]), e["kind"]
+        if kind == "note":   # a supervisor's advice: no state of the card moves, not even last_at
+            continue
         last_at = at
         if kind == "armed":
-            mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
+            mode, idea, context, armed_at, source = e["mode"], e["idea"], e["context"], at, e.get("source") or ""
         elif kind == "frame":
             verdict_pending, frame_qs, frame_ids = True, [q for q in e["questions"]], tuple(e["questions"])
             reframing, reframing_at = "", None
@@ -257,7 +275,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     open_qs = tuple(frame_qs + asks)
     ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
     return Journal(
-        mode=mode, idea=idea, context=context, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
+        mode=mode, idea=idea, context=context, armed_at=armed_at, source=source, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
@@ -266,7 +284,7 @@ def fold(entries: Iterable[dict]) -> Journal:
 
 
 def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:
-    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer) is refused on a card in state `j`, else None.
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer, note) is refused on a card in state `j`, else None.
     `answer` is the Director's reply: refused on a closed card, or when the `question` given is not open any more.
     `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
     card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
@@ -279,6 +297,8 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
     went = j.verdict == "go"
     if j.verdict == "close":
         return "carte fermée"
+    if verb == "note":
+        return None
     if verb == "answer":
         return "question déjà répondue ou inconnue" if question and question not in j.open_questions else None
     if verb == "frame":

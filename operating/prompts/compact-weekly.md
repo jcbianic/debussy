@@ -90,16 +90,50 @@ grounds the proposal; `proof` is the change's own.
   under *Earlier proposals*, all sources, with the Director's answers):
   dropped, framed or building, or closed / put on hold by him,
   unless the evidence is new — then say what is new.
-- **Incidents.** The events `incident.*` are the week's blockages:
-  `incident.card` (a stalled card set moving again: `card`, `step`, `wait_s`,
-  `by` tick or director, `unblocked`) and `incident.core` (requests of the
-  console's gateway over 5 s, one event per minute and path: `method`,
-  `path`, `ms` the worst, `count`). Count them by cause (`incident.card` by
-  `step` and `by`, `incident.core` by `path`) in the review's numbers. A cause
+- **The Board Master's cards.** The Board Master proposes during the week on
+  card-flow causes (`source: boardmaster` on the board, 2 a day at most, each
+  citing ≥ 2 incident episodes). *Board Master cards (open, by cause)* lists
+  its cards still open: **never propose on a cause listed there**, its card
+  holds it; say in the review that it is in hand. You stay the weekly
+  synthesis: everything that is not about card flow is yours.
+- **Post-mortems.** *Post-mortems (computed)* holds the week's post-mortems in
+  two layers: the Board Master's roll-ups sealed this week (`rollups`, each
+  with the five task-master reports it `covers` and its own numbers), then
+  the task-master reports no roll-up covers (`uncovered`). Count an instance
+  once: a covered report is in its roll-up, never also on its own
+  (`instances`, `cards`, `landed`, `episodes` are already summed that way).
+  `recurring` lists the themes seen in two instances or more; a suggestion
+  `covered_by` a card is in the Board Master's hands: do not propose on it.
+  A suggestion is a lead to check in the code and the incidents, not evidence
+  by itself; a `facts-only` report has no judgment, only the tick's facts.
+  `bin/guildery postmortems <id>` shows one. None this week: say nothing.
+- **Incidents.** The events `incident.*` are the week's blockages, one entry
+  per episode, written when it ended (no lifecycle: what happened, not what
+  is open). `bin/guildery incidents --days 7` computes the counts below
+  (`--json` the aggregate, `--list --cause <c>` the entries); read the log
+  itself only to quote one. Three shapes live in the log:
+  - **v2** (`v: 2`), `incident.card` and `incident.board`: `cause` from a
+    fixed list (`run-silent`, `run-crashed`, `run-ended-early`,
+    `restarts-spent`, `blocked`, `budget-run`, `budget-card`, `held` with the
+    limits' cause in `detail`, `land-stuck` with bin/land's code in `detail`,
+    `director-wait`; board: `supervisor-failed`, `supervisor-capped`,
+    `custody-orphan`), `step` (the card's step when it opened), `duration_s`,
+    `remedies` (who did what: tick resume, Director retry...), `outcome`
+    (`moved`, `cleared`, `director-acted`, `closed`, `superseded`). Count an
+    `episode` once: a replayed tick may write it twice.
+  - **v1** (no `v`), `incident.card` of a stalled card set moving again
+    (`card`, `step`, `wait_s`, `by` tick or director, `unblocked`): count it
+    as cause `stall-restart`, its `wait_s` the duration, its `unblocked` the
+    remedy, outcome unknown.
+  - `incident.core`: requests of the console's gateway over 5 s, one event
+    per minute and path (`method`, `path`, `ms` the worst, `count`): cause
+    `core-slow`, by `path`.
+  In the review's numbers: the count by `cause` and by `step`, the duration
+  p50 and p90 per cause, the share with a remedy, and the outcomes. A cause
   that comes back (seen on ≥ 2 days, or ≥ 5 events) earns **one proposal**
   among the 1–4, its counts as evidence, the mechanism read in the code
   (the step that stalls, the endpoint that is slow), unless the board already
-  holds it. No `incident.*` this week: say so in one line.
+  holds it (a Board Master card on that cause included). No `incident.*` this week: say so in one line.
 - **Console usage.** *Console usage (computed)* shows how the Director uses the
   console (views and dwell time, bounces, rage clicks, API errors,
   back-and-forth between tabs). When it earns it, you may add **at most one**

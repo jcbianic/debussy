@@ -11,6 +11,8 @@ instruction, the lists of guildery.conf, the time) and asks:
       the weekly pacing on the real quota, what `bin/usage check` answers (Pace.rc).
   is_worker(role, thread, departments) -> bool
       a chantier, not the Guildery's own upkeep.
+  is_supervisor(role) -> bool
+      a task-master, the Board Master or a dispatcher: upkeep, paused first.
   hardstop(snapshot) -> bool
       the weekly quota is at or over its hard threshold: bin/tick writes
       runtime/quota.hardstop then.
@@ -46,6 +48,9 @@ WEEK_S = 7 * 24 * 3600
 # Roles that are the Guildery's own upkeep, not chantiers (bin/guildery is_worker).
 _UPKEEP_PREFIXES = ("brief-", "card-", "compact-", "improve-", "summary-")   # summary-<v>: the console's release summaries, never queued behind a chantier
 _UPKEEP_ROLES = ("governor", "committee")
+# Supervisors (tm-<board>-<n>, boardmaster, dispatch-<board>): upkeep, held by NO_IMPROVE and PAUSE (PAUSE_ALLOW never
+# lifts them), and paused before any card-* run under quota pressure (_supervisor).
+_SUPERVISOR_PREFIXES = ("tm-", "boardmaster", "dispatch-")
 
 
 @dataclass(frozen=True)
@@ -184,6 +189,11 @@ def is_worker(role: str, thread: str, departments) -> bool:
     return _is_worker(role, thread, departments)
 
 
+def is_supervisor(role: str) -> bool:
+    """A supervisor of orchestrated cards: a task-master, the Board Master or a dispatcher."""
+    return role.startswith(_SUPERVISOR_PREFIXES)
+
+
 def hardstop(snap: Snapshot) -> bool:
     """The weekly quota is at or over its hard threshold (the Director's budget included)."""
     return pace(snap).verdict == "hard"
@@ -229,7 +239,7 @@ def _effective(snap: Snapshot) -> _Effective:
 def _is_worker(role: str, thread: str, departments) -> bool:
     """A chantier: everything but the Guildery's upkeep (conversation turns, governor, department
     heads, committee, briefs, compaction, improve-*, card-*). bin/guildery is_worker."""
-    if thread or role in _UPKEEP_ROLES or role.startswith(_UPKEEP_PREFIXES):
+    if thread or role in _UPKEEP_ROLES or role.startswith(_UPKEEP_PREFIXES) or is_supervisor(role):
         return False
     return not (role.startswith("dept-") and role[5:] in departments)
 
@@ -292,7 +302,27 @@ def _quota(p: Pace) -> Optional[Refused]:
 _SELF_PREFIXES = ("improve-", "card-")   # the Guildery improving itself: held by NO_IMPROVE (card-<id>: an orchestrated card's session)
 
 
+def _supervisor(snap: Snapshot) -> Optional[Refused]:
+    """A supervisor is paused first: NO_IMPROVE, PAUSE (no allow list), the hard stop, then any non-ok reading,
+    ahead of pace and a five-hour window at FIVE_HOUR_FRUGAL_PCT included; no force, no allow list lifts it."""
+    r = _improve_off(snap) or _paused(snap) or _hardstop_file(snap)
+    if r:
+        return r
+    p = pace(snap)
+    r = _quota(p)
+    if r:
+        return r
+    if p.verdict == "ahead":
+        return Refused("ahead of the weekly pace (supervisors are paused first)", "ahead-of-pace")
+    five = snap.quota.five_hour_used if snap.quota else None
+    if five is not None and five >= snap.limits.five_hour_frugal_pct:
+        return Refused("5-hour window at its frugal threshold (supervisors are paused first)", "five-hour-frugal")
+    return None
+
+
 def _spawn(a: Action, snap: Snapshot) -> Optional[Refused]:
+    if not a.thread and is_supervisor(a.role):
+        return _supervisor(snap)
     worker = _is_worker(a.role, a.thread, snap.departments)
     if worker:
         r = _build_off(snap)

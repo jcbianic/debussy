@@ -31,8 +31,8 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from ..domain import moment, stage as stg
-from ..domain.card_log import ORCHESTRATOR, Journal, board_mode
+from ..domain import episodes, moment, stage as stg
+from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -422,7 +422,7 @@ class ProposalFlow:
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
 
-    def idea(self, text: str, context: str = "", mode: str | None = None, screen: str = "") -> str:
+    def idea(self, text: str, context: str = "", mode: str | None = None, screen: str = "", *, source: str = "") -> str:
         """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
         Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
         product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
@@ -430,9 +430,13 @@ class ProposalFlow:
         card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
         wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
         idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid.
-        `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule."""
+        `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
+        `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
+        orchestrated path, with no context."""
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
+        if source and source not in SOURCES:
+            raise FlowRefused("invalid", f"source : {' ou '.join(SOURCES)}", "source")
         if mode == "orchestrated" and context:
             raise FlowRefused("invalid", "orchestrée : Auto-amélioration seulement", "mode")
         wanted = _clean(text, IDEA_MAX)
@@ -455,7 +459,9 @@ class ProposalFlow:
             pid = self._next_idea_id(msgs, set(journals))
             try:
                 if not context and (mode or self.modes.get("self").cards) == "orchestrated":
-                    self._arm(pid, wanted, screen)
+                    self._arm(pid, wanted, screen, source)
+                elif source:
+                    raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
                 else:
                     self._send_idea(pid, wanted, context)
             except OSError as e:
@@ -464,10 +470,12 @@ class ProposalFlow:
 
     DUPLICATE_S = 300
 
-    def _arm(self, pid: str, wanted: str, screen: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted`: its journal's first line, then the tick is woken to start its session."""
+    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "") -> str:
+        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director): its journal's first
+        line, then the tick is woken to start its session."""
         try:
-            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="", **({"screen": screen} if screen else {}))
+            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="",
+                                 **({"screen": screen} if screen else {}), **({"source": source} if source else {}))
         except CardRefused as e:
             raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
         self._wake()
@@ -531,9 +539,11 @@ class ProposalFlow:
             }.get(st, "elle n'a plus rien à avancer"))
 
     def _resume(self, card: Card, facts: CardFacts, st: Stage, auto: bool) -> str:
-        """« Relancer » on an orchestrated card: runtime/cards/<id>.retry (the tick's chore zeroes its tries and resumes the session
-        card-<id>), the incident and a wake. Refused while its session runs, while it waits for the Director, once ready, delivered,
-        closed or put off. Returns `card-<id>`."""
+        """« Relancer » on an orchestrated card: runtime/cards/<id>.retry, JSON {at, by, run} (the tick's chore zeroes its tries and
+        resumes the session card-<id>, a stopped last run too when `run` names it), one line of the action ledger
+        runtime/supervision/actions.jsonl {at, by, verb: retry, card, run} and a wake. No v1 incident (SUP-2): the gesture is a
+        remedy of the card's episode, whose incident the tick writes when it closes (outcome director-acted). Refused while its
+        session runs, while it waits for the Director, once ready, delivered, closed or put off. Returns `card-<id>`."""
         why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.LANDED, Stage.CLOSED)
                else "elle attend ton verdict" if facts.awaiting
                else "sa session tourne déjà" if facts.orchestrator is not None and facts.orchestrator.status == "running"
@@ -542,13 +552,16 @@ class ProposalFlow:
         if why:
             raise FlowRefused("conflict", why)
         role = f"card-{card.id}"
+        o = facts.orchestrator
+        by, now = ("tick" if auto else "director"), self._clock()
         try:
-            self._store.write(f"runtime/cards/{card.id}.retry", self._clock().isoformat(timespec="seconds") + "\n")
+            self._store.write(f"runtime/cards/{card.id}.retry", {"at": now.isoformat(timespec="seconds"), "by": by, "run": o.id if o else None})
         except OSError as e:
             raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-        o = facts.orchestrator
-        since = (o.ended_at or o.started_at) if o else None
-        self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "card session resume asked", role)
+        try:
+            self._store.append(episodes.ACTIONS, episodes.action(now, by, "retry", card.id, run=o.id if o else None))
+        except OSError as e:   # the ledger is the incident's remedy: a line lost never undoes the retry already asked
+            self._warn("supervision action not written", card=card.id, error=str(e.strerror or e))
         self._wake()
         return role
 
@@ -676,7 +689,7 @@ class ProposalFlow:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
-            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None
+            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
@@ -695,9 +708,9 @@ class ProposalFlow:
             if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
                     and (moment.parse(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
                 continue
-            text, source = (idea or {}).get("text", ""), p.get("source") or "director"
+            text, source = (idea or {}).get("text", ""), (j.source if j and j.source else None) or p.get("source") or "director"
             orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
-            origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
+            origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux", "boardmaster") \
                 else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
             if scope:
                 why, who = "périmètre à valider : le builder attend ton verdict avant de coder", "director"

@@ -1,4 +1,5 @@
 """service/switches: the flag files read in one place (presence, motif, path override, refusal text)."""
+import json
 import os
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
-from guildery.service.switches import Already, Halted, Switches  # noqa: E402
+from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, caller_role, supervisor_caller  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -211,6 +212,78 @@ class TurnTest(unittest.TestCase):
         self.assertIn("répétitions off", self.sw.held("NO_VERIFY").motif)
         self.assertNotIn("NO_VERIFY", self.sw.flags())   # the limits' snapshot does not know it
 
+
+
+class SupervisorCaller(unittest.TestCase):
+    """GUILDERY_SESSION_ID naming a supervisor's record (tm-*, boardmaster, dispatch-*): the console's switches are the Director's,
+    never a supervisor's. The environment is passed explicitly (a test run inside a session inherits the variable)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster"), ("S-dis", "dispatch-self"), ("S-card", "card-c1")):
+            p = self.home / "runtime/sessions" / f"{sid}.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"id": sid, "role": role, "status": "running"}))
+
+    def test_the_caller_is_the_role_of_a_supervisor_s_record(self):
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster"), ("S-dis", "dispatch-self"), ("S-card", ""),
+                          ("nope", ""), ("../S-tm", ""), ("", "")):
+            with self.subTest(sid=sid):
+                self.assertEqual(supervisor_caller(self.home, {"GUILDERY_SESSION_ID": sid}), role)
+        self.assertEqual(supervisor_caller(self.home, {}), "")
+
+    def test_an_ancestor_process_of_a_supervisor_s_session_makes_the_caller_a_supervisor(self):
+        """`env -u GUILDERY_SESSION_ID bin/land` or a foreign id from a supervisor's Bash: its claude process still carries the id."""
+        for env in ({}, {"GUILDERY_SESSION_ID": "S-card"}, {"GUILDERY_SESSION_ID": "forged"}):
+            with self.subTest(env=env):
+                self.assertEqual(supervisor_caller(self.home, env, ancestors=lambda: iter(["S-card", "S-tm"])), "tm-self-1")
+        self.assertEqual(supervisor_caller(self.home, {}, ancestors=lambda: iter(["S-card", "nope", "../S-tm"])), "")
+        self.assertEqual(supervisor_caller(self.home, {"GUILDERY_SESSION_ID": "S-bm"}, ancestors=lambda: iter(["S-tm"])), "boardmaster")
+
+    def test_the_ancestors_ids_are_read_from_proc_and_none_without_it(self):
+        proc = self.home / "proc"
+        for pid, ppid, env in ((300, 200, b"PATH=/bin\0"), (200, 100, b"A=1\0GUILDERY_SESSION_ID=S-tm\0"), (100, 1, b"GUILDERY_SESSION_ID=S-card\0")):
+            (proc / str(pid)).mkdir(parents=True)
+            (proc / str(pid) / "environ").write_bytes(env)
+            (proc / str(pid) / "status").write_text(f"Name:\tx\nPPid:\t{ppid}\n")
+        self.assertEqual(list(ancestor_session_ids(300, proc)), ["S-tm", "S-card"])
+        self.assertEqual(list(ancestor_session_ids(300, self.home / "no-proc")), [])
+        (proc / "100" / "status").write_text("PPid:\t300\n")   # a loop never walks forever
+        self.assertEqual(list(ancestor_session_ids(300, proc)), ["S-tm", "S-card"])
+
+    def test_the_role_that_signs_a_gesture_is_the_calling_session_s(self):
+        """Review 1, Y5: a session's role (a supervisor's, a card's), « manual » for an id with no record, « director » for none."""
+        none = lambda: iter([])
+        for env, role in (({"GUILDERY_SESSION_ID": "S-card"}, "card-c1"), ({"GUILDERY_SESSION_ID": "S-dis"}, "dispatch-self"),
+                          ({"GUILDERY_SESSION_ID": "nope"}, "manual"), ({}, "director")):
+            with self.subTest(env=env):
+                self.assertEqual(caller_role(self.home, env, ancestors=none), role)
+        self.assertEqual(caller_role(self.home, {}, ancestors=lambda: iter(["unknown", "S-card"])), "card-c1")
+        self.assertEqual(caller_role(self.home, {"GUILDERY_SESSION_ID": "S-card"}, ancestors=lambda: iter(["S-tm"])), "tm-self-1")
+
+    def test_the_settings_move_the_records(self):
+        state = self.home / "state"
+        (state / "sessions").mkdir(parents=True)
+        (state / "sessions/S-x.json").write_text(json.dumps({"id": "S-x", "role": "boardmaster"}))
+        env = {"GUILDERY_SESSION_ID": "S-x"}
+        self.assertEqual(supervisor_caller(self.home, env), "")
+        self.assertEqual(supervisor_caller(self.home, env, _Conf(SESSIONS=str(state / "sessions"))), "boardmaster")
+        self.assertEqual(caller_role(self.home, env, _Conf(SESSIONS=str(state / "sessions"))), "boardmaster")
+
+    def test_a_supervisor_cannot_turn_a_switch(self):
+        sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
+        for name, on in (("improve", True), ("improve", False), ("pause", False), ("build", False)):
+            with self.subTest(name=name, on=on), self.assertRaises(Forbidden):
+                sw.turn(name, on)
+        self.assertFalse((self.home / "operating").exists())
+
+    def test_a_card_session_and_no_session_turn_as_before(self):
+        for env in ({"GUILDERY_SESSION_ID": "S-card"}, {}):
+            sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ=env)
+            sw.turn("build", False)
+            sw.turn("build", True)
 
 if __name__ == "__main__":
     unittest.main()

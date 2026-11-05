@@ -32,7 +32,11 @@ from . import loops as loops_mod
 from . import mail as mail_mod
 from . import production as prod_mod
 from . import media as media_mod
+from . import presence as presence_mod
 from . import releases as rel_mod
+from . import incidents as inc_mod
+from . import postmortems as pm_mod
+from . import supervision as sup_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import settings as settings_mod
@@ -60,6 +64,7 @@ def respond(body, status: int = 200) -> JSONResponse:
 
 
 app.add_middleware(journal.Journal, source=SOURCE)
+app.include_router(pm_mod.router)   # GET /api/postmortems, /api/postmortems/{id} (SUP-17, postmortems.py)
 
 
 @app.get("/api/health")
@@ -198,6 +203,35 @@ def extensions() -> JSONResponse:
 def switches() -> JSONResponse:
     """L'état des interrupteurs de la v1 (switches.py, extension Guildery) : les drapeaux de operating/, lus sans rien écrire."""
     return respond(switches_mod.view().dump())
+
+
+@app.get("/api/supervision")
+async def supervision() -> JSONResponse:
+    """Le panneau Supervision (supervision.view, SUP-12, contract-guildery/supervision.ts) : les task-masters, leurs cartes, le Board Master.
+    Des instants seulement, aucun âge ; lecture seule."""
+    return respond((await run_in_threadpool(sup_mod.view)).dump())
+
+
+@app.get("/api/supervision/instances/{iid}")
+async def supervisor_detail(iid: str) -> JSONResponse:
+    """Le détail d'un superviseur (supervision.detail, SUP-16) : ses gestes des 7 derniers jours, ses réveils, ses notes, ses questions de
+    côté, sa dépense du jour. 400 un id invalide, 404 un superviseur inconnu ; lecture seule (la console ne le relit que fiche ouverte)."""
+    try:
+        return respond((await run_in_threadpool(sup_mod.detail, iid)).dump())
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.get("/api/incidents")
+async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None,
+                    instance: str | None = None) -> JSONResponse:
+    """Les incidents des `days` derniers jours (incidents.py, SUP-12) : liste (200 au plus, les plus récents d'abord) et agrégat, filtrés par
+    cause, carte, board, et la garde d'un task-master (`instance`, SUP-16). Un filtre invalide : 400 qui nomme son champ. Lecture seule."""
+    try:
+        args = inc_mod.parse(days, cause, card, board, instance)
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+    return respond((await run_in_threadpool(inc_mod.view, *args)).dump())
 
 
 @app.get("/api/settings")
@@ -428,6 +462,31 @@ async def command(request: Request) -> JSONResponse:
         await run_in_threadpool(commands.send_verdict, task, answer, note, commands.parse_where(raw) if kind == "verdict" else None)
         snap = await run_in_threadpool(SOURCE.fresh)
         return respond({"ok": True, "task": task, "rev": snap.rev})
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.post("/api/presence")
+async def presence(request: Request) -> Response:
+    """Le battement de présence du Directeur (presence.py, SUP-4) : {route, active}, rien d'autre. 204 ; un refus est un reçu, comme
+    /api/command (mêmes gardes : Origin absente, Host local, JSON, accès, session)."""
+    try:
+        ip = await guard_write(request)
+        route, active = presence_mod.parse(await read_body(request, presence_mod.MAX_BODY, f"présence trop grande ({presence_mod.MAX_BODY} octets au plus)"))
+        await run_in_threadpool(presence_mod.record, route, active, ip)
+        return Response(status_code=204, headers={"cache-control": "no-store"})
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.post("/api/supervision/message")
+async def supervision_message(request: Request) -> JSONResponse:
+    """Un message du Director à un superviseur (supervision.send, SUP-12) : {to, text}, déposé dans sa boîte ; personne n'est réveillé.
+    {ok, to, file, at} ; un refus est un reçu, comme /api/command (mêmes gardes : Origin absente, Host local, JSON, accès, session)."""
+    try:
+        await guard_write(request)
+        to, text = sup_mod.parse_message(await read_body(request, sup_mod.MESSAGE_BODY, f"message trop grand ({sup_mod.MESSAGE_BODY} octets au plus)"))
+        return respond(await run_in_threadpool(sup_mod.send, to, text))
     except commands.Refused as r:
         return respond(r.receipt, r.status)
 

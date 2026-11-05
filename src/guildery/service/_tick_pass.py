@@ -142,9 +142,14 @@ class Pass:
             os.utime(p, (at, at))
 
     def post(self, box: str, slug: str, text: str) -> None:
-        """A mail in `runtime/mailboxes/<box>/<UTC stamp>-<slug>.md`, written as it comes (bin/tick's `from:` form)."""
+        """A mail in `runtime/mailboxes/<box>/<UTC stamp>-<slug>.md`, written as it comes (bin/tick's `from:` form); a mail of
+        that name already there (two of one key in one second) is kept, this one `<UTC stamp>.<n>-<slug>.md` (sorted after it)."""
         stamp = self.clock().astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
-        self.write(self.mailboxes / box / f"{stamp}-{slug}.md", text)
+        path, n = self.mailboxes / box / f"{stamp}-{slug}.md", 1
+        while path.exists():
+            n += 1
+            path = self.mailboxes / box / f"{stamp}.{n}-{slug}.md"
+        self.write(path, text)
 
     def var(self, name: str, default: str = "") -> str:
         """What an earlier step exported (`pace`, `rc`, `no_build`, `quota_unknown`)."""
@@ -225,3 +230,5 @@ class Ports:
     stack_listing: Callable[[], str] = None   # Portal.listing()
     sweep: Callable[[], int] = None      # bin/sweep: Chantiers.sweep
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
+    supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)
+    custody: Any = None                 # Custody of the home: the task-masters' registry, settled each pass (step 3''' supervise)

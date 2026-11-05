@@ -68,6 +68,8 @@ defineShortcuts({ escape: () => (dock.open.value = false) });
     </form>
     <template v-else-if="onThreadList">
       <button v-if="canStart" type="button" class="new" @click="composing = true; newError = ''"><UIcon name="i-lucide-plus" class="size-4" />Nouvelle discussion</button>
+      <!-- SUP-12 : le Board Master ne se discute pas ici (un réveil asynchrone, plafonné) : le lien mène au compositeur de Supervision. -->
+      <NuxtLink v-if="scope === 'board-self-'" class="new" to="/control/supervision?to=boardmaster#composer"><UIcon name="i-lucide-crown" class="size-4" />Écrire au Board Master</NuxtLink>
       <ThreadList :scope="scope" @select="(id) => (dock.threadId.value = id)" />
       <p v-if="scope && !scoped.length" class="hint">Aucune discussion ouverte depuis ce board.</p>
     </template>
@@ -80,7 +82,7 @@ defineShortcuts({ escape: () => (dock.open.value = false) });
 @keyframes in { from { opacity: 0; transform: translateX(14px); } }
 .top { display: flex; align-items: center; gap: 4px; }
 h2 { margin: 0; flex: 1; min-width: 0; font: 600 14px/1.2 var(--sk-font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.new { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; }
+.new { width: 100%; display: flex; text-decoration: none; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; }
 .new:hover { background: var(--sk-sunk); }
 .first { display: flex; flex-direction: column; gap: 8px; }
 .acts { display: flex; gap: 6px; }

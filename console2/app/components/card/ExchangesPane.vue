@@ -4,6 +4,7 @@
 // ce qui est passé reste lisible, sans le bruit. Les gestes : une option d'une question ouverte (commande `answer`, cadrage ou question posée en
 // construction), Valider / Refuser sur une demande de validation (le verdict de la barre du bas), un message libre (`message`). Tous s'écrivent dans
 // le journal de la carte ; l'orchestrateur les lit à sa prochaine reprise. Les verdicts Go / Ajuster / Rejeter restent ceux de la barre du bas.
+// La note d'un superviseur de carte (SUP-6) est un aparté, en retrait et sans geste ; un bouton les masque ou les montre (OQ-14).
 import type { ExchangeAskView } from "@contract";
 import { awaitsYou, type ExchangeRow } from "~/utils/exchanges";
 import type { Card, CardDetail } from "~/data/types";
@@ -16,6 +17,9 @@ const x = computed(() => props.detail.core?.exchanges);
 const E = L.card.exchanges;
 // « à toi » : l'attente de la carte, moins celle de la seule conception (son onglet a son propre point).
 const awaiting = computed(() => awaitsYou(x.value, props.rows));
+const notes = computed(() => props.rows.filter((r) => r.side === "aside").length);
+const showNotes = ref(true);
+const shown = computed(() => (showNotes.value ? props.rows : props.rows.filter((r) => r.side !== "aside")));
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const label = (r: ExchangeRow): string => {
   switch (r.kind) {
@@ -29,6 +33,7 @@ const label = (r: ExchangeRow): string => {
     case "build": return E.build;
     case "ready": return E.ready;
     case "blocked": return E.blocked;
+    case "note": return [E.noteOf, E.noteTopic[r.topic ?? ""]].filter(Boolean).join(" · ");
   }
 };
 const verdictWord = (v?: string) => ({ go: "Go", reframe: "Ajuster", close: "Rejeter", later: "Pas maintenant", validate: "Valider", refuse: "Refuser" } as Record<string, string>)[v ?? ""];
@@ -90,12 +95,16 @@ const textOf = (r: ExchangeRow): string => {
       <span v-if="x.blocked" class="chip bad">{{ E.blocked }} : {{ x.blocked }}</span>
     </p>
     <p v-if="!rows.length" class="muted">{{ E.none }}</p>
+    <button v-if="notes" type="button" class="notes" data-act="notes" :aria-pressed="showNotes" @click="showNotes = !showNotes">
+      {{ showNotes ? E.hideNotes : E.showNotes(notes) }}
+    </button>
     <ol class="log" role="log" aria-live="polite">
-      <li v-for="r in rows" :key="r.id" class="row" :data-side="r.side" :data-awaiting="r.awaiting || undefined" :data-kind="r.kind">
+      <li v-for="r in shown" :key="r.id" class="row" :data-side="r.side" :data-awaiting="r.awaiting || undefined" :data-kind="r.kind">
         <div class="bubble">
           <header class="meta">
             <span class="who">{{ E.from[r.from] }}</span>
             <span class="what">{{ label(r) }}</span>
+            <span v-if="r.by" class="by">{{ E.signedBy(r.by) }}</span>
             <span v-if="r.awaiting" class="chip you">{{ E.awaiting }}</span>
             <time class="at" :datetime="r.at">{{ when(r.at) }}</time>
           </header>
@@ -168,6 +177,12 @@ const textOf = (r: ExchangeRow): string => {
 .bubble { max-width: min(100%, 640px); min-width: 0; padding: 8px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface, transparent); display: flex; flex-direction: column; gap: 6px; }
 .row[data-side="right"] .bubble { background: var(--sk-human-bg); border-color: transparent; }
 .row[data-side="center"] .bubble { max-width: 100%; padding: 2px 10px; border-style: dashed; background: none; font-size: 12.5px; }
+.row[data-side="aside"] { justify-content: flex-start; padding-left: 24px; }
+.row[data-side="aside"] .bubble { background: none; border: 1px dotted var(--sk-ink3); border-left: 3px solid var(--sk-ink3); color: var(--sk-ink2); }
+.row[data-side="aside"] .text { color: var(--sk-ink2); font-size: 13px; }
+.by { font-family: var(--sk-font-mono); font-size: 11.5px; color: var(--sk-ink3); }
+.notes { align-self: flex-start; padding: 4px 10px; min-height: 32px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.notes:hover { background: var(--sk-sunk); }
 .row[data-awaiting] .bubble { border: 2px solid var(--sk-human); }
 .row:not([data-awaiting])[data-side="left"] .bubble { background: var(--sk-sunk); border-color: transparent; }
 .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12px; color: var(--sk-ink3); }
@@ -207,5 +222,5 @@ const textOf = (r: ExchangeRow): string => {
 .reply textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); font: inherit; font-size: 13px; resize: vertical; }
 .reply textarea:disabled, .send:disabled { opacity: .6; cursor: not-allowed; }
 .send { align-self: flex-end; padding: 6px 14px; min-height: 36px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; font-size: 13px; }
-@media (max-width: 640px) { .bubble { max-width: 100%; } .row[data-side="right"] .bubble, .row[data-side="left"] .bubble { width: 100%; } }
+@media (max-width: 640px) { .bubble { max-width: 100%; } .row[data-side="right"] .bubble, .row[data-side="left"] .bubble { width: 100%; } .row[data-side="aside"] { padding-left: 12px; } .row[data-side="aside"] .bubble { width: 100%; } }
 </style>

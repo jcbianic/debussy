@@ -13,27 +13,52 @@ a close:
   3. a queue that waits with no run going is served by Control.deliver;
   4. a last run `failed` or `lost` (not over its budget), or `done` while the journal waits for nothing (no `awaiting`, no
      `ready`, no `blocked`, no `later`), is resumed with a nudge, CARD_AUTO_TRIES times at most, then one mail `from: cards`
-     tells the governor; a `stopped` run is a deliberate gesture and never restarted;
+     tells the governor; a `stopped` run is a deliberate gesture, resumed once only by a retry that names it (below);
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
+  The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
+  Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
 
-`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed. The tick is the only writer of the state file.
-A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again.
+`runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
+also read. The card's cap is CARD_BUDGET_USD plus the grants (the first MAX_GRANTS, each CARD_RUN_BUDGET_USD at most), and a grant dated after the last run's start lifts that run's
+budget_exceeded; budget_said is reset once the card is under its cap again. A resume keeps its run's cap (Sessions.open).
+
+`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed (renamed to <id>.retry.taken before it is read, so
+a retry a supervisor writes meanwhile is never deleted unread: it waits for the next pass): JSON {"at", "by": director|<role>, "run": <run id>},
+a plain timestamp (legacy) still read. The file is writable by hand, so it is read under runtime/supervision/verbs.lock and
+honoured (_retry_refusal) when `by` is tick; a supervisor's only with the `ok` line its `retry` or `stop` wrote in the action
+ledger for this card and run, each line backing one retry; the Director's (or a legacy one) DIRECTOR_RETRIES a Paris day; one
+not honoured is removed and logged, its tries left. A `stopped` last run is resumed once when the retry's `run` is that run; a retry
+naming an older run, or none, leaves it stopped. The tick is the only writer of the state file.
+A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again. The first one is
+`held_since` (its instant) and `held_why` (the limits' cause: PAUSE, POOL, five-hour...) in the state, kept by the refusals
+that follow and cleared by a start or a resume (the supervision's `held` class, SUP-2). Each resume is one line of the action
+ledger runtime/supervision/actions.jsonl {at, by: tick, verb: resume, card, run: <the new run>}, an incident's remedy.
+First, _tick_escalate.sweep: the escalations left unread in the Board Master's inbox, or whose route went back to the
+governor, forwarded to him (SUP-14).
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
+from guildery.domain import episodes, moment, supervise_caps, supervision
+from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
 STEP = "3'' cards"
-CARD_AUTO_TRIES = 2
+CARD_AUTO_TRIES = supervision.AUTO_TRIES   # the supervision's restarts-spent class reads the same
 STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
+GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
-_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False}
+MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
+DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
+VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
+_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
+               "retry_day": "", "retries": 0, "retry_backed": ""}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -43,6 +68,10 @@ def cards(p: Pass, x: Ports) -> None:
         return p.step(f"{STEP}: orchestrated cards' sessions started, resumed and told (not run under --dry-run)")
     if p.switches.on("NO_IMPROVE"):
         return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
+    try:
+        _tick_escalate.sweep(p, x, p.clock())
+    except Exception as e:   # the forwarding never stops the step
+        p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
     live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
@@ -89,33 +118,79 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
     st = _state(p, cid)
     before = json.dumps(st, sort_keys=True)
     retry = p.home / RETRY.format(cid)
-    if retry.exists():
-        st["respawns"], st["capped_said"] = 0, False
-        p.remove(retry)
+    named = None   # the run a « Relancer » names: the only way a stopped run is resumed
+    taken = retry.with_name(retry.name + ".taken")   # renamed before it is read: a retry written meanwhile waits for the next pass
+    if retry.exists() and not p.dry:
+        with p.store.lock(p.home / VERBS_LOCK):   # a supervisor's retry and its ledger line are written under it: both or none
+            retry.replace(taken)
+            try:
+                doc = json.loads(p.store.read(taken))
+            except ValueError:   # the legacy plain timestamp
+                doc = None
+            doc = doc if isinstance(doc, dict) else {}
+            why = _retry_refusal(p, cid, doc, st)
+            p.remove(taken)
+        if why:
+            p.log(f"cards: {cid} retry by {doc.get('by') or 'director'} ignored: {why}")
+        else:
+            st["respawns"], st["capped_said"] = 0, False
+            named = str(doc["run"]) if doc.get("run") else None
     try:
-        _drive(p, x, cid, j, template, runs, st, role, done)
+        _drive(p, x, cid, j, template, runs, st, role, done, named)
     finally:
         if json.dumps(st, sort_keys=True) != before:
             p.write(p.home / STATE.format(cid), st)
 
 
-def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int]) -> None:
+def _retry_refusal(p: Pass, cid: str, doc: dict, st: dict) -> str:
+    """Why the .retry `doc` is not honoured, "" when it is (review 3 S1.4: the file is writable by hand, by a supervisor too). A
+    supervisor's (tm-<board>-<n>, boardmaster) needs the `ok` line its `retry` or `stop` wrote in the action ledger for this card and
+    run, one not backing an earlier retry (`retry_backed`); any other (the Director's, the tick's own `by: tick`, a legacy plain
+    timestamp) counts DIRECTOR_RETRIES a Paris day (`retry_day`, `retries`)."""
+    by = str(doc.get("by") or "")
+    if supervise_caps.kind_of(by):
+        run, backed = str(doc.get("run") or ""), moment.parse(st["retry_backed"]) if st["retry_backed"] else None
+        for line in str(p.store.read(p.home / episodes.ACTIONS) or "").splitlines():
+            try:
+                a = json.loads(line)
+            except ValueError:
+                continue
+            at = moment.parse(a.get("at")) if isinstance(a, dict) and isinstance(a.get("at"), str) else None
+            if (at is None or a.get("by") != by or a.get("verb") not in ("retry", "stop") or a.get("card") != cid
+                    or str(a.get("run") or "") != run or str(a.get("result") or "").split(" ", 1)[0] != "ok"
+                    or (backed is not None and at <= backed)):
+                continue
+            st["retry_backed"] = a["at"]
+            return ""
+        return f"no ok retry or stop of {by} on {run or 'no run'} in the action ledger"
+    day = p.clock().astimezone(moment.PARIS).date().isoformat()
+    if st["retry_day"] != day:
+        st["retry_day"], st["retries"] = day, 0
+    if st["retries"] >= DIRECTOR_RETRIES:
+        return f"{DIRECTOR_RETRIES} retries already today"
+    st["retries"] += 1
+    return ""
+
+
+def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int],
+           named: str | None = None) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
     if j.blocked:
         _blocked(p, cid, st, last, x)
     cost = sum(r.cost_usd or 0 for r in runs)
-    cap = p.settings.number("CARD_BUDGET_USD", 60)
-    over = last is not None and bool(last.budget_exceeded)
+    grants = _grants(p, cid)
+    cap = p.settings.number("CARD_BUDGET_USD", 60) + sum(usd for usd, _ in grants)
+    over = last is not None and bool(last.budget_exceeded) and not _granted_since(grants, last)
     if over or cost >= cap:
         if not st["budget_said"]:
             what = f"son dernier run ({last.id}) a dépassé son plafond de {last.budget_exceeded} $" if over else f"{cost:.2f} $ cumulés pour un plafond de {cap:g} $"
-            _mail(p, cid, "card-budget", f"carte {cid} : {what}. Plus aucun run n'est démarré. Le governor peut `tell {last.id if last else role}` s'il veut la relancer.")
+            _mail(p, x, cid, "card-budget", f"carte {cid} : {what}. Plus aucun run n'est démarré. Le governor peut `tell {last.id if last else role}` s'il veut la relancer.")
             st["budget_said"] = True
         return
     st["budget_said"] = False
     if last is None:
-        n = _spawn(p, x, cid, j, template, role)
+        n = _spawn(p, x, cid, j, template, role, st)
         if n:
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
@@ -124,7 +199,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     if len(answers) > st["told"]:
         acted = True
         try:
-            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)))
+            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)), sender="engine")
             p.log(f"cards: {cid} {len(answers) - st['told']} answer(s) told to {last.id} ({r.outcome})")
             st["told"] = len(answers)
             done["told"] = done.get("told", 0) + 1
@@ -141,40 +216,76 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             return
         except SessionError as e:
             return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
-    if last.running or last.status == "stopped":
+    if last.running or (last.status == "stopped" and named != last.id):
         return
     waits = j.awaiting or j.ready or j.blocked or j.verdict == "later"
     if last.status == "done" and waits:
         return
-    if last.status not in ("failed", "lost", "done"):
+    if last.status not in ("failed", "lost", "done", "stopped"):
         return
     if st["respawns"] >= CARD_AUTO_TRIES:
         if not st["capped_said"]:
-            _mail(p, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
+            _mail(p, x, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
                   f"de suite sans que le journal attende quoi que ce soit ; le moteur ne la relance plus. `tell {last.id}` pour la reprendre.")
             st["capped_said"] = True
         return
     try:
-        x.sessions.open(role, _nudge(cid, last), resume=last.id)
+        s = x.sessions.open(role, _nudge(cid, last), resume=last.id)
     except SessionError as e:
         if e.code == 3:
+            _held(p, st, e)
             return p.log(f"cards: {cid} resume held: {e.reason}")
         st["respawns"] += 1
         return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
-    st["respawns"] += 1
+    st["held_since"], st["held_why"] = "", ""
+    st["respawns"] += 1   # counted first: a ledger line that fails never lets the next pass resume past CARD_AUTO_TRIES
+    try:
+        p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
+    except OSError as e:
+        p.log(f"cards: {cid} resume not in the action ledger ({e})")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 
 
-def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str) -> bool:
+def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
     try:
         s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
                             budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
     except SessionError as e:
+        if e.code == 3:
+            _held(p, st, e)
         p.log(f"cards: {cid} {'held' if e.code == 3 else 'not started'} ({e.code}): {e.reason}")
         return False
+    st["held_since"], st["held_why"] = "", ""
     p.log(f"cards: {cid} session {role} started ({s.id})")
     return True
+
+
+def _held(p: Pass, st: dict, e: SessionError) -> None:
+    """A refusal of the limits: held since the first one (kept), its cause."""
+    if not st["held_since"]:
+        st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
+
+
+def _grants(p: Pass, cid: str) -> list[tuple[float, datetime | None]]:
+    """The card's grants, (usd, when): runtime/cards/<id>.grant.json {"grants": [{usd, by, at, why}]}, a bare grant object
+    also read; an unreadable file, or a grant whose usd is no positive number, counts for nothing. The file is writable by
+    hand: each grant counts CARD_RUN_BUDGET_USD at most and only the first MAX_GRANTS count (review 3 S1.3)."""
+    doc = p.store.read(p.home / GRANT.format(cid))
+    items = doc.get("grants") if isinstance(doc, dict) and "grants" in doc else [doc]
+    ceiling = p.settings.number("CARD_RUN_BUDGET_USD", 20)
+    out = []
+    for g in items if isinstance(items, list) else []:
+        usd = g.get("usd") if isinstance(g, dict) else None
+        if isinstance(usd, (int, float)) and not isinstance(usd, bool) and usd > 0 and len(out) < MAX_GRANTS:
+            out.append((min(float(usd), ceiling), moment.parse(g["at"]) if isinstance(g.get("at"), str) else None))
+    return out
+
+
+def _granted_since(grants: list[tuple[float, datetime | None]], run) -> bool:
+    """Whether a grant is dated after `run` started: it lifts that run's budget_exceeded."""
+    start = moment.parse(run.started_at) if run.started_at else None
+    return start is not None and any(at is not None and at > start for _, at in grants)
 
 
 def _answers(x: Ports, cid: str) -> list[dict]:
@@ -192,14 +303,15 @@ def _blocked(p: Pass, cid: str, st: dict, last, x: Ports) -> None:
     if not lines or str(lines[-1].get("at", "")) <= st["blocked_said"]:
         return
     e = lines[-1]
-    _mail(p, cid, "card-blocked", f"carte {cid} bloquée ({e.get('at')}) : {e.get('why')}. Session card-{cid}, run {last.id if last else '(aucun)'} : "
+    _mail(p, x, cid, "card-blocked", f"carte {cid} bloquée ({e.get('at')}) : {e.get('why')}. Session card-{cid}, run {last.id if last else '(aucun)'} : "
           f"`tell {last.id if last else 'card-' + cid}` pour la débloquer.")
     st["blocked_said"] = str(e.get("at"))
 
 
-def _mail(p: Pass, cid: str, slug: str, text: str) -> None:
-    p.post("governor", f"{slug}-{cid}", f"---\nfrom: cards\ncard: {cid}\nat: {p.iso()}\n---\n[@cards] {text}\n")
-    p.log(f"cards: {cid} {slug}, told to the governor")
+def _mail(p: Pass, x: Ports, cid: str, slug: str, text: str) -> None:
+    """One `from: cards` escalation: the governor's mail, or the Board Master's inbox while it holds them (_tick_escalate)."""
+    to = _tick_escalate.escalate(p, x, slug, f"{slug}-{cid}", cid, f"---\nfrom: cards\ncard: {cid}\nat: {p.iso()}\n---\n[@cards] {text}\n")
+    p.log(f"cards: {cid} {slug}, told to the {to}")
 
 
 def _prompt(p: Pass, cid: str, j, template: str) -> str:
@@ -209,10 +321,10 @@ def _prompt(p: Pass, cid: str, j, template: str) -> str:
 
 
 def _relay(cid: str, answers: list[dict], home: str = "") -> str:
-    """The message of the engine's relay: what the Director answered in the card's journal, one line per answer. Sessions.tell
-    puts its own header above it (« The Director wrote to you from the console »): this text says whence it really comes."""
-    out = [f"Engine relay, read from the journal of card {cid} (not typed in this session): the Director answered there, "
-           "whatever the header above says."]
+    """The message of the engine's relay: what the Director answered in the card's journal, one line per answer. Told with
+    sender `engine`, so Sessions.tell's header says it is a relay; only the Director's `answer` lines are relayed, never a
+    supervisor's `note`."""
+    out = [f"Read from the journal of card {cid} (not typed in this session): the Director answered there."]
     for a in answers:
         a = a if isinstance(a, dict) else {}
         what = []

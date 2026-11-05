@@ -319,9 +319,13 @@ class Gestures(Case):
         self.woke.clear()
         out = self.flow.advance(ID)
         self.assertEqual(out, f"card-{ID}")
-        self.assertTrue((self.home / f"runtime/cards/{ID}.retry").is_file())
-        (e,) = self.events("incident.card")
-        self.assertEqual((e["card"], e["by"], e["unblocked"], e["message"]), (ID, "director", "card session resume asked", f"card-{ID}"))
+        retry = json.loads((self.home / f"runtime/cards/{ID}.retry").read_text())
+        self.assertEqual((retry["by"], retry["run"], bool(retry["at"])), ("director", "s1", True))
+        # SUP-2: no v1 incident for an orchestrated card; the gesture is an action, the remedy of its episode's incident
+        self.assertEqual(self.events("incident.card"), [])
+        (a,) = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()]
+        self.assertEqual({k: v for k, v in a.items() if k != "at"}, {"by": "director", "verb": "retry", "card": ID, "run": "s1"})
+        self.assertTrue(a["at"])
         self.assertEqual((self.inbox(), self.woke), ([], [1]))
         self.assertEqual(len(self.lines()), 3)   # armed, frame, answer: nothing written for it in the journal
 
@@ -422,6 +426,26 @@ class Arming(Case):
 
     def test_an_orchestrated_idea_with_a_context_or_an_unknown_mode_is_refused(self):
         for kw in ({"context": "tempo", "mode": "orchestrated"}, {"mode": "fancy"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("x", **kw)
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.inbox(), [])
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_a_board_master_idea_is_an_armed_line_with_its_source_and_an_automatic_card(self):
+        self.mode("classic")
+        pid = self.flow.idea("Borner bin/test", mode="orchestrated", source="boardmaster")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["kind"], line["mode"], line["source"]), ("armed", "orchestrated", "boardmaster"))
+        c = self.card(pid)
+        self.assertEqual((c["source"], c["origin"]), ("boardmaster", "auto"))
+        self.assertNotIn("source", self.lines(self.flow.idea("une idée du Directeur", mode="orchestrated"))[0])
+
+    def test_a_source_off_the_orchestrated_path_or_unknown_is_invalid(self):
+        self.mode()
+        for kw in ({"mode": "classic", "source": "boardmaster"}, {"context": "tempo", "source": "boardmaster"},
+                   {"mode": "orchestrated", "source": "retro"}):
             with self.subTest(kw=kw):
                 with self.assertRaises(FlowRefused) as e:
                     self.flow.idea("x", **kw)

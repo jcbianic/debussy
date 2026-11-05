@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool`).
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool` ; n° 16, `waitingDirector`).
 // Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
 
 export type StepView = { id: string; label: string; waitCause?: string };
@@ -68,4 +68,6 @@ export type CardView = {
   scopeWait?: { session: string; since: string; text: string };
   // Une carte dont le journal est en mode orchestrated (n° 10) : sa dernière phase, ce que le moteur dit de son état (`why`, `who`), et ce qu'elle attend du Director.
   orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number };
+  // Une carte orchestrée qui attend le Director (n° 16, SUP-5) : depuis quand, l'item (`verdict` ou l'id de la question), le geste, la phrase ; `overdue` : en retard sur un Director présent.
+  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
 };

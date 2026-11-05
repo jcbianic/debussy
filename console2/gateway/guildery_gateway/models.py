@@ -64,7 +64,7 @@ class BlockedView(View):
     kind: Literal["delivery", "framing"]
     reason: str
     at: str
-    pool: PoolWaitView | None = None   # écart local n° 13 : la carte attend une place, le pool d'auto-amélioration est plein (running/max)
+    pool: PoolWaitView | None = None   # écart local n° 16 : la carte attend une place, le pool d'auto-amélioration est plein (running/max)
 
 
 class ScopeWaitView(View):
@@ -90,6 +90,17 @@ class OrchestratedView(View):
     agents: int | None = None
 
 
+class WaitingDirectorView(View):
+    """Écart local n° 16 (contract/LOCAL-PATCHES.md, SUP-5) : une carte orchestrée qui attend le Director, du même scan que le superviseur.
+    `since` : quand l'item le plus ancien s'est ouvert ; `item` : `verdict` (le cadrage) ou l'id de la question ; `gesture` : ce qu'il a à faire ;
+    `cta` : la phrase qui le dit ; `overdue` : attendue depuis SUP_WAIT_MIN alors qu'il était présent (l'âge se calcule côté console, de `since`)."""
+    since: str
+    item: str
+    gesture: Literal["answer", "go", "validate"]
+    cta: str
+    overdue: Literal[True] | None = None
+
+
 class CardView(View):
     context: str
     task: str
@@ -112,6 +123,7 @@ class CardView(View):
     landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
     scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
     orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
+    waitingDirector: WaitingDirectorView | None = None   # écart local n° 16 (contract/LOCAL-PATCHES.md) : elle attend le Director (SUP-5)
     # testQueue : aucune source dans Guildery, jamais produit.
 
 
@@ -654,8 +666,8 @@ class ExchangeView(View):
     """Une ligne du journal de la carte (memory/log/cards/<id>.jsonl), dans l'ordre du fichier. `id` : `<at>:<rang>`."""
     id: str
     at: str
-    kind: Literal["armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked"]
-    from_: Literal["orchestrator", "director", "engine"] = Field(alias="from")   # `from` est un mot réservé de Python
+    kind: Literal["armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note"]
+    from_: Literal["orchestrator", "director", "engine", "taskmaster"] = Field(alias="from")   # `from` est un mot réservé de Python
     say: Literal["update", "plan", "cadrage"] | None = None
     text: str | None = None
     title: str | None = None
@@ -664,6 +676,8 @@ class ExchangeView(View):
     answer: ExchangeAnswerView | None = None
     label: str | None = None
     proof: ExchangeProofView | None = None
+    topic: Literal["flag", "diagnosis", "act", "escalated"] | None = None   # n° 9, SUP-6 : la note d'un superviseur (`kind: note`)
+    by: str | None = None                                                   # qui la signe (`boardmaster`, `tm-<…>`)
 
 
 class ExchangesView(View):
@@ -846,3 +860,213 @@ class EffectiveSettingsView(View):
     orphans: list[str]
     envOverrides: list[str]
     obsoleteEnv: list[str]
+
+
+# ── contract-guildery/supervision.ts (SUP-12, extension Guildery) : GET /api/supervision, des instants seulement ──
+class SupervisionEpisodeView(View):
+    id: str
+    cause: str
+    since: str | None = None
+    step: str
+    detail: str | None = None
+
+
+class SupervisionNoteView(View):
+    at: str
+    topic: str                      # flag | diagnosis | act | escalated
+    by: str                         # l'instance qui l'a signée
+    text: str
+
+
+class SupervisionSlotView(View):
+    card: str
+    assignedAt: str
+    endedAt: str | None = None
+    outcome: Literal["landed", "close", "reassigned"] | None = None
+    cardClass: str | None = None    # la classe de la carte (runtime/supervision/cards/<id>.json), slot vivant seulement
+    classSince: str | None = None
+    episodes: list[SupervisionEpisodeView]
+    lastNote: SupervisionNoteView | None = None   # la dernière note d'un task-master au journal de la carte (SUP-16)
+
+
+class SupervisionWakeView(View):
+    run: str
+    at: str | None = None
+    reason: str
+    status: str                     # running | done | failed | stopped | lost | unknown
+    wakesToday: int
+
+
+class SupervisionMemoView(View):
+    text: str
+    at: str
+
+
+class SupervisionMessageView(View):
+    at: str
+    from_: str = Field(alias="from")
+    text: str
+    state: Literal["pending", "read", "reply"]
+
+
+class SupervisionInstanceView(View):
+    id: str
+    board: str
+    createdAt: str
+    retiredAt: str | None = None
+    failures: int
+    lastFailureAt: str | None = None
+    down: bool                      # vivante et 2 réveils ratés de suite (taskmaster_wake.FAILURES)
+    slots: list[SupervisionSlotView]
+    wake: SupervisionWakeView | None = None
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionCostView(View):
+    family: str                     # tm-<board> | boardmaster
+    spentUsd: float
+    capUsd: float
+
+
+class BoardMasterReportView(View):
+    text: str
+    at: str | None = None
+
+
+class SupervisionToldView(View):
+    at: str
+    text: str
+
+
+class BoardMasterView(View):
+    state: Literal["absent", "off", "idle", "running", "down"]   # absent : operating/prompts/boardmaster.md manque ; off : SUP_BM=off
+    mode: Literal["off", "dry", "on"]   # SUP_BM
+    failures: int
+    report: BoardMasterReportView | None = None
+    tellDirector: list[SupervisionToldView]
+    memo: SupervisionMemoView | None = None
+    threads: list[SupervisionMessageView]
+
+
+class SupervisionAsideView(View):
+    at: str
+    by: str
+    card: str
+    q: str
+    a: str
+    costUsd: float | None = None
+
+
+class SupervisionView(View):
+    at: str                         # l'instant de la lecture : la console en tire les âges
+    mode: Literal["off", "dry", "on"]
+    paused: Literal["NO_IMPROVE", "PAUSE"] | None = None
+    down: list[str]
+    costs: list[SupervisionCostView]
+    instances: list[SupervisionInstanceView]
+    boardMaster: BoardMasterView
+    asides: list[SupervisionAsideView]
+    custodyFaults: list[str] = []   # les fichiers de la garde illisibles, mis de côté jusqu'à leur réparation
+
+
+# ── GET /api/incidents (SUP-12) : de simples entrées, listées et agrégées (guildery.domain.incidents) ──
+# ── GET /api/supervision/instances/{id} (SUP-16) : le détail d'un superviseur, pour l'onglet Actions de sa fiche sur le board ──
+class SupervisorActionView(View):
+    at: str
+    verb: str
+    card: str | None = None
+    run: str | None = None
+    episode: str | None = None
+    costUsd: float | None = None
+    result: str                     # ok … | pending | failed: … | refused: <pourquoi>
+
+
+class SupervisorWakeRecordView(View):
+    run: str
+    startedAt: str | None = None
+    endedAt: str | None = None
+    status: str
+    costUsd: float | None = None
+    reason: str                     # "" : inconnue
+
+
+class SupervisorNoteLineView(View):
+    at: str
+    card: str
+    topic: str
+    text: str
+
+
+class SupervisorAsideLineView(View):
+    at: str
+    card: str
+    q: str
+    a: str
+    tier: str | None = None
+    costUsd: float | None = None
+
+
+class SupervisorSpendView(View):
+    wakesUsd: float
+    asidesUsd: float
+
+
+class SupervisorDetailView(View):
+    id: str
+    at: str
+    actions: list[SupervisorActionView]
+    wakes: list[SupervisorWakeRecordView]
+    notes: list[SupervisorNoteLineView]
+    asides: list[SupervisorAsideLineView]
+    spentToday: SupervisorSpendView
+    postmortem: dict | None = None  # SUP-17 le remplira
+
+
+class IncidentRemedyView(View):
+    at: str | None = None
+    by: str
+    act: str
+    run: str | None = None
+
+
+class IncidentView(View):
+    at: str | None = None           # écrit à la fermeture de l'épisode
+    kind: Literal["incident.card", "incident.board", "incident.core"]
+    cause: str
+    v: int
+    episode: str | None = None
+    board: str | None = None
+    card: str | None = None
+    step: str | None = None
+    detail: str | None = None
+    since: str | None = None
+    until: str | None = None
+    durationS: float | None = None
+    detectedBy: str | None = None
+    remedies: list[IncidentRemedyView]
+    outcome: Literal["moved", "cleared", "director-acted", "closed", "superseded"] | None = None
+
+
+class IncidentCardCountView(View):
+    card: str
+    n: int
+
+
+class IncidentBucketView(View):
+    key: str                        # la cause, ou l'étape ("" : sans étape)
+    n: int
+    p50S: float | None = None
+    p90S: float | None = None
+    remediedPct: int
+    outcomes: dict[str, int]        # issue (ou "none") -> nombre
+    topCards: list[IncidentCardCountView]
+
+
+class IncidentsView(View):
+    days: int
+    n: int                          # tous ceux qui passent les filtres (la liste en garde 200 au plus)
+    truncated: bool | None = None
+    list: list[IncidentView]
+    byCause: list[IncidentBucketView]
+    byStep: list[IncidentBucketView]

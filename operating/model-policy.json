@@ -13,5 +13,8 @@
   "review":         {"model": "default", "effort": "high"},
   "straighten":     {"model": "default"},
   "compact":        {"effort": "high"},
-  "demo":           {"model": "default", "effort": "low"}
+  "demo":           {"model": "default", "effort": "low"},
+  "tm":             {"model": "default", "effort": "low"},
+  "boardmaster":    {"model": "default", "effort": "medium"},
+  "dispatch":       {"model": "scout",   "effort": "low"}
 }

@@ -1,7 +1,7 @@
 // Adaptateur « mock » du seam ConsoleGateway : les données simulées du prototype, avec un état en mémoire qui obéit
 // aux mêmes règles que le cœur (verdict seulement sur un cadrage en attente, ajustement avec note, etc.).
 // Il sert au développement et aux tests de la console sans cœur.
-import { allCards, BLOCKED_DEMO, contexts, steps, system } from "../../app/data/mock.ts";
+import { allCards, BLOCKED_DEMO, contexts, steps, system, WAITING_DEMO } from "../../app/data/mock.ts";
 import { CONTRACT_VERSION, SETTINGS_FEATURES, type CardView, type Command, type ConsoleGateway, type IncidentView, type Receipt, type Snapshot } from "../../contract/contract.ts";
 
 const MIN = 60_000;
@@ -26,6 +26,12 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
     return { blocked: { kind: b.kind, reason: b.reason, at }, ...(b.kind === "delivery" ? { stopped: { reason: b.reason, at } } : {}) };
   };
 
+  // Une carte de la démo qui attend le Director porte `waitingDirector` (patch n° 13), comme sur un cœur.
+  const waitingOf = (task: string): Pick<CardView, "waitingDirector"> => {
+    const w = WAITING_DEMO[task];
+    return w ? { waitingDirector: { since: ago(w.sinceMin), item: w.item, gesture: w.gesture, cta: w.cta, ...(w.overdue ? { overdue: true as const } : {}) } } : {};
+  };
+
   const cards: CardView[] = allCards.map((c) => ({
     context: c.context,
     task: c.task,
@@ -38,6 +44,7 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
     deliveryMs: c.deliveryMin ? c.deliveryMin * MIN : undefined,
     framing: c.framing && { version: c.framing.version, status: c.framing.status, fields: { ...c.framing.fields } },
     ...blockedOf(c.task),
+    ...waitingOf(c.task),
   }));
 
   const incidents = (): IncidentView[] => [

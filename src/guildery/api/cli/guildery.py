@@ -5,6 +5,13 @@ way back); the work is `guildery.service.sessions.Sessions`.
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
   card <id> frame|ask|say|build|phase|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
+  supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
+  supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
+  incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
+                            listed, read-only (guildery.api.cli._incidents)
+  supervise <verb> [<card>] [opts] [-- text]   a supervisor's verb from its session (SupervisorVerbs.call, SUP-9)
+  postmortems [--kind tm|bm] [filters] [--json] [<id>]   the post-mortems and roll-ups, read-only (guildery.api.cli._postmortems:
+                            0 done, 1 no such report, 2 invalid; SUP-17)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -16,6 +23,12 @@ Exit 0 done; 1 not found, or the run did not start; 2 invalid (arguments, a refu
 `card` has its own codes (the work is `guildery.service.card_journal.CardJournal`; it never builds a `Sessions`): 0 done;
 1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE,
 a card that is not orchestrated, a guard of its state); 4 unavailable (the disk or git failed).
+
+`supervise` and `incidents` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` and
+`incidents` write nothing;
+`wake` is 3 when held or refused (a flag, a cap, a running wake, a supervisor that calls), 1 when the run did not start; a
+supervisor's verb (`guildery.service.supervise_verbs.SupervisorVerbs`) is 3 when refused (the caller, NO_IMPROVE, custody, the
+class, a cap), 1 when its effect failed.
 """
 from __future__ import annotations
 
@@ -25,12 +38,19 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, Mapping, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
+from guildery.service.switches import caller_role, supervisor_caller, tree_settings
+
+from . import _incidents, _postmortems, _supervise
+
+if TYPE_CHECKING:   # imported in the `supervise` and `incidents` branches: ~50 ms off every other call (review 2 Q6)
+    from guildery.service.supervise_verbs import SupervisorVerbs
+    from guildery.service.supervision import Supervision
 
 USAGE = """guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
@@ -156,8 +176,16 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
 Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
 """
-USAGE += CARD_USAGE
+USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
+# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
+# agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
+# open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
+_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "card-mode", "improve-where")
+# The runner's internal verbs: a supervisor's own runner calls them on its own run (`_own_run`: the process tree says so, not
+# GUILDERY_SESSION_ID; review 2 Q3, review 3 S2.1); on any other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
+_OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
+_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
@@ -169,9 +197,11 @@ class _Usage(Exception):
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None,
          out: TextIO | None = None, err: TextIO | None = None, sessions: Sessions | None = None,
-         journal: CardJournal | None = None) -> int:
+         journal: CardJournal | None = None, supervision: Supervision | None = None, verbs: SupervisorVerbs | None = None,
+         ancestors: Callable[[], Iterable[str]] | None = None) -> int:
     """`home`: the tree this script is part of (its bin/); the state it works on is GUILDERY_HOME's (guildery.conf).
-    `sessions`, `journal`: the services, for a test; otherwise built on the real adapters (`card` builds no `Sessions`)."""
+    `sessions`, `journal`, `supervision`, `verbs`: the services, for a test; otherwise built on the real adapters (`card` builds no
+    `Sessions`)."""
     out, err = out or sys.stdout, err or sys.stderr
     argv = list(argv)
     verb, rest = (argv[0] if argv else ""), argv[1:]
@@ -180,6 +210,33 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         return 0
     if verb == "card":
         return _card(journal, rest, out, err, home, environ)
+    if verb in ("supervise", "incidents"):
+        from guildery.service.supervise_verbs import SupervisorVerbs
+        from guildery.service.supervision import Supervision
+    if verb == "supervise":
+        try:
+            return _supervise.main(rest, out, lambda supervised: supervision or Supervision.for_tree(home, environ, supervised=supervised),
+                                   err=err, by=lambda: _signer(home, os.environ if environ is None else environ),
+                                   verbs=lambda: verbs or SupervisorVerbs.for_tree(home, environ))
+        except _supervise.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_supervise.USAGE)
+            return 2
+    if verb == "incidents":
+        try:
+            return _incidents.main(rest, out, lambda: supervision or Supervision.for_tree(home, environ))
+        except _incidents.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_incidents.USAGE)
+            return 2
+    if verb == "postmortems":
+        from guildery.service.postmortems import Postmortems
+        try:
+            return _postmortems.main(rest, out, lambda: Postmortems.for_tree(home, environ), err=err)
+        except _postmortems.Usage as e:
+            err.write(f"{e}\n")
+            out.write(_postmortems.USAGE)
+            return 2
     if verb not in _VERBS:
         err.write(f"unknown command: {verb}\n")
         out.write(USAGE)
@@ -189,6 +246,14 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "spawn" and rest[:1] in (["-h"], ["--help"]):
         out.write(USAGE)
         return 0
+    if verb in _NOT_A_SUPERVISOR_S or verb in _OWN_RUN_ONLY:
+        settings = tree_settings(code_root, env)
+        who = supervisor_caller(code_root, env, settings, ancestors=ancestors)
+        if who and verb in _OWN_RUN_ONLY and _own_run(verb, rest[:1], code_root, env, settings):
+            who = ""
+        if who:
+            err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
+            return 3
     try:
         svc = sessions or Sessions.for_tree(code_root, env, warn=lambda text: print(text, file=err))
         return _VERBS[verb](svc, rest, out, err, env, code_root)
@@ -198,6 +263,32 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     except _Usage as e:
         err.write(f"{e}\n")
         return e.code
+
+
+def _own_run(verb: str, named: list, code_root: Path, env: Mapping[str, str], settings) -> bool:
+    """Whether a supervisor's internal verb names its own run (review 3, S2.1), told by the process tree, not by the
+    environment the caller may forge: the run's runner (its record's pid) is this process's parent (`_watch` and `_finish`,
+    which the runner starts) or this process (`_cloudwatch`, detached as the run's watcher). A cloud watcher starts before
+    its record has a pid: until then the id of its environment names it."""
+    rid = named[0] if named else ""
+    if not _RUN_ID.fullmatch(rid):
+        return False
+    get = settings.get if settings is not None else (lambda key: None)
+    folder = Path(get("SESSIONS") or Path(get("RUNTIME") or code_root / "runtime") / "sessions")
+    try:
+        rec = json.loads((folder / f"{rid}.json").read_text())
+    except (OSError, ValueError):
+        return False
+    pid = rec.get("pid") if isinstance(rec, dict) else None
+    if verb == "_cloudwatch":
+        return pid == os.getpid() or (pid is None and env.get("GUILDERY_SESSION_ID") == rid)
+    return isinstance(pid, int) and pid > 1 and pid == os.getppid()
+
+
+def _signer(home, env) -> str:
+    """Who signs a `supervise wake` in the ledger: the calling session's role (a dispatcher, an orchestrator, the governor),
+    « manual » for a session id with no record, « director » only from outside any session."""
+    return caller_role(home, env, tree_settings(home, env))
 
 
 # ------------------------------------------------------------------ card
@@ -347,6 +438,8 @@ def _gist(e: dict) -> str:
         text = e["branch"]
     elif k == "blocked":
         text = e["why"]
+    elif k == "note":
+        text = f"[{e['topic']}] {e['text']}"
     else:
         text = ""
     return " ".join(text.split())[:200]

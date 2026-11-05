@@ -421,5 +421,45 @@ class Door(LandCase):
         self.assertEqual(st["last"]["land.ok"]["slug"], "s")
 
 
+
+class SupervisorCaller(LandCase):
+    """bin/land is the Director's and the sessions' that build: a supervisor's session (tm-*, boardmaster, dispatch-*) lands
+    nothing, refused (1) by the home's judge before anything; --status stays readable."""
+
+    def caller(self, role):
+        rec = self.home / "runtime/sessions/S1.json"
+        rec.parent.mkdir(parents=True, exist_ok=True)
+        rec.write_text(json.dumps({"id": "S1", "role": role}))
+        return {"GUILDERY_SESSION_ID": "S1"}
+
+    def test_a_supervisor_lands_nothing(self):
+        self.branch("h", {"lib.txt": "x\n"})
+        err = io.StringIO()
+        for args in (["h"], ["--restamp", "h"], ["--due"], ["--full-suite", "h", "abc"]):
+            with self.subTest(args=args), mock.patch("sys.stderr", err):
+                self.assertEqual(cli.main(args, home=self.home, land=self.land_obj(), environ=self.caller("tm-self-1")), 1)
+        self.assertIn("tm-self-1", err.getvalue())
+        self.assertEqual([e["kind"] for e in self.events() if e["kind"].startswith("land.")], [])
+        self.assertTrue((self.tmp / "h").is_dir())
+        with mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(cli.main(["--status"], home=self.home, land=self.land_obj(), environ=self.caller("boardmaster")), 0)
+
+    def test_an_instance_s_supervisor_is_found_under_its_state_dir(self):
+        """Review 1, Y5: guildery.conf's SESSIONS (GUILDERY_STATE_DIR on an instance) is where the judge looks."""
+        self.branch("h", {"lib.txt": "x\n"})
+        (self.home / "guildery.conf").write_text('SESSIONS="$GUILDERY_STATE_DIR/runtime/sessions"\n')
+        rec = self.tmp / "state/runtime/sessions/S1.json"
+        rec.parent.mkdir(parents=True)
+        rec.write_text(json.dumps({"id": "S1", "role": "tm-self-1"}))
+        with mock.patch("sys.stderr", io.StringIO()):
+            code = cli.main(["h"], home=self.home, land=self.land_obj(),
+                            environ={"GUILDERY_SESSION_ID": "S1", "GUILDERY_STATE_DIR": str(self.tmp / "state")})
+        self.assertEqual(code, 1)
+        self.assertEqual([e["kind"] for e in self.events() if e["kind"].startswith("land.")], [])
+
+    def test_a_card_session_lands_as_before(self):
+        self.branch("h", {"lib.txt": "x\n"})
+        self.assertEqual(cli.main(["h"], home=self.home, land=self.land_obj(), environ=self.caller("card-x")), 0)
+
 if __name__ == "__main__":
     unittest.main()

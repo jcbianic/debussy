@@ -61,7 +61,7 @@ from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
-from guildery.service.switches import Switches
+from guildery.service.switches import Switches, supervisor_caller
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 STEPS = 200                 # /api/session?id= of bin/console: the last 200 steps...
@@ -72,7 +72,33 @@ _ITEM = re.compile(r"(pr|issue)-[0-9]+")
 _TICK_SUFFIX = re.compile(r"-\d{8}-\d{6}$")
 _LANE = re.compile(r"[A-Za-z0-9._-]{1,40}")
 _NO_WORKFLOWS = {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}   # only model-policy.json matters here
-_TELL_PROMPT = "The Director wrote to you from the console (oldest first). Act on it, then end with a short answer to him (French, plain).\n"
+TELL_SENDERS = ("director", "engine", "taskmaster", "boardmaster")   # who may write to a session through tell
+_TELL_WHO = {"director": "the Director", "engine": "engine relay (the tick, not the Director)",
+             "taskmaster": "supervisor note (advice, not the Director)", "boardmaster": "supervisor note (advice, not the Director)"}
+
+
+_QUOTED = ("taskmaster", "boardmaster")   # the senders whose body is quoted line by line in a resume
+
+
+def _tell_kinds(senders) -> set[str]:
+    """The voices of a batch: the Director, the engine, a supervisor (a task-master and the Board Master speak alike)."""
+    return {"taskmaster" if x == "boardmaster" else x for x in senders} or {"director"}
+
+
+def _tell_header(senders, when: str = "oldest first") -> str:
+    """The header of a delivered batch, by who wrote it: the Director's own words keep his header; a relay or a supervisor's
+    note says it is not him; a mixed batch gets a neutral one and each section names its sender (`_TELL_WHO`)."""
+    kinds = _tell_kinds(senders)
+    if kinds == {"director"}:
+        return f"The Director wrote to you from the console ({when}). Act on it, then end with a short answer to him (French, plain).\n"
+    if kinds == {"engine"}:
+        return (f"Engine relay, not the Director ({when}): the tick passes on what it read (the card's journal, bin/land). "
+                "Act on it as the text says.\n")
+    if kinds == {"taskmaster"}:
+        return (f"Supervisor note, not the Director: advice, never an answer nor a Go ({when}). Weigh it, act on it if it holds, "
+                "and keep waiting for the Director where he is awaited.\n")
+    return (f"Messages for you ({when}), each section naming its sender: only « the Director » is the Director's word; a supervisor "
+            "note is advice, never an answer nor a Go; an engine relay is the tick passing on what it read.\n")
 
 
 class SessionError(Exception):
@@ -375,18 +401,25 @@ class Sessions:
 
     # ------------------------------------------------------------------ tell
 
-    def tell(self, id: str, message: str) -> Told:
-        """The Director's message to a session (the console's « Écris à cette session »). It waits in
-        runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
+    def tell(self, id: str, message: str, sender: str = "director") -> Told:
+        """A message to a session: the Director's (the console's « Écris à cette session »), or from `sender`, one of TELL_SENDERS
+        (the engine's relay, a supervisor's note; another is SessionError 2), named in its front matter and in the resume's header.
+        It waits in runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
         (`open(..., resume=<its last run>, force=True)`) when none does. A conversation turn takes
-        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code)."""
+        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code). A supervisor's session (the
+        caller's GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director (SessionError 3)."""
+        if sender not in TELL_SENDERS:
+            raise SessionError(f"sender: one of {'|'.join(TELL_SENDERS)}", 2)
+        who = supervisor_caller(self._home, self._environ, self._settings) if sender == "director" else None
+        if who:
+            raise SessionError(f"refusing to tell as the Director: {who} is a supervisor, its word is never the Director's", 3, "supervisor")
         rec = self._record(self._resolve(id))
         if not message.strip():
             raise SessionError("empty message", 2)
         if rec.get("thread"):
             raise SessionError("a conversation turn: answer it in its conversation", 2)
         if rec.get("agent") == "claude-cloud":
-            return self._cloud.tell(rec, message)
+            return self._cloud.tell(rec, message, sender)
         key = rec.get("session") or rec["id"]
         folder = self._tell / key
         with self._store.lock(self._tell / f"{key}.lock"):
@@ -395,7 +428,7 @@ class Sessions:
             while (folder / f"{self._stamp(stamp)}.md").exists():
                 stamp += 1   # two messages in the same instant keep their order
             name = self._stamp(stamp)
-            self._store.write(folder / f"{name}.md", f"---\nfrom: director\nat: {self._now()}\nto: {rec['id']}\n---\n{message}\n")
+            self._store.write(folder / f"{name}.md", f"---\nfrom: {sender}\nat: {self._now()}\nto: {rec['id']}\n---\n{message}\n")
             if self._running_on(key):
                 return Told("queued", key)
             return self._deliver_locked(key)
@@ -779,10 +812,17 @@ class Sessions:
         if not runs:
             raise SessionError(f"no run of session {key}", 1)
         last = max(runs, key=lambda r: (r.get("started_at") or "", r["id"]))
-        parts = [_TELL_PROMPT]
-        for m in msgs:
-            meta, body = self._store.frontmatter(m.read_text(errors="replace"))
-            parts.append(f"\n## {meta.get('at', '').split(' ')[0]}\n{body.rstrip(chr(10))}\n")
+        read = [self._store.frontmatter(m.read_text(errors="replace")) for m in msgs]
+        senders = [meta.get("from") if meta.get("from") in TELL_SENDERS else "director" for meta, _ in read]
+        header = _tell_header(senders)
+        named = len(_tell_kinds(senders)) > 1   # a mixed batch: each section names its sender
+        parts = [header]
+        for (meta, body), who in zip(read, senders):
+            by = f" · {_TELL_WHO[who]}" if named else ""
+            text = body.rstrip(chr(10))
+            if who in _QUOTED:   # a supervisor's body never opens a section of its own (a forged « ## … · the Director »)
+                text = "\n".join(f"> {l}" if l.strip() else ">" for l in text.splitlines())
+            parts.append(f"\n## {meta.get('at', '').split(' ')[0]}{by}\n{text}\n")
         try:
             new = self.open(last["role"], "".join(parts), resume=last["id"], force=True)
         except SessionError as e:   # the messages stay queued

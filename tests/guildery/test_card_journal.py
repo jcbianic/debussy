@@ -10,9 +10,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.domain import card_log  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal, CardRefused  # noqa: E402
+from guildery.service.custody import Custody  # noqa: E402
 from guildery.service.switches import Switches  # noqa: E402
 from tests.guildery.test_framing import CARD, doc, proposal  # noqa: E402
 
@@ -241,6 +243,128 @@ class Proofs(Case):
         self.j.record(ID, "ready")
 
 
+NOTE = dict(text="le run tourne en rond depuis 20 min", topic="flag")
+
+
+class SupervisorNotes(Case):
+    """A `note` is the taskmaster's: signed by the journal from the calling session (the signer), never by the caller."""
+
+    def signed(self, by="boardmaster"):
+        seen = []
+        self.j = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git,
+                             clock=lambda: NOW, signer=lambda cid: seen.append(cid) or by)
+        return seen
+
+    def test_a_signed_note_is_written_by_the_taskmaster_with_the_signers_name_and_logged(self):
+        self.arm()
+        seen = self.signed("tm-self-1")
+        e = self.j.record(ID, "note", sender="taskmaster", episode="e-1", **NOTE)
+        self.assertEqual(seen, [ID])
+        self.assertEqual((e["from"], e["kind"], e["by"], e["topic"], e["episode"]), ("taskmaster", "note", "tm-self-1", "flag", "e-1"))
+        self.assertEqual(self.lines()[-1], e)
+        self.assertEqual(self.events()[-1], {"ts": "2026-11-04T23:30:00+01:00", "kind": "card.note", "card": ID, "from": "taskmaster",
+                                             "topic": "flag", "by": "tm-self-1"})
+
+    def test_a_note_moves_nothing_of_the_cards_state(self):
+        self.arm()
+        self.j.record(ID, "ask", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                      recommendation={"option": "a", "why": "w"}, validate=False)
+        before = self.j.journals()[ID]
+        self.signed()
+        self.j.record(ID, "note", sender="taskmaster", **NOTE)
+        self.assertEqual(self.j.journals()[ID], before)
+
+    def test_only_the_taskmaster_writes_a_note_and_never_signs_it_itself(self):
+        self.arm()
+        self.signed()
+        self.assertEqual(self.refused(self.j.record, ID, "note", sender="orchestrator", **NOTE).code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "note", **NOTE).code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "say", sender="taskmaster", type="update", text="x").code, 2)
+        e = self.refused(self.j.record, ID, "note", sender="taskmaster", by="tm-self-9", **NOTE)
+        self.assertEqual((e.code, e.lines), (2, ("by: set by the journal from the calling session",)))
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_no_signer_or_a_refusing_one_is_3_and_writes_nothing(self):
+        self.arm()
+        self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)   # the default: no signer
+        self.signed(None)
+        self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)   # outside custody
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_a_closed_card_a_classic_one_and_no_improve_refuse_a_note(self):
+        self.arm()
+        self.arm("d2", "classic")
+        self.signed()
+        self.assertEqual(self.refused(self.j.record, "d2", "note", sender="taskmaster", **NOTE).code, 3)
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        e = self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE)
+        self.assertEqual((e.code, str(e)), (3, Switches(self.home, Settings.load(self.home, environ={})).refusal("NO_IMPROVE")))
+        (self.home / "operating/NO_IMPROVE").unlink()
+        self.go()
+        self.j.record(ID, "answer", sender="director", verdict="close")
+        self.assertEqual(str(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE)), "carte fermée")
+        self.assertEqual([x["kind"] for x in self.lines()], ["armed", "answer", "answer"])
+
+    def test_an_invalid_note_is_2_with_its_faults(self):
+        self.arm()
+        self.signed()
+        e = self.refused(self.j.record, ID, "note", sender="taskmaster", text="x", topic="chat")
+        self.assertEqual((e.code, e.lines), (2, ("topic: one of flag|diagnosis|act|escalated",)))
+
+
+class SessionSigner(unittest.TestCase):
+    """CardJournal.for_tree signs a note from the calling session's record: runtime/sessions/<GUILDERY_SESSION_ID>.json."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="cardj-")).resolve()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        boot = CardJournal.for_tree(self.home, {"GUILDERY_HOME": str(self.home)})
+        boot.record(ID, "armed", sender="engine", mode="orchestrated", idea="une idée", context="")
+
+    def session(self, sid, role):
+        (self.home / "runtime/sessions").mkdir(parents=True, exist_ok=True)
+        (self.home / f"runtime/sessions/{sid}.json").write_text(json.dumps({"id": sid, "role": role}))
+
+    def note(self, sid=None):
+        env = {"GUILDERY_HOME": str(self.home)} | ({"GUILDERY_SESSION_ID": sid} if sid is not None else {})
+        return CardJournal.for_tree(self.home, env).record(ID, "note", sender="taskmaster", **NOTE)
+
+    def code(self, sid=None):
+        with self.assertRaises(CardRefused) as c:
+            self.note(sid)
+        return c.exception.code
+
+    def test_the_board_master_signs_boardmaster(self):
+        self.session("bm-1", "boardmaster")
+        self.assertEqual(self.note("bm-1")["by"], "boardmaster")
+
+    def test_no_session_an_unknown_one_or_another_role_is_refused(self):
+        self.session("card-d1-1", "card-d1")
+        self.session("tm-1", "tm-self-1")   # a task-master, no registry yet: the card is in no custody
+        for sid in (None, "", "nope", "../x", "card-d1-1", "tm-1"):
+            self.assertEqual(self.code(sid), 3, sid)
+
+    def custody(self, *verdicts):
+        """Settle the custody registry with the card given a Go, then `verdicts`."""
+        at = "2026-11-05T10:00:00+01:00"
+        lines = [{"at": at, "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "i", "context": ""}]
+        lines += [{"at": at, "from": "director", "kind": "answer", "verdict": v} for v in ("go", *verdicts)]
+        Custody(self.home, StateStore(self.home)).settle({ID: card_log.fold(lines)}, [])
+
+    def test_the_task_master_holding_the_card_signs_with_its_instance(self):
+        self.custody()
+        self.session("tm-1", "tm-self-1")
+        self.session("tm-2", "tm-self-2")
+        self.assertEqual(self.note("tm-1")["by"], "tm-self-1")
+        self.assertEqual(self.code("tm-2"), 3)
+
+    def test_once_the_cards_slot_ended_its_task_master_may_not_sign(self):
+        self.custody()
+        self.custody("close")
+        self.session("tm-1", "tm-self-1")
+        self.assertEqual(self.code("tm-1"), 3)
+
+
 class Reading(Case):
     def test_concurrent_records_write_whole_lines(self):
         self.arm()
@@ -267,6 +391,32 @@ class Reading(Case):
         self.arm(mode="classic")
         self.assertEqual(self.refused(self.j.thread, ID).code, 3)
 
+
+
+class SupervisorCaller(Case):
+    """An `answer` is the Director's: a supervisor's session (GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record)
+    never writes one. The environment is passed explicitly."""
+
+    def journal(self, sid):
+        rec = self.home / "runtime/sessions" / f"{sid}.json"
+        rec.parent.mkdir(parents=True, exist_ok=True)
+        rec.write_text(json.dumps({"id": sid, "role": {"S-tm": "tm-self-1", "S-bm": "boardmaster", "S-card": "card-x"}[sid]}))
+        return CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git,
+                           clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": sid})
+
+    def test_a_supervisor_cannot_answer_for_the_director(self):
+        self.arm()
+        for sid in ("S-tm", "S-bm"):
+            with self.subTest(sid=sid), self.assertRaises(CardRefused) as caught:
+                self.journal(sid).record(ID, "answer", sender="director", verdict="go")
+            self.assertEqual(caught.exception.code, 3)
+        self.assertEqual([e["kind"] for e in self.j.thread(ID)], ["armed"])
+
+    def test_a_card_session_still_writes_its_own_lines(self):
+        self.arm()
+        self.go()
+        self.journal("S-card").record(ID, "say", type="update", text="ça avance")
+        self.assertEqual([e["kind"] for e in self.j.thread(ID)], ["armed", "answer", "say"])
 
 if __name__ == "__main__":
     unittest.main()

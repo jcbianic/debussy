@@ -94,3 +94,9 @@ test("reframing : vrai seulement à l'étape Cadrage dont le cadrage est en ajus
   assert.equal(reframing(fr("go-sent", "adjusting")), false);
   assert.equal(reframing(fr("framing", "awaiting-verdict")), false);
 });
+
+test("une carte qui attend le Director garde son attente telle que le cœur la sert (SUP-5) ; sans elle, rien", () => {
+  const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ? · recommandé : Onglet", overdue: true as const };
+  assert.deepEqual(toCard({ ...view, waitingDirector: w }, NOW).waitingDirector, w);
+  assert.equal(toCard(view, NOW).waitingDirector, undefined);
+});

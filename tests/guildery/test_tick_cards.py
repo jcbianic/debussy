@@ -11,9 +11,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service._tick_cards import _relay  # noqa: E402
+from guildery.repository.settings import Settings  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.custody import Custody  # noqa: E402
+from guildery.service.supervise_verbs import Call, SupervisorVerbs  # noqa: E402
+from guildery.service.supervision import Supervision  # noqa: E402
 from guildery.service.sessions import SessionError  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
+from tests.guildery.test_sessions import NOW  # noqa: E402
 
 PROMPT = "You run card {{CARD_ID}}.\nUse {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n"
 
@@ -151,6 +156,18 @@ class Told(Cards):
         self.step()
         self.assertEqual(len(self.tells()), 1)
 
+    def test_a_relayed_answer_is_the_engines_and_a_supervisor_note_is_never_relayed(self):
+        self.armed()
+        self.put_run(status="running")
+        self.answer(verdict="go")
+        self.step()
+        [m] = self.tells()
+        self.assertTrue(m.read_text().startswith("---\nfrom: engine\n"), m.read_text())
+        self.assertNotIn("whatever the header", m.read_text())
+        self.line("d1", "note", "taskmaster", text="il tourne en rond", topic="flag", by="boardmaster")
+        self.step()
+        self.assertEqual((len(self.tells()), self.state()["told"]), (1, 1))
+
     def test_an_answer_after_a_finished_run_resumes_it(self):
         self.armed()
         self.line("d1", "frame", file="f", title="t", questions=[])
@@ -233,11 +250,57 @@ class Supervise(Cards):
         self.step()
         self.assertEqual(len(self.opens()), 1)
 
-    def test_a_stopped_run_is_never_restarted(self):
+    def test_a_stopped_run_is_not_restarted_without_a_retry_naming_it(self):
         self.armed()
         self.put_run(status="stopped")
         self.step()
+        self.put("runtime/cards/d1.retry", "2026-01-01T00:00:00+00:00\n")   # a legacy retry names no run
+        self.step()
         self.assertEqual(self.opens(), [])
+
+    def test_a_retry_naming_the_stopped_last_run_resumes_it_once(self):
+        self.armed()
+        self.put_run(status="stopped")
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r1"})
+        self.step()
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertTrue(any("resumed after r1 (stopped)" in l for l in self.cards_log()))
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+
+    def test_a_retry_written_while_the_tick_reads_the_last_one_waits_for_the_next_pass(self):
+        self.armed()
+        self.put_run(status="stopped")
+        retry = self.home / "runtime/cards/d1.retry"
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        new = {"at": "2026-01-01T00:01:00+00:00", "by": "tm-self-1", "run": "r1"}
+        h = self.beat()
+        store = self.pass_.store
+        read = store.read
+
+        def racing(path, *a, **kw):        # a supervisor's `retry` lands between the tick's read and its removal
+            got = read(path, *a, **kw)
+            if ".retry" in str(path):
+                store.read = read
+                store.write(retry, new)
+                self.ledger(verb="retry", run="r1")    # its ok line: what backs a supervisor's retry (review 3 S1.4)
+            return got
+        store.read = racing
+        h.step("cards")
+        self.assertEqual(self.opens(), [])                                  # the director's named r0, not the last run
+        self.assertEqual(json.loads(retry.read_text()), new)                # the supervisor's survives the tick's pass
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertFalse(retry.exists())
+
+    def test_a_retry_naming_an_older_run_leaves_the_stopped_run_stopped(self):
+        self.armed()
+        self.put_run(id="r0", status="failed", age=900)
+        self.put_run(id="r1", status="stopped", age=600)
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
 
     def test_a_run_over_its_budget_is_one_mail_and_no_start(self):
         self.armed()
@@ -280,6 +343,425 @@ class Supervise(Cards):
         self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual(self.state()["respawns"], 1)
+
+    def ledger(self, by="tm-self-1", verb="stop", run="r1", result="ok", minutes=0):
+        at = (self.now + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        p = self.home / "runtime/supervision/actions.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"at": at, "by": by, "verb": verb, "card": "d1", "run": run, "episode": "e", "result": result}) + "\n")
+
+    def test_a_supervisor_retry_counts_only_with_its_ok_line_in_the_ledger_once(self):
+        # review 3 S1.4: a .retry written by hand with a supervisor's `by` zeroed the tries on every pass
+        self.armed()
+        self.put_run(status="stopped")
+        retry = {"at": self.now.isoformat(timespec="seconds"), "by": "tm-self-1", "run": "r1"}
+        self.put("runtime/cards/d1.retry", retry)
+        self.ledger(result="refused: not in custody")
+        self.ledger(by="tm-self-2")
+        self.ledger(run="r0")
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.assertTrue(any("retry by tm-self-1 ignored" in l for l in self.cards_log()), self.cards_log())
+        self.ledger(minutes=1)                       # SupervisorVerbs' `stop`: Sessions.stop, the .retry, then its ok line
+        self.put("runtime/cards/d1.retry", retry)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertTrue(any("resumed after r1 (stopped)" in l for l in self.cards_log()))
+        # the same ok line never backs a second retry
+        self.put("runtime/cards/d1.engine.json", {**self.state(), "respawns": 2})
+        self.put("runtime/cards/d1.retry", retry)
+        self.step()
+        self.assertEqual(self.state()["respawns"], 2)
+
+    def test_a_supervise_retry_then_one_pass_resumes_the_card(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        self.put("runtime/sessions/S-tm.json", {"id": "S-tm", "role": "tm-self-1", "agent": "claude", "status": "done", "session": "S-tm",
+                                                "started_at": "2026-11-03T09:00:00+01:00", "scope": {}, "cwd": "/x"})
+        self.put("runtime/supervision/tm/tm-self-1.json", {"id": "tm-self-1", "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [{"card": "d1", "assigned_at": "2026-11-01T09:00:00+01:00"}], "failures": 0})
+        env = {"GUILDERY_SESSION_ID": "S-tm"}
+        settings = Settings.load(self.home, {}, now=NOW.timestamp())
+        cards = CardJournal(self.home, self.store, settings, self.git_, clock=lambda: self.now, signer=lambda cid: None)
+        sup = Supervision(self.home, self.store, settings, cards, self.svc, clock=lambda: self.now, environ=env)
+        verbs = SupervisorVerbs(self.home, self.store, settings, sup, cards, self.svc, Custody(self.home, self.store),
+                                clock=lambda: self.now, environ=env)
+        self.assertEqual(verbs.call(Call("retry", card="d1")).code, 0)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["respawns"], 1)
+
+    def test_the_director_s_retries_count_ten_a_paris_day(self):
+        self.armed()
+        self.put_run(id="r1", status="stopped")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        for i in range(11):
+            self.put("runtime/cards/d1.engine.json", {**json.loads((self.home / "runtime/cards/d1.engine.json").read_text()), "respawns": 2})
+            self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"} if i % 2
+                     else "2026-01-01T00:00:00+00:00\n")
+            self.step()
+            self.assertEqual(self.state()["respawns"], 0 if i < 10 else 2, i)
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.now += timedelta(days=1)
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r0"})
+        self.step()
+        self.assertEqual(self.state()["respawns"], 0)
+
+    def test_a_hand_written_retry_by_tick_counts_ten_a_paris_day_too(self):
+        """Review 3 (S1.4 follow-up): `by: tick` was honoured with no limit and a supervisor can write that file by hand."""
+        self.armed()
+        self.put_run(id="r1", status="stopped")
+        for i in range(11):
+            self.put("runtime/cards/d1.engine.json", {**json.loads((self.home / "runtime/cards/d1.engine.json").read_text()), "respawns": 2}
+                     if (self.home / "runtime/cards/d1.engine.json").exists() else {"told": 0, "respawns": 2, "capped_said": True})
+            self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "tick", "run": "r0"})
+            self.step()
+            self.assertEqual(self.state()["respawns"], 0 if i < 10 else 2, i)
+
+    def test_a_json_retry_zeroes_the_tries_like_the_legacy_one(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        self.put("runtime/cards/d1.retry", {"at": "2026-01-01T00:00:00+00:00", "by": "director", "run": "r1"})
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["respawns"], 1)
+
+
+class Held(Cards):
+    """SUP-2: a refusal of the limits is `held_since` / `held_why` in the engine state (the supervision's `held` class), and every
+    resume is a line of the action ledger (an incident's remedy)."""
+
+    def refuse(self, h, cause="PAUSE"):
+        h._ports.sessions.open = lambda *a, **k: (_ for _ in ()).throw(SessionError(f"refusing to spawn: {cause}", 3, cause))
+
+    def test_a_refused_start_is_held_since_its_first_refusal_and_a_start_clears_it(self):
+        self.armed()
+        first = self.now.isoformat(timespec="seconds")
+        h = self.beat()
+        self.refuse(h)
+        h.step("cards")
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), (first, "PAUSE"))
+        self.now += timedelta(minutes=5)
+        h = self.beat()
+        self.refuse(h, "five-hour")
+        h.step("cards")
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), (first, "PAUSE"))   # the first instant kept
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual((self.state()["held_since"], self.state()["held_why"]), ("", ""))
+
+    def test_a_resume_whose_ledger_line_fails_is_still_counted(self):
+        # review 2 P6: the action ledger's append raising (a full disk) must not leave the resume uncounted
+        self.armed()
+        self.put_run(status="lost")
+        h = self.beat()                  # it builds the store: the append is replaced after
+        real = self.pass_.store.append
+
+        def full(path, *a, **kw):
+            if str(path).endswith("runtime/supervision/actions.jsonl"):
+                raise OSError(28, "No space left on device")
+            return real(path, *a, **kw)
+        self.pass_.store.append = full
+        h.step("cards")
+        self.assertEqual(len(self.opens()), 1)
+        f = self.home / "runtime/cards/d1.engine.json"
+        self.assertEqual(json.loads(f.read_text()).get("respawns") if f.exists() else None, 1)
+
+    def test_a_refused_resume_is_held_and_a_resume_clears_it_and_is_an_action(self):
+        self.armed()
+        self.put_run(status="lost")
+        h = self.beat()
+        self.refuse(h, "POOL")
+        h.step("cards")
+        self.assertEqual((self.state()["held_why"], self.state()["respawns"]), ("POOL", 0))
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.state()["held_since"], "")
+        [line] = (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()
+        self.assertEqual({k: v for k, v in json.loads(line).items() if k != "at"},
+                         {"by": "tick", "verb": "resume", "card": "d1", "run": launch.id})
+
+
+class Grants(Cards):
+    """runtime/cards/<id>.grant.json {"grants": [{usd, by, at, why}]} (a bare grant object also read): the card's cap is
+    CARD_BUDGET_USD plus every grant; a grant dated after the last run's start lifts that run's budget_exceeded."""
+
+    def grant(self, usd=20, at=None, cid="d1", bare=False):
+        g = {"usd": usd, "by": "tm-self-1", "at": (at or self.now).isoformat(timespec="seconds"), "why": "presque fini"}
+        self.put(f"runtime/cards/{cid}.grant.json", g if bare else {"grants": [g]})
+
+    def over_the_card(self):
+        self.armed()
+        self.put_run(id="r1", status="done", cost_usd=35, age=900)
+        self.put_run(id="r2", status="lost", cost_usd=26, age=600)
+
+    def test_a_grant_raises_the_card_s_cap_and_resets_budget_said(self):
+        self.over_the_card()
+        self.step()
+        self.assertTrue(self.state()["budget_said"])
+        self.assertEqual(self.opens(), [])
+        self.grant(20)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertFalse(self.state()["budget_said"])
+
+    def test_a_bare_grant_object_counts_too(self):
+        self.over_the_card()
+        self.grant(20, bare=True)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_grant_after_the_run_s_start_lifts_its_budget_exceeded(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+        self.grant(20)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_grant_older_than_the_run_leaves_it_over_its_budget(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+        self.grant(20, at=self.now - timedelta(hours=2))
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+
+    def test_a_supervise_grant_then_one_pass_moves_the_card_off_class_budget(self):
+        self.over_the_card()
+        self.step()
+        self.put("runtime/sessions/S-tm.json", {"id": "S-tm", "role": "tm-self-1", "agent": "claude", "status": "done", "session": "S-tm",
+                                                "started_at": "2026-11-03T09:00:00+01:00", "scope": {}, "cwd": "/x"})
+        self.put("runtime/supervision/tm/tm-self-1.json", {"id": "tm-self-1", "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [{"card": "d1", "assigned_at": "2026-11-01T09:00:00+01:00"}], "failures": 0})
+        env = {"GUILDERY_SESSION_ID": "S-tm"}
+        settings = Settings.load(self.home, {}, now=NOW.timestamp())
+        cards = CardJournal(self.home, self.store, settings, self.git_, clock=lambda: self.now, signer=lambda cid: None)
+        sup = Supervision(self.home, self.store, settings, cards, self.svc, clock=lambda: self.now, environ=env)
+        verbs = SupervisorVerbs(self.home, self.store, settings, sup, cards, self.svc, Custody(self.home, self.store),
+                                clock=lambda: self.now, environ=env)
+        self.assertEqual([s.card_class.cls for s in sup.scan()], ["budget"])
+        self.assertEqual(verbs.call(Call("grant", card="d1", text="la preuve reste à faire")).code, 0)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertNotEqual([s.card_class.cls for s in Supervision(self.home, self.store, settings, cards, self.svc,
+                                                                    clock=lambda: self.now).scan()], ["budget"])
+
+    def test_a_grant_counts_one_run_s_budget_at_most(self):
+        # review 3 S1.3: a hand-written {"usd": 1e9} lifted the cap for good; it counts CARD_RUN_BUDGET_USD (20): cap 80 < 86
+        self.over_the_card()
+        self.put_run(id="r0", status="done", cost_usd=25, age=1200)
+        self.grant(1e9)
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+        g = {"usd": 20, "by": "tm-self-1", "at": self.now.isoformat(timespec="seconds"), "why": "x"}
+        self.put("runtime/cards/d1.grant.json", {"grants": [g, g]})
+        self.step()
+        self.assertEqual(len(self.opens()), 1)   # two grants: 100 > 86
+
+    def test_three_grants_count_at_most(self):
+        self.armed()
+        for i, cost in enumerate((40, 40, 41)):
+            self.put_run(id=f"r{i}", status="done", cost_usd=cost, age=1200 - 100 * i)
+        g = {"usd": 20, "by": "director", "at": self.now.isoformat(timespec="seconds"), "why": "x"}
+        self.put("runtime/cards/d1.grant.json", {"grants": [g] * 10})
+        self.step()   # 60 + 3 × 20 = 120 < 121
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(self.state()["budget_said"])
+
+    def test_an_unreadable_grant_file_is_ignored(self):
+        self.over_the_card()
+        for bad in ("not json", '{"grants": [{"usd": "lots"}]}', '[1, 2]', '{"grants": [{"usd": -5, "at": "x"}]}'):
+            with self.subTest(bad=bad):
+                self.put("runtime/cards/d1.grant.json", bad)
+                self.step()
+                self.assertEqual(self.opens(), [])
+
+
+ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
+
+
+class RoutedCase(Cards):
+    """SUP_BM on, SUP_BM_ACTS `acts`, a supervision port: the Board Master's inbox and three escalating cards."""
+
+    acts = "talk"
+
+    def beat(self, **kw):
+        h = super().beat(**{"conf": ROUTED.format(self.acts), **kw})
+        h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, h._ports.cards, self.svc, clock=lambda: self.now)
+        return h
+
+    def bm_inbox(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def blocked(self):
+        self.armed()
+        self.put_run(status="running")
+        self.line("d1", "blocked", why="no network")
+
+    def capped(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2})
+
+    def budget(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+
+class Routed(RoutedCase):
+    """SUP-14: with SUP_BM on and its acts talk or on, a blocked, capped or budget card is one message in the Board Master's
+    inbox, not a governor mail; down, PAUSE or acts off: the governor's mail as before. Said once whatever the route."""
+
+    def test_blocked_capped_and_budget_go_to_the_board_master_once_and_never_to_the_governor(self):
+        for name, kind in (("blocked", "card-blocked"), ("capped", "card-capped"), ("budget", "card-budget")):
+            with self.subTest(name=name):
+                self.setUp()
+                getattr(self, name)()
+                self.step()
+                self.step()
+                self.assertEqual(self.mails(), {})
+                [f] = self.bm_inbox()
+                text = f.read_text()
+                self.assertTrue(text.startswith("---\nfrom: cards\n"), text)
+                self.assertIn(f"[escalation {kind}] card d1 · key {kind}-d1", text)
+                self.assertIn("[@cards] carte d1", text)
+                self.assertIn(f"cards: d1 {kind}, told to the boardmaster", self.cards_log())
+
+    def test_acts_on_routes_too(self):
+        self.acts = "on"
+        self.blocked()
+        self.step()
+        self.assertEqual((len(self.bm_inbox()), self.mails()), (1, {}))
+
+    def test_down_pause_or_acts_off_keep_the_governor_mail_as_today(self):
+        for case in ("down", "pause", "off"):
+            with self.subTest(case=case):
+                self.setUp()
+                self.acts = "off" if case == "off" else "talk"
+                if case == "down":
+                    self.put("runtime/supervision/boardmaster-down.json", {"since": "x", "failures": 2})
+                if case == "pause":
+                    self.put("operating/PAUSE", "maintenance\n")
+                self.blocked()
+                self.step()
+                self.step()
+                self.assertEqual(self.bm_inbox(), [])
+                [(name, text)] = self.mails().items()
+                self.assertEqual(name, "card-blocked-d1.md")
+                self.assertTrue(text.startswith("---\nfrom: cards\ncard: d1\n"), text)
+                self.assertNotIn("forwarded", text)
+                self.assertIn("cards: d1 card-blocked, told to the governor", self.cards_log())
+
+
+class Forwarded(RoutedCase):
+    """SUP-14: an escalation pending in the Board Master's inbox goes back to the governor, its mail as it was plus a
+    `forwarded: boardmaster` line, and the file to inbox/boardmaster/forwarded/, when the route flips back to the governor or
+    it stays unread SUP_BM_ESCALATE_MIN minutes; never one a wake of the Board Master saw, never a task-master's message.
+    Never in both places, never in neither."""
+
+    def escalated(self):
+        self.blocked()
+        self.step()
+        [f] = self.bm_inbox()
+        return f
+
+    def forwarded(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster/forwarded"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def assert_forwarded_once(self, f):
+        [(name, text)] = self.mails().items()
+        self.assertEqual(name, "card-blocked-d1.md")
+        self.assertTrue(text.startswith("---\nfrom: cards\nforwarded: boardmaster\ncard: d1\n"), text)
+        self.assertIn("[@cards] carte d1 bloquée", text)
+        self.assertEqual((self.bm_inbox(), [g.name for g in self.forwarded()]), ([], [f.name]))
+
+    def test_a_flip_to_acts_off_forwards_the_pending_one_once(self):
+        f = self.escalated()
+        self.acts = "off"
+        self.step()
+        self.step()
+        self.assert_forwarded_once(f)
+        self.assertTrue(any("forwarded from the boardmaster to the governor" in l for l in self.cards_log()))
+
+    def test_the_board_master_down_forwards_it_even_with_no_orchestrated_card_left(self):
+        f = self.escalated()
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.put("runtime/supervision/boardmaster-down.json", {"since": "x", "failures": 2})
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_one_left_unread_past_the_delay_is_forwarded_once(self):
+        f = self.escalated()
+        self.now += timedelta(minutes=29)
+        self.step()
+        self.assertEqual(self.mails(), {})
+        self.now += timedelta(minutes=1)
+        self.step()
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_the_delay_is_sup_bm_escalate_min(self):
+        f = self.escalated()
+        self.now += timedelta(minutes=5)
+        self.step(conf=ROUTED.format("talk") + 'SUP_BM_ESCALATE_MIN="5"\n')
+        self.assert_forwarded_once(f)
+
+    def test_one_a_running_or_done_wake_saw_is_not_forwarded(self):
+        for status in ("running", "done"):
+            with self.subTest(status=status):
+                self.setUp()
+                self.acts = "talk"
+                f = self.escalated()
+                self.session("bm1", "boardmaster", "", self.now, status=status)
+                self.put("runtime/supervision/wakes/boardmaster.json", {"run": "bm1", "at": "x", "reason": "inbox", "inbox": [f.name]})
+                self.now += timedelta(hours=2)
+                self.acts = "off"
+                self.step()
+                self.assertEqual((self.mails(), self.bm_inbox()), ({}, [f]))
+
+    def test_one_a_failed_wake_saw_is_forwarded(self):
+        f = self.escalated()
+        self.session("bm1", "boardmaster", "", self.now, status="failed")
+        self.put("runtime/supervision/wakes/boardmaster.json", {"run": "bm1", "at": "x", "reason": "inbox", "inbox": [f.name]})
+        self.now += timedelta(hours=1)
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_two_pending_ones_of_the_same_key_forwarded_in_one_second_are_two_mails(self):
+        # the governor's mail is <UTC second>-<key>.md: the second must not overwrite the first (review X8)
+        f = self.escalated()
+        twin = f.with_name(f.name.replace(".md", "1.md"))
+        twin.write_text(f.read_text())
+        self.acts = "off"
+        self.step()
+        mails = sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))
+        self.assertEqual(len(mails), 2, [m.name for m in mails])
+        self.assertEqual(len(self.forwarded()), 2)
+
+    def test_a_task_master_message_is_never_touched(self):
+        h = self.beat()
+        f = h._ports.supervision.post("boardmaster", "card d1 needs you", sender="tm-self-1")
+        self.armed()
+        self.now += timedelta(hours=2)
+        self.acts = "off"
+        self.step()
+        self.assertEqual((self.mails(), self.bm_inbox(), self.forwarded()), ({}, [f], []))
+
+    def test_a_flip_to_talk_leaves_the_governor_mails_and_copies_nothing(self):
+        self.acts = "off"
+        self.blocked()
+        self.step()
+        before = self.mails()
+        self.acts = "talk"
+        self.step()
+        self.assertEqual((self.mails(), self.bm_inbox()), (before, []))
+        self.assertEqual(list(before), ["card-blocked-d1.md"])
 
 
 if __name__ == "__main__":

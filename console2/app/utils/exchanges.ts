@@ -7,7 +7,7 @@ export type ExchangeProofRow = { name: string; src: string; kind: "image" | "vid
 export type ExchangeRow = {
   id: string;
   at: string;
-  side: "left" | "right" | "center";   // l'orchestrateur à gauche, le Director à droite, le moteur au centre
+  side: "left" | "right" | "center" | "aside";   // l'orchestrateur à gauche, le Director à droite, le moteur au centre, un superviseur en aparté
   from: ExchangeView["from"];
   kind: ExchangeView["kind"];
   say?: ExchangeView["say"];
@@ -17,11 +17,14 @@ export type ExchangeRow = {
   answer?: ExchangeAnswerView;
   about?: { text: string; label?: string };   // pour une réponse : la question posée et le libellé de l'option choisie
   proof?: ExchangeProofRow;
+  topic?: ExchangeView["topic"];   // la note d'un superviseur : flag, diagnosis, act, escalated
+  by?: string;                     // et qui la signe
   closed: string[];   // les questions d'un cadrage restées sans réponse, que le Go a tranché (ou qu'un nouveau cadrage remplace) : aucun geste
   awaiting: boolean;   // ce qui attend le Director : une question ouverte, une demande de validation, un cadrage à trancher
 };
 
-const SIDE = { orchestrator: "left", director: "right", engine: "center" } as const;
+// La note d'un superviseur de carte (`taskmaster`, SUP-6) : un aparté, un avis, jamais une réponse ni ce qui attend le Director.
+const SIDE = { orchestrator: "left", director: "right", engine: "center", taskmaster: "aside" } as const;
 
 const asksOf = (e: ExchangeView): ExchangeAskView[] => e.asks ?? (e.ask ? [e.ask] : []);
 const designAsksOf = (x: ExchangesView): ExchangeAskView[] => x.entries.flatMap(asksOf).filter((a) => a.topic === "conception");
@@ -55,6 +58,7 @@ export function rowsOf(x: ExchangesView | undefined, task: string): ExchangeRow[
       ...(e.say ? { say: e.say } : {}), ...(e.title ? { title: e.title } : {}),
       ...(e.text ? { text: e.text } : e.label ? { text: e.label } : {}),
       asks, closed, ...(e.answer ? { answer: e.answer } : {}), ...(about ? { about } : {}), ...(proof ? { proof } : {}), awaiting,
+      ...(e.topic ? { topic: e.topic } : {}), ...(e.by ? { by: e.by } : {}),
     }];
   });
 }
