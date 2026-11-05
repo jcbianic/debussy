@@ -29,11 +29,13 @@ The brief (« ## The board », what Supervision._prompt puts between the inbox a
       p90_s}}}, causes: {cause: {24h, 7d, episodes}}}: the speed of the board. A card's step is its SELF_WORKFLOW step
       (episodes.step_id); `oldest` is the card longest in its class among those needing judgment (else among all); the history
       is the closed episodes (incidents.aggregate) of the last 24 h and 7 days. The lead time Go -> landed is not built yet.
-  brief(rows, incidents, episodes_open, registry, memos, report, costs, proposals, now, *, acts_flag, actions) -> str
+  brief(rows, incidents, episodes_open, registry, memos, report, costs, proposals, now, *, acts_flag, actions, postmortems,
+        every) -> str
       one line per section: the header (SUP_BM_ACTS, the day's proposals out of PROPOSALS_DAY), flow now, stalls by step, by
       cause (with the episode ids a proposal cites), the open episodes and the acts in them, the held cards and why, the
       task-masters (slots, failures, the day's wakes and cost, their memo cut to MEMO_CHARS), the day's costs per family, its
-      last report, its proposals of 7 days and their state.
+      last report, its proposals of 7 days and their state, then (SUP-17) the sealed task-master post-mortems no roll-up covers
+      yet (`postmortems`, oldest sealed first; `every`: SUP_PM_EVERY_TM), one line each: leads, never evidence for `propose`.
 """
 from __future__ import annotations
 
@@ -188,7 +190,8 @@ def _one(text: str, n: int) -> str:
 
 def brief(rows: Iterable[Row], incidents: Iterable[Incident], episodes_open: Iterable[Episode], registry: Registry,
           memos: Mapping[str, str], report: tuple[str, datetime | None] | None, costs: Mapping[str, tuple[float, float]],
-          proposals: Iterable[Mapping], now: datetime, *, acts_flag: str = "off", actions: Iterable[Mapping] = ()) -> str:
+          proposals: Iterable[Mapping], now: datetime, *, acts_flag: str = "off", actions: Iterable[Mapping] = (),
+          postmortems: Iterable[Mapping] = (), every: int = 5) -> str:
     """The Board Master's « ## The board » (the module's doc), one line per section, « none » when a section is empty."""
     rows, actions, proposals = list(rows), list(actions), [p for p in proposals if isinstance(p, Mapping)]
     f = flow(rows, incidents, now)
@@ -231,4 +234,17 @@ def brief(rows: Iterable[Row], incidents: Iterable[Incident], episodes_open: Ite
         lines.append("Your last report: none")
     week = [p for p in proposals if (t := moment.parse(str(p.get("at") or ""))) and (now - t).total_seconds() <= WEEK_S]
     lines.append("Your proposals 7 d: " + (" · ".join(f"{p.get('card')} {p.get('cause')} {p.get('state') or 'open'}" for p in week) or "none"))
+    pms = sorted((d for d in postmortems if isinstance(d, Mapping)), key=lambda d: str(d.get("sealed_at") or ""))
+    lines.append(f"Post-mortems not rolled up yet: {len(pms)} of the {every} a roll-up takes" if pms else "Post-mortems not rolled up yet: none")
+    lines += [_postmortem_line(d) for d in pms]
     return "\n".join(lines) + "\n"
+
+
+def _postmortem_line(d: Mapping) -> str:
+    m = d.get("metrics") if isinstance(d.get("metrics"), Mapping) else {}
+    causes = m.get("by_cause") if isinstance(m.get("by_cause"), Mapping) else {}
+    at = moment.parse(str(d.get("sealed_at") or ""))
+    less = [str(f.get("rule")) for f in d.get("findings") or [] if isinstance(f, Mapping) and f.get("kind") == "worked_less"]
+    return (f"- {d.get('id')} {d.get('status')} sealed {_hm(at) if at else '?'} · cards {m.get('cards', 0)}, landed {m.get('landed', 0)} · "
+            f"episodes {m.get('episodes', 0)}" + (f" ({', '.join(f'{c} {n}' for c, n in sorted(causes.items()))})" if causes else "")
+            + f" · worked less: {', '.join(less) or 'none'}")

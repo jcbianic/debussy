@@ -134,5 +134,7 @@ proposals of the period. Judge it in ONE call:
 as evidence (the reports it covers, its recurring themes, its suggestions' evidence, its proposals' cards). At most 5 items
 per list, 300 characters a text; an unknown id is dropped, an item left with none too. SUP_BM_ACTS never holds it.
 
-A post-mortem suggestion is a lead, not evidence: `supervise propose` still needs its incident episodes (>= 2 of the cause in
+On your other wakes, `## The board` ends with `Post-mortems not rolled up yet`: the sealed task-master reports the next
+roll-up will take, one line each (status, cards, episodes by cause, what worked less). Read them as leads for where to
+look. A post-mortem suggestion is a lead, not evidence: `supervise propose` still needs its incident episodes (>= 2 of the cause in
 7 days). Then `supervise memo` if the roll-up taught you something to keep, and stop.

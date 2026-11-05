@@ -977,5 +977,24 @@ class PostmortemBoardMaster(BoardMasterCase):
         self.assertEqual(self.state()["failures"], 2)
 
 
+class BoardMasterBriefPostmortems(BoardMasterCase):
+    """SUP-17: the Board Master's brief lists the sealed task-master reports no roll-up covers yet, one line each."""
+
+    def test_the_brief_names_the_reports_waiting_for_a_roll_up(self):
+        at = (self.now - timedelta(hours=1)).isoformat(timespec="seconds")
+        for n, covered in ((7, False), (8, True)):
+            self.put(f"{PMDIR}/tm-self-{n}.json", {"v": 1, "kind": "tm", "id": f"tm-self-{n}", "instance": f"tm-self-{n}",
+                                                   "status": "facts-only", "facts_at": at, "sealed_at": at, "slots": [],
+                                                   "metrics": {"cards": 5, "landed": 5, "episodes": 0}, "findings": [], "judgment": None,
+                                                   "index": {"causes": [], "outcomes": ["landed"], "period": [at, at]}})
+        self.put(f"{PMDIR}/bm-1.json", {"v": 1, "kind": "bm", "id": "bm-1", "covers": ["tm-self-8"], "status": "facts-only",
+                                        "facts_at": at, "sealed_at": at, "index": {"causes": [], "outcomes": [], "period": [at, at]}})
+        self.tick(0)
+        [launch] = self.bms()
+        prompt = launch.prompt_file.read_text()
+        self.assertIn("Post-mortems not rolled up yet: 1 of the 5 a roll-up takes\n- tm-self-7 facts-only sealed ", prompt)
+        self.assertNotIn("- tm-self-8 ", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -140,6 +140,23 @@ class Brief(unittest.TestCase):
         self.assertIn("Task-masters: tm-self-2 1/3 (d11) · failures 0 · 0 wakes 0 $",
                       brief([], [], [], reg, {}, None, {}, [], NOW).splitlines())
 
+    def test_the_sealed_post_mortems_not_rolled_up_yet_one_line_each(self):
+        # SUP-17: leads for the next roll-up, not evidence for `propose`
+        def tm(n, status, by_cause, finds):
+            at = ago(60 * n).isoformat()
+            return {"kind": "tm", "id": f"tm-self-{n}", "status": status, "sealed_at": at,
+                    "metrics": {"cards": 5, "landed": 4, "episodes": sum(by_cause.values()), "by_cause": by_cause},
+                    "findings": [{"id": f"f{k}", "kind": "worked_less", "rule": r, "evidence": []} for k, r in enumerate(finds, 1)]}
+        text = brief([], [], [], Registry(), {}, None, {}, [], NOW,
+                     postmortems=[tm(2, "facts-only", {"run-silent": 2, "blocked": 1}, ["repeat-cause", "wake-failed"]),
+                                  tm(1, "judged", {}, [])], every=5)
+        lines = text.splitlines()
+        i = lines.index("Post-mortems not rolled up yet: 2 of the 5 a roll-up takes")
+        self.assertEqual(lines[i + 1:i + 3], [
+            "- tm-self-2 facts-only sealed 13:30 · cards 5, landed 4 · episodes 3 (blocked 1, run-silent 2) · worked less: repeat-cause, wake-failed",
+            "- tm-self-1 judged sealed 14:30 · cards 5, landed 4 · episodes 0 · worked less: none"])
+        self.assertIn("Post-mortems not rolled up yet: none", brief([], [], [], Registry(), {}, None, {}, [], NOW).splitlines())
+
     def test_an_empty_board_says_none_in_each_section(self):
         text = brief([], [], [], Registry(), {}, None, {}, [], NOW)
         for line in ("## The board · acts off · proposals today 0/2", "Flow now: no live card", "Stalls by step 24 h | 7 d: none",
