@@ -57,6 +57,23 @@ def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, setti
     RUNTIME when `settings` moves it, whose role is a tm-*, boardmaster or dispatch-*), else "". The id is the caller's
     `environ`'s, then every ancestor process's (`ancestors()`, default this process's from /proc, none without it): a supervisor's
     Bash that unsets or forges the variable still runs under its claude process, which carries the real one."""
+    return next((r for r in _caller_roles(home, environ, settings, ancestors) if limits.is_supervisor(r)), "")
+
+
+def caller_role(home: Path | str, environ: Mapping[str, str] | None, settings=None, *,
+                ancestors: Callable[[], Iterable[str]] | None = None) -> str:
+    """Who signs a gesture made through a script: the supervisor that calls (supervisor_caller), else the role of the first
+    session of the caller's `environ`, then of its ancestors, that has a record; « manual » when the caller names a session
+    with no record, « director » when it names none (a terminal of his)."""
+    roles = list(_caller_roles(home, environ, settings, ancestors))
+    sup = next((r for r in roles if limits.is_supervisor(r)), "")
+    if sup or roles:
+        return sup or roles[0]
+    return "manual" if (environ or {}).get("GUILDERY_SESSION_ID") else "director"
+
+
+def _caller_roles(home, environ, settings, ancestors):
+    """The roles of the caller's session and of its ancestors' that have a record, nearest first."""
     get = settings.get if settings is not None else (lambda key: None)
     folder = Path(get("SESSIONS") or Path(get("RUNTIME") or Path(home) / "runtime") / "sessions")
     own = (environ or {}).get("GUILDERY_SESSION_ID") or ""
@@ -71,9 +88,8 @@ def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, setti
         except (OSError, ValueError):
             continue
         role = rec.get("role") if isinstance(rec, dict) else None
-        if isinstance(role, str) and limits.is_supervisor(role):
-            return role
-    return ""
+        if isinstance(role, str) and role:
+            yield role
 
 
 def ancestor_session_ids(pid: int, proc: Path = Path("/proc"), depth: int = 64):
@@ -94,14 +110,13 @@ def ancestor_session_ids(pid: int, proc: Path = Path("/proc"), depth: int = 64):
         pid = next((int(l.split()[1]) for l in status.splitlines() if l.startswith("PPid:") and l.split()[1:2] and l.split()[1].isdigit()), 0)
 
 
-def tree_supervisor_caller(code_root: Path | str, environ: Mapping[str, str] | None) -> str:
-    """supervisor_caller for a script of the tree `code_root`: its guildery.conf read with `environ` (GUILDERY_STATE_DIR on an
-    instance moves the records); an unreadable instance falls back to `code_root`'s runtime/sessions/."""
+def tree_settings(code_root: Path | str, environ: Mapping[str, str] | None):
+    """The guildery.conf of the tree `code_root` read with `environ` (GUILDERY_STATE_DIR on an instance moves the records), for
+    supervisor_caller and caller_role from a script; None when the instance is unreadable (`code_root`'s runtime/sessions/)."""
     try:
-        settings = Settings.load(code_root, environ)
+        return Settings.load(code_root, environ)
     except ValueError:
-        settings = None
-    return supervisor_caller(code_root, environ, settings)
+        return None
 
 
 @dataclass(frozen=True)

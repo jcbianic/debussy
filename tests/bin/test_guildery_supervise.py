@@ -139,6 +139,24 @@ class SuperviseWake(Sup):
         self.assertEqual(code, 0)
         self.assertEqual([l["by"] for l in self.ledger()], ["dispatch-self"])
 
+    def test_another_session_signs_with_its_role_never_as_the_director(self):
+        """Review 1, Y5: an orchestrator or the governor is not the Director; an id with no record is « manual »."""
+        self.put("runtime/sessions/S-gov.json", {"id": "S-gov", "role": "governor", "status": "done", "started_at": "2026-11-03T09:00:00+01:00"})
+        self.cli("wake", "tm-self-1", "--reason", "r", "--brief-file", self.brief(), environ={"GUILDERY_SESSION_ID": "S-gov"})
+        self.end(self.svc.list(status="running")[0], cost=0.1)
+        self.cli("wake", "tm-self-1", "--reason", "r", "--brief-file", self.brief(), environ={"GUILDERY_SESSION_ID": "S-gone"})
+        self.assertEqual([l["by"] for l in self.ledger()], ["governor", "manual"])
+
+    def test_an_instance_s_records_are_read_where_its_conf_puts_them(self):
+        """Review 1, Y5: GUILDERY_STATE_DIR moves runtime/sessions/; the caller is looked up there."""
+        state = self.home / "state"
+        self.put("guildery.conf", (self.home / "guildery.conf").read_text() + 'SESSIONS="$GUILDERY_STATE_DIR/runtime/sessions"\n')
+        self.put("state/runtime/sessions/S-dis.json", {"id": "S-dis", "role": "dispatch-self", "status": "done", "started_at": "2026-11-03T09:00:00+01:00"})
+        code, _, _ = self.cli("wake", "tm-self-1", "--reason", "r", "--brief-file", self.brief(),
+                              environ={"GUILDERY_SESSION_ID": "S-dis", "GUILDERY_STATE_DIR": str(state)})
+        self.assertEqual(code, 0)
+        self.assertEqual([l["by"] for l in self.ledger()], ["dispatch-self"])
+
     def test_invalid_arguments_are_2_and_start_nothing(self):
         f = self.brief()
         for args in (("wake",), ("wake", "tm-self-1", "--brief-file", f), ("wake", "tm-self-1", "--reason", "r"),
