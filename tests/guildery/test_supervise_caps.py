@@ -143,6 +143,48 @@ class Caps(unittest.TestCase):
         self.assertEqual(refusal("note", bad), "")
 
 
+class AsideCaps(unittest.TestCase):
+    """aside: a task-master 3 per card per Paris day (the Board Master's asides on that card count), the Board Master 6 per day."""
+
+    def test_a_task_master_s_fourth_aside_on_a_card_is_refused(self):
+        three = [line("aside", card="c1")] * 3
+        self.assertIn("3 per card per day", refusal("aside", three))
+        self.assertEqual(refusal("aside", three, card="c2"), "")
+        self.assertEqual(refusal("aside", three[1:]), "")
+
+    def test_the_board_master_s_asides_on_the_card_count_for_the_task_master(self):
+        theirs = [line("aside", by="boardmaster", card="c1")] * 3
+        self.assertIn("3 per card per day", refusal("aside", theirs))
+
+    def test_the_board_master_has_six_a_day_on_any_cards(self):
+        bm = dict(kind="boardmaster", by="boardmaster")
+        self.assertEqual(refusal("aside", [line("aside", by="boardmaster", card="c1")] * 3 + [line("aside", card="c1")] * 3, **bm), "")
+        six = [line("aside", by="boardmaster", card=f"c{n}") for n in range(6)]
+        self.assertIn("6 per day", refusal("aside", six, card="c9", **bm))
+
+    def test_the_rule_of_a_kind(self):
+        r = supervise_caps.RULES["aside"]
+        self.assertEqual([(r.of(k).card_day, r.of(k).day) for k in ("tm", "boardmaster")], [(3, 0), (0, 6)])
+        self.assertIs(supervise_caps.RULES["note"].of("tm"), supervise_caps.RULES["note"])
+
+
+class Spend(unittest.TestCase):
+    """family_of and spent: whose daily cap a role spends, and what that family spent in a Paris day (pure)."""
+
+    def test_the_family_of_a_role(self):
+        self.assertEqual([supervise_caps.family_of(r) for r in ("tm-self-1", "dispatch-self", "boardmaster", "card-c1", "tm-")],
+                         ["tm-self", "tm-self", "boardmaster", "", ""])
+
+    def test_the_spend_of_a_paris_day_is_the_runs_and_the_ledger_s_costs(self):
+        runs = [("tm-self-1", "2026-11-05T09:00:00+01:00", 1.0), ("dispatch-self", "2026-11-05T00:30:00+01:00", 0.25),
+                ("tm-self-1", "2026-11-04T23:59:00+01:00", 9.0), ("tm-other-1", "2026-11-05T09:00:00+01:00", 9.0),
+                ("boardmaster", "2026-11-05T09:00:00+01:00", 9.0)]
+        lines = [dict(line("aside", card="c1"), cost_usd=0.5), dict(line("aside", by="tm-self-2", card="c2"), cost_usd=0.04),
+                 dict(line("aside", by="boardmaster", card="c1"), cost_usd=0.5), dict(line("look", card="c1"), cost_usd=True),
+                 dict(line("aside", card="c1", at="2026-11-04T10:00:00+01:00"), cost_usd=0.5)]
+        self.assertEqual(supervise_caps.spent("tm-self", runs, lines, now=NOW, tz=PARIS), 1.79)
+
+
 class Limits(unittest.TestCase):
     def test_the_text_limits_and_the_arguments_each_verb_needs(self):
         R = supervise_caps.RULES
