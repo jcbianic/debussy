@@ -31,11 +31,12 @@ def run(n, start, end=None, status="done", cost=1.0, resumed=None) -> dict:
             "cost_usd": cost, "resumed_from": resumed, "model": "sonnet", "session": S}
 
 
-def sub(aid, typ, start, end, tool_use, say="rendu", tools=(("Read", 3), ("Grep", 1)), prompt="brief", finished=True) -> Subagent:
+def sub(aid, typ, start, end, tool_use, say="rendu", tools=(("Read", 3), ("Grep", 1)), prompt="brief", finished=True, brief="", reply="", files=()) -> Subagent:
     from datetime import datetime
     dur = (datetime.fromisoformat(z(end).replace("Z", "+00:00")) - datetime.fromisoformat(z(start).replace("Z", "+00:00"))).total_seconds()
     return Subagent(agent_id=aid, tool_use_id=tool_use, agent_type=typ, description=f"{typ} desc", model="sonnet", prompt=prompt, tools=tools,
-                    started_at=z(start), ended_at=z(end), duration_s=dur, finished=finished, steps=(Step(z(end), "say", say),))
+                    started_at=z(start), ended_at=z(end), duration_s=dur, finished=finished, steps=(Step(z(end), "say", say),),
+                    brief=brief, reply=reply, files=files)
 
 
 def call(hm, ref) -> Step:
@@ -132,6 +133,31 @@ class Scenario(unittest.TestCase):
         self.assertEqual((n.agent_id, n.cost_usd, n.cost_partial, n.caption), ("a1", 0.42, False, "3 appels · 0,42 $"))
         self.assertEqual(dict(n.tokens), {"in": 1200, "out": 400, "cacheRead": 10700, "cacheWrite": 0})
         self.assertEqual(d.stats.cost_usd, 1.0)
+
+    def test_an_agent_node_carries_its_whole_brief_its_reply_and_its_files(self):
+        brief = "Lis\nl’idée" + "x" * 1500
+        reply = '```json\n{"verdict": "ok",\n "taille": "S"}\n```'
+        s = sub("a1", "card-po", "10:01", "10:03", "t", brief=brief, reply=reply, files=("a.py", "b.py"))
+        n = [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [s], [], []).nodes if n.kind == "agent"][0]
+        self.assertEqual((n.brief, n.returned, n.artifacts), (brief, reply, ("a.py", "b.py")))
+
+    def test_without_a_reply_the_return_is_still_the_last_say(self):
+        s = sub("a1", "card-po", "10:01", "10:03", "t", say="Taille S", prompt="la consigne")
+        n = [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [s], [], []).nodes if n.kind == "agent"][0]
+        self.assertEqual((n.returned, n.brief, n.artifacts), ("Taille S", "la consigne", ()))
+
+    def test_a_partial_agent_says_its_artifacts_may_be_incomplete(self):
+        from dataclasses import replace
+        s = replace(sub("a1", "card-po", "10:01", "10:03", "t", files=("a.py",)), partial=True)
+        build = lambda x: [n for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [x], [], []).nodes if n.kind == "agent"][0]
+        self.assertTrue(build(s).artifacts_partial)
+        self.assertFalse(build(replace(s, files=())).artifacts_partial)
+        self.assertFalse(build(replace(s, partial=False)).artifacts_partial)
+
+    def test_only_agent_nodes_carry_artifacts(self):
+        others = [n for n in self.dag.nodes if n.kind != "agent"]
+        self.assertTrue(others)
+        self.assertTrue(all(n.artifacts == () and not n.artifacts_partial for n in others))
 
     def test_an_agent_without_usage_has_no_cost(self):
         s = sub("a1", "card-po", "10:01", "10:03", "t", tools=(("Read", 3),))

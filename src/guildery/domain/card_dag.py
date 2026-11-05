@@ -15,7 +15,8 @@ agent's call to the agent, `return` from the agent to its digest. `kind` of an e
 
 No I/O, no clock: the caller passes the runs (records of runtime/sessions, dicts), the `Step`s of the last run's
 transcript (the same Claude session, so all of it), the `Subagent`s, the journal's lines and the land.* events.
-Every text is already bounded by `run_reading` and the journal; `NODES_MAX` bounds the nodes.
+Every text is already bounded by `run_reading` and the journal (an agent node's brief and return, whole with their line
+breaks, are bounded at 8000 by `run_reading`, its artifacts at 50); `NODES_MAX` bounds the nodes.
 """
 from __future__ import annotations
 
@@ -79,6 +80,8 @@ class DagNode:
     cost_usd: float | None = None  # agent nodes: its estimated cost, already inside the runs' total (never added to it)
     tokens: tuple = ()            # ((in, n), (out, n), (cacheRead, n), (cacheWrite, n)) when its usage is known
     cost_partial: bool = False    # the sub-agent's file was read in part: the cost is a lower bound
+    artifacts: tuple = ()         # agent nodes: the paths it wrote or edited
+    artifacts_partial: bool = False  # its file was read in part and it wrote some: the list may be incomplete
 
 
 @dataclass(frozen=True)
@@ -326,12 +329,14 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             run = run_of(v.dt)
             node = DagNode("", lane, "agent", label, at, (sub.description if sub and sub.description else (st.text if st else label)),
                            caption=cap, ended_at=moment.z_of(sub.ended_at) if sub else None, run=run,
-                           brief=sub.prompt or None if sub else None, returned=said[-1] if said else None, model=sub.model or None if sub else None,
+                           brief=(sub.brief or sub.prompt or None) if sub else None,
+                           returned=(sub.reply or (said[-1] if said else None) or None) if sub else None, model=sub.model or None if sub else None,
                            tools=tuple(sub.tools) if sub else (), calls=calls,
                            transcript=f"subagents/agent-{sub.agent_id}.jsonl" if sub else None,
                            running=bool(sub and sub.finished is False), agent_id=sub.agent_id if sub else None, cost_usd=cost,
                            tokens=tuple((k, usage.get(k) or 0) for k in ("in", "out", "cacheRead", "cacheWrite")) if usage else (),
-                           cost_partial=bool(sub and sub.partial and cost is not None))
+                           cost_partial=bool(sub and sub.partial and cost is not None),
+                           artifacts=tuple(sub.files) if sub else (), artifacts_partial=bool(sub and sub.partial and sub.files))
             added = agents[v.idx] = add(node, v.dt, spine=False)
             if state["last"]:
                 edges.append(DagEdge(state["last"].id, added.id, edge_kind(state["last"].lane, lane)))
