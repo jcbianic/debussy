@@ -45,7 +45,7 @@ test("un texte vide ou fait de blancs ne donne aucun bloc", () => {
   assert.deepEqual(parseMarkdown("  \n\n \t\n"), []);
 });
 
-const tx = (v: string) => [{ t: "text", v }];
+const tx = (v: string): Inline[] => [{ t: "text", v }];
 
 test("un bloc de code clôturé garde son contenu mot pour mot, la langue en plus", () => {
   assert.deepEqual(parseMarkdown("avant\n```py\n# x\n| a |\n<b>  gras\n\n  fin\n```\naprès"), [
