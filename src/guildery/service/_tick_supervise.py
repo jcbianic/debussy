@@ -50,7 +50,18 @@ def supervise(p: Pass, x: Ports) -> None:
             written += _card(p, cid, scans.get(cid), th, now, seen)
         except Exception as e:   # one card never stops the others
             p.log(f"supervise: {cid} failed ({type(e).__name__}: {e})")
-    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s)")
+    if x.custody is not None and x.cards is not None:
+        try:
+            x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+        except Exception as e:   # custody never stops the step
+            p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
+    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), wake {_mode(p)}")
+
+
+def _mode(p: Pass) -> str:
+    """SUP_WAKE: off (default, and any unknown word), dry or on."""
+    m = (p.settings.get("SUP_WAKE") or "off").strip()
+    return m if m in ("off", "dry", "on") else "off"
 
 
 class _Seen:

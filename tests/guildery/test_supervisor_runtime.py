@@ -35,6 +35,10 @@ class Settings(unittest.TestCase):
         self.assertEqual([s.number(k) for k in ("SUP_TM_DAY_USD", "SUP_BM_DAY_USD", "SUP_WAKE_USD", "SUP_CONCURRENT")],
                          [5, 6, 1, 2])
 
+    def test_the_real_file_keeps_the_task_masters_asleep_by_default(self):
+        s = self.settings()
+        self.assertEqual((s.get("SUP_WAKE"), s.number("SUP_FAIL_BACKOFF_MIN")), ("off", 60))
+
     def test_the_environment_overrides_a_cap(self):
         self.assertEqual(self.settings(SUP_WAKE_USD="0.5").number("SUP_WAKE_USD"), 0.5)
 

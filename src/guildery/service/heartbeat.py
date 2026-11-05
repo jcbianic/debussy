@@ -177,6 +177,8 @@ class Heartbeat:
                       stack_listing=stack_listing, sweep=sweep, child=child)
         from guildery.service.supervision import Supervision
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
+        from guildery.service.custody import Custody
+        ports.custody = Custody(home, store, clock=p.clock)
         return cls(p, ports)
 
     def steps(self) -> tuple[str, ...]:
