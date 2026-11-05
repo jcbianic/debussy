@@ -788,5 +788,157 @@ class BoardMasterDry(BoardMasterCase):
         self.assertEqual((self.state(), self.bms()), (None, []))
 
 
+PM_CONF = 'SUP_PM_TM="{}" SUP_PM_BM="{}" SUP_PM_EVERY_TM="{}" SUP_PM_TRIES="2" SUP_PM_WAIT_H="72"\n'
+PMDIR = "memory/log/supervision/postmortems"
+
+
+class PostmortemCase(Supervise):
+    """SUP-17: a retired task-master instance (seeded in the registry, its five cards ended); `tick(m)` one pass m minutes on."""
+    tm_mode, bm_mode, every, wake = "det", "off", 5, "off"
+
+    def setUp(self):
+        super().setUp()
+        self.t0 = self.now
+        self.retire(1)
+
+    def retire(self, n: int) -> None:
+        at = (self.t0 - timedelta(hours=1)).isoformat(timespec="seconds")
+        self.put(f"runtime/supervision/tm/tm-self-{n}.json", {
+            "id": f"tm-self-{n}", "board": "self", "created_at": at, "retired_at": at, "failures": 0,
+            "slots": [{"card": f"x{n}{k}", "assigned_at": at, "ended_at": at, "outcome": "landed"} for k in range(5)]})
+
+    def tick(self, minutes=0, **kw):
+        self.now = self.t0 + timedelta(minutes=minutes)
+        self.out.truncate(0)
+        self.out.seek(0)
+        return self.go(conf=WAKE_CONF.format(self.wake) + PM_CONF.format(self.tm_mode, self.bm_mode, self.every), **kw)
+
+    def pm_doc(self, id: str) -> dict:
+        return json.loads((self.home / PMDIR / f"{id}.json").read_text())
+
+    def reports(self) -> list[str]:
+        return sorted(p.stem for p in (self.home / PMDIR).glob("*.json")) if (self.home / PMDIR).exists() else []
+
+    def stages(self) -> list[tuple[str, str]]:
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [(e["id"], e["stage"]) for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "postmortem"]
+        return out
+
+    def sealed(self, n: int, minutes: int) -> None:
+        at = (self.t0 - timedelta(days=1) + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        self.put(f"{PMDIR}/tm-self-{n}.json", {"v": 1, "kind": "tm", "id": f"tm-self-{n}", "instance": f"tm-self-{n}",
+                                               "status": "facts-only", "facts_at": at, "sealed_at": at, "slots": [], "metrics": {},
+                                               "findings": [], "judgment": None,
+                                               "index": {"causes": [], "outcomes": ["landed"], "period": [at, at]}})
+
+
+class Postmortems(PostmortemCase):
+    def test_off_writes_nothing_and_the_step_stays_idle(self):
+        self.tm_mode = "off"
+        self.tick()
+        self.assertEqual((self.reports(), self.lines()), ([], []))
+        self.tick(dry=True)
+        self.assertEqual(self.lines(), ["3''' supervise: no orchestrated card"])
+
+    def test_det_writes_one_report_sealed_facts_only_even_across_a_replay(self):
+        self.tick()
+        self.tick(1)
+        d = self.pm_doc("tm-self-1")
+        self.assertEqual((d["status"], d["sealed_why"], d["metrics"]["cards"]), ("facts-only", "SUP_PM_TM=det", 5))
+        self.assertEqual(self.stages(), [("tm-self-1", "facts"), ("tm-self-1", "sealed")])
+        self.assertTrue((self.home / PMDIR / "tm-self-1.md").exists())
+        self.tick(2)
+        self.assertEqual((self.reports(), len(self.stages())), (["tm-self-1"], 2))
+
+    def test_a_crash_after_the_facts_json_is_completed_by_the_next_pass_with_no_second_event(self):
+        self.retire(2)
+        self.tm_mode = "llm"   # the facts, left waiting at `facts`
+        self.tick()
+        (self.home / PMDIR / "tm-self-2.md").unlink()   # killed after the JSON, before its markdown
+        self.tm_mode = "det"
+        self.tick(1)
+        self.assertTrue((self.home / PMDIR / "tm-self-2.md").exists())
+        self.assertEqual(sorted(self.stages()), [("tm-self-1", "facts"), ("tm-self-1", "sealed"), ("tm-self-2", "facts"),
+                                                 ("tm-self-2", "sealed")])
+
+    def test_a_dry_run_says_it_and_writes_nothing(self):
+        self.tick(dry=True)
+        self.assertIn("    act: write postmortem tm-self-1", self.dry_lines())
+        self.assertEqual(self.reports(), [])
+
+    def test_five_sealed_reports_make_one_roll_up(self):
+        self.tm_mode, self.bm_mode = "off", "det"
+        for n in range(2, 7):
+            self.sealed(n, n)
+        self.tick()
+        self.tick(1)
+        self.assertEqual(self.reports(), ["bm-1", "tm-self-2", "tm-self-3", "tm-self-4", "tm-self-5", "tm-self-6"])
+        self.assertEqual((self.pm_doc("bm-1")["covers"], self.pm_doc("bm-1")["status"]),
+                         ([f"tm-self-{n}" for n in range(2, 7)], "facts-only"))
+
+    def test_every_two_with_five_sealed_one_roll_up_a_pass_and_one_left(self):
+        self.tm_mode, self.bm_mode, self.every = "off", "det", 2
+        for n in range(2, 7):
+            self.sealed(n, n)
+        self.tick()
+        self.assertEqual([r for r in self.reports() if r.startswith("bm")], ["bm-1"])
+        self.tick(1)
+        self.tick(2)
+        self.assertEqual([(r, self.pm_doc(r)["covers"]) for r in self.reports() if r.startswith("bm")],
+                         [("bm-1", ["tm-self-2", "tm-self-3"]), ("bm-2", ["tm-self-4", "tm-self-5"])])
+
+    def test_no_improve_writes_nothing_then_the_backlog_is_processed_once(self):
+        self.retire(2)
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.tick()
+        self.assertEqual(self.reports(), [])
+        (self.home / "operating/NO_IMPROVE").unlink()
+        self.tick(1)
+        self.assertEqual(self.reports(), ["tm-self-1", "tm-self-2"])
+        self.tick(2)
+        self.assertEqual(len(self.stages()), 4)
+
+    def test_llm_without_a_wake_waits_at_facts_then_seals_after_the_wait(self):
+        self.tm_mode = "llm"
+        self.tick()
+        self.assertEqual(self.pm_doc("tm-self-1")["status"], "facts")
+        self.tick(71 * 60)
+        self.assertEqual(self.pm_doc("tm-self-1")["status"], "facts")
+        self.tick(72 * 60 + 1)
+        self.assertEqual((self.pm_doc("tm-self-1")["status"], self.pm_doc("tm-self-1")["sealed_why"]),
+                         ("facts-only", "no judgment within 72 h"))
+
+
+class PostmortemWakes(PostmortemCase):
+    tm_mode, wake = "llm", "on"
+
+    def launches(self):
+        return [launch for launch, _ in self.agent.launches if self.record(launch.id)["role"] == "tm-self-1"]
+
+    def test_a_failing_agent_gets_its_tries_then_the_report_is_sealed_facts_only(self):
+        self.tick()
+        [w1] = self.launches()
+        self.assertIn("## Retirement", w1.prompt_file.read_text())
+        self.assertIn("reason: retire", w1.prompt_file.read_text())
+        self.tick(1)
+        self.assertEqual(len(self.launches()), 1)          # running: no second wake
+        self.agent.finish(w1.id, rc=1, error=True)
+        self.svc.wait(w1.id)
+        self.tick(2)
+        [_, w2] = self.launches()
+        self.agent.finish(w2.id, rc=1, error=True)
+        self.svc.wait(w2.id)
+        self.tick(3)
+        d = self.pm_doc("tm-self-1")
+        self.assertEqual((len(self.launches()), d["status"], d["sealed_why"]), (2, "facts-only", "2 wakes without a judgment"))
+        tm = json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
+        self.assertEqual(tm["failures"], 2)
+        boards = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            boards += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.board"]
+        self.assertEqual([(b["cause"], b["instance"]) for b in boards], [("supervisor-failed", "tm-self-1")])
+
+
 if __name__ == "__main__":
     unittest.main()
