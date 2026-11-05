@@ -6,6 +6,7 @@ way back); the work is `guildery.service.sessions.Sessions`.
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
   card <id> frame|ask|say|build|phase|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
+  supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -18,7 +19,8 @@ Exit 0 done; 1 not found, or the run did not start; 2 invalid (arguments, a refu
 1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE,
 a card that is not orchestrated, a guard of its state); 4 unavailable (the disk or git failed).
 
-`supervise` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; it writes nothing.
+`supervise` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` writes nothing;
+`wake` is 3 when held or refused (a flag, a cap, a running wake, a supervisor that calls), 1 when the run did not start.
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.supervision import Supervision
+from guildery.service.switches import supervisor_caller
 
 from . import _supervise
 
@@ -189,7 +192,8 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         return _card(journal, rest, out, err, home, environ)
     if verb == "supervise":
         try:
-            return _supervise.main(rest, out, lambda: supervision or Supervision.for_tree(home, environ))
+            return _supervise.main(rest, out, lambda supervised: supervision or Supervision.for_tree(home, environ, supervised=supervised),
+                                   err=err, by=lambda: supervisor_caller(home, os.environ if environ is None else environ) or "director")
         except _supervise.Usage as e:
             err.write(f"{e}\n")
             out.write(_supervise.USAGE)
