@@ -2,7 +2,7 @@
 import json
 import re
 
-from conftest import DAY, HOME, put, session
+from conftest import DAY, HOME, proposal, put, session
 
 C1, D1, F1, G1, J1 = (f"{DAY}-{x}1" for x in "cdfgj")
 
@@ -110,6 +110,29 @@ def test_a_running_framing_session_is_the_card_s_cadrage_session_and_only_while_
     finally:
         for n in ("s-fr", "s-frgov", "s-frdone", "s-other", "s-nothread"):
             (HOME / f"runtime/sessions/{n}.json").unlink()
+
+
+def test_a_running_orchestrator_is_its_card_s_session_and_only_while_it_runs(client):
+    proposal(f"{DAY}-o1", "Carte orchestrée")   # la carte existe : son détail se lit, sans nœud de session
+    session("s-orch", f"card-{DAY}-o1", "running", 2)
+    session("s-orchdone", f"card-{DAY}-o2", "done", 30, 29)   # un orchestrateur fini n'est pas servi
+    session("s-orchbare", "card-", "running", 3)   # pas d'id derrière « card- » : aucune carte
+    try:
+        rows = sessions(client)
+        by = {r["id"]: r for r in rows}
+        o = by["s-orch"]
+        assert o["task"] == f"{DAY}-o1" and o["role"] == "autre" and o["profile"] == "orchestration"
+        assert o["state"] == "running" and o["context"] == "self" and "stepAtStart" not in o
+        assert not {"s-orchdone", "s-orchbare"} & set(by)
+        assert by["s-c1"]["role"] == "build" and by["s-c1"]["task"] == C1   # la construction ne change pas
+        assert client.get("/api/session/s-orch").status_code == 200
+        assert client.get("/api/session/s-orchdone").status_code == 404
+        assert client.get("/api/state").json()["sessionsRunning"] == sum(r["state"] == "running" for r in rows) == 2
+        assert detail(client, f"{DAY}-o1")["sessions"]["nodes"] == []   # task_of() reste improve seulement
+    finally:
+        for n in ("s-orch", "s-orchdone", "s-orchbare"):
+            (HOME / f"runtime/sessions/{n}.json").unlink()
+        (HOME / f"memory/log/proposals/{DAY}-o1.json").unlink()
 
 
 def test_an_improve_session_stays_build_whatever_its_thread(client):

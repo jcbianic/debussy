@@ -1,7 +1,9 @@
 """GET /api/sessions, /api/session/:id et /api/session/:id/thread (contract/sessions.ts). Décision du Director (2026-10-30) : on n'expose
 d'abord que les sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
 liste, sans être simulés. Proposition 2026-11-04-d5 : la session qui TOURNE sur un fil `proposal-<id>` (AIOps qui cadre, rôles
-dept-ops ou governor) est servie comme session de la carte <id>, rôle `cadrage`, tant qu'elle tourne seulement ; finie, elle sort de la liste. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
+dept-ops ou governor) est servie comme session de la carte <id>, rôle `cadrage`, tant qu'elle tourne seulement ; finie, elle sort de la liste.
+Proposition 2026-11-05-d8 : le run `card-<id>` qui TOURNE (l'orchestrateur d'une carte) est servi comme session de la carte <id>, rôle `autre`, profil
+`orchestration`, lui aussi tant qu'il tourne seulement : le tableau ne dit plus « À l'arrêt » d'une carte orchestrée. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
 coût, et `usage` (jetons et coût) quand bin/guildery _finish l'a écrit dans l'enregistrement ; absent pour les sessions d'avant.
 Le fil (écart local n° 2) et l'usage : lus par Sessions.output (guildery.service.sessions), qui remplace factory.transcript et factory.events de la v1.
 """
@@ -25,6 +27,7 @@ STATE_OF = {"running": "running", "done": "done", "failed": "failed", "lost": "f
 ENDED_WORD = {"done": "terminée", "failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 PROFILE = "improve"
 FRAMING_PROFILE = "cadrage"
+ORCHESTRATION_PROFILE = "orchestration"
 SELF = "self"
 
 
@@ -43,9 +46,15 @@ def framing_of(s: dict) -> str | None:
     return m[1] if m else None
 
 
+def orchestrating_of(s: dict) -> str | None:
+    """La carte <id> qu'orchestre le run `card-<id>` (son rôle) tant qu'il tourne ; None sinon (fini, ou `card-` sans id)."""
+    m = re.fullmatch(r"card-(.+)", s.get("role") or "")
+    return m[1] if m and s.get("status") == "running" else None
+
+
 def card_of(s: dict) -> str | None:
-    """La carte d'une session exposée : celle qu'elle construit (improve-<id>), sinon celle qu'elle cadre en ce moment (proposal-<id>)."""
-    return task_of(s.get("role")) or framing_of(s)
+    """La carte d'une session exposée : celle qu'elle construit (improve-<id>), qu'elle orchestre (card-<id>) ou qu'elle cadre en ce moment (proposal-<id>)."""
+    return task_of(s.get("role")) or orchestrating_of(s) or framing_of(s)
 
 
 def exposed(sess: list[dict]) -> list[dict]:
@@ -134,10 +143,11 @@ _TICK = re.compile(r"-\d{8}-\d{6}$")
 
 def session_view(s: dict) -> SessionView:
     t0, t1 = parse(s.get("started_at")), parse(s.get("ended_at"))
-    build = task_of(s["role"]) is not None
-    out = dict(id=s["id"], task=card_of(s), role="build" if build else "cadrage", profile=PROFILE if build else FRAMING_PROFILE,
-               state=STATE_OF[s["status"]], where="local", startedAt=utc(s.get("started_at")) or "",
-               stepAtStart="building" if build else "framing", context=SELF, usage=usage_of(s))
+    kind = "build" if task_of(s["role"]) is not None else "orchestration" if orchestrating_of(s) else "cadrage"
+    role, profile, step = {"build": ("build", PROFILE, "building"), "orchestration": ("autre", ORCHESTRATION_PROFILE, None),
+                           "cadrage": ("cadrage", FRAMING_PROFILE, "framing")}[kind]
+    out = dict(id=s["id"], task=card_of(s), role=role, profile=profile, state=STATE_OF[s["status"]], where="local",
+               startedAt=utc(s.get("started_at")) or "", stepAtStart=step, context=SELF, usage=usage_of(s))
     if s["status"] != "running" and t1:
         out["finishedAt"] = utc(s["ended_at"])
         if t0 and t1 >= t0:
