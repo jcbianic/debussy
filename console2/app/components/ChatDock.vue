@@ -23,6 +23,12 @@ const newError = ref("");
 const onThreadList = computed(() => !current.value && !composing.value);
 watchEffect(() => { if (!scope.value && dock.open.value && !dock.threadId.value && threads.value[0]) dock.threadId.value = threads.value.find((t) => t.state === "waiting-you")?.id ?? threads.value[0].id; });
 watch(scope, () => { composing.value = false; newError.value = ""; });
+// « Discuter de ce fichier » : le brouillon ouvre « Nouvelle discussion » pré-rempli. Enregistré APRÈS le watcher de portée, qui remet `composing`
+// à faux quand le dock vient d'ailleurs que du board : dans le même tour, le brouillon passe le dernier. Vidé une fois repris, pour qu'un même fichier rouvre.
+watch(() => dock.draft.value, (d) => {
+  if (!d) return;
+  first.value = d; newError.value = ""; composing.value = true; dock.draft.value = "";
+}, { immediate: true });
 // Hors de la page Conversations, personne ne relit le courrier : le dock d'un board le relit lui-même, et le fil ouvert.
 usePoll(() => (mailLive.value && scope.value ? mail.refresh() : undefined), 20_000);
 usePoll(() => (mailLive.value && scope.value && dock.threadId.value ? mail.loadThread(dock.threadId.value) : undefined), 10_000);

@@ -8,11 +8,18 @@ export const boardScope = (kind: DockBoard) => `board-${kind}-`;
 export const inScope = <T extends { id: string }>(threads: readonly T[], scope: string | null): T[] =>
   scope ? threads.filter((t) => t.id.startsWith(scope)) : [...threads];
 
+// Le premier message proposé quand on discute d'un fichier de définition du board : il le nomme, le Directeur le complète avant d'envoyer.
+export const aboutFile = (path: string) => `Fichier : \`${path}\` (board Auto-amélioration, lecture seule ; un changement passe par une carte et son Go).`;
+
 export const useChatDock = () => ({
   open: useState("chat-open", () => false),
   threadId: useState<string | null>("chat-thread", () => null),
   scope: useState<string | null>("chat-scope", () => null),
+  // Le brouillon du premier message d'une nouvelle discussion, consommé (vidé) par le dock dès qu'il l'a repris.
+  draft: useState("chat-draft", () => ""),
   show(threadId?: string) { this.scope.value = null; this.open.value = true; if (threadId) this.threadId.value = threadId; },
   // Depuis un board : l'historique de ses fils d'abord, aucun ouvert d'office.
   showBoard(kind: DockBoard) { this.scope.value = boardScope(kind); this.threadId.value = null; this.open.value = true; },
+  // Depuis le panneau « Définition » d'un board : la portée d'abord, le brouillon ensuite, que le dock reprend dans « Nouvelle discussion ».
+  showBoardFile(kind: DockBoard, path: string) { this.showBoard(kind); this.draft.value = aboutFile(path); },
 });

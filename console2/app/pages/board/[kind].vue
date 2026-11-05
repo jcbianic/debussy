@@ -147,7 +147,7 @@ const banners = computed(() => {
         <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
         <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
         <!-- Les fichiers qui définissent le board, en lecture seule : le bouton n'apparaît que si le cœur les sert (board Auto-amélioration). -->
-        <BoardDefinition v-if="kind === 'self'" kind="self" />
+        <BoardDefinition v-if="kind === 'self'" kind="self" :can-talk="canTalk" />
         <UTooltip v-if="canTalk" text="Les discussions ouvertes depuis ce board, et une nouvelle avec AIOps, l'état du board joint"><UButton icon="i-lucide-messages-square" label="Discuter" color="neutral" variant="outline" :aria-pressed="dock.open.value && dock.scope.value === 'board-self-'" @click="dock.showBoard('self')" /></UTooltip>
         <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="addHere" />
       </div>

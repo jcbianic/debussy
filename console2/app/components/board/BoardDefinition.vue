@@ -3,10 +3,15 @@ import { formatBadge, sizeLabel } from "~/composables/useBoardFiles";
 // « Définition » : les fichiers qui définissent le board (thèmes, pipeline, workflows), affichés tels quels, en lecture seule. Le texte brut
 // va dans un <pre> : ni rendu markdown, ni v-html, aucune écriture (un changement passe par une carte et son Go). Le composant ne lit rien
 // lui-même : `useBoardFiles` appelle la passerelle.
-const props = defineProps<{ kind: "self" | "production" }>();
+const props = defineProps<{ kind: "self" | "production"; canTalk?: boolean }>();
 const gw = useGateway();
 const defs = useBoardFiles(props.kind);
 const open = ref(false);
+// « Discuter de ce fichier » : le dock s'ouvre sur « Nouvelle discussion » avec AIOps, pré-rempli du fichier ; seulement si le courrier est servi et écrivable.
+const dock = useChatDock();
+const mail = useMail();
+const talk = computed(() => props.kind === "self" && !!props.canTalk && mail.can("mail-send"));
+function discuss(path: string) { open.value = false; dock.showBoardFile("self", path); }
 onMounted(() => void defs.refresh());
 watch(() => gw.live.value, () => void defs.refresh());
 watch(open, (o) => { if (o) void defs.open(); });
@@ -29,7 +34,8 @@ const current = computed(() => defs.files.value.find((f) => f.path === defs.path
           </li>
         </ul>
         <section class="view" aria-live="polite">
-          <p v-if="current" class="cur"><b>{{ current.label }}</b> <code>{{ current.path }}</code></p>
+          <p v-if="current" class="cur"><b>{{ current.label }}</b> <code>{{ current.path }}</code>
+            <UButton v-if="talk" icon="i-lucide-messages-square" label="Discuter de ce fichier" size="sm" color="neutral" variant="outline" class="talk" @click="discuss(current.path)" /></p>
           <p v-if="defs.error.value" class="err" role="alert">{{ defs.error.value }}</p>
           <p v-else-if="defs.loading.value" class="hint">Lecture…</p>
           <pre v-else class="text" tabindex="0">{{ defs.text.value }}</pre>
@@ -48,7 +54,8 @@ const current = computed(() => defs.files.value.find((f) => f.path === defs.path
 .lbl { font-size: 13.5px; font-weight: 600; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--sk-ink3); }
 .path { font-family: var(--sk-font-mono); font-size: 12px; color: var(--sk-ink2); overflow-wrap: anywhere; }
-.cur { margin: 0; font-size: 13px; color: var(--sk-ink2); }
+.cur { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--sk-ink2); }
+.talk { margin-left: auto; }
 .cur code { font-family: var(--sk-font-mono); font-size: 12px; }
 .text { margin: 0; padding: 12px; max-height: 60vh; overflow: auto; border-radius: var(--sk-radius); background: var(--sk-sunk); font: 12.5px/1.5 var(--sk-font-mono); white-space: pre; tab-size: 2; }
 .hint { margin: 0; font-size: 12.5px; color: var(--sk-ink3); }
