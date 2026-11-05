@@ -163,6 +163,15 @@ class AsideCaps(unittest.TestCase):
         six = [line("aside", by="boardmaster", card=f"c{n}") for n in range(6)]
         self.assertIn("6 per day", refusal("aside", six, card="c9", **bm))
 
+    def test_a_pending_aside_counts_until_its_final_line_supersedes_it(self):
+        def held(n, result="pending", **kw):
+            return dict(line("aside", card="c1", result=result, **kw), hold=f"h{n}", cost_usd=0.5)
+        pending = [held(n) for n in range(3)]                     # three asides in their turn, or killed in it
+        self.assertIn("3 per card per day", refusal("aside", pending))
+        final = [held(0), held(0, "ok digest"), held(1), held(1, "failed: aside: timeout"), held(2)]
+        self.assertEqual(refusal("aside", final), "")              # 1 ok + 1 still pending; the failed one is no aside done
+        self.assertIn("3 per card per day", refusal("aside", final + [held(3, "ok digest")]))
+
     def test_the_rule_of_a_kind(self):
         r = supervise_caps.RULES["aside"]
         self.assertEqual([(r.of(k).card_day, r.of(k).day) for k in ("tm", "boardmaster")], [(3, 0), (0, 6)])
@@ -210,6 +219,13 @@ class Spend(unittest.TestCase):
                  dict(line("aside", by="boardmaster", card="c1"), cost_usd=0.5), dict(line("look", card="c1"), cost_usd=True),
                  dict(line("aside", card="c1", at="2026-11-04T10:00:00+01:00"), cost_usd=0.5)]
         self.assertEqual(supervise_caps.spent("tm-self", runs, lines, now=NOW, tz=PARIS), 1.79)
+
+    def test_a_pending_aside_s_reserved_cost_counts_until_its_final_line_replaces_it(self):
+        def held(n, result, cost):
+            return dict(line("aside", card="c1", result=result), hold=f"h{n}", cost_usd=cost)
+        lines = [held(0, "pending", 0.5), held(1, "pending", 0.5), held(0, "ok digest", 0.03), held(2, "pending", 0.5),
+                 held(2, "failed: aside: exit 1", 0.2)]
+        self.assertEqual(supervise_caps.spent("tm-self", [], lines, now=NOW, tz=PARIS), 0.73)   # 0.03 + 0.5 (h1 killed) + 0.2
 
 
 class Limits(unittest.TestCase):

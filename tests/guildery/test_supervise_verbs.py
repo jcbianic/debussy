@@ -7,6 +7,8 @@ Hermetic: a throwaway home, Sessions on a FakeAgent (test_sessions' Case), the c
 import json
 import sys
 import tempfile
+import threading
+import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -549,7 +551,7 @@ class Aside(Verbs):
 
     def test_the_real_file_sets_the_aside_settings(self):
         s = Conf.load(ROOT, {})
-        self.assertEqual((s.number("SUP_ASIDE_USD"), s.get("SUP_ASIDE_FORK"), s.number("SUP_ASIDE_TIMEOUT_S")), (0.5, "off", 180))
+        self.assertEqual((s.number("SUP_ASIDE_USD"), s.get("SUP_ASIDE_FORK"), s.number("SUP_ASIDE_TIMEOUT_S")), (0.5, "off", 100))
 
     def test_an_aside_answers_the_caller_on_a_digest_of_the_card(self):
         run = self.card()
@@ -558,7 +560,8 @@ class Aside(Verbs):
         done = self.call("aside", card="c1", text="Pourquoi relance-t-il bin/test ?")
         self.assertEqual(done, type(done)(0, "Il relance bin/test : un port pris.\n"))
         [ask] = self.asker.asks
-        self.assertEqual((ask.model, ask.budget_usd, ask.resume, ask.timeout_s), ("claude-haiku-4-5", 0.5, "", 180))
+        self.assertEqual((ask.model, ask.budget_usd, ask.resume), ("claude-haiku-4-5", 0.5, ""))
+        self.assertTrue(99 < ask.timeout_s <= 100, ask.timeout_s)
         self.assertIn("Je relance bin/test, le port 8910 était pris.", ask.question)
         self.assertIn("Pourquoi relance-t-il bin/test ?", ask.question)
         self.assertIn("NO tools", ask.question)
@@ -569,7 +572,8 @@ class Aside(Verbs):
         self.call("aside", card="c1", text="Pourquoi ?")
         self.assertEqual(self.asides(), [{"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "card": "c1", "run": run.id,
                                           "q": "Pourquoi ?", "a": "Parce que.", "tier": "digest", "cost_usd": 0.031}])
-        [line] = self.ledger()
+        pending, line = self.ledger()
+        self.assertEqual((pending["result"], pending["cost_usd"], pending["run"]), ("pending", 0.5, run.id))
         self.assertEqual((line["verb"], line["result"], line["cost_usd"], line["run"]), ("aside", "ok digest", 0.031, run.id))
 
     def test_an_aside_never_touches_the_gesture_channel(self):
@@ -601,6 +605,81 @@ class Aside(Verbs):
         self.assertEqual((mode, files), (0o700, []))
         self.assertFalse(Path(cwd1).exists())
 
+    def test_another_verb_is_not_held_while_an_aside_waits_on_its_turn(self):
+        self.card()
+        entered, release = threading.Event(), threading.Event()
+
+        class Slow(FakeAsk):
+            def ask(self, a):
+                entered.set()
+                release.wait(10)
+                return super().ask(a)
+        self.asker = Slow()
+        aside = threading.Thread(target=lambda: self.call("aside", card="c1", text="q"))
+        aside.start()
+        self.addCleanup(aside.join, 10)
+        self.addCleanup(release.set)
+        self.assertTrue(entered.wait(5))
+        self.assertEqual(self.ledger()[-1]["result"], "pending")             # reserved before the turn, the lock released
+        memo = threading.Thread(target=lambda: self.call("memo", text="calme"))
+        memo.start()
+        memo.join(5)
+        self.assertFalse(memo.is_alive(), "memo held by the aside's turn")
+        release.set()
+        aside.join(10)
+        self.assertEqual([r for _, r in self.results()], ["pending", "ok", "ok"])
+
+    def test_a_killed_aside_leaves_its_pending_line_counted_by_both_caps(self):
+        self.card()
+
+        class Killed(BaseException):
+            pass
+
+        class Kill(FakeAsk):
+            def ask(self, a):
+                raise Killed()
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-03T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 3.6})
+        self.asker = Kill()
+        for _ in range(2):
+            with self.assertRaises(Killed):
+                self.call("aside", card="c1", text="q")
+        self.assertEqual([(l["result"], l["cost_usd"]) for l in self.ledger()], [("pending", 0.5), ("pending", 0.5)])
+        self.asker = FakeAsk()
+        done = self.refused("aside", card="c1", text="q")                     # 3.6 + 2 x 0.5 + 0.5 > 5
+        self.assertIn("4.6/5", done.reason)
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-02T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 3.6})
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)     # the third of the day
+        self.assertIn("3 per card per day", self.refused("aside", card="c1", text="q").reason)
+
+    def test_the_final_line_replaces_the_reservation_in_the_day_s_spend(self):
+        self.card()
+        self.asker = FakeAsk(Answer(0, "a", 0.02))
+        self.call("aside", card="c1", text="q")
+        pending, ok = self.ledger()
+        self.assertEqual((pending["result"], pending["cost_usd"], ok["result"], ok["cost_usd"]), ("pending", 0.5, "ok digest", 0.02))
+        self.assertEqual(pending["hold"], ok["hold"])
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-03T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 4.4})
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)     # 4.4 + 0.02 + 0.5 <= 5: the 0.5 reserved is gone
+
+    def test_fork_and_fallback_share_one_time_budget_under_a_bash_tool_s_120_s(self):
+        self.forking()
+
+        class Timed(FakeAsk):
+            def ask(self, a):
+                time.sleep(0.3)
+                return super().ask(a)
+        self.asker = Timed(Answer(1, "No conversation found", None), Answer(0, "ok", 0.02))
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        fork, digest = self.asker.asks
+        self.assertTrue(99.5 < fork.timeout_s <= 100, fork.timeout_s)
+        self.assertLessEqual(digest.timeout_s, 99.7)
+
     def test_the_board_master_asks_too(self):
         self.card("c2")
         self.assertEqual(self.call("aside", self.bm, card="c2", text="q").code, 0)
@@ -612,7 +691,8 @@ class Aside(Verbs):
         done = self.call("aside", card="c1", text="q")
         self.assertEqual(done.code, 1)
         self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
-        self.assertEqual([(l["result"].split(":")[0], l["cost_usd"]) for l in self.ledger()], [("failed", 0.07), ("failed", 0.5)])
+        self.assertEqual([(l["result"].split(":")[0], l["cost_usd"]) for l in self.ledger()],
+                         [("pending", 0.5), ("failed", 0.07), ("pending", 0.5), ("failed", 0.5)])
         self.assertEqual(self.asides(), [])
 
     def test_refusals_hold_as_for_every_verb(self):
