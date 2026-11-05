@@ -31,8 +31,9 @@ test("visibleGroups : ne garde que les onglets que la donnée justifie, et retir
 
 test("defaultTabFor : le premier onglet de la liste de préférence de l'étape qui existe, sinon sessions puis cadrage", () => {
   assert.equal(defaultTabFor("framing", ["cadrage", "tests"]), "cadrage");
-  assert.equal(defaultTabFor("framing", ["echanges", "cadrage"]), "echanges");
-  assert.equal(defaultTabFor("awaiting-verdict", ["cadrage", "questions"]), "questions");
+  assert.equal(defaultTabFor("framing", ["echanges", "cadrage"]), "cadrage");
+  assert.equal(defaultTabFor("awaiting-verdict", ["cadrage", "questions"]), "cadrage");
+  assert.equal(defaultTabFor("awaiting-verdict", ["echanges", "questions", "cadrage"]), "cadrage");
   assert.equal(defaultTabFor("building", ["cadrage", "journal", "livraison"]), "livraison");
   assert.equal(defaultTabFor("review", ["tests", "sessions", "diff"]), "diff");
   assert.equal(defaultTabFor("delivered", ["livraison", "tests", "postmortem"]), "postmortem");
@@ -211,11 +212,20 @@ test("designTabs : un cadrage ou une question ordinaire à trancher allume Écha
 test("defaultTabFor : tant qu'une question de conception est ouverte, Conception s'ouvre en premier, avant la préférence de l'étape", () => {
   assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"], { design: true }), "conception");
   assert.equal(defaultTabFor("framing", ["echanges", "cadrage", "conception"], { design: true }), "conception");
+  assert.equal(defaultTabFor("building", ["echanges", "conception", "questions"], { design: true, questions: true }), "conception");
   assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"], { design: false }), "echanges");
   assert.equal(defaultTabFor("building", ["echanges", "conception", "dag"]), "echanges");
   // l'onglet absent : la préférence de l'étape reprend ; une livraison arrêtée garde la main.
   assert.equal(defaultTabFor("building", ["echanges", "dag"], { design: true }), "echanges");
   assert.equal(defaultTabFor("building", ["conception", "livraison"], { design: true, stopped: true }), "livraison");
+});
+
+test("defaultTabFor : tant qu'une question est ouverte, Questions s'ouvre en premier", () => {
+  assert.equal(defaultTabFor("framing", ["echanges", "cadrage", "questions"], { questions: true }), "questions");
+  assert.equal(defaultTabFor("building", ["echanges", "questions", "dag"], { questions: true }), "questions");
+  assert.equal(defaultTabFor("framing", ["echanges", "cadrage"], { questions: true }), "cadrage");
+  assert.equal(defaultTabFor("review", ["diff", "questions", "livraison"], { questions: true, stopped: true }), "livraison");
+  assert.equal(defaultTabFor("building", ["echanges", "questions", "dag"], { questions: false }), "echanges");
 });
 
 test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais une attente sans conception le fait", () => {

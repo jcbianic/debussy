@@ -23,16 +23,19 @@ export const visibleGroups = (hasTab: (id: CardTabId) => boolean): CardTabGroup[
   (CARD_GROUPS as unknown as CardTabGroup[]).map((g) => ({ ...g, tabs: g.tabs.filter((t) => hasTab(t.id)) })).filter((g) => g.tabs.length);
 
 // Onglet par défaut d'une étape (clic sur l'étape, onglet initial de la page) : le premier de sa liste qui existe.
+// Avant le Go (cadrage, à trancher) Cadrage passe avant Échanges : c'est le cadrage que le Director vient lire et trancher.
 const PREFER: Record<string, CardTabId[]> = {
-  framing: ["echanges", "cadrage"], "awaiting-verdict": ["echanges", "questions", "cadrage"], building: ["echanges", "dag", "sessions", "livraison", "journal"], "go-sent": ["echanges", "dag", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
+  framing: ["cadrage", "echanges"], "awaiting-verdict": ["cadrage", "questions", "echanges"], building: ["echanges", "dag", "sessions", "livraison", "journal"], "go-sent": ["echanges", "dag", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
   review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 
 // `stopped` : la livraison de la carte est arrêtée à cette étape ; elle s'ouvre sur Livraison, où l'arrêt et sa cause se lisent.
 // `design` : une question de conception est ouverte ; c'est elle que le Director vient trancher, l'onglet Conception passe avant la préférence de l'étape.
-export const defaultTabFor = (step: string, visibleIds: readonly string[], opts: { stopped?: boolean; design?: boolean } = {}): CardTabId => {
+// `questions` : une question est ouverte ; l'onglet Questions passe avant la préférence de l'étape, après Conception.
+// Ordre : Livraison (arrêtée), Conception, Questions, puis la préférence de l'étape.
+export const defaultTabFor = (step: string, visibleIds: readonly string[], opts: { stopped?: boolean; design?: boolean; questions?: boolean } = {}): CardTabId => {
   if (opts.stopped && visibleIds.includes("livraison")) return "livraison";
-  const prefer = [...(opts.design ? (["conception"] as const) : []), ...(PREFER[step] ?? ["sessions"])];
+  const prefer = [...(opts.design ? (["conception"] as const) : []), ...(opts.questions ? (["questions"] as const) : []), ...(PREFER[step] ?? ["sessions"])];
   return prefer.find((t) => visibleIds.includes(t)) ?? "cadrage";
 };
 
