@@ -766,6 +766,18 @@ def test_board_cards_orchestrated_waits_for_the_orchestrators_prompt(client):
     assert tree() == before
 
 
+def test_self_cards_default_to_orchestrated_once_the_prompt_is_installed(client):
+    workers, prompt = HOME / "operating/workers.json", HOME / "operating/prompts/orchestrator.md"
+    assert not workers.exists() and not prompt.exists()
+    assert self_cards(client) == "classic"   # ni workers.json ni prompt : un home sans orchestrateur reste classique
+    prompt.parent.mkdir(parents=True, exist_ok=True)
+    prompt.write_text("# orchestrateur\n")
+    try:
+        assert self_cards(client) == "orchestrated"   # card_mode absent + prompt installé : orchestré par défaut
+    finally:
+        prompt.unlink()
+
+
 def test_board_cards_is_allowed_under_no_improve(client):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("pause\n")
