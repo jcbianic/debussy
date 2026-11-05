@@ -23,6 +23,10 @@ a `reframe`, a `go` or a new `ask` with validate=true; it stays up after `ready`
 
 `fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
 a half-written one). `board_mode` is the mode a new idea gets: orchestrated unless "classic" is asked or the orchestrator prompt is missing.
+`reframing` ('answer' | 'reframe' | '', with `reframing_at`) says the orchestrator owes a new frame: the Director answered a
+question of the last frame ('answer', even one already answered) or asked to adjust (an answer with verdict reframe: 'reframe'),
+and no frame has come since. A `frame` clears it, as do go, later and close (also on a line that carries a question); an answer to
+another ask, a text alone, validate and refuse leave it as it was. It never moves `awaiting` nor `open_questions`.
 `refusal` says why a verb is refused in a given state. No I/O, no clock: the caller passes the lines.
 """
 from __future__ import annotations
@@ -68,6 +72,8 @@ class Journal:
     blocked: str = ""                   # why, while the last of build/ready/blocked is blocked
     phase: str = ""
     open_questions: tuple[str, ...] = ()
+    reframing: str = ""                 # 'answer' | 'reframe' while a new frame is owed since the last frame, else ''
+    reframing_at: datetime | None = None   # the answer or Adjust line that started it
     last_at: datetime | None = None
 
 
@@ -186,6 +192,8 @@ def fold(entries: Iterable[dict]) -> Journal:
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
     verdict_pending = False               # a frame waits for a go|reframe|close
     frame_qs: list[str] = []              # the open questions of the last frame
+    frame_ids: tuple[str, ...] = ()       # all the questions of the last frame, answered or not
+    reframing, reframing_at = "", None    # see Journal
     asks: list[str] = []                  # the open asks (not validations)
     validating = validated = False
     last_work: tuple[str, int] | None = None   # (kind, position) of the last build|ready|blocked
@@ -200,7 +208,8 @@ def fold(entries: Iterable[dict]) -> Journal:
         if kind == "armed":
             mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
         elif kind == "frame":
-            verdict_pending, frame_qs = True, [q for q in e["questions"]]
+            verdict_pending, frame_qs, frame_ids = True, [q for q in e["questions"]], tuple(e["questions"])
+            reframing, reframing_at = "", None
         elif kind == "ask":
             if e["validate"]:
                 validating, validated = True, False
@@ -211,6 +220,12 @@ def fold(entries: Iterable[dict]) -> Journal:
             if q is not None:
                 frame_qs = [x for x in frame_qs if x != q]
                 asks = [x for x in asks if x != q]
+            if v in ("go", "later", "close"):
+                reframing, reframing_at = "", None
+            elif v == "reframe":
+                reframing, reframing_at = "reframe", at
+            elif v is None and q in frame_ids:
+                reframing, reframing_at = "answer", at
             if v in _DECIDING:
                 verdict, verdict_at = v, at
                 if v == "go":
@@ -243,7 +258,8 @@ def fold(entries: Iterable[dict]) -> Journal:
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
-        blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs, last_at=last_at)
+        blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs,
+        reframing=reframing, reframing_at=reframing_at, last_at=last_at)
 
 
 def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:

@@ -190,6 +190,74 @@ class Fold(unittest.TestCase):
         self.assertEqual((j.phase, j.last_at), ("deux", L.moment.parse(r.rows[-1]["at"])))
 
 
+class Reframing(unittest.TestCase):
+    """`reframing`: the orchestrator owes a new frame after the Director's answer to a framing question or Adjust."""
+    @staticmethod
+    def at(n):
+        return L.moment.parse(f"2026-11-04T10:{n:02d}:00+01:00")   # Lines() writes its n-th line at this instant
+
+    def test_what_the_last_line_leaves_in_reframing(self):
+        # (name, journal before the last line, the last line's fields, expected (reframing, at line number or 0 for none))
+        two = lambda: Lines().armed().frame("q1", "q2")   # armed = line 1, frame = line 2
+        cases = [
+            ("a frame alone", two(), None, ("", 0)),
+            ("answer to a frame question", two(), {"question": "q1", "option": "a"}, ("answer", 3)),
+            ("answer to the other frame question once the first is answered", two().answer(question="q1", option="a"),
+             {"question": "q2", "option": "b"}, ("answer", 4)),
+            ("the same frame question answered a second time", two().answer(question="q1", option="a"),
+             {"question": "q1", "option": "b"}, ("answer", 4)),
+            ("reframe", two(), {"verdict": "reframe"}, ("reframe", 3)),
+            ("reframe with a note", two(), {"verdict": "reframe", "text": "autrement"}, ("reframe", 3)),
+            ("reframe on a question line", two(), {"verdict": "reframe", "question": "q1", "option": "a"}, ("reframe", 3)),
+            ("go", two().answer(question="q1", option="a"), {"verdict": "go"}, ("", 0)),
+            ("go and a frame question on one line", two(), {"verdict": "go", "question": "q1", "option": "a"}, ("", 0)),
+            ("later", two().answer(question="q1", option="a"), {"verdict": "later"}, ("", 0)),
+            ("later and a frame question on one line", two(), {"verdict": "later", "question": "q1", "option": "a"}, ("", 0)),
+            ("close", two().answer(verdict="reframe"), {"verdict": "close"}, ("", 0)),
+            ("answer to a conception ask", two().ask("q3", topic="conception"), {"question": "q3", "option": "a"}, ("", 0)),
+            ("answer to a plain ask outside the frame", two().ask("q3"), {"question": "q3", "option": "a"}, ("", 0)),
+            ("a text alone", two(), {"text": "bonjour"}, ("", 0)),
+            ("validate", two().go().proof().ask("v1", validate=True), {"verdict": "validate"}, ("", 0)),
+            ("refuse", two().go().proof().ask("v1", validate=True), {"verdict": "refuse"}, ("", 0)),
+            ("a frame without questions, then reframe", Lines().armed().frame(), {"verdict": "reframe"}, ("reframe", 3)),
+        ]
+        for name, r, fields, (want, n) in cases:
+            with self.subTest(name):
+                if fields is not None:
+                    r.answer(**fields)
+                j = r.fold()
+                self.assertEqual((j.reframing, j.reframing_at), (want, self.at(n) if n else None))
+
+    def test_a_text_alone_keeps_a_reframing_in_progress(self):
+        j = Lines().armed().frame("q1").answer(question="q1", option="a").answer(text="et vite").fold()
+        self.assertEqual((j.reframing, j.reframing_at), ("answer", self.at(3)))
+        j = Lines().armed().frame("q1").answer(verdict="reframe").answer(text="et vite").fold()
+        self.assertEqual((j.reframing, j.reframing_at), ("reframe", self.at(3)))
+
+    def test_a_new_frame_clears_it_and_its_questions_count_afresh(self):
+        r = Lines().armed().frame("q1", "q2").answer(question="q1", option="a")
+        self.assertEqual(r.fold().reframing, "answer")
+        r.frame("q3")   # line 4
+        j = r.fold()
+        self.assertEqual((j.reframing, j.reframing_at), ("", None))
+        self.assertEqual((j.awaiting, j.open_questions), ("director", ("q3",)))
+        r.answer(question="q2", option="a")   # q2 belonged to the old frame: no reframing, and no open question either
+        self.assertEqual(r.fold().reframing, "")
+        r.answer(question="q3", option="a")
+        self.assertEqual((r.fold().reframing, r.fold().reframing_at), ("answer", self.at(6)))
+
+    def test_a_journal_before_any_frame_or_unarmed_has_none(self):
+        self.assertEqual(Lines().armed().fold().reframing, "")
+        self.assertEqual(Lines().armed().answer(question="q1", option="a").fold().reframing, "")
+        self.assertEqual(L.fold([]).reframing, "")
+
+    def test_reframing_does_not_move_awaiting_nor_open_questions(self):
+        j = Lines().armed().frame("q1", "q2").answer(question="q1", option="a").fold()
+        self.assertEqual((j.reframing, j.awaiting, j.open_questions), ("answer", "director", ("q2",)))
+        j = Lines().armed().frame("q1").answer(verdict="reframe").fold()
+        self.assertEqual((j.reframing, j.awaiting, j.verdict), ("reframe", "", "reframe"))
+
+
 class Refusal(unittest.TestCase):
     def test_unknown_and_classic(self):
         self.assertEqual(L.refusal(L.Journal(), "say"), "carte inconnue")
