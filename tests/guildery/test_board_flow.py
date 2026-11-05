@@ -1,10 +1,16 @@
-"""guildery.domain.board_flow: the YAML subset reader a board is declared with (stdlib only, no dependency)."""
+"""guildery.domain.board_flow: the YAML subset reader a board is declared with (stdlib only, no dependency),
+and the flow (columns, steps, entry and exit conditions) operating/board-self.yaml declares, kept in agreement with stage.py."""
+import dataclasses
+import re
 import sys
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
 from guildery.domain import board_flow as B  # noqa: E402
+from guildery.domain import stage as S  # noqa: E402
 
 
 class ReaderTest(unittest.TestCase):
@@ -132,6 +138,220 @@ class ReaderTest(unittest.TestCase):
         self.assertRefused("a: b: c\n", 1, ":")
         self.assertRefused("just text\nmore\n", 1)
         self.assertRefused("- - a\n", 1, "nested")
+
+
+GOOD = """\
+board: self
+mode: orchestrated
+columns:
+  - id: a
+    label: Colonne A
+    steps: [one, two]
+  - id: b
+    label: Colonne B
+    steps: [three]
+steps:
+  - id: one
+    label: Un
+    column: a
+    enters:
+      - from: start
+        when: la carte est créée
+    exits:
+      - to: two
+        when: le cadrage est écrit
+  - id: two
+    label: Deux
+    column: a
+    optional: true
+    enters:
+      - from: one
+        when: le cadrage est écrit
+    exits:
+      - to: three
+        when: le Directeur dit Go
+        verdict: go
+  - id: three
+    label: Trois
+    column: b
+    enters:
+      - from: two
+        when: le Directeur dit Go
+"""
+
+
+class FlowTest(unittest.TestCase):
+    def assertRefused(self, text: str, *needles: str):
+        with self.assertRaises(ValueError) as cm:
+            B.flow_of(text)
+        for needle in needles:
+            self.assertIn(needle, str(cm.exception))
+
+    def edit(self, old: str, new: str) -> str:
+        self.assertIn(old, GOOD)
+        return GOOD.replace(old, new, 1)
+
+    def test_loads_columns_and_steps_in_order_into_a_frozen_flow(self):
+        flow = B.flow_of(GOOD)
+        self.assertEqual([c.id for c in flow.columns], ["a", "b"])
+        self.assertEqual([c.label for c in flow.columns], ["Colonne A", "Colonne B"])
+        self.assertEqual(flow.columns[0].steps, ("one", "two"))
+        self.assertEqual([s.id for s in flow.steps], ["one", "two", "three"])
+        one, two, three = flow.steps
+        self.assertEqual((one.label, one.column, one.optional), ("Un", "a", False))
+        self.assertTrue(two.optional)
+        self.assertEqual((one.enters[0].source, one.enters[0].when), ("start", "la carte est créée"))
+        self.assertEqual((two.exits[0].target, two.exits[0].when, two.exits[0].verdict), ("three", "le Directeur dit Go", "go"))
+        self.assertIsNone(one.exits[0].verdict)
+        self.assertEqual(three.exits, ())
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            flow.steps = ()  # type: ignore[misc]
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            one.label = "x"  # type: ignore[misc]
+
+    def test_refuses_a_mode_other_than_orchestrated(self):
+        self.assertRefused(self.edit("mode: orchestrated", "mode: classic"), "mode", "orchestrated")
+        self.assertRefused(self.edit("mode: orchestrated\n", ""), "mode")
+
+    def test_a_malformed_text_keeps_the_reader_line_number(self):
+        self.assertRefused("board: self\n\tmode: x\n", "line 2")
+
+    def test_refuses_an_unknown_step_in_a_column(self):
+        self.assertRefused(self.edit("steps: [one, two]", "steps: [one, two, ghost]"), "ghost")
+
+    def test_refuses_a_step_in_no_column(self):
+        self.assertRefused(self.edit("steps: [one, two]", "steps: [one]"), "two", "no column")
+
+    def test_refuses_a_step_in_two_columns(self):
+        self.assertRefused(self.edit("steps: [three]", "steps: [three, one]"), "one", "two columns")
+
+    def test_refuses_a_step_whose_column_disagrees_with_its_column(self):
+        self.assertRefused(self.edit("    column: b\n", "    column: a\n"), "three", "column")
+
+    def test_refuses_a_step_column_that_does_not_exist(self):
+        self.assertRefused(self.edit("    column: b\n", "    column: zzz\n"), "three", "zzz")
+
+    def test_refuses_an_exit_to_an_unknown_step(self):
+        self.assertRefused(self.edit("      - to: two\n", "      - to: ghost\n"), "one", "ghost")
+
+    def test_refuses_an_exit_without_when(self):
+        text = self.edit("      - to: two\n        when: le cadrage est écrit\n", "      - to: two\n")
+        self.assertRefused(text, "one", "when")
+
+    def test_refuses_an_enter_without_when(self):
+        text = self.edit("      - from: start\n        when: la carte est créée\n", "      - from: start\n")
+        self.assertRefused(text, "one", "when")
+
+    def test_refuses_an_exit_without_the_matching_enter(self):
+        text = self.edit("    enters:\n      - from: one\n        when: le cadrage est écrit\n", "    enters: []\n")
+        self.assertRefused(text, "one", "two", "enter")
+
+    def test_refuses_an_enter_without_the_matching_exit(self):
+        text = self.edit("    exits:\n      - to: two\n        when: le cadrage est écrit\n", "    exits: []\n")
+        self.assertRefused(text, "one", "two", "exit")
+
+    def test_refuses_an_enter_from_an_unknown_step(self):
+        self.assertRefused(self.edit("      - from: one\n", "      - from: ghost\n"), "two", "ghost")
+
+    def test_refuses_a_duplicate_step_id_and_a_missing_label(self):
+        self.assertRefused(self.edit("  - id: two\n", "  - id: one\n"), "one", "twice")
+        self.assertRefused(self.edit("    label: Deux\n", ""), "two", "label")
+
+    def test_refuses_an_unknown_key(self):
+        self.assertRefused(self.edit("    optional: true\n", "    optionnal: true\n"), "two", "optionnal")
+
+    def test_a_step_cannot_be_named_start(self):
+        self.assertRefused(self.edit("  - id: one\n", "  - id: start\n"), "start")
+
+    def test_an_optional_that_is_not_a_boolean_is_refused(self):
+        self.assertRefused(self.edit("optional: true", "optional: maybe"), "two", "optional")
+
+
+def _self_stacks() -> list[list[str]]:
+    """SELF_STACKS of the console's boardModel.ts, read as text (the Python side never imports TypeScript)."""
+    text = (ROOT / "console2/app/utils/boardModel.ts").read_text(encoding="utf-8")
+    m = re.search(r"SELF_STACKS\s*:\s*Stack\[\]\s*=\s*\[(.*?)\];", text, re.S)
+    if not m:
+        raise AssertionError("SELF_STACKS not found in console2/app/utils/boardModel.ts")
+    stacks = [re.findall(r"""["']([^"']+)["']""", inner) for inner in re.findall(r"\[([^\[\]]*)\]", m.group(1))]
+    if not stacks or not all(stacks):
+        raise AssertionError("SELF_STACKS not found: no column read in console2/app/utils/boardModel.ts")
+    return stacks
+
+
+# What the gateway adds to the domain's step_of (console2/gateway/guildery_gateway/steps.py): an orchestrated card the Director asked
+# to adjust is back in `framing` (adjusting), and one validated or declared ready is in `landing`. A two-entry table, not a
+# re-implementation: every other exit target is what stage.step_of(stage.next(...)) says.
+GATEWAY_OVERLAYS = {("awaiting-verdict", "reframe"): "framing", ("validation", "go"): "landing"}
+
+_NOW = datetime(2026, 11, 5, 12, 0, tzinfo=timezone.utc)
+_RUNNING = S.RunFacts(status="running", started_at=_NOW)
+
+
+def _facts(step: str) -> S.CardFacts:
+    """An orchestrated CardFacts that stands at `step` (`landing`: the domain's go-sent, the gateway's overlay)."""
+    base = dict(id="2026-11-05-x", now=_NOW, mode="orchestrated", framed=True)
+    return S.CardFacts(**base | {
+        "framing": dict(framed=False),
+        "awaiting-verdict": dict(),
+        "go-sent": dict(answer="go"),
+        "building": dict(answer="go", orchestrator=_RUNNING),
+        "validation": dict(answer="go", awaiting="director", validating=True),
+        "landing": dict(answer="go", ready=True),
+        "delivered": dict(answer="go", landed=True),
+        "closed": dict(answer="close"),
+    }[step])
+
+
+class AgreementTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.flow = B.flow_of((ROOT / "operating/board-self.yaml").read_text(encoding="utf-8"))
+
+    def test_steps_and_labels_are_self_workflow_with_landing_after_validation(self):
+        got = [(s.id, s.label) for s in self.flow.steps]
+        self.assertEqual(len(got), 8)
+        at = [sid for sid, _ in got].index("landing")
+        self.assertEqual(got[at - 1][0], "validation")
+        self.assertEqual(got[:at] + got[at + 1:], [(s.id, s.label) for s in S.SELF_WORKFLOW])
+
+    def test_columns_are_the_console_self_stacks_filtered_to_the_self_steps(self):
+        ids = {s.id for s in self.flow.steps}
+        want = [[i for i in stack if i in ids] for stack in _self_stacks()]
+        self.assertEqual([list(c.steps) for c in self.flow.columns], [w for w in want if w])
+
+    def test_self_stacks_reader_is_loud_when_the_constant_is_gone(self):
+        # the regex must not pass vacuously: it finds the real constant, with real ids
+        stacks = _self_stacks()
+        self.assertIn("validation", [i for stack in stacks for i in stack])
+
+    def test_the_facts_stand_at_their_step(self):
+        for step in self.flow.steps:
+            if step.id == "landing":
+                continue   # the domain calls it go-sent: the gateway's overlay
+            with self.subTest(step=step.id):
+                self.assertEqual(S.step_of(S.stage_of(_facts(step.id))).id, step.id)
+
+    def test_verdict_exits_are_the_verdicts_the_domain_allows_and_lead_where_it_leads(self):
+        for step in self.flow.steps:
+            with self.subTest(step=step.id):
+                f = _facts(step.id)
+                declared = {e.verdict: e.target for e in step.exits if e.verdict}
+                self.assertEqual(len([e for e in step.exits if e.verdict]), len(declared), "a verdict declared twice")
+                allowed = {v.value for v in S.allowed_verdicts(f)} - {S.Verdict.LATER.value}
+                self.assertEqual(set(declared), allowed)
+                for verdict, target in declared.items():
+                    want = GATEWAY_OVERLAYS.get((step.id, verdict)) or S.step_of(S.next(f, S.Verdict(verdict), "x")).id
+                    self.assertEqual(target, want, f"{step.id} --{verdict}-->")
+
+    def test_the_optional_steps_are_go_sent_and_validation(self):
+        self.assertEqual({s.id for s in self.flow.steps if s.optional}, {"go-sent", "validation"})
+
+    def test_every_step_states_how_to_enter_and_leave_it(self):
+        for step in self.flow.steps:
+            with self.subTest(step=step.id):
+                self.assertTrue(step.enters)
+                self.assertEqual(bool(step.exits), step.id not in ("delivered", "closed"))
 
 
 if __name__ == "__main__":

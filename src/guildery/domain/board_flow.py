@@ -1,7 +1,9 @@
 """board_flow: a board declared in a file (operating/board-self.yaml), read without a dependency.
 
-Pure rules, no I/O: the caller reads the file and passes its text. The package has no dependency, so
-this is a minimal reader for the YAML subset a board file uses, not YAML:
+Pure rules, no I/O: the caller reads the file and passes its text. `flow_of(text)` reads and checks the flow
+a board file declares (columns, steps, what lets a card enter and leave each step); `read_yaml(text)` is the
+reader under it. The package has no dependency, so the reader is a minimal one for the YAML subset a board
+file uses, not YAML:
 
 - block mappings and block sequences, indented by 2 spaces (a sequence item is `- ` then a scalar or the
   first `key: value` of a mapping whose other keys sit 2 columns right of the dash); a `key:` with
@@ -15,9 +17,29 @@ Refused with a ValueError that names the line (`line N: ...`): tabs, anchors and
 block scalars (`|`, `>`), tags (`!`), flow mappings (`{}`), nested inline lists, a duplicate key, an
 indentation that is odd or does not step 2 under its parent, `---` / `...`, an unclosed quote or bracket.
 
-Public interface: read_yaml.
+The flow file (`flow_of`):
+
+    board: self                    # required
+    mode: orchestrated             # the only mode a flow describes
+    columns:                       # left to right
+      - {id, label, steps: [step ids, top to bottom]}
+    steps:                         # in the order a card goes through them
+      - id, label, column (a column id), optional (true or false, default false),
+        enters: [{from, when}]     # `from` is a step id, or `start` (a card is born there: no step leads to it)
+        exits:  [{to, when, verdict?}]   # `verdict`: the Director's verdict that takes the card there (go, reframe, close)
+
+`when` is a line of French the Director reads. The flow is refused (ValueError naming the step or the field) when
+a column lists an unknown step, a step sits in no column or in two, a step's `column` is not its column, an exit
+goes to an unknown step or lacks its `when`, an exit A->B has no enter on B from A (or the reverse), the mode is
+not `orchestrated`, a key is unknown. That the flow agrees with stage.py is the business of tests/guildery/test_board_flow.py.
+
+Public interface: read_yaml, flow_of; types Flow, Column, FlowStep, Enter, Exit; START.
 """
 from __future__ import annotations
+
+from dataclasses import dataclass
+
+START = "start"   # an `enters` source that is no step: the card is born there
 
 _Line = tuple[int, int, str]  # (line number, indent, content without comment and trailing blanks)
 _ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t"}
@@ -258,3 +280,168 @@ def _inline_list(s: str, no: int) -> list:
             start = i + 1
         i += 1
     return items
+
+
+@dataclass(frozen=True)
+class Enter:
+    source: str   # a step id, or START
+    when: str
+
+
+@dataclass(frozen=True)
+class Exit:
+    target: str   # a step id
+    when: str
+    verdict: str | None = None   # the Director's verdict that takes the card there
+
+
+@dataclass(frozen=True)
+class Column:
+    id: str
+    label: str
+    steps: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FlowStep:
+    id: str
+    label: str
+    column: str
+    optional: bool
+    enters: tuple[Enter, ...]
+    exits: tuple[Exit, ...]
+
+
+@dataclass(frozen=True)
+class Flow:
+    columns: tuple[Column, ...]
+    steps: tuple[FlowStep, ...]
+
+
+def flow_of(text: str) -> Flow:
+    """The Flow a board file declares; ValueError naming the line, the step or the field when it is malformed or incoherent."""
+    doc = read_yaml(text)
+    if not isinstance(doc, dict):
+        raise ValueError("flow: a mapping (board, mode, columns, steps) expected")
+    _keys(doc, "flow", {"board", "mode", "columns", "steps"})
+    if not isinstance(doc.get("board"), str) or not doc["board"]:
+        raise ValueError("board: missing (the board's name, e.g. self)")
+    mode = doc.get("mode")
+    if mode != "orchestrated":
+        raise ValueError(f"mode: {mode!r} is not supported (only 'orchestrated')" if mode else "mode: missing ('orchestrated' expected)")
+    columns = tuple(_column(c, i) for i, c in enumerate(_items(doc, "columns")))
+    steps = tuple(_step(s, i) for i, s in enumerate(_items(doc, "steps")))
+    _agree(columns, steps)
+    return Flow(columns, steps)
+
+
+def _items(doc: dict, key: str) -> list:
+    items = doc.get(key)
+    if not isinstance(items, list) or not items:
+        raise ValueError(f"{key}: a non-empty list expected")
+    return items
+
+
+def _keys(item: dict, where: str, allowed: set[str]) -> None:
+    for key in item:
+        if key not in allowed:
+            raise ValueError(f"{where}: unknown key {key!r}")
+
+
+def _text(item: dict, key: str, where: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{where}: missing {key!r}")
+    return value
+
+
+def _column(item, at: int) -> Column:
+    where = f"columns[{at}]"
+    if not isinstance(item, dict):
+        raise ValueError(f"{where}: a mapping (id, label, steps) expected")
+    cid = _text(item, "id", where)
+    where = f"column {cid!r}"
+    _keys(item, where, {"id", "label", "steps"})
+    ids = item.get("steps")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError(f"{where}: 'steps' must be a non-empty list of step ids")
+    return Column(cid, _text(item, "label", where), tuple(ids))
+
+
+def _links(item: dict, key: str, where: str, peer: str, extra: set[str]) -> list[dict]:
+    links = item.get(key) or []
+    if not isinstance(links, list):
+        raise ValueError(f"{where}: {key!r} must be a list")
+    for link in links:
+        if not isinstance(link, dict):
+            raise ValueError(f"{where}: each of {key!r} is a mapping ({peer}, when)")
+        _keys(link, f"{where} {key}", {peer, "when"} | extra)
+        if not isinstance(link.get(peer), str) or not link[peer]:
+            raise ValueError(f"{where}: an item of {key!r} lacks {peer!r}")
+        if not isinstance(link.get("when"), str) or not link["when"]:
+            raise ValueError(f"{where}: {key[:-1]} {peer} {link[peer]!r} has no 'when' (the condition, one line)")
+    return links
+
+
+def _step(item, at: int) -> FlowStep:
+    where = f"steps[{at}]"
+    if not isinstance(item, dict):
+        raise ValueError(f"{where}: a mapping (id, label, column...) expected")
+    sid = _text(item, "id", where)
+    where = f"step {sid!r}"
+    if sid == START:
+        raise ValueError(f"{where}: {START!r} is reserved (the source of a card's birth)")
+    _keys(item, where, {"id", "label", "column", "optional", "enters", "exits"})
+    optional = item.get("optional", False)
+    if not isinstance(optional, bool):
+        raise ValueError(f"{where}: 'optional' must be true or false")
+    enters = tuple(Enter(e["from"], e["when"]) for e in _links(item, "enters", where, "from", set()))
+    exits = []
+    for e in _links(item, "exits", where, "to", {"verdict"}):
+        verdict = e.get("verdict")
+        if verdict is not None and (not isinstance(verdict, str) or not verdict):
+            raise ValueError(f"{where}: exit to {e['to']!r} has a bad 'verdict'")
+        exits.append(Exit(e["to"], e["when"], verdict))
+    return FlowStep(sid, _text(item, "label", where), _text(item, "column", where), optional, enters, tuple(exits))
+
+
+def _agree(columns: tuple[Column, ...], steps: tuple[FlowStep, ...]) -> None:
+    ids: set[str] = set()
+    for s in steps:
+        if s.id in ids:
+            raise ValueError(f"step {s.id!r}: declared twice")
+        ids.add(s.id)
+    cols = {c.id for c in columns}
+    if len(cols) != len(columns):
+        raise ValueError("columns: an id is declared twice")
+    homes: dict[str, list[str]] = {}
+    for c in columns:
+        for sid in c.steps:
+            if sid not in ids:
+                raise ValueError(f"column {c.id!r}: unknown step {sid!r}")
+            homes.setdefault(sid, []).append(c.id)
+    for s in steps:
+        if s.column not in cols:
+            raise ValueError(f"step {s.id!r}: column {s.column!r} is not a column")
+        where = homes.get(s.id, [])
+        if not where:
+            raise ValueError(f"step {s.id!r}: in no column")
+        if len(where) > 1:
+            raise ValueError(f"step {s.id!r}: in two columns ({', '.join(map(repr, where))})")
+        if where[0] != s.column:
+            raise ValueError(f"step {s.id!r}: its column is {s.column!r} but column {where[0]!r} lists it")
+    for s in steps:
+        for e in s.exits:
+            if e.target not in ids:
+                raise ValueError(f"step {s.id!r}: exit to unknown step {e.target!r}")
+        for n in s.enters:
+            if n.source != START and n.source not in ids:
+                raise ValueError(f"step {s.id!r}: enter from unknown step {n.source!r}")
+    by_id = {s.id: s for s in steps}
+    for s in steps:
+        for e in s.exits:
+            if not any(n.source == s.id for n in by_id[e.target].enters):
+                raise ValueError(f"step {s.id!r}: exit to {e.target!r}, but step {e.target!r} has no enter from {s.id!r}")
+        for n in s.enters:
+            if n.source != START and not any(e.target == s.id for e in by_id[n.source].exits):
+                raise ValueError(f"step {s.id!r}: enter from {n.source!r}, but step {n.source!r} has no exit to {s.id!r}")
