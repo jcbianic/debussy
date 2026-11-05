@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 13, `blocked.pool`).
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool`).
 // Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
 
 export type StepView = { id: string; label: string; waitCause?: string };
@@ -58,7 +58,7 @@ export type CardView = {
   // la même règle que `DeliveryDetailView.stopped`, mais lisible sans ouvrir la fiche.
   stopped?: { reason: string; at: string };
   // Bloquée jusqu'à une action humaine : livraison arrêtée ou cadrage en échec. La commande `retry` la relance.
-  // ÉCART LOCAL Guildery n° 13 (LOCAL-PATCHES.md) : `pool` quand la carte n'a aucune session faute de place (le pool d'auto-amélioration est plein) ; `running` / `max` : le compte du motif.
+  // ÉCART LOCAL Guildery n° 14 (LOCAL-PATCHES.md) : `pool` quand la carte n'a aucune session faute de place (le pool d'auto-amélioration est plein) ; `running` / `max` : le compte du motif.
   blocked?: { kind: "delivery" | "framing"; reason: string; at: string; pool?: { running: number; max: number } };
   // La suite de tests de la carte attend son tour ou s'exécute ; absent sinon.
   testQueue?: CardTestQueue;
