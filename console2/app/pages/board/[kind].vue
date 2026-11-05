@@ -111,6 +111,11 @@ const cardsIcon = computed(() => CARD_MODES.find((x) => x.value === cards.value)
 // Les cartes qui t'attendent alors que tu es là (SUP-5, `waitingDirector.overdue`) : un bandeau, qui ne fait que mener à la plus ancienne.
 const nowMs = useState<number>("now", () => Date.now());
 const overdue = computed(() => overdueBanner(columns.value.flatMap((c) => c.cards), nowMs.value));
+// Les superviseurs (SUP-16) : le bandeau sous l'en-tête, la sélection dans l'URL (?sup, ?tab, ?gray). La vue de la supervision est
+// relue toutes les 30 s par ce board seul (le bandeau « en panne » lit la même, sans relire).
+const sup = useSupervision({ poll: kind === "self" });
+const { sel, pick } = useBoardSelection();
+const waits = computed(() => new Set(columns.value.flatMap((c) => c.cards).filter((c) => c.waitingDirector).map((c) => c.task)));
 const banners = computed(() => {
   if (kind !== "production") return [];
   const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
@@ -157,9 +162,11 @@ const banners = computed(() => {
 
     <BuildSwitch />
 
+    <BoardSupervisors v-if="kind === 'self'" :view="sup.view.value" :waits="waits" :now="sup.now.value" :selected="sel.sup" @select="pick" />
+
     <p v-if="overdue" class="readbar overdue" data-tone="warn" role="status"><UIcon name="i-lucide-hourglass" class="size-4" />{{ overdue.text }}<NuxtLink class="lnk" :to="`/board/tasks/${overdue.first.task}`">{{ L.waiting.open }}</NuxtLink></p>
     <!-- Un superviseur en panne (SUP-12) : le bandeau relit /api/supervision toutes les 30 s, et mène au panneau Supervision. -->
-    <ControlSupervisionBanner v-if="kind === 'self'" link />
+    <ControlSupervisionBanner v-if="kind === 'self'" link :poll="false" />
     <p v-for="b in banners" :key="b.text" class="readbar" :data-tone="b.tone" role="status"><UIcon :name="b.tone === 'warn' ? 'i-lucide-cloud-off' : 'i-lucide-loader'" class="size-4" />{{ b.text }}</p>
 
     <div v-if="burn.sessions" class="burnbar" role="status">

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Le bandeau « supervision en panne » (SUP-12) : un superviseur a raté 2 réveils de suite. Il relit /api/supervision toutes les 30 s (la vue
 // est partagée : la page Supervision lit la même) ; sans cœur, ou personne en panne, rien. `link` : mène au panneau Supervision.
-defineProps<{ link?: boolean }>();
-const { view } = useSupervision();
+// `poll: false` : la page qui le montre relit déjà la vue (le board, SUP-16), il ne la relit pas une seconde fois.
+const props = defineProps<{ link?: boolean; poll?: boolean }>();
+const { view } = useSupervision({ poll: props.poll !== false });
 const banner = computed(() => downBanner(view.value));
 </script>
 
