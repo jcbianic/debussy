@@ -17,7 +17,8 @@ engine), `kind` one of KINDS, then the fields of that kind:
   ready: nothing more. blocked: why (1 to 500).
 
 `fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
-a half-written one). `refusal` says why a verb is refused in a given state. No I/O, no clock: the caller passes the lines.
+a half-written one). `board_mode` is the mode a new idea gets: orchestrated unless "classic" is asked or the orchestrator prompt is missing.
+`refusal` says why a verb is refused in a given state. No I/O, no clock: the caller passes the lines.
 """
 from __future__ import annotations
 
@@ -33,8 +34,14 @@ SENDERS = ("orchestrator", "director", "engine")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
 MODES = ("classic", "orchestrated")
+ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
+
+
+def board_mode(raw, installed: bool) -> str:
+    """The mode of a new idea from the board's raw `card_mode`: orchestrated, unless "classic" or no prompt installed."""
+    return "orchestrated" if installed and raw != "classic" else "classic"
 
 
 @dataclass(frozen=True)

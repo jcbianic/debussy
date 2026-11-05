@@ -205,5 +205,18 @@ class QuestionId(unittest.TestCase):
         self.assertEqual(L.question_id(Lines().ask("q2").rows), "q1")
 
 
+class BoardMode(unittest.TestCase):
+    def test_board_mode_is_orchestrated_unless_classic_or_the_prompt_is_missing(self):
+        self.assertEqual(L.ORCHESTRATOR, "operating/prompts/orchestrator.md")
+        for raw, installed, want in [
+            (None, True, "orchestrated"), ("", True, "orchestrated"), ("orchestrated", True, "orchestrated"),
+            ("fancy", True, "orchestrated"), ("classic", True, "classic"),
+            (None, False, "classic"), ("", False, "classic"), ("orchestrated", False, "classic"),
+            ("fancy", False, "classic"), ("classic", False, "classic"),
+        ]:
+            with self.subTest(raw=raw, installed=installed):
+                self.assertEqual(L.board_mode(raw, installed), want)
+
+
 if __name__ == "__main__":
     unittest.main()
