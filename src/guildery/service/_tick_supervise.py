@@ -18,14 +18,18 @@ would write (and the state's write or removal) and writes nothing.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes
+from guildery.domain import episodes, taskmaster_wake
 from guildery.domain.supervision import Thresholds
+from guildery.repository.state_store import PARIS
 from guildery.service._tick_pass import Pass, Ports
 
 STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
+WAKES = "runtime/supervision/wakes/{}.json"     # the last run of each supervisor, written by Supervision.wake (whoever calls it)
+INBOX = "runtime/supervision/inbox/{}"
 DEDUP_DAYS = 2
 
 
@@ -55,13 +59,124 @@ def supervise(p: Pass, x: Ports) -> None:
             x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
         except Exception as e:   # custody never stops the step
             p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
-    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), wake {_mode(p)}")
+    p.step(f"{STEP}: {len(scans)} orchestrated card(s), {written} incident(s), {_taskmasters(p, x, scans, now, seen)}")
 
 
 def _mode(p: Pass) -> str:
     """SUP_WAKE: off (default, and any unknown word), dry or on."""
     m = (p.settings.get("SUP_WAKE") or "off").strip()
     return m if m in ("off", "dry", "on") else "off"
+
+
+class _Runs:
+    """The session records, read once (as they stand: the tick's reconcile settled them) and only if a wake file names one."""
+
+    def __init__(self, x: Ports):
+        self._x, self._by_id = x, None
+
+    def get(self, run: str):
+        if self._by_id is None:
+            self._by_id = {s.id: s for s in self._x.sessions.list(settle=False)}
+        return self._by_id.get(run)
+
+
+def _taskmasters(p: Pass, x: Ports, scans: dict, now: datetime, seen: "_Seen") -> str:
+    """The task-masters' wakes of this pass (SUP_WAKE): for each instance in custody, taskmaster_wake.decide, then (on) one
+    Supervision.wake, (dry) a `would wake` line and its brief in runtime/supervision/briefs/. The step line's tail."""
+    mode = _mode(p)
+    if mode == "off" or x.custody is None or x.supervision is None:
+        return f"wake {mode}"
+    tally = {"woken": 0, "held": 0, "would": 0}
+    runs = _Runs(x)
+    try:
+        instances = x.custody.registry().instances
+    except Exception as e:
+        p.log(f"supervise: custody unreadable ({type(e).__name__}: {e})")
+        instances = ()
+    for inst in instances:
+        if inst.retired_at is not None:
+            continue
+        try:
+            _wake(p, x, inst, _running(p, inst.id, runs), scans, now, seen, mode, tally)
+        except Exception as e:   # one instance never stops the others
+            p.log(f"supervise: {inst.id} failed ({type(e).__name__}: {e})")
+    if mode == "dry":
+        return f"wake dry, {tally['would']} would wake"
+    return f"{tally['woken']} woken, {tally['held']} held"
+
+
+def _running(p: Pass, instance: str, runs: _Runs) -> bool:
+    """Whether the run runtime/supervision/wakes/<instance>.json names (whoever woke it) is still going."""
+    doc = p.store.read(p.home / WAKES.format(instance))
+    run = runs.get(doc["run"]) if isinstance(doc, dict) and isinstance(doc.get("run"), str) and doc["run"] else None
+    return bool(run is not None and run.running)
+
+
+def _wake(p: Pass, x: Ports, inst, running: bool, scans: dict, now: datetime, seen: "_Seen", mode: str, tally: dict) -> None:
+    cards = [s.card for s in inst.slots if s.ended_at is None]
+    classes = [scans[c].card_class for c in cards if c in scans]
+    inbox = _names(p.home / INBOX.format(inst.id))
+    doc = inst.extra.get("wake")
+    doc = dict(doc) if isinstance(doc, dict) else {}
+    state = taskmaster_wake.state_of(doc, running=running)
+    d = taskmaster_wake.decide(state, classes, inbox, failures=inst.failures, last_failure_at=inst.last_failure_at, now=now,
+                               backoff_s=p.settings.number("SUP_FAIL_BACKOFF_MIN", 60) * 60)
+    if d.held:
+        tally["held"] += 1
+        return
+    commit = {"digest": d.digest, "seen": dict(d.seen), "flagged": list(d.flagged)}
+    if d.save:
+        if not p.dry:
+            x.custody.mark(inst.id, {**doc, **commit})
+        return
+    if not d.wake:
+        return
+    if p.dry:
+        tally["would"] += 1
+        return p.act("wake", inst.id, f"({d.reason})")
+    tails = {c.card: _thread(x, c.card) for c in classes if state.seen.get(c.card) != taskmaster_wake.mark_of(c)}
+    text = taskmaster_wake.brief(classes, state.seen, {c.card: scans[c.card].signals for c in classes}, tails, seen.actions(), now)
+    w = x.supervision.wake(inst.id, d.reason, text)
+    if w.status == "opened":
+        tally["woken"] += 1
+        day = _day(doc, now)
+        day["wakes"] += 1
+        x.custody.mark(inst.id, {**doc, "pending": commit, "run": w.run, "at": _iso(now), "status": "running", "counted": False,
+                                 "day": day})
+    elif w.status == "held":   # capped (its one incident a day is wake()'s), busy, a limit: tried again next pass, nothing said
+        tally["held"] += 1
+    elif w.status == "failed":
+        x.custody.wake_ended(inst.id, "", "failed")
+        p.log(f"supervise: wake of {inst.id} failed ({w.reason})")
+    else:
+        p.log(f"supervise: wake of {inst.id} {w.status} ({w.reason})")
+
+
+def _day(doc: dict, now: datetime) -> dict:
+    """The wake document's Paris day {date, wakes, cost_usd}, a new one when the day changed."""
+    date = now.astimezone(PARIS).date().isoformat()
+    day = doc.get("day")
+    if isinstance(day, dict) and day.get("date") == date:
+        return {"date": date, "wakes": int(day.get("wakes") or 0), "cost_usd": float(day.get("cost_usd") or 0.0)}
+    return {"date": date, "wakes": 0, "cost_usd": 0.0}
+
+
+def _thread(x: Ports, cid: str) -> list[dict]:
+    try:
+        return x.cards.thread(cid)
+    except Exception:
+        return []
+
+
+def _names(d: Path) -> list[str]:
+    try:
+        return sorted(f.name for f in d.glob("*.md"))
+    except OSError:
+        return []
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(PARIS).isoformat(timespec="seconds")
 
 
 class _Seen:
