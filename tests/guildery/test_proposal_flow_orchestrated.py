@@ -391,6 +391,26 @@ class Arming(Case):
         self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
+    def test_a_board_master_idea_is_an_armed_line_with_its_source_and_an_automatic_card(self):
+        self.mode("classic")
+        pid = self.flow.idea("Borner bin/test", mode="orchestrated", source="boardmaster")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["kind"], line["mode"], line["source"]), ("armed", "orchestrated", "boardmaster"))
+        c = self.card(pid)
+        self.assertEqual((c["source"], c["origin"]), ("boardmaster", "auto"))
+        self.assertNotIn("source", self.lines(self.flow.idea("une idée du Directeur", mode="orchestrated"))[0])
+
+    def test_a_source_off_the_orchestrated_path_or_unknown_is_invalid(self):
+        self.mode()
+        for kw in ({"mode": "classic", "source": "boardmaster"}, {"context": "tempo", "source": "boardmaster"},
+                   {"mode": "orchestrated", "source": "retro"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("x", **kw)
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.inbox(), [])
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
     def test_ids_count_the_journals_and_a_classic_idea_after_an_orchestrated_one_takes_the_next(self):
         self.mode()
         self.assertEqual((self.flow.idea("a"), self.flow.idea("b")), (f"{DAY}-d1", f"{DAY}-d2"))

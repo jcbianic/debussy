@@ -5,8 +5,9 @@ journal: one JSON object per line, appended, never rewritten. Each line is
 `{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
 engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 
-- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id). The only line a new
-  journal may start with; the last one sets the mode.
+- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), source (optional, one of
+  SOURCES: who proposed the card when it is not the Director, the Board Master). The only line a new journal may start
+  with; the last one sets the mode and the source.
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
@@ -41,6 +42,7 @@ MODES = ("classic", "orchestrated")
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
+SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
@@ -56,6 +58,7 @@ class Journal:
     idea: str = ""
     context: str = ""
     armed_at: datetime | None = None
+    source: str = ""                    # the armed line's source ('' = the Director's idea)
     verdict: str | None = None          # the last go|later|reframe|close
     verdict_at: datetime | None = None
     go_at: datetime | None = None       # the last go
@@ -147,6 +150,8 @@ def entry_faults(entry: dict) -> list[str]:
             out.append(f"mode: one of {'|'.join(MODES)}")
         out.append(_text(entry.get("idea"), 4000, "idea"))
         out.append(_text(entry.get("context"), 80, "context", empty=True))
+        if "source" in entry and entry["source"] not in SOURCES:
+            out.append(f"source: one of {'|'.join(SOURCES)}")
     elif kind == "say":
         if entry.get("type") not in SAY_TYPES:
             out.append(f"type: one of {'|'.join(SAY_TYPES)}")
@@ -186,7 +191,7 @@ def entry_faults(entry: dict) -> list[str]:
 
 def fold(entries: Iterable[dict]) -> Journal:
     """The journal's state from its lines, in file order; invalid lines are ignored."""
-    mode = idea = context = ""
+    mode = idea = context = source = ""
     armed_at = verdict_at = go_at = last_at = None
     verdict = None
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
@@ -206,7 +211,7 @@ def fold(entries: Iterable[dict]) -> Journal:
             continue
         last_at = at
         if kind == "armed":
-            mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
+            mode, idea, context, armed_at, source = e["mode"], e["idea"], e["context"], at, e.get("source") or ""
         elif kind == "frame":
             verdict_pending, frame_qs = True, [q for q in e["questions"]]
         elif kind == "ask":
@@ -247,7 +252,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     open_qs = tuple(frame_qs + asks)
     ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
     return Journal(
-        mode=mode, idea=idea, context=context, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
+        mode=mode, idea=idea, context=context, armed_at=armed_at, source=source, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
