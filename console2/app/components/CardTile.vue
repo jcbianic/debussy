@@ -30,8 +30,9 @@ async function copyId() {
 // La durée dit toujours de quoi elle parle : temps passé dans l'étape courante, ou délai de livraison pour une carte livrée.
 const short = shortMinutes;
 const landingQueued = computed(() => props.card.landing?.phase === "queued");
-const landingLabel = computed(() => (landingQueued.value ? L.tile.landingQueued : L.tile.landingRunning));
-const landingHint = computed(() => (landingQueued.value ? L.tile.landingQueuedHint : L.tile.landingRunningHint));
+const landingSoon = computed(() => act.value === "landing-soon");
+const landingLabel = computed(() => (landingSoon.value ? L.tile.landingSoon : landingQueued.value ? L.tile.landingQueued : L.tile.landingRunning));
+const landingHint = computed(() => (landingSoon.value ? L.tile.landingSoonHint : landingQueued.value ? L.tile.landingQueuedHint : L.tile.landingRunningHint));
 const landingMin = computed(() => Math.max(0, (nowMs.value - Date.parse(props.card.landing?.since ?? "")) / 60_000) || 0);
 const age = computed(() => {
   const c = props.card;
@@ -43,6 +44,7 @@ const age = computed(() => {
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
+  if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   return { text: `${act.value === "idle" ? L.tile.idleShort : L.tile.inStep} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}${act.value === "idle" ? ", et aucune session ne tourne pour elle" : ""}.` };
 });
 // Livraison arrêtée : portée par la carte (snapshot du cœur ou démo mock) ; le détail déjà chargé, s'il y en a un, a le dernier mot.
@@ -83,7 +85,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-if="card.unread" class="unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
-        <span v-else-if="act === 'landing'" class="landing-dot" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
+        <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
         <span v-else-if="act === 'idle'" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
       <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
@@ -92,7 +94,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
     <!-- Déplié -->
     <div v-else class="body">
       <div v-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>{{ L.tile.running }}</b><span class="num">{{ liveText }}</span></div>
-      <div v-else-if="act === 'landing'" class="state landing" role="status" :data-phase="card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
+      <div v-else-if="act === 'landing' || act === 'landing-soon'" class="state landing" role="status" :data-phase="landingSoon ? 'soon' : card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
       <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
       <p v-if="card.orchestrated" class="orch" :title="card.orchestrated.why">
@@ -150,7 +152,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 /* Trois états : à toi (bande pleine, plus bas), en cours (vert plein, balayage), à l'arrêt (pointillé, effacé). */
 .state { display: flex; align-items: center; gap: 7px; margin: -10px -12px 0; padding: 5px 12px; font-size: 12px; }
 .state.live { background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); border-bottom: 1px solid color-mix(in oklab, var(--sk-ok) 35%, transparent); } .state.live b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.live .num { margin-left: auto; font-size: 11.5px; color: var(--sk-ink2); } .state.live .led { background: var(--sk-ok); }
-.state.landing { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--sk-accent) 35%, transparent); } .state.landing b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.landing[data-phase="queued"] { border-bottom-style: dashed; }
+.state.landing { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--sk-accent) 35%, transparent); } .state.landing b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.landing[data-phase="queued"], .state.landing[data-phase="soon"] { border-bottom-style: dashed; }
 .landing-dot { display: inline-flex; color: var(--sk-accent); }
 .state.idle { color: var(--sk-ink3); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 5%, transparent) 6px 12px); }
 html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 0 1px var(--sk-ok), 0 6px 18px -10px color-mix(in oklab, var(--sk-ok) 70%, transparent); }

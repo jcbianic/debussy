@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { L } from "./labels.ts";
 import { activityOf, burnOf, liveLine, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
@@ -115,4 +116,9 @@ test("liveLine says role, duration, extra sessions, agents and cost", () => {
   assert.equal(liveLine([{ id: "b", role: "Construction", minutes: 12, costUsd: 0.3 }, { id: "v", role: "Revue", minutes: 3, costUsd: 0.2 }]), "Construction · 12 min +1 · 0.50 $");
   assert.equal(liveLine([]), "");
   assert.equal(liveLine([{ id: "r", role: "Orchestration", minutes: 90 }]), "Orchestration · 1 h");
+});
+
+test("l'étiquette d'une carte en atterrissage sans marqueur dit qu'elle est en route, et pourquoi", () => {
+  assert.equal(L.tile.landingSoon, "Atterrissage à venir");
+  assert.equal(L.tile.landingSoonHint, "le tick la fait atterrir à son prochain passage");
 });
