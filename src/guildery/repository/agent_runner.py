@@ -267,7 +267,7 @@ class ClaudeCli:
                 if jp.is_file():
                     def read(p: Path, aid=aid, meta=meta) -> Subagent:
                         lines, partial = _head_and_tail(p, SUBAGENT_BYTES)
-                        return run_reading.subagent(aid, meta, lines, n, partial=partial)
+                        return run_reading.subagent(aid, meta, lines, n, partial=partial, prices=self._prices)
                     found.append(self._cached(jp, (n, SUBAGENT_BYTES, msig), read))
                 else:
                     found.append(run_reading.subagent(aid, meta, [], n))

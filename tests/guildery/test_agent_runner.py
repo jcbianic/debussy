@@ -327,6 +327,29 @@ class ClaudeCliSubagents(Case):
                          [("a1", "toolu_a", "reader", (("Read", 1),)), ("b2", "toolu_b", "reader", (("Read", 1),))])
         self.assertIsInstance(subs[0], Subagent)
 
+    def usage_line(self, aid: str, mid: str, **usage):
+        doc = self._side("assistant", [{"type": "text", "text": "x"}], "2026-11-04T10:00:02Z", aid, id=mid)
+        doc["message"].update(model="claude-sonnet-5-5", usage=usage)
+        return json.dumps(doc)
+
+    def test_a_subagents_usage_is_priced_with_the_cli_prices(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        with (d / "agent-a1.jsonl").open("a") as f:
+            f.write(self.usage_line("a1", "m1", input_tokens=1000, output_tokens=200, cache_read_input_tokens=5000) + "\n")
+        (sub,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertEqual((sub.usage["in"], sub.usage["out"], sub.usage["cacheRead"]), (1000, 200, 5000))
+        self.assertAlmostEqual(sub.usage["costUsd"], 0.0045)   # 1000*2 + 200*10 + 5000*0.1 = 4500 per million
+
+    def test_a_partial_file_still_carries_usage(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a", n_tools=400)
+        with (d / "agent-a1.jsonl").open("a") as f:
+            f.write(self.usage_line("a1", "m1", output_tokens=100) + "\n")
+        size = (d / "agent-a1.jsonl").stat().st_size
+        with mock.patch.object(agent_runner, "SUBAGENT_BYTES", size // 4):
+            (sub,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertTrue(sub.partial)
+        self.assertEqual(sub.usage["out"], 100)
+
     def test_no_subagents_folder_no_subagents(self):
         t = self.claude_dir / "projects" / "-slug" / f"{SID}.jsonl"
         t.parent.mkdir(parents=True)

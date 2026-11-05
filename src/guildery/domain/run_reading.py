@@ -60,7 +60,9 @@ class Step:
 @dataclass(frozen=True)
 class Subagent:
     """What a native subagent did, read from its own files. `tools`: ((name, count), ...), most called first;
-    `steps`: its last steps; `partial`: only its head and tail were read (a very large file)."""
+    `steps`: its last steps; `partial`: only its head and tail were read (a very large file); `usage`: the tokens
+    it consumed (in, out, cacheRead, cacheWrite) and costUsd, an estimate at the given prices, None when no message
+    carries a usage."""
     agent_id: str
     tool_use_id: str = ""
     agent_type: str = ""
@@ -75,6 +77,7 @@ class Subagent:
     duration_s: Optional[float] = None
     steps: tuple = ()
     partial: bool = False
+    usage: Optional[dict] = None
 
 
 class Stream(NamedTuple):
@@ -289,9 +292,11 @@ def _omp_steps(m: dict, at: Any) -> list[Step]:
     return out
 
 
-def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, partial: bool = False) -> Subagent:
+def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, partial: bool = False,
+             prices: Optional[Mapping[str, Mapping[str, float]]] = None) -> Subagent:
     """A native subagent from its meta.json (`meta`) and the lines of its jsonl. Tolerant: a missing key is its
-    default, a line that is not a JSON object is skipped, no lines is no tools, no steps, no prompt."""
+    default, a line that is not a JSON object is skipped, no lines is no tools, no steps, no prompt. `prices`:
+    MODEL_PRICES, parsed (none: the cost is 0)."""
     lines = list(lines)
     meta = meta if isinstance(meta, Mapping) else {}
     events = []
@@ -332,6 +337,19 @@ def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, 
             duration = (datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds()
         except (ValueError, TypeError):
             duration = None
+    # One per API message, as summarize() does: the file repeats it per content block.
+    by_id: dict = {}
+    for e in events:
+        m = e.get("message")
+        if e["type"] == "assistant" and isinstance(m, dict) and isinstance(m.get("usage"), dict) and m.get("model") != "<synthetic>":
+            by_id[m.get("id")] = m
+    usage = None
+    if by_id:
+        us = [m["usage"] for m in by_id.values()]
+        usage = {"in": sum(_n(u.get("input_tokens")) for u in us), "out": sum(_n(u.get("output_tokens")) for u in us),
+                 "cacheRead": sum(_n(u.get("cache_read_input_tokens")) for u in us),
+                 "cacheWrite": sum(_n(u.get("cache_creation_input_tokens")) for u in us),
+                 "costUsd": sum(_price(m, prices or {}) for m in by_id.values())}
     depth = meta.get("spawnDepth")
     fin = meta.get("finished")
     return Subagent(
@@ -346,4 +364,4 @@ def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, 
         tools=tuple(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         started_at=started, ended_at=ended, duration_s=duration,
         steps=tuple(steps(lines, limit)),
-        partial=partial)
+        partial=partial, usage=usage)

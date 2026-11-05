@@ -283,5 +283,25 @@ class Subagents(unittest.TestCase):
         self.assertFalse(subagent(SUB, {}, [], 5).partial)
 
 
+    def test_the_usage_sums_each_message_once_and_prices_it(self):
+        def used(mid, **u):
+            line = json.loads(side("assistant", [{"type": "text", "text": "x"}], id=mid))
+            line["message"].update(model="claude-sonnet-5-5", usage=u)
+            return json.dumps(line)
+        m1 = used("m1", input_tokens=1000, output_tokens=200, cache_read_input_tokens=5000)
+        lines = [side("user", "p"), m1, m1, used("m2", output_tokens=100)]
+        prices = {"*": {"in": 3, "out": 15, "cacheRead": 0.3, "cacheWrite5m": 3.75, "cacheWrite1h": 6}}
+        u = subagent(SUB, {}, lines, 5, prices=prices).usage
+        self.assertEqual({k: u[k] for k in ("in", "out", "cacheRead", "cacheWrite")}, {"in": 1000, "out": 300, "cacheRead": 5000, "cacheWrite": 0})
+        self.assertAlmostEqual(u["costUsd"], 0.009)
+        self.assertEqual(subagent(SUB, {}, lines, 5).usage["costUsd"], 0)   # no prices, no cost, tokens still counted
+
+    def test_no_usage_line_gives_no_usage_and_a_synthetic_message_is_ignored(self):
+        self.assertIsNone(subagent(SUB, {}, fixture(), 5).usage)
+        syn = json.loads(side("assistant", [], id="s"))
+        syn["message"].update(model="<synthetic>", usage={"input_tokens": 9, "output_tokens": 9})
+        self.assertIsNone(subagent(SUB, {}, [json.dumps(syn)], 5, prices=PRICES).usage)
+
+
 if __name__ == "__main__":
     unittest.main()
