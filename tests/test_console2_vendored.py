@@ -28,6 +28,11 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('| { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }', text)   # n° 11
         self.assertEqual(text.count("ÉCART LOCAL Guildery"), 8)
 
+    def test_a_card_waiting_for_the_director_is_an_additive_patch(self):
+        text = (CONTRACT / "contract" / "card.ts").read_text(encoding="utf-8")
+        self.assertIn('  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };', text)   # n° 13
+        self.assertIn("## 13. ", (CONTRACT / "LOCAL-PATCHES.md").read_text(encoding="utf-8"))
+
     def test_labels_file_exists(self):
         self.assertTrue((ROOT / "console2" / "app" / "utils" / "labels.ts").is_file())
 

@@ -253,3 +253,23 @@ Fichier : `console2/contract/contract/detail.ts` (`ExchangeAskView`, `ExchangePr
 @@ contract/detail.ts, ExchangeProofView, après caption
 +  topic?: "conception"
 ```
+
+## 13. Une carte orchestrée qui attend le Director (`CardView.waitingDirector`), 2026-11-05 (SUP-5)
+
+Une carte orchestrée dont le journal attend le Director (un cadrage à trancher, une question, une demande de validation) porte `waitingDirector` : `since`
+(quand l'item le plus ancien s'est ouvert, l'`at` de sa ligne du journal), `item` (`verdict` pour le cadrage, sinon l'id de la question), `gesture` (`go`,
+`answer` ou `validate` : ce que le Director a à faire), `cta` (la phrase qui le dit : la note `flag` d'un superviseur postérieure à `since`, sinon un texte
+tiré de la question et de sa recommandation) et `overdue` (vrai quand la carte attend depuis `SUP_WAIT_MIN` alors que le Director était présent à la console
+après la question). La passerelle le tire du scan du superviseur (`guildery.service.supervision.Supervision.scan`, classes `awaiting-director` et
+`director-overdue`) : la console et le superviseur disent la même chose. L'âge de l'attente n'est pas servi (il changerait la rev chaque minute) : la console
+le calcule de `since`. Le bouton qui en naît ne fait que mener au geste (l'onglet Échanges, la barre de verdict) : rien n'est relancé ni répondu à sa place.
+Additif : un champ optionnel ; absent, la carte n'attend rien du Director (ou le cœur ne le sert pas).
+
+Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.waitingDirector`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 13, `waitingDirector`).
+@@ CardView, après orchestrated
++  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
+```

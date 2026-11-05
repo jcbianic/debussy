@@ -82,6 +82,17 @@ class OrchestratedView(View):
     validating: Literal[True] | None = None
 
 
+class WaitingDirectorView(View):
+    """Écart local n° 13 (contract/LOCAL-PATCHES.md, SUP-5) : une carte orchestrée qui attend le Director, du même scan que le superviseur.
+    `since` : quand l'item le plus ancien s'est ouvert ; `item` : `verdict` (le cadrage) ou l'id de la question ; `gesture` : ce qu'il a à faire ;
+    `cta` : la phrase qui le dit ; `overdue` : attendue depuis SUP_WAIT_MIN alors qu'il était présent (l'âge se calcule côté console, de `since`)."""
+    since: str
+    item: str
+    gesture: Literal["answer", "go", "validate"]
+    cta: str
+    overdue: Literal[True] | None = None
+
+
 class CardView(View):
     context: str
     task: str
@@ -104,6 +115,7 @@ class CardView(View):
     landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
     scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
     orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
+    waitingDirector: WaitingDirectorView | None = None   # écart local n° 13 (contract/LOCAL-PATCHES.md) : elle attend le Director (SUP-5)
     # testQueue : aucune source dans Guildery, jamais produit.
 
 
