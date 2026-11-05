@@ -200,8 +200,8 @@ class Custody(Supervise):
 WAKE_CONF = 'SUP_TM_DAY_USD="5" SUP_BM_DAY_USD="6" SUP_WAKE_USD="1" SUP_CONCURRENT="2" SUP_FAIL_BACKOFF_MIN="60" SUP_WAKE="{}"\n'
 
 
-class Wakes(Supervise):
-    """SUP_WAKE=on (SUP-11 slice 4): the tick wakes tm-self-1 once per change that needs judgment, on a FakeAgent."""
+class WakeCase(Supervise):
+    """d1 armed with a Go, its run going on the FakeAgent; `tick(m)` is one pass m minutes after t0 under SUP_WAKE=`mode`."""
     mode = "on"
 
     def setUp(self):
@@ -237,6 +237,10 @@ class Wakes(Supervise):
 
     def tm(self):
         return json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
+
+
+class Wakes(WakeCase):
+    """SUP_WAKE=on (SUP-11 slice 4): the tick wakes tm-self-1 once per change that needs judgment, on a FakeAgent."""
 
     def test_a_silent_run_wakes_tm_self_1_once_then_a_new_silence_once_more(self):
         # within the hour of the fixture's quota reading (an older one holds every supervisor: quota unknown)
@@ -295,7 +299,7 @@ class Wakes(Supervise):
         self.assertIn("supervise: wake of tm-self-1 failed (spawn of tm-self-1 failed: claude: not found)", self.log())
 
 
-class WakeOff(Wakes):
+class WakeOff(WakeCase):
     mode = "off"
 
     def test_off_custody_is_kept_and_nobody_is_woken(self):
@@ -304,10 +308,81 @@ class WakeOff(Wakes):
         self.assertEqual(self.launches(), [])
         self.assertNotIn("wake", self.tm())
 
-    test_a_silent_run_wakes_tm_self_1_once_then_a_new_silence_once_more = None
-    test_the_step_line_counts_the_wakes_and_an_opened_wake_is_marked_running = None
-    test_a_wake_held_by_the_cap_is_retried_later_and_logs_nothing_per_tick = None
-    test_a_wake_that_fails_to_launch_counts_one_failure = None
+
+class Liveness(WakeCase):
+    """SUP-11 slice 5: the end of a wake (wakes/<id>.json's run) is counted once: done commits what it was shown and consumes
+    its inbox; two failures in a row raise one incident.board supervisor-failed and a message to the Board Master, then the
+    backoff."""
+
+    def inbox(self, role, sub=""):
+        d = self.home / "runtime/supervision/inbox" / role / sub
+        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+
+    def post(self, text="Regarde d1."):
+        return self.beat(conf=WAKE_CONF.format(self.mode))._ports.supervision.post("tm-self-1", text, sender="director")
+
+    def boards(self):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.board"]
+        return out
+
+    def test_a_done_wake_consumes_its_inbox_and_commits_what_it_saw(self):
+        self.tick(0)
+        self.post()
+        self.tick(1)
+        [launch] = self.launches()
+        self.assertIn("reason: inbox (1)", launch.prompt_file.read_text())
+        self.finish(cost=0.02)
+        self.tick(2)
+        self.assertEqual((self.inbox("tm-self-1"), len(self.inbox("tm-self-1", "done"))), ([], 1))
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["status"], wake["counted"], wake["seen"], "pending" in wake, self.tm()["failures"]),
+                         ("done", True, {"d1": f"moving|{self.r1}"}, False, 0))
+        self.tick(3)
+        self.assertEqual(len(self.launches()), 1)
+
+    def test_two_failed_wakes_raise_one_incident_and_tell_the_board_master_then_back_off(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(rc=1, error=True)
+        self.tick(22)                    # one failure: the same change is tried again, once
+        self.assertEqual((len(self.launches()), self.tm()["failures"]), (2, 1))
+        self.finish(rc=1, error=True)
+        self.tick(23)                    # two: incident.board, the Board Master told, held
+        [e] = self.boards()
+        self.assertEqual((e["cause"], e["instance"], e["failures"], e["run"]), ("supervisor-failed", "tm-self-1", 2, self.launches()[1].id))
+        self.assertEqual(len(self.inbox("boardmaster")), 1)
+        for k in range(10):
+            self.tick(24 + k)
+        self.assertEqual((len(self.launches()), len(self.boards()), len(self.inbox("boardmaster"))), (2, 1, 1))
+        self.tick(34, dry=True)
+        self.assertTrue(self.lines()[0].endswith(", 0 woken, 1 held"), self.lines())
+
+    def test_a_wake_over_its_budget_is_a_failure(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(cost=1.2, capped=True)
+        self.tick(22)
+        failures = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            failures += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "custody.failure"]
+        self.assertEqual([(e["status"], e["failures"]) for e in failures], [("over-budget", 1)])
+        self.assertEqual(len(self.launches()), 2)   # the same change, tried once more
+
+    def test_the_day_s_cost_is_counted_once_and_the_next_brief_says_it(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(cost=0.12)
+        self.tick(22)
+        self.tick(23)
+        self.assertEqual(self.tm()["wake"]["day"], {"date": "2026-11-03", "wakes": 1, "cost_usd": 0.12})
+        self.post()
+        self.tick(24)
+        self.assertEqual(len(self.launches()), 2)
+        self.assertIn("Budget today: 0.12/5 $", self.launches()[1].prompt_file.read_text())
+        ledger = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()]
+        self.assertEqual([("cost_usd" in l, l["verb"]) for l in ledger], [(False, "wake"), (False, "wake")])
 
 
 if __name__ == "__main__":
