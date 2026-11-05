@@ -22,11 +22,13 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, TextIO
+from typing import TYPE_CHECKING, Callable, TextIO
 
 from guildery.domain.moment import z
-from guildery.service.supervise_verbs import NOT_YET, VERBS, Call, SupervisorVerbs
-from guildery.service.supervision import Scan, Supervision
+
+if TYPE_CHECKING:   # imported where they are called: every other bin/guildery verb starts without them (review 2 Q6)
+    from guildery.service.supervise_verbs import SupervisorVerbs
+    from guildery.service.supervision import Scan, Supervision
 
 USAGE = """guildery supervise scan [--json]       the live orchestrated cards: class (! = a supervisor's judgment), run, activity,
                                        tool in flight, live sub-agents, the Director's wait; read-only
@@ -61,6 +63,7 @@ def main(args: list, out: TextIO, make: Callable[[bool], Supervision], *, err: T
          by: Callable[[], str] = lambda: "director", verbs: Callable[[], SupervisorVerbs] | None = None) -> int:
     """`make(supervised)` builds the service (only once the arguments are valid; supervised for a wake, whose runs settle
     themselves); `by()` who signs a wake; `verbs()` the supervisor's verbs. Usage raises `Usage` (exit 2 for the caller)."""
+    from guildery.service.supervise_verbs import NOT_YET, VERBS
     if args[:1] == ["wake"]:
         return _wake(args[1:], out, err, make, by)
     if verbs is not None and args[:1] and (args[0] in VERBS or args[0] in NOT_YET):
@@ -109,6 +112,7 @@ def _verb(args: list, out: TextIO, err: TextIO | None, verbs: Callable[[], Super
     if len(rest) % 2 or any(k not in _OPTS for k in rest[::2]) or len(set(rest[::2])) != len(rest[::2]):
         raise Usage(f"supervise {verb}: [<card>] [--topic T] [--run R] [--to X] [-- text…]")
     fields.update({_OPTS[k]: v for k, v in zip(rest[::2], rest[1::2])})
+    from guildery.service.supervise_verbs import Call
     done = verbs().call(Call(verb, text=text, **fields))
     if done.out:
         out.write(done.out)
