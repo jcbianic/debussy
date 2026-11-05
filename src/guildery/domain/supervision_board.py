@@ -7,11 +7,13 @@
                                   off: nobody wakes it; a wake running still shows), down, running, idle
   excerpt(text, limit)            the text's start, cut at a word and marked « … » when longer
   thread(messages, replies)       a supervisor's exchanges oldest first: the inbox messages (pending or read) and its replies
+  last_note(lines)                a card journal's newest `note` line signed by a task-master: {at, topic, by, text}, None if none
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
 
+from . import moment
 from .taskmaster_wake import FAILURES
 
 MODES = ("off", "dry", "on")
@@ -52,3 +54,17 @@ def thread(messages: Iterable[dict], replies: Iterable[dict], limit: int = THREA
     found = [e for e in [*messages, *replies] if e.get("at") is not None]
     found.sort(key=lambda e: e["at"])
     return found[-limit:] if limit else found
+
+
+def last_note(lines: Iterable[dict]) -> dict | None:
+    """The newest `note` line from `taskmaster` (a supervisor's note on the card) whose `at` reads as an instant: {at (aware), topic,
+    by, text}; None when the journal has none."""
+    best = None
+    for l in lines:
+        if not isinstance(l, dict) or l.get("kind") != "note" or l.get("from") != "taskmaster":
+            continue
+        at = moment.parse(l["at"]) if isinstance(l.get("at"), str) else None
+        if at is None or (best is not None and at < best["at"]):
+            continue
+        best = {"at": at, "topic": str(l.get("topic") or ""), "by": str(l.get("by") or ""), "text": str(l.get("text") or "")}
+    return best

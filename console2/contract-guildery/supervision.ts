@@ -15,6 +15,14 @@ export type SupervisionEpisodeView = {
   detail?: string;
 };
 
+// La dernière note d'un task-master au journal de la carte (SUP-16) : son diagnostic, son escalade.
+export type SupervisionNoteView = {
+  at: string;
+  topic: string;              // flag | diagnosis | act | escalated
+  by: string;                 // l'instance qui l'a signée
+  text: string;
+};
+
 export type SupervisionSlotView = {
   card: string;
   assignedAt: string;
@@ -23,6 +31,7 @@ export type SupervisionSlotView = {
   cardClass?: string;         // la classe de la carte, slot vivant seulement
   classSince?: string;
   episodes: SupervisionEpisodeView[];
+  lastNote?: SupervisionNoteView;
 };
 
 export type SupervisionWakeView = {

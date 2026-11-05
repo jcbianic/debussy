@@ -16,9 +16,11 @@ export const fixtureView = (): SupervisionView => ({
     {
       id: "tm-self-1", board: "self", createdAt: at(300), failures: 0, down: false,
       slots: [
-        { card: S0, assignedAt: at(300), endedAt: at(120), outcome: "landed", episodes: [] },
+        { card: S0, assignedAt: at(300), endedAt: at(120), outcome: "landed", episodes: [],
+          lastNote: { at: at(129), topic: "diagnosis", by: "tm-self-1", text: "relances épuisées : bin/test tient encore le port 8910 après le stop." } },
         { card: S1, assignedAt: at(200), cardClass: "run-silent", classSince: at(47),
-          episodes: [{ id: `${S1}:run-silent:20261105T1413`, cause: "run-silent", since: at(47), step: "building", detail: "tool Bash in flight" }] },
+          episodes: [{ id: `${S1}:run-silent:20261105T1413`, cause: "run-silent", since: at(47), step: "building", detail: "tool Bash in flight" }],
+          lastNote: { at: at(20), topic: "escalated", by: "tm-self-1", text: "port 8910 : je demande au Board Master un nettoyage des passerelles de test." } },
         { card: S2, assignedAt: at(100), cardClass: "moving", classSince: at(5), episodes: [] },
       ],
       wake: { run: "w-tm1", at: at(30), reason: `changed: ${S1} run-silent`, status: "done", wakesToday: 2 },

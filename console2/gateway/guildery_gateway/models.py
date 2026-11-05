@@ -871,6 +871,13 @@ class SupervisionEpisodeView(View):
     detail: str | None = None
 
 
+class SupervisionNoteView(View):
+    at: str
+    topic: str                      # flag | diagnosis | act | escalated
+    by: str                         # l'instance qui l'a signée
+    text: str
+
+
 class SupervisionSlotView(View):
     card: str
     assignedAt: str
@@ -879,6 +886,7 @@ class SupervisionSlotView(View):
     cardClass: str | None = None    # la classe de la carte (runtime/supervision/cards/<id>.json), slot vivant seulement
     classSince: str | None = None
     episodes: list[SupervisionEpisodeView]
+    lastNote: SupervisionNoteView | None = None   # la dernière note d'un task-master au journal de la carte (SUP-16)
 
 
 class SupervisionWakeView(View):

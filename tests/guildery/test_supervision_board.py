@@ -43,6 +43,16 @@ class Domain(unittest.TestCase):
         self.assertEqual(state(prompt=False, failures=0, running=False, mode="off"), "absent")
         self.assertEqual([state(prompt=True, failures=0, running=False, mode=m) for m in ("dry", "on")], ["idle", "idle"])
 
+    def test_a_slot_s_last_note_is_the_newest_taskmaster_note_of_its_card(self):
+        lines = [{"at": "2026-11-05T10:00:00Z", "from": "taskmaster", "kind": "note", "topic": "diagnosis", "by": "tm-self-1", "text": "a"},
+                 {"at": "2026-11-05T11:00:00Z", "from": "orchestrator", "kind": "say", "type": "update", "text": "b"},
+                 {"at": "2026-11-05T12:00:00Z", "from": "taskmaster", "kind": "note", "topic": "escalated", "by": "tm-self-1", "text": "c"},
+                 {"at": "2026-11-05T13:00:00Z", "from": "director", "kind": "note", "topic": "flag", "by": "x", "text": "pas du tm"},
+                 {"at": "pas un instant", "from": "taskmaster", "kind": "note", "topic": "flag", "by": "tm-self-1", "text": "illisible"}]
+        n = supervision_board.last_note(lines)
+        self.assertEqual((n["at"], n["topic"], n["by"], n["text"]), (datetime(2026, 11, 5, 12, tzinfo=timezone.utc), "escalated", "tm-self-1", "c"))
+        self.assertIsNone(supervision_board.last_note(lines[1:2]))
+
     def test_an_excerpt_is_cut_at_a_word_and_says_so(self):
         self.assertEqual(supervision_board.excerpt("  court  "), "court")
         self.assertEqual(supervision_board.excerpt("un deux trois quatre", 10), "un deux …")
@@ -134,6 +144,7 @@ class Overview(Case):
         self.assertTrue(slots[s1]["episodes"][0]["id"].startswith(f"{s1}:run-silent:"))
         self.assertEqual((slots[s2]["card_class"], slots[s2]["episodes"]), ("moving", []))
         self.assertEqual((slots[s0]["card_class"], slots[s0]["episodes"]), (None, []))
+        self.assertIsNone(slots[s1]["last_note"])   # seed() alone writes no journal
 
     def test_a_memo_is_an_excerpt_and_its_instant(self):
         tm1, tm2 = self.board().overview()["instances"]
@@ -213,6 +224,13 @@ class Activity(ActivityCase):
     def test_its_escalation_waits_unread_in_the_board_master_s_inbox(self):
         bm = self.board().overview()["board_master"]
         self.assertEqual([(m["from"], m["state"]) for m in bm["threads"] if m["state"] == "pending"], [("tm-self-1", "pending")])
+
+    def test_a_slot_carries_its_card_s_last_taskmaster_note_ended_ones_included(self):
+        s0, s1, s2, _ = self.seeded["cards"]
+        slots = {s["card"]: s for s in self.board().overview()["instances"][0]["slots"]}
+        self.assertEqual((slots[s0]["last_note"]["topic"], slots[s1]["last_note"]["topic"]), ("diagnosis", "escalated"))
+        self.assertTrue(slots[s1]["last_note"]["text"].startswith("port 8910"))
+        self.assertIsNone(slots[s2]["last_note"])
 
     def test_tm_self_0_retired_yesterday_with_five_ended_slots(self):
         tm0 = next(i for i in self.board().overview()["instances"] if i["id"] == "tm-self-3")
