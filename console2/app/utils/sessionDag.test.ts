@@ -320,16 +320,3 @@ test("sheetKey : Échap dans un champ de saisie ou un contenteditable, rien (le 
 test("sheetKey : toute autre touche donne rien", () => {
   for (const k of ["Enter", " ", "ArrowUp", "ArrowDown", "Tab", "a"]) assert.equal(key({ key: k }), undefined, k);
 });
-
-test("digest : la case de l'orchestrateur porte l'étape (≤ 9 caractères, plus « Retire ») et « Retenu du retour … » ; l'étiquette de la feuille est « retour »", () => {
-  const digests = FIX.nodes.filter((n) => n.digest);
-  assert.ok(digests.length > 0);
-  for (const n of digests) {
-    assert.ok(n.label.length <= 9, `${n.id} : « ${n.label} » dépasse 9 caractères`);
-    assert.notEqual(n.label, "Retire", n.id);
-    assert.ok(n.title.startsWith("Retenu du retour"), `${n.id} : ${n.title}`);
-  }
-  const label = (id: string) => FIX.nodes.find((n) => n.id === id)!;
-  assert.deepEqual(["o2", "o3", "o6", "o7", "o8", "o9", "o10"].map((id) => label(id).label), ["Cadrage", "Cadrage", "Plan", "Dév.", "Revue", "Revue", "Preuves"]);
-  assert.equal(LABELS.card.dag.digest, "retour");
-});

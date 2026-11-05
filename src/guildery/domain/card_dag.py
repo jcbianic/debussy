@@ -20,10 +20,10 @@ breaks, are bounded at 8000 by `run_reading`, its artifacts at 50); `NODES_MAX` 
 """
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from unicodedata import normalize
 
 from . import card_log, moment
 from .run_reading import Step, Subagent
@@ -40,22 +40,10 @@ _EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 _LAND_CODE = {"worktree": 1, "lock": 1, "usage": 1, "conflict": 2, "test": 3, "tests": 3}   # bin/land's exit codes by reason
 _VERDICT = {"go": ("Go", "go-sent"), "validate": ("Valide", "go-sent"), "refuse": ("Refus", "go-sent"), "reframe": ("Ajuster", "framing"),
             "close": ("Rejet", "closed"), "later": ("Plus tard", None)}
-# The box of a digest names the card's step where the orchestrator read an agent's return (62 px: 9 characters at most):
-# the journal's last `phase` label, by its prefix (without case or accents); before any phase, the stage tells.
-_STEP_BOX = (("cadrage", "Cadrage"), ("conception", "Concept."), ("plan", "Plan"), ("implementation", "Dév."), ("revue", "Revue"),
-             ("relecture", "Revue"), ("preuve", "Preuves"))
-_STEP_KEPT = "Retenu"     # a phase the table does not know, or a stage past the framing before any phase
-_FRAMING = ("", "framing", "awaiting-verdict")
-# Whose return the orchestrator kept, with its article, by the agent's label (its type without `card-`); `de {label}` otherwise.
+_PHASE = {"cadrage": "Cadrage", "conception": "Concept.", "plan": "Plan", "planification": "Plan", "implementation": "Dév.",
+          "revue": "Revue", "relecture": "Revue", "preuves": "Preuves"}   # a digest's label: the card's step, 9 characters at most
 _SOURCE = {"po": "du product owner", "architect": "de l'architecte", "planner": "du planificateur", "implementer": "de l'implémenteur",
            "reviewer": "du relecteur", "prover": "du prouveur", "designer": "du designer"}
-
-
-def _step_box(phase: str | None, stage: str) -> str:
-    if phase is None:
-        return "Cadrage" if stage in _FRAMING else _STEP_KEPT
-    plain = "".join(c for c in normalize("NFD", phase.strip().lower()) if not 0x300 <= ord(c) < 0x370)
-    return next((box for key, box in _STEP_BOX if plain.startswith(key)), _STEP_KEPT)
 
 
 @dataclass(frozen=True)
@@ -241,7 +229,7 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
     nodes: list[DagNode] = []
     edges: list[DagEdge] = []
     waits: list[tuple[datetime, datetime]] = []
-    state = {"stage": "", "phase": None, "step_name": None, "last": None, "n": 0}
+    state = {"stage": "", "phase": None, "seen": None, "last": None, "n": 0}
     open_waits: list[tuple[str, str, str, bool]] = []   # (node id, kind, ask id, validate)
     agents: dict[int, DagNode] = {}   # the agent nodes, by the index of their event
 
@@ -269,7 +257,7 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             run = run_of(v.dt) if e["from"] == "orchestrator" else None
             cmd = f"bin/guildery card {card_id}"
             if k == "phase":
-                state["phase"] = state["step_name"] = e["label"]   # `phase` is the next node's, `step_name` lasts
+                state["phase"] = state["seen"] = e["label"]
             elif k == "armed":
                 add(DagNode("", "director", "director", "Armée", at, "Le Directeur arme la carte", caption="carte déposée",
                             step=step_of("framing"), note=e["idea"]), v.dt)
@@ -362,7 +350,12 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             if agent is None:
                 continue
             kept = next((txt for dt, txt in says if dt >= v.dt and run_of(dt) == agent.run), None)
-            node = add(DagNode("", "orchestrator", "orchestrator", _step_box(state["step_name"], state["stage"]), at, f"Retenu du retour {_SOURCE.get(agent.label, 'de ' + agent.label)}",
+            if state["seen"] is None:
+                step = "Cadrage" if state["stage"] in ("", "framing", "awaiting-verdict") else "Retenu"
+            else:
+                folded = unicodedata.normalize("NFD", str(state["seen"]).casefold()).encode("ascii", "ignore").decode()
+                step = _PHASE.get(folded.strip(), "Retenu")
+            node = add(DagNode("", "orchestrator", "orchestrator", step, at, f"Retenu du retour {_SOURCE.get(agent.label, 'de ' + agent.label)}",
                                caption=_cut(kept or "", CAPTION_MAX), run=agent.run, digest=True, kept=kept), v.dt)
             edges.append(DagEdge(agent.id, node.id, "return"))
         elif v.kind == "land":

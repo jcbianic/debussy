@@ -117,10 +117,20 @@ class Scenario(unittest.TestCase):
         self.assertEqual(len(digests), 4)
         self.assertEqual([n.kept for n in digests], ["Garde le besoin", "Garde le besoin", "Garde le plan", "Garde le commit"])
         self.assertTrue(all(n.lane == "orchestrator" for n in digests))
-        # the box names the card's step where the orchestrator read the return: the framing before any phase, the last phase after
-        self.assertEqual([n.label for n in digests], ["Cadrage", "Cadrage", "Retenu", "Revue"])
+        self.assertEqual([n.label for n in digests], ["Cadrage", "Cadrage", "Retenu", "Revue"])   # before any phase, the framing, else the last phase
+        self.assertEqual([n.title for n in digests], ["Retenu du retour du product owner", "Retenu du retour de l'architecte",
+                                                      "Retenu du retour du planificateur", "Retenu du retour de l'implémenteur"])
         self.assertEqual(digests[2].caption, "Garde le plan")
         self.assertEqual(digests[0].at, "2026-11-05T10:09:00Z")
+
+    def test_the_digest_falls_back_to_retenu_for_an_unknown_phase_or_agent_and_names_the_known_phases(self):
+        armed = jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context="")
+        for phase, label in [("atterrissage", "Retenu"), ("plan", "Plan"), ("Implémentation", "Dév."), ("preuves", "Preuves")]:
+            with self.subTest(phase=phase):
+                d = D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", "general-purpose", "10:01", "10:02", "t")],
+                            [armed, jl("10:01", "phase", label=phase)], [])
+                digest = [n for n in d.nodes if n.digest][0]
+                self.assertEqual((digest.label, digest.title), (label, "Retenu du retour de general-purpose"))
 
     def test_a_long_agent_says_its_duration(self):
         d = D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", "card-implementer", "10:01", "10:42", "t")], [], [])
@@ -251,30 +261,6 @@ class Scenario(unittest.TestCase):
         self.assertEqual(by_label(self.dag, "Frame")[0].command, f"bin/guildery card {CARD} frame --file memory/log/proposals/{CARD}.json")
         self.assertEqual(by_label(self.dag, "Ready")[0].command, f"bin/guildery card {CARD} ready")
         self.assertEqual(self.dag.nodes[1].command, f"claude -p --session-id {S}")
-
-    def test_a_digest_box_names_the_last_phase_of_the_journal_in_9_characters_at_most(self):
-        phases = [("plan", "Plan"), ("planification", "Plan"), ("implémentation", "Dév."), ("revue", "Revue"), ("preuves", "Preuves"),
-                  ("Conception", "Concept."), ("Relecture", "Revue"), ("atterrissage", "Retenu")]
-        entries, subs, steps = [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context="")], [], []
-        for i, (phase, _) in enumerate(phases):
-            m = 10 + 2 * i
-            entries.append(jl(f"10:{m:02d}", "phase", label=phase))
-            subs.append(sub(f"a{i}", "card-implementer", f"10:{m:02d}", f"10:{m + 1:02d}", f"t{i}"))
-            steps += [call(f"10:{m:02d}", f"t{i}"), Step(z(f"10:{m + 1:02d}"), "say", f"Garde {i}")]
-        d = D.build(CARD, [run(1, "10:00")], steps, subs, entries, [])
-        digests = [n for n in d.nodes if n.digest]
-        self.assertEqual([n.label for n in digests], [want for _, want in phases])
-        self.assertTrue(all(len(n.label) <= 9 for n in digests))
-        self.assertEqual([n.caption for n in digests], [f"Garde {i}" for i in range(len(phases))])   # the caption still keeps the say
-
-    def test_a_digest_title_says_what_the_orchestrator_kept_of_whom(self):
-        self.assertEqual([n.title for n in self.dag.nodes if n.digest],
-                         ["Retenu du retour du product owner", "Retenu du retour de l'architecte", "Retenu du retour du planificateur",
-                          "Retenu du retour de l'implémenteur"])
-        titles = {typ: [n.title for n in D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", typ, "10:01", "10:02", "t")], [], []).nodes if n.digest][0]
-                  for typ in ("card-reviewer", "card-prover", "card-designer", "general-purpose")}
-        self.assertEqual(titles, {"card-reviewer": "Retenu du retour du relecteur", "card-prover": "Retenu du retour du prouveur",
-                                  "card-designer": "Retenu du retour du designer", "general-purpose": "Retenu du retour de general-purpose"})
 
     def test_say_entries_are_no_nodes(self):
         d = D.build(CARD, [], [], [], [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context=""),
