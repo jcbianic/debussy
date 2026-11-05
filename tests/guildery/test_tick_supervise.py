@@ -493,6 +493,72 @@ class BoardMaster(BoardMasterCase):
         self.assertEqual((self.bms(), self.state()), ([], None))
 
 
+class BoardMasterLiveness(BoardMasterCase):
+    """SUP-13 slice 2: a done wake commits what it saw and consumes its inbox; two failures in a row raise one incident.board
+    supervisor-failed and runtime/supervision/boardmaster-down.json, then the backoff; the next done wake clears it."""
+
+    def boards(self):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.board"]
+        return out
+
+    def down(self):
+        p = self.home / "runtime/supervision/boardmaster-down.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def test_after_a_done_wake_three_quiet_hours_wake_no_one(self):
+        self.tick(0)
+        self.finish_bm(cost=0.2)
+        for k in range(1, 181):
+            self.tick(k)
+        self.assertEqual(len(self.bms()), 1)
+        st = self.state()
+        self.assertEqual((st["status"], st["counted"], st["digest"] != "", "pending" in st, st["failures"]), ("done", True, True, False, 0))
+        self.assertEqual(st["day"], {"date": "2026-11-03", "wakes": 1, "cost_usd": 0.2})
+
+    def test_an_escalate_five_minutes_after_a_wake_wakes_it_at_the_next_tick(self):
+        self.tick(0)
+        self.finish_bm(cost=0.1)
+        self.tick(1)
+        self.now = self.t0 + timedelta(minutes=5)
+        self.post()
+        self.tick(6)
+        self.assertEqual(len(self.bms()), 2)
+        prompt = self.bms()[1].prompt_file.read_text()
+        self.assertIn("reason: urgent: inbox (1)", prompt)
+        self.assertIn("- from tm-self-1", prompt)
+        self.finish_bm()
+        self.tick(7)
+        self.assertEqual((self.inbox(), len(self.inbox("done"))), ([], 1))
+        self.tick(8)
+        self.assertEqual(len(self.bms()), 2)
+
+    def test_two_failed_wakes_raise_one_incident_and_the_down_flag_then_a_done_wake_clears_it(self):
+        self.tick(0)
+        self.finish_bm(rc=1, error=True)
+        self.tick(1)                     # one failure: the same change, tried again at once
+        self.assertEqual((len(self.bms()), self.state()["failures"], self.down()), (2, 1, None))
+        self.finish_bm(rc=1, error=True)
+        self.tick(2)                     # two: incident.board, the flag, held
+        [e] = self.boards()
+        self.assertEqual((e["cause"], e["instance"], e["failures"], e["run"]), ("supervisor-failed", "boardmaster", 2, self.bms()[1].id))
+        down = self.down()
+        self.assertEqual((down["failures"], down["run"], down["status"], down["since"]),
+                         (2, self.bms()[1].id, "failed", "2026-11-03T13:02:00+01:00"))
+        self.assertEqual(self.inbox(), [])   # nothing posted to its own inbox
+        for k in range(3, 60):
+            self.tick(k)
+        self.assertEqual((len(self.bms()), len(self.boards())), (2, 1))
+        self.tick(59, dry=True)
+        self.assertTrue(self.lines()[0].endswith(", boardmaster held (failed)"), self.lines())
+        self.tick(63)                    # the backoff is over: one try
+        self.assertEqual(len(self.bms()), 3)
+        self.finish_bm()
+        self.tick(64)
+        self.assertEqual((self.down(), self.state()["failures"], len(self.boards())), (None, 0, 1))
+
+
 class BoardMasterDry(BoardMasterCase):
     bm = "dry"
 
