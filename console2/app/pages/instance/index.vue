@@ -4,6 +4,7 @@ const name = computed(() => brandNameOf(gw.snapshot.value));
 useHead({ title: computed(() => `Instance · ${name.value}`) });
 const { levers, setMaxRunning } = useControl();
 const skin = useSkin();
+const presenceOn = usePresencePref();
 const colorMode = useColorMode();
 const toast = useToast();
 const route = useRoute();
@@ -65,6 +66,7 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
           </button>
         </div>
         <div class="field"><div class="fl"><b>Thème</b><small>Suit le système par défaut.</small></div><USelect v-model="colorMode.preference" :items="[{ label: 'Clair', value: 'light' }, { label: 'Sombre', value: 'dark' }, { label: 'Système', value: 'system' }]" class="w-40" /></div>
+        <div class="field"><div class="fl"><b>Présence</b><small>Cet appareil signale au cœur que tu es là (le nom de la page et « actif », rien de ce que tu écris ni de ce que tu cliques), pour ne te relancer que lorsque tu es à la console.</small></div><USwitch v-model="presenceOn" aria-label="Signaler ma présence depuis cet appareil" /></div>
       </section>
 
       <ExtensionsPane v-else-if="tab === 'ext' && extReal" />
