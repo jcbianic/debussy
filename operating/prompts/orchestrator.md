@@ -45,6 +45,7 @@ The sub-agents never write the journal. You are its only writer.
 - Never touch the card's stage, `runtime/land.*`, `bin/land`, `main` (no merge, no push, no commit on it), the mailboxes
   (`bridge/inbox`, `bridge/outbox`), `operating/NO_*` or `operating/PAUSE`, or another card.
 - Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
+- Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}`: no file, no commit. **All the code of the card is in
   `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`**, which `card build` creates (branch `improve-{{CARD_ID}}`).
   What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs).
@@ -127,8 +128,8 @@ cannot do (the v1, a change outside the Guildery), say it in `say update` and fr
 `answer` `go` may carry answers to your questions: apply them. Then, in this order, with a `phase` before each step:
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
-2. `phase "plan"`; `Agent` **`card-planner`** with the framing JSON (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`),
-   the Director's answers, the worktree path and the rules. Then `say plan`: the slices in **10 lines at most**.
+2. `phase "plan"`; `Agent` **`card-planner`** with `model: "opus"`, the framing JSON
+   (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`), the Director's answers, the worktree path and the rules. Then `say plan`: the slices in **10 lines at most**.
 3. `phase "implémentation"`; `Agent` **`card-implementer`**, **one slice at a time, one at a time**: never two on the
    worktree. The brief: the slice (from the plan, verbatim), the card id, the worktree's absolute path, the files it may
    touch, « test first », « commits of one line », and the forbidden list (the implementer's own instructions have it, but

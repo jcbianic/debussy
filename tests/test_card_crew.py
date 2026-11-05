@@ -122,6 +122,11 @@ class Orchestrator(unittest.TestCase):
                        "departments/ops/charter.md", "operating/proofs.json", "operating/improvement-themes.json", "AGENTS.md"):
             self.assertIn(needle, self.text, needle)
 
+    def test_the_planner_runs_in_opus_and_no_other_call_passes_a_model(self):
+        self.assertIn('**`card-planner`** with `model: "opus"`', self.text)
+        self.assertIn("Never pass `model` to any other `Agent` call: the sub-agent's definition decides", self.text)
+        self.assertNotIn("sonnet", self.text.lower())
+
     def test_no_other_token(self):
         self.assertEqual(sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", self.text))), ["{{CARD_ID}}", "{{GUILDERY_HOME}}"])
 
