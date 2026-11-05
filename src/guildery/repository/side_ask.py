@@ -16,6 +16,7 @@ The test double is side_ask_fake.FakeAsk.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Protocol
 
@@ -75,12 +76,25 @@ class ClaudeAsk:
         if not any(_is_result(line) for line in lines):
             return Answer(r.code or 1, " ".join(r.text.split())[-_TAIL:])
         code = r.code or (1 if s.error else 0)
-        return Answer(code, s.result or "", s.cost, s.capped)
+        return Answer(code, s.result or "", _cost(lines), s.capped)
 
 
-def _is_result(line: str) -> bool:
+def _result(line: str) -> dict | None:
     try:
         doc = json.loads(line)
     except ValueError:
-        return False
-    return isinstance(doc, dict) and doc.get("type") == "result"
+        return None
+    return doc if isinstance(doc, dict) and doc.get("type") == "result" else None
+
+
+def _is_result(line: str) -> bool:
+    return _result(line) is not None
+
+
+def _cost(lines: list[str]) -> Optional[float]:
+    """The last result's total_cost_usd when it is a finite number >= 0, else None (unknown: never nan, never a free 0)."""
+    docs = [d for d in map(_result, lines) if d is not None]
+    c = docs[-1].get("total_cost_usd") if docs else None
+    if isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(c) or c < 0:
+        return None
+    return float(c)

@@ -90,6 +90,17 @@ class Failures(Case):
         self.assertEqual((a.code, a.cost_usd), (1, None))
         self.assertIn("not logged in", a.text)
 
+    def test_a_result_without_a_finite_cost_has_no_known_cost(self):
+        # review 2 P3: NaN, a missing or a negative total_cost_usd is no cost (None), never nan or 0
+        for doc in ('{"type": "result", "subtype": "success", "is_error": false, "result": "a", "total_cost_usd": NaN}\n',
+                    json.dumps({k: v for k, v in RESULT.items() if k != "total_cost_usd"}) + "\n",
+                    json.dumps({**RESULT, "total_cost_usd": -1}) + "\n",
+                    json.dumps({**RESULT, "total_cost_usd": "0.2"}) + "\n"):
+            with self.subTest(doc=doc[:80]):
+                self.prints(doc)
+                a = self.ask()
+                self.assertEqual((a.code, a.text, a.cost_usd), (0, "a" if "NaN" in doc else RESULT["result"], None))
+
     def test_a_timeout_is_124_its_cost_unknown(self):
         self.prints(before="sleep 5\n")
         a = self.ask(timeout_s=0.3)
