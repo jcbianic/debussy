@@ -8,7 +8,9 @@ the prices, it reads no file and no clock. Reading the files, and finding which 
     steps(lines, limit)        the last `limit` `Step`s of a transcript: what the model said, its tool calls, their results
     subagent(id, meta, lines, limit)
                                one native subagent (an `Agent` call) from its `agent-<id>.meta.json` and the lines of its
-                               `agent-<id>.jsonl`: type, task, tool counts, duration, last steps (`Subagent`)
+                               `agent-<id>.jsonl`: type, task, tool counts, duration, last steps, and whole: its brief
+                               (the first user text, line breaks kept), its reply (the last assistant text) and the
+                               files it wrote or edited (`Subagent.brief`, `.reply`, `.files`)
 
 Both read Claude Code's lines and, for the records started before 2026-10-31, those of omp (a stream with no `system`,
 `assistant` or `result` event but a `session`, `message_end` or `turn_end` one; a transcript's `message` lines). A price
@@ -23,6 +25,9 @@ from datetime import datetime
 from typing import Any, Iterable, Mapping, NamedTuple, Optional
 
 AGENT_TOOLS = ("Agent", "Task")   # the tool that starts a native subagent (`Task` before it was renamed)
+TEXT_MAX = 8000                   # a subagent's brief or reply, whole up to there, then cut and ended with "…"
+FILES_MAX = 50                    # the files a subagent wrote, at most
+FILE_TOOLS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
 
 @dataclass(frozen=True)
@@ -62,7 +67,9 @@ class Subagent:
     """What a native subagent did, read from its own files. `tools`: ((name, count), ...), most called first;
     `steps`: its last steps; `partial`: only its head and tail were read (a very large file); `usage`: the tokens
     it consumed (in, out, cacheRead, cacheWrite) and costUsd, an estimate at the given prices, None when no message
-    carries a usage."""
+    carries a usage. `prompt`: its task on one line, 400 characters; `brief`: the same task whole, line breaks kept
+    (TEXT_MAX); `reply`: the text of its last message that has one (TEXT_MAX); `files`: the paths it wrote or edited
+    (Write, Edit, MultiEdit, NotebookEdit), once each, in order, FILES_MAX at most (incomplete when `partial`)."""
     agent_id: str
     tool_use_id: str = ""
     agent_type: str = ""
@@ -78,6 +85,9 @@ class Subagent:
     steps: tuple = ()
     partial: bool = False
     usage: Optional[dict] = None
+    brief: str = ""
+    reply: str = ""
+    files: tuple = ()
 
 
 class Stream(NamedTuple):
@@ -227,6 +237,10 @@ def _one_line(s: Any, n: int = 200) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
 
 
+def _bounded(s: str) -> str:
+    return s if len(s) <= TEXT_MAX else s[:TEXT_MAX - 1] + "…"
+
+
 def _tool_text(name: str, inp: Any) -> str:
     inp = inp if isinstance(inp, dict) else {}
     for k in ("description", "i", "command", "file_path", "path", "pattern", "prompt", "url", "query"):
@@ -307,18 +321,27 @@ def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, 
             continue
         if isinstance(e, dict) and e.get("type") in ("user", "assistant"):
             events.append(e)
-    prompt = ""
+    prompt = brief = reply = ""
     for e in events:
         c = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
         if e["type"] == "user" and not e.get("isMeta") and isinstance(c, str):
-            prompt = _one_line(c, 400)
+            prompt, brief = _one_line(c, 400), _bounded(c.strip())
             break
     counts: dict = {}
     seen: set = set()
+    files: list = []
+    parts: list = []      # the text blocks of the last message that has some (its lines share one message id)
+    parts_id = None
     for e in events:
         c = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
         if e["type"] != "assistant" or not isinstance(c, list):
             continue
+        texts = [b["text"].strip() for b in c if isinstance(b, dict) and b.get("type") == "text"
+                 and isinstance(b.get("text"), str) and b["text"].strip()]
+        if texts:
+            mid = e["message"].get("id")
+            parts = parts + texts if mid is not None and mid == parts_id else texts
+            parts_id = mid
         for b in c:
             if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
@@ -329,6 +352,11 @@ def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, 
                 seen.add(bid)
             name = b.get("name") or "?"
             counts[name] = counts.get(name, 0) + 1
+            inp = b.get("input")
+            path = inp.get(FILE_TOOLS[name]) if name in FILE_TOOLS and isinstance(inp, dict) else None
+            if isinstance(path, str) and path and path not in files and len(files) < FILES_MAX:
+                files.append(path)
+    reply = _bounded("\n".join(parts))
     stamps = [e["timestamp"] for e in events if isinstance(e.get("timestamp"), str)]
     started, ended = (stamps[0], stamps[-1]) if stamps else (None, None)
     duration = None
@@ -364,4 +392,4 @@ def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, 
         tools=tuple(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         started_at=started, ended_at=ended, duration_s=duration,
         steps=tuple(steps(lines, limit)),
-        partial=partial, usage=usage)
+        partial=partial, usage=usage, brief=brief, reply=reply, files=tuple(files))

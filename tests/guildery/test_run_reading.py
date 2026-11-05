@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from guildery.domain.run_reading import Context, Step, Subagent, steps, subagent, summarize  # noqa: E402
+from guildery.domain.run_reading import FILES_MAX, TEXT_MAX, Context, Step, Subagent, steps, subagent, summarize  # noqa: E402
 
 PRICES = {"claude-sonnet-5-5": {"in": 2, "out": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4},
           "*": {"in": 4, "out": 20, "cacheRead": 0.2, "cacheWrite5m": 5, "cacheWrite1h": 8}}
@@ -259,6 +259,35 @@ class Subagents(unittest.TestCase):
         lines = [side("user", "meta", isMeta=True), side("user", "  the   task\nnow "), side("user", "later")]
         self.assertEqual(subagent(SUB, {}, lines, 5).prompt, "the task now")
         self.assertEqual(subagent(SUB, {}, fixture(), 5).prompt, "Read data.txt and report")
+
+    def test_the_brief_is_the_first_plain_user_text_whole_with_its_line_breaks(self):
+        lines = [side("user", "meta", isMeta=True), side("user", "\n the task\n\n- one\n- two \n"), side("user", "later")]
+        a = subagent(SUB, {}, lines, 5)
+        self.assertEqual(a.brief, "the task\n\n- one\n- two")
+        self.assertEqual(a.prompt, "the task - one - two")
+        long = subagent(SUB, {}, [side("user", "x" * (TEXT_MAX + 50))], 5)
+        self.assertEqual((len(long.brief), long.brief[-1]), (TEXT_MAX, "…"))
+        self.assertEqual(len(long.prompt), 400)
+
+    def test_the_reply_is_the_last_assistant_text_whole(self):
+        self.assertEqual(subagent(SUB, {}, fixture(), 5).reply, "done")
+        lines = [side("assistant", [{"type": "text", "text": "say"}], id="m1"),
+                 side("assistant", [{"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "first\n- a"}, {"type": "text", "text": " second "}], id="m2"),
+                 side("assistant", [{"type": "thinking", "thinking": "later"}], id="m3"),
+                 side("assistant", [{"type": "tool_use", "name": "Read", "id": "t1"}], id="m4")]
+        self.assertEqual(subagent(SUB, {}, lines, 5).reply, "first\n- a\nsecond")
+        long = subagent(SUB, {}, [side("assistant", [{"type": "text", "text": "y" * (TEXT_MAX + 50)}], id="m")], 5)
+        self.assertEqual((len(long.reply), long.reply[-1]), (TEXT_MAX, "…"))
+
+    def test_the_files_are_those_written_or_edited_once_in_order(self):
+        def use(name, i, **inp):
+            return side("assistant", [{"type": "tool_use", "name": name, "id": i, "input": inp}], id="m" + i)
+        lines = [use("Write", "1", file_path="a.py"), use("Edit", "2", file_path="b.py"), use("MultiEdit", "3", file_path="a.py"),
+                 use("NotebookEdit", "4", notebook_path="n.ipynb"), use("Read", "5", file_path="c.py"), use("Write", "1", file_path="z.py")]
+        self.assertEqual(subagent(SUB, {}, lines, 5).files, ("a.py", "b.py", "n.ipynb"))
+        many = [use("Write", str(i), file_path=f"f{i}.py") for i in range(FILES_MAX + 10)]
+        self.assertEqual(subagent(SUB, {}, many, 5).files, tuple(f"f{i}.py" for i in range(FILES_MAX)))
+        self.assertEqual(subagent(SUB, {}, [], 5).files, ())
 
     def test_the_steps_are_the_last_ones(self):
         a = subagent(SUB, {}, fixture(), 2)
