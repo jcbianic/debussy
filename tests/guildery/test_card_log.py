@@ -154,6 +154,20 @@ class Fold(unittest.TestCase):
         r2 = Lines().armed().frame().go().proof().ask("v1", validate=True).answer(verdict="refuse")
         self.assertEqual((r2.fold().validating, r2.fold().awaiting), (False, ""))
 
+    def test_validated_until_refused_reframed_reasked_or_new_go(self):
+        def validated():   # the builder appends in place: a fresh one per case
+            return Lines().armed().frame().go().proof().ask("v1", validate=True).answer(verdict="validate")
+        self.assertFalse(L.Journal().validated)
+        self.assertFalse(Lines().armed().frame().go().proof().ask("v1", validate=True).fold().validated)
+        self.assertTrue(validated().fold().validated)
+        self.assertTrue(validated().build().add("ready").fold().validated)
+        self.assertTrue(validated().ask("q3").fold().validated)
+        self.assertTrue(validated().answer(text="un mot").fold().validated)
+        self.assertFalse(validated().answer(verdict="refuse").fold().validated)
+        self.assertFalse(validated().answer(verdict="reframe").fold().validated)
+        self.assertFalse(validated().go().fold().validated)
+        self.assertFalse(validated().ask("v2", validate=True).fold().validated)
+
     def test_ready_blocked_refused(self):
         r = Lines().armed().frame().go().build()
         self.assertEqual((r.fold().ready, r.fold().built_at is not None), (False, True))

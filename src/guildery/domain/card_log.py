@@ -18,6 +18,9 @@ engine), `kind` one of KINDS, then the fields of that kind:
   ready: nothing more. blocked: why (1 to 500).
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
 
+`Journal.validated` is the fact that the Director validated the change: raised by an answer `validate`, cleared by a `refuse`,
+a `reframe`, a `go` or a new `ask` with validate=true; it stays up after `ready` (the board places the card before the orchestrator's `ready`).
+
 `fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
 a half-written one). `board_mode` is the mode a new idea gets: orchestrated unless "classic" is asked or the orchestrator prompt is missing.
 `refusal` says why a verb is refused in a given state. No I/O, no clock: the caller passes the lines.
@@ -58,6 +61,7 @@ class Journal:
     go_at: datetime | None = None       # the last go
     awaiting: str = ""                  # 'director' while a verdict, a question or a validation is open
     validating: bool = False            # a validation request is open
+    validated: bool = False             # the Director validated the change (until a refuse, reframe, go or new validation request)
     ready: bool = False                 # the orchestrator says the change is ready (build done, nothing refused since)
     built_at: datetime | None = None    # the last build since the Go
     proofs: int = 0                     # proofs deposited since the Go
@@ -183,7 +187,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     verdict_pending = False               # a frame waits for a go|reframe|close
     frame_qs: list[str] = []              # the open questions of the last frame
     asks: list[str] = []                  # the open asks (not validations)
-    validating = False
+    validating = validated = False
     last_work: tuple[str, int] | None = None   # (kind, position) of the last build|ready|blocked
     why = phase = ""
     last_build: tuple[int, datetime] | None = None
@@ -199,7 +203,7 @@ def fold(entries: Iterable[dict]) -> Journal:
             verdict_pending, frame_qs = True, [q for q in e["questions"]]
         elif kind == "ask":
             if e["validate"]:
-                validating = True
+                validating, validated = True, False
             else:
                 asks.append(e["id"])
         elif kind == "answer":
@@ -210,13 +214,13 @@ def fold(entries: Iterable[dict]) -> Journal:
             if v in _DECIDING:
                 verdict, verdict_at = v, at
                 if v == "go":
-                    go_at, go_i = at, i
+                    go_at, go_i, validated = at, i, False
                 if v in ("go", "reframe", "close"):
                     verdict_pending, frame_qs = False, []
                 if v == "reframe":
-                    refused_i = i
+                    refused_i, validated = i, False
             elif v in ("validate", "refuse"):
-                validating = False
+                validating, validated = False, v == "validate"
                 if v == "refuse":
                     refused_i = i
         elif kind == "phase":
@@ -236,7 +240,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
     return Journal(
         mode=mode, idea=idea, context=context, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
-        awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, ready=ready,
+        awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
         blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs, last_at=last_at)
