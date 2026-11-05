@@ -40,7 +40,8 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
 .sups { display: flex; align-items: stretch; gap: 12px; padding: 8px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; }
 .lead { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding-right: 12px; border-right: 1px solid var(--sk-line); }
 .cap { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 11.5px var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
-.note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sk-warn); white-space: nowrap; }
+.note { display: flex; align-items: flex-start; gap: 6px; margin: 0; max-width: 170px; font-size: 12.5px; font-weight: 600; color: var(--sk-warn); }
+.note > :first-child { flex: none; margin-top: 1px; }
 .chips { flex: 1 1 auto; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
 .chips li { flex: none; }
 .chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: 100%; min-width: 150px; max-width: 250px; padding: 5px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface, var(--sk-raised)); color: var(--sk-ink); text-align: left; cursor: pointer; font: 12px/1.35 var(--sk-font-ui); }
@@ -60,7 +61,7 @@ const tm = computed(() => props.view?.costs.find((c) => c.family.startsWith("tm-
 @media (max-width: 760px) {
   .sups { flex-wrap: wrap; gap: 8px; padding: 8px; }
   .lead { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-right: 0; padding-right: 0; min-width: 0; }
-  .note { white-space: normal; }
+  .note { max-width: none; }
   .chips { flex-basis: 100%; order: 3; }
   .cost { flex-direction: row; align-items: center; gap: 10px; margin-left: auto; border-left: 0; padding-left: 0; }
 }

@@ -59,7 +59,7 @@ watch(() => props.tab, () => nextTick(reveal));
       <SupervisorIncidents v-else-if="tab === 'incidents'" :view="view" :id="id" :now="now" @count="(n) => (read = { ...read, incidents: n })" />
       <SupervisorActions v-else-if="tab === 'actions'" :view="view" :id="id" @count="(n) => (read = { ...read, actions: n })" />
       <SupervisorParler v-else-if="tab === 'parler'" :view="view" :id="id" :now="now" />
-      <p v-else class="soon">Cet onglet n'est pas encore branché.</p>
+      <SupervisorPostmortem v-else :view="view" :id="id" />
     </div>
   </section>
 </template>
@@ -89,7 +89,6 @@ h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 600 1
 .cnt { padding: 0 7px; border-radius: 99px; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11.5px var(--sk-font-mono); }
 .fold { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--sk-ink2); font: 500 13px var(--sk-font-ui); cursor: pointer; white-space: nowrap; }
 .body { padding: 12px 16px 14px; min-width: 0; }
-.soon { margin: 0; color: var(--sk-ink3); font-size: 13px; }
 @media (max-width: 760px) {
   .head { grid-template-columns: 1fr; padding: 10px 12px 4px; }
   .who { gap: 4px 10px; }

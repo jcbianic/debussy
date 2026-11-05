@@ -66,7 +66,7 @@ export function chipsOf(view: SupervisionView | null | undefined, waits: Set<str
 
 // ── La sélection dans l'URL : ?sup=<id>&tab=…&gray=1 ──
 export const TM_TABS = ["tickets", "incidents", "actions", "parler", "postmortem"] as const;
-export const BM_TABS = ["rapport", "boite", "parler"] as const;
+export const BM_TABS = ["rapport", "boite", "parler", "postmortem"] as const;
 export type Tab = (typeof TM_TABS)[number] | (typeof BM_TABS)[number];
 export type Selection = { sup: string | null; tab: Tab; gray: boolean };
 const SUP_ID = /^(tm-[a-z0-9]+-[1-9][0-9]*|boardmaster)$/;
