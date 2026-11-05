@@ -317,10 +317,10 @@ class Supervision:
     def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> str:
         kind = _kind(instance)
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
-        memo = _read(self._home / MEMO.format(instance)) or "(none yet)"
+        memo = quoted(_read(self._home / MEMO.format(instance))) or "(none yet)"   # quoted: never an inbox line (review 2 Q1)
         parts = [role.rstrip("\n"), "",
                  f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget,
-                 "## Memo (your previous sessions)", memo.rstrip("\n"),
+                 "## Memo (your previous sessions)", memo,
                  "## Inbox", _inbox_text(inbox),
                  *_body(kind, brief),
                  "## Your verbs and caps", _VERBS[kind],
