@@ -268,5 +268,31 @@ class Reading(Case):
         self.assertEqual(self.refused(self.j.thread, ID).code, 3)
 
 
+
+class SupervisorCaller(Case):
+    """An `answer` is the Director's: a supervisor's session (GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record)
+    never writes one. The environment is passed explicitly."""
+
+    def journal(self, sid):
+        rec = self.home / "runtime/sessions" / f"{sid}.json"
+        rec.parent.mkdir(parents=True, exist_ok=True)
+        rec.write_text(json.dumps({"id": sid, "role": {"S-tm": "tm-self-1", "S-bm": "boardmaster", "S-card": "card-x"}[sid]}))
+        return CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git,
+                           clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": sid})
+
+    def test_a_supervisor_cannot_answer_for_the_director(self):
+        self.arm()
+        for sid in ("S-tm", "S-bm"):
+            with self.subTest(sid=sid), self.assertRaises(CardRefused) as caught:
+                self.journal(sid).record(ID, "answer", sender="director", verdict="go")
+            self.assertEqual(caught.exception.code, 3)
+        self.assertEqual([e["kind"] for e in self.j.thread(ID)], ["armed"])
+
+    def test_a_card_session_still_writes_its_own_lines(self):
+        self.arm()
+        self.go()
+        self.journal("S-card").record(ID, "say", type="update", text="ça avance")
+        self.assertEqual([e["kind"] for e in self.j.thread(ID)], ["armed", "answer", "say"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from guildery.domain.policy import Policy  # noqa: E402
 from guildery.repository.settings import Settings as Conf  # noqa: E402
+from guildery.service.ledger import Ledger as Quota  # noqa: E402
+from guildery.service.sessions import SessionError, Sessions  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.supervision import Supervision, Wake  # noqa: E402
 from tests.guildery.test_sessions import CONF, NOW, Case, FakeGit  # noqa: E402
@@ -345,6 +348,53 @@ class Caps(Sup):
         self.assertEqual((w.status, w.cause), ("held", "concurrent"))
         self.end(self.svc.list(status="running")[0], cost=0.1)
         self.assertEqual(self.wake("tm-other-1").status, "opened")
+
+
+
+class Guards(Sup):
+    """A supervisor's session (GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director
+    (Sessions.tell is his) and never wakes a supervisor (the tick, the Director or a dispatcher does). The environment is
+    passed explicitly: a test run inside a session inherits the variable."""
+
+    def caller(self, sid, role):
+        self.put(f"runtime/sessions/{sid}.json", {"id": sid, "role": role, "agent": "claude", "status": "done", "session": sid,
+                                                  "started_at": "2026-11-03T09:00:00+01:00", "scope": {}, "cwd": "/x"})
+        return {"GUILDERY_SESSION_ID": sid}
+
+    def sessions(self, environ) -> Sessions:
+        settings = Conf.load(self.home, {}, now=NOW.timestamp())
+        return Sessions(self.store, settings, self.agent, Quota(self.store, settings, home=self.home, clock=lambda: self.now),
+                        home=self.home, policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [],
+                                                                 "issue_gestures": {}}, SUP_POLICY),
+                        clock=lambda: self.now, alive=lambda pid: True, environ=environ)
+
+    def test_a_supervisor_cannot_tell_a_session_as_the_director(self):
+        target = self.svc.open("card-c1", "run the card")
+        self.end(target, cost=0.1)
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster"), ("S-dis", "dispatch-self")):
+            with self.subTest(role=role), self.assertRaises(SessionError) as caught:
+                self.sessions(self.caller(sid, role)).tell(target.id, "Go, je valide.")
+            self.assertEqual(caught.exception.code, 3)
+        self.assertFalse((self.home / "runtime/tell").exists())
+        self.assertEqual(len(self.agent.launches), 1)
+
+    def test_a_card_session_or_no_session_tells_as_before(self):
+        target = self.svc.open("card-c1", "run the card")
+        self.end(target, cost=0.1)
+        told = self.sessions(self.caller("S-card", "card-c2")).tell(target.id, "hello")
+        self.assertEqual(told.outcome, "resumed")
+
+    def test_a_supervisor_cannot_wake_one(self):
+        for sid, role in (("S-tm", "tm-self-1"), ("S-bm", "boardmaster")):
+            with self.subTest(role=role):
+                w = self.sup(environ=self.caller(sid, role)).wake("tm-self-2", "r", BRIEF)
+                self.assertEqual((w.status, w.cause), ("refused", "caller"))
+        self.assertEqual(self.agent.launches, [])
+
+    def test_a_dispatcher_or_no_session_wakes_and_the_ledger_names_the_dispatcher(self):
+        w = self.sup(environ=self.caller("S-dis", "dispatch-self")).wake("tm-self-1", "r", BRIEF, by="dispatch-self")
+        self.assertEqual(w.status, "opened")
+        self.assertEqual(self.sup(environ={}).wake("tm-self-2", "r", BRIEF).status, "opened")
 
 
 if __name__ == "__main__":

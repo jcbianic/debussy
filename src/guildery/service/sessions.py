@@ -61,7 +61,7 @@ from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
-from guildery.service.switches import Switches
+from guildery.service.switches import Switches, supervisor_caller
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 STEPS = 200                 # /api/session?id= of bin/console: the last 200 steps...
@@ -379,7 +379,11 @@ class Sessions:
         """The Director's message to a session (the console's « Écris à cette session »). It waits in
         runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
         (`open(..., resume=<its last run>, force=True)`) when none does. A conversation turn takes
-        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code)."""
+        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code). A supervisor's session (the
+        caller's GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director (SessionError 3)."""
+        who = supervisor_caller(self._home, self._environ, self._settings)
+        if who:
+            raise SessionError(f"refusing to tell as the Director: {who} is a supervisor, its word is never the Director's", 3, "supervisor")
         rec = self._record(self._resolve(id))
         if not message.strip():
             raise SessionError("empty message", 2)

@@ -56,7 +56,7 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.switches import Switches
+from guildery.service.switches import Switches, supervisor_caller
 
 TAIL_BYTES = 64 * 1024
 ENGINE = "runtime/cards/{}.engine.json"
@@ -169,6 +169,9 @@ class Supervision:
         dispatcher, director). ValueError: not a supervisor's instance."""
         if not _INSTANCE.fullmatch(instance or ""):
             raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
+        who = supervisor_caller(self._home, self._environ, self._settings)
+        if who and not who.startswith("dispatch-"):
+            return Wake("refused", cause="caller", reason=f"{who}: a supervisor never wakes a supervisor (the tick, the Director or a dispatcher does)")
         now = self._clock()
         switches = Switches(self._home, self._settings)
         for flag in ("NO_IMPROVE", "PAUSE"):

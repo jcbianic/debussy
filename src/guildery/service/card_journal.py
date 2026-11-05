@@ -36,7 +36,7 @@ from ..domain.moment import PARIS
 from ..repository.git import Git, GitError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
-from .switches import Switches
+from .switches import Switches, supervisor_caller
 
 CARDS_DIR = "memory/log/cards"
 LOCKS_DIR = "runtime/cards"
@@ -65,8 +65,11 @@ class CardJournal:
     """`home`: the state's root (GUILDERY_HOME), `store` its files, `settings` guildery.conf, `git` its checkout (the worktree of a
     build); `clock()` the aware now (default: Paris)."""
 
-    def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, *, clock: Callable[[], datetime] | None = None):
+    def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, *, clock: Callable[[], datetime] | None = None,
+                 environ: Mapping[str, str] | None = None):
+        """`environ`: the caller's environment (default: this process's): a supervisor's session writes no Director line."""
         self._home, self._store, self._git = Path(home), store, git
+        self._settings, self._environ = settings, environ
         self._switches = Switches(self._home, settings)
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._folded: dict[Path, tuple[tuple[int, int], Journal]] = {}   # journal file -> (its mtime_ns and size, its fold)
@@ -78,7 +81,7 @@ class CardJournal:
         code_root = Path(code_root)
         settings = Settings.load(code_root, env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
-        return cls(state, StateStore(state), settings, Git(state))
+        return cls(state, StateStore(state), settings, Git(state), environ=env)
 
     # ------------------------------------------------------------------ reading
 
@@ -182,6 +185,10 @@ class CardJournal:
             raise CardRefused(2, f"kind: one of {'|'.join(card_log.KINDS)}", (f"kind: one of {'|'.join(card_log.KINDS)}",))
         if sender != _SENDER.get(kind, "orchestrator"):
             raise CardRefused(2, f"from: a {kind} line is the {_SENDER.get(kind, 'orchestrator')}'s", (f"from: {_SENDER.get(kind, 'orchestrator')}",))
+        if sender == "director":
+            who = supervisor_caller(self._home, os.environ if self._environ is None else self._environ, self._settings)
+            if who:
+                raise CardRefused(3, f"{who}: a supervisor never writes the Director's line ({kind})")
         if sender == "orchestrator" and self._switches.on("NO_IMPROVE"):
             raise CardRefused(3, self._switches.refusal("NO_IMPROVE"))
         try:
