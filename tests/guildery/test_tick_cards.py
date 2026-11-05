@@ -441,9 +441,8 @@ class Grants(Cards):
 ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
 
 
-class Routed(Cards):
-    """SUP-14: with SUP_BM on and its acts talk or on, a blocked, capped or budget card is one message in the Board Master's
-    inbox, not a governor mail; down, PAUSE or acts off: the governor's mail as before. Said once whatever the route."""
+class RoutedCase(Cards):
+    """SUP_BM on, SUP_BM_ACTS `acts`, a supervision port: the Board Master's inbox and three escalating cards."""
 
     acts = "talk"
 
@@ -469,6 +468,10 @@ class Routed(Cards):
     def budget(self):
         self.armed()
         self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+
+class Routed(RoutedCase):
+    """SUP-14: with SUP_BM on and its acts talk or on, a blocked, capped or budget card is one message in the Board Master's
+    inbox, not a governor mail; down, PAUSE or acts off: the governor's mail as before. Said once whatever the route."""
 
     def test_blocked_capped_and_budget_go_to_the_board_master_once_and_never_to_the_governor(self):
         for name, kind in (("blocked", "card-blocked"), ("capped", "card-capped"), ("budget", "card-budget")):
@@ -509,6 +512,101 @@ class Routed(Cards):
                 self.assertTrue(text.startswith("---\nfrom: cards\ncard: d1\n"), text)
                 self.assertNotIn("forwarded", text)
                 self.assertIn("cards: d1 card-blocked, told to the governor", self.cards_log())
+
+
+class Forwarded(RoutedCase):
+    """SUP-14: an escalation pending in the Board Master's inbox goes back to the governor, its mail as it was plus a
+    `forwarded: boardmaster` line, and the file to inbox/boardmaster/forwarded/, when the route flips back to the governor or
+    it stays unread SUP_BM_ESCALATE_MIN minutes; never one a wake of the Board Master saw, never a task-master's message.
+    Never in both places, never in neither."""
+
+    def escalated(self):
+        self.blocked()
+        self.step()
+        [f] = self.bm_inbox()
+        return f
+
+    def forwarded(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster/forwarded"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def assert_forwarded_once(self, f):
+        [(name, text)] = self.mails().items()
+        self.assertEqual(name, "card-blocked-d1.md")
+        self.assertTrue(text.startswith("---\nfrom: cards\nforwarded: boardmaster\ncard: d1\n"), text)
+        self.assertIn("[@cards] carte d1 bloquée", text)
+        self.assertEqual((self.bm_inbox(), [g.name for g in self.forwarded()]), ([], [f.name]))
+
+    def test_a_flip_to_acts_off_forwards_the_pending_one_once(self):
+        f = self.escalated()
+        self.acts = "off"
+        self.step()
+        self.step()
+        self.assert_forwarded_once(f)
+        self.assertTrue(any("forwarded from the boardmaster to the governor" in l for l in self.cards_log()))
+
+    def test_the_board_master_down_forwards_it_even_with_no_orchestrated_card_left(self):
+        f = self.escalated()
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.put("runtime/supervision/boardmaster-down.json", {"since": "x", "failures": 2})
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_one_left_unread_past_the_delay_is_forwarded_once(self):
+        f = self.escalated()
+        self.now += timedelta(minutes=29)
+        self.step()
+        self.assertEqual(self.mails(), {})
+        self.now += timedelta(minutes=1)
+        self.step()
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_the_delay_is_sup_bm_escalate_min(self):
+        f = self.escalated()
+        self.now += timedelta(minutes=5)
+        self.step(conf=ROUTED.format("talk") + 'SUP_BM_ESCALATE_MIN="5"\n')
+        self.assert_forwarded_once(f)
+
+    def test_one_a_running_or_done_wake_saw_is_not_forwarded(self):
+        for status in ("running", "done"):
+            with self.subTest(status=status):
+                self.setUp()
+                self.acts = "talk"
+                f = self.escalated()
+                self.session("bm1", "boardmaster", "", self.now, status=status)
+                self.put("runtime/supervision/wakes/boardmaster.json", {"run": "bm1", "at": "x", "reason": "inbox", "inbox": [f.name]})
+                self.now += timedelta(hours=2)
+                self.acts = "off"
+                self.step()
+                self.assertEqual((self.mails(), self.bm_inbox()), ({}, [f]))
+
+    def test_one_a_failed_wake_saw_is_forwarded(self):
+        f = self.escalated()
+        self.session("bm1", "boardmaster", "", self.now, status="failed")
+        self.put("runtime/supervision/wakes/boardmaster.json", {"run": "bm1", "at": "x", "reason": "inbox", "inbox": [f.name]})
+        self.now += timedelta(hours=1)
+        self.step()
+        self.assert_forwarded_once(f)
+
+    def test_a_task_master_message_is_never_touched(self):
+        h = self.beat()
+        f = h._ports.supervision.post("boardmaster", "card d1 needs you", sender="tm-self-1")
+        self.armed()
+        self.now += timedelta(hours=2)
+        self.acts = "off"
+        self.step()
+        self.assertEqual((self.mails(), self.bm_inbox(), self.forwarded()), ({}, [f], []))
+
+    def test_a_flip_to_talk_leaves_the_governor_mails_and_copies_nothing(self):
+        self.acts = "off"
+        self.blocked()
+        self.step()
+        before = self.mails()
+        self.acts = "talk"
+        self.step()
+        self.assertEqual((self.mails(), self.bm_inbox()), (before, []))
+        self.assertEqual(list(before), ["card-blocked-d1.md"])
 
 
 if __name__ == "__main__":

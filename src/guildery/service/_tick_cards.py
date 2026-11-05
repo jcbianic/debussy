@@ -29,6 +29,8 @@ A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, 
 `held_since` (its instant) and `held_why` (the limits' cause: PAUSE, POOL, five-hour...) in the state, kept by the refusals
 that follow and cleared by a start or a resume (the supervision's `held` class, SUP-2). Each resume is one line of the action
 ledger runtime/supervision/actions.jsonl {at, by: tick, verb: resume, card, run: <the new run>}, an incident's remedy.
+First, _tick_escalate.sweep: the escalations left unread in the Board Master's inbox, or whose route went back to the
+governor, forwarded to him (SUP-14).
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
@@ -59,6 +61,10 @@ def cards(p: Pass, x: Ports) -> None:
         return p.step(f"{STEP}: orchestrated cards' sessions started, resumed and told (not run under --dry-run)")
     if p.switches.on("NO_IMPROVE"):
         return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
+    try:
+        _tick_escalate.sweep(p, x, p.clock())
+    except Exception as e:   # the forwarding never stops the step
+        p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
     live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
