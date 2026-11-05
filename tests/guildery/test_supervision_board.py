@@ -240,5 +240,61 @@ class Activity(ActivityCase):
         self.assertEqual(self.activity["retired"], ["tm-self-3"])
 
 
+class InstanceDetail(ActivityCase):
+    """SupervisionBoard.instance(id) (SUP-16): what a supervisor did, for the Actions tab of its sheet on the board."""
+
+    def test_its_actions_are_its_settled_ledger_lines_newest_first_an_aside_once(self):
+        d = self.board().instance("tm-self-1")
+        self.assertEqual([a["verb"] for a in d["actions"]],
+                         ["memo", "escalate", "note", "nudge", "aside", "look", "note", "stop", "look"])
+        aside = d["actions"][4]
+        self.assertEqual((aside["result"], aside["cost_usd"]), ("ok digest", 0.03))
+        self.assertTrue(d["actions"][3]["result"].startswith("refused: "))
+        self.assertEqual(d["actions"][0]["at"].tzinfo is not None, True)
+
+    def test_its_actions_keep_seven_days_and_two_hundred_at_most(self):
+        with (self.home / "runtime/supervision/actions.jsonl").open("a") as f:
+            f.write('{"at": "2026-10-20T10:00:00+02:00", "by": "tm-self-1", "verb": "look", "card": "old", "result": "ok"}\n')
+            for n in range(250):
+                f.write(f'{{"at": "2026-11-05T09:{n % 60:02d}:00+01:00", "by": "tm-self-1", "verb": "look", "card": "c{n}", "result": "ok"}}\n')
+        acts = self.board().instance("tm-self-1")["actions"]
+        self.assertEqual(len(acts), 200)
+        self.assertNotIn("old", [a["card"] for a in acts])
+
+    def test_its_wakes_are_its_session_records_with_the_ledger_s_reason(self):
+        _, s1, _, _ = self.seeded["cards"]
+        s0 = self.seeded["cards"][0]
+        wakes = self.board().instance("tm-self-1")["wakes"]
+        self.assertEqual([(w["run"], w["status"], w["cost_usd"]) for w in wakes], [("w-tm1", "done", 0.42), ("w-tm1a", "done", 0.15)])
+        self.assertEqual([w["reason"] for w in wakes], [f"changed: {s1} run-silent", f"changed: {s0} run-silent"])
+        self.assertIsNotNone(wakes[0]["ended_at"])
+
+    def test_a_wake_missing_from_the_ledger_takes_its_reason_from_its_wake_file(self):
+        p = self.home / "runtime/supervision/actions.jsonl"
+        p.write_text("".join(l + "\n" for l in p.read_text().splitlines() if '"verb": "wake"' not in l))
+        self.assertEqual([w["reason"] for w in self.board().instance("tm-self-1")["wakes"]][0], f"changed: {self.seeded['cards'][1]} run-silent")
+        self.assertEqual([w["reason"] for w in self.board().instance("tm-self-1")["wakes"]][1], "")
+
+    def test_its_notes_asides_and_today_s_spend(self):
+        s0, s1, _, _ = self.seeded["cards"]
+        d = self.board().instance("tm-self-1")
+        self.assertEqual([(n["card"], n["topic"]) for n in d["notes"]], [(s1, "escalated"), (s0, "diagnosis")])
+        self.assertEqual([a["q"] for a in d["asides"]], ["Et le sous-agent ?", "Que fait bin/test ?"])
+        self.assertEqual(d["spent_today"], {"wakes_usd": 0.57, "asides_usd": 0.03})
+        self.assertIsNone(d["postmortem"])
+        self.assertEqual((d["id"], d["at"]), ("tm-self-1", T0))
+
+    def test_a_retired_instance_reads_and_an_unknown_one_is_a_key_error(self):
+        d = self.board().instance("tm-self-3")
+        self.assertEqual([a["verb"] for a in d["actions"]], ["memo", "rebase", "look"])
+        with self.assertRaises(KeyError):
+            self.board().instance("tm-self-9")
+
+    def test_reading_the_detail_writes_nothing(self):
+        before = self.tree()
+        self.board().instance("tm-self-1")
+        self.assertEqual(self.tree(), before)
+
+
 if __name__ == "__main__":
     unittest.main()
