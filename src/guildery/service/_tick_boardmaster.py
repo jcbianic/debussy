@@ -14,7 +14,7 @@ After the task-masters, each pass:
               the day's cap, SUP_CONCURRENT, busy) saves nothing and is tried again next pass.
 
   runtime/supervision/boardmaster.json   {digest, at, run, status, counted, pending: {digest}, failures, last_failure_at,
-                                         day: {date, wakes, cost_usd}}: the tick is its only writer
+                                         day: {date, wakes, cost_usd}, incidents_error}: the tick is its only writer
   runtime/supervision/boardmaster-down.json   {since, failures, run, status}: the console's « Board Master en panne »
 A dry run (--dry-run) prints `act: wake boardmaster (<reason>)` and writes nothing.
 """
@@ -59,7 +59,7 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
     live = {cid: s for cid, s in scans.items() if s.card_class.cls != "closed"}
     rows = sorted((cid, s.card_class.cls) for cid, s in live.items())
     inbox = _names(p)
-    incidents = _incidents(x)
+    incidents = _incidents(p, x, doc)
     last = next((i.episode for i in reversed(incidents) if i.episode), "")
     recent = any(i.at is not None and i.at >= now - timedelta(hours=24) for i in incidents)
     registry = _registry(x)
@@ -213,11 +213,21 @@ def _proposals(p: Pass, x: Ports) -> list[dict]:
     return lines
 
 
-def _incidents(x: Ports) -> list:
+def _incidents(p: Pass, x: Ports, doc: dict) -> list:
+    """The incidents of 7 days; [] when unreadable, said once per distinct error (`incidents_error` in the state, cleared once
+    readable again): the digest's last episode is then "", which can wake the Board Master on a board that did not change."""
     try:
-        return x.supervision.incidents(7)
-    except Exception:
+        out = x.supervision.incidents(7)
+    except Exception as e:
+        why = f"{type(e).__name__}: {e}"[:200]
+        if doc.get("incidents_error") != why:
+            p.log(f"supervise: {BM} incidents unreadable, read as none ({why})")
+            doc["incidents_error"] = why
+            p.write(p.home / STATE, doc)
         return []
+    if doc.pop("incidents_error", None) is not None:
+        p.write(p.home / STATE, doc)
+    return out
 
 
 def _registry(x: Ports) -> list[tuple[str, int, int, bool]]:

@@ -543,6 +543,19 @@ class BoardMaster(BoardMasterCase):
         self.tick(200)
         self.assertEqual((self.bms(), self.state()), ([], None))
 
+    def test_unreadable_incidents_are_logged_once_per_distinct_error(self):
+        # review 3 S1.5: they read as none, so the digest's last episode is "" (a board that did not change can wake it): said
+        from unittest import mock
+        for k, error in enumerate([OSError("disk"), OSError("disk"), OSError("disk"), ValueError("bad line")]):
+            with mock.patch.object(Supervision, "incidents", side_effect=error):
+                self.tick(k)
+        said = [l for l in self.log() if "incidents unreadable" in l]
+        self.assertEqual(len(said), 2, said)
+        self.assertIn("OSError: disk", said[0])
+        self.assertIn("ValueError: bad line", said[1])
+        self.tick(5)
+        self.assertNotIn("incidents_error", self.state())
+
     def test_no_improve_with_an_inbox_launches_nothing_in_24_hourly_ticks(self):
         self.put("operating/NO_IMPROVE", "pause\n")
         self.post()
