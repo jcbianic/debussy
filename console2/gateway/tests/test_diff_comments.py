@@ -177,9 +177,9 @@ def test_a_batch_goes_to_the_cards_session_as_blocking_then_is_served_as_sent(cl
 def test_comments_are_considered_once_a_later_run_of_the_card_ends(client):
     f, h, i = the_line(detail(client, J1)["diff"], "quatre")
     assert post(client, {"kind": "comment", "task": J1, "comments": [{"file": f, "hunk": h, "line": i, "text": "à retirer"}]}).status_code == 200
-    session(f"s-{J1}-b", f"improve-{J1}", "running", -1)
-    assert detail(client, J1)["comments"][0]["status"] == "sent"      # la reprise tourne encore
-    session(f"s-{J1}-b", f"improve-{J1}", "done", -1, -2)
+    session(f"s-{J1}-b", f"improve-{J1}", "running", -60)
+    assert detail(client, J1)["comments"][0]["status"] == "sent"      # la reprise tourne encore (démarrée dans 60 min : bien après l'heure réelle du retour, même si la suite a duré)
+    session(f"s-{J1}-b", f"improve-{J1}", "done", -60, -61)
     (c,) = detail(client, J1)["comments"]
     assert c["status"] == "considered" and c["consumedIteration"] == 2
 
