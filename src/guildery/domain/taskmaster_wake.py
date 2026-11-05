@@ -199,7 +199,7 @@ def _acts(card: str, since: datetime, acts: Iterable[Mapping]) -> str:
         at = moment.parse(a.get("at")) if isinstance(a, Mapping) and isinstance(a.get("at"), str) else None
         if at is None or a.get("card") != card or at < since:
             continue
-        out.append(f"{a.get('verb')} by {a.get('by')} {_hm(at)}")
+        out.append(f"{_flat(a.get('verb'))} by {_flat(a.get('by'))} {_hm(at)}")
     return ", ".join(out) or "none"
 
 
@@ -211,7 +211,7 @@ def _card(c: CardClass, prev: str, sig: Signals | None, entries: list[Mapping], 
     if sig is not None:
         j = sig.journal
         if c.cls in _WAIT_CLASSES:
-            parts += [f"ask {sig.wait_item}" if sig.wait_item else "ask ?",
+            parts += [f"ask {_flat(sig.wait_item)}" if sig.wait_item else "ask ?",
                       "Director active after the ask" if sig.director_active else "Director not seen since the ask",
                       f"flag note: {_flag_note(c.card, entries, sig.wait_since)}"]
         else:
@@ -224,8 +224,8 @@ def _card(c: CardClass, prev: str, sig: Signals | None, entries: list[Mapping], 
             if c.cls == "restarts-spent":
                 parts.append(f"resumes spent {sig.respawns}")
             if j.phase:
-                parts.append(f"phase {j.phase}")
-            parts.append(f"run {sig.run_id} {sig.run_status}" if sig.run_id else "no run")
+                parts.append(f"phase {_flat(j.phase)}")
+            parts.append(f"run {_flat(sig.run_id)} {_flat(sig.run_status)}" if sig.run_id else "no run")
             if sig.activity_at is not None and sig.run_status == "running":
                 parts.append(f"activity {_age(sig.activity_at, now)} ago")
             if sig.run_status == "running":
@@ -233,7 +233,7 @@ def _card(c: CardClass, prev: str, sig: Signals | None, entries: list[Mapping], 
     lines = [" · ".join([head, *parts])]
     second = []
     if sig is not None and sig.run_status == "running" and c.cls not in _WAIT_CLASSES:
-        second.append(f"in flight: {sig.in_flight.name} {_age(sig.in_flight.since, now)}" if sig.in_flight else "in flight: none")
+        second.append(f"in flight: {_flat(sig.in_flight.name)} {_age(sig.in_flight.since, now)}" if sig.in_flight else "in flight: none")
     ep = _episode(c, sig, now)
     if ep is not None and c.cls not in _WAIT_CLASSES:
         second += [f"episode {ep.id}", f"acts this episode: {_acts(c.card, ep.since, acts)}"]
