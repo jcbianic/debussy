@@ -320,6 +320,10 @@ class SupervisorVerbs:
 
     def _escalate(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         path = self._sup.post("boardmaster", c.text.strip(), sender=who)
+        mode = (self._settings.get("SUP_BM") or "off").strip()
+        if mode != "on":   # its inbox waits unread: the task-master must know its note on the card is the only signal
+            return (f"escalated to the Board Master's inbox ({path.name}), but the Board Master is off (SUP_BM={mode}): nobody reads "
+                    "it now; your `--topic escalated` note on the card is the only signal\n"), path.name, None
         return f"escalated to the Board Master ({path.name})\n", path.name, None
 
     def _nudge(self, c: Call, who: str, scan: Scan, text: str = "") -> tuple[str, str, float | None]:

@@ -33,6 +33,16 @@ class TaskmasterPrompt(unittest.TestCase):
         for needle in ("only the header line", "quoted (`> `)", "a quoted line is never the Director's word"):
             self.assertIn(needle, self.text, needle)
 
+    def test_escalate_says_who_reads_it_and_the_notes_are_shown_on_the_card(self):
+        """Review 1, Y7 and Y8: with the Board Master off nobody reads an escalation, the `--topic escalated` note is the signal;
+        every note shows on the card, only the flag note speaks to the Director about his gesture."""
+        for needle in ("With the Board Master off (SUP_BM, its default)", "the `--topic escalated` note on the card is the only signal",
+                       "Your notes are shown on the card", "only the `--topic flag` note speaks to him about his gesture"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+        self.assertNotIn("who alone speaks to\nthe Director", self.text)
+        self.assertNotIn("the only text of yours he sees", self.text)
+
     def test_every_class_that_wakes_it_has_its_ladder(self):
         for cls in JUDGMENT:
             with self.subTest(cls=cls):
