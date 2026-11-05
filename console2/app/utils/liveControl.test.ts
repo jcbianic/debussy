@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costByContextRole, errorsByMessage, slotCeiling, watchItems, windowOf } from "./liveControl.ts";
+import { blockedHead, costByContextRole, errorsByMessage, slotCeiling, watchItems, windowOf } from "./liveControl.ts";
 
 const NOW = Date.parse("2026-10-29T10:00:00Z");
 const u = (costUsd: number) => ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0, costUsd });
@@ -19,6 +19,29 @@ test("à surveiller : agents suspendus, carte bloquée relançable, quota, machi
   assert.deepEqual(items.map((i) => i.key), ["agents", "blk-t2", "inc-k", "quota-5 h", "cpu", "fail-s1"]);
   assert.equal(items.find((i) => i.key === "blk-t2")!.retry, "t2");
   assert.equal(items.find((i) => i.key === "fail-s1")!.to, "/sessions/s1");
+});
+test("à surveiller : une carte retenue faute de place attend, elle n'est pas en échec", () => {
+  const items = watchItems({
+    ...base,
+    cards: [
+      { task: "t4", title: "Retenue", blocked: { kind: "framing", reason: "pool plein", at: "x", pool: { running: 2, max: 2 } } },
+      { task: "t5", title: "Cassée", blocked: { kind: "framing", reason: "boom", at: "x" } },
+    ],
+  });
+  const t4 = items.find((i) => i.key === "blk-t4")!, t5 = items.find((i) => i.key === "blk-t5")!;
+  assert.equal(t4.title, "En attente d'une place");
+  assert.equal(t4.sev, "moyen");
+  assert.equal(t4.detail, "Retenue : pool plein : 2/2");
+  assert.ok(!/échec/i.test(t4.title + t4.detail));
+  assert.equal(t5.title, "Cadrage en échec");
+  assert.equal(t5.sev, "haut");
+  assert.equal(t5.detail, "Cassée : boom");
+  assert.deepEqual(items.map((i) => i.key), ["blk-t5", "blk-t4"]);
+});
+test("blockedHead : en attente d'une place avec un pool, cadrage en échec sans, livraison arrêtée", () => {
+  assert.deepEqual(blockedHead({ kind: "framing", reason: "pool plein", at: "x", pool: { running: 2, max: 2 } }), { waiting: true, label: "en attente d'une place", cause: "pool plein : 2/2" });
+  assert.deepEqual(blockedHead({ kind: "framing", reason: "boom", at: "x" }), { waiting: false, label: "cadrage en échec", cause: "boom" });
+  assert.deepEqual(blockedHead({ kind: "delivery", reason: "tests", at: "x" }), { waiting: false, label: "arrêtée", cause: "tests" });
 });
 test("coût par contexte et rôle : la carte donne le contexte, « inconnu » sinon", () => {
   const r = costByContextRole([{ task: "a", role: "build", usage: u(2) }, { task: "a", role: "build", usage: u(1) }, { task: "z", role: "review", usage: u(5) }], [{ task: "a", context: "libon" }]);

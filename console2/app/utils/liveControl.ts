@@ -1,6 +1,7 @@
 // Dérivations pures du panneau de contrôle branché sur le cœur. Elles ne disent que ce que le cœur mesure : ni modèle, ni lieu,
 // ni cause d'échec classée. Les sessions sont les plus récentes (50 au plus) : les chiffres valent pour cette fenêtre, pas par jour.
 import type { CardView, IncidentView, SessionRole, SessionView } from "../../contract/contract.ts";
+import { L } from "./labels.ts";
 
 export type WatchItem = { key: string; sev: "haut" | "moyen"; title: string; detail: string; to?: string; retry?: string };
 export type WatchInput = {
@@ -21,6 +22,13 @@ const INCIDENT: Record<string, [string, (i: { threshold: number }) => string]> =
 // Le titre de chaque type d'incident, dans l'ordre où l'Accueil les range.
 export const INCIDENT_TITLE: Record<string, string> = Object.fromEntries(Object.entries(INCIDENT).map(([type, [title]]) => [type, title]));
 const HOUR = 3_600_000;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// Ce que dit une carte retenue : une carte qui attend une place (`blocked.pool`) n'a rien raté, le cœur la relance seul ; seul un vrai échec est un échec.
+export function blockedHead(b: NonNullable<CardView["blocked"]>): { waiting: boolean; label: string; cause: string } {
+  if (b.pool) return { waiting: true, label: L.tile.waitingSlot, cause: `pool plein : ${b.pool.running}/${b.pool.max}` };
+  return { waiting: false, label: b.kind === "framing" ? L.tile.framingFailed : L.tile.stopped, cause: b.reason };
+}
 
 // Ce qui demande un geste maintenant, dans l'ordre de gravité. Seuls les gestes que le cœur porte sont proposés (ouvrir, relancer une carte bloquée).
 export function watchItems(w: WatchInput): WatchItem[] {
@@ -30,7 +38,11 @@ export function watchItems(w: WatchInput): WatchItem[] {
     const [title, text] = INCIDENT[i.type] ?? [i.type, () => ""];
     out.push({ key: `inc-${i.key}`, sev: "moyen", title, detail: `${i.task} · ${text(i)}`, to: `/board/tasks/${i.task}` });
   }
-  for (const c of w.cards) if (c.blocked) out.push({ key: `blk-${c.task}`, sev: "haut", title: c.blocked.kind === "framing" ? "Cadrage en échec" : "Livraison arrêtée", detail: `${c.title ?? c.task} : ${c.blocked.reason}`, to: `/board/tasks/${c.task}`, retry: c.task });
+  for (const c of w.cards) {
+    if (!c.blocked) continue;
+    const h = blockedHead(c.blocked), title = h.waiting ? cap(h.label) : c.blocked.kind === "framing" ? "Cadrage en échec" : "Livraison arrêtée";
+    out.push({ key: `blk-${c.task}`, sev: h.waiting ? "moyen" : "haut", title, detail: `${c.title ?? c.task} : ${h.cause}`, to: `/board/tasks/${c.task}`, retry: c.task });
+  }
   for (const q of w.quota) if (q.percent >= 80) out.push({ key: `quota-${q.label}`, sev: q.percent >= 95 ? "haut" : "moyen", title: `Quota ${q.label}`, detail: `${Math.round(q.percent)} % consommés.` });
   if (w.host) {
     if (w.host.cpu >= 90) out.push({ key: "cpu", sev: "moyen", title: "Machine saturée", detail: `CPU à ${Math.round(w.host.cpu)} %.` });
