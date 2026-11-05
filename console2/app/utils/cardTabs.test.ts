@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, proofTab, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
 import { awaitsYou, rowsOf } from "./exchanges.ts";
@@ -242,28 +242,22 @@ test("defaultTabFor : tant qu'une question est ouverte, Questions s'ouvre en pre
   assert.equal(defaultTabFor("building", ["echanges", "questions", "dag"], { questions: false }), "echanges");
 });
 
-test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais une attente sans conception le fait", () => {
-  const x = designOnly("open");
-  assert.equal(awaitsYou(x, rowsOf(x, T)), false);
-  const blocked: ExchangesView = { ...base, entries: [e(0, "blocked", { from: "engine", text: "bloqué" })] };
-  assert.deepEqual(marksOf(designTabs(blocked, T).echanges).map((m) => m.kind), ["dot"]);
-});
-
-test("defaultTabFor : à l'étape Validation, l'onglet des preuves s'ouvre avant la préférence de l'étape", () => {
-  assert.equal(defaultTabFor("validation", ["echanges", "diff", "tests", "ecrans"], { proofs: "ecrans" }), "ecrans");
-  assert.equal(defaultTabFor("validation", ["echanges", "diff", "tests", "ecrans"], { proofs: "tests" }), "tests");
-  assert.equal(defaultTabFor("validation", ["echanges", "diff", "tests", "ecrans"], {}), "echanges");
+test("defaultTabFor : à l'étape Validation, l'onglet de preuve disponible (Écrans, sinon Tests) s'ouvre avant la préférence de l'étape", () => {
+  assert.equal(defaultTabFor("validation", ["echanges", "ecrans", "tests"], { proofs: "ecrans" }), "ecrans");
+  assert.equal(defaultTabFor("validation", ["echanges", "ecrans", "tests"], { proofs: "tests" }), "tests");
+  assert.equal(defaultTabFor("validation", ["echanges", "ecrans", "tests"], {}), "echanges");
   assert.equal(defaultTabFor("validation", ["echanges", "diff"], { proofs: "ecrans" }), "echanges");
   assert.equal(defaultTabFor("review", ["diff", "tests", "ecrans"], { proofs: "ecrans" }), "diff");
   assert.equal(defaultTabFor("building", ["echanges", "ecrans"], { proofs: "ecrans" }), "echanges");
+  // une question ouverte, une conception ouverte et une livraison arrêtée gardent la main.
   assert.equal(defaultTabFor("validation", ["echanges", "questions", "ecrans"], { proofs: "ecrans", questions: true }), "questions");
   assert.equal(defaultTabFor("validation", ["conception", "ecrans"], { proofs: "ecrans", design: true }), "conception");
   assert.equal(defaultTabFor("validation", ["ecrans", "livraison"], { proofs: "ecrans", stopped: true }), "livraison");
 });
 
-test("proofTab : Écrans s'il y a des captures, sinon Tests s'il y a des runs, sinon rien", () => {
-  assert.equal(proofTab(2, 5), "ecrans");
-  assert.equal(proofTab(1, 0), "ecrans");
-  assert.equal(proofTab(0, 3), "tests");
-  assert.equal(proofTab(0, 0), undefined);
+test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais une attente sans conception le fait", () => {
+  const x = designOnly("open");
+  assert.equal(awaitsYou(x, rowsOf(x, T)), false);
+  const blocked: ExchangesView = { ...base, entries: [e(0, "blocked", { from: "engine", text: "bloqué" })] };
+  assert.deepEqual(marksOf(designTabs(blocked, T).echanges).map((m) => m.kind), ["dot"]);
 });

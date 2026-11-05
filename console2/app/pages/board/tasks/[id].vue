@@ -2,7 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, designTabs, proofTab, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
+import { defaultTabFor, designTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -96,8 +96,8 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
 const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
-// Tant qu'une question de conception ou une question ordinaire est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier ; à l'étape Validation, ce sont ensuite les preuves déposées (Écrans, sinon Tests).
-const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open, questions: openQuestions.value.length > 0, proofs: proofTab(keys.value.length, runs.value.length) });
+// Tant qu'une question de conception ou une question ordinaire est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier.
+const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open, questions: openQuestions.value.length > 0, proofs: keys.value.length > 0 ? "ecrans" : runs.value.length > 0 ? "tests" : undefined });
 const activeStep = computed(() => focus.value ?? card.value!.step);
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));

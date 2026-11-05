@@ -29,14 +29,11 @@ const PREFER: Record<string, CardTabId[]> = {
   review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 
-// L'onglet des preuves d'une carte : Écrans s'il y a des captures déposées, sinon Tests s'il y a des runs, sinon aucun.
-export const proofTab = (captures: number, runs: number): "ecrans" | "tests" | undefined => captures > 0 ? "ecrans" : runs > 0 ? "tests" : undefined;
-
 // `stopped` : la livraison de la carte est arrêtée à cette étape ; elle s'ouvre sur Livraison, où l'arrêt et sa cause se lisent.
 // `design` : une question de conception est ouverte ; c'est elle que le Director vient trancher, l'onglet Conception passe avant la préférence de l'étape.
 // `questions` : une question est ouverte ; l'onglet Questions passe avant la préférence de l'étape, après Conception.
-// `proofs` : l'onglet des preuves déposées (voir `proofTab`) ; à l'étape Validation seulement, il passe avant la préférence de l'étape, après Questions.
-// Ordre : Livraison (arrêtée), Conception, Questions, preuves (Validation seulement), puis la préférence de l'étape.
+// `proofs` : à l'étape Validation, l'onglet de preuve qui existe (Écrans si des captures sont déposées, sinon Tests) s'ouvre avant la préférence de l'étape, après Questions.
+// Ordre : Livraison (arrêtée), Conception, Questions, preuves (Validation), puis la préférence de l'étape.
 export const defaultTabFor = (step: string, visibleIds: readonly string[], opts: { stopped?: boolean; design?: boolean; questions?: boolean; proofs?: "ecrans" | "tests" } = {}): CardTabId => {
   if (opts.stopped && visibleIds.includes("livraison")) return "livraison";
   const prefer = [...(opts.design ? (["conception"] as const) : []), ...(opts.questions ? (["questions"] as const) : []), ...(opts.proofs && step === "validation" ? [opts.proofs] : []), ...(PREFER[step] ?? ["sessions"])];
