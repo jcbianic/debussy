@@ -58,6 +58,69 @@ def test_an_unknown_question_or_option_of_an_orchestrated_card_is_refused_and_wr
     assert r.status_code == 400 and r.json()["error"]["field"] == "optionId" and len(lines()) == n and wakes == []
 
 
+def batch(*answers, **extra):
+    return {"kind": "answers", "task": ID, "answers": list(answers), **extra}
+
+
+def test_a_batch_of_answers_is_n_journal_lines_and_one_wake(wakes):   # noqa: F811
+    framed()
+    n = len(lines())
+    r = post(gw(), batch({"question": "f1", "optionId": "b"}, {"question": "f2", "text": "plutôt mobile"}))
+    assert r.status_code == 200 and r.json()["task"] == ID, r.text
+    assert len(lines()) == n + 2
+    first, second = lines()[-2:]
+    assert {k: first[k] for k in ("kind", "from", "question", "option")} == {"kind": "answer", "from": "director", "question": "f1", "option": "b"}
+    assert (second["kind"], second["from"], second["question"], second["text"]) == ("answer", "director", "f2", "plutôt mobile") and "option" not in second
+    assert written() == [] and wakes == [1]
+
+
+def test_a_batch_is_checked_whole_before_any_write(wakes):   # noqa: F811
+    framed()
+    n = len(lines())
+    ok = {"question": "f1", "optionId": "a"}
+    for body, status, field in (
+        (batch(ok, {"question": "f9", "optionId": "a"}), 409, None),                       # unknown question
+        (batch(ok, {"question": "f2", "optionId": "zzz"}), 400, "answers[1].optionId"),    # bad option
+        (batch(ok, {"question": "f1", "text": "encore"}), 400, None),                      # same question twice
+        (batch(), 400, None),                                                              # empty
+        (batch(*[{"question": f"f{i}", "optionId": "a"} for i in range(11)]), 400, None),  # more than MAX_ANSWERS
+        (batch(ok, {"question": "f2", "optionId": "a", "extra": 1}), 400, None),           # extra item field
+        (batch(ok, extra=1), 400, None),                                                   # extra command field
+        ({"kind": "answers", "task": ID}, 400, None),                                      # no list
+    ):
+        r = post(gw(), body)
+        assert r.status_code == status, (body, r.text)
+        assert field is None or r.json()["error"]["field"] == field
+        assert len(lines()) == n and wakes == [] and written() == []
+    assert post(gw(), {"kind": "answer", "task": ID, "question": "f1", "optionId": "a"}).status_code == 200   # f1 now answered
+    n = len(lines())
+    assert post(gw(), batch(ok, {"question": "f2", "optionId": "a"})).status_code == 409 and len(lines()) == n   # one already answered: whole batch refused
+
+
+def test_a_batch_on_a_classic_card_is_a_conflict(wakes):   # noqa: F811
+    r = post(gw(), {"kind": "answers", "task": CLASSIC, "answers": [{"question": "f1", "optionId": "a"}]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
+    assert written() == [] and not (HOME / "memory/log/cards" / f"{CLASSIC}.jsonl").exists() and wakes == []
+
+
+def test_a_batch_stopped_by_an_io_error_still_wakes_and_says_how_many_lines_landed(wakes, monkeypatch):   # noqa: F811
+    from guildery.service.card_journal import CardJournal, CardRefused
+    framed()
+    n, real = len(lines()), CardJournal.record
+    calls = []
+
+    def flaky(self, *a, **k):
+        calls.append(1)
+        if len(calls) == 2:
+            raise CardRefused(4, "unavailable: disque plein")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(CardJournal, "record", flaky)
+    r = post(gw(), batch({"question": "f1", "optionId": "a"}, {"question": "f2", "optionId": "a"}))
+    assert r.status_code == 503 and "1 réponses enregistrées sur 2" in r.json()["error"]["message"]
+    assert len(lines()) == n + 1 and wakes == [1]
+
+
 def test_a_validation_request_is_answered_by_the_verdict_gesture(wakes):   # noqa: F811
     building_with_ask(validate=True)
     r = post(gw(), {"kind": "verdict", "task": ID, "verdict": "validate"})
@@ -108,6 +171,10 @@ def test_a_message_on_a_closed_card_is_a_conflict(wakes):   # noqa: F811
 
 def test_the_message_capability_is_served(client):
     assert "message" in client.get("/api/state").json()["capabilities"]
+
+
+def test_the_answers_capability_is_served(client):
+    assert "answers" in client.get("/api/state").json()["capabilities"]
 
 
 def view(task):

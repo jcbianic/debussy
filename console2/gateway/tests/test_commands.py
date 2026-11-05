@@ -252,7 +252,7 @@ def test_retry_names_one_task_and_an_unknown_one_is_refused_without_writing(clie
 # ── accès ──
 def test_capabilities_announce_what_is_served_and_only_that(client):
     caps = client.get("/api/state").json()["capabilities"]
-    assert caps == ["verdict", "close", "problem", "later", "comment", "retry", "answer", "message"]
+    assert caps == ["verdict", "close", "problem", "later", "comment", "retry", "answer", "answers", "message"]
 
 
 def test_lan_client_through_the_console_is_allowed(client):

@@ -9,6 +9,8 @@ comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle
 `answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c) ;
 pour une carte orchestrée (`mode` de sa fiche), une ligne `answer` de son journal (ProposalFlow.journal : `question`, `option`, `text`, du Director), que le tick
 livre à sa session, sans message dans bridge/inbox (le journal fait foi à tout stade : une question de cadrage ou d'une `card ask` en construction).
+`answers` (le lot de réponses du Director à plusieurs questions ouvertes d'une carte orchestrée, brouillon envoyé d'un coup) -> N lignes `answer` du journal
+et UN réveil du tick (une relance de la session au lieu de N) ; tout le lot est contrôlé avant la première écriture, 409 sur une carte classique.
 `message` (le texte libre du Director à l'orchestrateur) -> une ligne `answer` à texte seul du journal d'une carte orchestrée ; 409 sur une carte classique.
 Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
 ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-cards` règle le mode des
@@ -49,7 +51,8 @@ from .paths import state_home
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
-SERVED = ("verdict", "close", "problem", "later", "comment", "retry", "answer", "message")   # Snapshot.capabilities (`message` : d'une carte orchestrée seulement, côté console `can.message`)
+SERVED = ("verdict", "close", "problem", "later", "comment", "retry", "answer", "answers", "message")   # Snapshot.capabilities (`answers` et `message` : d'une carte orchestrée seulement, côté console `can.answers`, `can.message`)
+MAX_ANSWERS = 10                     # un lot de réponses : autant de questions ouvertes qu'une carte en pose d'ordinaire
 MAX_MESSAGE = 3000                   # card_log : le texte d'une réponse du Director
 MAX_COMMENTS, MAX_FILE, MAX_HUNK, MAX_LINE = 50, 512, 10_000, 100_000   # contract.ts (un lot de retours sur le diff)
 TELL_TIMEOUT_S = 60
@@ -232,24 +235,55 @@ def parse_problem(raw: dict) -> tuple[str, str, str | None]:
     return text.strip(), ctx, mode
 
 
+def _answer_item(raw: dict, prefix: str = "") -> tuple[str, str | None, str | None]:
+    """(question, option, texte) d'une réponse, validée comme contract.ts : une option, un texte, ou les deux. `prefix` : le chemin du champ d'un lot (`answers[1].`)."""
+    for name in ("question", "optionId"):
+        v = raw.get(name)
+        if (name == "question" or v is not None) and (not isinstance(v, str) or not ITEM.match(v)):
+            raise Refused(400, refusal("invalid", f"{name} : identifiant invalide", prefix + name))
+    text = raw.get("text")
+    if text is not None and (not isinstance(text, str) or not text.strip()):
+        raise Refused(400, refusal("invalid", "text : texte vide", prefix + "text"))
+    if text is not None and len(text.strip()) > MAX_NOTE:
+        raise Refused(400, refusal("invalid", f"text : texte de {MAX_NOTE} caractères au plus", prefix + "text"))
+    if raw.get("optionId") is None and text is None:
+        raise Refused(400, refusal("invalid", "une réponse demande une option ou un texte", prefix + "optionId"))
+    return raw["question"], raw.get("optionId"), text.strip() if text else None
+
+
 def parse_answer(raw: dict) -> tuple[str, str, str | None, str | None]:
     """(tâche, question, option, texte) d'une commande `answer`, validée comme contract.ts : une option, un texte, ou les deux."""
     extra = sorted(set(raw) - {"kind", "task", "question", "optionId", "text"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
     task = _task(raw)
-    for name in ("question", "optionId"):
-        v = raw.get(name)
-        if (name == "question" or v is not None) and (not isinstance(v, str) or not ITEM.match(v)):
-            raise Refused(400, refusal("invalid", f"{name} : identifiant invalide", name))
-    text = raw.get("text")
-    if text is not None and (not isinstance(text, str) or not text.strip()):
-        raise Refused(400, refusal("invalid", "text : texte vide", "text"))
-    if text is not None and len(text.strip()) > MAX_NOTE:
-        raise Refused(400, refusal("invalid", f"text : texte de {MAX_NOTE} caractères au plus", "text"))
-    if raw.get("optionId") is None and text is None:
-        raise Refused(400, refusal("invalid", "une réponse demande une option ou un texte", "optionId"))
-    return task, raw["question"], raw.get("optionId"), text.strip() if text else None
+    return (task, *_answer_item(raw))
+
+
+def parse_answers(raw: dict) -> tuple[str, list[tuple[str, str | None, str | None]]]:
+    """(tâche, [(question, option, texte)]) d'une commande `answers` : le lot du Director, 1 à MAX_ANSWERS réponses, chacune validée comme
+    parse_answer, une question une seule fois. Rien n'est écrit ici."""
+    extra = sorted(set(raw) - {"kind", "task", "answers"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    task = _task(raw)
+    items = raw.get("answers")
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_ANSWERS:
+        raise Refused(400, refusal("invalid", f"answers : de 1 à {MAX_ANSWERS} réponses", "answers"))
+    rows, seen = [], set()
+    for i, item in enumerate(items):
+        at = f"answers[{i}]"
+        if not isinstance(item, dict):
+            raise Refused(400, refusal("invalid", f"{at} : une réponse attendue", at))
+        extra = sorted(set(item) - {"question", "optionId", "text"})
+        if extra:
+            raise Refused(400, refusal("invalid", f"champ inconnu : {at}.{extra[0]}", f"{at}.{extra[0]}"))
+        row = _answer_item(item, at + ".")
+        if row[0] in seen:
+            raise Refused(400, refusal("invalid", f"{at}.question : question déjà dans le lot", f"{at}.question"))
+        seen.add(row[0])
+        rows.append(row)
+    return task, rows
 
 
 def parse_message(raw: dict) -> tuple[str, str]:
@@ -266,15 +300,28 @@ def parse_message(raw: dict) -> tuple[str, str]:
     return task, text.strip()
 
 
-def _journal_answer(task: str, fields: dict, field: str | None) -> str:
-    """Une ligne `answer` du Director dans le journal de la carte orchestrée (le seul écrivain : ProposalFlow.journal), puis le tick réveillé ;
-    rend `card-<id>@<instant>`. Le journal garde : carte fermée ou question déjà répondue ou inconnue, 409 ; ligne invalide, 400."""
+def _journal_answers(task: str, rows: list[dict], field: str | None, only_open: list[str] | None = None) -> str:
+    """Les lignes `answer` du Director dans le journal de la carte orchestrée (le seul écrivain : ProposalFlow.journal), puis le tick réveillé
+    UNE fois, quel que soit le nombre de lignes ; rend `card-<id>@<instant de la dernière>`. Le journal garde : carte fermée ou question déjà
+    répondue ou inconnue, 409 ; ligne invalide, 400 (`field` : son champ, `{}` y prend le rang de la ligne refusée). `only_open` (un lot) : les
+    questions qui doivent toutes être ouvertes, lues une fois sous le verrou, avant la première écriture. Un lot arrêté après k lignes réveille
+    quand même le tick (k > 0) et dit combien sont écrites."""
+    done, entry = 0, None
     try:
         with _answer_lock:
-            entry = flow.get().journal.record(task, "answer", "director", **fields)
+            if only_open is not None:
+                j = flow.get().journal.journals().get(task)
+                if j is None or (shut := [q for q in only_open if q not in j.open_questions]):
+                    raise CardRefused(3, "question déjà répondue ou inconnue" + (f" : {', '.join(shut)}" if j else "") + " : recharge la fiche, rien n'est enregistré")
+            for fields in rows:
+                entry = flow.get().journal.record(task, "answer", "director", **fields)
+                done += 1
     except CardRefused as e:
+        if done:
+            flow.wake()
+            raise Refused(503, refusal("unavailable", f"{done} réponses enregistrées sur {len(rows)} : {e}"))
         raise Refused({1: 400, 2: 400, 3: 409}.get(e.code, 503), refusal({1: "invalid", 2: "invalid", 3: "conflict"}.get(e.code, "unavailable"), str(e),
-                                                                       field if e.code in (1, 2) else None))
+                                                                       field.format(done) if field and e.code in (1, 2) else None))
     flow.wake()
     return f"card-{task}@{entry['at']}"
 
@@ -289,7 +336,7 @@ def send_message(task: str, text: str, card: dict | None) -> str:
         raise Refused(409, refusal("conflict", "carte classique : pas d'orchestrateur à qui écrire"))
     if (state_home() / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun message"))
-    return _journal_answer(task, {"text": text}, "text")
+    return _journal_answers(task, [{"text": text}], "text")
 
 
 def answer_message(task: str, q: dict, option: str | None, text: str | None) -> str:
@@ -300,6 +347,28 @@ def answer_message(task: str, q: dict, option: str | None, text: str | None) -> 
              "Recadre la carte avec cette réponse (charte AIOps § Answer to a question) : même id, la question tranchée retirée "
              "de `questions`, framing_check vert, puis dis-moi en trois lignes ce qui change."]
     return "\n\n".join(parts + ([f"Précision : {text}"] if text else []))
+
+
+def _answer_fields(qid: str, option: str | None, text: str | None) -> dict:
+    return {"question": qid, **({"option": option} if option else {}), **({"text": text} if text else {})}
+
+
+def send_answers(task: str, rows: list[tuple[str, str | None, str | None]], card: dict | None) -> str:
+    """Le lot de réponses du Director à des questions ouvertes d'une carte orchestrée : une ligne `answer` du journal par réponse, dans l'ordre
+    envoyé, le tick réveillé une seule fois ; rend `card-<id>@<instant>`. Refusé avant toute écriture : carte inconnue (400), carte classique (409),
+    auto-amélioration en pause (409), option inconnue de sa question (400, `answers[i].optionId`), question non ouverte (409, le journal fait foi,
+    lu une fois sous le verrou). Un lot est entier ou refusé."""
+    if card is None:
+        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
+    if card.get("mode") != "orchestrated":
+        raise Refused(409, refusal("conflict", "carte classique : pas de journal où écrire ces réponses"))
+    if (state_home() / "operating/NO_IMPROVE").exists():
+        raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucune réponse"))
+    for i, (qid, option, _) in enumerate(rows):
+        opts = exchanges_mod.options_of(task, qid)
+        if opts is not None and option is not None and option not in opts:
+            raise Refused(400, refusal("invalid", "option inconnue pour cette question", f"answers[{i}].optionId"))
+    return _journal_answers(task, [_answer_fields(*r) for r in rows], "answers[{}].question", only_open=[r[0] for r in rows])
 
 
 def send_answer(task: str, qid: str, option: str | None, text: str | None, card: dict | None) -> str:
@@ -317,7 +386,7 @@ def send_answer(task: str, qid: str, option: str | None, text: str | None, card:
         opts = exchanges_mod.options_of(task, qid)
         if opts is not None and option is not None and option not in opts:
             raise Refused(400, refusal("invalid", "option inconnue pour cette question", "optionId"))
-        return _journal_answer(task, {"question": qid, **({"option": option} if option else {}), **({"text": text} if text else {})}, "question")
+        return _journal_answers(task, [_answer_fields(qid, option, text)], "question")
     if card.get("stage") != "framed":
         raise Refused(409, refusal("conflict", "la carte n'attend plus de réponse à son cadrage : son verdict est donné ou elle n'est pas cadrée"))
     q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
