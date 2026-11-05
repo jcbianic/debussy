@@ -33,8 +33,9 @@ worktree's files, never the journal.
    Look at every image before you return it: a blank or cut page is redone.
 
 ## Your reply (the only thing the orchestrator reads)
-One JSON object, in one ```json block, nothing after it. `summary` is French, one line of 100 characters at most, usable
-as an option label; each `MEDIA` entry is one image with its caption (the same text as its `.txt`):
+One JSON object, in one ```json block, nothing after it. `summary` is French, one line of 100 characters at most, with no comma (it becomes an option label of an `ask`
+and `--options` is split on commas); `MEDIA` lists BOTH the png and its `.txt` (one entry per file, the caption of the png
+being the text of its `.txt`, the `.txt` entry carrying the same text):
 ```
 {"variants": [{"id": "a", "title": "…", "summary": "…"}],
  "MEDIA": [{"file": "<absolute path of the .png>", "caption": "…"}],

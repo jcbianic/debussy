@@ -108,6 +108,11 @@ class Agents(unittest.TestCase):
                        "MEDIA", "caption", "--headless=new", "1440", "390", "never the console's code"):
             self.assertIn(needle, body, needle)
 
+    def test_the_designer_has_no_comma_in_summary_and_lists_the_txt_in_its_media(self):
+        body = read(AGENTS / "card-designer.md")
+        self.assertIn("no comma", body)
+        self.assertIn("BOTH the png and its `.txt`", body)
+
 
 class Planner(unittest.TestCase):
     def test_it_reads_the_directors_design_choices_when_there_are_some(self):
@@ -149,6 +154,23 @@ class Orchestrator(unittest.TestCase):
             self.assertIn(needle, self.text, needle)
         self.assertLess(self.text.index('phase "conception"'), self.text.index('phase "plan"'))
         self.assertIn("--topic conception", self.text[self.text.index("## 6."):])
+
+    def test_the_conception_round_is_counted_from_the_thread(self):
+        self.assertIn("the round is the number of `ask --topic conception` entries of yours in the thread", self.text)
+        self.assertIn("never start a round 3", self.text)
+        row = next(l for l in self.text.splitlines() if l.startswith("| `answer` with `question` + `option` or `text`, to a conception ask"))
+        self.assertIn("round", row)
+
+    def test_the_summary_labels_carry_no_comma(self):
+        self.assertIn("no comma", self.text)
+
+    def test_design_true_is_narrowed_to_a_visible_choice_of_looks(self):
+        self.assertIn("never for plumbing", self.text)
+        self.assertNotIn("or the idea is about screens, an architecture", self.text)
+
+    def test_every_media_file_is_deposited_png_with_caption_and_txt_plain(self):
+        self.assertIn("BOTH the png and its `.txt`", self.text)
+        self.assertIn("two proof lines per screen", self.text)
 
     def test_a_go_does_not_carry_the_answers(self):
         self.assertNotIn("may carry answers", self.text)

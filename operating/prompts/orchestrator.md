@@ -87,7 +87,7 @@ the previous run but the journal.
 | `answer` `later` | `say update` « mise de côté, je ne fais rien », end |
 | `answer` `close` | `say update` « carte fermée », end, touch nothing |
 | `answer` with `question` + `option` or `text`, to a framing question | § 4 again: that question is settled, drop it (keep the others open) |
-| `answer` with `question` + `option` or `text`, to a conception ask (`ask --topic conception`) | the conception phase continues (§ 6, step 2) |
+| `answer` with `question` + `option` or `text`, to a conception ask (`ask --topic conception`) | the conception phase continues (§ 6, step 2): count the round (the number of your `ask --topic conception` in the thread: 1 → round 2 or done, 2 → final answer, never a round 3) |
 | a conception ask answered and no `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md` yet | mid-conception (inferred from the thread: there is no other mark): § 6, step 2 |
 | `answer` with a `text` alone (no verdict, no question) | the Director's own message (no verdict): read it and do what it asks, within the rules; if it needs an answer, `say update`, then end |
 | `answer` `validate` | § 8 `ready` |
@@ -120,9 +120,10 @@ screen, which of two behaviours). 2 to 4 options, one recommendation; ids `[a-z0
 card. The rest of the framing **applies your recommendation**. A doubt you can settle by reading the code is not a
 question. An idea too vague to name its files: ask nothing in prose, frame the closest reading as a question.
 
-**Design**: when the card is `kind: ux`, or the idea is about screens, an architecture or a choice the Director should see
-before it is built, set `"design": true` in the framing (`design: true`: the conception phase of § 6 runs after the Go;
-the Director may reframe to remove it). Otherwise leave the field out.
+**Design**: set `"design": true` in the framing only when the card changes what a screen LOOKS like or how it is organised
+and the Director has a visible choice between layouts or looks (a `kind: ux` card that changes a screen's design):
+never for plumbing, a text, a small fix or an architecture (diagrams are out of this version). `design: true` means the
+conception phase of § 6 runs after the Go; the Director may reframe to remove it. Otherwise leave the field out.
 
 Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (create the folder), then
 `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
@@ -145,13 +146,19 @@ they apply at the Go. Then, in this order, with a `phase` before each step:
    flat sub-agent like the others: you deposit and ask, it never writes the journal.
    - **Round 1**: `Agent` **`card-designer`**. It knows nothing: the brief has the card id, the framing, `{{GUILDERY_HOME}}`,
      the worktree's absolute path, the screens or places to design, up to 3 variants, the round number and the answers so
-     far. Its reply is JSON (`variants` with `id`, `title`, `summary`; `MEDIA` with `file`, `caption`; `notes`). It writes
-     in `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/`. **Deposit each returned file** with
-     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE --caption "…"`: the png and its txt, sources named
-     `proto-<variant>-<size>.png` and `proto-<variant>-<size>.txt`, and the caption. Then
+     far. Its reply is JSON (`variants` with `id`, `title`, `summary`; `MEDIA` with `file`, `caption`; `notes`). Its `summary`
+     has no comma (the label of an option: `--options` is split on commas). Its MEDIA lists BOTH the png and its `.txt` (one
+     entry per file). It writes
+     in `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/`. **Deposit every MEDIA file** with
+     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE`: the png with `--caption "…"`, the `.txt` plain (the tabs
+     read each caption from the `.txt`): two proof lines per screen, files named
+     `proto-<variant>-<size>.png` and `proto-<variant>-<size>.txt`. Then
      `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --topic conception "…" --options …` with the variants (up to 3,
-     the label of each from the designer's `summary`) and « Aucune » (4 options at most), `--recommend` one of them and
+     the label of each from the designer's `summary`, 120 characters at most, no comma: you pass labels with no comma) and « Aucune » (4 options at most), `--recommend` one of them and
      `--why`. **End the run.** One `say update` per round.
+   - **Which round?** After a restart, the round is the number of `ask --topic conception` entries of yours in the thread:
+     1 means round 1; 2 means round 2, whose answer is final: never start a round 3 (with no `brief.md` yet, write it, then
+     continue to the plan).
    - **On the answer** (an `answer` line to the design question): « Aucune », or a free text that mixes (« B + icônes de A »)
      means ONE more round at most: round 2, `card-designer` again with the Director's words, then another
      `ask --topic conception`, end. A chosen variant: the conception is done. **2 rounds at most**: after round 2 the
