@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useSkin();
+usePresence();   // la présence du Directeur (SUP-4) : battements sans contenu, tant que la page est visible et qu'il y a eu saisie
 const dock = useChatDock();
 const { collapsed } = useSidebar();
 const nav = useNav();
