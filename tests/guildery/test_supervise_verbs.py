@@ -163,6 +163,96 @@ class Look(Verbs):
         self.assertEqual(self.ledger(), [])
 
 
+class Note(Verbs):
+    def journal(self, cid="c1"):
+        return [json.loads(l) for l in (self.home / f"memory/log/cards/{cid}.jsonl").read_text().splitlines()]
+
+    def test_a_note_is_a_journal_line_signed_by_the_instance(self):
+        run = self.card()
+        done = self.call("note", card="c1", topic="diagnosis", text="Il tourne en rond sur bin/test.")
+        self.assertEqual(done.code, 0, done)
+        note = self.journal()[-1]
+        self.assertEqual({k: note[k] for k in ("from", "kind", "text", "topic", "by", "episode")},
+                         {"from": "taskmaster", "kind": "note", "text": "Il tourne en rond sur bin/test.", "topic": "diagnosis",
+                          "by": "tm-self-1", "episode": f"c1:moving:{run.id}"})
+        self.assertEqual(self.results(), [("note", "ok")])
+
+    def test_the_board_master_notes_any_card(self):
+        self.card("c2")
+        self.assertEqual(self.call("note", self.bm, card="c2", topic="flag", text="x").code, 0)
+        self.assertEqual(self.journal("c2")[-1]["by"], "boardmaster")
+
+    def test_the_seventh_note_of_a_paris_day_is_refused_the_next_day_allowed(self):
+        self.card()
+        for n in range(6):
+            self.assertEqual(self.call("note", card="c1", topic="flag", text=f"n{n}").code, 0)
+        self.assertIn("6 per card per day", self.refused("note", card="c1", topic="flag", text="n6").reason)
+        self.now += timedelta(hours=12)        # 01:00 in Paris the next day
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="n7").code, 0)
+
+    def test_a_note_outside_custody_or_under_no_improve_is_refused(self):
+        self.card()
+        self.card("c2")
+        self.refused("note", card="c2", topic="flag", text="x")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.refused("note", card="c1", topic="flag", text="x")
+
+    def test_a_bad_topic_or_a_long_text_is_2(self):
+        self.card()
+        self.assertEqual(self.call("note", card="c1", topic="go", text="x").code, 2)
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="x" * 601).code, 2)
+        self.assertEqual(self.ledger(), [])
+
+
+class Memo(Verbs):
+    MEMO = "memory/log/supervision/tm-self-1.md"
+
+    def test_a_memo_replaces_the_instance_s_memo(self):
+        self.put(self.MEMO, "old memo\n")
+        self.assertEqual(self.call("memo", text="c1: rebase demandé, à revoir.").code, 0)
+        self.assertEqual((self.home / self.MEMO).read_text(), "c1: rebase demandé, à revoir.\n")
+        [line] = self.ledger()
+        self.assertEqual((line["by"], line["run"], line["result"]), ("tm-self-1", "S-tm", "ok"))
+        self.assertNotIn("card", line)
+
+    def test_one_memo_per_wake(self):
+        self.call("memo", text="first")
+        self.refused("memo", text="second")
+        self.assertEqual((self.home / self.MEMO).read_text(), "first\n")
+        self.assertEqual(self.call("memo", self.caller("S-tm2", "tm-self-1"), text="next wake").code, 0)
+
+    def test_a_memo_of_2001_characters_is_2(self):
+        self.assertEqual(self.call("memo", text="x" * 2001).code, 2)
+        self.assertEqual(self.call("memo", text="x" * 2000).code, 0)
+
+    def test_the_board_master_writes_its_own(self):
+        self.call("memo", self.bm, text="board ok")
+        self.assertEqual((self.home / "memory/log/supervision/boardmaster.md").read_text(), "board ok\n")
+
+
+class Escalate(Verbs):
+    def inbox(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def test_an_escalation_is_a_message_for_the_board_master(self):
+        self.assertEqual(self.call("escalate", text="c1 tourne depuis 3 h sans avancer.").code, 0)
+        [msg] = self.inbox()
+        self.assertIn("from: tm-self-1", msg.read_text())
+        self.assertIn("c1 tourne depuis 3 h sans avancer.", msg.read_text())
+
+    def test_the_fourth_of_a_day_is_refused(self):
+        for n in range(3):
+            self.now += timedelta(minutes=1)
+            self.assertEqual(self.call("escalate", self.caller(f"S{n}", "tm-self-1"), text=f"e{n}").code, 0)
+        self.assertIn("3 per day", self.refused("escalate", text="e3").reason)
+        self.assertEqual(len(self.inbox()), 3)
+        self.assertEqual(self.call("escalate", self.caller("S-tm2", "tm-self-2"), text="other instance").code, 0)
+
+    def test_the_board_master_does_not_escalate(self):
+        self.refused("escalate", self.bm, text="x")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
