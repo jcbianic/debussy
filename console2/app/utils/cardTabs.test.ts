@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CARD_GROUPS, defaultTabFor, resolveTab, visibleGroups } from "./cardTabs.ts";
+import { L } from "./labels.ts";
+
+const ids = (gs: readonly { tabs: readonly { id: string }[] }[]) => gs.map((g) => g.tabs.map((t) => t.id));
+
+test("les groupes de la carte : quatre, aucun d'un seul onglet, Échanges en tête de Cadrage", () => {
+  assert.deepEqual(ids(CARD_GROUPS), [
+    ["echanges", "cadrage", "pistes", "questions", "prototype"],
+    ["diff", "tests", "ecrans", "metriques"],
+    ["livraison", "livrables", "postmortem"],
+    ["dag", "sessions", "orchestration", "journal"],
+  ]);
+  assert.deepEqual(CARD_GROUPS.map((g) => g.name), ["Cadrage", "Revue", "Livraison", "Observabilité"]);
+  assert.ok(CARD_GROUPS.every((g) => g.tabs.length > 1));
+  assert.equal(CARD_GROUPS[0]!.tabs[0]!.label, L.card.tabs.echanges);
+  assert.equal(L.card.groups.review, "Revue");
+});
+
+test("visibleGroups : ne garde que les onglets que la donnée justifie, et retire les groupes vides", () => {
+  const only = new Set(["cadrage", "tests", "journal"]);
+  const gs = visibleGroups((id) => only.has(id));
+  assert.deepEqual(ids(gs), [["cadrage"], ["tests"], ["journal"]]);
+  assert.deepEqual(gs.map((g) => g.name), ["Cadrage", "Revue", "Observabilité"]);
+  assert.deepEqual(visibleGroups(() => false), []);
+  assert.equal(visibleGroups(() => true).length, 4);
+});
+
+test("defaultTabFor : le premier onglet de la liste de préférence de l'étape qui existe, sinon sessions puis cadrage", () => {
+  assert.equal(defaultTabFor("framing", ["cadrage", "tests"]), "cadrage");
+  assert.equal(defaultTabFor("framing", ["echanges", "cadrage"]), "echanges");
+  assert.equal(defaultTabFor("awaiting-verdict", ["cadrage", "questions"]), "questions");
+  assert.equal(defaultTabFor("building", ["cadrage", "journal", "livraison"]), "livraison");
+  assert.equal(defaultTabFor("review", ["tests", "sessions", "diff"]), "diff");
+  assert.equal(defaultTabFor("delivered", ["livraison", "tests", "postmortem"]), "postmortem");
+  assert.equal(defaultTabFor("validation", ["cadrage", "metriques", "tests"]), "tests");
+  // étape inconnue : « sessions » si elle existe ; rien de préféré n'existe : « cadrage ».
+  assert.equal(defaultTabFor("inconnue", ["cadrage", "sessions"]), "sessions");
+  assert.equal(defaultTabFor("review", ["cadrage", "journal"]), "cadrage");
+  assert.equal(defaultTabFor("closed", []), "cadrage");
+});
+
+test("defaultTabFor : une livraison arrêtée s'ouvre sur Livraison, si l'onglet existe", () => {
+  assert.equal(defaultTabFor("review", ["diff", "livraison"], { stopped: true }), "livraison");
+  assert.equal(defaultTabFor("review", ["diff"], { stopped: true }), "diff");
+  assert.equal(defaultTabFor("review", ["diff", "livraison"], { stopped: false }), "diff");
+  assert.equal(defaultTabFor("review", ["diff", "livraison"]), "diff");
+});
+
+test("resolveTab : ?vue= valide, alias preuves → tests, inconnu ou masqué → repli", () => {
+  const vis = ["cadrage", "tests", "journal"];
+  assert.equal(resolveTab("journal", vis, "cadrage"), "journal");
+  assert.equal(resolveTab("preuves", vis, "cadrage"), "tests");
+  assert.equal(resolveTab("preuves", ["cadrage"], "cadrage"), "cadrage");
+  assert.equal(resolveTab("nimporte", vis, "journal"), "journal");
+  assert.equal(resolveTab("diff", vis, "journal"), "journal");
+  assert.equal(resolveTab("", vis, "tests"), "tests");
+});

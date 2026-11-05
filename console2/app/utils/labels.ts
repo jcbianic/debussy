@@ -95,7 +95,7 @@ export const L = {
     awaitingMerge: "en attente de fusion", awaitingPublish: "en attente de publication", seePr: "voir la PR",
     awaitingMergeHint: "La PR attend une fusion humaine (fusion automatique désactivée)",
     awaitingPublishHint: "PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur",
-    groups: { exchanges: "Échanges", framing: "Cadrage", review: "Review", delivery: "Livraison", observability: "Observabilité" },
+    groups: { framing: "Cadrage", review: "Revue", delivery: "Livraison", observability: "Observabilité" },
     tabs: { echanges: "Échanges", cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
       livraison: "Livraison", livrables: "Livrables", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche", dag: "DAG de session" },
     thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },

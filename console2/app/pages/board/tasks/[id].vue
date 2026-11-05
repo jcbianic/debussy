@@ -2,6 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
+import { defaultTabFor, resolveTab, visibleGroups, type CardTabGroup, type CardTabId } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -51,15 +52,8 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 
 // Navigation verticale groupée ; l'actif vit dans ?vue=. Un onglet n'apparaît que si sa donnée existe vraiment :
 // sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
-const GROUPS = [
-  { name: L.card.groups.exchanges, pip: "", tabs: [{ id: "echanges", label: L.card.tabs.echanges }] },
-  { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }, { id: "prototype", label: L.card.tabs.prototype }] },
-  { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
-  { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "livrables", label: L.card.tabs.livrables }, { id: "postmortem", label: L.card.tabs.postmortem }] },
-  { name: L.card.groups.observability, pip: "", tabs: [{ id: "dag", label: L.card.tabs.dag }, { id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
-] as const;
-type TabId = (typeof GROUPS)[number]["tabs"][number]["id"];
-type Group = { name: string; pip: string; tabs: { id: TabId; label: string }[] };
+type TabId = CardTabId;
+type Group = CardTabGroup;
 const hasTab = (id: TabId): boolean => {
   const d = detail.value;
   switch (id) {
@@ -91,28 +85,22 @@ const hasTab = (id: TabId): boolean => {
 };
 // Sur un vrai cœur, « Orchestration » devient le fil de la tâche : le moteur est un orchestrateur, pas un agent à qui parler en direct.
 const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !full.value ? L.card.tabs.thread : t.label);
-const SHOWN = computed<Group[]>(() => (GROUPS as unknown as Group[]).map((g) => ({ ...g, tabs: g.tabs.filter((t) => hasTab(t.id)) })).filter((g) => g.tabs.length));
+const SHOWN = computed<Group[]>(() => visibleGroups(hasTab));
 const TABS = computed(() => SHOWN.value.flatMap((g) => g.tabs));
 // Ce qui manque vraiment, dit en une ligne sous le rail.
 const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.missing.diff], ["card-visual", L.card.missing.visual], ["card-metrics", L.card.missing.metrics], ["card-pistes", L.card.missing.pistes], ["card-questions", L.card.missing.questions], ["card-postmortem", L.card.missing.postmortem], ["card-comments", L.card.missing.comments], ["card-thread", L.card.missing.thread], ["card-usage", L.card.missing.usage]];
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
-// Onglet par défaut d'une étape (clic sur l'étape, et onglet initial de la page) : le premier disponible.
-const PREFER: Record<string, TabId[]> = {
-  framing: ["echanges", "cadrage"], "awaiting-verdict": ["echanges", "questions", "cadrage"], building: ["echanges", "dag", "sessions", "livraison", "journal"], "go-sent": ["echanges", "dag", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
-  review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
-};
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
 const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
-const mainTab = (step: string): TabId => (stoppedNow.value && step === card.value?.step && TABS.value.some((x) => x.id === "livraison") ? "livraison" : (PREFER[step] ?? ["sessions"]).find((t) => TABS.value.some((x) => x.id === t)) ?? "cadrage");
+const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step });
 const activeStep = computed(() => focus.value ?? card.value!.step);
 // Le groupe de l'onglet par défaut de l'étape active est mis en avant.
 const hot = (g: { tabs: readonly { id: string }[] }) => g.tabs.some((t) => t.id === mainTab(activeStep.value));
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
-const ALIAS: Record<string, TabId> = { preuves: "tests" };
 // PROTOTYPE JETABLE 2026-11-03-d3 : la variante du Journal (?variant=A|B|C), absente hors prototype.
 const protoVariant = computed(() => { const v = String(route.query.variant ?? ""); return ["A", "B", "C"].includes(v) ? v : ""; });
-const tab = computed<TabId>(() => { const v = String(route.query.vue ?? ""); return TABS.value.find((t) => t.id === (ALIAS[v] ?? v))?.id ?? defaultTab.value; });
+const tab = computed<TabId>(() => resolveTab(String(route.query.vue ?? ""), TABS.value.map((t) => t.id), defaultTab.value));
 
 // Défilement conditionnel : seulement si le panneau n'est pas déjà bien visible (haut sous les éléments collants,
 // et au moins MIN_VISIBLE px entre son haut et la barre d'action).
