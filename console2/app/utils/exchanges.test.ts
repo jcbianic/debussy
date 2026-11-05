@@ -112,3 +112,18 @@ test("designOf : sans conception, rien ; tout répondu, pas de question ouverte"
   assert.equal(done.asks.length, 1);
   assert.equal(done.open, undefined);
 });
+
+// La note d'un superviseur de carte (`from: taskmaster`, `kind: note`, SUP-6) : une ligne à part, un avis, jamais ce qui attend le Director.
+test("une note du superviseur est une ligne « aside » qui n'attend rien et n'ouvre aucune question", () => {
+  const x: ExchangesView = { ...base, awaiting: true, openQuestions: ["q1"], entries: [
+    e(0, "orchestrator", "ask", { ask: ask("q1", "open") }),
+    e(1, "taskmaster", "note", { text: "Le run tourne en rond depuis 20 min.", topic: "flag", by: "boardmaster" })] };
+  const rows = rowsOf(x, T);
+  assert.deepEqual({ side: rows[1]!.side, from: rows[1]!.from, kind: rows[1]!.kind, awaiting: rows[1]!.awaiting, asks: rows[1]!.asks, topic: rows[1]!.topic, by: rows[1]!.by },
+    { side: "aside", from: "taskmaster", kind: "note", awaiting: false, asks: [], topic: "flag", by: "boardmaster" });
+  assert.equal(rows[1]!.text, "Le run tourne en rond depuis 20 min.");
+  const without: ExchangesView = { ...x, entries: x.entries.slice(0, 1) };
+  assert.equal(awaitsYou(x, rows), awaitsYou(without, rowsOf(without, T)));
+  assert.equal(canAnswer(x, true), canAnswer(without, true));
+  assert.deepEqual(openAsks(rows).map((a) => a.id), ["q1"]);
+});

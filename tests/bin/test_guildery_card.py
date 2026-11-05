@@ -62,6 +62,15 @@ class Verbs(Card):
                                                               ["orchestrator", "blocked", "pas de réseau"]])
         self.assertTrue(rows[0].startswith("2026-11-04T12:00:00+01:00 "))
 
+    def test_thread_shows_a_supervisor_note_with_its_topic_and_has_no_note_verb(self):
+        self.arm()
+        self.journal = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git,
+                                   clock=lambda: NOW, signer=lambda cid: "boardmaster")
+        self.journal.record(ID, "note", sender="taskmaster", text="le run   tourne en rond", topic="flag")
+        code, out, _ = self.run_card(ID, "thread")
+        self.assertEqual((code, out.splitlines()[-1].split(" ", 1)[1]), (0, "taskmaster note [flag] le run tourne en rond"))
+        self.assertEqual(self.run_card(ID, "note", "flag", "x")[0], 2)   # the supervisor's verb is SUP-9's, not the orchestrator's
+
     def test_invalid_arguments_are_2_with_the_help(self):
         self.arm()
         for args in ((ID, "nope"), (ID,), ("bad id", "say", "update", "x"), (ID, "say", "chat", "x"), (ID, "say", "update", " "), (ID, "phase"), (ID, "blocked"),

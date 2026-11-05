@@ -196,6 +196,11 @@ class Scenario(unittest.TestCase):
                                        jl("10:01", "say", type="update", text="je lis")], [])
         self.assertEqual([n.label for n in d.nodes], ["Armée"])
 
+    def test_a_supervisor_note_is_no_node(self):
+        d = D.build(CARD, [], [], [], [jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context=""),
+                                       jl("10:01", "note", "taskmaster", text="il tourne en rond", topic="flag", by="boardmaster")], [])
+        self.assertEqual([n.label for n in d.nodes], ["Armée"])
+
 
 class Edges(unittest.TestCase):
     def test_edge_kind(self):
