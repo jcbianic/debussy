@@ -438,5 +438,78 @@ class Grants(Cards):
                 self.assertEqual(self.opens(), [])
 
 
+ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
+
+
+class Routed(Cards):
+    """SUP-14: with SUP_BM on and its acts talk or on, a blocked, capped or budget card is one message in the Board Master's
+    inbox, not a governor mail; down, PAUSE or acts off: the governor's mail as before. Said once whatever the route."""
+
+    acts = "talk"
+
+    def beat(self, **kw):
+        h = super().beat(**{"conf": ROUTED.format(self.acts), **kw})
+        h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, h._ports.cards, self.svc, clock=lambda: self.now)
+        return h
+
+    def bm_inbox(self):
+        d = self.home / "runtime/supervision/inbox/boardmaster"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def blocked(self):
+        self.armed()
+        self.put_run(status="running")
+        self.line("d1", "blocked", why="no network")
+
+    def capped(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2})
+
+    def budget(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+
+    def test_blocked_capped_and_budget_go_to_the_board_master_once_and_never_to_the_governor(self):
+        for name, kind in (("blocked", "card-blocked"), ("capped", "card-capped"), ("budget", "card-budget")):
+            with self.subTest(name=name):
+                self.setUp()
+                getattr(self, name)()
+                self.step()
+                self.step()
+                self.assertEqual(self.mails(), {})
+                [f] = self.bm_inbox()
+                text = f.read_text()
+                self.assertTrue(text.startswith("---\nfrom: cards\n"), text)
+                self.assertIn(f"[escalation {kind}] card d1 · key {kind}-d1", text)
+                self.assertIn("[@cards] carte d1", text)
+                self.assertIn(f"cards: d1 {kind}, told to the boardmaster", self.cards_log())
+
+    def test_acts_on_routes_too(self):
+        self.acts = "on"
+        self.blocked()
+        self.step()
+        self.assertEqual((len(self.bm_inbox()), self.mails()), (1, {}))
+
+    def test_down_pause_or_acts_off_keep_the_governor_mail_as_today(self):
+        for case in ("down", "pause", "off"):
+            with self.subTest(case=case):
+                self.setUp()
+                self.acts = "off" if case == "off" else "talk"
+                if case == "down":
+                    self.put("runtime/supervision/boardmaster-down.json", {"since": "x", "failures": 2})
+                if case == "pause":
+                    self.put("operating/PAUSE", "maintenance\n")
+                self.blocked()
+                self.step()
+                self.step()
+                self.assertEqual(self.bm_inbox(), [])
+                [(name, text)] = self.mails().items()
+                self.assertEqual(name, "card-blocked-d1.md")
+                self.assertTrue(text.startswith("---\nfrom: cards\ncard: d1\n"), text)
+                self.assertNotIn("forwarded", text)
+                self.assertIn("cards: d1 card-blocked, told to the governor", self.cards_log())
+
+
 if __name__ == "__main__":
     unittest.main()

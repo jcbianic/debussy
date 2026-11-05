@@ -181,6 +181,7 @@
   "src/guildery/domain/incidents.py": ["tests/guildery/test_incidents.py", "tests/guildery/test_supervision_scan.py", "tests/bin/test_guildery_incidents.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_incidents.py": ["tests/bin/test_guildery_incidents.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_supervise.py": ["tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/service/_tick_escalate.py": ["tests/guildery/test_tick_cards.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_cards.py": ["tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_supervise.py"],
   "src/guildery/service/_tick_supervise.py": ["tests/guildery/test_tick_supervise.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_tick_dry.py", "tests/test_architecture.py"],
   "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
