@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Receipt } from "@contract";
-import { boardContext, cardModeFor, createNewTaskSubmit, newTaskContext, screenContext } from "./newTask.ts";
+import { boardContext, cardModeFor, createNewTaskSubmit, ideaScreen, newTaskContext, screenContext } from "./newTask.ts";
 
 function setup(answer: () => Promise<Receipt>) {
   const log: string[] = [];
@@ -119,4 +119,33 @@ test("cardModeFor : le choix ne vaut que pour Self ; un contexte de production n
   assert.equal(cardModeFor("self", "classic"), "classic");
   assert.equal(cardModeFor("tempo", "orchestrated"), undefined);
   assert.equal(cardModeFor("self", undefined), undefined);
+});
+
+test("ideaScreen : le chemin tel quel, avec le seul paramètre « vue » ; hors Self ou hors /^\\S{1,200}$/, rien", () => {
+  assert.equal(ideaScreen({ path: "/board/tasks/2026-11-05-d3", query: { vue: "questions", x: "1" } }), "/board/tasks/2026-11-05-d3?vue=questions");
+  assert.equal(ideaScreen({ path: "/board/self", query: { q: "a" } }), "/board/self");
+  assert.equal(ideaScreen({ path: "/board/self", query: { q: "a" } }, "self"), "/board/self");
+  assert.equal(ideaScreen({ path: "/board/a b", query: {} }), undefined);
+  assert.equal(ideaScreen({ path: "/" + "a".repeat(200), query: {} }), undefined);
+  assert.equal(ideaScreen({ path: "/" + "a".repeat(199), query: {} }), "/" + "a".repeat(199));
+  assert.equal(ideaScreen({ path: "", query: {} }), undefined);
+  assert.equal(ideaScreen({ path: "/board/self", query: {} }, "tempo"), undefined);
+});
+
+test("ideaScreen : un « vue » qui ferait dépasser 200 caractères ou qui est vide est laissé de côté, jamais une page que la passerelle refuserait", () => {
+  const path = "/" + "a".repeat(195);
+  assert.equal(ideaScreen({ path, query: { vue: "questions" } }), path);
+  assert.equal(ideaScreen({ path: "/board/self", query: { vue: "" } }), "/board/self");
+  assert.equal(ideaScreen({ path: "/board/self", query: { vue: ["a", "b"] } }), "/board/self");
+  assert.equal(ideaScreen({ path: "/board/self", query: { vue: "a b" } }), "/board/self?vue=a%20b");
+});
+
+test("la page de départ part avec l'envoi, et revient à restore sur un refus", async () => {
+  const log: string[] = [];
+  const s = createNewTaskSubmit({
+    send: async (d, t, m, screen) => { log.push(`send ${t} ${m} ${screen}`); return { ok: false, error: { code: "invalid", message: "non" } }; },
+    close: () => {}, restore: (text, target, error, screen) => log.push(`restore ${target} ${text} | ${error} | ${screen}`), pending: () => ({ created: () => {}, dismiss: () => {} }),
+  });
+  await s.submit("une idée", "self", "classic", "/board/self");
+  assert.deepEqual(log, ["send self classic /board/self", "restore self une idée | non | /board/self"]);
 });
