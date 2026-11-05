@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
-import { canAnswer, openAsks, rowsOf } from "./exchanges.ts";
+import { awaitsYou, canAnswer, designOf, openAsks, rowsOf } from "./exchanges.ts";
 
 const T = "2026-11-04-x1";
 const base = { awaiting: false, validating: false, ready: false, openQuestions: [] };
@@ -56,4 +56,59 @@ test("les questions d'un cadrage tranché par le Go ne se répondent plus : ferm
   assert.deepEqual(rows[2]!.closed, []);
   assert.equal(rows[2]!.awaiting, true);
   assert.deepEqual(openAsks(rows).map((a) => a.id), ["q1"]);
+});
+
+// La phase Conception (LOCAL-PATCHES n° 12) : ses questions, ses réponses et ses écrans n'apparaissent pas dans Échanges.
+const design = (id: string, status: "open" | "answered"): ExchangeAskView => ({ ...ask(id, status), topic: "conception" });
+const proofOf = (name: string, topic?: "conception") => ({ name, url: `/api/card/${T}/artifact/${name}`, kind: "image" as const, note: false, ...(topic ? { topic } : {}) });
+const withDesign = (): ExchangesView => ({ ...base, awaiting: true, entries: [
+  e(0, "orchestrator", "ask", { ask: design("c1", "answered") }),
+  e(1, "director", "answer", { answer: { question: "c1", optionId: "a", at: "x" } }),
+  e(2, "orchestrator", "proof", { proof: proofOf("proto-1.png", "conception") }),
+  e(3, "orchestrator", "ask", { ask: design("c2", "open") }),
+  e(4, "orchestrator", "proof", { proof: proofOf("a.png") }),
+  e(5, "orchestrator", "ask", { ask: ask("q1", "answered") }),
+  e(6, "director", "answer", { answer: { question: "q1", optionId: "b", at: "x" } })] });
+
+test("rowsOf écarte la question de conception, sa réponse et l'écran de proto, et garde le reste", () => {
+  const rows = rowsOf(withDesign(), T);
+  assert.deepEqual(rows.map((r) => r.id), ["t:4", "t:5", "t:6"]);
+});
+
+test("openAsks ne compte pas la question de conception ouverte", () => {
+  assert.deepEqual(openAsks(rowsOf(withDesign(), T)), []);
+});
+
+test("awaitsYou : faux quand seule une question de conception est ouverte, vrai pour un cadrage ou une ask ouverts", () => {
+  const x = withDesign();
+  assert.equal(x.awaiting, true);
+  assert.equal(awaitsYou(x, rowsOf(x, T)), false);
+  const framing: ExchangesView = { ...base, awaiting: true, entries: [...x.entries, e(7, "orchestrator", "frame", { title: "C", asks: [ask("f1", "open")] })] };
+  assert.equal(awaitsYou(framing, rowsOf(framing, T)), true);
+  const plain: ExchangesView = { ...base, awaiting: true, entries: [...x.entries, e(7, "orchestrator", "ask", { ask: ask("q2", "open") })] };
+  assert.equal(awaitsYou(plain, rowsOf(plain, T)), true);
+  const calm: ExchangesView = { ...base, awaiting: false, entries: x.entries };
+  assert.equal(awaitsYou(calm, rowsOf(calm, T)), false);
+  assert.equal(awaitsYou(undefined, []), false);
+});
+
+test("awaitsYou : une attente sans question de conception reste celle de la carte (validation, blocage)", () => {
+  const x: ExchangesView = { ...base, awaiting: true, entries: [e(0, "engine", "blocked", { text: "bloqué" })] };
+  assert.equal(awaitsYou(x, rowsOf(x, T)), true);
+});
+
+test("designOf : les questions de conception, la plus ancienne d'abord, avec leurs réponses, et celle qui reste ouverte", () => {
+  const d = designOf(withDesign());
+  assert.deepEqual(d.asks.map((a) => a.ask.id), ["c1", "c2"]);
+  assert.deepEqual(d.asks[0]!.answers, [{ question: "c1", optionId: "a", at: "x" }]);
+  assert.deepEqual(d.asks[1]!.answers, []);
+  assert.equal(d.open?.id, "c2");
+});
+
+test("designOf : sans conception, rien ; tout répondu, pas de question ouverte", () => {
+  assert.deepEqual(designOf(undefined), { asks: [], open: undefined });
+  assert.deepEqual(designOf({ ...base, entries: [e(0, "orchestrator", "ask", { ask: ask("q1", "open") })] }), { asks: [], open: undefined });
+  const done = designOf({ ...base, entries: [e(0, "orchestrator", "ask", { ask: design("c1", "answered") }), e(1, "director", "answer", { answer: { question: "c1", at: "x" } })] });
+  assert.equal(done.asks.length, 1);
+  assert.equal(done.open, undefined);
 });
