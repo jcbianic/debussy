@@ -2,29 +2,40 @@
 sur des couloirs et en arêtes. Le calcul est celui du domaine (`guildery.domain.card_dag.build`, pur) ; ce module en rassemble les entrées par des
 appels publics, sans rien écrire : les enregistrements de rôle `card-<id>` (`sessions.records`), le transcript du dernier run et ses sous-agents
 (`Sessions.output`, la même session Claude : tout le transcript), le journal (`exchanges.thread_of`), les événements `land.*` (`landing.events_of`).
-Gardé en cache (LRU de 16) tant que rien de cela ne change."""
+Gardé en cache (LRU de 16) tant que rien de cela ne change.
+
+Le fil d'un sous-agent (`agent_thread`, `GET /api/card/{task}/agent/{agent}/thread`) : les 200 dernières étapes de `subagents/agent-<id>.jsonl`, lues dans
+les 8 derniers Mo (les mêmes bornes que le fil d'une session, `sessions.thread_steps`). La lecture de la queue est dupliquée ici, à dessein : la
+passerelle n'importe pas `guildery.repository.agent_runner` (plafond GATEWAY_REPOSITORY_REACH) et `Sessions.output` plafonne les sous-agents à 20 étapes.
+Gardé en cache (LRU de 16) par (chemin, mtime, taille) du fichier."""
 from __future__ import annotations
 
+import json
+import re
 from collections import OrderedDict
 from pathlib import Path
 from datetime import datetime, timezone
 from threading import Lock
 
-from guildery.domain import card_dag
+from guildery.domain import card_dag, run_reading
 from guildery.domain.moment import parse
 from guildery.service.sessions import SessionError
 
 from . import exchanges, landing, sessions
-from .clock import now_iso
-from .models import CardDagView, DagEdgeView, DagNodeView, DagRunView, DagStatsView, DagTokensView, DagToolView
+from .clock import now_iso, utc
+from .models import CardDagView, DagEdgeView, DagNodeView, DagRunView, DagStatsView, DagTokensView, DagToolView, SessionStepView, SessionThreadView
 
 DAG_STEPS = 3000
 DAG_TAIL_BYTES = 32_000_000
 CACHE_MAX = 16
+AGENT_ID = re.compile(r"[\w-]{1,64}")
+AGENT_STEPS = 200
+AGENT_TAIL_BYTES = 8_000_000
 _EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 
 _cache: OrderedDict[tuple, CardDagView] = OrderedDict()
 _lock = Lock()
+_thread_cache: OrderedDict[tuple, list[SessionStepView]] = OrderedDict()
 
 
 def _runs(task: str) -> list[dict]:
@@ -103,3 +114,63 @@ def dag_view(task: str) -> CardDagView | None:
 def forget() -> None:
     with _lock:
         _cache.clear()
+        _thread_cache.clear()
+
+
+def _tail_lines(path: Path, max_bytes: int) -> list[str]:
+    """Les lignes des `max_bytes` derniers octets du fichier, sa première ligne coupée écartée."""
+    with path.open("rb") as f:
+        size = f.seek(0, 2)
+        cut = size > max_bytes
+        f.seek(max(0, size - max_bytes))
+        raw = f.read()
+    lines = raw.decode(errors="replace").splitlines()
+    return lines[1:] if cut else lines
+
+
+def _agent_file(task: str, agent_id: str) -> Path | None:
+    """`subagents/agent-<id>.jsonl` du dernier run de la carte ; None sans carte orchestrée, id mal formé, transcript inconnu ou fichier absent."""
+    if not AGENT_ID.fullmatch(agent_id) or task not in exchanges.orchestrated():
+        return None
+    runs = _runs(task)
+    transcript = runs[-1].get("transcript") if runs else None
+    if not isinstance(transcript, str) or not transcript:
+        return None
+    folder = Path(transcript).with_suffix("") / "subagents"
+    path = folder / f"agent-{agent_id}.jsonl"
+    return path if path.parent == folder and path.is_file() else None
+
+
+def _live(path: Path, task: str) -> bool:
+    """L'agent tourne : son meta.json ne dit pas `finished` et le dernier run de la carte tourne."""
+    try:
+        meta = json.loads(path.with_suffix(".meta.json").read_text(errors="replace"))
+    except (OSError, ValueError):
+        meta = {}
+    unfinished = isinstance(meta, dict) and meta.get("finished") is False
+    runs = _runs(task)
+    return unfinished and bool(runs) and runs[-1].get("status") == "running"
+
+
+def agent_thread(task: str, agent_id: str) -> SessionThreadView | None:
+    """Le fil, en lecture, d'un sous-agent du dernier run d'une carte orchestrée ; None si la carte, l'id ou le fichier n'existent pas."""
+    path = _agent_file(task, agent_id)
+    if path is None:
+        return None
+    try:
+        st = path.stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+        with _lock:
+            steps = _thread_cache.get(key)
+            if steps is not None:
+                _thread_cache.move_to_end(key)
+        if steps is None:
+            steps = [SessionStepView(at=utc(t.at) if isinstance(t.at, str) else None, kind=t.kind, text=t.text)
+                     for t in run_reading.steps(_tail_lines(path, AGENT_TAIL_BYTES), AGENT_STEPS)]
+            with _lock:
+                _thread_cache[key] = steps
+                while len(_thread_cache) > CACHE_MAX:
+                    _thread_cache.popitem(last=False)
+    except OSError:
+        return None
+    return SessionThreadView(live=_live(path, task), steps=steps)

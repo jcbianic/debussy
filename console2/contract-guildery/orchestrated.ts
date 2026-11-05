@@ -23,3 +23,7 @@ export type CardDagView = {
   task: string; at: string; live: boolean; partial?: true; runs: DagRunView[]; nodes: DagNodeView[]; edges: DagEdgeView[];
   stats: { durationMs: number; agents: number; agentMs: number; waitMs: number; runs: number; tools: number; costUsd?: number };
 };
+// Le fil d'un sous-agent : `GET /api/card/{task}/agent/{agent}/thread` (dag.agent_thread), lecture seule, même forme que `SessionThreadView`.
+// Les 200 dernières étapes de `subagents/agent-<id>.jsonl` du dernier run ; `live` tant que l'agent (meta `finished: false`) et ce run tournent.
+// 404 : tâche ou id (`[\w-]{1,64}`) mal formés, carte classique ou inconnue, run sans transcript, fichier absent.
+export type AgentThreadView = { live: boolean; steps: { at?: string; kind: string; text: string }[] };

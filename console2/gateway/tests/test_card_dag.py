@@ -162,3 +162,115 @@ def test_the_dag_writes_nothing(restore):   # noqa: F811
     before = tree()
     gw().get(f"/api/card/{ID}/dag")
     assert tree() == before
+
+
+# ── Le fil d'un sous-agent : GET /api/card/{task}/agent/{agent}/thread (lecture seule, MAPPING § 29) ──
+def thread(c, agent="a1", task=ID):
+    return c.get(f"/api/card/{task}/agent/{agent}/thread")
+
+
+def test_a_sub_agent_thread_serves_its_steps_in_order(restore):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    r = thread(gw())
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [s["kind"] for s in d["steps"]] == ["prompt", "tool", "say"]
+    assert d["steps"][0] == {"at": "2026-11-04T10:03:00Z", "kind": "prompt", "text": "Lis l'idée"}
+    assert d["steps"][1]["text"].startswith("Read") and d["steps"][2]["text"] == "Besoin : le coût par carte"
+    assert set(d) == {"live", "steps"}
+
+
+def test_the_thread_is_live_while_the_agent_and_the_run_are_unfinished(restore):   # noqa: F811
+    journal()
+    transcript()
+    meta = HOME / f"claude/{SESSION}/subagents/agent-a1.meta.json"
+    base = {"toolUseId": "toolu_po", "agentType": "card-po", "description": "cadrer le besoin"}
+    record(1, "10:00", None, status="running")
+    meta.write_text(json.dumps({**base, "finished": False}))
+    assert thread(gw()).json()["live"] is True
+    meta.write_text(json.dumps({**base, "finished": True}))
+    assert thread(gw()).json()["live"] is False
+    meta.write_text(json.dumps({**base, "finished": False}))
+    record(1, "10:00", "10:20", status="done")
+    assert thread(gw()).json()["live"] is False
+
+
+@pytest.mark.parametrize("agent", ["zz", "a.b", "..%2Fx", "a%20b", "x" * 65])
+def test_a_missing_or_malformed_agent_is_404(restore, agent):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    assert thread(gw(), agent).status_code == 404
+
+
+def test_a_classic_unknown_or_transcriptless_card_has_no_thread(restore):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    c = gw()
+    assert thread(c, task=CLASSIC).status_code == 404
+    assert thread(c, task=f"{DAY}-zz").status_code == 404
+    assert thread(c, task="a.b").status_code == 404
+    assert thread(c, task="..%2Fx").status_code == 404
+    record(1, "10:00", "10:20", transcript="")
+    assert thread(c).status_code == 404
+
+
+def test_an_agent_id_that_resolves_outside_the_subagents_folder_is_refused(restore, monkeypatch):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    put(f"claude/{SESSION}/subagents/agent-x/y.jsonl", tline("10:03", "user", "dans un sous-dossier") + "\n")
+    assert dag_mod.agent_thread(ID, "x/y") is None   # le motif refuse déjà la barre
+    monkeypatch.setattr(dag_mod, "AGENT_ID", __import__("re").compile(r"[\w/-]{1,64}"))   # même si le motif la laissait passer, le dossier parent est contrôlé
+    assert dag_mod.agent_thread(ID, "x/y") is None
+    assert dag_mod.agent_thread(ID, "a1") is not None
+
+
+def test_the_thread_is_read_once_until_the_file_changes(restore, monkeypatch):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    calls = []
+    real = dag_mod.run_reading.steps
+    monkeypatch.setattr(dag_mod.run_reading, "steps", lambda *a: calls.append(1) or real(*a))
+    c = gw()
+    thread(c)
+    thread(c)
+    assert len(calls) == 1
+    with (HOME / f"claude/{SESSION}/subagents/agent-a1.jsonl").open("a") as f:
+        f.write(tline("10:11", "assistant", [{"type": "text", "text": "Encore"}]) + "\n")
+    d = thread(c).json()
+    assert len(calls) == 2 and d["steps"][-1]["text"] == "Encore"
+
+
+def test_only_the_tail_of_a_big_agent_file_is_read(restore, monkeypatch):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    with (HOME / f"claude/{SESSION}/subagents/agent-a1.jsonl").open("a") as f:
+        f.write("".join(tline("10:11", "assistant", [{"type": "text", "text": f"étape {i:03d}"}]) + "\n" for i in range(300)))
+    monkeypatch.setattr(dag_mod, "AGENT_TAIL_BYTES", 2000)
+    texts = [s["text"] for s in thread(gw()).json()["steps"]]
+    assert texts[-1] == "étape 299" and "Lis l'idée" not in texts and 0 < len(texts) < 40 and all(t.startswith("étape") for t in texts)
+
+
+def test_the_thread_keeps_the_last_200_steps(restore):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    with (HOME / f"claude/{SESSION}/subagents/agent-a1.jsonl").open("a") as f:
+        f.write("".join(tline("10:11", "assistant", [{"type": "text", "text": f"étape {i:03d}"}]) + "\n" for i in range(250)))
+    steps = thread(gw()).json()["steps"]
+    assert len(steps) == 200 and steps[0]["text"] == "étape 050" and steps[-1]["text"] == "étape 249"
+
+
+def test_the_thread_writes_nothing(restore):   # noqa: F811
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    before = tree()
+    thread(gw())
+    assert tree() == before

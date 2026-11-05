@@ -304,6 +304,13 @@ async def card_dag(task: str) -> JSONResponse:
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 
+@app.get("/api/card/{task}/agent/{agent}/thread")
+async def card_agent_thread(task: str, agent: str) -> JSONResponse:
+    """Le fil, en lecture seule, d'un sous-agent du dernier run d'une carte orchestrée (dag.agent_thread, MAPPING.md § 29). 404 : tâche ou id mal formés, carte classique ou inconnue, fichier absent."""
+    view = await run_in_threadpool(dag_mod.agent_thread, task, agent) if re.fullmatch(r"[\w-]+", task) else None
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
+
+
 @app.get("/api/card/{task}")
 def card(task: str) -> JSONResponse:
     raw = SOURCE.pair()
