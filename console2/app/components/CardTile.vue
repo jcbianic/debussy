@@ -21,7 +21,7 @@ const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.ag
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
 // Une question attend l'humain : un blocage, l'orchestrateur qui a posé la sienne (`orchestrated.awaiting`), ou une attente du Director à répondre (SUP-5).
-const asks = computed(() => !!props.card.blocker || !!props.card.orchestrated?.awaiting || props.card.waitingDirector?.gesture === "answer");
+const asks = computed(() => !!props.card.blocker || (!!props.card.orchestrated?.awaiting && props.card.step !== "awaiting-verdict") || props.card.waitingDirector?.gesture === "answer");
 const needsYou = computed(() => props.card.step === "awaiting-verdict" || asks.value || !!props.card.waitingDirector);
 // Une carte orchestrée qui attend le Director (SUP-5) : « T'attend depuis N min », en alerte quand le cœur la dit en retard.
 const wait = computed(() => waitLine(props.card, nowMs.value));
