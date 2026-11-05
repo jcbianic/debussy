@@ -5,9 +5,11 @@ journal line) and its episodes move (guildery.domain.episodes.step): one opens w
 when it closes the tick writes ONE incident.card v2 in the event log (memory/log/events/<day>.jsonl), its remedies the card's
 lines of the action ledger runtime/supervision/actions.jsonl within the episode. Never one incident per tick.
 
-  runtime/supervision/cards/<id>.json   {class, key, since, episodes: {<cause>: episode}}: the tick is its only writer, and
-                                        writes it only when it changes; a card that closed, landed or left the scan has its
-                                        episodes closed (outcome `closed`) and its file removed
+  runtime/supervision/cards/<id>.json   {class, key, since, episodes: {<cause>: episode}, claimed}: the tick is its only
+                                        writer, and writes it only when it changes; a card that closed, landed or left the scan
+                                        has its episodes closed (outcome `closed`) and its file removed. `claimed`: the until of
+                                        its last closed episode: the next one's remedies start after it (episodes.incident),
+                                        so a ledger line is the remedy of one incident at most
   dedup                                 an episode already in the log (Supervision.incidents of the last 2 days) is not
                                         written again: a tick killed between the write and the state replays into nothing
 
@@ -35,7 +37,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import custody, episodes, taskmaster_wake
+from guildery.domain import custody, episodes, moment, taskmaster_wake
 from guildery.domain.supervision import Thresholds
 from guildery.repository.state_store import PARIS
 from guildery.service._tick_boardmaster import boardmaster
@@ -290,9 +292,11 @@ def _card(p: Pass, cid: str, scan, th: Thresholds, now, seen: _Seen) -> int:
     prev = prev if isinstance(prev, dict) else {}
     c, sig = (scan.card_class, scan.signals) if scan is not None else (None, None)
     open_, ended = episodes.step(episodes.load(prev.get("episodes")), c, sig, th, now)
+    claimed = moment.parse(prev.get("claimed")) if isinstance(prev.get("claimed"), str) else None
     n = 0
-    for e in ended:
-        doc = episodes.incident(e, seen.actions())
+    for e in sorted(ended, key=lambda e: e.episode.since):
+        doc = episodes.incident(e, seen.actions(), after=claimed)
+        claimed = e.until if claimed is None else max(claimed, e.until)
         if doc["episode"] in seen.logged():
             continue
         seen.logged().add(doc["episode"])
@@ -305,7 +309,8 @@ def _card(p: Pass, cid: str, scan, th: Thresholds, now, seen: _Seen) -> int:
         if path.exists():
             p.remove(path)
         return n
-    state = {"class": c.cls, "key": c.key, "since": c.since.isoformat() if c.since else None, "episodes": episodes.dump(open_)}
+    state = {"class": c.cls, "key": c.key, "since": c.since.isoformat() if c.since else None, "episodes": episodes.dump(open_),
+             **({"claimed": claimed.isoformat()} if claimed is not None else {})}
     if state != prev:
         p.write(path, state)
     return n
