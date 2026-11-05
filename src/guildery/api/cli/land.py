@@ -77,8 +77,9 @@ def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[
     # A supervisor (tm-*, boardmaster, dispatch-*) lands nothing: judged here, by the home's code, after the handover (nothing of
     # the package is imported before it), --status alone stays readable. A cheap guard, not a sandbox: a supervisor has Bash.
     if not status:
-        from guildery.service.switches import supervisor_caller
-        who = supervisor_caller(main_tree, os.environ if environ is None else environ)
+        from guildery.service.switches import supervisor_caller, tree_settings
+        env = os.environ if environ is None else environ
+        who = supervisor_caller(main_tree, env, tree_settings(main_tree, env))
         if who:
             print(f"land: refused, {who} is a supervisor: landing is the tick's and the Director's, never a supervisor's", file=sys.stderr)
             return 1

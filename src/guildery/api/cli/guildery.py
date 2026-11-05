@@ -43,7 +43,7 @@ from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.supervise_verbs import SupervisorVerbs
 from guildery.service.supervision import Supervision
-from guildery.service.switches import supervisor_caller, tree_supervisor_caller
+from guildery.service.switches import caller_role, supervisor_caller, tree_settings
 
 from . import _incidents, _supervise
 
@@ -202,7 +202,7 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "supervise":
         try:
             return _supervise.main(rest, out, lambda supervised: supervision or Supervision.for_tree(home, environ, supervised=supervised),
-                                   err=err, by=lambda: supervisor_caller(home, os.environ if environ is None else environ) or "director",
+                                   err=err, by=lambda: _signer(home, os.environ if environ is None else environ),
                                    verbs=lambda: verbs or SupervisorVerbs.for_tree(home, environ))
         except _supervise.Usage as e:
             err.write(f"{e}\n")
@@ -225,7 +225,7 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         out.write(USAGE)
         return 0
     if verb in _NOT_A_SUPERVISOR_S:
-        who = tree_supervisor_caller(code_root, env)
+        who = supervisor_caller(code_root, env, tree_settings(code_root, env))
         if who:
             err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
             return 3
@@ -238,6 +238,12 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     except _Usage as e:
         err.write(f"{e}\n")
         return e.code
+
+
+def _signer(home, env) -> str:
+    """Who signs a `supervise wake` in the ledger: the calling session's role (a dispatcher, an orchestrator, the governor),
+    « manual » for a session id with no record, « director » only from outside any session."""
+    return caller_role(home, env, tree_settings(home, env))
 
 
 # ------------------------------------------------------------------ card

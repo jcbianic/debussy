@@ -459,6 +459,19 @@ class SupervisorCaller(LandCase):
         with mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(cli.main(["--status"], home=self.home, land=self.land_obj(), environ=self.caller("boardmaster")), 0)
 
+    def test_an_instance_s_supervisor_is_found_under_its_state_dir(self):
+        """Review 1, Y5: guildery.conf's SESSIONS (GUILDERY_STATE_DIR on an instance) is where the judge looks."""
+        self.branch("h", {"lib.txt": "x\n"})
+        (self.home / "guildery.conf").write_text('SESSIONS="$GUILDERY_STATE_DIR/runtime/sessions"\n')
+        rec = self.tmp / "state/runtime/sessions/S1.json"
+        rec.parent.mkdir(parents=True)
+        rec.write_text(json.dumps({"id": "S1", "role": "tm-self-1"}))
+        with mock.patch("sys.stderr", io.StringIO()):
+            code = cli.main(["h"], home=self.home, land=self.land_obj(),
+                            environ={"GUILDERY_SESSION_ID": "S1", "GUILDERY_STATE_DIR": str(self.tmp / "state")})
+        self.assertEqual(code, 1)
+        self.assertEqual([e["kind"] for e in self.events() if e["kind"].startswith("land.")], [])
+
     def test_a_card_session_lands_as_before(self):
         self.branch("h", {"lib.txt": "x\n"})
         self.assertEqual(cli.main(["h"], home=self.home, land=self.land_obj(), environ=self.caller("card-x")), 0)

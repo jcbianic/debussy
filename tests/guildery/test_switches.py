@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
-from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, supervisor_caller  # noqa: E402
+from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, caller_role, supervisor_caller  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -252,6 +252,25 @@ class SupervisorCaller(unittest.TestCase):
         self.assertEqual(list(ancestor_session_ids(300, self.home / "no-proc")), [])
         (proc / "100" / "status").write_text("PPid:\t300\n")   # a loop never walks forever
         self.assertEqual(list(ancestor_session_ids(300, proc)), ["S-tm", "S-card"])
+
+    def test_the_role_that_signs_a_gesture_is_the_calling_session_s(self):
+        """Review 1, Y5: a session's role (a supervisor's, a card's), « manual » for an id with no record, « director » for none."""
+        none = lambda: iter([])
+        for env, role in (({"GUILDERY_SESSION_ID": "S-card"}, "card-c1"), ({"GUILDERY_SESSION_ID": "S-dis"}, "dispatch-self"),
+                          ({"GUILDERY_SESSION_ID": "nope"}, "manual"), ({}, "director")):
+            with self.subTest(env=env):
+                self.assertEqual(caller_role(self.home, env, ancestors=none), role)
+        self.assertEqual(caller_role(self.home, {}, ancestors=lambda: iter(["unknown", "S-card"])), "card-c1")
+        self.assertEqual(caller_role(self.home, {"GUILDERY_SESSION_ID": "S-card"}, ancestors=lambda: iter(["S-tm"])), "tm-self-1")
+
+    def test_the_settings_move_the_records(self):
+        state = self.home / "state"
+        (state / "sessions").mkdir(parents=True)
+        (state / "sessions/S-x.json").write_text(json.dumps({"id": "S-x", "role": "boardmaster"}))
+        env = {"GUILDERY_SESSION_ID": "S-x"}
+        self.assertEqual(supervisor_caller(self.home, env), "")
+        self.assertEqual(supervisor_caller(self.home, env, _Conf(SESSIONS=str(state / "sessions"))), "boardmaster")
+        self.assertEqual(caller_role(self.home, env, _Conf(SESSIONS=str(state / "sessions"))), "boardmaster")
 
     def test_a_supervisor_cannot_turn_a_switch(self):
         sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
