@@ -717,6 +717,8 @@ class DagNodeView(View):
     title: str
     brief: str | None = None
     returned: str | None = None
+    artifacts: list[str] | None = None       # un nœud d'agent : les chemins écrits (Write/Edit/MultiEdit/NotebookEdit), tels qu'écrits, 50 au plus
+    artifactsPartial: Literal[True] | None = None   # fichier du sous-agent lu en partie (tête et queue) : la liste peut être incomplète
     kept: str | None = None
     note: str | None = None
     command: str | None = None

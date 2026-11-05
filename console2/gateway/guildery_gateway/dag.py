@@ -61,7 +61,8 @@ def _view(task: str, dag: card_dag.Dag) -> CardDagView:
             for r in dag.runs]
     nodes = [DagNodeView(
         id=n.id, lane=n.lane, kind=n.kind, label=n.label, caption=n.caption or None, at=n.at, endedAt=n.ended_at, run=n.run,
-        digest=True if n.digest else None, step=n.step, phase=n.phase, title=n.title, brief=n.brief, returned=n.returned, kept=n.kept,
+        digest=True if n.digest else None, step=n.step, phase=n.phase, title=n.title, brief=n.brief, returned=n.returned,
+        artifacts=list(n.artifacts) or None, artifactsPartial=True if n.artifacts_partial else None, kept=n.kept,
         note=n.note, command=n.command, model=n.model, tools=[DagToolView(name=k, n=c) for k, c in n.tools] or None, calls=n.calls,
         transcript=n.transcript, waitFrom=n.wait_from, running=True if n.running else None,
         agentId=n.agent_id, costUsd=n.cost_usd, tokens=DagTokensView(**dict(n.tokens)) if n.tokens else None,

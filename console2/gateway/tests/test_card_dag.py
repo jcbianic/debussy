@@ -97,7 +97,7 @@ def test_an_orchestrated_card_serves_its_dag_with_runs_agents_and_edges(restore,
 
 def only_agents_carry_a_budget(nodes):
     """Seuls les nœuds d'agent portent un budget : ni id, ni coût, ni jetons ailleurs."""
-    return all(not {"agentId", "costUsd", "tokens", "costApprox"} & n.keys() for n in nodes.values() if n["kind"] != "agent")
+    return all(not {"agentId", "costUsd", "tokens", "costApprox", "artifacts", "artifactsPartial"} & n.keys() for n in nodes.values() if n["kind"] != "agent")
 
 
 def test_a_sub_agent_file_read_in_part_marks_its_cost_approximate(restore, monkeypatch):   # noqa: F811
@@ -112,6 +112,30 @@ def test_a_sub_agent_file_read_in_part_marks_its_cost_approximate(restore, monke
     monkeypatch.setattr(agent_runner, "SUBAGENT_BYTES", 2000)
     po = {n["label"]: n for n in gw().get(f"/api/card/{ID}/dag").json()["nodes"]}["po"]
     assert po["costApprox"] is True and po["caption"].endswith("≈0,05 $") and po["agentId"] == "a1"
+
+
+def test_an_agent_node_serves_its_whole_brief_its_reply_and_the_files_it_wrote(restore, monkeypatch):   # noqa: F811
+    from guildery.repository import agent_runner
+    journal()
+    transcript()
+    record(1, "10:00", "10:20")
+    brief = "Lis l'idée\n\n## Consigne\n- cadre le besoin"
+    reply = '```json\n{"status": "done",\n "notes": "ok"}\n```'
+    agent = HOME / f"claude/{SESSION}/subagents/agent-a1.jsonl"
+    wrote = [
+        tline("10:04", "assistant", [{"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": "/w/.worktrees/improve-x/a.py", "content": "x"}}]),
+        tline("10:05", "assistant", [{"type": "tool_use", "id": "t2", "name": "Edit", "input": {"file_path": "/w/.worktrees/improve-x/b.py"}}]),
+        tline("10:10", "assistant", [{"type": "text", "text": reply}]),
+    ]
+    agent.write_text("\n".join([tline("10:03", "user", brief), *wrote]) + "\n")
+    po = {n["label"]: n for n in gw().get(f"/api/card/{ID}/dag").json()["nodes"]}["po"]
+    assert po["brief"] == brief and "\n" in po["brief"] and po["returned"] == reply
+    assert po["artifacts"] == ["/w/.worktrees/improve-x/a.py", "/w/.worktrees/improve-x/b.py"] and "artifactsPartial" not in po
+    dag_mod.forget()
+    monkeypatch.setattr(agent_runner, "SUBAGENT_BYTES", 2000)   # head and tail only: the writes sit in the tail, the middle is filler
+    agent.write_text("\n".join([tline("10:03", "user", brief), *(tline("10:03", "user", "x" * 300) for _ in range(40)), *wrote]) + "\n")
+    po = {n["label"]: n for n in gw().get(f"/api/card/{ID}/dag").json()["nodes"]}["po"]
+    assert po["artifactsPartial"] is True and po["artifacts"] == ["/w/.worktrees/improve-x/a.py", "/w/.worktrees/improve-x/b.py"]
 
 
 def test_without_a_transcript_the_dag_has_the_journal_nodes_only(restore):   # noqa: F811
