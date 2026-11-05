@@ -27,7 +27,7 @@ from . import mail as mail_mod
 from . import sidebar as sidebar_mod
 from . import voice as voice_mod
 from guildery.service import land
-from .clock import now_iso, parse, utc
+from .clock import iso, now_iso, parse, utc
 from .paths import state_home
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
@@ -126,7 +126,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="delivery", at=utc(go["since"]) or "", **({"reason": "le Go est donné et aucune session n'y travaille"} | wait))
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
         out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=c["why"], who=c["who"],
-                                               awaiting=True if c["orch_awaiting"] else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"))
+                                               awaiting=True if c["orch_awaiting"] and out["step"] != "framing" else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"))
         if c["who"] == "governor" and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
             out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
     if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
@@ -289,6 +289,7 @@ class Source:
                 agents[cid] = n
         # Une carte orchestrée : son étape est celle du moteur (stage_of), son journal donne la phase et ce qu'elle attend du Director.
         cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_validated": orch[c.id].validated, "orch_phase": orch[c.id].phase or "",
+                            "orch_reframing": (orch[c.id].reframing, iso(orch[c.id].reframing_at)) if orch[c.id].reframing else None,
                             "orch_awaiting": orch[c.id].awaiting == "director", "orch_validating": orch[c.id].validating,
                             "orch_agents": agents.get(c.id)} if c.id in orch else {})
                  for c in flow.get().board()]

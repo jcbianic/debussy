@@ -214,3 +214,23 @@ def test_a_stalled_orchestrated_card_is_blocked_so_that_relancer_shows_and_it_as
     r = post(gw(), {"kind": "retry", "task": ID})
     assert r.status_code == 200, r.text
     assert (HOME / f"runtime/cards/{ID}.retry").is_file() and written() == [] and wakes == [1]
+
+
+def test_an_answer_to_a_frame_question_or_an_adjust_is_framing_until_the_new_frame(wakes):   # noqa: F811
+    armed = line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context="")
+    frame = line(2, "frame", file=f"memory/log/proposals/{ID}.json", title="Cadrage", questions=["q1"])
+    write(armed, line(1, "ask", **ask("q1")), frame, line(3, "answer", "director", question="q1", option="a"))
+    v = view(ID)
+    assert v["step"] == "framing" and v["framing"]["status"] == "adjusting"
+    assert "awaiting" not in v["orchestrated"] and "blocked" not in v
+    assert v["since"].startswith("2026-11-04T09:03:00")   # the answer's instant (10:03 +01:00)
+    write(armed, line(1, "ask", **ask("q1")), frame, line(3, "answer", "director", question="q1", option="a"),
+          line(4, "frame", file=f"memory/log/proposals/{ID}.json", title="Cadrage 2", questions=["q1"]))
+    v = view(ID)
+    assert v["step"] == "awaiting-verdict" and v["orchestrated"]["awaiting"] is True
+    write(armed, frame, line(3, "answer", "director", verdict="reframe"))
+    assert view(ID)["step"] == "framing"
+    write(armed, frame, line(3, "answer", "director", verdict="go"), line(4, "ask", **ask("q2")), line(5, "answer", "director", question="q2", option="a"))
+    assert view(ID)["step"] != "framing"
+    write(armed, frame, line(3, "ask", **ask("q3"), topic="conception"), line(4, "answer", "director", question="q3", option="a"))   # a conception ask answered stays a verdict wait
+    assert view(ID)["step"] == "awaiting-verdict"
