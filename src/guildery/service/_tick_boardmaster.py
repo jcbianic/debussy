@@ -133,9 +133,9 @@ def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:
     day["cost_usd"] = round(day["cost_usd"] + (rec.cost_usd or 0.0), 4)
     doc.update({"run": run_id, "status": status, "counted": True, "day": day})
     p.write(p.home / STATE, doc)
-    x.supervision.settle(BM)
     if status in custody.FAIL_STATUSES and doc["failures"] == boardmaster_wake.FAILURES:
-        _say_failed(p, doc, run_id, status, now)
+        _say_failed(p, doc, run_id, status, now)   # said before the inbox is settled: settle may raise
+    x.supervision.settle(BM)
     return False
 
 

@@ -151,17 +151,18 @@ def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
     if p.dry or (doc.get("run") == run_id and doc.get("counted")):
         return False
     status = "over-budget" if rec.budget_exceeded else rec.status
-    failures = x.custody.wake_ended(inst.id, run_id, status)
     pending = doc.pop("pending", None) if doc.get("run") == run_id else None
     doc.pop("pending", None)
     if status in ("done", "stopped") and isinstance(pending, dict):
         doc.update({k: pending[k] for k in ("digest", "seen", "flagged") if k in pending})
     day = _day(doc, now)
     day["cost_usd"] = round(day["cost_usd"] + (rec.cost_usd or 0.0), 4)
-    x.custody.mark(inst.id, {**doc, "run": run_id, "status": status, "counted": True, "day": day})
-    x.supervision.settle(inst.id)
+    # the count and its `counted` mark in one write; the 2nd failure said before the inbox is settled (settle may raise)
+    failures = x.custody.wake_ended(inst.id, run_id, status, wake={**doc, "run": run_id, "status": status, "counted": True,
+                                                                   "day": day})
     if status in custody.FAIL_STATUSES and failures == taskmaster_wake.FAILURES:
         _say_failed(p, x, inst, run_id, status, failures, now)
+    x.supervision.settle(inst.id)
     return False
 
 

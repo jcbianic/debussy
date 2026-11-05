@@ -209,6 +209,12 @@ class Reassign(Case):
 
 
 class WakeEnded(Case):
+    def test_the_wake_sub_document_lands_in_the_same_write_as_the_count(self):
+        self.c.settle(self.six, [])
+        self.assertEqual(self.c.wake_ended("tm-self-1", "R1", "failed", wake={"run": "R1", "counted": True}), 1)
+        doc = self.doc("tm-self-1")
+        self.assertEqual((doc["failures"], doc["wake"]), (1, {"run": "R1", "counted": True}))
+
     def test_two_failures_in_a_row_then_done_resets_keeping_other_keys(self):
         self.c.settle(self.six, [])
         self.put("tm-self-1", self.doc("tm-self-1") | {"last_wake": {"run": "R0"}})

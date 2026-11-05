@@ -5,7 +5,8 @@
     c.registry()                              # Registry: every instance, the retired ones too
     c.holder("a1")                            # the instance holding the card, None when none does
     c.reassign("a1", "new", by="boardmaster") # the instance that holds it now
-    c.wake_ended("tm-self-1", run, status)    # the instance's consecutive failed wakes after this one
+    c.wake_ended("tm-self-1", run, status)    # the instance's consecutive failed wakes after this one (wake=: the tick's
+                                              # `wake` sub-document, written in the same write as the count)
     c.mark("tm-self-1", wake)                 # the tick's `wake` sub-document of the instance (SUP-11), written whole
 
 One file per instance: {id, board, created_at, retired_at?, slots: [{card, assigned_at, ended_at?, outcome?}], failures,
@@ -106,9 +107,11 @@ class Custody:
         self._store.log("custody.reassign", when=now, card=card, by=by, **{"from": src, "to": dst})
         return dst
 
-    def wake_ended(self, instance: str, run: str, status: str) -> int:
+    def wake_ended(self, instance: str, run: str, status: str, *, wake: Mapping | None = None) -> int:
         """Count the end of `instance`'s wake `run` (custody.FAIL_STATUSES: one failure more; done: back to 0); its consecutive
-        failures. CustodyRefused when there is no such instance."""
+        failures. `wake`: the tick's sub-document (as `mark`), written in the same locked write, so the count and its
+        `counted` mark land together (a tick killed in between never counts one wake twice). CustodyRefused when there is no
+        such instance."""
         with self._store.lock(LOCK):
             reg, docs, _ = self._read()
             inst = next((i for i in reg.instances if i.id == instance), None)
@@ -116,6 +119,8 @@ class Custody:
                 raise CustodyRefused(f"{instance}: no such instance")
             now = self._clock()
             after = custody.wake_ended(inst, status, now)
+            if wake is not None:
+                after = replace(after, extra={**after.extra, "wake": dict(wake)})
             self._write(Registry((after,)), docs)
         if after.failures > inst.failures:
             self._store.log("custody.failure", when=now, instance=instance, run=run, status=status, failures=after.failures)

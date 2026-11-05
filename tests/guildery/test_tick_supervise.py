@@ -359,6 +359,31 @@ class Liveness(WakeCase):
         self.tick(34, dry=True)
         self.assertTrue(self.lines()[0].endswith(", 0 woken, 1 held"), self.lines())
 
+    def test_a_crash_right_after_a_failure_is_counted_does_not_count_it_twice(self):
+        from unittest import mock
+        self.tick(0)
+        self.tick(21)
+        self.finish(rc=1, error=True)
+        class Killed(BaseException):
+            pass
+        with mock.patch.object(CustodyService, "mark", side_effect=Killed()), self.assertRaises(Killed):
+            self.tick(22)                # the tick is killed after the failure count, before the wake is marked counted
+        self.tick(23)
+        self.assertEqual(self.tm()["failures"], 1)
+        self.assertEqual(self.boards(), [])
+
+    def test_the_second_failure_is_said_even_when_settling_the_inbox_raises(self):
+        from unittest import mock
+        self.tick(0)
+        self.tick(21)
+        self.finish(rc=1, error=True)
+        self.tick(22)
+        self.finish(rc=1, error=True)
+        with mock.patch.object(Supervision, "settle", side_effect=OSError("disk full")):
+            self.tick(23)
+        self.tick(24)
+        self.assertEqual((len(self.boards()), len(self.inbox("boardmaster"))), (1, 1))
+
     def test_a_wake_over_its_budget_is_a_failure(self):
         self.tick(0)
         self.tick(21)
