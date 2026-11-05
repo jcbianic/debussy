@@ -9,3 +9,11 @@ export function relayCardDag(coreUrl: string, task: string, doFetch: typeof fetc
   if (!DAG_TASK.test(task)) return Promise.resolve({ status: 400, message: "Identifiant de carte invalide" });
   return coreUrl ? relay(coreUrl, `/api/card/${encodeURIComponent(task)}/dag`, doFetch, "DAG introuvable") : Promise.resolve({ status: 404, message: NO_DAG });
 }
+
+// Le fil d'un sous-agent (`GET /api/card/{task}/agent/{agent}/thread`) : mêmes règles, les deux identifiants suivent DAG_TASK.
+export function relayAgentThread(coreUrl: string, task: string, agent: string, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (!DAG_TASK.test(task) || !DAG_TASK.test(agent)) return Promise.resolve({ status: 400, message: "Identifiant de carte ou d'agent invalide" });
+  return coreUrl
+    ? relay(coreUrl, `/api/card/${encodeURIComponent(task)}/agent/${encodeURIComponent(agent)}/thread`, doFetch, "Fil de l'agent introuvable")
+    : Promise.resolve({ status: 404, message: NO_DAG });
+}
