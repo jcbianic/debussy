@@ -1,0 +1,36 @@
+{
+  "_doc": "The Inklyne production context of the Guildery instance, as DATA, read-only by the console v2 gateway (console2/MAPPING.md § 25). Declared, not wired: no session touches the product's repository until the instance is activated. Release train as in the live Guildery: work branches are cut from main, PRs go to the current release/* branch, promotion to main is the Director's. board.issues true: every open issue is a card at framing.",
+  "id": "inklyne",
+  "label": "Inklyne",
+  "status": "declared-not-wired",
+  "repo": { "github": "jcbianic/inklyne" },
+  "branches": {
+    "from": "main",
+    "pr_target": "release/1.3.10",
+    "production": "main",
+    "pr_style": "a branch from the release branch, a PR to it"
+  },
+  "merge": "manual",
+  "board": { "issues": true },
+  "workflow": {
+    "steps": [
+      { "id": "framing", "label": "Cadrage" },
+      { "id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict" },
+      { "id": "go-sent", "label": "Go transmis", "waitCause": "governor" },
+      { "id": "building", "label": "Construction" },
+      { "id": "review", "label": "Review" },
+      { "id": "validation", "label": "À valider", "waitCause": "verdict" },
+      { "id": "landing", "label": "PR vers la release" },
+      { "id": "delivered", "label": "Livré dans la release" },
+      { "id": "rejected", "label": "Rejeté" }
+    ],
+    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building", "review"], ["validation"], ["landing"], ["delivered"], ["rejected"]]
+  },
+  "train": [
+    { "id": "work", "label": "Branche de travail", "kind": "work" },
+    { "id": "pr", "label": "PR vers la release", "kind": "pr", "manual": true },
+    { "id": "base", "label": "release/* (intégrée)", "kind": "base" },
+    { "id": "promotion", "label": "Release vers main", "kind": "promotion", "manual": true, "reason": "promotion manuelle par le Director" }
+  ],
+  "never": ["git push", "gh pr merge", "gh pr merge --admin"]
+}
