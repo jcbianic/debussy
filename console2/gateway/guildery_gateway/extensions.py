@@ -1,7 +1,7 @@
 """Les extensions de l'instance (GET /api/extensions, `contract-guildery/extensions.ts`) : les modules de operating/modules.json, chacun
 allumé ou non (MODULES_OFF de guildery.conf et le drapeau de operating/ pour ceux qui ont un interrupteur), et pour la voix ce que
 `bin/voice status` dit (installée ou non, l'installation en cours). Lecture seule : l'installation se déclenche par POST /api/voice/setup,
-la coupure de la voix par POST /api/voice/state, celle de Discord par la commande `switch-set`.
+la coupure de la voix par POST /api/voice/state, sa désinstallation par POST /api/voice/remove, celle de Discord par la commande `switch-set`.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def view() -> dict:
         if m["id"] == "voix":
             row["voice"] = voice.service().status()
         rows.append(row)
-    body = {"extensions": rows, "commands": (["voice-setup", "voice-state"] if voice.present() else []) + ["switch-set"]}
+    body = {"extensions": rows, "commands": (["voice-setup", "voice-state", "voice-remove"] if voice.present() else []) + ["switch-set"]}
     if (bar := sidebar.view()):   # la section de barre de l'instance (sidebar.py) : absente sans fichier valable
         body["sidebar"] = bar
     rev = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]

@@ -1,11 +1,11 @@
-// L'extension Voix (guildery.service.voice, servie par la passerelle sur /api/voice/*) relayée par le BFF : logique pure, sans Nitro. Cinq
+// L'extension Voix (guildery.service.voice, servie par la passerelle sur /api/voice/*) relayée par le BFF : logique pure, sans Nitro. Six
 // routes seulement, chemins et requête validés AVANT tout appel (la passerelle les revérifie) ; rien d'un enregistrement ni d'un texte n'est
 // gardé ni journalisé. Le login et l'adresse du navigateur suivent, comme pour une commande. Sans cœur (démo), 404 : rien n'est simulé.
 import { CLIENT_IP_HEADER, SESSION_HEADER } from "./http-gateway.ts";
 
 export const VOICE_MAX_BYTES = 4 * 1024 * 1024;   // service.voice.MAX_BYTES : 3 min d'audio au plus
 export const VOICE_JSON_MAX = 4000;
-export const VOICE_PATHS = { transcribe: "/api/voice/transcribe", warm: "/api/voice/warm", speak: "/api/voice/speak", setup: "/api/voice/setup", state: "/api/voice/state" } as const;
+export const VOICE_PATHS = { transcribe: "/api/voice/transcribe", warm: "/api/voice/warm", speak: "/api/voice/speak", setup: "/api/voice/setup", state: "/api/voice/state", remove: "/api/voice/remove" } as const;
 export type VoiceRoute = keyof typeof VOICE_PATHS;
 export type VoiceRequest = { query?: { partial?: unknown; from?: unknown }; body?: Uint8Array | string; clientIp?: string; session?: string };
 export type VoiceRelay = { status: number; contentType: string; body: ReadableStream<Uint8Array> | null } | { status: 400 | 404 | 413 | 502; message: string };

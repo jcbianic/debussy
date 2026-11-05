@@ -17,6 +17,7 @@ case "$1" in
   serve|speak-serve) echo "voice: pas installé" >&2; exit 2 ;;
   status) echo '{"dir": "/v", "dictation": false, "reading": false, "gpu": ""}' ;;
   setup) echo "installation"; exit 0 ;;
+  remove) echo '{"dir": "/v", "removed": ["hf", "venv"]}' ;;
   transcribe) echo '{"text": "bonjour la passerelle", "audio_s": 1.0}' ;;
   speak) cat >/dev/null; printf 'RIFFun'; printf 'deux' ;;
 esac
@@ -74,7 +75,7 @@ def test_transcribe_refuses_before_any_work(query, body, status):
     assert r.status_code == status and "error" in r.json()
 
 
-@pytest.mark.parametrize("path", ["/api/voice/transcribe", "/api/voice/warm", "/api/voice/speak", "/api/voice/state"])
+@pytest.mark.parametrize("path", ["/api/voice/transcribe", "/api/voice/warm", "/api/voice/speak", "/api/voice/state", "/api/voice/remove"])
 def test_the_writes_guards_are_the_commands_own(path):
     kw = {"content": b"{}", "headers": {"content-type": "application/json"}}
     assert gw(session=False).post(path, **kw).status_code == 401   # login revérifié à chaque écriture
@@ -117,7 +118,7 @@ def test_the_extensions_page_lists_the_modules_and_the_voice_state():
     assert {"voix", "discord", "vpn"} <= set(rows)
     assert rows["voix"]["on"] and rows["voix"]["switchable"] and rows["voix"]["cut"] is None
     assert rows["voix"]["voice"] == {"dir": "/v", "dictation": False, "reading": False, "gpu": "", "setup": {"state": "idle", "tail": []}}
-    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup", "voice-state", "switch-set"] and d["rev"]
+    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup", "voice-state", "voice-remove", "switch-set"] and d["rev"]
     assert "extensions-registry" in gw().get("/api/state").json()["features"]
 
 
@@ -212,3 +213,18 @@ def test_the_voice_is_cut_by_its_state_route_and_comes_back():
 def test_the_state_route_wants_a_boolean(body):
     r = gw().post("/api/voice/state", json=body)
     assert r.status_code == 400 and "error" in r.json() and not voice_flag().exists()
+
+
+def test_the_remove_route_uninstalls_and_says_what_went():
+    r = gw().post("/api/voice/remove", json={})
+    assert (r.status_code, r.json()) == (200, {"ok": True, "removed": ["hf", "venv"]})
+
+
+def test_the_remove_route_relays_the_refusal_of_another_bin_voice(tmp_path, monkeypatch):
+    busy = tmp_path / "busy"
+    busy.write_text(FAKE.replace("""remove) echo '{"dir": "/v", "removed": ["hf", "venv"]}'""",
+                                 """remove) echo "voice: un autre processus bin/voice tourne (pid 7)" >&2; exit 5"""))
+    busy.chmod(0o755)
+    monkeypatch.setattr(voice, "_voice", voice.Voice(busy, tmp_path / "l.tsv", setup_log=tmp_path / "s.log"))
+    r = gw().post("/api/voice/remove", json={})
+    assert r.status_code == 409 and "un autre processus bin/voice tourne (pid 7)" in r.json()["error"]

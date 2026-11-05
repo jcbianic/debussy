@@ -596,3 +596,18 @@ async def voice_setup(request: Request) -> Response:
         return voice_error(r.status, r.receipt["error"]["message"])
     except voice_mod.Refused as r:
         return voice_error(r.status, r.msg)
+
+
+@app.post("/api/voice/remove")
+async def voice_remove(request: Request) -> Response:
+    """Désinstalle la voix : `bin/voice remove` supprime ce que l'installation a mis sous son dossier (plusieurs Go : le venv, les modèles,
+    les voix). 200 {ok, removed} ; 409 pendant l'installation, une dictée ou une lecture, ou si un autre bin/voice tourne."""
+    voice = voice_mod.service()
+    try:
+        await voice_json(request)
+        out = await run_in_threadpool(voice_mod.uninstall, voice)
+        return respond({"ok": True, "removed": out.get("removed", [])})
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)
