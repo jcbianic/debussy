@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chipsOf, custody, filterBoard, selectionOf, selectionQuery, tileSupervision } from "./supervisionBoard.ts";
+import { chipsOf, custody, filterBoard, panelHead, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision } from "./supervisionBoard.ts";
 import { at, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -110,4 +110,35 @@ test("tileSupervision : la classe pour une classe d'attention seulement (avec so
   assert.deepEqual(tileSupervision(v, S3, T0), { holder: "tm-self-2", cls: { key: "blocked", text: "bloquée · 1 h 00" }, incidents: 1 });
   assert.equal(tileSupervision(v, "c9", T0), null);
   assert.equal(tileSupervision(null, S1, T0), null);
+});
+
+test("ticketsOf : ses 5 places, les finies d'abord, puis les vivantes (classe, épisode ouvert, dernière note), puis les places libres", () => {
+  const rows = ticketsOf(fixtureView().instances[0]!, T0, paris);
+  assert.deepEqual(rows.map((r) => r.kind === "slot" ? [r.n, r.card, r.guard] : [r.n, r.text]), [
+    [1, S0, "10:00 → 13:00"], [2, S1, "11:40"], [3, S2, "13:20"],
+    ["4–5", "2 places libres : l'instance prend ses prochaines cartes jusqu'à 5, puis se retire."]]);
+  const [s0, s1, s2] = rows as Extract<(typeof rows)[number], { kind: "slot" }>[];
+  assert.deepEqual([s0!.state, s0!.note?.topic, s0!.episode], [{ kind: "outcome", text: "livrée" }, "diagnosis", null]);
+  assert.deepEqual(s1!.state, { kind: "class", text: "run silencieux · 47 min", attention: true });
+  assert.equal(s1!.episode, "ouvert depuis 14:13 · building · tool Bash in flight");
+  assert.deepEqual([s1!.note?.topic, s1!.note?.at], ["escalated", "14:40"]);
+  assert.deepEqual([s2!.state, s2!.note], [{ kind: "class", text: "avance · 5 min", attention: false }, null]);
+  const full = fixtureView().instances[2]!;
+  assert.equal(ticketsOf(full, T0, paris).length, 5);
+});
+
+test("panelHead : l'état, les pastilles des places, le dernier réveil, le mode, les échecs, le coût de la famille contre son plafond", () => {
+  const h = panelHead(fixtureView(), "tm-self-1", paris)!;
+  assert.deepEqual(h.pips, ["ended", "live", "live", "free", "free"]);
+  assert.deepEqual([h.state, h.cards, h.wake, h.mode, h.failures, h.cost.text], ["au repos", "3/5 cartes · 1 finie", "14:30 · fini · 2 aujourd'hui", "réveils coupés", "0 échec", "0,60 $ / 5 $"]);
+  const d = panelHead(fixtureView(), "tm-self-2", paris)!;
+  assert.deepEqual([d.state, d.wake, d.failures], ["en panne", "jamais réveillé", "2 échecs"]);
+  assert.equal(panelHead(fixtureView(), "tm-self-3", paris)!.state, "retiré");
+  assert.equal(panelHead(fixtureView(), "tm-self-9", paris), null);
+});
+
+test("tabCounts : ce que chaque onglet compte, de la vue (et des incidents ou gestes une fois lus)", () => {
+  assert.deepEqual(tabCounts(fixtureView(), "tm-self-1"), { tickets: "2 + 1 finie", incidents: "1 ouvert", parler: "1 en attente" });
+  assert.deepEqual(tabCounts(fixtureView(), "tm-self-1", { incidents: 2, actions: 12 }), { tickets: "2 + 1 finie", incidents: "2 · 1 ouvert", actions: "12", parler: "1 en attente" });
+  assert.deepEqual(tabCounts(fixtureView(), "tm-self-3"), { tickets: "5 finies", postmortem: "retiré" });
 });

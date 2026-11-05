@@ -37,7 +37,7 @@ const canTalk = computed(() => kind === "self" && mailLive.value);
 // Les superviseurs (SUP-16) : le bandeau sous l'en-tête, la sélection dans l'URL (?sup, ?tab, ?gray). La vue de la supervision est
 // relue toutes les 30 s par ce board seul (le bandeau « en panne » lit la même, sans relire).
 const sup = useSupervision({ poll: kind === "self" });
-const { sel, pick, gray } = useBoardSelection();
+const { sel, pick, gray, tab } = useBoardSelection();
 const waits = computed(() => new Set(columns.value.flatMap((c) => c.cards).filter((c) => c.waitingDirector).map((c) => c.task)));
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
@@ -177,6 +177,8 @@ const banners = computed(() => {
       <span v-if="burn.costUsd > 0" class="num">· {{ burn.costUsd.toFixed(2) }} $ {{ L.board.spent }}</span>
       <button type="button" class="lnk" @click="filter = filter === 'live' ? 'all' : 'live'">{{ filter === "live" ? L.board.showAll : L.board.onlyThose }}</button>
     </div>
+
+    <SupervisorPanel v-if="kind === 'self' && sel.sup && sel.sup !== 'boardmaster' && sup.view.value" :view="sup.view.value" :id="sel.sup" :tab="sel.tab" :now="sup.now.value" @tab="tab" @clear="pick(null)" />
 
     <BoardSupervisorFilter v-if="kind === 'self' && sel.sup" :sup="sel.sup" :summary="filtered.summary" :gray="sel.gray" @clear="pick(null)" @gray="gray" />
 
