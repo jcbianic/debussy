@@ -139,7 +139,7 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
         return { ok: true, rev: publish() };
       }
       // Interactions de la fiche (ADR 0005) : la démo les simule côté console (fiche complète), le mock ne les annonce pas.
-      case "answer": case "clarify": case "choose-piste": case "comment": case "message": case "ask": case "postmortem": case "agents": case "proof-review": case "proof-comment": case "proof-regenerate":
+      case "answer": case "answers": case "clarify": case "choose-piste": case "comment": case "message": case "ask": case "postmortem": case "agents": case "proof-review": case "proof-comment": case "proof-regenerate":
         return { ok: false, error: { code: "unsupported", message: "le mock simule les interactions de la fiche côté console" } };
       // Leviers et actions de session du panneau (ADR 0009) : le mock les simule côté console (useControl), il ne les annonce pas.
       default:

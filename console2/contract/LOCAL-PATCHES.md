@@ -237,3 +237,23 @@ Fichier : `console2/contract/contract/detail.ts` (`ExchangeAskView`, `ExchangePr
 @@ contract/detail.ts, ExchangeProofView, après caption
 +  topic?: "conception"
 ```
+
+## 13. Les réponses d'une carte orchestrée en un lot (`answers`), 2026-11-05
+
+Une carte orchestrée peut poser plusieurs questions ouvertes à la fois ; `answer` n'en prend qu'une, et chaque réponse relançait le moteur. La
+commande `answers` porte les réponses du Director en un lot (une option, un texte, ou les deux, par question ; 10 au plus, une seule par
+question) : la console les garde en brouillon et les envoie d'un clic (« Envoyer les N réponses »). Additif : une variante de commande ; un cœur
+qui ne la sert pas répond `unsupported`, et la console n'offre le bouton que si `capabilities` contient `answers`.
+
+Fichier : `console2/contract/contract.ts` (première ligne, `AnswerInput`, `MAX_ANSWERS`, `Command` : `answers` ; `parseCommand` case `answers`). Additif.
+
+```diff
+@@ après DiffCommentInput
++export type AnswerInput = { question: string; optionId?: string; text?: string };
+@@ MAX_COMMENTS
++export const MAX_ANSWERS = 10;
+@@ Command, après answer
++  | { kind: "answers"; task: string; answers: AnswerInput[] }
+@@ parseCommand, case "answers" (nouveau)
++    case "answers": { … liste de 1 à MAX_ANSWERS éléments, une question par élément (identifiant, une seule fois), option et/ou texte … }
+```

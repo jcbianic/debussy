@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ContractError, parseCommand } from "../../contract/contract.ts";
+import { ContractError, MAX_ANSWERS, parseCommand } from "../../contract/contract.ts";
 
 // Patch local n° 8 : `board-cards` règle comment naissent les nouvelles cartes d'un board.
 const refused = (raw: unknown, field: string) =>
@@ -24,4 +24,33 @@ test("board-cards : un mode inconnu, un champ en trop, un contexte vide ou absen
   refused({ kind: "board-cards", context: "self", cards: "classic", extra: 1 }, "extra");
   refused({ kind: "board-cards", context: "", cards: "classic" }, "context");
   refused({ kind: "board-cards", cards: "classic" }, "context");
+});
+
+// Patch local n° 13 : `answers` envoie en un lot les réponses du Director aux questions ouvertes d'une carte orchestrée.
+test("answers : un lot de réponses (option, texte, ou les deux) est accepté, les textes rognés", () => {
+  assert.equal(MAX_ANSWERS, 10);
+  assert.deepEqual(
+    parseCommand({ kind: "answers", task: "t1", answers: [{ question: "f1", optionId: "b" }, { question: "f2", text: " x " }, { question: "f3", optionId: "a", text: "y" }] }),
+    { kind: "answers", task: "t1", answers: [{ question: "f1", optionId: "b" }, { question: "f2", text: "x" }, { question: "f3", optionId: "a", text: "y" }] },
+  );
+});
+
+test("answers : une liste vide, trop longue, une question en double ou un champ en trop sont refusés", () => {
+  const item = (i: number) => ({ question: `f${i}`, optionId: "a" });
+  refused({ kind: "answers", task: "t1", answers: [] }, "answers");
+  refused({ kind: "answers", task: "t1" }, "answers");
+  refused({ kind: "answers", task: "t1", answers: Array.from({ length: MAX_ANSWERS + 1 }, (_, i) => item(i)) }, "answers");
+  assert.equal(parseCommand({ kind: "answers", task: "t1", answers: Array.from({ length: MAX_ANSWERS }, (_, i) => item(i)) }).kind, "answers");
+  refused({ kind: "answers", task: "t1", answers: [item(1), item(1)] }, "answers");
+  refused({ kind: "answers", task: "t1", answers: [item(1)], extra: 1 }, "extra");
+  refused({ kind: "answers", answers: [item(1)] }, "task");
+});
+
+test("answers : un élément sans option ni texte, avec une clé inconnue ou une question invalide est refusé avec son champ", () => {
+  refused({ kind: "answers", task: "t1", answers: [{ question: "f1" }] }, "answers[0].optionId");
+  refused({ kind: "answers", task: "t1", answers: [{ question: "f1", text: "  " }] }, "answers[0].text");
+  refused({ kind: "answers", task: "t1", answers: [{ question: "f1", optionId: "a", foo: 1 }] }, "answers[0].foo");
+  refused({ kind: "answers", task: "t1", answers: [{ question: "f1", optionId: "a" }, { question: "", optionId: "a" }] }, "answers[1].question");
+  refused({ kind: "answers", task: "t1", answers: [{ question: "f1", optionId: "no good" }] }, "answers[0].optionId");
+  refused({ kind: "answers", task: "t1", answers: ["f1"] }, "answers[0]");
 });

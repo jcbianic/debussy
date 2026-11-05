@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8 ; réponses en lot `answers`, n° 13).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -74,6 +74,9 @@ export type VerdictKind = "validate" | "adjust" | "reject" | "later";
 // Un retour ancré sur le diff : fichier, numéro de bloc (hunk) et ligne dans ce bloc.
 export type DiffCommentInput = { file: string; hunk: number; line: number; text: string };
 
+// Une réponse d'un lot `answers` : une option, un texte, ou les deux (écart local, LOCAL-PATCHES.md n° 13).
+export type AnswerInput = { question: string; optionId?: string; text?: string };
+
 export type Command =
   // ÉCART LOCAL Guildery : `where` (un Go seul) dit où part la session ; `board-mode` règle le mode d'exécution d'un board (LOCAL-PATCHES.md n° 6).
   | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string; where?: "local" | "cloud" }
@@ -87,6 +90,8 @@ export type Command =
   // Interactions consultatives (ADR 0005) : journalisées, lues par le moteur à l'itération suivante, jamais bloquantes.
   // Réponse à une question du dernier cadrage : une option, un texte, ou les deux. Une seule réponse par question.
   | { kind: "answer"; task: string; question: string; optionId?: string; text?: string }
+  // ÉCART LOCAL Guildery : les réponses du Director à plusieurs questions ouvertes d'une carte orchestrée, en un seul lot (10 au plus, une par question ; LOCAL-PATCHES.md n° 13).
+  | { kind: "answers"; task: string; answers: AnswerInput[] }
   // Demande de précision : l'agent répond par un tour `agent` (effet asynchrone, absent de `capabilities` s'il n'est pas injecté).
   | { kind: "clarify"; task: string; question: string; text: string }
   | { kind: "choose-piste"; task: string; piste: string }
@@ -198,6 +203,7 @@ export class ContractError extends Error {
 const MAX_DESCRIPTION = 2000;
 export const MAX_TEXT = 2000;
 export const MAX_COMMENTS = 50;
+export const MAX_ANSWERS = 10;
 export const MAX_LIST_ITEMS = 8;
 export const MAX_FOLLOWUPS = 5;
 const MAX_FILE = 512;
@@ -358,6 +364,27 @@ export function parseCommand(raw: unknown): Command {
       const text = c.text === undefined ? undefined : textOf(c.text, "text");
       if (c.optionId === undefined && text === undefined) throw new ContractError("une réponse demande une option ou un texte", "optionId");
       return { kind: "answer", task, question, ...(c.optionId === undefined ? {} : { optionId: c.optionId as string }), ...(text === undefined ? {} : { text }) };
+    }
+    case "answers": {
+      only(["kind", "task", "answers"]);
+      const task = taskOf(c);
+      if (!Array.isArray(c.answers) || c.answers.length === 0) throw new ContractError("au moins une réponse attendue", "answers");
+      if (c.answers.length > MAX_ANSWERS) throw new ContractError(`${MAX_ANSWERS} réponses au plus par lot`, "answers");
+      const seen = new Set<string>();
+      const answers = c.answers.map((raw, i): AnswerInput => {
+        const field = (name: string) => `answers[${i}].${name}`;
+        if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new ContractError("une réponse est un objet", `answers[${i}]`);
+        const x = raw as Record<string, unknown>;
+        for (const key of Object.keys(x)) if (!["question", "optionId", "text"].includes(key)) throw new ContractError(`champ inconnu : ${key}`, field(key));
+        const question = itemOf(x.question, field("question"));
+        if (seen.has(question)) throw new ContractError(`une seule réponse par question : ${question}`, "answers");
+        seen.add(question);
+        if (x.optionId !== undefined) itemOf(x.optionId, field("optionId"));
+        const text = x.text === undefined ? undefined : textOf(x.text, field("text"));
+        if (x.optionId === undefined && text === undefined) throw new ContractError("une réponse demande une option ou un texte", field("optionId"));
+        return { question, ...(x.optionId === undefined ? {} : { optionId: x.optionId as string }), ...(text === undefined ? {} : { text }) };
+      });
+      return { kind: "answers", task, answers };
     }
     case "close":
       only(["kind", "task"]);
