@@ -8,10 +8,10 @@ After the task-masters, each pass:
               supervisor-failed (instance boardmaster) and boardmaster-down.json {since, failures, run, status}, then
               SUP_FAIL_BACKOFF_MIN of hold. Nothing is posted to its own inbox. Its cost is added to the day (display only).
   wake        SUP_BM: off (default) nobody; dry a `supervise: would wake boardmaster (<reason>)` line in tick.log and the brief in
-              runtime/supervision/briefs/boardmaster.md, taken as judged; on one Supervision.wake when
-              guildery.domain.boardmaster_wake.decide says so (the board changed and the last wake is SUP_BM_EVERY_MIN old, or
-              its inbox holds a message). A wake held by Supervision.wake's gate (NO_IMPROVE, PAUSE, the day's cap,
-              SUP_CONCURRENT, busy) saves nothing and is tried again next pass.
+              runtime/supervision/briefs/boardmaster.md, taken as judged (said once per digest, an inbox included); on one
+              Supervision.wake when guildery.domain.boardmaster_wake.decide says so (the board changed and the last wake is
+              SUP_BM_EVERY_MIN old, or its inbox holds a message). A wake held by Supervision.wake's gate (NO_IMPROVE, PAUSE,
+              the day's cap, SUP_CONCURRENT, busy) saves nothing and is tried again next pass.
 
   runtime/supervision/boardmaster.json   {digest, at, run, status, counted, pending: {digest}, failures, last_failure_at,
                                          day: {date, wakes, cost_usd}}: the tick is its only writer
@@ -75,6 +75,8 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
         return f"boardmaster held ({d.held})"
     if not d.wake:
         return "boardmaster running" if running else "boardmaster idle"
+    if mode == "dry" and d.digest == doc.get("digest"):   # already said (the inbox names are in the digest): no loop on an inbox
+        return "boardmaster idle"
     if p.dry:
         p.act("wake", BM, f"({d.reason})")
         return "boardmaster would wake" if mode == "dry" else "boardmaster woken"
