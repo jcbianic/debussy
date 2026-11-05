@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionRows, boxNote, chipsOf, custody, filterBoard, panelHead, spendLine, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision, unreadEscalations } from "./supervisionBoard.ts";
+import { actionRows, bmInbox, boxNote, chipsOf, custody, filterBoard, panelHead, spendLine, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision, unreadEscalations } from "./supervisionBoard.ts";
 import { at, fixtureDetail, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -176,4 +176,13 @@ test("boxNote : ce que sa boîte attend, et que personne ne la lira tant que les
   v.mode = "on";
   assert.equal(boxNote(v, "tm-self-1"), "1 message en attente (inbox/tm-self-1) : il le lira à son prochain réveil.");
   assert.equal(boxNote(v, "tm-self-2"), "Sa boîte est vide.");
+});
+
+test("bmInbox : ce qui attend non lu dans la boîte du Board Master, et de qui", () => {
+  const v = fixtureView();
+  assert.deepEqual(bmInbox(v), { n: 1, text: "1 non lu : une escalade de tm-self-1." });
+  v.boardMaster.threads.push({ at: at(9), from: "director", text: "x", state: "pending" }, { at: at(8), from: "tick", text: "y", state: "pending" });
+  assert.deepEqual(bmInbox(v), { n: 3, text: "3 non lus : une escalade de tm-self-1, un message de toi, un mot du tick." });
+  v.boardMaster.threads = [];
+  assert.deepEqual(bmInbox(v), { n: 0, text: "Rien en attente." });
 });

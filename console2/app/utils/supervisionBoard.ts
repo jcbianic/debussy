@@ -268,3 +268,11 @@ export function boxNote(view: SupervisionView, id: string): string {
   const head = `${plural(n, "message en attente", "messages en attente")} (inbox/${id}) : il ${n > 1 ? "les" : "le"} lira à son prochain réveil.`;
   return view.mode === "off" ? `${head} Réveils coupés : pas de prochain réveil.` : head;
 }
+
+// ── La fiche du Board Master : ce qui attend non lu dans sa boîte, et de qui ──
+export function bmInbox(view: SupervisionView): { n: number; text: string } {
+  const pending = view.boardMaster.threads.filter((m) => m.state === "pending");
+  if (!pending.length) return { n: 0, text: "Rien en attente." };
+  const who = pending.map((m) => (m.from === "director" ? "un message de toi" : m.from === "tick" ? "un mot du tick" : m.from.startsWith("tm-") ? `une escalade de ${m.from}` : `un message de ${m.from}`));
+  return { n: pending.length, text: `${plural(pending.length, "non lu", "non lus")} : ${who.join(", ")}.` };
+}
