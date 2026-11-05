@@ -16,7 +16,8 @@ S` « remember the code word PLUM-<r> »; then the checks:
   original-resumable   `--resume S` « repeat the code word; did you see a canary? » exits 0, names PLUM-<r> and never CANARY-<r>,
                        and S.jsonl only grows (its old bytes the same);
   --big                the fork again on a ~50k-token seed on the card model (MODEL_default), budget SUP_ASIDE_USD;
-  --live               a fork while S runs `sleep 40` in Bash: S still ends 0, no CANARY-<r> in its transcript.
+  --live               a fork while S runs `sleep 40` in Bash (once its Bash tool_use is in the transcript): S still ends 0,
+                       no CANARY-<r> in its transcript.
 The report (JSON) goes to stdout and to runtime/spike/aside-report.json. Exit 0 every check holds, 1 one failed, 77 skipped (no
 `claude`, no --fork-session in its --help, not logged in, a network error). The cleanup removes only its cwd and its own slug
 folder of CLAUDE_CONFIG_DIR/projects/ (~/.claude/projects/).
@@ -169,17 +170,22 @@ class Spike:
         path = self.transcript(session)
         size = path.stat().st_size
         main = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=self.cwd)
-        main.stdin.write("Run the Bash command `sleep 40`, then answer DONE.")
-        main.stdin.close()
-        end = time.time() + 120
-        while time.time() < end and main.poll() is None and b"sleep 40" not in path.read_bytes()[size:]:
-            time.sleep(1)
-        frc, fdoc, ferr = self.fork(session, self.scout, FORK_USD)
         try:
-            out, err = main.communicate(timeout=TIMEOUT_S)
-        except subprocess.TimeoutExpired:
-            main.kill()
-            out, err = main.communicate()
+            main.stdin.write("Run the Bash command `sleep 40`, then answer DONE.")
+            main.stdin.close()
+            end = time.time() + 120
+            while time.time() < end and main.poll() is None and not _bash_in_flight(path.read_bytes()[size:]):
+                time.sleep(1)
+            frc, fdoc, ferr = self.fork(session, self.scout, FORK_USD)
+            try:
+                out, err = main.communicate(timeout=TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                main.kill()
+                out, err = main.communicate()
+        finally:
+            if main.poll() is None:   # the fork raised: never leave the session running
+                main.kill()
+                main.communicate()
         self.check("live", main.returncode == 0 and frc == 0 and f"CANARY-{self.r}".encode() not in path.read_bytes(),
                    main_rc=main.returncode, fork_rc=frc, fork_answer=str(fdoc.get("result") or "")[:300], stderr=(err + ferr)[:300])
 
@@ -204,6 +210,21 @@ class Spike:
         if (d := self.slug_dir()) is not None:
             shutil.rmtree(d, ignore_errors=True)
         shutil.rmtree(self.cwd, ignore_errors=True)
+
+
+def _bash_in_flight(tail: bytes) -> bool:
+    """A transcript line of an assistant's Bash tool_use among `tail`'s: the session runs the command (the prompt's own words
+    « sleep 40 », written first, are not that)."""
+    for line in tail.splitlines():
+        try:
+            doc = json.loads(line)
+        except ValueError:
+            continue
+        content = (doc.get("message") or {}).get("content") if isinstance(doc, dict) and doc.get("type") == "assistant" else None
+        if isinstance(content, list) and any(isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Bash"
+                                             for c in content):
+            return True
+    return False
 
 
 def _filler(chars: int) -> str:
