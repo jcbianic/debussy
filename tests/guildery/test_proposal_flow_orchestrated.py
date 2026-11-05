@@ -322,6 +322,10 @@ class Gestures(Case):
 class Arming(Case):
     """In card_mode orchestrated, an idea of the Guildery's board arms a card (a journal line) instead of writing to AIOps."""
 
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+
     def mode(self, value="orchestrated", **more):
         self.put("operating/workers.json", {"card_mode": value, **more})
 
@@ -345,16 +349,21 @@ class Arming(Case):
         self.assertEqual(StateStore.frontmatter(f.read_text())[0]["to"], "ops")
         self.assertFalse((self.home / f"memory/log/cards/{pid}.jsonl").exists())
 
-    def test_classic_or_absent_mode_sends_the_idea_to_aiops(self):
-        for value in (None, "classic"):
-            with self.subTest(value=value):
-                if value:
-                    self.mode(value)
-                self.flow.idea(f"idée {value}")
-                self.assertEqual(len(self.inbox()), 1)
-                for f in self.inbox():
-                    f.unlink()
+    def test_an_explicit_classic_mode_sends_the_idea_to_aiops(self):
+        self.mode("classic")
+        self.flow.idea("idée classique")
+        self.assertEqual(len(self.inbox()), 1)
         self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_an_absent_mode_arms_a_card_while_the_prompt_is_installed_and_goes_to_aiops_without_it(self):
+        pid = self.flow.idea("idée sans mode")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["kind"], line["mode"]), ("armed", "orchestrated"))
+        self.assertEqual(self.inbox(), [])
+        (self.home / "operating/prompts/orchestrator.md").unlink()
+        self.flow.idea("autre idée sans mode")
+        self.assertEqual(len(self.inbox()), 1)
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
 
     def test_an_explicit_mode_wins_over_the_boards_default(self):
         self.mode("classic")
@@ -401,7 +410,7 @@ class Arming(Case):
         self.assertFalse((self.home / "memory/log/cards").exists())
 
     def test_the_board_mode_reads_card_mode_and_setting_the_place_keeps_it(self):
-        self.assertEqual(self.flow.modes.get("self").cards, "classic")
+        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")   # absent, prompt installed
         self.mode(improve_where="local")
         self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
         self.flow.modes.set("self", "both", "cloud")

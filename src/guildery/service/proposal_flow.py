@@ -32,7 +32,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import moment, stage as stg
-from ..domain.card_log import Journal
+from ..domain.card_log import ORCHESTRATOR, Journal, board_mode
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -73,7 +73,6 @@ _PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
 WHERE = ("local", "cloud")                       # where a Go starts its session: this machine, or Claude Code's cloud
 BOARD_MODES = ("local", "cloud", "both")          # a board's mode: one place only, or both (its default first)
 CARD_MODES = ("classic", "orchestrated")           # how a new idea is run (BoardMode.cards, `card_mode` of workers.json)
-ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 WORKERS = "operating/workers.json"               # improve_where (the default, the engine's own: _improve_cloud) and improve_both
 _WHERE_SAID = {"local": "en local, sur la machine (`bin/guildery spawn … --cwd \"$GUILDERY_HOME\"`)",
                "cloud": "dans le cloud de Claude Code (`bin/guildery spawn … --cloud`)"}
@@ -183,7 +182,7 @@ class BoardMode:
     context: str
     mode: str
     default: str
-    cards: str = "classic"   # how a new idea is run: classic (AIOps frames it, a builder builds) or orchestrated (one session, its journal)
+    cards: str = "classic"   # how a new idea is run (BoardModes.get decides): classic (AIOps frames it, a builder builds) or orchestrated (one session, its journal)
 
     @property
     def choices(self) -> tuple[str, ...]:
@@ -428,7 +427,7 @@ class ProposalFlow:
         Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
         product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
         paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
-        card_mode orchestrated, an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
+        card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
         wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
         idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid."""
         if mode not in (None, "classic", "orchestrated"):
@@ -1184,7 +1183,7 @@ class BoardModes:
     """The boards' modes (ProposalFlow.modes): where a board's Go starts its session. A first slice: the Guildery's own board
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
     not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
-    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated: BoardMode.cards). The production
+    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards). The production
     contexts have none yet (None)."""
 
     def __init__(self, flow: ProposalFlow):
@@ -1197,7 +1196,7 @@ class BoardModes:
             return None
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
-        cards = "orchestrated" if doc.get("card_mode") == "orchestrated" else "classic"
+        cards = board_mode(doc.get("card_mode"), (self._o._home / ORCHESTRATOR).is_file())
         return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, cards)
 
     def set(self, context: str, mode: str, default: str | None = None) -> BoardMode:

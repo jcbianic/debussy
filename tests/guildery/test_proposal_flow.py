@@ -330,6 +330,14 @@ class Decide(Case):
             self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
         self.assertIsNone(modes.get("tempo"))
 
+    def test_an_absent_card_mode_is_orchestrated_once_the_prompt_is_installed(self):
+        """A new idea is orchestrated unless card_mode says "classic" or the orchestrator's prompt is not installed."""
+        self.assertEqual(self.flow.modes.get("self").cards, "classic")   # no workers.json, no prompt
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
+        self.put("operating/workers.json", {"card_mode": "classic"})
+        self.assertEqual(self.flow.modes.get("self").cards, "classic")
+
     def test_reframe_goes_to_ops_and_needs_a_note(self):
         self.proposal("a1")
         with self.assertRaises(FlowRefused) as e:
