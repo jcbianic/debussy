@@ -31,6 +31,7 @@ from . import loops as loops_mod
 from . import mail as mail_mod
 from . import production as prod_mod
 from . import media as media_mod
+from . import presence as presence_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
@@ -400,6 +401,19 @@ async def command(request: Request) -> JSONResponse:
         await run_in_threadpool(commands.send_verdict, task, answer, note, commands.parse_where(raw) if kind == "verdict" else None)
         snap = await run_in_threadpool(SOURCE.fresh)
         return respond({"ok": True, "task": task, "rev": snap.rev})
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
+@app.post("/api/presence")
+async def presence(request: Request) -> Response:
+    """Le battement de présence du Directeur (presence.py, SUP-4) : {route, active}, rien d'autre. 204 ; un refus est un reçu, comme
+    /api/command (mêmes gardes : Origin absente, Host local, JSON, accès, session)."""
+    try:
+        ip = await guard_write(request)
+        route, active = presence_mod.parse(await read_body(request, presence_mod.MAX_BODY, f"présence trop grande ({presence_mod.MAX_BODY} octets au plus)"))
+        await run_in_threadpool(presence_mod.record, route, active, ip)
+        return Response(status_code=204, headers={"cache-control": "no-store"})
     except commands.Refused as r:
         return respond(r.receipt, r.status)
 
