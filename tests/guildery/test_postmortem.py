@@ -158,5 +158,130 @@ class Render(unittest.TestCase):
         self.assertIn("_No judgment: facts only._", postmortem.render(facts() | {"status": "facts-only"}).splitlines())
 
 
+class JudgmentClean(unittest.TestCase):
+    """The task-master's judgment kept only where its evidence is in the report: an invented id never survives."""
+
+    def test_unknown_evidence_is_dropped_and_an_item_left_with_none_too(self):
+        clean, faults = postmortem.judgment_clean({
+            "worked": [{"text": "stopping early paid", "evidence": ["f1", "f99"]}, {"text": "made up", "evidence": ["zz"]}],
+            "worked_less": [{"text": "d2 kept hanging", "evidence": ["d2", E3]}],
+            "lessons": [{"text": "look first", "evidence": ["R2"]}],
+            "suggestions": [{"text": "bin/test timeout", "cause": "run-silent", "evidence": ["f2"], "expected_effect": "fewer"},
+                            {"text": "x", "cause": "nonsense", "evidence": ["f2"]}]}, facts())
+        self.assertEqual(clean, {
+            "worked": [{"text": "stopping early paid", "evidence": ["f1"]}],
+            "worked_less": [{"text": "d2 kept hanging", "evidence": ["d2", E3]}],
+            "lessons": [{"text": "look first", "evidence": ["R2"]}],
+            "suggestions": [{"text": "bin/test timeout", "cause": "run-silent", "evidence": ["f2"], "expected_effect": "fewer"},
+                            {"text": "x", "cause": "other", "evidence": ["f2"], "expected_effect": ""}]})
+        self.assertEqual(faults, ["worked[0]: unknown evidence f99", "worked[1]: unknown evidence zz", "worked[1]: no evidence left, dropped",
+                                  "suggestions[1]: cause nonsense is no cause, read as other"])
+
+    def test_five_items_per_list_and_three_hundred_characters_each(self):
+        many = [{"text": f"t{n}", "evidence": ["f1"]} for n in range(7)]
+        clean, faults = postmortem.judgment_clean({"worked": many, "lessons": [{"text": "x" * 301, "evidence": ["f1"]}]}, facts())
+        self.assertEqual([x["text"] for x in clean["worked"]], ["t0", "t1", "t2", "t3", "t4"])
+        self.assertEqual(clean["lessons"], [{"text": "x" * 300, "evidence": ["f1"]}])
+        self.assertEqual(faults, ["worked: 7 items, the first 5 kept", "lessons[0]: text cut to 300 characters"])
+
+    def test_nothing_left_is_none(self):
+        for bad in ({}, {"worked": [{"text": "x", "evidence": ["nope"]}]}, {"worked": "x"}, [], {"lessons": [{"text": " ", "evidence": ["f1"]}]}):
+            self.assertIsNone(postmortem.judgment_clean(bad, facts())[0], bad)
+
+
+def tm(n: int, sealed: str, *, repeat=(), rules=(), suggestions=(), landed=1, created=None) -> dict:
+    """A sealed task-master report tm-self-<n>, its findings as given (repeat: the causes of a repeat-cause finding)."""
+    finds = [{"id": f"f{k}", "kind": "worked_less", "rule": "repeat-cause", "text": "", "evidence": [f"c{n}:{c}:20261106T1000"]}
+             for k, c in enumerate(repeat, 1)]
+    finds += [{"id": f"f{len(finds) + k}", "kind": "worked_less", "rule": r, "text": "", "evidence": [f"c{n}"]} for k, r in enumerate(rules, 1)]
+    return {"v": 1, "kind": "tm", "id": f"tm-self-{n}", "instance": f"tm-self-{n}", "board": "self", "status": "facts-only",
+            "sealed_at": sealed, "created_at": created or iso(1, "09:00"), "retired_at": sealed,
+            "slots": [{"card": f"c{n}", "outcome": "landed", "lead_h": float(10 * n), "director_wait_min": 0, "episodes": []}],
+            "metrics": {"cards": 1, "landed": landed, "closed": 0, "reassigned": 0, "episodes": 2, "by_cause": {"run-silent": 2},
+                        "remedied_pct": 50, "outcomes": {"moved": 1, "cleared": 1}, "acts": {"stop": 1}, "refused": {"n": 1, "top": ["nudge", 1]},
+                        "asides": {"n": 1, "usd": 0.25}, "wakes": {"n": 2, "failed": 1, "usd": 0.5}, "grants": 0, "retries": 1,
+                        "director_wait_min": {"n": 0, "p50": None, "max": None}},
+            "findings": finds,
+            "judgment": {"suggestions": list(suggestions)} if suggestions else None,
+            "index": {"causes": ["run-silent"], "outcomes": ["landed"], "period": [created or iso(1, "09:00"), sealed]}}
+
+
+class Rollup(unittest.TestCase):
+    def setUp(self):
+        sug = {"text": "bin/test timeout", "cause": "run-silent", "evidence": ["f1"], "expected_effect": "fewer silences"}
+        self.five = [tm(3, iso(5, "10:00"), repeat=["run-silent"], suggestions=[sug]), tm(1, iso(3, "10:00"), rules=["wake-failed"]),
+                     tm(2, iso(4, "10:00"), repeat=["run-silent"], rules=["wake-failed"], suggestions=[sug]), tm(5, iso(7, "10:00")),
+                     tm(4, iso(6, "10:00"), repeat=["blocked"])]
+        self.props = [{"at": iso(4, "12:00"), "card": "d31", "cause": "run-silent", "episodes": ["a", "b"], "title": "x", "state": "landed"},
+                      {"at": iso(5, "12:00"), "card": "d32", "cause": "blocked", "episodes": ["c", "d", "e"], "title": "y", "state": "open"},
+                      {"at": iso(9, "12:00"), "card": "d40", "cause": "held", "episodes": [], "title": "z", "state": "open"}]
+        self.runs = [{"run": "B1", "status": "done", "cost_usd": 0.3, "at": iso(4, "11:00")},
+                     {"run": "B2", "status": "failed", "cost_usd": 0.1, "at": iso(6, "11:00")},
+                     {"run": "B9", "status": "done", "cost_usd": 9, "at": iso(9, "11:00")}]
+        self.acts = [{"at": iso(4, "11:05"), "by": "boardmaster", "verb": "tell-director", "result": "ok"},
+                     {"at": iso(4, "11:06"), "by": "boardmaster", "verb": "reassign", "card": "c2", "result": "ok"},
+                     {"at": iso(4, "11:07"), "by": "boardmaster", "verb": "reassign", "card": "c2", "result": "refused: cap"}]
+        self.doc = postmortem.rollup("bm-1", self.five, self.props, self.runs, self.acts, at(8, "09:00"), open_causes={"blocked": "d32"})
+
+    def test_covers_in_sealed_order_and_the_summed_metrics(self):
+        d = self.doc
+        self.assertEqual((d["v"], d["kind"], d["id"], d["status"], d["covers"], d["judgment"], d["facts_at"]),
+                         (1, "bm", "bm-1", "facts", ["tm-self-1", "tm-self-2", "tm-self-3", "tm-self-4", "tm-self-5"], None,
+                          "2026-11-08T09:00:00+01:00"))
+        m = d["metrics"]
+        self.assertEqual({k: m[k] for k in ("instances", "cards", "landed", "episodes", "by_cause", "remedied_pct", "outcomes", "acts",
+                                            "refused", "asides", "wakes", "lead_h_p50", "lead_h_max", "grants", "retries")},
+                         {"instances": 5, "cards": 5, "landed": 5, "episodes": 10, "by_cause": {"run-silent": 10}, "remedied_pct": 50,
+                          "outcomes": {"cleared": 5, "moved": 5}, "acts": {"stop": 5}, "refused": {"n": 5, "top": ["nudge", 5]},
+                          "asides": {"n": 5, "usd": 1.25}, "wakes": {"n": 10, "failed": 5, "usd": 2.5}, "lead_h_p50": 30.0,
+                          "lead_h_max": 50.0, "grants": 0, "retries": 5})
+        self.assertEqual(d["index"], {"causes": ["run-silent"], "outcomes": ["landed"],
+                                      "period": ["2026-11-01T09:00:00+01:00", "2026-11-07T10:00:00+01:00"]})
+
+    def test_a_theme_in_two_instances_recurs_once(self):
+        self.assertEqual(self.doc["recurring"], [
+            {"theme": "repeat-cause run-silent", "rule": "repeat-cause", "cause": "run-silent", "n": 2, "instances": ["tm-self-2", "tm-self-3"]},
+            {"theme": "wake-failed", "rule": "wake-failed", "cause": None, "n": 2, "instances": ["tm-self-1", "tm-self-2"]}])
+
+    def test_suggestions_merged_by_text_and_cause_and_the_board_master_s_own_window(self):
+        self.assertEqual(self.doc["suggestions"], [{"text": "bin/test timeout", "cause": "run-silent", "expected_effect": "fewer silences",
+                                                    "evidence": ["tm-self-2/f1", "tm-self-3/f1"], "from": ["tm-self-2", "tm-self-3"],
+                                                    "covered_by": None}])
+        self.assertEqual(self.doc["proposals"], [{"card": "d31", "cause": "run-silent", "episodes": 2, "state": "landed"},
+                                                 {"card": "d32", "cause": "blocked", "episodes": 3, "state": "open"}])
+        self.assertEqual(self.doc["bm"], {"wakes": 2, "failed": 1, "usd": 0.4, "tell_director": 1, "reassigns": 1})
+
+    def test_a_suggestion_whose_cause_has_an_open_card_is_covered(self):
+        sug = {"text": "watch the gate", "cause": "blocked", "evidence": ["f1"]}
+        doc = postmortem.rollup("bm-2", [tm(6, iso(5, "10:00"), suggestions=[sug])], [], [], [], at(8, "09:00"), open_causes={"blocked": "d32"})
+        self.assertEqual(doc["suggestions"][0]["covered_by"], "d32")
+
+    def test_the_markdown_of_a_roll_up(self):
+        lines = postmortem.render(self.doc).splitlines()
+        self.assertEqual(lines[0], "# Post-mortem bm-1 · 2026-11-01 → 2026-11-07 · facts")
+        for line in ("Covers: tm-self-1, tm-self-2, tm-self-3, tm-self-4, tm-self-5", "Proposals: d31 run-silent landed · d32 blocked open",
+                     "- repeat-cause run-silent in 2 instances (tm-self-2, tm-self-3)", "_Waiting for the Board Master's judgment._"):
+            self.assertIn(line, lines)
+
+    def test_the_roll_up_s_evidence_ids(self):
+        ids = postmortem.evidence_ids(self.doc)
+        for i in ("tm-self-1", "tm-self-2/f1", "d31", "repeat-cause run-silent"):
+            self.assertIn(i, ids)
+        self.assertNotIn("tm-self-9", ids)
+
+
+class Uncovered(unittest.TestCase):
+    def test_twelve_uncovered_every_five_give_two_groups_oldest_first_and_two_wait(self):
+        docs = [tm(n, iso(1 + n, "10:00")) for n in range(12, 0, -1)]
+        self.assertEqual(postmortem.uncovered(docs, [], 5), [[f"tm-self-{n}" for n in range(1, 6)], [f"tm-self-{n}" for n in range(6, 11)]])
+
+    def test_a_covered_or_unsealed_report_waits_out(self):
+        docs = [tm(n, iso(1 + n, "10:00")) for n in range(1, 8)]
+        docs[6]["sealed_at"] = None
+        bm = [{"kind": "bm", "id": "bm-1", "covers": ["tm-self-1", "tm-self-3"]}]
+        self.assertEqual(postmortem.uncovered(docs, bm, 2), [["tm-self-2", "tm-self-4"], ["tm-self-5", "tm-self-6"]])
+        self.assertEqual(postmortem.uncovered(docs, bm, 0), [])
+
+
 if __name__ == "__main__":
     unittest.main()

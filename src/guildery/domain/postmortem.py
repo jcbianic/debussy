@@ -13,6 +13,17 @@ retiring task-master may then add its judgment (`supervise postmortem`); a repor
                   wakes {n, failed, usd}, director_wait_min {n, p50, max}, grants, retries (the tick's resumes in its episodes)}
         findings  [{id fN, kind worked|worked_less, rule, text, evidence[]}] by RULES, in that order
         index     {causes, outcomes (the slots'), period [created_at, retired_at]}
+  judgment_clean(judgment, report) -> (clean | None, faults): a judgment kept where it holds: lists LISTS (proposals_review
+        for a roll-up only), ITEMS items each, CHARS characters a text; an evidence id not in evidence_ids(report) dropped, an
+        item left with none dropped, a suggestion's cause outside incidents.CAUSES read as `other`; None when no item is left
+  evidence_ids(report) -> the ids a judgment may cite: a task-master report's findings, their evidence, its cards and episodes;
+        a roll-up's covered reports, its suggestions' evidence, its recurring themes and its proposals' cards
+  rollup(id, tm_docs, proposals, bm_runs, actions, now, open_causes=) -> the Board Master's roll-up at status `facts`: covers
+        (the reports in sealed order), period, metrics summed, recurring (a worked_less theme, its rule and its cause when its
+        evidence is an episode, in >= 2 instances), suggestions (the reports' judged suggestions merged on text and cause, from,
+        covered_by the open Board Master card of that cause), proposals and bm (its wakes and acts) within the period
+  uncovered(tm_docs, bm_docs, every) -> the groups of `every` sealed task-master reports no roll-up covers, oldest sealed first
+        (a last group short of `every` waits)
   render(doc) -> the report as markdown (a task-master report or a roll-up)
 
 `incidents`: raw incident events or incidents.Incident (deduplicated on their episode); `actions`: the lines of
@@ -34,6 +45,9 @@ V = 1
 RULES = ("moved-after-remedy", "repeat-cause", "remedy-did-not-move", "closed-or-reassigned", "refused", "wake-failed")
 REFUSED_MIN = 3          # refused verbs from which the instance's refusals are a finding
 STATUSES = ("facts", "judged", "facts-only")
+LISTS = ("worked", "worked_less", "lessons", "suggestions")
+ITEMS = 5                # items per list of a judgment
+CHARS = 300              # characters per text of a judgment
 
 
 def _iso(d: datetime | None) -> str | None:
@@ -147,6 +161,211 @@ def _findings(inst: Instance, eps, repeat, refused, top, woke, failed) -> list[d
     order = {"worked": 0, "worked_less": 1}
     out.sort(key=lambda f: order[f[0]])
     return [{"id": f"f{n}", "kind": k, "rule": r, "text": t, "evidence": ev} for n, (k, r, t, ev) in enumerate(out, 1)]
+
+
+# ------------------------------------------------------------------ judgment
+
+def _episode_cause(ev: str) -> str | None:
+    """The cause of an episode id `<card>:<cause>:<stamp>`, None when `ev` is not one."""
+    parts = ev.split(":")
+    return parts[1] if len(parts) == 3 and parts[1] in incidents_mod.CAUSES else None
+
+
+def evidence_ids(report: Mapping) -> set[str]:
+    """What a judgment of `report` may cite (the module's doc)."""
+    ids: set[str] = set()
+    if report.get("kind") == "bm":
+        ids.update(str(x) for x in report.get("covers") or [])
+        for s in report.get("suggestions") or []:
+            ids.update(str(e) for e in s.get("evidence") or [])
+        for r in report.get("recurring") or []:
+            ids.add(str(r.get("theme")))
+        ids.update(str(p.get("card")) for p in report.get("proposals") or [])
+        return ids
+    for f in report.get("findings") or []:
+        ids.add(str(f.get("id")))
+        ids.update(str(e) for e in f.get("evidence") or [])
+    for s in report.get("slots") or []:
+        ids.add(str(s.get("card")))
+        ids.update(str(e) for e in s.get("episodes") or [])
+    return ids
+
+
+def _text_of(item, where: str, faults: list[str], key: str = "text") -> str | None:
+    text = item.get(key) if isinstance(item, Mapping) else None
+    if not isinstance(text, str) or not text.strip():
+        faults.append(f"{where}: no {key}, dropped")
+        return None
+    text = text.strip()
+    if len(text) > CHARS:
+        faults.append(f"{where}: {key} cut to {CHARS} characters")
+        text = text[:CHARS]
+    return text
+
+
+def judgment_clean(judgment, report: Mapping) -> tuple[dict | None, list[str]]:
+    """The judgment as kept, and what was dropped (the module's doc); (None, faults) when nothing is left."""
+    if not isinstance(judgment, Mapping):
+        return None, ["the judgment is no JSON object"]
+    ids, faults = evidence_ids(report), []
+    lists = LISTS + (("proposals_review",) if report.get("kind") == "bm" else ())
+    cards = {str(p.get("card")) for p in report.get("proposals") or []}
+    clean: dict = {}
+    for name in lists:
+        raw = judgment.get(name) or []
+        if not isinstance(raw, list):
+            faults.append(f"{name}: not a list, dropped")
+            raw = []
+        if len(raw) > ITEMS:
+            faults.append(f"{name}: {len(raw)} items, the first {ITEMS} kept")
+        kept = []
+        for k, item in enumerate(raw[:ITEMS]):
+            where = f"{name}[{k}]"
+            text = _text_of(item, where, faults)
+            if text is None:
+                continue
+            if name == "proposals_review":
+                card = str(item.get("card") or "")
+                if card not in cards:
+                    faults.append(f"{where}: {card or 'no card'} is none of the roll-up's proposals, dropped")
+                    continue
+                kept.append({"card": card, "text": text})
+                continue
+            ev = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+            good = []
+            for e in ev:
+                if str(e) in ids:
+                    good.append(str(e))
+                else:
+                    faults.append(f"{where}: unknown evidence {e}")
+            if not good:
+                faults.append(f"{where}: no evidence left, dropped")
+                continue
+            out = {"text": text, "evidence": good}
+            if name == "suggestions":
+                cause = item.get("cause")
+                if cause not in incidents_mod.CAUSES and cause != "other":
+                    faults.append(f"{where}: cause {cause} is no cause, read as other")
+                    cause = "other"
+                effect = item.get("expected_effect")
+                out = {"text": text, "cause": cause, "evidence": good,
+                       "expected_effect": effect.strip()[:CHARS] if isinstance(effect, str) else ""}
+            kept.append(out)
+        clean[name] = kept
+    return (clean if any(clean.values()) else None), faults
+
+
+# ------------------------------------------------------------------ roll-up
+
+def _sealed_key(doc: Mapping):
+    return (_at(doc.get("sealed_at")) or datetime.max.replace(tzinfo=moment.PARIS), str(doc.get("id")))
+
+
+def uncovered(tm_docs: Iterable[Mapping], bm_docs: Iterable[Mapping], every: int) -> list[list[str]]:
+    """The full groups of `every` sealed task-master reports that no roll-up covers, oldest sealed first."""
+    if every < 1:
+        return []
+    covered = {str(c) for b in bm_docs for c in (b.get("covers") or [])}
+    free = sorted((d for d in tm_docs if d.get("kind") == "tm" and d.get("sealed_at") and d.get("id") not in covered), key=_sealed_key)
+    ids = [str(d["id"]) for d in free]
+    return [ids[k:k + every] for k in range(0, len(ids) - every + 1, every)]
+
+
+def _sum(docs: list[Mapping], *path: str) -> float:
+    total = 0.0
+    for d in docs:
+        v = d.get("metrics") or {}
+        for key in path:
+            v = v.get(key) if isinstance(v, Mapping) else None
+        total += _num(v)
+    return total
+
+
+def _counts(docs: list[Mapping], key: str) -> dict:
+    c: Counter = Counter()
+    for d in docs:
+        for k, v in ((d.get("metrics") or {}).get(key) or {}).items():
+            c[k] += int(_num(v))
+    return dict(sorted(c.items()))
+
+
+def _within(lines: Iterable, start: datetime | None, end: datetime | None) -> list[Mapping]:
+    out = []
+    for x in lines:
+        t = _at(x.get("at")) if isinstance(x, Mapping) else None
+        if t is not None and (start is None or start <= t) and (end is None or t <= end):
+            out.append(x)
+    return out
+
+
+def rollup(id: str, tm_docs: Iterable[Mapping], proposals: Iterable[Mapping], bm_runs: Iterable[Mapping], actions: Iterable[Mapping],
+           now: datetime, open_causes: Mapping[str, str] | None = None) -> dict:
+    """The Board Master's roll-up `id` of `tm_docs` at status `facts` (the module's doc). `proposals`: its proposals.jsonl lines
+    with their `state` (open | landed | closed); `bm_runs`: its wakes {run, status, cost_usd, at}; `actions`: the ledger;
+    `open_causes`: {cause: the open Board Master card on it}."""
+    docs = sorted(tm_docs, key=_sealed_key)
+    covers = [str(d.get("id")) for d in docs]
+    starts = [t for d in docs if (t := _at(((d.get("index") or {}).get("period") or [None])[0]))]
+    ends = [t for d in docs if (t := _at(((d.get("index") or {}).get("period") or [None, None])[1]))]
+    start, end = min(starts, default=None), max(ends, default=None)
+    eps = _sum(docs, "episodes")
+    remedied = sum(_num((d.get("metrics") or {}).get("remedied_pct")) * _num((d.get("metrics") or {}).get("episodes")) for d in docs)
+    tops: Counter = Counter()
+    for d in docs:
+        top = ((d.get("metrics") or {}).get("refused") or {}).get("top")
+        if isinstance(top, list) and len(top) == 2:
+            tops[str(top[0])] += int(_num(top[1]))
+    top = sorted(tops.items(), key=lambda x: (-x[1], x[0]))
+    leads = [s["lead_h"] for d in docs for s in d.get("slots") or [] if isinstance(s.get("lead_h"), (int, float))]
+    waits = [s["director_wait_min"] for d in docs for s in d.get("slots") or [] if _num(s.get("director_wait_min")) > 0]
+    metrics = {
+        "instances": len(docs), **{k: int(_sum(docs, k)) for k in ("cards", "landed", "closed", "reassigned")},
+        "lead_h_p50": rank(leads, 0.5), "lead_h_max": max(leads, default=None), "episodes": int(eps),
+        "by_cause": _counts(docs, "by_cause"), "remedied_pct": round(remedied / eps) if eps else None,
+        "outcomes": _counts(docs, "outcomes"), "acts": _counts(docs, "acts"),
+        "refused": {"n": int(_sum(docs, "refused", "n")), "top": list(top[0]) if top else None},
+        "asides": {"n": int(_sum(docs, "asides", "n")), "usd": round(_sum(docs, "asides", "usd"), 2)},
+        "wakes": {"n": int(_sum(docs, "wakes", "n")), "failed": int(_sum(docs, "wakes", "failed")),
+                  "usd": round(_sum(docs, "wakes", "usd"), 2)},
+        "director_wait_min": {"n": int(_sum(docs, "director_wait_min", "n")), "p50": rank(waits, 0.5), "max": max(waits, default=None)},
+        "grants": int(_sum(docs, "grants")), "retries": int(_sum(docs, "retries")),
+    }
+    themes: dict[str, dict] = {}
+    for d in docs:
+        for f in d.get("findings") or []:
+            if f.get("kind") != "worked_less":
+                continue
+            ev = [str(e) for e in f.get("evidence") or []]
+            cause = _episode_cause(ev[0]) if ev else None
+            theme = f"{f.get('rule')} {cause}" if cause else str(f.get("rule"))
+            t = themes.setdefault(theme, {"theme": theme, "rule": f.get("rule"), "cause": cause, "instances": []})
+            if d.get("id") not in t["instances"]:
+                t["instances"].append(str(d.get("id")))
+    recurring = sorted(({**t, "n": len(t["instances"]), "instances": sorted(t["instances"])} for t in themes.values()
+                        if len(t["instances"]) >= 2), key=lambda t: (-t["n"], t["theme"]))
+    recurring = [{k: t[k] for k in ("theme", "rule", "cause", "n", "instances")} for t in recurring]
+    merged: dict[tuple, dict] = {}
+    for d in docs:
+        j = d.get("judgment") if isinstance(d.get("judgment"), Mapping) else {}
+        for s in j.get("suggestions") or []:
+            key = (str(s.get("text")), str(s.get("cause") or "other"))
+            m = merged.setdefault(key, {"text": key[0], "cause": key[1], "expected_effect": str(s.get("expected_effect") or ""),
+                                        "evidence": [], "from": [], "covered_by": (open_causes or {}).get(key[1])})
+            m["evidence"] += [f"{d.get('id')}/{e}" for e in s.get("evidence") or []]
+            if d.get("id") not in m["from"]:
+                m["from"].append(str(d.get("id")))
+    props = [{"card": p.get("card"), "cause": p.get("cause"), "episodes": len(p.get("episodes") or []), "state": p.get("state") or "open"}
+             for p in _within(proposals, start, end)]
+    runs = _within(bm_runs, start, end)
+    acts = [a for a in _within(actions, start, end) if a.get("by") == "boardmaster" and str(a.get("result") or "").startswith("ok")]
+    bm = {"wakes": len(runs), "failed": sum(1 for r in runs if r.get("status") in FAIL_STATUSES),
+          "usd": round(sum(_num(r.get("cost_usd")) for r in runs), 2), "tell_director": sum(1 for a in acts if a.get("verb") == "tell-director"),
+          "reassigns": sum(1 for a in acts if a.get("verb") == "reassign")}
+    causes = sorted({c for d in docs for c in (d.get("index") or {}).get("causes") or []})
+    outcomes = sorted({c for d in docs for c in (d.get("index") or {}).get("outcomes") or []})
+    return {"v": V, "kind": "bm", "id": id, "covers": covers, "period": [_iso(start), _iso(end)], "status": "facts", "facts_at": _iso(now), "judged_at": None,
+            "sealed_at": None, "metrics": metrics, "recurring": recurring, "suggestions": list(merged.values()), "bm": bm,
+            "proposals": props, "judgment": None, "index": {"causes": causes, "outcomes": outcomes, "period": [_iso(start), _iso(end)]}}
 
 
 # ------------------------------------------------------------------ markdown
