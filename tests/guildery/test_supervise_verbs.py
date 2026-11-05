@@ -253,6 +253,85 @@ class Escalate(Verbs):
         self.refused("escalate", self.bm, text="x")
 
 
+class Nudge(Verbs):
+    def resumes(self):
+        """The resumes of card-c1 started (records with resumed_from)."""
+        return [s for s in self.svc.list(settle=False) if s.resumed_from]
+
+    def told(self, run):
+        """The tell files of `run`'s session, delivered or waiting."""
+        d = self.home / "runtime/tell" / (self.record(run.id).get("session") or run.id)
+        return [p.read_text() for p in sorted(d.rglob("*.md"))] if d.is_dir() else []
+
+    def ask(self, cid="c1"):
+        self.line(cid, "ask", id="q1", text="Lequel ?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                  recommendation={"option": "a", "why": "w"}, validate=False)
+
+    def test_a_nudge_resumes_a_run_that_ended_once_from_taskmaster(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        done = self.call("nudge", card="c1", text="Reprends : le rebase est à faire.")
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(len(self.resumes()), 1)
+        [msg] = self.told(run)
+        self.assertIn("from: taskmaster", msg)
+        self.assertIn("Reprends : le rebase est à faire.", msg)
+        self.assertEqual(self.ledger()[-1]["run"], run.id)
+
+    def test_a_nudge_to_a_running_run_waits_for_its_end(self):
+        run = self.card()
+        self.assertEqual(self.call("nudge", card="c1", text="x").code, 0)
+        self.assertEqual(self.resumes(), [])
+        [msg] = self.told(run)
+        self.assertIn("from: taskmaster", msg)
+
+    def test_one_nudge_per_episode_a_new_run_opens_another(self):
+        run = self.card()                               # running: the nudge waits, the episode stays
+        self.assertEqual(self.call("nudge", card="c1", text="first").code, 0)
+        self.assertIn("1 per episode", self.refused("nudge", card="c1", text="second").reason)
+        self.end(run, cost=0.1)                         # its end delivers the first: a resume, a new run, a new episode
+        self.assertEqual(len(self.resumes()), 1)
+        self.assertEqual(self.call("nudge", card="c1", text="third").code, 0)
+
+    def test_a_card_awaiting_the_director_takes_no_nudge(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.ask()
+        self.assertIn("awaiting-director", self.refused("nudge", card="c1", text="x").reason)
+        self.refused("rebase", card="c1")
+        self.assertEqual(self.resumes(), [])
+
+    def test_a_director_overdue_card_takes_a_flag_note_only(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.ask()
+        self.now += timedelta(minutes=41)
+        self.put("runtime/presence.json", {"span_start": (self.now - timedelta(minutes=20)).isoformat(),
+                                           "last_active_at": (self.now - timedelta(minutes=1)).isoformat()})
+        self.assertIn("director-overdue", self.refused("nudge", card="c1", text="x").reason)
+        self.assertEqual(self.call("note", card="c1", topic="flag", text="Le Director doit choisir A ou B.").code, 0)
+
+    def test_a_rebase_is_a_nudge_with_the_fixed_text(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.assertEqual(self.call("rebase", card="c1").code, 0)
+        [msg] = self.told(run)
+        self.assertIn("card-implementer: rebase improve-c1 on main in the worktree, resolve, commit, then go on", msg)
+        self.assertEqual(len(self.resumes()), 1)
+
+    def test_a_second_rebase_in_the_same_episode_is_refused(self):
+        run = self.card()                        # running: the message waits, the episode stays
+        self.assertEqual(self.call("rebase", card="c1").code, 0)
+        self.refused("rebase", card="c1")
+        self.assertEqual(len(self.told(run)), 1)
+
+    def test_the_board_master_does_not_nudge_and_custody_holds(self):
+        self.card("c2")
+        self.refused("nudge", self.bm, card="c2", text="x")
+        self.refused("nudge", card="c2", text="x")
+        self.refused("rebase", card="c2")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

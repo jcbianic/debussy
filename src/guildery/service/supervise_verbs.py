@@ -22,7 +22,8 @@ class and key; SUP-2 will pass its own ids).
 
 Verbs: look (class, run, tool in flight, engine and land state, the run's last 40 steps); note (a journal line `note` from
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
-message in the Board Master's inbox, Supervision.post).
+message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
+resume, it costs a run) and rebase (a nudge whose text is REBASE).
 """
 from __future__ import annotations
 
@@ -47,6 +48,7 @@ from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
 STEPS = 40
+REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
 NOT_YET = {"propose": "propose: not yet (SUP-13)", "aside": "aside: not yet (SUP-10)"}
 
@@ -192,6 +194,23 @@ class SupervisorVerbs:
     def _escalate(self, c: Call, who: str, scan: None) -> tuple[str, str]:
         path = self._sup.post("boardmaster", c.text.strip(), sender=who)
         return f"escalated to the Board Master ({path.name})\n", path.name
+
+    def _nudge(self, c: Call, who: str, scan: Scan, text: str = "") -> tuple[str, str]:
+        """A message to the card's last run from taskmaster (Sessions.tell): a resume when none goes, else it waits. Told or
+        queued after a held resume (the message is written first), it is done; an invalid tell (2) is refused."""
+        run = scan.signals.run_id
+        if not run:
+            raise _Refused(f"{c.verb}: {c.card} has no run to tell")
+        try:
+            told = self._sessions.tell(run, text or c.text.strip(), sender="taskmaster")
+        except SessionError as e:
+            if e.code == 2:
+                raise _Refused(f"{c.verb}: {e.reason}") from e
+            return f"{c.verb} {c.card}: queued for {run} ({e.reason})\n", "queued"
+        return f"{c.verb} {c.card}: {told.outcome}{' as ' + told.run if told.run else ''}\n", told.outcome
+
+    def _rebase(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        return self._nudge(c, who, scan, REBASE.format(card=c.card))
 
     # ------------------------------------------------------------------ internal
 
