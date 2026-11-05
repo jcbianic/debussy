@@ -175,7 +175,8 @@ export type ReleaseCommand =
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
   | { kind: "gh-refresh" }                                                                    // = /api/refresh : relire GitHub
   | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string } // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
-  | { kind: "pace-set"; pace: PaceName };                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
+  | { kind: "pace-set"; pace: PaceName }                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
+  | { kind: "pool-set"; improve: number };                                                   // les places d'auto-amélioration (IMPROVE_MAX, operating/workers.json) : un entier de 0 à pool - 1
 export const SWITCH_NAMES = ["pause", "build", "discord", "verify"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
@@ -194,7 +195,7 @@ export type AskChoice = (typeof ASK_CHOICES)[number];
 export const MAIL_KINDS: readonly ReleaseCommandKind[] = ["ask-answer", "ask-brief", "mail-send"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -368,6 +369,11 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       const note = text("note", BUDGET_NOTE_MAX);
       return { kind, ...week ? { week } : {}, ...fiveHour ? { fiveHour } : {}, ...c.maxWorkers !== undefined ? { maxWorkers: c.maxWorkers as number } : {}, ...note?.trim() ? { note: note.trim() } : {} };
     }
+    case "pool-set": {
+      only(["improve"]);
+      if (typeof c.improve !== "number" || !Number.isInteger(c.improve) || c.improve < 0 || c.improve > 23) throw new ContractError("improve : un entier de 0 à 23", "improve");
+      return { kind, improve: c.improve };
+    }
     case "pace-set": {
       only(["pace"]);
       if (!(PACE_NAMES as readonly unknown[]).includes(c.pace)) throw new ContractError("pace : pause, play ou ff", "pace");
@@ -382,12 +388,15 @@ export type StopView = { on: boolean; since?: string; text?: string };
 export type LineView = { line: LineName; label: string; enabled: boolean; since?: string; text?: string };   // enabled : la ligne tourne ; since et text : l'heure et le motif de son arrêt
 export type BudgetLevelView = { mode: BudgetMode; until?: string; capPct?: number; active: boolean };   // active faux : l'échéance est passée
 export type BudgetView = { week?: BudgetLevelView; fiveHour?: BudgetLevelView; maxWorkers?: number; note?: string; by?: string; at?: string };
+// Le pool de sessions en vigueur : `improve` places d'auto-amélioration sur `max` (pool-set), `running` y tournent (improve-*), `workers` chantiers à côté ; `full` : la règle de bin/guildery.bash (un improve-* ne démarre pas).
+export type PoolView = { max: number; improve: number; running: number; queued: number; workers: number; full: boolean };
 export type SwitchesView = {
   rev: string; at: string;
   switches: SwitchView[];
   hardstop: StopView;      // l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
   lines: LineView[];       // les lignes de production, chacune arrêtée et relancée par line-set (operating/NO_IMPROVE pour l'auto-amélioration, operating/RELEASE_OFF/<version> pour une release)
   budget?: BudgetView;
+  pool?: PoolView;                   // le pool en vigueur et sa part d'auto-amélioration (pool-set) ; absent d'une passerelle qui ne le sert pas
   pace?: PaceView;                   // le sélecteur du header (pace-set), lu des mêmes fichiers ; absent d'une passerelle qui ne le sert pas
   commands?: ReleaseCommandKind[];   // ceux de ces kinds que la passerelle sert
 };

@@ -153,3 +153,14 @@ test("budget-set : deux niveaux, échéance requise hors normal, plafond seuleme
   bad({ kind: "budget-set", note: "x".repeat(1001) }, "note");
   bad({ kind: "budget-set", other: 1 }, "other");
 });
+
+test("pool-set : les places d'auto-amélioration, un entier de 0 à 23 (la passerelle borne par le pool en vigueur)", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "pool-set", improve: 6 }), { kind: "pool-set", improve: 6 });
+  assert.deepEqual(parseReleaseCommand({ kind: "pool-set", improve: 0 }), { kind: "pool-set", improve: 0 });
+  bad({ kind: "pool-set" }, "improve");
+  bad({ kind: "pool-set", improve: -1 }, "improve");
+  bad({ kind: "pool-set", improve: 24 }, "improve");
+  bad({ kind: "pool-set", improve: 2.5 }, "improve");
+  bad({ kind: "pool-set", improve: "3" }, "improve");
+  bad({ kind: "pool-set", improve: 3, pool: 9 }, "pool");
+});

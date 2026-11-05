@@ -52,7 +52,7 @@ export type Card = {
   context: Context; theme?: string; task: string; step: StepId; sinceMin: number; title: string; trigger: string;
   framing?: Framing; session?: string; where?: "local" | "cloud"; pr?: { n: number; state: "draft" | "open" | "merged" | "closed"; checks: "pass" | "fail" | "pending" };
   blocker?: string; unread?: number; deliveryMin?: number; description?: string;
-  blocked?: { kind: "delivery" | "framing"; reason: string; at: string }; // bloquée jusqu'à une action humaine : relançable (commande retry)
+  blocked?: { kind: "delivery" | "framing"; reason: string; at: string; pool?: { running: number; max: number } }; // bloquée jusqu'à une action humaine : relançable (commande retry)
   stopped?: { reason: string; at?: string }; // livraison arrêtée : du snapshot du cœur (`CardView.stopped`), ou de la démo mock
   unpublished?: true;         // livrée (PR fusionnée), mais le commit de fusion n'est pas encore dans le cœur en marche
   publishPr?: { url: string }; // la PR de la carte (ADR 0011), dès qu'elle est ouverte

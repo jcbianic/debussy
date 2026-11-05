@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { PACES, PACE_ORDER, SWITCHES, pacePick, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
+import { PACES, PACE_ORDER, SWITCHES, pacePick, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, poolCommand, poolStep, switchCommand } from "./switches.ts";
 
 const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
 
@@ -102,4 +102,19 @@ test("les segments ne sont pas le déclencheur de la confirmation : elle est anc
   const body = inner.replace(/<template #content>[\s\S]*?<\/template>/, "");
   assert.match(body, /^\s*<template #anchor>[\s\S]*role="radiogroup"[\s\S]*<\/template>\s*$/, "le sélecteur dans #anchor, rien dans le slot par défaut (le déclencheur)");
   assert.match(src, /<UPopover[^\n]*:open="asking !== null"/);
+});
+
+test("les places d'auto-amélioration : un pas borné de 0 à pool - 1, sinon rien à envoyer", () => {
+  const pool = (improve: number, max = 13) => ({ max, improve, running: 0, queued: 0, workers: 0, full: false });
+  assert.equal(poolStep(pool(3), +1), 4);
+  assert.equal(poolStep(pool(3), -1), 2);
+  assert.equal(poolStep(pool(0), -1), null);          // pas sous 0
+  assert.equal(poolStep(pool(12), +1), null);         // pas au pool entier : au moins une place reste aux chantiers
+  assert.equal(poolStep(pool(1, 2), +1), null);
+  assert.equal(poolStep(pool(0, 2), +1), 1);
+});
+
+test("la commande des places est valide pour le contrat", () => {
+  assert.deepEqual(poolCommand(6), { kind: "pool-set", improve: 6 });
+  assert.deepEqual(parseReleaseCommand(poolCommand(6)), poolCommand(6));
 });

@@ -1,4 +1,4 @@
-import type { BudgetMode, LineName, PaceName, PaceView, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
+import type { BudgetMode, LineName, PaceName, PaceView, PoolView, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
 
 // Les interrupteurs de la v1 (Réglages › Interrupteurs), leurs libellés et ce qui demande une confirmation : la page de la v1 (bridge/console/app.js
 // togglePause, toggleBuild, toggleVerify, toggleDiscord) confirme avant de couper la pause, l'orchestre et les Répétitions, pas Discord.
@@ -126,3 +126,10 @@ export function budgetForm(view: SwitchesView["budget"], defaults: { week: strin
   };
   return { week: level("week"), fiveHour: level("fiveHour"), maxWorkers: view?.maxWorkers ? String(view.maxWorkers) : "", note: view?.note ?? "" };
 }
+
+// Les places d'auto-amélioration (`SwitchesView.pool`, IMPROVE_MAX) : un pas de +1 ou -1, borné comme la passerelle (0 à pool - 1) ; null : le pas n'a pas lieu.
+export const poolStep = (pool: Pick<PoolView, "max" | "improve">, delta: 1 | -1): number | null => {
+  const next = pool.improve + delta;
+  return next < 0 || next > pool.max - 1 ? null : next;
+};
+export const poolCommand = (improve: number): ReleaseCommand => ({ kind: "pool-set", improve });

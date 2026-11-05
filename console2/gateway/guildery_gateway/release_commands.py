@@ -27,7 +27,7 @@ Handler = Callable[[dict], dict]
 KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new",
          "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge",
          "ask-answer", "ask-brief", "mail-send", "pr-verdict",
-         "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set")
+         "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set")
 MAIL_KINDS = ("ask-answer", "ask-brief", "mail-send")   # F1 : le courrier du Directeur (annoncé aussi par GET /api/mail)
 
 # Pourquoi un kind n'est pas servi, quand on le sait (sinon : « pas encore servie »).

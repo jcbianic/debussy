@@ -93,6 +93,11 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <p v-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
         <p v-else-if="validating || !open.length" class="hint">{{ words.hint }}</p>
       </template>
+      <template v-else-if="card.blocked?.pool">
+        <p class="ask stop"><UIcon name="i-lucide-hourglass" class="size-5 ic" aria-hidden="true" />{{ L.card.verdict.poolFull(card.blocked.reason) }}</p>
+        <p class="hint wide">{{ L.card.verdict.poolHint }}</p>
+        <PoolSetting class="wide" />
+      </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
         <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />{{ L.card.verdict.framingFailed(card.blocked.reason) }}</p>
         <p class="hint wide">{{ L.card.verdict.framingRetry }}</p>

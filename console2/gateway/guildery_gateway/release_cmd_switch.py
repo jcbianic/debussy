@@ -24,7 +24,7 @@ from guildery.repository.state_store import StateStore
 from guildery.service.budget import Budget
 from guildery.service.switches import Already, Halted, Switches
 
-from . import conf, mail, releases
+from . import conf, mail, pool, releases
 from .paths import state_home
 from .commands import Refused, refusal
 DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
@@ -170,6 +170,21 @@ def budget_set(raw: dict) -> dict:
     return {"task": "budget"}
 
 
+def pool_set(raw: dict) -> dict:
+    """Les places d'auto-amélioration (IMPROVE_MAX) : operating/workers.json, comme le geste de la v1 (POST /api/workers) réduit à cette clé. Les règles et
+    l'écriture sont `pool.set_improve` ; le tick relit la conf à chaque tour, il n'y a rien à lui dire."""
+    _only(raw, ("improve",))
+    improve = raw.get("improve")
+    def do() -> None:
+        try:
+            pool.set_improve(improve)
+        except ValueError as e:   # un refus de valeur : le champ qui le porte
+            raise Refused(400, refusal("invalid", str(e), "improve"))
+    with _lock:
+        _write(do)
+    return {"task": "pool"}
+
+
 # ── le sélecteur du header (proposition 2026-11-02-d1) : Pause, Lecture, Avance rapide, un geste sur PAUSE et operating/budget.json ──
 PACES = ("pause", "play", "ff")
 PACE_ALREADY = {"pause": "déjà en pause", "play": "déjà en lecture : en marche, au rythme normal",
@@ -245,7 +260,7 @@ def _set_pace(to: str) -> None:
 
 
 HANDLERS: dict[str, Callable[[dict], dict]] = {
-    "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set, "pace-set": pace_set,
+    "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set, "pace-set": pace_set, "pool-set": pool_set,
     "quota-reread": _refresh("quota-reread", "la lecture du quota", lambda: _usage_refresh()),
     "gh-refresh": _refresh("gh-refresh", "la relecture de GitHub", lambda: _gh_refresh()),
 }

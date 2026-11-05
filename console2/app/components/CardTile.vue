@@ -53,8 +53,8 @@ const stopCause_ = computed(() => {
   const d = cardDeliveryStatus(props.card, coreCache.value[props.card.task]?.view?.delivery);
   return d.kind === "stopped" ? d.cause : undefined;
 });
-const blockedLabel = computed(() => (props.card.blocked?.kind === "framing" ? L.tile.framingFailed : L.tile.stopped));
-const blockedTitle = computed(() => (props.card.blocked?.kind === "framing" ? `Cadrage en échec : ${props.card.blocked.reason}` : `Livraison arrêtée : ${stopCause_.value}`));
+const blockedLabel = computed(() => (props.card.blocked?.pool ? L.tile.waitingSlot : props.card.blocked?.kind === "framing" ? L.tile.framingFailed : L.tile.stopped));
+const blockedTitle = computed(() => (props.card.blocked?.pool ? props.card.blocked.reason : props.card.blocked?.kind === "framing" ? `Cadrage en échec : ${props.card.blocked.reason}` : `Livraison arrêtée : ${stopCause_.value}`));
 // La file de tests du cœur : une ligne d'état, et « Relancer » quand la suite est coincée (la carte n'est pas bloquée pour autant).
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : undefined));
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);

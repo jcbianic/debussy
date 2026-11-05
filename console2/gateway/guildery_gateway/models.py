@@ -55,10 +55,16 @@ class StoppedView(View):
     at: str
 
 
+class PoolWaitView(View):
+    running: int
+    max: int
+
+
 class BlockedView(View):
     kind: Literal["delivery", "framing"]
     reason: str
     at: str
+    pool: PoolWaitView | None = None   # écart local n° 13 : la carte attend une place, le pool d'auto-amélioration est plein (running/max)
 
 
 class ScopeWaitView(View):

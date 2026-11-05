@@ -41,7 +41,7 @@ const nextOk = computed(() => Math.max(next.value.cpu, next.value.mem) <= maxPre
       <section class="c"><h2>Mémoire</h2><p class="big num" :data-lvl="lvl(pressure.mem)">{{ pressure.mem }} %</p><div class="track"><span :data-lvl="lvl(pressure.mem)" :style="{ width: pressure.mem + '%' }" /></div><p class="m num">{{ h.mem.usedGb }} / {{ h.mem.totalGb }} Go utilisés</p></section>
       <section v-if="h.mem.swapGb !== undefined" class="c"><h2>Swap</h2><p class="big num" :data-lvl="lvl(swapPct)">{{ h.mem.swapGb }} Go</p><div class="track"><span :data-lvl="lvl(swapPct)" :style="{ width: swapPct + '%' }" /></div><p class="m num">Un swap qui grossit annonce une pression mémoire.</p></section>
       <section v-if="h.diskFreeGb !== undefined" class="c"><h2>Disque</h2><p class="big num">{{ h.diskFreeGb }} Go</p><div v-if="demo" class="track"><span style="width: 18%" /></div><p class="m num">libres sur le disque du journal du cœur</p></section>
-      <section v-if="slots && slots.max > 0" class="c"><h2>Sessions</h2><p class="big num">{{ slots.running }} <small>/ {{ slots.max }}</small></p><div class="track"><span :style="{ width: Math.min(100, (slots.running / Math.max(1, slots.max)) * 100) + '%' }" /></div><p class="m num">en cours / emplacements (réservés : {{ slots.reserved }}, partagés : {{ slots.shared }})</p></section>
+      <section v-if="slots && slots.max > 0" class="c"><h2>Sessions</h2><p class="big num">{{ slots.running }} <small>/ {{ slots.max }}</small></p><div class="track"><span :style="{ width: Math.min(100, (slots.running / Math.max(1, slots.max)) * 100) + '%' }" /></div><p class="m num">en cours / emplacements (réservés : {{ slots.reserved }}, partagés : {{ slots.shared }})</p><PoolSetting class="ps" /></section>
     </div>
 
     <section v-if="h.sensors || h.sensorsStatus" aria-labelledby="sa">
@@ -87,6 +87,7 @@ h2 { margin: 0 0 12px; font: 600 12px/1 var(--sk-font-mono); letter-spacing: .08
 .track { height: 8px; border-radius: 99px; background: var(--sk-sunk); overflow: hidden; } .track span { display: block; height: 100%; background: var(--sk-ok); } .track span[data-lvl="warn"] { background: var(--sk-warn); } .track span[data-lvl="bad"] { background: var(--sk-bad); }
 .big small { font-size: 16px; color: var(--sk-ink3); font-weight: 400; }
 .note { margin-top: 6px; }
+.ps { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sk-line); }
 .stale { margin: 0; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-warn) 14%, transparent); color: var(--sk-warn); font-size: 13px; }
 .m { margin: 10px 0 0; font-size: 12.5px; color: var(--sk-ink3); }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 40px; align-items: start; }

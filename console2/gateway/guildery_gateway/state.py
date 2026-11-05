@@ -22,6 +22,7 @@ from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import exchanges as exchanges_mod
 from . import flow
+from . import pool as pool_mod
 from . import mail as mail_mod
 from . import sidebar as sidebar_mod
 from . import voice as voice_mod
@@ -94,7 +95,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | 
 
 
 def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
-              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None) -> CardView:
+              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None, pool: dict | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     msgs = (threads or {}).get(c["id"], [])
     out = dict(
@@ -120,13 +121,14 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     if (stall := c.get("framing_stall")):   # une idée qu'AIOps n'a pas reprise, sans session : « Relancer » la renvoie chez lui
         out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
+    wait = pool_mod.wait_of(pool) if pool and pool["full"] else {}   # sans session et sans place : la cause est la taille du pool, pas un orchestrateur perdu
     if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
-        out["blocked"] = BlockedView(kind="delivery", reason="le Go est donné et aucune session n'y travaille", at=utc(go["since"]) or "")
+        out["blocked"] = BlockedView(kind="delivery", at=utc(go["since"]) or "", **({"reason": "le Go est donné et aucune session n'y travaille"} | wait))
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
         out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=c["why"], who=c["who"],
                                                awaiting=True if c["orch_awaiting"] else None, validating=True if c["orch_validating"] else None)
         if c["who"] == "governor" and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
-            out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", reason=c["why"], at=utc(c["since"]) or "")
+            out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
     if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
         out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
     if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
@@ -299,7 +301,8 @@ class Source:
         natives = {c["id"] for c in cards if c.get("context")}
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
         marks = land.active_landings(state_home())
-        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks) for c in cards}
+        pool = pool_mod.counts(sess)
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
             contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
