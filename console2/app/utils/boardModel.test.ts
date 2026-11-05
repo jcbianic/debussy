@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { L } from "./labels.ts";
-import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, phaseKey, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -152,6 +152,16 @@ test("liveLine says the stage of an orchestrated card, not Orchestration; classi
   assert.equal(liveLine([r]), "Orchestration · 12 min");
 });
 
+test("phaseKey ranks a journal phase by prefix", () => {
+  assert.equal(phaseKey("conception"), "conception");
+  assert.equal(phaseKey("plan"), "plan");
+  assert.equal(phaseKey("Planification"), "plan");
+  for (const p of ["implémentation", "Implementation (tranche 6)", "build"]) assert.equal(phaseKey(p), "implementation");
+  for (const p of ["revue", "review", "Relecture"]) assert.equal(phaseKey(p), "review");
+  for (const p of ["preuve", " Preuves "]) assert.equal(phaseKey(p), "preuve");
+  for (const p of ["", undefined, "framing", "xyz"]) assert.equal(phaseKey(p), undefined);
+});
+
 test("stageVerb names the stage: Cadrage at framing, else the journal phase by prefix, else the step label", () => {
   assert.equal(stageVerb("framing"), "Cadrage");
   assert.equal(stageVerb("framing", "implémentation"), "Cadrage");
@@ -162,10 +172,11 @@ test("stageVerb names the stage: Cadrage at framing, else the journal phase by p
   assert.equal(b("Implementation (tranche 6)"), "Implémentation");
   assert.equal(b("revue"), "Review");
   assert.equal(b("preuves"), "Preuves");
-  assert.equal(b("build"), "Préparation");
+  assert.equal(b("build"), "Implémentation");
   assert.equal(stageVerb("building", "framing"), "Construction");
   assert.equal(stageVerb("building"), "Construction");
-  assert.equal(b("relecture"), "Construction");
+  assert.equal(b("relecture"), "Review");
+  assert.equal(b("preuve"), "Preuves");
   assert.equal(stageVerb("review", ""), "Review");
   assert.equal(stageVerb("go-sent"), "Go transmis");
 });

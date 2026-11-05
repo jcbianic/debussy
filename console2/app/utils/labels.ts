@@ -90,7 +90,7 @@ export const L = {
     deliveredIn: (d: string) => `livré en ${d}`, rejected: "rejeté", waitingSince: "attend depuis", runningSince: "en cours depuis",
     inStep: "dans l'étape", sinceWord: "depuis",
     // Le verbe de la ligne « en cours » : les clés sont des préfixes de la phase du journal, sans accent ni majuscule.
-    stage: { conception: "Conception", plan: "Planification", implementation: "Implémentation", revue: "Review", review: "Review", preuves: "Preuves", build: "Préparation" },
+    stage: { conception: "Conception", plan: "Planification", implementation: "Implémentation", review: "Review", preuve: "Preuves" },
     // Le cadrage l'emporte sur la phase : il n'est pas un préfixe de phase.
     stageFraming: "Cadrage",
   },

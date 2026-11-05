@@ -77,13 +77,19 @@ export function liveLine(live: Live[], agents?: number, stage?: { step: string; 
   return `${role} · ${shortMinutes(l.minutes)}${live.length > 1 ? ` +${live.length - 1}` : ""}${agents && agents > 0 ? ` · ${L.tile.agents(agents)}` : ""}${cost > 0 ? ` · ${cost.toFixed(2)} $` : ""}`;
 }
 
-// Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (préfixe d'un mot-clé), sinon l'étape.
+// La phase du journal d'une carte orchestrée (texte libre), rangée par préfixe de mot-clé, sans accents ni casse.
+export type PhaseKey = "conception" | "plan" | "implementation" | "review" | "preuve";
+const PHASE_PREFIXES: [string, PhaseKey][] = [["conception", "conception"], ["plan", "plan"], ["implementation", "implementation"], ["build", "implementation"], ["revue", "review"], ["review", "review"], ["relecture", "review"], ["preuve", "preuve"]];
+export function phaseKey(phase?: string): PhaseKey | undefined {
+  const p = (phase ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+  return p ? PHASE_PREFIXES.find(([prefix]) => p.startsWith(prefix))?.[1] : undefined;
+}
+
+// Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (phaseKey), sinon l'étape.
 export function stageVerb(step: string, phase?: string): string {
   if (step === "framing") return L.tile.stageFraming;
-  const p = (phase ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
-  const stages = L.tile.stage;
-  const key = p ? (Object.keys(stages) as (keyof typeof stages)[]).find((k) => p.startsWith(k)) : undefined;
-  return (key && stages[key]) || stepLabel(step);
+  const k = phaseKey(phase);
+  return (k && L.tile.stage[k]) || stepLabel(step);
 }
 
 // Tâche → ses sessions vivantes, la plus ancienne d'abord. Une carte peut en avoir plusieurs (build + review).
