@@ -70,6 +70,13 @@ class CardFaults(unittest.TestCase):
         for bad in ({"types": "smoke", "screens": []}, {"types": []}, "smoke", {"types": [1], "screens": []}):
             self.assertEqual(self.faults(doc(proposal(proof=bad))), ["proof: {types: [str], screens: [str]}"])
 
+    def test_design_is_an_optional_boolean(self):
+        for ok in (True, False):
+            self.assertEqual(self.faults(doc(proposal(design=ok))), [])
+        self.assertEqual(self.faults(doc(proposal())), [])
+        for bad in ("oui", 1, 0):
+            self.assertEqual(self.faults(doc(proposal(design=bad))), ["design: a boolean"])
+
     def test_questions_and_text_limits_follow(self):
         qs = [question(), question(id="b"), question(id="c"), question(id="d")]
         self.assertEqual(self.faults(doc(proposal(questions=qs))), F.question_faults(qs))

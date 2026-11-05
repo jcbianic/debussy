@@ -134,4 +134,6 @@ def card_faults(doc, card_id: str, theme_ids: set[str]) -> list[str]:
     proof = p.get("proof")
     if proof is not None and not (isinstance(proof, dict) and _str_list(proof.get("types")) and _str_list(proof.get("screens"))):
         out.append("proof: {types: [str], screens: [str]}")
+    if "design" in p and not isinstance(p["design"], bool):
+        out.append("design: a boolean")
     return [f for f in out if f] + faults(p)

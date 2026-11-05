@@ -118,6 +118,18 @@ class Verbs(Card):
         self.assertEqual((code, out), (0, "q2\n"))
         self.assertTrue(self.journal.journals()[ID].validating)
 
+    def test_a_design_question_carries_the_topic_conception(self):
+        self.arm()
+        code, out, _ = self.run_card(ID, "ask", "Quel rail ?", "--options", "A,B,C,Aucune", "--topic", "conception", "--why", "le plus simple")
+        self.assertEqual((code, out), (0, "q1\n"))
+        self.assertEqual(self.journal.thread(ID)[-1]["topic"], "conception")
+        self.assertEqual(self.run_card(ID, "ask", "Quel rail ?", "--options", "A,B", "--topic", "autre", "--why", "w")[0], 2)
+        self.assertEqual(self.run_card(ID, "ask", "?", "--topic", "conception", "--validate")[0], 2)
+        self.assertIn("q1 (conception) Quel rail ?", self.run_card(ID, "thread")[1])
+
+    def test_usage_documents_the_topic_option(self):
+        self.assertIn("--topic conception", cli.CARD_USAGE)
+
     def test_build_proof_and_ready(self):
         self.arm()
         self.assertEqual(self.run_card(ID, "build")[0], 3)

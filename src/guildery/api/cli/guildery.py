@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence, TextIO
 
-from guildery.domain.card_log import SAY_TYPES
+from guildery.domain.card_log import SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
@@ -142,10 +142,11 @@ guildery reconcile                     mark sessions whose process died
 """
 CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's journal (memory/log/cards/<id>.jsonl), written by its orchestrator
     frame --file F.json                the card's framing (one proposal, this id): memory/log/proposals/<id>.json; prints it
-    ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…" [--validate]
+    ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…" [--validate | --topic conception]
                                        a question to the Director (2 to 4 options, the first recommended by default); prints
                                        its id. --validate: the request to validate the delivered change (needs a Go and a
-                                       proof; --options defaults to valider,refuser; --why is optional)
+                                       proof; --options defaults to valider,refuser; --why is optional). --topic conception: a question of the
+                                       optional design phase (not with --validate)
     say update|plan|cadrage "text"|--file F    a word to the Director
     build                              the worktree .worktrees/improve-<id> (after a Go); prints it
     phase "label"                      what the orchestrator is on (80 characters)
@@ -257,7 +258,7 @@ def _card_frame(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
 
 
 def _card_ask(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
-    words, fl = _flags(args, ("--options", "--recommend", "--why"), ("--validate",))
+    words, fl = _flags(args, ("--options", "--recommend", "--why", "--topic"), ("--validate",))
     if len(words) != 1:
         raise _Usage('card: ask "text" --options a,b[,c,d] --why "…"')
     validate = bool(fl.get("--validate"))
@@ -272,7 +273,10 @@ def _card_ask(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
     rec = {"option": options[labels.index(pick)]["id"], "why": why}
     if faults := question_faults([{"id": "q1", "text": words[0], "options": options, "recommendation": rec}]):
         raise CardRefused(2, "invalid question", tuple(faults))
-    return svc.record(cid, "ask", text=words[0], options=options, recommendation=rec, validate=validate)["id"]
+    if "--topic" in fl and (fl["--topic"] not in TOPICS or validate):
+        raise CardRefused(2, "invalid topic", (f"topic: one of {'|'.join(TOPICS)}" if fl["--topic"] not in TOPICS else "topic: a validation has none",))
+    extra = {"topic": fl["--topic"]} if "--topic" in fl else {}
+    return svc.record(cid, "ask", text=words[0], options=options, recommendation=rec, validate=validate, **extra)["id"]
 
 
 def _card_say(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
@@ -331,7 +335,8 @@ def _gist(e: dict) -> str:
     elif k == "frame":
         text = e["title"] + (f" (questions {', '.join(e['questions'])})" if e["questions"] else "")
     elif k == "ask":
-        text = f"{e['id']}{' (validation)' if e['validate'] else ''} {e['text']}"
+        mark = " (validation)" if e["validate"] else f" ({e['topic']})" if e.get("topic") else ""
+        text = f"{e['id']}{mark} {e['text']}"
     elif k == "answer":
         text = " ".join(str(e[x]) for x in ("verdict", "question", "option", "text") if e.get(x))
     elif k == "phase":
