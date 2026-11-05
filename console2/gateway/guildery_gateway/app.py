@@ -209,6 +209,16 @@ async def supervision() -> JSONResponse:
     return respond((await run_in_threadpool(sup_mod.view)).dump())
 
 
+@app.get("/api/supervision/instances/{iid}")
+async def supervisor_detail(iid: str) -> JSONResponse:
+    """Le détail d'un superviseur (supervision.detail, SUP-16) : ses gestes des 7 derniers jours, ses réveils, ses notes, ses questions de
+    côté, sa dépense du jour. 400 un id invalide, 404 un superviseur inconnu ; lecture seule (la console ne le relit que fiche ouverte)."""
+    try:
+        return respond((await run_in_threadpool(sup_mod.detail, iid)).dump())
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)
+
+
 @app.get("/api/incidents")
 async def incidents(days: str | None = None, cause: str | None = None, card: str | None = None, board: str | None = None,
                     instance: str | None = None) -> JSONResponse:

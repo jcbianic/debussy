@@ -68,6 +68,35 @@ def test_a_slot_carries_its_card_s_last_taskmaster_note(client, seeded):
     assert slots[s1]["lastNote"]["text"].startswith("port 8910") and "lastNote" not in slots[s2]
 
 
+def test_a_supervisor_s_detail_is_served_in_camel_case_with_z_instants(client, seeded):
+    seed_activity(HOME, T0)
+    r = client.get("/api/supervision/instances/tm-self-1")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    d = r.json()
+    assert d["id"] == "tm-self-1" and d["at"] == "2026-11-05T14:00:00Z" and d["spentToday"] == {"wakesUsd": 0.57, "asidesUsd": 0.03}
+    assert [a["verb"] for a in d["actions"]][:3] == ["memo", "escalate", "note"] and d["actions"][0]["at"].endswith("Z")
+    nudge = next(a for a in d["actions"] if a["verb"] == "nudge")
+    assert nudge["result"].startswith("refused: ") and "costUsd" not in nudge
+    assert [(w["run"], w["reason"][:8]) for w in d["wakes"]] == [("w-tm1", "changed:"), ("w-tm1a", "changed:")] and d["wakes"][0]["startedAt"].endswith("Z")
+    assert [n["topic"] for n in d["notes"]] == ["escalated", "diagnosis"] and [a["costUsd"] for a in d["asides"]] == [0.02, 0.03]
+    assert "postmortem" not in d
+
+
+@pytest.mark.parametrize("iid,status", [("tm-self-9", 404), ("tm-x", 400), ("tm-self-1.json", 400), ("TM-SELF-1", 400)])
+def test_a_bad_supervisor_id_is_400_an_unknown_one_404(client, iid, status):
+    r = client.get(f"/api/supervision/instances/{iid}")
+    assert r.status_code == status and r.json()["ok"] is False
+    if status == 400:
+        assert r.json()["error"]["field"] == "id"
+
+
+def test_reading_a_detail_writes_nothing(client, seeded):
+    seed_activity(HOME, T0)
+    before = tree()
+    assert client.get("/api/supervision/instances/tm-self-1").status_code == 200
+    assert tree() == before
+
+
 def test_the_board_master_is_off_under_the_default_sup_bm_and_says_its_mode(client, monkeypatch):
     """Revue 3, S2.3 : son prompt est livré ; sous SUP_BM=off (le défaut) personne ne le réveille, la console ne le dit pas « au repos »."""
     (HOME / "operating/prompts").mkdir(parents=True, exist_ok=True)
@@ -98,7 +127,8 @@ def test_the_typescript_contract_names_the_model_s_fields():
     ts = (ROOT / "console2/contract-guildery/supervision.ts").read_text(encoding="utf-8")
     for name in ("SupervisionView", "SupervisionInstanceView", "SupervisionSlotView", "SupervisionEpisodeView", "SupervisionWakeView",
                  "SupervisionMemoView", "SupervisionMessageView", "SupervisionCostView", "BoardMasterView", "BoardMasterReportView",
-                 "SupervisionToldView", "SupervisionAsideView", "SupervisionNoteView"):
+                 "SupervisionToldView", "SupervisionAsideView", "SupervisionNoteView", "SupervisorDetailView", "SupervisorActionView",
+                 "SupervisorWakeRecordView", "SupervisorNoteLineView", "SupervisorAsideLineView", "SupervisorSpendView"):
         block = re.search(rf"export type {name} = \{{(.*?)\n\}};", ts, re.S)
         assert block, name
         fields = {f.alias or n for n, f in getattr(models, name).model_fields.items()}
