@@ -46,6 +46,7 @@ const age = computed(() => {
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
+  if (act.value === "pending") return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, sa session n'a pas encore démarré (elle n'est pas bloquée).` };
   return { text: `${act.value === "idle" ? L.tile.idleShort : L.tile.inStep} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}${act.value === "idle" ? ", et aucune session ne tourne pour elle" : ""}.` };
 });
 // Livraison arrêtée : portée par la carte (snapshot du cœur ou démo mock) ; le détail déjà chargé, s'il y en a un, a le dernier mot.
@@ -87,6 +88,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
         <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
+        <span v-else-if="act === 'pending'" class="pending" :title="L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
         <span v-else-if="act === 'idle'" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
       <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
@@ -96,6 +98,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
     <div v-else class="body">
       <div v-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>{{ L.tile.running }}</b><span class="num">{{ liveText }}</span></div>
       <div v-else-if="act === 'landing' || act === 'landing-soon'" class="state landing" role="status" :data-phase="landingSoon ? 'soon' : card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
+      <div v-else-if="act === 'pending'" class="state pending"><UIcon name="i-lucide-clock" class="size-3.5" /><span>{{ L.tile.pending }}</span></div>
       <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
       <p v-if="card.orchestrated" class="orch" :title="card.orchestrated.why">
@@ -156,6 +159,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 .state.landing { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--sk-accent) 35%, transparent); } .state.landing b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.landing[data-phase="queued"], .state.landing[data-phase="soon"] { border-bottom-style: dashed; }
 .landing-dot { display: inline-flex; color: var(--sk-accent); }
 .state.idle { color: var(--sk-ink3); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 5%, transparent) 6px 12px); }
+.state.pending { color: var(--sk-ink2); border-bottom: 1px dashed var(--sk-line); }
 html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 0 1px var(--sk-ok), 0 6px 18px -10px color-mix(in oklab, var(--sk-ok) 70%, transparent); }
 /* Balayage animé en transform (composité) et non en background-position (repeint à chaque image) ; overflow: clip garde le trait dans la carte, sans rogner l'ombre de la carte elle-même. */
 .card[data-activity="live"] { overflow: clip; }
@@ -165,6 +169,7 @@ html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 
 .live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 99px; background: var(--sk-ok); color: #fff; font-weight: 700; }
 .live .led { background: #fff; }
 .idle { display: inline-flex; color: var(--sk-ink3); }
+.pending { display: inline-flex; color: var(--sk-ink2); }
 .name { border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .led[data-state="running"] { background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; } .led[data-state="waiting-human"] { background: var(--sk-human); } .led[data-state="failed"] { background: var(--sk-bad); }
 .retry { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 6px; } .retry .why { font-size: 11.5px; color: var(--sk-bad); }

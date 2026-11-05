@@ -68,6 +68,7 @@ export const L = {
     copyId: (id: string) => `Copier ${id}`, copyIdAria: (id: string) => `Copier l'identifiant ${id}`, copied: (id: string) => `Identifiant ${id} copié`,
     expand: "Déplier la carte", fold: "Replier la carte", close: "Fermer", closeCard: (id: string) => `Fermer la carte ${id}`,
     running: "En cours", idle: "À l'arrêt · aucune session", idleShort: "à l'arrêt", idleHint: "Étape active, aucune session ne tourne",
+    pending: "En attente · la session démarre", pendingShort: "en attente", pendingHint: "Pas bloquée : l'étape vient de commencer, sa session va démarrer",
     landingRunning: "Atterrissage en cours", landingQueued: "Atterrissage en file", landingSoon: "Atterrissage à venir", landingShort: "atterrissage",
     landingSoonHint: "le tick la fait atterrir à son prochain passage",
     landingRunningHint: "bin/land fait atterrir la carte dans main : ce n'est pas une session, rien ne consomme de quota",
