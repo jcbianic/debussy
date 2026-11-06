@@ -1167,6 +1167,53 @@ class Identity(Cards):
         self.assertEqual(len(list((self.home / "memory/log/identities/closed/card-d1.unsent").glob("*.md"))), 1)
 
 
+class ContextIdentity(Wired):
+    """Slice 1 beside main's context cards (Tempo): the first message of card-<id> is Identities.send with the overlaid prompt and
+    a charter carrying the context and the product permissions; an unusable context writes no identity at all; a context card is
+    never landed, so its session is closed `delivered` by nobody (no land.ok): only the Director's close closes it, `abandoned`."""
+    BASE, SIBLING, TEMPO, context, ident = ContextPrompt.BASE, ContextPrompt.SIBLING, ContextPrompt.TEMPO, ContextPrompt.context, Identity.ident
+
+    def test_c15_the_start_of_a_context_card_is_a_send_with_the_overlay_and_the_context_charter(self):
+        self.context(self.TEMPO)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("tempo two", launch.prompt_file.read_text())        # the sibling's section, laid over Self's
+        self.assertNotIn("self two", launch.prompt_file.read_text())
+        self.assertEqual(self.record(launch.id)["identity"], "card-d1")
+        doc = self.ident()
+        self.assertEqual((doc["state"], doc["keys"], doc["charter"]["context"]), ("open", ["start"], "tempo"))
+        self.assertEqual(doc["charter"]["permissions"]["deny"], ["Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)"])
+        self.assertEqual(doc["charter"]["permissions"]["additionalDirectories"], [str(self.home / "inklyne")])
+
+    def test_c15_an_unusable_context_sends_nothing_and_writes_no_identity(self):
+        self.context(self.TEMPO, sibling=None)
+        self.step()
+        self.assertEqual((self.opens(), self.ident()), ([], None))
+        self.assertFalse((self.home / "runtime/identities").exists() and list((self.home / "runtime/identities").rglob("*.md")))
+
+    def test_c16_a_ready_context_card_whose_pr_is_open_stays_open_until_the_director_closes_it(self):
+        self.context(self.TEMPO)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.agent.finish(launch.id, result="ok")
+        self.svc.wait(launch.id)
+        self.answer()
+        self.line("d1", "build", worktree=str(self.home / "inklyne/.worktrees/d1-g2-x"), branch="d1-g2-x")
+        self.line("d1", "ready")
+        self.put("runtime/pr/d1", "open d1 https://github.com/libon/Libon-Tempo/pull/12\n")
+        cursor = self.home / "runtime/cards/d1.engine.json"
+        self.put("runtime/cards/d1.engine.json", {**(json.loads(cursor.read_text()) if cursor.exists() else {}), "told": 1})   # the Go relayed
+        self.step()
+        self.step()
+        self.assertEqual(len(self.opens()), 1)                        # ready: neither resumed nor nudged
+        self.assertEqual(self.ident()["state"], "open")               # no land.ok for a context card: no `delivered` closure
+        self.assertFalse((self.home / "memory/log/identities/closed/card-d1.json").exists())
+        self.answer(verdict="close")
+        self.step()
+        self.assertEqual(Identity.ident(self, closed=True)["closed"]["reason"], "abandoned")
+        self.assertIn("cards: d1 closed (abandoned)", self.cards_log())
+
+
 ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
 
 

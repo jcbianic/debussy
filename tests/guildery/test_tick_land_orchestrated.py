@@ -631,6 +631,44 @@ class Closure(Orchestrated):
         self.assertEqual(list(self.mails()), [f"land-{SLUG}.md"])
 
 
+CLOSED_DOC = {"v": 1, "name": f"card-{CID}", "role": f"card-{CID}", "thread": "", "state": "closed", "created_at": "x", "created_by": "tick",
+              "charter": {}, "keys": [], "lineage": [], "closing": None,
+              "closed": {"at": "2026-11-03T12:00:00+01:00", "by": "tick", "reason": "abandoned", "note": ""}}
+
+
+class ContextClosure(Delivered):
+    """Slice 1 beside main's step pr (a context card, Tempo): what the step says goes to card-<id> through Identities, a PR opened
+    is not a delivery (the session stays open: the Director merges on GitHub, nothing closes it `delivered`), and a closed
+    session is never resumed for it: the word goes up as land's do."""
+
+    def ident(self, closed=False):
+        p = self.home / "memory/log/identities" / ("closed" if closed else "") / f"card-{CID}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def test_c17_the_open_pr_is_told_through_the_identity_and_closes_nothing(self):
+        self.pr()
+        [text] = self.told()
+        self.assertIn(self.URL, text)
+        self.assertEqual((self.ident()["state"], self.ident()["closing"], self.ident(closed=True)), ("open", None, None))
+        self.settle()
+        self.land()                                   # step land: a context card is neither landed nor closed there
+        self.assertEqual((self.ident()["state"], len(self.told())), ("open", 1))
+
+    def test_c17_a_failure_for_a_closed_session_is_escalated_not_told(self):
+        self.put(f"memory/log/identities/closed/card-{CID}.json", CLOSED_DOC)
+        self.fails(*TEST)
+        self.pr()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"pr-{CID}-{HEAD[:12]}.md"])
+
+    def test_c17_the_open_pr_for_a_closed_session_is_escalated_not_told(self):
+        self.put(f"memory/log/identities/closed/card-{CID}.json", CLOSED_DOC)
+        self.pr()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"pr-{CID}.md"])
+        self.assertIn(self.URL, self.mails()[f"pr-{CID}.md"])
+
+
 class Routed(Orchestrated):
     """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
     card-<id> is one message in the Board Master's inbox, no governor mail; a classic card and the hold keep their path."""
