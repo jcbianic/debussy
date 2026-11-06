@@ -127,6 +127,34 @@ class ExitCodes(LandCase):
         self.assertEqual(self.services.restarted, [])
         self.assertEqual(self.spawned, [("ok", self.git("rev-parse", "main"))])   # the fast run: the whole suite follows
         self.assertIn("land ok: landed", self.out.getvalue())
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "change")
+
+    def test_0_a_three_commit_branch_lands_as_one_commit(self):
+        wt = self.tmp / "tri"
+        self.git("worktree", "add", "-q", str(wt), "-b", "tri", "main")
+        self.commit(wt, {"lib.txt": "s1\nmiddle\nend\n"}, "s1")
+        self.commit(wt, {"other.txt": "s2\n"}, "s2")
+        self.commit(wt, {"data.json": "{}\n"}, "s3")
+        old, tree = self.git("rev-parse", "main"), self.git("rev-parse", "tri^{tree}")
+        self.assertEqual(self.land_obj().land("tri"), 0, self.err.getvalue())
+        self.assertEqual(self.git("rev-list", "--count", f"{old}..main"), "1")
+        self.assertEqual(self.git("rev-parse", "main^"), old)
+        self.assertEqual(self.git("rev-parse", "main^{tree}"), tree)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "s1 (+2 commits)")
+        body = self.git("log", "-1", "--format=%b").splitlines()
+        self.assertEqual([x for x in body if x], ["s1", "s2", "s3"])
+        self.assertEqual(self.events()[-1]["commits"], [self.git("rev-parse", "--short", "main")])
+        self.assertEqual(self.git("branch", "--list", "tri"), "")
+        self.assertFalse(wt.exists())
+        self.assertNotIn("cleanup left", self.err.getvalue())
+
+    def test_a_staged_change_in_the_homes_index_survives_and_stays_out_of_the_commit(self):
+        self.branch("st", {"lib.txt": "changed\nmiddle\nend\n"})
+        (self.home / "other.txt").write_text("staged by the Director\n")
+        self.git("add", "other.txt")
+        self.assertEqual(self.land_obj().land("st"), 0, self.err.getvalue())
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertEqual(self.git("show", "--name-only", "--format=", "main"), "lib.txt")
 
     def test_1_refused_before_anything(self):
         self.assertEqual(self.land_obj().land("nobranch"), 1)

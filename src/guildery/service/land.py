@@ -10,15 +10,16 @@
 
 The steps of `land(slug)`:
   1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (300; 0: not at all) at most
-  2. rebase the branch on main in its worktree; a conflict: aborted, the files listed (2)
+  2. rebase the branch on main in its worktree; a conflict: aborted, the files listed (2). The branch then becomes ONE commit
+     (`git commit-tree` of its tip's tree on main: the first subject, "(+N commits)", every subject in the body)
   3. syntax checks of the touched files (bash -n, compile, node --check, JSON); 3b. `bin/test --fast <touched files>` in the
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. console2/ touched (its gateway and docs apart): `bin/console2 build` into console2/.output.new before the merge (3)
-  4. fast-forward main in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
+  4. fast-forward main to that commit in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
   5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (responder,
      gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted by a new commit, the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.
-  6. the worktree and the branch removed  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
+  6. the worktree removed, then the branch (update-ref -d at its tip: it is not merged, only squashed)  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
      main's tip when LAND_FULL_BATCH (5) landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S (1200 s), green empties the
      list, red keeps it (its suspects named in land.full_failed); LAND_FULL_SUITE=0: never
 
@@ -188,7 +189,16 @@ class Land:
             ld.raw_err(conflicted)
             raise ld.refuse(2, "conflict", f"rebase on main conflicts in: {flat(conflicted)}; resolve in {wt} "
                                            f"(git rebase main), commit, rerun bin/land {slug}")
-        new = g.out("rev-parse", f"refs/heads/{slug}")
+        tip = g.out("rev-parse", f"refs/heads/{slug}")
+        subjects = [x for x in g.out("log", "--reverse", "--format=%s", f"{old}..{tip}").split("\n") if x]
+        # The branch lands as ONE commit on main: the tip's tree on top of `old` (git merge --squash would refuse a staged
+        # index of the home and sweep it in).
+        n = len(subjects)
+        sq = g.out("commit-tree", f"{tip}^{{tree}}", "-p", old, "-m", subjects[0] + (f" (+{n - 1} commits)" if n > 1 else ""),
+                   *(["-m", "\n".join(subjects)] if n > 1 else []))
+        if not sq:
+            raise ld.refuse(1, "merge", f"could not make the squash commit of {slug}")
+        new = sq
         ld.commits = g.out("log", "--reverse", "--format=%h", f"{old}..{new}")
         ld.files = g.out("diff", "--name-only", "--no-renames", old, new)
         files = [f for f in ld.files.split("\n") if f]
@@ -237,7 +247,7 @@ class Land:
             if why:
                 raise ld.refuse(1, "stash", why)
             ld.say(f"stashed the home's changes on {' '.join(dirty)}")
-        merged = g.run("merge", "--ff-only", "-q", slug)
+        merged = g.run("merge", "--ff-only", "-q", sq)
         if merged.code:
             text = (merged.out + merged.err).strip()
             if not stash.pop(ld.warn):
@@ -287,9 +297,10 @@ class Land:
         a = g.run("worktree", "remove", str(wt))
         if a.code:
             cleanup += f"worktree remove: {(a.out + a.err).strip()}; "
-        a = g.run("branch", "-q", "-d", slug)
-        if a.code:
-            cleanup += f"branch -d: {(a.out + a.err).strip()}; "
+        if not a.code:   # branch -d refuses a squashed branch and -D forces: the ref goes if it is still at the tip we squashed
+            a = g.run("update-ref", "-d", f"refs/heads/{slug}", tip)
+            if a.code:
+                cleanup += f"update-ref -d: {(a.out + a.err).strip()}; "
         if cleanup:
             cleanup = f"cleanup left: {cleanup}"
             ld.warn(cleanup)
