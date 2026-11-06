@@ -51,6 +51,10 @@ The human who directs an instance. He owns intent (constitution, L0–L2).
 **Release**:
 A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
 
+**Go en réserve**:
+A Go the Director has given on an orchestrated card that the tick has not yet told to its orchestrator session, because the *Mode présence* switch of the board is on (`card_focus` in `operating/workers.json`). While it is on, the framing and the validation go first and the Go waits; once it is turned off, the next pass tells it. A Go already told before the switch is not held, and a build under way carries on. The console shows « N Go en réserve » next to the switch.
+_Avoid_: Go suspended, Go queued (the spawn queue is another thing: it waits for a place in the pool)
+
 ## Where things go
 
 The map is `operating/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.

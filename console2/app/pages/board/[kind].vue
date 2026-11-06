@@ -119,6 +119,23 @@ const cardsIcon = computed(() => CARD_MODES.find((x) => x.value === cards.value)
 // Les cartes qui t'attendent alors que tu es là (SUP-5, `waitingDirector.overdue`) : un bandeau, qui ne fait que mener à la plus ancienne.
 const nowMs = useState<number>("now", () => Date.now());
 const overdue = computed(() => overdueBanner(columns.value.flatMap((c) => c.cards), nowMs.value));
+
+// Le Mode présence du board (proposition 2026-11-05-d32) : quand le Director est devant le board, les Go sont mis en réserve (le moteur
+// ne les dit pas à l'orchestrateur), le cadrage et la validation passent d'abord ; éteint, ils partent à la passe suivante. Servi pour
+// Auto-amélioration seulement (`focus` du contexte « self », `held` : les Go encore en réserve) ; sans lui, pas d'interrupteur.
+const presence = computed(() => (kind === "self" ? ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.focus : undefined));
+const presenceBusy = ref(false);
+const presenceOn = computed<boolean>({
+  get: () => presence.value?.on ?? false,
+  set: async (on: boolean) => {
+    if (!presence.value || presenceBusy.value || on === presenceOn.value) return;
+    presenceBusy.value = true;
+    const receipt = await gw.send({ kind: "board-focus", context: "self", on });
+    presenceBusy.value = false;
+    if (!receipt.ok) toast.add({ title: "Mode présence non changé", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" });
+    else toast.add({ title: on ? "Mode présence allumé" : "Mode présence éteint", description: on ? "Les Go sont mis en réserve : le cadrage et la validation passent d'abord." : "Les Go en réserve partent à la passe suivante.", color: "success", icon: on ? "i-lucide-eye" : "i-lucide-eye-off" });
+  },
+});
 const banners = computed(() => {
   if (kind !== "production") return [];
   const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
@@ -155,6 +172,11 @@ const banners = computed(() => {
         <UTooltip v-if="cardMode" text="Comment naissent les cartes déposées ici : classique (AIOps cadre, le maestro construit) ou orchestrée (une session par carte pilote du cadrage à la livraison). Les cartes déjà déposées gardent leur mode.">
           <div class="cardmode"><span class="cap" aria-hidden="true">Mode des cartes</span>
             <USelect v-model="cards" :items="[...CARD_MODES]" value-key="value" :icon="cardsIcon" :loading="cardsBusy" :disabled="cardsBusy" size="md" color="neutral" variant="outline" class="cards" aria-label="Mode des cartes du board" /></div>
+        </UTooltip>
+        <!-- Le Mode présence : les Go sont mis en réserve tant que le Director est devant le board. -->
+        <UTooltip v-if="presence" text="Les Go sont mis en réserve : le cadrage et la validation passent d'abord">
+          <div class="presence"><USwitch v-model="presenceOn" :loading="presenceBusy" :disabled="presenceBusy" size="md" label="Mode présence" aria-label="Mode présence du board" />
+            <UBadge v-if="presence.on" :label="`${presence.held} Go en réserve`" color="warning" variant="subtle" class="num" /></div>
         </UTooltip>
         <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
         <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
@@ -212,6 +234,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .cardmode { display: inline-flex; align-items: center; gap: 8px; }
 .cardmode .cap { font-size: 12px; color: var(--sk-ink2); white-space: nowrap; }
 .cards { min-width: 150px; }
+.presence { display: inline-flex; align-items: center; gap: 8px; }
 .burnbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-ok) 12%, transparent); color: var(--sk-ink2); font-size: 13px; }
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }
