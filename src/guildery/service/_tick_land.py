@@ -31,7 +31,11 @@ branch, improve-<id>, but its readiness is its journal's, not a session's end: i
 and no run of its session card-<id> goes, whether or not an improve-<id> session ever ran. The gates are the same; what the land
 mails say goes to its session by Sessions.tell (the last run of card-<id>), to the governor only if no such run exists
 (or, SUP-14, to the Board Master's inbox while it holds the escalations: guildery.service._tick_escalate). A landing
-(exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path.
+(exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path. A refusal by exit 2
+(the rebase conflicts) does not wake the session first: the tick opens a short session `card-rebase-<id>` in the card's worktree
+(operating/prompts/card-rebase.md: git rebase main, resolve, bin/test --fast, commit; no journal, never bin/land), budget
+CARD_REBASE_BUDGET_USD, its state in runtime/land.rebase/<slug>.json. It is told as above when the card has no worktree, no
+session or no prompt.
 
 Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
 runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and w + m < POOL_MAX) the oldest becomes one `from:
@@ -50,6 +54,7 @@ from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
 
 
+REBASE_PROMPT = "operating/prompts/card-rebase.md"
 LAND_RETRIES = supervision.LAND_RETRIES   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
 
 
@@ -150,6 +155,31 @@ def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, o
         p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
 
 
+def _rebase_open(p: Pass, x: Ports, slug: str, head: str, err: str) -> bool:
+    """A short session `card-rebase-<id>` in the card's worktree for a branch bin/land refused on a conflict (exit 2): its prompt
+    is operating/prompts/card-rebase.md with the worktree, the branch and bin/land's refusal; its state, runtime/land.rebase/<slug>.json
+    (tries, head, run, err). False, nothing written, when it cannot be opened (no worktree, no prompt, a held or refused spawn):
+    the caller tells the orchestrator."""
+    worktree = p.home / ".worktrees" / slug
+    try:
+        template = (p.home / REBASE_PROMPT).read_text()
+    except OSError:
+        return False
+    if not worktree.is_dir():
+        return False
+    prompt = template.replace("{{WORKTREE}}", str(worktree)).replace("{{BRANCH}}", slug).replace("{{REFUSAL}}", err)
+    try:
+        s = x.sessions.open(f"card-rebase-{slug.removeprefix('improve-')}", prompt, cwd=str(worktree),
+                            budget_usd=p.settings.number("CARD_REBASE_BUDGET_USD", 3))
+    except SessionError as e:
+        p.log(f"land: card-rebase-{slug.removeprefix('improve-')} not opened ({e.code}): {e.reason}")
+        return False
+    p.mkdir(p.runtime / "land.rebase")
+    p.write(p.runtime / "land.rebase" / f"{slug}.json", json.dumps({"tries": 1, "head": head, "run": s.id, "err": err}) + "\n")
+    p.log(f"land: {slug} refused at {head[:12]} (exit 2), card-rebase-{slug.removeprefix('improve-')} opened ({s.id})")
+    return True
+
+
 def _land_improvements(p: Pass, x: Ports) -> None:
     land_dir = p.runtime / "land"
     p.mkdir(land_dir)
@@ -245,6 +275,8 @@ def _land_improvements(p: Pass, x: Ports) -> None:
                 f"Nettoie la home, puis bin/land {slug} : le tick ne le retente pas tant que la branche n'a pas bougé.")
         if not x.notify(text):
             p.log(f"land: notify failed for {slug}")
+    elif code == 2 and journal is not None and owner is not None and _rebase_open(p, x, slug, head, err):
+        pass
     elif code not in (0, 1):
         _say(p, x, slug, f"land-{slug}",
              f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"

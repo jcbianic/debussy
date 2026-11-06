@@ -158,6 +158,60 @@ class Said(Orchestrated):
         self.assertEqual(list(self.mails()), [f"held-{SLUG}.md"])
 
 
+class Rebase(Orchestrated):
+    """Exit 2 on an orchestrated card: the tick opens a short session `card-rebase-<id>` in the card's worktree, the orchestrator
+    is not woken. Without a worktree (or a prompt) the refusal is told to it as before."""
+
+    def setUp(self):
+        super().setUp()
+        self.worktree = self.home / ".worktrees" / SLUG
+        self.worktree.mkdir(parents=True)
+        self.put("operating/prompts/card-rebase.md", "Rebase {{BRANCH}} in {{WORKTREE}}.\n\nbin/land said: {{REFUSAL}}\n")
+        self.ready()
+        self.run_of_card()
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+
+    def rebase_runs(self):
+        return [r for r in self.svc.list(settle=False) if r.role.startswith("card-rebase-")]
+
+    def test_an_exit_2_opens_card_rebase_in_the_worktree_and_tells_no_one(self):
+        self.land()
+        [run] = self.rebase_runs()
+        self.assertEqual(run.role, f"card-rebase-{CID}")
+        record = self.record(run.id)
+        self.assertEqual((record["cwd"], record["budget_usd"]), (str(self.worktree), 3))
+        self.assertEqual(self.mails(), {})
+        [text] = self.told()   # the one launch is the short session's own prompt, nothing was told to the orchestrator
+        self.assertIn(f"in {self.worktree}.", text)
+        self.assertIn(f"Rebase {SLUG} in", text)
+        self.assertIn("bin/land: refused (conflict)", text)
+        self.assertNotIn("From bin/land, through the tick", text)
+        self.assertEqual(self.agent.launches[0][0].id, run.id)
+        self.assertEqual(json.loads((self.home / f"runtime/land.rebase/{SLUG}.json").read_text()),
+                         {"tries": 1, "head": HEAD, "run": run.id, "err": "bin/land: refused (conflict)"})
+        self.assertEqual((self.home / f"runtime/land/{SLUG}").read_text(), f"2 {HEAD} 0\n")
+
+    def test_without_a_worktree_the_orchestrator_is_told_as_before(self):
+        self.worktree.rmdir()
+        self.land()
+        self.assertEqual(self.rebase_runs(), [])
+        [text] = self.told()
+        self.assertIn(f"`bin/land {SLUG}` refused, exit 2, at {HEAD[:12]}", text)
+        self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}.json").exists())
+
+    def test_without_the_prompt_the_orchestrator_is_told_as_before(self):
+        (self.home / "operating/prompts/card-rebase.md").unlink()
+        self.land()
+        self.assertEqual(self.rebase_runs(), [])
+        self.assertEqual(len(self.told()), 1)
+
+    def test_a_code_other_than_2_keeps_the_tell(self):
+        self.run_answer = (5, "bin/land: service down\n")
+        self.land()
+        self.assertEqual(self.rebase_runs(), [])
+        self.assertIn("refused, exit 5", self.told()[0])
+
+
 class Routed(Orchestrated):
     """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
     card-<id> is one message in the Board Master's inbox, no governor mail; a classic card and the hold keep their path."""
