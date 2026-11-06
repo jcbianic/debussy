@@ -7,7 +7,6 @@ export const SERVICES_VERSIONS_POLL_MS = 60_000;
 export function useServicesVersions() {
   const gw = useGateway();
   const view = useState<ServicesVersions | null>("services-versions", () => null);
-  const loaded = useState("services-versions-loaded", () => false);
   async function read() {
     if (!gw.live.value) return;
     try {
@@ -15,8 +14,7 @@ export function useServicesVersions() {
     } catch {
       view.value = null;
     }
-    loaded.value = true;
   }
   usePoll(read, SERVICES_VERSIONS_POLL_MS);
-  return { view, loaded };
+  return { view };
 }

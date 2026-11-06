@@ -136,6 +136,33 @@ def test_ls_remote_is_bounded_in_time(world, monkeypatch):
     assert ls["timeout"] <= 10
 
 
+def _ls_remote_env(monkeypatch) -> dict:
+    seen: list[dict] = []
+    real = subprocess.run
+
+    def run(cmd, *a, **kw):
+        if "ls-remote" in cmd:
+            seen.append(kw["env"])
+        return real(cmd, *a, **kw)
+
+    monkeypatch.setattr(vv.subprocess, "run", run)
+    vv.view()
+    (env,) = seen
+    return env
+
+
+def test_ls_remote_never_prompts_for_an_ssh_passphrase(world, monkeypatch):
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    env = _ls_remote_env(monkeypatch)
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert "BatchMode=yes" in env["GIT_SSH_COMMAND"]
+
+
+def test_ls_remote_keeps_the_ssh_command_the_user_already_set(world, monkeypatch):
+    monkeypatch.setenv("GIT_SSH_COMMAND", "ssh -i /k")
+    assert _ls_remote_env(monkeypatch)["GIT_SSH_COMMAND"] == "ssh -i /k"
+
+
 def test_a_page_open_never_waits_for_the_remote(world, monkeypatch):
     seen = calls(monkeypatch)
     pending: list = []

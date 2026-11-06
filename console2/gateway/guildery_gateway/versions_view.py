@@ -55,11 +55,11 @@ class ServicesVersionsView(View):
     console: CommitView | None = None   # absent quand la console n'a pas dit de quel commit elle est faite
 
 
-def _git(home: Path, *args: str, timeout: float = GIT_TIMEOUT_S) -> subprocess.CompletedProcess | None:
+def _git(home: Path, *args: str, timeout: float = GIT_TIMEOUT_S, env: dict[str, str] | None = None) -> subprocess.CompletedProcess | None:
     """Une commande git en lecture sur `home` ; None si git manque ou dépasse le délai."""
     try:
         return subprocess.run(["git", "-C", str(home), *args], capture_output=True, text=True, timeout=timeout,
-                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})})
     except (OSError, subprocess.TimeoutExpired):
         return None
 
@@ -126,7 +126,9 @@ def reset() -> None:
 
 
 def _live_tip(home: Path) -> str | None:
-    out = _out(home, "ls-remote", "origin", "refs/heads/main", timeout=LS_REMOTE_TIMEOUT_S)
+    # BatchMode : une phrase secrète SSH ne se demande jamais (le fil resterait pendu) ; le GIT_SSH_COMMAND de l'utilisateur, s'il y en a un, reste le sien
+    ssh = {} if "GIT_SSH_COMMAND" in os.environ else {"GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=8"}
+    out = _out(home, "ls-remote", "origin", "refs/heads/main", timeout=LS_REMOTE_TIMEOUT_S, env=ssh)
     tip = out.split()[0] if out else ""
     return tip if HASH.fullmatch(tip) else None
 
