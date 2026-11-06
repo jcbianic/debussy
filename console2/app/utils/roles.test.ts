@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRole, BoardRoleField, RoleField, RolesBoardView, RolesView, RoleView } from "../../contract-guildery/roles.ts";
-import { boardSummary, roleDetail, roleTiers, stateGlyph } from "./roles.ts";
+import { boardSummary, roleDetail, roleTiers, settingsTab, soonFor, stateGlyph } from "./roles.ts";
 
 // Un fixture écrit à la main, à la forme de GET /api/roles : jamais recalculé par le code qu'il éprouve.
 const fld = <V>(value: V, source = "operating/model-policy.json", applied = true): RoleField<V> => ({ value, source, applied });
@@ -159,4 +159,24 @@ test("la démo est à la forme de GET /api/roles et ses résumés disent ce que 
   }
   assert.ok(roleDetail(demoRoles, "build"));
   assert.ok(roleTiers(demoRoles, true).length > 0);
+});
+
+// La sous-navigation, le fil d'Ariane et la page décident du libellé et du « À venir » par le même helper.
+test("test_the_tab_label_is_roles_et_modeles : l'onglet garde l'URL ?s=profiles et change de libellé", () => {
+  assert.equal(settingsTab("profiles").label, "Rôles et modèles");
+  assert.equal(settingsTab("profiles").to, "/instance?s=profiles");
+  assert.equal(settingsTab("ext").label, "Extensions");
+  assert.equal(settingsTab("inconnu").label, "Réglages");
+});
+
+test("test_the_live_tab_is_served_only_when_roles_models_is_provided", () => {
+  const has = (...caps: string[]) => (c: string) => caps.includes(c);
+  assert.equal(soonFor("profiles", true, has()), true);
+  assert.equal(soonFor("profiles", true, has("settings-read", "extensions-registry")), true);
+  assert.equal(soonFor("profiles", true, has("roles-models")), false);
+  assert.equal(soonFor("profiles", false, has()), false, "en démo, la page montre son exemple");
+  assert.equal(soonFor("skin", true, has()), false, "l'apparence est un réglage local de la console");
+  assert.equal(soonFor("ext", true, has("roles-models")), true);
+  assert.equal(soonFor("general", true, has("settings-read")), false);
+  assert.equal(soonFor("general", true, has("settings-read"), true), true, "le cœur n'a pas pu lire Général");
 });

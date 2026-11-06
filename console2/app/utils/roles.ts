@@ -1,6 +1,7 @@
 // Rôles et modèles : le modèle de vue pur de la page (variante C3), à partir de `GET /api/roles` (contract-guildery/roles.ts). Aucune valeur
 // n'est inventée : chaque cellule porte sa source, et ce que le lancement n'applique pas (le skill, le budget qu'un lanceur impose, une
 // surcharge d'un board pas encore câblé) est marqué, jamais caché.
+import type { SettingsFeature } from "@contract";
 import type { BoardRole, BoardRoleField, BoardRoleState, RoleFieldKey, RolesBoardView, RolesView, RoleView } from "../../contract-guildery/roles";
 
 export const NOT_APPLIED = "non appliqué";
@@ -135,4 +136,24 @@ export function roleDetail(view: RolesView, key: string): RoleDetail | null {
 function overText(on: BoardRole, board: RolesBoardView): string {
   const names = (["model", "effort", "budget", "skill"] as const).filter((f) => on[f].state === "over").map((f) => FIELD_NAMES[f]);
   return `${plural(names.length, "champ surchargé", "champs surchargés")} (${names.join(", ")}), le reste est hérité du template.${board.file ? ` Modifié dans ${board.file}` : ""}`;
+}
+
+// Les onglets de Réglages › Instance (?s=), partagés par la sous-navigation, le fil d'Ariane et la page : un seul libellé, une seule décision
+// « À venir ». L'URL ?s=profiles est gardée, seul le libellé de l'onglet a changé.
+const TABS: Record<string, { label: string; to: string }> = {
+  general: { label: "Général", to: "/instance" },
+  skin: { label: "Apparence", to: "/instance?s=skin" },
+  profiles: { label: "Rôles et modèles", to: "/instance?s=profiles" },
+  ext: { label: "Extensions", to: "/instance?s=ext" },
+};
+export const settingsTab = (key: string) => TABS[key] ?? { label: "Réglages", to: "/instance" };
+
+// Branché sur un vrai cœur, l'onglet ne montre que le réel : la capacité qu'il lit doit être annoncée (`provides`, jamais `unavailable`).
+// L'apparence est un réglage local de la console. `generalError` : le cœur annonce `settings-read` mais n'a pas pu lire.
+const CAPABILITY: Record<string, SettingsFeature> = { general: "settings-read", profiles: "roles-models", ext: "extensions-registry" };
+export function soonFor(tab: string, live: boolean, provides: (capability: SettingsFeature) => boolean, generalError = false): boolean {
+  if (!live || tab === "skin") return false;
+  const cap = CAPABILITY[tab];
+  if (!cap || !provides(cap)) return true;
+  return tab === "general" && generalError;
 }

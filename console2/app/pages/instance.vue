@@ -5,7 +5,7 @@ const groups = [
   { label: "Instance", items: [
     { label: "Général", icon: "i-lucide-info", to: "/instance" },
     { label: "Apparence", icon: "i-lucide-palette", to: "/instance?s=skin" },
-    { label: "Profils de session", icon: "i-lucide-shield-check", to: "/instance?s=profiles" },
+    { label: settingsTab("profiles").label, icon: "i-lucide-shield-check", to: settingsTab("profiles").to },
     { label: "Extensions", icon: "i-lucide-puzzle", to: "/instance?s=ext" },
     { label: L.switches.page, icon: "i-lucide-toggle-right", to: "/instance/switches" },
   ] },

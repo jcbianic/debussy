@@ -10,13 +10,13 @@ const toast = useToast();
 const route = useRoute();
 const tab = computed(() => String(route.query.s ?? "general"));
 // Branchée sur un vrai cœur, cette page ne montre que le réel : l'apparence (réglage local de la console) et Général si le cœur annonce
-// `settings-read` (lu au cœur, en lecture seule). Les extensions si le cœur annonce `extensions-registry` (modules.json, la voix). Les profils de session viennent de données simulées : on ne les affiche pas.
+// `settings-read` (lu au cœur, en lecture seule). Les extensions si le cœur annonce `extensions-registry` (modules.json, la voix). Les rôles et modèles si le cœur annonce `roles-models` (GET /api/roles, lecture seule).
 const live = computed(() => useState("data-source").value === "live");
 const reads = computed(() => live.value && gw.provides("settings-read"));
 const { rows: general, error: generalError } = useGeneralSettings(reads);
 const extReal = computed(() => live.value && gw.provides("extensions-registry"));   // les extensions lues au cœur (modules.json, la voix)
-const soon = computed(() => live.value && tab.value !== "skin" && !(tab.value === "general" && reads.value && !generalError.value) && !(tab.value === "ext" && extReal.value));
-const soonTitle = computed(() => ({ general: "Général", profiles: "Profils de session", ext: "Extensions" } as Record<string, string>)[tab.value] ?? "Réglages");
+const soon = computed(() => soonFor(tab.value, live.value, (c) => gw.provides(c), !!generalError.value));
+const soonTitle = computed(() => settingsTab(tab.value).label);
 const soonText = computed(() => tab.value === "general" && generalError.value
   ? `Le cœur n'a pas pu lire ces réglages : ${generalError.value}`
   : "Ces réglages vivent aujourd'hui dans debussy.toml et les fichiers de l'instance. Ils apparaîtront ici quand le cœur les expose.");
@@ -71,13 +71,7 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
 
       <ExtensionsPane v-else-if="tab === 'ext' && extReal" />
 
-      <section v-else-if="tab === 'profiles'" class="sec" aria-label="Profils de session">
-        <p class="lead">Exemple : le modèle, l'effort et le budget de chaque rôle de session.</p>
-        <table class="tbl">
-          <thead><tr><th>Rôle</th><th>Modèle</th><th>Effort</th><th>Budget</th></tr></thead>
-          <tbody><tr v-for="r in instance.profiles.roles" :key="r.key"><th scope="row" class="mono">{{ r.key }}</th><td>{{ r.template.model.value }}</td><td>{{ r.template.effort.value }}</td><td class="num">{{ r.template.budget.value }} $</td></tr></tbody>
-        </table>
-      </section>
+      <RolesPane v-else-if="tab === 'profiles'" />
 
       <section v-else class="sec" aria-label="Extensions">
         <div v-for="e in exts" :key="e.id" class="field"><div class="fl"><b>{{ e.label }}</b><small>{{ e.note }}</small></div><USwitch v-model="e.on" :aria-label="e.label" /></div>
@@ -93,7 +87,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); }
 .bar p { margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
 .sv { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 99px; background: var(--sk-human-bg); color: var(--sk-human); font-size: 13px; font-weight: 600; }
 .sec { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); column-gap: 56px; align-content: start; }
-.sec > .lead, .sec > .tbl, .sec > .skins { grid-column: 1 / -1; }
+.sec > .lead, .sec > .skins { grid-column: 1 / -1; }
 .lead { margin: 4px 0 14px; max-width: 80ch; color: var(--sk-ink2); font-size: 14px; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 16px 0; border-top: 1px solid var(--sk-line); }
 .fl { display: flex; flex-direction: column; gap: 3px; max-width: 60ch; } .fl b { font-size: 14px; } .fl small { font-size: 12.5px; color: var(--sk-ink3); line-height: 1.4; }
@@ -107,7 +101,4 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); }
 .swatch { display: flex; gap: 4px; margin-bottom: 8px; } .swatch i { width: 26px; height: 18px; border-radius: 3px; }
 .swatch[data-skin-preview="strip"] i:nth-child(1) { background: #17302f; } .swatch[data-skin-preview="strip"] i:nth-child(2) { background: #fbe3b4; } .swatch[data-skin-preview="strip"] i:nth-child(3) { background: #cfe0ee; } .swatch[data-skin-preview="strip"] i:nth-child(4) { background: #0d6574; }
 .swatch[data-skin-preview="partition"] i:nth-child(1) { background: #eceef5; border: 1px solid #d9dce8; } .swatch[data-skin-preview="partition"] i:nth-child(2) { background: #5a49a6; } .swatch[data-skin-preview="partition"] i:nth-child(3) { background: #a8456b; } .swatch[data-skin-preview="partition"] i:nth-child(4) { background: #2f7d6a; }
-.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.tbl th, .tbl td { padding: 11px 10px 11px 0; text-align: left; border-top: 1px solid var(--sk-line); vertical-align: top; }
-.tbl thead th { border-top: 0; font: 600 11.5px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink3); }
 </style>
