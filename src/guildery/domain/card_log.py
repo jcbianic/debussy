@@ -8,7 +8,7 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 - armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional: the
   page the Director was on, 1 to 200 characters without a space), source (optional, one of SOURCES: who proposed the
   card when it is not the Director, the Board Master). The only line a new journal may start with; the last one sets
-  the mode and the source.
+  the mode and the source. parent (optional, a card id): the mother this card was split from; a card with a parent is a child.
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
@@ -18,6 +18,9 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
   one of verdict, question or text. A text alone (no verdict, no question) is the Director's own message: it raises nothing.
 - note (taskmaster): text (1 to 600), topic flag|diagnosis|act|escalated, by (the supervisor instance that signs it),
   episode (optional). A supervisor's advice: `fold` skips it whole (`last_at` included), it answers nothing.
+- child (engine): id (a card id). The mother's note that it was split into that child card (2 to MAX_CHILDREN, over time,
+  before any Go). A mother is a "méta" card: it has no frame, build, ready nor proof, and it is validated once every child is closed or
+  landed (`open_children`).
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
@@ -30,6 +33,7 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 - check (orchestrator): what tests|review, ok (true or false), text (1 to 300): the outcome of a run of the tests or of the review.
   The three timing lines (run, agent, check) change no fold result but `last_at`; guildery.domain.card_time reads them.
 
+`Journal.children` lists the `child` lines in order; `Journal.delivered` is "has children and validated" (the mother's own end).
 `Journal.validated` is the fact that the Director validated the change: raised by an answer `validate`, cleared by a `refuse`,
 a `reframe`, a `go` or a new `ask` with validate=true; it stays up after `ready` (the board places the card before the orchestrator's `ready`).
 
@@ -51,7 +55,11 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
+<<<<<<< HEAD
 KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "run", "agent", "check")
+=======
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "child")
+>>>>>>> 0fdf6af (domain/card_log : lignes child, parent d'une fille, refus split, carte méta et open_children, parce qu'un orchestrateur doit pouvoir découper une carte trop grosse en cartes filles)
 SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
@@ -61,11 +69,16 @@ OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
 SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
+<<<<<<< HEAD
 PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")   # a new `phase` label: checked by the writer
 RUN_EVENTS = ("start", "resume", "held", "told", "delivered")
 AGENT_ROLES = ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other")
 AGENT_STATES = ("start", "end")
 CHECKS = ("tests", "review")
+=======
+MAX_CHILDREN = 5   # a card is split into at most this many children, over all its `child` lines
+CARD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")   # a card id, as the card journal's ID
+>>>>>>> 0fdf6af (domain/card_log : lignes child, parent d'une fille, refus split, carte méta et open_children, parce qu'un orchestrateur doit pouvoir découper une carte trop grosse en cartes filles)
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
@@ -81,6 +94,8 @@ class Journal:
     context: str = ""
     armed_at: datetime | None = None
     source: str = ""                    # the armed line's source ('' = the Director's idea)
+    parent: str = ""                    # the armed line's parent: the mother this card was split from ('' = not a child)
+    children: tuple[str, ...] = ()      # the cards this one was split into, in order of the `child` lines (non-empty = a mother)
     verdict: str | None = None          # the last go|later|reframe|close
     verdict_at: datetime | None = None
     go_at: datetime | None = None       # the last go
@@ -96,6 +111,11 @@ class Journal:
     reframing: str = ""                 # 'answer' | 'reframe' while a new frame is owed since the last frame, else ''
     reframing_at: datetime | None = None   # the answer or Adjust line that started it
     last_at: datetime | None = None
+
+    @property
+    def delivered(self) -> bool:
+        """A mother (it has children) whose end the Director validated."""
+        return bool(self.children) and self.validated
 
 
 def is_design_file(path: str) -> bool:
@@ -206,6 +226,11 @@ def entry_faults(entry: dict) -> list[str]:
             out.append("screen: 1 to 200 characters, no space")
         if "source" in entry and entry["source"] not in SOURCES:
             out.append(f"source: one of {'|'.join(SOURCES)}")
+        if "parent" in entry and (not isinstance(entry["parent"], str) or not CARD_ID.fullmatch(entry["parent"])):
+            out.append("parent: not a card id")
+    elif kind == "child":
+        if not isinstance(entry.get("id"), str) or not CARD_ID.fullmatch(entry["id"]):
+            out.append("id: not a card id")
     elif kind == "say":
         if entry.get("type") not in SAY_TYPES:
             out.append(f"type: one of {'|'.join(SAY_TYPES)}")
@@ -247,7 +272,8 @@ def entry_faults(entry: dict) -> list[str]:
 
 def fold(entries: Iterable[dict]) -> Journal:
     """The journal's state from its lines, in file order; invalid lines are ignored."""
-    mode = idea = context = source = ""
+    mode = idea = context = source = parent = ""
+    children: list[str] = []
     armed_at = verdict_at = go_at = last_at = None
     verdict = None
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
@@ -270,6 +296,11 @@ def fold(entries: Iterable[dict]) -> Journal:
         last_at = at
         if kind == "armed":
             mode, idea, context, armed_at, source = e["mode"], e["idea"], e["context"], at, e.get("source") or ""
+            parent = e.get("parent") or ""
+        elif kind == "child":
+            if e["id"] not in children:
+                children.append(e["id"])
+            verdict_pending, frame_qs, reframing, reframing_at, validating, validated = False, [], "", None, False, False
         elif kind == "frame":
             verdict_pending, frame_qs, frame_ids = True, [q for q in e["questions"]], tuple(e["questions"])
             reframing, reframing_at = "", None
@@ -317,7 +348,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     open_qs = tuple(frame_qs + asks)
     ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
     return Journal(
-        mode=mode, idea=idea, context=context, armed_at=armed_at, source=source, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
+        mode=mode, idea=idea, context=context, armed_at=armed_at, source=source, parent=parent, children=tuple(children), verdict=verdict, verdict_at=verdict_at, go_at=go_at,
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
@@ -325,11 +356,15 @@ def fold(entries: Iterable[dict]) -> Journal:
         reframing=reframing, reframing_at=reframing_at, last_at=last_at)
 
 
-def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:
-    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer, note) is refused on a card in state `j`, else None.
+def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "",
+            open_children: int = 0) -> str | None:
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer, note, split) is refused on a card in state `j`, else None.
     `answer` is the Director's reply: refused on a closed card, or when the `question` given is not open any more.
     `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
-    card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
+    card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists.
+    `split` (a `child` line) is refused after a Go, on a child (it has a parent), and when MAX_CHILDREN children exist.
+    A mother (it has children) takes no frame, build, ready nor proof; it validates (`validate`) with no Go and no proof
+    once `open_children`, the number of its children neither closed nor landed, is 0."""
     if not j.mode:
         return "carte inconnue"
     if j.mode != "orchestrated":
@@ -343,6 +378,16 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
         return None
     if verb == "answer":
         return "question déjà répondue ou inconnue" if question and question not in j.open_questions else None
+    if verb == "split":
+        if j.parent:
+            return f"carte fille de {j.parent} : elle ne se découpe pas"
+        if went:
+            return "déjà tranchée : le Go est donné, la carte ne se découpe plus"
+        return f"déjà {len(j.children)} cartes filles : au plus {MAX_CHILDREN}" if len(j.children) >= MAX_CHILDREN else None
+    if j.children and verb in ("frame", "build", "ready", "proof"):
+        return "carte méta : découpée en cartes filles, ni cadrage, ni build, ni preuve"
+    if j.children and verb == "validate":
+        return f"{open_children} carte(s) fille(s) encore ouverte(s)" if open_children > 0 else None
     if verb == "frame":
         return "déjà tranchée : le Go est donné, le cadrage ne bouge plus" if went else None
     if verb == "ask":
@@ -376,3 +421,10 @@ def question_id(entries: Iterable[dict]) -> str:
     while f"q{n}" in used:
         n += 1
     return f"q{n}"
+
+
+def open_children(j: Journal, journals, landed) -> tuple[str, ...]:
+    """The children of mother `j` still open, in order: those with a journal (`journals`, card id -> Journal) that is neither closed nor
+    landed (`landed`, the ids of cards whose change is on main). A child with no journal is ignored."""
+    return tuple(c for c in j.children if journals.get(c) is not None and journals[c].mode
+                 and journals[c].verdict != "close" and c not in landed)
