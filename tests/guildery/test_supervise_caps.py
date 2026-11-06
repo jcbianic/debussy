@@ -24,9 +24,33 @@ def line(verb, at="2026-11-05T09:00:00+01:00", by="tm-self-1", card="", run="", 
     return d
 
 
-def refusal(verb, lines=(), kind="tm", cls="moving", by="tm-self-1", card="c1", episode="c1:moving:R1", wake="S1", now=NOW):
+def refusal(verb, lines=(), kind="tm", cls="moving", by="tm-self-1", card="c1", episode="c1:moving:R1", wake="S1", now=NOW, card_board=""):
     return supervise_caps.refusal(verb, kind=kind, card_class=cls, lines=lines, by=by, card=card, episode=episode, wake=wake,
-                                  now=now, tz=PARIS)
+                                  now=now, tz=PARIS, card_board=card_board)
+
+
+class Boards(unittest.TestCase):
+    def test_board_of_a_role(self):
+        self.assertEqual([supervise_caps.board_of(r) for r in ("tm-self-1", "tm-inklyne-12", "boardmaster", "dispatch-self", "")],
+                         ["self", "inklyne", "self", "", ""])
+        self.assertEqual(supervise_caps.BM_BOARDS, ("self",))
+
+    def test_rebase_and_reland_are_refused_on_a_product_card_naming_the_draft_pr(self):
+        for verb, cls in (("rebase", supervise_caps.REBASE[0]), ("reland", "land-stuck")):
+            with self.subTest(verb=verb):
+                why = refusal(verb, cls=cls, by="tm-inklyne-1", card_board="inklyne")
+                self.assertIn("draft PR", why)
+                self.assertIn("bin/land", why)
+                self.assertEqual(refusal(verb, cls=cls, card_board="self"), "")
+                self.assertEqual(refusal(verb, cls=cls), "")
+
+    def test_a_product_card_keeps_the_other_verbs(self):
+        for verb in ("look", "nudge", "note"):
+            self.assertEqual(refusal(verb, by="tm-inklyne-1", card_board="inklyne"), "")
+
+    def test_escalate_by_a_board_without_a_board_master_is_refused_saying_so(self):
+        self.assertIn("no Board Master for board inklyne", refusal("escalate", cls="", by="tm-inklyne-1"))
+        self.assertEqual(refusal("escalate", cls="", by="tm-self-1"), "")
 
 
 class Roles(unittest.TestCase):

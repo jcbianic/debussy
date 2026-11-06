@@ -13,6 +13,27 @@ from guildery.domain.supervision import JUDGMENT  # noqa: E402
 from guildery.service import supervision  # noqa: E402
 
 PROMPT = ROOT / "operating/prompts/taskmaster.md"
+CONTEXT = ROOT / "operating/prompts/taskmaster-context.md"
+
+
+class ContextPrompt(unittest.TestCase):
+    """operating/prompts/taskmaster-context.md: appended to the prompt of a task-master of a product board."""
+    def setUp(self):
+        self.text = CONTEXT.read_text()
+
+    def test_it_is_the_file_the_wake_appends(self):
+        self.assertEqual(ROOT / supervision.CONTEXT_PROMPT, CONTEXT)
+
+    def test_it_says_the_delivery_is_a_draft_pr_and_what_is_refused(self):
+        for needle in ("PR brouillon", "push", "merge", "rebase", "reland", "escalate"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
+    def test_it_names_task_master_verbs_only(self):
+        named = set(re.findall(r"supervise ([a-z-]+)", self.text))
+        self.assertTrue({"rebase", "reland", "escalate"} <= named)
+        self.assertLessEqual(named, {v for v, r in RULES.items() if "tm" in r.who})
+        self.assertNotIn("{{", self.text)
 
 
 class TaskmasterPrompt(unittest.TestCase):

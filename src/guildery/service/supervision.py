@@ -22,7 +22,8 @@ whole contract below, when it has none yet, when its last run did not end `done`
 run, or one the tick stopped as hung: its transcript is not trusted), when the context of its last run is SUP_TM_CTX_MAX_PCT %
 full or more (the memo carries it over), or when the resume itself does not start. The Board Master stays one fresh session
 per wake. A fresh prompt is the role prompt (operating/prompts/taskmaster.md or boardmaster.md; a short fallback prompt if the
-file is missing) and the brief of the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the
+file is missing), then for a task-master of a board other than self operating/prompts/taskmaster-context.md (a one-line
+fallback), and the brief of the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the
 inbox, the cards in custody (the caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
 The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
@@ -88,6 +89,9 @@ MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
+CONTEXT_PROMPT = "operating/prompts/taskmaster-context.md"   # appended after the role prompt of a task-master of a product board
+_STUB_CONTEXT = ("Your board is a product board: delivery is a draft PR (« PR brouillon ») opened by the engine, never a push or "
+                 "a merge by anyone; rebase, reland and escalate are refused.")
 WAKE_TOOLS = "Read,Bash"
 TM_DIR = SUP + "/tm"
 CTX_MAX_PCT = 85    # SUP_TM_CTX_MAX_PCT: the context fill from which a task-master's session is rotated (0: never)
@@ -148,6 +152,7 @@ class Scan:
     card_class: CardClass
     signals: Signals
     at: datetime
+    board: str = "self"   # the card's board: its journal's context, self when empty
 
 
 @dataclass(frozen=True)
@@ -204,7 +209,7 @@ class Supervision:
         out = []
         for cid in sorted(live):
             sig = self._signals(cid, live[cid], runs.get(cid), now)
-            out.append(Scan(supervision.classify(sig, th, now), sig, now))
+            out.append(Scan(supervision.classify(sig, th, now), sig, now, live[cid].context or "self"))
         return out
 
     # ------------------------------------------------------------------ wake
@@ -501,6 +506,8 @@ class Supervision:
                               *turn[2:]]) + "\n"
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = quoted(_read(self._home / MEMO.format(instance))) or "(none yet)"   # quoted: never an inbox line (review 2 Q1)
+        if kind == "tm" and supervise_caps.board_of(instance) != "self":
+            role += "\n" + (_read(self._home / CONTEXT_PROMPT) or _STUB_CONTEXT)
         parts = [role.rstrip("\n"), "", "## Memo (your previous sessions)", memo, "## Your verbs and caps", _VERBS[kind],
                  *self._turn(instance, reason, brief, now, inbox, budget)]
         return "\n".join(parts) + "\n"

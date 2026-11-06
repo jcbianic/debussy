@@ -1135,6 +1135,40 @@ class BoardMasterActs(Verbs):
         self.assertIn("4 per day", self.refused("message", self.bm, to="tm-self-1", text="m4").reason)
 
 
+class ProductBoard(Verbs):
+    """An Inklyne card (journal context "inklyne") is held by tm-inklyne-1: a product card, no Board Master for its board."""
+    acts = "talk"
+
+    def setUp(self):
+        super().setUp()
+        self.put("runtime/supervision/tm/tm-inklyne-1.json",
+                 {"id": "tm-inklyne-1", "board": "inklyne", "created_at": "2026-11-01T09:00:00+01:00",
+                  "slots": [{"card": "i1", "assigned_at": "2026-11-01T09:00:00+01:00"}], "failures": 0})
+        self.ink = self.caller("S-ink", "tm-inklyne-1")
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="x", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+        self.run = self.svc.open("card-i1", "run the card")
+
+    def test_its_task_master_looks_at_it(self):
+        self.assertEqual(self.call("look", self.ink, card="i1").code, 0)
+
+    def test_rebase_and_reland_are_refused_on_it(self):
+        self.put("runtime/land/improve-i1", "4 " + "a" * 40 + " 0\n")
+        told = self.home / "runtime/tell"
+        for verb in ("rebase", "reland"):
+            self.assertIn("product card", self.refused(verb, self.ink, card="i1").reason)
+        self.assertFalse(told.exists())
+        self.assertTrue((self.home / "runtime/land/improve-i1").exists())
+
+    def test_its_task_master_cannot_escalate_to_a_board_master_that_does_not_exist(self):
+        self.assertIn("no Board Master for board inklyne", self.refused("escalate", self.ink, text="i1 bloquée").reason)
+        self.assertFalse((self.home / "runtime/supervision/inbox/boardmaster").exists())
+
+    def test_the_board_master_holds_the_self_board_only(self):
+        self.assertIn("custody", self.refused("look", self.bm, card="i1").reason)
+        self.assertIn("tm-inklyne-1", self.refused("message", self.bm, to="tm-inklyne-1", text="x").reason)
+
+
 class Propose(Verbs):
     """SUP-13 slice 6: `propose -- <idea json>` (the Board Master, SUP_BM_ACTS on, 2 a day): {idea, cause, evidence, expected_effect},
     the evidence >= 2 incident episodes of that cause in the last 7 days and no open Board Master card on it; the idea goes

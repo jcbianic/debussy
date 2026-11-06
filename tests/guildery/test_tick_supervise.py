@@ -969,6 +969,23 @@ class BoardMasterDry(BoardMasterCase):
         self.assertEqual(len([l for l in self.log() if "would wake" in l]), 2)
         self.assertEqual(self.bms(), [])
 
+    def test_the_board_master_holds_the_self_board_only_an_inklyne_card_and_its_task_master_change_nothing_for_it(self):
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="Fix the product", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+        self.tick(0)
+        self.assertTrue((self.home / "runtime/supervision/tm/tm-inklyne-1.json").exists())   # i1 is held by its own board's tm
+        brief = (self.home / "runtime/supervision/briefs/boardmaster.md").read_text()
+        self.assertIn("tm-self-1 1/5 (d1)", brief)
+        self.assertNotIn("i1", brief)
+        self.assertNotIn("tm-inklyne-1", brief)
+        self.assertIn("changed: 1 live", brief)
+        path = self.home / "runtime/supervision/tm/tm-inklyne-1.json"
+        doc = json.loads(path.read_text())
+        path.write_text(json.dumps({**doc, "failures": 1}))   # tm-inklyne-1 changes, and i1 closes
+        self.line("i1", "answer", "director", verdict="close")
+        self.tick(61)
+        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+
     def test_an_inbox_message_is_said_once_not_every_tick(self):
         self.tick(0)
         self.post(sender="director")

@@ -11,8 +11,10 @@
      (supervise_caps.acts_refusal: off look, aside, memo, report; talk adds note, tell-director, message; on all);
   4. operating/NO_IMPROVE holds every verb;
   5. a card verb's card is live: in Supervision.scan(), class not closed;
-  6. a task-master holds it in custody (Custody.holder); the Board Master holds every card of the board;
-  7. the card's class, 8. the caps (supervise_caps.refusal over the ledger, the Paris day);
+  6. a task-master holds it in custody (Custody.holder); the Board Master holds every card of the self board only (a product
+     card, Scan.board not self, is held by its task-master alone);
+  7. the card's class, 8. the caps (supervise_caps.refusal over the ledger, the Paris day, the card's board: no rebase or reland on
+     a product card, no escalate by a board without a Board Master; `message` to such a board's task-master is refused);
   9. the effect, then one line of the ledger `ok …` (Supervision.act: by the instance, the verb, the card, its run or, for a verb
      on no card, the caller's session, the episode). A resident's session is one wake per turn: `<session>#<turn>`, from
      wakes/<instance>.json, for the « per wake » caps and the ledger's run.
@@ -205,13 +207,14 @@ class SupervisorVerbs:
             if scan is None:
                 return self._refuse(by, c, ctx, f"{c.card}: no live orchestrated card")
             ctx.update(run=c.run or scan.signals.run_id, episode=self._episode(scan.card_class))
-            holder = self._custody.holder(c.card) if kind == supervise_caps.TM else who
+            holder = self._custody.holder(c.card) if kind == supervise_caps.TM else (who if scan.board == "self" else None)
             if holder != who:
                 return self._refuse(by, c, ctx, f"{c.card}: not in {who}'s custody ({holder or 'no one'} holds it)")
         effect = lambda: getattr(self, "_" + c.verb.replace("-", "_"))(c, who, scan)   # noqa: E731
         with self._store.lock(self._home / LOCK):
             why = supervise_caps.refusal(c.verb, kind=kind, card_class=scan.card_class.cls if scan else "", lines=self._ledger(),
-                                         by=who, card=c.card, episode=ctx.get("episode", ""), wake=wake, now=self._clock(), tz=PARIS)
+                                         by=who, card=c.card, episode=ctx.get("episode", ""), wake=wake, now=self._clock(), tz=PARIS,
+                                         card_board=scan.board if scan else "")
             if why:
                 return self._refuse(by, c, ctx, why)
             if c.verb != "aside":
@@ -533,6 +536,8 @@ class SupervisorVerbs:
         live = {i.id for i in self._custody.registry().instances if i.retired_at is None}
         if c.to not in live:
             raise _Refused(f"message: {c.to} is no live task-master ({', '.join(sorted(live)) or 'none'})")
+        if supervise_caps.board_of(c.to) not in supervise_caps.BM_BOARDS:
+            raise _Refused(f"message: no Board Master for board {supervise_caps.board_of(c.to)}: {c.to} is not its to talk to")
         path = self._sup.post(c.to, c.text.strip(), sender=who)
         return f"told {c.to} ({path.name})\n", path.name, None
 

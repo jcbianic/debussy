@@ -148,6 +148,23 @@ class WakeOpens(Sup):
         self.assertTrue(self.prompt(1).startswith("You are the Board Master.\n"))
         self.assertEqual(self.record(self.agent.launches[1][0].id)["effort"], "medium")
 
+    def test_a_product_board_task_master_gets_the_context_prompt_after_its_role_prompt_the_self_one_does_not(self):
+        self.put("operating/prompts/taskmaster.md", "You are a task-master.\n")
+        self.put("operating/prompts/taskmaster-context.md", "## Your board is a product board\nPR brouillon.\n")
+        self.wake("tm-inklyne-1")
+        self.wake("tm-self-1")
+        ink, own = self.prompt(0), self.prompt(1)
+        self.assertTrue(ink.startswith("You are a task-master.\n"))
+        self.assertLess(ink.index("You are a task-master."), ink.index("## Your board is a product board"))
+        self.assertLess(ink.index("PR brouillon."), ink.index("## Memo"))
+        self.assertNotIn("product board", own)
+
+    def test_a_missing_context_prompt_never_refuses_the_wake(self):
+        self.put("operating/prompts/taskmaster.md", "You are a task-master.\n")
+        w = self.wake("tm-inklyne-1")
+        self.assertEqual(w.status, "opened")
+        self.assertIn("product board", self.prompt())
+
     def test_the_board_master_is_a_fresh_session_each_wake(self):
         first = self.wake("boardmaster")
         self.end(self.svc.list()[0], cost=0.1)

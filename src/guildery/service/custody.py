@@ -76,6 +76,8 @@ class Custody:
         `orphans`), never repaired; a plan that breaks the rules is refused whole. Either is said once per distinct set of
         faults (the Plan's `faults`, else ())."""
         cards = custody.facts(journals, classes)
+        skipped = [f"{cid}: context '{j.context}' is no board" for cid, j in sorted(journals.items())
+                   if j.mode == "orchestrated" and cid not in cards]   # a fault, not `broken`: the other cards are still settled
         if dry:
             reg, _, bad = self._read()
             return custody.plan(reg, cards, self._clock(), hidden=self._hidden(bad), capacity=self._slots)
@@ -84,7 +86,7 @@ class Custody:
             now = self._clock()
             p = custody.plan(reg, cards, now, hidden=self._hidden(bad), capacity=self._slots)
             broken = custody.faults(p.registry)
-            faults = sorted(bad + broken)
+            faults = sorted(bad + broken + skipped)
             said = self._refused(faults, now, p.orphans if not broken else ()) if faults else ()
             if broken:
                 return Plan(reg, faults=said)

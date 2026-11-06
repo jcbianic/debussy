@@ -1487,6 +1487,7 @@
   ],
   "operating/prompts/orchestrator.md": ["tests/test_card_crew.py", "tests/guildery/test_tick_cards.py"],
   "operating/prompts/orchestrator-context.md": ["tests/test_card_crew.py", "tests/guildery/test_tick_cards.py"],
+  "operating/prompts/taskmaster-context.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   "operating/prompts/taskmaster.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   "operating/prompts/boardmaster.md": ["tests/test_boardmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   ".claude/agents/": ["tests/test_card_crew.py"],

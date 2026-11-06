@@ -72,6 +72,7 @@ class Card:
     its framing; None: no journal, no custody) and its end (landed | close, None while live)."""
     since: datetime | None
     outcome: str | None
+    board: str = "self"                 # the journal's context ('' => self): its task-master is an instance of this board
 
 
 @dataclass(frozen=True)
@@ -116,11 +117,11 @@ def _spawn(instances: list[Instance], board: str, now: datetime, hidden: Iterabl
     return Instance(id=f"tm-{board}-{n}", board=board, created_at=now, capacity=capacity)
 
 
-def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self",
+def plan(reg: Registry, cards: Mapping[str, Card], now: datetime,
          hidden: Mapping[str, datetime] | None = None, capacity: int = CAPACITY) -> Plan:
     """One pass over the registry: end the slots of the cards that ended (a card absent from `cards` is left as it is: a read
-    that missed it must not free its slot), assign the cards that are armed (Go or not), are not ended and are in no custody, then retire
-    the board's instances whose slots all ended and that are full or no longer the newest.
+    that missed it must not free its slot), assign the cards that are armed (Go or not), are not ended and are in no custody (each to an instance of its own board), then retire
+    the instances whose slots all ended and that are full or no longer the newest.
 
     `hidden`: the instances whose file cannot be read ({id: the file's last write}): what they hold is unknown, so the
     registry is the readable ones, and a card in none of them is assigned only when its arming is later than every unreadable
@@ -147,6 +148,7 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
     for _, cid in waiting:
         if cid in orphans:
             continue
+        board = cards[cid].board
         k = _newest(instances, board, hidden)
         if k is None or instances[k].retired_at is not None or len(instances[k].slots) >= instances[k].capacity:
             instances.append(_spawn(instances, board, now, hidden, capacity))
@@ -155,10 +157,9 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
         instances[k] = replace(instances[k], slots=instances[k].slots + (Slot(cid, now),))
         assigned.append((cid, instances[k].id))
     retired = []
-    newest = _newest(instances, board, hidden)
     for k, inst in enumerate(instances):
-        if inst.board == board and inst.retired_at is None and all(s.ended_at is not None for s in inst.slots) \
-                and (len(inst.slots) >= inst.capacity or k != newest):
+        if inst.retired_at is None and all(s.ended_at is not None for s in inst.slots) \
+                and (len(inst.slots) >= inst.capacity or k != _newest(instances, inst.board, hidden)):
             instances[k] = replace(inst, retired_at=now)
             retired.append(inst.id)
     return Plan(Registry(tuple(instances)), tuple(assigned), tuple(spawned), tuple(released), tuple(retired), orphans)
@@ -187,6 +188,8 @@ def reassign(reg: Registry, card: str, to: str, now: datetime, capacity: int = C
             raise CustodyRefused(f"{to}: no such instance")
         if d == k:
             raise CustodyRefused(f"{card}: already held by {to}")
+        if instances[d].board != instances[k].board:
+            raise CustodyRefused(f"{card}: a {instances[k].board} card, {to} is a {instances[d].board} task-master")
         if instances[d].retired_at is not None:
             raise CustodyRefused(f"{to}: retired")
         if len(instances[d].slots) >= instances[d].capacity:
@@ -237,13 +240,15 @@ def faults(reg: Registry) -> list[str]:
 
 
 def facts(journals: Mapping[str, Journal], classes: Iterable[CardClass]) -> dict[str, Card]:
-    """The facts of every orchestrated card: its start (the arming of its journal: it never moves, so a Go changes nothing, and `plan`'s `hidden` test stays sound), and `close` (verdict close) or `landed` (class closed, key landed)."""
+    """The facts of every orchestrated card (its board: the journal's context, '' => self; a context that is no [a-z0-9]+ is skipped): its start (the arming of its journal: it never moves, so a Go changes nothing, and `plan`'s `hidden` test stays sound), and `close` (verdict close) or `landed` (class closed, key landed)."""
     landed = {c.card for c in classes if c.cls == "closed" and c.key == "landed"}
     out = {}
     for cid, j in journals.items():
         if j.mode != "orchestrated":
             continue
-        out[cid] = Card(j.armed_at, "close" if j.verdict == "close" else "landed" if cid in landed else None)
+        board = j.context or "self"
+        if re.fullmatch(r"[a-z0-9]+", board):
+            out[cid] = Card(j.armed_at, "close" if j.verdict == "close" else "landed" if cid in landed else None, board)
     return out
 
 

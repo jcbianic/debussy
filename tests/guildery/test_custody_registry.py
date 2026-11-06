@@ -32,8 +32,8 @@ def paris(n: float) -> str:
     return (T0 + timedelta(minutes=n + 60)).replace(tzinfo=None).isoformat(timespec="seconds") + "+01:00"
 
 
-def journal(go_min: int | None, *more: str, armed: int = 0) -> card_log.Journal:
-    entries = [{"at": t(armed).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": ""}]
+def journal(go_min: int | None, *more: str, armed: int = 0, context: str = "") -> card_log.Journal:
+    entries = [{"at": t(armed).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": context}]
     if go_min is not None:
         entries.append({"at": t(go_min).isoformat(), "from": "director", "kind": "answer", "verdict": "go"})
     entries += [{"at": t(go_min or 0).isoformat(), "from": "director", "kind": "answer", "verdict": v} for v in more]
@@ -82,6 +82,25 @@ class Settle(Case):
                          [(f"c{n}", "tm-self-1") for n in range(1, 6)] + [("c6", "tm-self-2")])
         self.assertEqual((self.c.holder("c6"), self.c.holder("c7")), ("tm-self-2", None))
         self.assertEqual([i.id for i in self.c.registry().instances], ["tm-self-1", "tm-self-2"])
+
+    def test_an_inklyne_card_goes_to_tm_inklyne_1_and_tm_self_files_are_untouched(self):
+        self.c.settle(self.six, [])
+        before = {p.name: p.read_bytes() for p in (self.home / TM).glob("tm-self-*.json")}
+        self.now = t(20)
+        p = self.c.settle(self.six | {"i1": journal(7, context="inklyne")}, [])
+        self.assertEqual((p.spawned, p.assigned), (("tm-inklyne-1",), (("i1", "tm-inklyne-1"),)))
+        self.assertEqual((self.doc("tm-inklyne-1")["board"], [s["card"] for s in self.doc("tm-inklyne-1")["slots"]]), ("inklyne", ["i1"]))
+        self.assertEqual([(e["card"], e["instance"]) for e in self.events("custody.assign")][-1], ("i1", "tm-inklyne-1"))
+        self.assertEqual({p.name: p.read_bytes() for p in (self.home / TM).glob("tm-self-*.json")}, before)
+
+    def test_a_context_that_is_no_board_is_refused_once_and_assigned_nowhere(self):
+        cards = {"c1": journal(1), "x1": journal(2, context="Bad Ctx")}
+        p = self.c.settle(cards, [])
+        self.assertEqual((p.assigned, p.faults, self.c.holder("x1")), ((("c1", "tm-self-1"),), ("x1: context 'Bad Ctx' is no board",), None))
+        self.assertEqual([e["faults"] for e in self.events("custody.refused")], [["x1: context 'Bad Ctx' is no board"]])
+        self.now = t(20)
+        self.assertEqual(self.c.settle(cards, []).faults, ())
+        self.assertEqual(len(self.events("custody.refused")), 1)
 
     def test_a_second_settle_with_the_same_input_writes_nothing(self):
         self.c.settle(self.six, [])

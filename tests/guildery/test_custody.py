@@ -31,8 +31,8 @@ def held(reg: Registry) -> dict[str, list[str]]:
     return {i.id: [s.card for s in i.slots if s.ended_at is None] for i in reg.instances}
 
 
-def journal(*verdicts: str) -> card_log.Journal:
-    entries = [{"at": t(0).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": ""}]
+def journal(*verdicts: str, context: str = "") -> card_log.Journal:
+    entries = [{"at": t(0).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": context}]
     entries += [{"at": t(i + 1).isoformat(), "from": "director", "kind": "answer", "verdict": v} for i, v in enumerate(verdicts)]
     return card_log.fold(entries)
 
@@ -80,7 +80,7 @@ FIVE = ("c1", "c2", "c3", "c4", "c5")
 
 
 def ended(cards: dict[str, Card], *ids: str, outcome: str = "landed") -> dict[str, Card]:
-    return cards | {cid: Card(cards[cid].since, outcome) for cid in ids}
+    return cards | {cid: Card(cards[cid].since, outcome, cards[cid].board) for cid in ids}
 
 
 class Release(unittest.TestCase):
@@ -258,7 +258,7 @@ class Property(unittest.TestCase):
         self.assertEqual(custody.faults(after), [])
         ids = [i.id for i in after.instances]
         self.assertEqual(ids[:len(before.instances)], [i.id for i in before.instances])   # never removed, never reordered
-        newest = max(ids, key=custody.number, default=None)
+        newest = {b: max((i.id for i in after.instances if i.board == b), key=custody.number) for b in {i.board for i in after.instances}}
         for old, new in zip(before.instances, after.instances):
             self.assertEqual([s.card for s in new.slots[:len(old.slots)]], [s.card for s in old.slots])   # slots never removed
             for o, s in zip(old.slots, new.slots):
@@ -270,8 +270,9 @@ class Property(unittest.TestCase):
             self.assertLessEqual(len(inst.slots), custody.CAPACITY)
             if inst.retired_at:
                 self.assertTrue(all(s.ended_at for s in inst.slots), inst)
-                self.assertTrue(len(inst.slots) == custody.CAPACITY or inst.id != newest, inst)
-        self.assertEqual([custody.number(i) for i in ids], list(range(1, len(ids) + 1)))   # ids never reused
+                self.assertTrue(len(inst.slots) == custody.CAPACITY or inst.id != newest[inst.board], inst)
+        for b in {i.board for i in after.instances}:   # ids never reused, per board
+            self.assertEqual([custody.number(i.id) for i in after.instances if i.board == b], list(range(1, 1 + sum(i.board == b for i in after.instances))))
 
     def test_two_hundred_random_histories_keep_the_invariants(self):
         for seed in range(200):
@@ -283,10 +284,10 @@ class Property(unittest.TestCase):
                 live = [c for c, f in cards.items() if f.since and f.outcome is None]
                 if roll < 0.3:
                     n += 1
-                    cards[f"c{n}"] = Card(None, None)
+                    cards[f"c{n}"] = Card(None, None, rng.choice(("self", "inklyne")))
                 elif roll < 0.65 and waiting:
                     cid = rng.choice(waiting)
-                    cards[cid] = Card(t(minute), None)
+                    cards[cid] = Card(t(minute), None, cards[cid].board)
                 elif roll < 0.8 and live:
                     cid = rng.choice(live)
                     to = rng.choice(["new"] + [i.id for i in reg.instances])
@@ -300,7 +301,7 @@ class Property(unittest.TestCase):
                     reg = moved
                 elif live:
                     cid = rng.choice(live)
-                    cards[cid] = Card(cards[cid].since, rng.choice(("landed", "close")))
+                    cards[cid] = Card(cards[cid].since, rng.choice(("landed", "close")), cards[cid].board)
                 seen = {c: f for c, f in cards.items() if rng.random() > 0.1}   # a read glitch hides a card now and then
                 before, reg = reg, custody.plan(reg, seen, t(minute)).registry
                 try:
@@ -308,6 +309,7 @@ class Property(unittest.TestCase):
                     for cid, f in seen.items():
                         if f.since and f.outcome is None:
                             self.assertIsNotNone(custody.holder(reg, cid))   # every live card with a Go is held
+                            self.assertEqual(next(i.board for i in reg.instances if i.id == custody.holder(reg, cid)), f.board)
                         elif f.outcome:
                             self.assertIsNone(custody.holder(reg, cid))
                 except AssertionError as e:
@@ -322,6 +324,40 @@ class Facts(unittest.TestCase):
         classes = [CardClass("c3", "closed", "landed", None, False), CardClass("c1", "moving", "", None, False)]
         self.assertEqual(custody.facts(js, classes), {
             "c1": Card(t(0), None), "c2": Card(t(0), "close"), "c3": Card(t(0), "landed"), "c4": Card(t(0), None)})   # the arming, never the Go
+
+
+    def test_the_board_is_the_context_empty_is_self_and_a_context_that_is_no_board_is_skipped(self):
+        got = custody.facts({"a": journal(), "b": journal(context="inklyne"), "c": journal(context="Bad Ctx"),
+                             "d": journal(context="a-b"), "e": journal(context="x" * 3)}, [])
+        self.assertEqual(got, {"a": Card(t(0), None, "self"), "b": Card(t(0), None, "inklyne"), "e": Card(t(0), None, "xxx")})
+
+
+class Boards(unittest.TestCase):
+    """A card goes to an instance of its own board; retirement is per board."""
+
+    def mixed(self, *ids_boards):
+        return {cid: Card(t(1 + n), None, b) for n, (cid, b) in enumerate(ids_boards)}
+
+    def test_cards_of_two_boards_go_to_their_own_instances(self):
+        cards = self.mixed(("s1", "self"), ("i1", "inklyne"), ("s2", "self"), ("i2", "inklyne"))
+        p = custody.plan(EMPTY, cards, t(10))
+        self.assertEqual(p.assigned, (("s1", "tm-self-1"), ("i1", "tm-inklyne-1"), ("s2", "tm-self-1"), ("i2", "tm-inklyne-1")))
+        self.assertEqual(p.spawned, ("tm-self-1", "tm-inklyne-1"))
+        self.assertEqual([(i.id, i.board) for i in p.registry.instances], [("tm-self-1", "self"), ("tm-inklyne-1", "inklyne")])
+
+    def test_every_board_s_full_instance_retires_once_its_cards_ended(self):
+        cards = self.mixed(("s1", "self"), ("i1", "inklyne"))
+        reg = custody.plan(EMPTY, cards, t(10), capacity=1).registry
+        q = custody.plan(reg, ended(cards, "s1", "i1"), t(20), capacity=1)
+        self.assertEqual(q.retired, ("tm-self-1", "tm-inklyne-1"))
+
+    def test_reassign_stays_on_the_holder_s_board(self):
+        cards = self.mixed(("s1", "self"), ("i1", "inklyne"))
+        reg = custody.plan(EMPTY, cards, t(10)).registry
+        with self.assertRaises(custody.CustodyRefused):
+            custody.reassign(reg, "i1", "tm-self-1", t(20))
+        p = custody.reassign(reg, "i1", "new", t(20))
+        self.assertEqual(p.spawned, ("tm-inklyne-2",))
 
 
 class Docs(unittest.TestCase):

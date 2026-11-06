@@ -1,9 +1,12 @@
 """supervise_caps: who may call each supervisor verb, on which card class, and how often (SUP-9, design § 8.2), pure.
 
-    refusal(verb, kind=…, card_class=…, lines=…, by=…, card=…, episode=…, wake=…, now=…, tz=…) -> str
-        why the call is refused ("" when allowed): the caller's kind (tm, boardmaster), the card's class, then the caps
+    refusal(verb, kind=…, card_class=…, lines=…, by=…, card=…, card_board=…, episode=…, wake=…, now=…, tz=…) -> str
+        why the call is refused ("" when allowed): the caller's kind (tm, boardmaster), the card's class, the card's board
+        (rebase and reland on a product card: its change is a draft PR, not an improve-<id> landed by bin/land; escalate by a
+        task-master whose board has no Board Master, BM_BOARDS), then the caps
     RULES[verb]           the Rule: who, the classes, the caps, the text limit, the arguments it needs
     kind_of(role)         tm for a tm-<board>-<n>, boardmaster for the Board Master, "" for any other role
+    board_of(role)        the board of a tm-<board>-<n> (self for the Board Master), "" for any other role
     family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), boardmaster
     spent(family, runs, lines, now=…, tz=…)   what a family spent in the Paris day of `now` (runs and ledger costs)
     settled(lines)        the ledger's lines without the pending ones a final line (same `hold`) superseded
@@ -73,6 +76,7 @@ PENDING = "pending"   # a ledger line's result while its verb's turn runs (an as
 NUDGE = ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving")
 REBASE = ("blocked", "restarts-spent", "land-stuck", "stopped")   # the classes with no run to wait for: the card's branch is free to rebase
 _WHO = {TM: "a task-master", BM: "the Board Master"}
+BM_BOARDS = ("self",)   # the boards that have a Board Master
 
 
 @dataclass(frozen=True)
@@ -148,6 +152,13 @@ def kind_of(role: str) -> str:
     return ""
 
 
+def board_of(role: str) -> str:
+    """The board of a task-master's role (tm-<board>-<n>), "self" for the Board Master, "" for any other."""
+    if role == BM:
+        return "self"
+    return role[3:].rsplit("-", 1)[0] if kind_of(role) == TM else ""
+
+
 def family_of(role: str) -> str:
     """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
     if role == BM:
@@ -207,13 +218,17 @@ def default_episode(c: CardClass) -> str:
 
 
 def refusal(verb: str, *, kind: str, card_class: str = "", lines: Iterable[dict] = (), by: str = "", card: str = "",
-            episode: str = "", wake: str = "", now: datetime, tz: tzinfo) -> str:
-    """Why `by` (of `kind`) may not call `verb` now on `card` (class `card_class`, in `episode`), "" when it may."""
+            episode: str = "", wake: str = "", now: datetime, tz: tzinfo, card_board: str = "") -> str:
+    """Why `by` (of `kind`) may not call `verb` now on `card` (class `card_class`, of board `card_board`, in `episode`), "" when it may."""
     rule = RULES.get(verb)
     if rule is None:
         return f"{verb}: unknown verb"
     if kind not in rule.who:
         return f"{verb}: {' or '.join(_WHO[k] for k in rule.who)}'s verb, not {_WHO.get(kind, repr(kind))}'s"
+    if verb in ("rebase", "reland") and card_board not in ("", "self"):
+        return f"{verb}: a {card_board} card is a product card (a draft PR, no improve-<id>, no bin/land)"
+    if verb == "escalate" and kind == TM and board_of(by) not in BM_BOARDS:
+        return f"{verb}: no Board Master for board {board_of(by)} yet"
     rule = rule.of(kind)
     if rule.card and rule.classes is not None and card_class not in rule.classes:
         return f"{verb}: the card is {card_class}, not {' | '.join(rule.classes)}"

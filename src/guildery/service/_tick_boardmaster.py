@@ -1,6 +1,6 @@
 """_tick_boardmaster — the Board Master's wake in step 3''' supervise (SUP-13, design § 11, § 12; private to `_tick_supervise`).
 
-After the task-masters, each pass:
+After the task-masters, each pass (the Board Master holds the self board only: the cards and task-masters of another board are left out):
   liveness    the Board Master's last wake (runtime/supervision/wakes/boardmaster.json, whoever started it, whatever SUP_BM),
               once ended, counted once: done or stopped commits its pending digest, settles its inbox
               (Supervision.settle; stopped hands the escalations it listed to the governor first, _tick_escalate.hand_over) and clears runtime/supervision/boardmaster-down.json; failed, lost or over-budget counts one
@@ -62,6 +62,7 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
         return ""
     if mode == "on" and not running and (said := _postmortem(p, x, doc, now)):
         return said
+    scans = {cid: s for cid, s in scans.items() if s.board == "self"}   # the Board Master holds the self board only
     live = {cid: s for cid, s in scans.items() if s.card_class.cls != "closed"}
     rows = sorted((cid, s.card_class.cls) for cid, s in live.items())
     inbox = _names(p)
@@ -230,9 +231,10 @@ def _brief(p: Pass, x: Ports, rows: list, incidents: list, now: datetime, seen) 
     if x.custody is not None:
         try:
             reg = x.custody.registry()
+            reg = Registry(tuple(i for i in reg.instances if i.board == "self"))
         except Exception:
             pass
-    memos = {i.id: _read(p.home / MEMO.format(i.id)) for i in reg.instances if i.retired_at is None}
+    memos = {i.id: _read(p.home / MEMO.format(i.id)) for i in reg.instances if i.retired_at is None and i.board == "self"}
     board = p.store.read(p.home / BOARD)
     board = board if isinstance(board, dict) else {}
     report = (str(board.get("report") or ""), _at(board.get("report_at"))) if board.get("report") else None
@@ -304,7 +306,8 @@ def _registry(x: Ports) -> list[tuple[str, int, int, bool]]:
         instances = x.custody.registry().instances
     except Exception:
         return []
-    return [(i.id, sum(1 for s in i.slots if s.ended_at is None), i.failures, i.retired_at is not None) for i in instances]
+    return [(i.id, sum(1 for s in i.slots if s.ended_at is None), i.failures, i.retired_at is not None)
+            for i in instances if i.board == "self"]
 
 
 def _names(p: Pass) -> list[str]:
