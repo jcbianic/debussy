@@ -69,6 +69,23 @@ def test_an_empty_contexts_folder_changes_nothing(client, gh):
     assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
 
 
+def test_a_wired_context_carries_its_card_mode_and_an_unwired_one_none(client, gh):
+    declare({**CTX, "status": "wired"})
+    declare({**CTX, "id": "dormant", "label": "Dormant"}, name="dormant.json")
+    ctxs = {c["id"]: c for c in state(client)["contexts"]}
+    assert ctxs["tempo"]["cards"] == "classic"      # câblé, rien dans workers.json : classique
+    assert "cards" not in ctxs["dormant"]           # déclaré seulement : pas de mode des cartes
+    workers = HOME / "operating/workers.json"
+    workers.parent.mkdir(parents=True, exist_ok=True)
+    workers.write_text(json.dumps({"context_card_mode": {"tempo": "orchestrated", "dormant": "orchestrated"}}))
+    try:
+        production.forget()
+        ctxs = {c["id"]: c for c in state(client)["contexts"]}
+        assert ctxs["tempo"]["cards"] == "orchestrated" and "cards" not in ctxs["dormant"]
+    finally:
+        workers.unlink()
+
+
 def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh):
     gh.rows.update(issue=[{"number": 7, "title": "Idée", "createdAt": iso(1), "url": "https://github.com/acme/shop/issues/7"}],
                    open=[{"number": 8, "title": "Ajoute X", "createdAt": iso(2), "url": "https://github.com/acme/shop/pull/8"}],

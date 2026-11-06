@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import re
+import shutil
 import time
 
 import pytest
@@ -788,6 +789,32 @@ def test_board_cards_is_allowed_under_no_improve(client):
     finally:
         flag.unlink()
         (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
+def declare_context(cid, **extra):
+    d = HOME / "contexts"
+    d.mkdir(exist_ok=True)
+    (d / f"{cid}.json").write_text(json.dumps({"id": cid, "label": cid.title(), "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
+                                               "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}, **extra}))
+
+
+def test_board_cards_of_a_wired_context_is_served_and_an_unwired_one_refused(client):
+    workers, dirp = HOME / "operating/workers.json", HOME / "contexts"
+    declare_context("tempo", status="wired")
+    declare_context("dormant")
+    try:
+        r = post(client, {"kind": "board-cards", "context": "tempo", "cards": "orchestrated"})
+        assert r.status_code == 200 and r.json()["ok"] and r.json()["cards"] == "orchestrated"
+        assert json.loads(workers.read_text()) == {"context_card_mode": {"tempo": "orchestrated"}}
+        assert {c["id"]: c.get("cards") for c in client.get("/api/state").json()["contexts"]}["tempo"] == "orchestrated"
+        before = tree()
+        r = post(client, {"kind": "board-cards", "context": "dormant", "cards": "orchestrated"})
+        assert (r.status_code, r.json()["error"]["field"]) == (409, "context") and tree() == before
+        r = post(client, {"kind": "board-cards", "context": "absent", "cards": "classic"})
+        assert (r.status_code, r.json()["error"]["field"]) == (400, "context")
+    finally:
+        shutil.rmtree(dirp, ignore_errors=True)
+        workers.unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize("body,field", [

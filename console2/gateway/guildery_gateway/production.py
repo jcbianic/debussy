@@ -51,6 +51,7 @@ class ProdContext:
     train: list[dict] = field(default_factory=list)   # [{id, label, kind, manual?, reason?}] : voir train_of
     merge: str | None = None
     intake: bool = False                               # le contexte a des entrées (`intake`) : le bouton « Entrées » de son board
+    cards: str | None = None                           # câblé : comment naissent les cartes de son board (classic | orchestrated, ProposalFlow.modes) ; sinon None
 
 
 # ── les entrées d'un contexte (contract-guildery/production.ts : ContextIntakeView) ──
@@ -118,7 +119,9 @@ def forget() -> None:
 def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
+    modes = flow.get().modes
     return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None,
+                        cards=m.cards if c.wired and (m := modes.get(c.id)) else None,
                         steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
 
@@ -310,7 +313,7 @@ def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
 
 def context_views(contexts: list[ProdContext]) -> list[Context]:
     """Chaque contexte avec les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub."""
-    return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c)) for c in contexts]
+    return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c), cards=c.cards) for c in contexts]
 
 
 # ── les entrées d'un contexte (MAPPING.md § 28) ──
