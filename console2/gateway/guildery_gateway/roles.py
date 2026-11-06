@@ -5,15 +5,16 @@ Le tableau est celui de `guildery.service.role_settings.RoleSettings` (les règl
 `Sessions.open` lit, avec les mêmes valeurs de guildery.conf (operating/workers.json y est déjà appliqué aux BUILD_*), donc elle ne peut pas dire autre chose
 que le lancement. Ici, seulement la forme du JSON :
 
-  {rev, at, permission, models: [{key, id}], skills: [nom], boards: [{id, label, wired, status, file, faults, summary: {fields, disabled, reenabled}}],
+  {rev, at, permission, models: [{key, id}], skills: [nom], boards: [{id, label, wired, why, status, file, faults, summary: {fields, disabled, reenabled}}],
    roles: [{key, dept, session, template: {model, modelId, effort, budget, alert, total, skill, enabled}, boards: {<board>: {state, model, effort, budget, skill, enabled}}}]}
 
 - un champ du template : `{value, source, applied}` (`applied` faux : aucun lancement ne l'applique, `value` null : « pas de valeur » est un état, `source` le dit) ;
   `alert` (les builders) et `total` (`card`) : null pour les autres rôles ;
 - un champ de board : `{value, source, state, applied}`, `state` : inherit | over | na (« sans objet » : le rôle est désactivé là) ;
 - `state` du rôle sur un board : inherit | over | off (désactivé ici) | offInh (désactivé par le template) | re (réactivé ici) ;
-- `wired` faux : le board est `declared-not-wired`, aucun lancement ne passe encore son contexte, ses surcharges ne changent rien ;
-- `faults` : fichier illisible ou bloc `roles` invalide, refusé en entier (aucune surcharge n'est montrée) ;
+- `wired` faux : aucun lancement ne passe encore ce board (`LAUNCH_PASSES_BOARD` du service), ou il est `declared-not-wired` : ses surcharges sont
+  lues et montrées, `applied` faux, elles ne changent rien ; `why` le dit (null quand `wired`) ;
+- `faults` : bloc `roles` invalide (un fichier que ProposalFlow ignore n’est pas un board), refusé en entier (aucune surcharge n'est montrée) ;
 - `summary` : les champs surchargés (hors « actif »), les rôles désactivés ici, les rôles réactivés ici.
 """
 from __future__ import annotations
@@ -57,7 +58,7 @@ def _summary(board: Board) -> dict:
 
 
 def _board(b: Board) -> dict:
-    return {"id": b.id, "label": b.label, "wired": b.wired, "status": b.status, "file": b.file, "faults": list(b.faults), "summary": _summary(b)}
+    return {"id": b.id, "label": b.label, "wired": b.wired, "why": b.why, "status": b.status, "file": b.file, "faults": list(b.faults), "summary": _summary(b)}
 
 
 def view(table: Table | None = None) -> dict:

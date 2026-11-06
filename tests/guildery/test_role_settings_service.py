@@ -5,9 +5,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from guildery.service import role_settings as service  # noqa: E402
 from guildery.service.role_settings import RoleSettings  # noqa: E402
 
 CONF = """MODEL_scout="claude-haiku-4-5"
@@ -20,8 +22,9 @@ CARD_BUDGET_USD="60"
 """
 
 
-def context(label, status=None, roles=None):
-    doc = {"id": label.lower(), "label": label}
+def context(label, status=None, roles=None, id=None):
+    """A context file ProposalFlow accepts: an id, a label and a workflow with a step."""
+    doc = {"id": id or label.lower().replace(" ", "-"), "label": label, "workflow": {"steps": [{"id": "scope", "label": "Cadrage"}]}}
     if status:
         doc["status"] = status
     if roles is not None:
@@ -65,24 +68,54 @@ class Table(unittest.TestCase):
         self.assertEqual({r.key: r.state for r in t.boards[0].roles}, {r.key: "inherit" for r in t.roles})
         self.assertEqual({r.state for r in t.boards[2].roles}, {"inherit"})
 
+    def test_no_launch_passes_a_board_yet_so_no_board_override_is_applied(self):
+        # Sessions.open(context=) is real, but no caller passes a context today: the table says so (LAUNCH_PASSES_BOARD False).
+        self.assertIs(service.LAUNCH_PASSES_BOARD, False)
+        self.put("open.json", context("Open", None, {"review": {"model": "scout", "budget_usd": 3, "enabled": True}}))
+        t = self.table()
+        self.assertEqual([(b.id, b.wired, b.why) for b in t.boards],
+                         [("self", True, None), ("open", False, "aucun lancement ne passe encore ce board")])
+        review = {r.key: r for r in t.boards[1].roles}["review"]
+        self.assertEqual([(f.state, f.applied) for f in (review.model, review.budget, review.enabled)], [("over", False)] * 3)
+        self.assertEqual((review.effort.state, review.effort.applied), ("inherit", True))   # what it inherits is the template's
+        self.assertEqual((review.model.value, review.model.source), ("scout", "surchargé · contexts/open.json"))   # still read and shown
+
+    def test_once_a_launch_passes_boards_only_a_declared_not_wired_one_stays_without_effect(self):
+        self.put("open.json", context("Open", None, {"review": {"model": "scout", "skill": "tdd"}, "committee": {"budget_usd": 3}}))
+        self.put("data.json", context("Data", "declared-not-wired", {"review": {"model": "scout"}}))
+        with mock.patch.object(service, "LAUNCH_PASSES_BOARD", True):
+            boards = {b.id: b for b in self.table().boards}
+        self.assertEqual([(b.wired, b.why) for b in (boards["self"], boards["open"])], [(True, None)] * 2)
+        self.assertEqual((boards["data"].wired, boards["data"].why), (False, "board déclaré non câblé (status declared-not-wired)"))
+        on = {r.key: r for r in boards["open"].roles}
+        self.assertEqual((on["review"].model.applied, on["review"].skill.applied, on["committee"].budget.applied), (True, False, False))
+        self.assertEqual({r.key: r for r in boards["data"].roles}["review"].model.applied, False)
+
     def test_self_has_no_file_and_equals_the_template(self):
         t = self.table()
         self.assertEqual([(b.id, b.label, b.file, b.status) for b in t.boards], [("self", "Self", "", None)])
         for tpl, on_self in zip(t.roles, t.boards[0].roles):
             self.assertEqual((on_self.model.value, on_self.effort.value, on_self.budget.value), (tpl.model.value, tpl.effort.value, tpl.budget.value))
 
-    def test_an_unreadable_context_file_is_a_board_fault_never_fatal(self):
-        self.put("broken.json", "{not json")
+    def test_an_invalid_roles_block_is_a_board_fault_never_fatal(self):
         self.put("tempo.json", context("Tempo", "declared-not-wired"))
         self.put("shout.json", context("Shout", None, {"review": {"model": "opus"}}))
         t = self.table()
         boards = {b.id: b for b in t.boards}
-        self.assertEqual(set(boards), {"self", "broken", "shout", "tempo"})
-        self.assertEqual(boards["broken"].faults, ("contexts/broken.json: an object expected",))
+        self.assertEqual(set(boards), {"self", "shout", "tempo"})
         self.assertEqual(len(boards["shout"].faults), 1)
         self.assertIn("opus", boards["shout"].faults[0])
         self.assertEqual({r.state for r in boards["shout"].roles}, {"inherit"})   # refused whole: no partial override
-        self.assertEqual((boards["tempo"].faults, boards["tempo"].wired), ((), False))
+        self.assertEqual(boards["tempo"].faults, ())
+
+    def test_a_file_proposal_flow_does_not_accept_is_not_a_board(self):
+        # The boards are the contexts ProposalFlow.contexts() lists (the ones the console and a launch can name), by file name.
+        self.put("broken.json", "{not json")
+        self.put("nosteps.json", json.dumps({"id": "nosteps", "label": "No steps"}))
+        self.put("nolabel.json", json.dumps({"id": "nolabel", "workflow": {"steps": [{"id": "a", "label": "A"}]}}))
+        self.put("renamed.json", context("Other", id="other"))   # its context is `other`, no board named `renamed`
+        self.put("tempo.json", context("Tempo"))
+        self.assertEqual([b.id for b in self.table().boards], ["self", "tempo"])
 
     def test_a_file_whose_name_is_not_a_context_id_is_not_a_board(self):
         self.put("Notes.json", context("Notes"))
@@ -90,10 +123,9 @@ class Table(unittest.TestCase):
         self.put("readme.txt", "x")
         self.assertEqual([b.id for b in self.table().boards], ["self"])
 
-    def test_the_label_is_the_files_or_the_id(self):
-        self.put("tempo.json", context("Tempo Shop"))
-        self.put("data.json", json.dumps({"roles": {}}))
-        self.assertEqual({b.id: b.label for b in self.table().boards}, {"self": "Self", "data": "data", "tempo": "Tempo Shop"})
+    def test_the_label_is_the_files(self):
+        self.put("tempo.json", context("  Tempo Shop ", id="tempo"))
+        self.assertEqual({b.id: b.label for b in self.table().boards}, {"self": "Self", "tempo": "Tempo Shop"})
 
     def test_a_missing_contexts_folder_leaves_self_alone(self):
         shutil.rmtree(self.home / "contexts")

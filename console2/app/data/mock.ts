@@ -173,7 +173,8 @@ const demoRole = (key: string, dept: string | null, template: RoleTemplate, boar
   key, dept, session: true, template,
   boards: { self: inheritBoard(template), tempo: { ...inheritBoard(template), ...boards.tempo }, data: { ...inheritBoard(template), ...boards.data } },
 });
-const overField = <V>(value: V, file: string, applied = true): BoardRoleField<V> => ({ value, source: `surchargé · ${file}`, state: "over", applied });
+// Les deux boards de la démo ne sont pas câblés : leurs surcharges sont montrées, non appliquées (comme le cœur les sert).
+const overField = <V>(value: V, file: string, applied = false): BoardRoleField<V> => ({ value, source: `surchargé · ${file}`, state: "over", applied });
 const noField: BoardRoleField<null> = { value: null, source: "sans objet", state: "na", applied: false };
 const buildTemplate = demoTemplate("default", { budget: 30, alert: 10, skill: "tdd" });
 const reviewTemplate = demoTemplate("default");
@@ -184,9 +185,9 @@ export const demoRoles: RolesView = {
   models: [{ key: "scout", id: "claude-scout-demo" }, { key: "default", id: "claude-default-demo" }, { key: "slow", id: "claude-slow-demo" }],
   skills: ["tdd", "code-review", "grilling"],
   boards: [
-    { id: "self", label: "Self", wired: true, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 } },
-    { id: "tempo", label: "Tempo", wired: false, status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 1, disabled: 1, reenabled: 0 } },
-    { id: "data", label: "Data", wired: false, status: "declared-not-wired", file: "contexts/data.json", faults: [], summary: { fields: 2, disabled: 0, reenabled: 1 } },
+    { id: "self", label: "Self", wired: true, why: null, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 } },
+    { id: "tempo", label: "Tempo", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 1, disabled: 1, reenabled: 0 } },
+    { id: "data", label: "Data", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/data.json", faults: [], summary: { fields: 2, disabled: 0, reenabled: 1 } },
   ],
   roles: [
     demoRole("grill", "product", demoTemplate("slow", { skill: "grilling" })),

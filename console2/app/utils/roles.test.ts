@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRole, BoardRoleField, RoleField, RolesBoardView, RolesView, RoleView } from "../../contract-guildery/roles.ts";
-import { boardSummary, roleDetail, roleTiers, settingsTab, soonFor, stateGlyph } from "./roles.ts";
+import { boardSummary, notWiredNote, roleDetail, roleTiers, settingsTab, soonFor, stateGlyph } from "./roles.ts";
 
 // Un fixture écrit à la main, à la forme de GET /api/roles : jamais recalculé par le code qu'il éprouve.
 const fld = <V>(value: V, source = "operating/model-policy.json", applied = true): RoleField<V> => ({ value, source, applied });
@@ -23,8 +23,8 @@ build.boards.data = {
   state: "off", model: gone, effort: gone, budget: gone, skill: gone, enabled: { value: false, source: "surchargé · contexts/data.json", state: "over", applied: true },
 };
 const review = role("review", "qa", "default");
-review.boards.data = { ...review.boards.data!, state: "over", model: over("scout", "contexts/data.json"), skill: over("tdd", "contexts/data.json", false) };
-review.boards.tempo = { ...review.boards.tempo!, state: "over", effort: over("low", "contexts/tempo.json") };
+review.boards.data = { ...review.boards.data!, state: "over", model: over("scout", "contexts/data.json", false), skill: over("tdd", "contexts/data.json", false) };
+review.boards.tempo = { ...review.boards.tempo!, state: "over", effort: over("low", "contexts/tempo.json", false) };
 review.boards.broken = { ...review.boards.broken!, state: "over", model: over("scout", "contexts/broken.json") };   // un board en faute : le cœur n'aurait rien surchargé, le modèle de vue ne s'y fie pas
 const grill = role("grill", "product", "slow");
 const shaper = role("shaper", null, "slow", { enabled: false });
@@ -32,7 +32,7 @@ shaper.boards.data = { ...shaper.boards.data!, state: "re", enabled: { value: tr
 const card = role("card", null, "default", { budget: 20, extra: { total: fld(60, "guildery.conf CARD_BUDGET_USD") } });
 
 const board = (id: string, label: string, o: Partial<RolesBoardView> = {}): RolesBoardView =>
-  ({ id, label, wired: true, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 }, ...o });
+  ({ id, label, wired: true, why: null, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 }, ...o });
 
 const view: RolesView = {
   rev: "r1", at: "2026-11-06T10:00:00Z", permission: "bypassPermissions",
@@ -40,8 +40,8 @@ const view: RolesView = {
   skills: ["tdd"],
   boards: [
     board("self", "Self"),
-    board("tempo", "Tempo", { wired: false, status: "declared-not-wired", file: "contexts/tempo.json", summary: { fields: 1, disabled: 0, reenabled: 0 } }),
-    board("data", "Data", { wired: false, status: "declared-not-wired", file: "contexts/data.json", summary: { fields: 2, disabled: 1, reenabled: 1 } }),
+    board("tempo", "Tempo", { wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/tempo.json", summary: { fields: 1, disabled: 0, reenabled: 0 } }),
+    board("data", "Data", { wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/data.json", summary: { fields: 2, disabled: 1, reenabled: 1 } }),
     board("broken", "Broken", { file: "contexts/broken.json", faults: ["contexts/broken.json: an object expected"], summary: { fields: 3, disabled: 1, reenabled: 0 } }),
   ],
   roles: [build, review, grill, shaper, card],
@@ -110,13 +110,22 @@ test("la cellule skill porte « non appliqué », la cellule actif non", () => {
   assert.equal(cells("skill")[0]!.text, "aucun skill");
 });
 
-test("une surcharge de modèle sur un board non câblé est marquée sans effet ; sur un board câblé, non", () => {
+test("une surcharge de modèle sur un board non câblé (le cœur la dit non appliquée) est marquée sans effet, une seule fois ; sur un board câblé, non", () => {
   const d = roleDetail(view, "review")!;
   const model = d.rows.find((r) => r.field === "model")!.cells.find((c) => c.column === "data")!;
   assert.deepEqual([model.kind, model.text, model.caption, model.marks], ["over", "scout", "surchargé", ["sans effet tant que le board n'est pas câblé"]]);
-  const wiredView = { ...view, boards: view.boards.map((b) => (b.id === "data" ? { ...b, wired: true } : b)) };
+  const wiredView = { ...view, boards: view.boards.map((b) => (b.id === "data" ? { ...b, wired: true, why: null } : b)) };
   const wired = roleDetail(wiredView, "review")!.rows.find((r) => r.field === "model")!.cells.find((c) => c.column === "data")!;
-  assert.deepEqual(wired.marks, []);
+  assert.deepEqual(wired.marks, ["non appliqué"]);   // wired is the board's; the core still says this field is not applied (applied: false)
+  const live = { ...view, roles: view.roles.map((r) => (r.key === "review" ? { ...r, boards: { ...r.boards, data: { ...r.boards.data!, model: over("scout", "contexts/data.json") } } } : r)), boards: wiredView.boards };
+  assert.deepEqual(roleDetail(live, "review")!.rows.find((r) => r.field === "model")!.cells.find((c) => c.column === "data")!.marks, []);
+});
+
+test("la note des boards non câblés dit pourquoi : aucun lancement ne les passe", () => {
+  assert.equal(notWiredNote(view), "Surcharges sans effet : Tempo, Data (aucun lancement ne passe encore ce board).");
+  assert.equal(notWiredNote({ ...view, boards: [view.boards[0]!] }), null);
+  const mixed = { ...view, boards: [view.boards[0]!, { ...data, why: "board déclaré non câblé (status declared-not-wired)" }, { ...view.boards[1]!, why: "aucun lancement ne passe encore ce board" }] };
+  assert.equal(notWiredNote(mixed), "Surcharges sans effet : Data, Tempo (board déclaré non câblé (status declared-not-wired) ; aucun lancement ne passe encore ce board).");
 });
 
 test("le résumé d'un board : champs surchargés, rôles désactivés, réactivés", () => {
@@ -166,7 +175,8 @@ test("test_the_tab_label_is_roles_et_modeles : l'onglet garde l'URL ?s=profiles 
   assert.equal(settingsTab("profiles").label, "Rôles et modèles");
   assert.equal(settingsTab("profiles").to, "/instance?s=profiles");
   assert.equal(settingsTab("ext").label, "Extensions");
-  assert.equal(settingsTab("inconnu").label, "Réglages");
+  assert.deepEqual(settingsTab("inconnu"), settingsTab("general"));   // un ?s= inconnu s'affiche « Général », comme avant l'onglet
+  assert.equal(settingsTab("inconnu").label, "Général");
 });
 
 test("test_the_live_tab_is_served_only_when_roles_models_is_provided", () => {

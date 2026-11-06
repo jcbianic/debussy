@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RolesBoardView } from "../../contract-guildery/roles";
-import { STATE_LABELS, boardSummary, roleDetail, roleTiers, stateGlyph } from "~/utils/roles";
+import { STATE_LABELS, boardSummary, notWiredNote, roleDetail, roleTiers, stateGlyph } from "~/utils/roles";
 import type { CellKind } from "~/utils/roles";
 // Réglages › Rôles et modèles (variante C3) : le modèle, l'effort, le budget, le skill et l'état de chacun des rôles de session, pour l'instance
 // (le template) et pour chaque board, avec la source de chaque valeur. Lecture seule : rien ne s'écrit d'ici, l'emplacement en pointillés attend les réglages.
@@ -26,6 +26,7 @@ const boardNote = (b: RolesBoardView) => {
   if (b.summary.fields + b.summary.disabled + b.summary.reenabled) return "Modifié dans ";
   return "";
 };
+const notWired = computed(() => (view.value ? notWiredNote(view.value) : null));
 const cols = computed(() => ({ gridTemplateColumns: `repeat(${view.value?.boards.length ?? 3}, 1fr)` }));
 const STATE_ORDER = ["inherit", "over", "off", "offInh", "re"] as const;
 const LEGEND = STATE_ORDER.map((s) => ({ state: s, glyph: stateGlyph(s), label: STATE_LABELS[s] }));
@@ -57,7 +58,7 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
 
       <div class="who">
         <div v-for="(b, i) in view.boards" :key="b.id" class="wb" :class="{ none: !(b.summary.fields + b.summary.disabled + b.summary.reenabled) && !b.faults.length }">
-          <span class="n"><i class="dot" :style="{ background: tint(i) }" />{{ b.label }}<span v-if="b.wired" class="chip ok">câblé</span><span v-else class="chip warn" :title="b.status ?? 'declared-not-wired'">non câblé</span></span>
+          <span class="n"><i class="dot" :style="{ background: tint(i) }" />{{ b.label }}<span v-if="b.wired" class="chip ok">câblé</span><span v-else class="chip warn" :title="b.why ?? b.status ?? undefined">non câblé</span></span>
           <p>
             <b>{{ boardSummary(b) }}</b>
             <template v-if="boardNote(b)">. {{ boardNote(b) }}<code>{{ b.file }}</code></template>
@@ -119,7 +120,8 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
       </div>
 
       <div class="foot">
-        <span>Au lancement : <span class="mono">--model</span> / <span class="mono">--effort</span> d'abord, puis le lanceur (budget), puis la surcharge du board, puis le template (<code>workers.json</code> pour build, <code>guildery.conf</code>, <code>operating/model-policy.json</code>). Le skill n'est pas appliqué : il est validé et affiché, rien de plus.</span>
+        <span>Au lancement : <span class="mono">--model</span> / <span class="mono">--effort</span> d'abord, puis le lanceur (budget), puis la surcharge du board (seulement si un lancement passe ce board), puis le template (<code>workers.json</code> pour build, <code>guildery.conf</code>, <code>operating/model-policy.json</code>). Le skill n'est pas appliqué : il est validé et affiché, rien de plus.</span>
+        <span v-if="notWired">{{ notWired }}</span>
         <span>Hors liste : <span class="mono">governor</span> et <span class="mono">dept-*</span> n'ont pas de clé de rôle : leur modèle n'est pas réglé ici. <span class="mono">—</span> : aucun département déclaré dans operating/workflows.json.</span>
       </div>
     </template>

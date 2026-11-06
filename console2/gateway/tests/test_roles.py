@@ -23,7 +23,8 @@ def clean():
 
 def declare(name, doc=None, raw=None):
     DIR.mkdir(exist_ok=True)
-    (DIR / f"{name}.json").write_text(raw if raw is not None else json.dumps({"id": name, "label": name.title(), **(doc or {})}))
+    steps = {"workflow": {"steps": [{"id": "scope", "label": "Cadrage"}]}}   # a context ProposalFlow accepts
+    (DIR / f"{name}.json").write_text(raw if raw is not None else json.dumps({"id": name, "label": name.title(), **steps, **(doc or {})}))
 
 
 def roles(client):
@@ -56,7 +57,7 @@ def test_get_api_roles_serves_the_14_roles_with_sources(client):
 
 def test_without_contexts_only_self_equal_to_the_template(client):
     d = roles(client)
-    assert d["boards"] == [{"id": "self", "label": "Self", "wired": True, "status": None, "file": "", "faults": [],
+    assert d["boards"] == [{"id": "self", "label": "Self", "wired": True, "why": None, "status": None, "file": "", "faults": [],
                             "summary": {"fields": 0, "disabled": 0, "reenabled": 0}}]
     for r in d["roles"]:
         assert list(r["boards"]) == ["self"]
@@ -71,12 +72,13 @@ def test_a_board_file_with_roles_is_shown_overridden_and_not_wired(client):
     d = roles(client)
     boards = {b["id"]: b for b in d["boards"]}
     assert [b["id"] for b in d["boards"]] == ["self", "data", "tempo"]
-    assert boards["data"] == {"id": "data", "label": "Data", "wired": False, "status": "declared-not-wired", "file": "contexts/data.json",
-                              "faults": [], "summary": {"fields": 2, "disabled": 1, "reenabled": 0}}
-    assert boards["tempo"]["wired"] is False and boards["tempo"]["summary"] == {"fields": 0, "disabled": 0, "reenabled": 0}
+    assert boards["data"] == {"id": "data", "label": "Data", "wired": False, "why": "aucun lancement ne passe encore ce board",
+                              "status": "declared-not-wired", "file": "contexts/data.json", "faults": [],
+                              "summary": {"fields": 2, "disabled": 1, "reenabled": 0}}
+    assert boards["tempo"]["wired"] is False and boards["tempo"]["why"] and boards["tempo"]["summary"] == {"fields": 0, "disabled": 0, "reenabled": 0}
     by = {r["key"]: r["boards"] for r in d["roles"]}
     assert by["review"]["data"]["state"] == "over"
-    assert by["review"]["data"]["model"] == {"value": "scout", "source": "surchargé · contexts/data.json", "state": "over", "applied": True}
+    assert by["review"]["data"]["model"] == {"value": "scout", "source": "surchargé · contexts/data.json", "state": "over", "applied": False}   # no launch passes the board
     assert by["review"]["data"]["effort"]["state"] == "inherit" and by["review"]["tempo"]["model"]["value"] == "default"
     assert by["review"]["data"]["skill"] == {"value": "tdd", "source": "surchargé · contexts/data.json", "state": "over", "applied": False}
     assert by["build"]["data"]["state"] == "off" and by["build"]["data"]["model"] == {"value": None, "source": "sans objet", "state": "na", "applied": False}
@@ -85,11 +87,11 @@ def test_a_board_file_with_roles_is_shown_overridden_and_not_wired(client):
 
 def test_an_invalid_board_is_a_fault_with_no_override_shown(client):
     declare("data", {"roles": {"review": {"model": "opus"}}})
-    declare("broken", raw="{pas du json")
+    declare("broken", raw="{pas du json")   # no context for ProposalFlow: no board
     d = roles(client)
     boards = {b["id"]: b for b in d["boards"]}
     assert boards["data"]["faults"] and "opus" in boards["data"]["faults"][0] and boards["data"]["summary"]["fields"] == 0
-    assert boards["broken"]["faults"] == ["contexts/broken.json: an object expected"]
+    assert "broken" not in boards
     assert {r["boards"]["data"]["state"] for r in d["roles"]} == {"inherit"}
 
 

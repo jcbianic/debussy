@@ -25,7 +25,8 @@ export type BoardRole = {
 export type RoleView = { key: string; dept: string | null; session: boolean; template: RoleTemplate; boards: Record<string, BoardRole> };
 export type RolesBoardView = {
   id: string; label: string;
-  wired: boolean;                      // faux : `declared-not-wired`, aucun lancement ne passe encore son contexte
+  wired: boolean;                      // faux : aucun lancement ne passe encore ce board (ou il est `declared-not-wired`) : ses surcharges sont montrées, non appliquées
+  why: string | null;                  // la raison quand `wired` est faux
   status: string | null; file: string;
   faults: string[];                    // fichier illisible ou bloc `roles` invalide : refusé en entier, aucune surcharge montrée
   summary: { fields: number; disabled: number; reenabled: number };

@@ -1113,7 +1113,7 @@ an optional `roles` object that sets, for that board only, what a role runs on:
   (`contexts/data.json roles.review.model: scout, default or slow expected, got 'opus'`).
   `Sessions.open(context="<id>")` answers a refused block with `SessionError` 2;
   the Rôles et modèles page lists the faults on the board and shows no override.
-- **Application** (`Sessions.open(context=)`, no real caller passes one yet): below an
+- **Application** (`Sessions.open(context=)`, real and tested, but **no live launch passes a context yet**: today nothing applies a board override in production): below an
   explicit flag (`--model`, `--effort`, `--budget`), above the template, `model`,
   `effort` and `budget_usd` apply to the spawn, which records `context` (a resume
   inherits it). A launcher's own `--budget` (committee, grill, straighten…) is a
@@ -1124,8 +1124,12 @@ an optional `roles` object that sets, for that board only, what a role runs on:
 - **Reading**: `GET /api/roles` (console v2, `console2/MAPPING.md` § 31) serves each
   value with its source and its state per board: inherited, overridden, disabled
   here, disabled by the template, re-enabled here. A board whose `status` is
-  `declared-not-wired` (Tempo and Data today) is shown with its overrides and a
-  note that they have no effect until the board is wired.
+  `declared-not-wired` (Tempo and Data today) is shown with its overrides, never
+  as applied: while no launch passes a board (`LAUNCH_PASSES_BOARD` in
+  `service/role_settings.py`, false), every board's overrides are `applied: false`
+  with « aucun lancement ne passe encore ce board », and the page says they have no
+  effect until the board is wired. Only a file `ProposalFlow` accepts as a context
+  (id, label, a workflow step) is a board.
 
 Adopting the engine in a fork, its `.gitattributes`, the Mac and updates from
 the Guildery: `operating/instances.md`.

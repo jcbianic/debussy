@@ -38,6 +38,14 @@ export function boardSummary(board: RolesBoardView): string {
   return parts.join(" · ") + (board.wired ? "" : `, ${NO_EFFECT}`);
 }
 
+// Pourquoi les surcharges de certains boards ne changent rien (le `why` du cœur), en une phrase ; null quand tous les boards sont câblés.
+export function notWiredNote(view: RolesView): string | null {
+  const off = view.boards.filter((b) => !b.wired);
+  if (!off.length) return null;
+  const whys = [...new Set(off.map((b) => b.why).filter((w): w is string => !!w))];
+  return `Surcharges sans effet : ${off.map((b) => b.label).join(", ")}${whys.length ? ` (${whys.join(" ; ")})` : ""}.`;
+}
+
 export type RoleDot = { board: string; label: string; state: BoardRoleState; glyph: string; title: string };
 export type RoleRow = {
   key: string; dept: string | null; enabled: boolean; model: string; effort: string; skill: { text: string; none: boolean };
@@ -107,8 +115,10 @@ export function roleDetail(view: RolesView, key: string): RoleDetail | null {
     const cells = view.boards.map((b): DetailCell => {
       const on = atBoard(role, b);
       const f = on[field];
-      // « non appliqué » : aucun lancement n'applique ce champ (toujours le skill). « sans effet » : une surcharge d'un board que rien ne lance encore.
-      const marks = f.state === "na" ? [] : [...(f.applied ? [] : [NOT_APPLIED]), ...(f.state === "over" && !b.wired && field !== "skill" ? [NO_EFFECT] : [])];
+      // « non appliqué » : le cœur dit qu'aucun lancement n'applique ce champ (le skill, ou toute surcharge d'un board que rien ne lance). « sans effet » dit la
+      // même chose en nommant la cause (le board n'est pas câblé) et la remplace : une surcharge ne porte pas les deux marques.
+      const noEffect = f.state === "over" && !b.wired && field !== "skill";
+      const marks = f.state === "na" ? [] : noEffect ? [NO_EFFECT] : f.applied ? [] : [NOT_APPLIED];
       if (field === "enabled") {
         const s = on.state;
         const special = s === "off" || s === "offInh" || s === "re";
@@ -146,7 +156,7 @@ const TABS: Record<string, { label: string; to: string }> = {
   profiles: { label: "Rôles et modèles", to: "/instance?s=profiles" },
   ext: { label: "Extensions", to: "/instance?s=ext" },
 };
-export const settingsTab = (key: string) => TABS[key] ?? { label: "Réglages", to: "/instance" };
+export const settingsTab = (key: string) => TABS[key] ?? TABS.general!;   // un ?s= inconnu : l'onglet Général, comme avant
 
 // Branché sur un vrai cœur, l'onglet ne montre que le réel : la capacité qu'il lit doit être annoncée (`provides`, jamais `unavailable`).
 // L'apparence est un réglage local de la console. `generalError` : le cœur annonce `settings-read` mais n'a pas pu lire.
