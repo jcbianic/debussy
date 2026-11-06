@@ -147,6 +147,8 @@ class ExitCodes(LandCase):
         self.assertEqual(self.git("branch", "--list", "tri"), "")
         self.assertFalse(wt.exists())
         self.assertNotIn("cleanup left", self.err.getvalue())
+        # The progress line counts the branch's commits, not the one squash commit it makes.
+        self.assertIn("land tri: rebased on main, 3 commit(s) squashed into one, 3 file(s)", self.out.getvalue())
 
     def test_a_staged_change_in_the_homes_index_survives_and_stays_out_of_the_commit(self):
         self.branch("st", {"lib.txt": "changed\nmiddle\nend\n"})

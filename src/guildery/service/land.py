@@ -204,7 +204,7 @@ class Land:
         ld.commits = g.out("log", "--reverse", "--format=%h", f"{old}..{new}")
         ld.files = g.out("diff", "--name-only", "--no-renames", old, new)
         files = [f for f in ld.files.split("\n") if f]
-        ld.say(f"rebased on main, {len([c for c in ld.commits.split(chr(10)) if c])} commit(s), {len(files)} file(s)")
+        ld.say(f"rebased on main, {n} commit(s) squashed into one, {len(files)} file(s)")
 
         # 3. Checks on the touched files, as they will land.
         passed, failed = check_files(wt, files)
