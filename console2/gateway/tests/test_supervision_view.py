@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 @pytest.fixture(autouse=True)
 def seeded(monkeypatch, restore):   # noqa: F811 (après `restore` : tout ce que la graine ajoute est retiré ensuite)
     monkeypatch.setattr(sup, "_now", lambda: T0)
-    monkeypatch.delenv("SUP_WAKE", raising=False)
+    monkeypatch.setenv("SUP_WAKE", "off")   # le mode de la graine, quel que soit celui de guildery.conf
     monkeypatch.delenv("SUP_BM", raising=False)
     logs = {p: p.read_bytes() for p in (HOME / "memory/log/events").glob("*.jsonl")}   # la graine ajoute au journal du jour
     yield seed(HOME, T0)
