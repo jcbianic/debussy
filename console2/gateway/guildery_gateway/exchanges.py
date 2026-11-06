@@ -1,11 +1,12 @@
 """Les échanges d'une carte orchestrée (`card-exchanges`, LOCAL-PATCHES.md n° 9) : son journal, memory/log/cards/<id>.jsonl, lu en
 lecture seule par guildery.service.card_journal.CardJournal (`journals`, `thread` : jamais `record`), et servi en `CardDetailView.exchanges`.
-Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier ; une `note` du taskmaster (un superviseur) en est une aussi,
+Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier, sauf une ligne d'un genre que le fil ne montre pas (`run`, `agent`, `check`) : elle est sautée ; une `note` du taskmaster (un superviseur) en est une aussi,
 avec son `topic` et son `by`, sans rien changer à l'état servi (`awaiting`, `openQuestions`, `ready` : le pli du journal l'ignore). Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import get_args
 
 from guildery.domain.card_log import Journal, is_design_file
 from guildery.service.card_journal import CARDS_DIR, CardJournal, CardRefused
@@ -19,6 +20,7 @@ from .paths import CODE_ROOT, state_home
 
 ENTRIES_MAX = 400   # les plus récentes : le fil d'une longue carte reste léger
 NOTE = "note"       # la note de preuve, sous la route `artifact` de la carte (detail.NOTE)
+SHOWN = frozenset(get_args(ExchangeView.model_fields["kind"].annotation))   # les lignes que le fil montre ; `run`, `agent`, `check` (le lecteur des durées, card_time) n'en sont pas
 VERDICT_WORD = {"go": "Go", "reframe": "Ajuster", "close": "Rejeter", "later": "Pas maintenant", "validate": "Valider", "refuse": "Refuser"}
 
 
@@ -145,6 +147,8 @@ def _frame_asks(task: str, e: dict, answers: dict[str, dict]) -> list[ExchangeAs
 
 def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, dict]) -> ExchangeView | None:
     kind = e["kind"]
+    if kind not in SHOWN:
+        return None
     out = dict(id=f"{e['at']}:{rank}", at=e["at"], kind=kind, **{"from": e["from"]})
     if kind == "armed":
         out["text"] = e["idea"]

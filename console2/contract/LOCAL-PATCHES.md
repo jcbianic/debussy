@@ -339,3 +339,25 @@ Fichier : `console2/contract/contract/card.ts` (`CardView.orchestrated`). Additi
 -  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number };
 +  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true };
 ```
+
+## 18. La chronologie d'une carte orchestrée (`CardDetailView.timeline`), 2026-11-06 (proposition 2026-11-05-d23)
+
+Le journal d'une carte orchestrée n'avait aucune durée. La passerelle lit le journal (`exchanges.thread_of`), les runs `card-<id>`, les événements `land.*` d'`improve-<id>` et les
+sous-agents (nœuds d'agent de `dag.dag_view`), les passe au lecteur pur `guildery.domain.card_time.timeline`, et sert le résultat en `CardDetailView.timeline` : la carte et chacune de
+ses phases (cadrage, conception, plan, implémentation, revue, preuves, validation, atterrissage, « autre » pour un journal ancien) coupées en trois temps (`workSec`, `waitSec` =
+l'attente du Director, `systemSec`), leur coût, les essais d'atterrissage, les attentes, les sous-agents et les signaux de friction. Additif : un champ optionnel et ses types ; absent
+pour une carte classique ou sans journal armé, un cœur qui ne le sert pas l'omet et la console retombe sur le journal d'avant.
+
+Fichier : `console2/contract/contract/detail.ts` (première ligne, `Timeline*View`, `CardDetailView.timeline`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/detail.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 18, `timeline`).
+@@ contract/detail.ts, avant CardStepView
++export type TimelineSignalKind = "refused" | "held" | "resume" | "long_wait" | "free_text";
++export type TimelineSignalView = { kind; at; label; seconds? };  TimelineWaitView, TimelineAgentView, TimelineAttemptView, TimelineCheckView, TimelineRunView
++export type TimelinePhaseView = { label; start; end; open; durationSec; workSec; waitSec; systemSec; costUsd?; raw; actors; agents; lands; checks; waits; signals };
++export type TimelineView = { start; end; live; totalSec; workSec; waitSec; systemSec; costUsd?; heldSec; friction: { kind; count }[]; frictionCount; phases; signals; runs };
+@@ CardDetailView, après exchanges
++  timeline?: TimelineView;
+```

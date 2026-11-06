@@ -5,7 +5,7 @@ les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
 19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
-paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`). Absent : pistes, preuves (`unavailable` le dit).
+paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`) ; `timeline` : ses durées par phase (travail, attente du Director, système), pour la même carte (`timeline_of`, LOCAL-PATCHES.md n° 16). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from guildery.domain import card_time
+
 from . import diffs, landing
 from . import media as media_mod
 from . import metrics as metrics_mod
@@ -25,7 +27,7 @@ from .clock import iso, utc
 from .paths import CODE_ROOT, state_home
 from .models import (
     BuildIterationView, CardDetailView, DeliverableView, DeliverablesView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
-    ModelUsageView, ProofKeyView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
+    ModelUsageView, ProofKeyView, TimelineAgentView, TimelineAttemptView, TimelineCheckView, TimelineFrictionView, TimelinePhaseView, TimelineRunView, TimelineSignalView, TimelineView, TimelineWaitView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, adjusting, entered_at, step_of
 
@@ -407,16 +409,55 @@ def deliverables_of(raw: dict) -> DeliverablesView | None:
     return DeliverablesView(files=out) if out else None
 
 
+def _z(t: datetime | None) -> str | None:
+    return iso(t) if t else None
+
+
+def _signal(x: card_time.Signal) -> TimelineSignalView:
+    return TimelineSignalView(kind=x.kind, at=iso(x.at), label=x.label, seconds=x.seconds)
+
+
+def _timeline_view(t: card_time.Timeline) -> TimelineView:
+    phases = [TimelinePhaseView(
+        label=p.label, start=iso(p.start), end=iso(p.end), open=p.open, durationSec=p.duration_s, workSec=p.work_s, waitSec=p.wait_s, systemSec=p.system_s,
+        costUsd=p.cost_usd, raw=list(p.raw), actors=list(p.actors),
+        agents=[TimelineAgentView(type=a.type, label=a.label, start=_z(a.start), end=_z(a.end), durationSec=a.duration_s, costUsd=a.cost_usd, id=a.id, source=a.source) for a in p.agents],
+        lands=[TimelineAttemptView(at=iso(a.at), outcome=a.outcome, reason=a.reason, code=a.code, detail=a.detail, testsSec=a.tests_s) for a in p.lands],
+        checks=[TimelineCheckView(at=iso(c.at), label=c.label, ok=c.ok, durationSec=c.duration_s) for c in p.checks],
+        waits=[TimelineWaitView(start=iso(w.start), end=iso(w.end), kind=w.kind, seconds=w.seconds, open=w.open) for w in p.waits],
+        signals=[_signal(x) for x in p.signals]) for p in t.phases]
+    return TimelineView(
+        start=iso(t.start), end=iso(t.end), live=t.live, totalSec=t.total_s, workSec=t.work_s, waitSec=t.wait_s, systemSec=t.system_s, costUsd=t.cost_usd,
+        heldSec=t.held_s, friction=[TimelineFrictionView(kind=k, count=n) for k, n in t.friction], frictionCount=t.friction_count, phases=phases,
+        signals=[_signal(x) for x in t.signals],
+        runs=[TimelineRunView(n=r.n, id=r.id, start=iso(r.start), end=_z(r.end), durationSec=r.duration_s, costUsd=r.cost_usd, status=r.status, session=r.session) for r in t.runs])
+
+
+def timeline_of(task: str, entries: list[dict], sess: list[dict], lands: list[dict], now: datetime) -> TimelineView | None:
+    """Les phases et les durées d'une carte orchestrée (`guildery.domain.card_time.timeline`, pur) : son journal (`exchanges.thread_of`), les runs de son rôle
+    `card-<id>` (`sessions.records`, ici `sess`), les événements `land.*` d'improve-<id> et ses sous-agents (les nœuds `agent` de `dag.dag_view`, en cache : le
+    transcript se lit jusqu'à 32 Mo). Jamais pour une carte classique ; None sans journal armé."""
+    from . import dag as dag_mod   # dag lit exchanges, qui lit detail : import tardif
+    view = dag_mod.dag_view(task)
+    agents = [{"agent_type": n.label, "description": n.title, "started_at": n.at, "ended_at": n.endedAt, "agent_id": n.agentId,
+               **({"usage": {"costUsd": n.costUsd}} if n.costUsd is not None else {})} for n in view.nodes if n.kind == "agent"] if view else []
+    runs = [r for r in sess if r.get("role") == f"card-{task}" and r.get("id") and r.get("started_at")]
+    t = card_time.timeline(entries, runs, lands, agents, now)
+    return _timeline_view(t) if t.start else None
+
+
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     from . import exchanges as exchanges_mod   # exchanges lit detail (cadrage, types de livrables) : import tardif
     now = datetime.now(timezone.utc)
     exchanges_view = exchanges_mod.exchanges_of(raw["id"])
-    answers = exchanges_mod.journal_answers(exchanges_mod.thread_of(raw["id"]) or []) if exchanges_view else None
+    entries = exchanges_mod.thread_of(raw["id"]) or [] if exchanges_view else []
+    answers = exchanges_mod.journal_answers(entries) if exchanges_view else None
     cur = step_of(raw, msgs)
     adj = adjusting(raw, msgs) if cur == FRAMING else None
     runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
     evs = landing.events_of(raw["id"])
+    timeline = timeline_of(raw["id"], entries, sess, evs, now) if exchanges_view else None
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error, usage=v.usage) for s in runs]
@@ -428,6 +469,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
         questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1, answers),
-        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), exchanges=exchanges_view, postmortem=_postmortem(raw, runs, card),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), exchanges=exchanges_view, timeline=timeline, postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

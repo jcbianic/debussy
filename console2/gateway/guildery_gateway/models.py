@@ -814,6 +814,107 @@ class CardDagView(View):
     stats: DagStatsView
 
 
+# ── La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 17) : guildery.domain.card_time.Timeline, durées en secondes, instants ISO UTC ──
+TimelineSignalKind = Literal["refused", "held", "resume", "long_wait", "free_text"]
+
+
+class TimelineSignalView(View):
+    """Un signal de friction : un atterrissage refusé ou retenu, une reprise de session, un « pool plein », une attente du Director de plus de 20 min, un message libre."""
+    kind: TimelineSignalKind
+    at: str
+    label: str
+    seconds: float | None = None   # sa durée, quand il en a une (une attente, un pool plein)
+
+
+class TimelineWaitView(View):
+    start: str
+    end: str
+    kind: Literal["frame", "ask"]
+    seconds: float
+    open: bool = False             # sans réponse à la fin de la carte
+
+
+class TimelineAgentView(View):
+    type: str                      # po, architect, planner, implementer, reviewer, prover… (sans `card-`)
+    label: str
+    start: str | None = None
+    end: str | None = None
+    durationSec: float | None = None
+    costUsd: float | None = None   # déjà compris dans celui des runs : jamais à ajouter
+    id: str = ""
+    source: Literal["journal", "dag"]
+
+
+class TimelineAttemptView(View):
+    """Un essai d'atterrissage (un événement land.* d'improve-<id>)."""
+    at: str
+    outcome: Literal["ok", "refused", "held"]
+    reason: str
+    code: int                      # le code de sortie de bin/land (0 : atterri, ou raison inconnue)
+    detail: str
+    testsSec: float | None = None  # le temps de son bin/test, quand l'événement le dit
+
+
+class TimelineCheckView(View):
+    at: str
+    label: str
+    ok: bool | None = None
+    durationSec: float | None = None
+
+
+class TimelineRunView(View):
+    n: int
+    id: str
+    start: str
+    end: str | None = None
+    durationSec: float | None = None
+    costUsd: float | None = None   # le sien : l'enregistrement d'une reprise porte le coût cumulé de la session, la différence est ici
+    status: str
+    session: str
+
+
+class TimelinePhaseView(View):
+    """Une phase : cadrage, conception, plan, implémentation, revue, preuves, validation, atterrissage, ou « autre » (`raw` : les libellés écrits). Les phases se suivent sans trou."""
+    label: str
+    start: str
+    end: str
+    open: bool                     # la dernière phase d'une carte sans land.ok
+    durationSec: float
+    workSec: float
+    waitSec: float                 # l'attente du Director
+    systemSec: float               # le reste : pool, files, verrou, carte bloquée
+    costUsd: float | None = None
+    raw: list[str]
+    actors: list[str]              # orchestrator, director, les types d'agent, land
+    agents: list[TimelineAgentView]
+    lands: list[TimelineAttemptView]
+    checks: list[TimelineCheckView]
+    waits: list[TimelineWaitView]
+    signals: list[TimelineSignalView]
+
+
+class TimelineFrictionView(View):
+    kind: TimelineSignalKind
+    count: int
+
+
+class TimelineView(View):
+    start: str
+    end: str
+    live: bool                     # sans land.ok : en cours, ou à l'attente du Director (l'instant de fin est alors `at` de la fiche)
+    totalSec: float
+    workSec: float
+    waitSec: float
+    systemSec: float
+    costUsd: float | None = None
+    heldSec: float                 # le temps perdu à un pool plein
+    friction: list[TimelineFrictionView]   # un compte par genre de signal, dans l'ordre de `TimelineSignalKind`
+    frictionCount: int             # tous les signaux sauf les reprises
+    phases: list[TimelinePhaseView]
+    signals: list[TimelineSignalView]
+    runs: list[TimelineRunView]
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -831,6 +932,7 @@ class CardDetailView(View):
     proto: ProtoView | None = None
     deliverables: DeliverablesView | None = None
     exchanges: ExchangesView | None = None
+    timeline: TimelineView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
     questions: list[CardQuestionView] | None = None

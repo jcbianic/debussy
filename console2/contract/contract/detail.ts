@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables` ; n° 9, `exchanges` ; n° 12, `topic`).
+// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables` ; n° 9, `exchanges` ; n° 12, `topic` ; n° 18, `timeline`).
 import type { CardTestQueue } from "./card.ts";
 import type { UsageView } from "./consumption.ts";
 import type { CardQuestionView, DiffCommentView, PistesView, ThreadEntryView } from "./interactions.ts";
@@ -54,6 +54,51 @@ export type ExchangeView = {
   by?: string;
 };
 export type ExchangesView = { phase?: string; awaiting: boolean; validating: boolean; ready: boolean; blocked?: string; openQuestions: string[]; entries: ExchangeView[] };
+
+// ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 18) : la chronologie d'une carte orchestrée (`timeline`), ses phases chronométrées. Durées en secondes (`*Sec`,
+// `seconds`), instants en ISO UTC. Trois temps : `workSec` (les runs, sous-agents, tests), `waitSec` (l'attente du Director) et `systemSec` (le reste : pool,
+// files, verrou, carte bloquée) ; ils font `totalSec`, pour la carte comme pour chaque phase. `costUsd` : celui des runs (jamais la somme des agents).
+export type TimelineSignalKind = "refused" | "held" | "resume" | "long_wait" | "free_text";
+export type TimelineSignalView = { kind: TimelineSignalKind; at: string; label: string; seconds?: number };
+export type TimelineWaitView = { start: string; end: string; kind: "frame" | "ask"; seconds: number; open: boolean };
+export type TimelineAgentView = { type: string; label: string; start?: string; end?: string; durationSec?: number; costUsd?: number; id: string; source: "journal" | "dag" };
+export type TimelineAttemptView = { at: string; outcome: "ok" | "refused" | "held"; reason: string; code: number; detail: string; testsSec?: number };
+export type TimelineCheckView = { at: string; label: string; ok?: boolean; durationSec?: number };
+export type TimelineRunView = { n: number; id: string; start: string; end?: string; durationSec?: number; costUsd?: number; status: string; session: string };
+export type TimelinePhaseView = {
+  label: string; // cadrage | conception | plan | implémentation | revue | preuves | validation | atterrissage | autre (`raw` : les libellés écrits)
+  start: string;
+  end: string;
+  open: boolean;
+  durationSec: number;
+  workSec: number;
+  waitSec: number;
+  systemSec: number;
+  costUsd?: number;
+  raw: string[];
+  actors: string[];
+  agents: TimelineAgentView[];
+  lands: TimelineAttemptView[];
+  checks: TimelineCheckView[];
+  waits: TimelineWaitView[];
+  signals: TimelineSignalView[];
+};
+export type TimelineView = {
+  start: string;
+  end: string;
+  live: boolean;
+  totalSec: number;
+  workSec: number;
+  waitSec: number;
+  systemSec: number;
+  costUsd?: number;
+  heldSec: number;
+  friction: { kind: TimelineSignalKind; count: number }[];
+  frictionCount: number;
+  phases: TimelinePhaseView[];
+  signals: TimelineSignalView[];
+  runs: TimelineRunView[];
+};
 
 export type CardStepView = {
   id: string;
@@ -213,6 +258,8 @@ export type CardDetailView = {
   deliverables?: DeliverablesView;
   // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 9) : le fil d'une carte orchestrée (`card-exchanges`), présent seulement pour elle.
   exchanges?: ExchangesView;
+  // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 18) : la chronologie d'une carte orchestrée (durées par phase), présente seulement pour elle.
+  timeline?: TimelineView;
   // Le post-mortem (`card-postmortem`) : présent pour toute carte livrée.
   postmortem?: PostmortemView;
   // L'état de la file de tests, identique à `CardView.testQueue`.
