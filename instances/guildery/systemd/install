@@ -9,8 +9,8 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 core="$(cd "$here/../../.." && pwd)"
 dst="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 services=(guildery-gateway.service guildery-console2.service)
-timers=(guildery-tick.timer)
-units=("${services[@]}" "${timers[@]}" guildery-tick.service)
+timers=(guildery-tick.timer guildery-tick-watch.timer)
+units=("${services[@]}" "${timers[@]}" guildery-tick.service guildery-tick-watch.service)
 
 if [ "${1:-}" = "--uninstall" ]; then
   systemctl --user disable --now "${timers[@]}" "${services[@]}" 2>/dev/null || true

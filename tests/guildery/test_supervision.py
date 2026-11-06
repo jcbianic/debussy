@@ -110,6 +110,11 @@ class LadderTest(unittest.TestCase):
         c = supervision.classify(idle(journal=ready, land_refusal=(3, 2), land_since=ago(31)), TH, NOW)
         self.assertEqual((c.cls, c.judgment), ("land-stuck", True))
 
+    def test_a_refusal_4_is_land_stuck_at_once(self):
+        ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
+        c = supervision.classify(idle(journal=ready, land_refusal=(4, 0), land_since=ago(1)), TH, NOW)
+        self.assertEqual((c.cls, c.judgment), ("land-stuck", True))
+
     def test_a_retrying_or_recent_refusal_is_landing(self):
         ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
         for refusal, since in (((1, 0), 31), ((3, 0), 31), ((3, 1), 31), ((2, 0), 10)):

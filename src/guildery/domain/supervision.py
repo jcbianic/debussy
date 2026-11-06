@@ -21,7 +21,8 @@ The ladder (design § 3, plus `stopped`, a deliberate stop that must not wake a 
                     AUTO_TRIES are spent
   stopped           the last run was stopped and the journal waits for nothing
   run-silent        a run going whose files moved `silent_s` ago or more, with no tool in flight or one for `tool_s`
-  land-stuck        ready, a land refusal that is not retrying (1, or 3 under LAND_RETRIES tries) unchanged for `land_s`
+  land-stuck        ready, a land refusal that is not retrying (1, or 3 under LAND_RETRIES tries) unchanged for `land_s`;
+                    refusal 4 (the home's changes conflict: the Director's) at once
   director-overdue  awaiting the Director for `wait_s` while he was active at the console after the ask
   awaiting-director awaiting the Director
   held              the last start or resume was refused by the limits (held_since, SUP-2)
@@ -48,6 +49,7 @@ CLASSES = ("closed", "budget", "blocked", "restarts-spent", "stopped", "run-sile
            "awaiting-director", "held", "landing", "later", "restarting", "moving")
 JUDGMENT = ("budget", "blocked", "restarts-spent", "run-silent", "land-stuck", "director-overdue")
 AUTO_TRIES = 2       # _tick_cards.CARD_AUTO_TRIES: resumes of a card's run before the tick gives up
+LAND_DIRECTOR = 4    # bin/land exit 4: the home's uncommitted changes conflict with the branch (the Director's to settle)
 LAND_RETRIES = 2     # _tick_land.LAND_RETRIES: extra bin/land runs of a branch refused 3 at the same head
 FAILURES = 2         # consecutive failed wakes that hold a supervisor (a task-master or the Board Master) for the backoff
 _AGENT_TOOLS = ("Agent", "Task")
@@ -132,6 +134,8 @@ def _stuck(sig: Signals, th: Thresholds, now: datetime) -> bool:
     if not sig.journal.ready or sig.land_refusal is None or sig.land_since is None:
         return False
     code, tries = sig.land_refusal
+    if code == LAND_DIRECTOR:   # bin/land says « tell the Director »: nothing the tick or a session can retry, no age to wait
+        return True
     retrying = code == 1 or (code == 3 and tries < LAND_RETRIES)
     return not retrying and _age(sig.land_since, now) >= th.land_s
 

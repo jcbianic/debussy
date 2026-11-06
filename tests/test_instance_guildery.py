@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.support import ROOT, tmp_home
@@ -65,6 +66,39 @@ class GuilderyInstance(unittest.TestCase):
         self.assertIn("Persistent=true", (sd / "guildery-tick.timer").read_text())
         self.assertIn("GUILDERY_INSTANCE=guildery", (sd / "guildery-.service.d/instance.conf").read_text())
         self.assertEqual(subprocess.run(["bash", "-n", str(sd / "install")]).returncode, 0)
+
+    def _watch(self, state):
+        """Runs tick-watch with a fake `systemctl` whose is-active says `state`; returns (rc, calls, event lines)."""
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "bin").mkdir()
+            fake = d / "bin/systemctl"
+            fake.write_text(f'#!/bin/sh\necho "$@" >> {d}/calls\n[ "$2" = is-active ] && {{ echo {state}; [ {state} = active ]; exit; }}\nexit 0\n')
+            fake.chmod(0o755)
+            env = {**os.environ, "PATH": f"{d}/bin:{os.environ['PATH']}", "GUILDERY_HOME": str(d)}
+            rc = subprocess.run([str(SRC / "systemd/tick-watch")], env=env).returncode
+            calls = (d / "calls").read_text().splitlines()
+            events = [json.loads(l) for f in (d / "memory/log/events").glob("*.jsonl") for l in f.read_text().splitlines()] \
+                if (d / "memory/log").exists() else []
+            return rc, calls, events
+
+    def test_tick_watch_leaves_an_active_timer_alone(self):
+        rc, calls, events = self._watch("active")
+        self.assertEqual((rc, events), (0, []))
+        self.assertFalse(any(" start " in f" {c} " for c in calls))
+
+    def test_tick_watch_restarts_a_stopped_timer_and_logs_it(self):
+        rc, calls, events = self._watch("inactive")
+        self.assertEqual(rc, 0)
+        self.assertIn("--user start guildery-tick.timer", calls)
+        self.assertEqual([(e["kind"], e["state"], e["action"]) for e in events], [("tick.timer_down", "inactive", "restarted")])
+
+    def test_tick_watch_units_are_installed(self):
+        text = (SRC / "systemd/install").read_text()
+        self.assertIn("guildery-tick-watch.timer", text)
+        self.assertIn("guildery-tick-watch.service", text)
+        self.assertIn("OnCalendar", (SRC / "systemd/guildery-tick-watch.timer").read_text())
 
 
 if __name__ == "__main__":
