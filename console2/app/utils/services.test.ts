@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { landingBlock, servicesCommand, waitBack } from "./services.ts";
+import { healthProbe, landingBlock, servicesCommand, waitBack } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
@@ -49,4 +49,18 @@ test("waitBack : une sonde qui répond encore (la relance n'a pas commencé) n'e
   assert.equal(p.calls.probe, 4);
   const never = probeOf([true]);
   assert.equal(await waitBack(never.probe, never.sleep, 3), false);
+});
+
+test("healthProbe : /api/health qui répond 200 avec ok:false (la passerelle est tombée) est un échec, ok:true une réponse", async () => {
+  await assert.rejects(healthProbe(async () => ({ ok: false, core: false, reason: "le cœur ne répond pas en 3 s" }))(), /le cœur ne répond pas/);
+  await assert.rejects(healthProbe(async () => ({ ok: false }))());
+  await assert.rejects(healthProbe(async () => null)());
+  assert.deepEqual(await healthProbe(async () => ({ ok: true, core: true }))(), { ok: true, core: true });
+});
+
+test("waitBack avec healthProbe : la passerelle seule redémarre, /api/health répond ok:false puis ok:true, la page se recharge", async () => {
+  const answers = [{ ok: true }, { ok: false }, { ok: false }, { ok: true }];
+  let i = 0;
+  assert.equal(await waitBack(healthProbe(async () => answers[Math.min(i++, answers.length - 1)]), async () => {}, 10), true);
+  assert.equal(i, 4);
 });

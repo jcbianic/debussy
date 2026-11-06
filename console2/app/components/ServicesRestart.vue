@@ -25,7 +25,7 @@ async function restart() {
   }
   restarting.value = true;
   toast.add({ title: L.services.done(L.services.unit[unit] ?? unit), description: L.services.back, icon: "i-lucide-check", color: "success" });
-  if (await waitBack(() => gw.get<unknown>("/api/health"), sleep)) location.reload();
+  if (await waitBack(healthProbe(() => gw.get<{ ok?: boolean; reason?: string }>("/api/health")), sleep)) location.reload();
   else {
     restarting.value = false;
     toast.add({ title: L.services.notBack, icon: "i-lucide-triangle-alert", color: "warning" });

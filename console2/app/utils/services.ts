@@ -13,6 +13,14 @@ export const landingBlock = (cards: readonly Landing[]): string | null => {
   return running ? L.services.landing(running.title ?? running.task) : null;
 };
 
+// /api/health répond 200 même quand le cœur est tombé : `{ ok: false, core: false, reason }`. Pour waitBack, « ok:false » doit être un échec de la sonde, sinon
+// une relance de la seule passerelle ne passerait jamais par « tombé » et la page ne se rechargerait pas. La requête est injectée.
+export const healthProbe = <T extends { ok?: boolean; reason?: string } | null | undefined>(fetchHealth: () => Promise<T>) => async (): Promise<NonNullable<T>> => {
+  const health = await fetchHealth();
+  if (!health || !health.ok) throw new Error(health?.reason ?? "le service ne répond pas");
+  return health;
+};
+
 export const WAIT_BACK_MS = 1000;
 export const WAIT_BACK_TRIES = 60;
 
