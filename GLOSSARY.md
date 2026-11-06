@@ -11,7 +11,7 @@ The context-independent part of the software: what any instance needs to run (th
 _Avoid_: Engine, kernel
 
 **Extension**:
-An optional capability that an instance enables or not. Today `operating/modules.json` lists them (`voix`, `discord`, `vpn`), each with a switch or a list of files.
+An optional capability that an instance enables or not. Today `operating/modules.json` lists them (`voix`, `discord`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
