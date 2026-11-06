@@ -225,3 +225,16 @@ def test_an_orchestrated_card_counts_building_and_go_sent_from_its_go():
     assert steps.entered_at(no_reply) == "2026-11-03T11:00:00Z"
     # une carte classique garde l'entrée de son run
     assert steps.entered_at(_card(run=wake)) == "2026-11-03T11:00:00Z"
+
+
+def test_an_orchestrated_card_in_building_has_one_open_pass_from_its_go():
+    """Un build orchestré ne démarre pas de session improve-<id> : sans run, « Construction » court quand même depuis le Go."""
+    from guildery_gateway import detail
+    now = datetime(2026, 11, 3, 11, 59, tzinfo=timezone.utc)
+    b = next(s for s in detail._steps({**_card(orch_step="building"), "run": None}, [], "building", now) if s.id == "building")
+    assert b.status == "now" and [(p.enteredAt, p.leftAt) for p in b.passes] == [("2026-11-03T08:59:00Z", None)]
+    assert b.ms == 3 * 3600_000
+    # une carte classique avec sa session en cours : un seul passage, celui du run
+    run = {"id": "s-z9", "status": "running", "started_at": "2026-11-03T12:00:00+01:00"}
+    classic = next(s for s in detail._steps(_card(run=run), [run], "building", now) if s.id == "building")
+    assert [(p.enteredAt, p.leftAt) for p in classic.passes] == [("2026-11-03T11:00:00Z", None)]
