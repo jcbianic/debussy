@@ -62,16 +62,16 @@ export function summaryOf(t: TimelineView, ctx: SummaryContext): SummaryPart[] {
   out.push({ text: "." });
   if (t.live) {
     const open = t.phases.flatMap((p) => p.waits).find((w) => w.open);
-    if (open) out.push({ text: " Elle attend toi depuis " }, { text: fmtSec(open.seconds), bold: true }, { text: "." });
+    if (open) out.push({ text: " Elle t'attend depuis " }, { text: fmtSec(open.seconds), bold: true }, { text: "." });
     return out;
   }
   const pct = barSplit(t.workSec, t.waitSec, t.systemSec);
   const bits: SummaryPart[][] = [];
-  if (t.waitSec > 0) bits.push([{ text: "attendu toi " }, { text: fmtSec(t.waitSec), bold: true }, { text: ` (${pct.wait} %)` }]);
+  if (t.waitSec > 0) bits.push([{ text: "attendu ta réponse " }, { text: fmtSec(t.waitSec), bold: true }, { text: ` (${pct.wait} %)` }]);
   if (t.workSec > 0) bits.push([{ text: "travaillé " }, { text: fmtSec(t.workSec), bold: true }, { text: ` (${pct.work} %)` }]);
   if (t.systemSec > 0) bits.push([{ text: "attendu le système " }, { text: fmtSec(t.systemSec), bold: true }, { text: ` (${pct.system} %)` }]);
   if (!bits.length) return out;
-  out.push({ text: " La carte a " });
+  out.push({ text: " Elle a " });
   bits.forEach((b, i) => out.push(...(i > 0 ? [{ text: i === bits.length - 1 ? " et " : ", " }] : []), ...b));
   out.push({ text: "." });
   return out;

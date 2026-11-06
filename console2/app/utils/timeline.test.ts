@@ -42,13 +42,13 @@ test("la largeur d'un bloc de phase est relative à la plus longue, jamais sous 
 
 test("la phrase d'une carte livrée : durée, coût, puis où est passé le temps", () => {
   assert.equal(summaryText(summaryOf(tl(), { delivered: true })),
-    "Livrée en 3 h 18, 7,26 $. La carte a attendu toi 1 h 20 (40 %), travaillé 1 h 24 (43 %) et attendu le système 34 min (17 %).");
+    "Livrée en 3 h 18, 7,26 $. Elle a attendu ta réponse 1 h 20 (40 %), travaillé 1 h 24 (43 %) et attendu le système 34 min (17 %).");
 });
 
 test("la phrase d'une carte en cours dit depuis quand, et l'attente du Directeur ouverte", () => {
   const live = tl({ live: true, totalSec: 4320, workSec: 4320, waitSec: 0, systemSec: 0, costUsd: 2.1,
     phases: [phase("validation", { open: true, waits: [{ start: "2026-11-05T10:00:00Z", end: "2026-11-05T10:12:00Z", kind: "ask", seconds: 720, open: true }] })] });
-  assert.equal(summaryText(summaryOf(live, { delivered: false })), "En cours depuis 1 h 12, 2,10 $. Elle attend toi depuis 12 min.");
+  assert.equal(summaryText(summaryOf(live, { delivered: false })), "En cours depuis 1 h 12, 2,10 $. Elle t'attend depuis 12 min.");
   const noCost = tl({ live: true, totalSec: 600, workSec: 600, waitSec: 0, systemSec: 0, costUsd: undefined });
   assert.equal(summaryText(summaryOf(noCost, { delivered: false })), "En cours depuis 10 min.");
 });
