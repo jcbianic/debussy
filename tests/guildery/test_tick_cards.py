@@ -991,7 +991,7 @@ class Grants(Cards):
 
 
 class Identity(Cards):
-    """Slice 1 of operating/session-module.md (§ 11.3, C1-C4, C6-C8, C11, C12): the card's session card-<id> goes through
+    """Slice 1 of operating/session-module.md (§ 11.3, C1-C4, C6-C8, C11-C13): the card's session card-<id> goes through
     Identities, and a delivered or closed card closes it for good."""
 
     def ident(self, cid="d1", closed=False):
@@ -1099,6 +1099,52 @@ class Identity(Cards):
         self.assertIn("carte d1 fermée (delivered)", text)
         self.assertIn("encore un détail", text)
         self.assertEqual(self.state()["told"], 2)
+
+    def rebasing(self, cid="d1", status="running"):
+        self.session("rb1", f"card-rebase-{cid}", "", self.now - timedelta(seconds=60), status=status)
+
+    def test_c13_a_card_whose_rebase_session_runs_is_neither_started_nor_resumed(self):
+        """main's rule (card-<id> left alone while card-rebase-<id> runs in its worktree) holds through Identities."""
+        self.armed()
+        self.rebasing()
+        self.step()                                   # no run of card-d1: no start
+        self.assertEqual((self.opens(), self.ident(), self.runs_said()), ([], None, []))
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="failed")
+        self.answer()
+        self.step()                                   # an answer and a failed run: neither relayed nor nudged
+        self.assertEqual((self.opens(), self.all_tells(), self.state()["told"] if (self.home / "runtime/cards/d1.engine.json").exists() else 0),
+                         ([], [], 0))
+        self.put("runtime/sessions/rb1.json", {**self.record("rb1"), "status": "done"})
+        self.step()                                   # the rebase over: the answer resumes card-d1, never card-rebase-d1
+        [(launch, _)] = self.opens()
+        self.assertEqual((self.record(launch.id)["role"], self.record(launch.id)["resumed_from"]), ("card-d1", "r1"))
+        self.assertEqual(self.record("rb1")["status"], "done")
+
+    def test_c13_a_landed_card_is_not_drained_while_its_rebase_session_runs(self):
+        """A landing closes card-<id> as a drain; while card-rebase-<id> runs, the drain is not served (it would resume card-<id>
+        beside it in the same worktree); it is once the rebase ends, then the session closes. card-rebase-<id> is never closed."""
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nle dernier mot\n")
+        self.rebasing()
+        self.landed()
+        self.step()
+        self.step()
+        self.assertEqual((self.opens(), self.ident()["state"], self.ident()["closing"]["reason"]), ([], "closing", "delivered"))
+        self.assertEqual((self.agent.stopped, self.record("rb1")["status"]), ([], "running"))
+        self.assertFalse((self.home / "memory/log/identities/card-rebase-d1.json").exists())
+        self.put("runtime/sessions/rb1.json", {**self.record("rb1"), "status": "done"})
+        self.step()                                   # the drain: the message waited is delivered to card-d1
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["role"], "card-d1")
+        self.assertIn("le dernier mot", launch.prompt_file.read_text())
+        self.agent.finish(launch.id, result="ok")
+        self.svc.wait(launch.id)
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+        self.assertFalse((self.home / "memory/log/identities/closed/card-rebase-d1.json").exists())
 
     def test_c11_a_validated_mother_closes_its_session(self):
         self.armed()

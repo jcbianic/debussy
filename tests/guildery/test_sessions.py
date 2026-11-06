@@ -623,6 +623,19 @@ class IdentityGuard(Case):
         self.closed("card-d5")
         self.assertEqual(self.code(lambda: self.svc.tell(told.run, "x"))[1], "CLOSED")
 
+    def test_i27_a_resident_open_of_a_closed_identity_is_refused_closed(self):
+        """The junction with main's resident (operating/session-module.md § 17.1): the guard covers open(resident=) too, before
+        its own refusals, and nothing is launched nor recorded."""
+        self.closed("tm-a")
+        n, recs = len(self.agent.launches), sorted((self.home / "runtime/sessions").glob("*.json"))
+        code, cause, reason = self.code(lambda: self.svc.open("tm-a", "hi", resident="/fifo/tm-a.fifo"))
+        self.assertEqual((code, cause), (3, "CLOSED"))
+        self.assertIn("session fermée (delivered", reason)
+        self.assertEqual(self.code(lambda: self.svc.open("tm-a", "hi", resident="/fifo/tm-a.fifo", identity="tm-a"))[:2], (3, "CLOSED"))
+        self.assertEqual((len(self.agent.launches), sorted((self.home / "runtime/sessions").glob("*.json"))), (n, recs))
+        self.svc.open("tm-b", "hi", resident="/fifo/tm-b.fifo")   # an open identity: resident as before
+        self.assertEqual(self.agent.launches[-1][0].resident, "/fifo/tm-b.fifo")
+
     def test_hold_turns_a_refused_resume_into_held_and_the_message_stays(self):
         s = self.idle("governor")
         self.put("operating/PAUSE", "")

@@ -563,6 +563,29 @@ class Rebase(Orchestrated):
         [text] = [t for t in self.told() if "are spent (2 tries)" in t]
         self.assertIn("exit 2", text)
 
+    def test_c14_the_landing_of_a_rebased_card_drains_card_id_and_leaves_its_rebase_session_alone(self):
+        """operating/session-module.md § 17.1: after a card-rebase-<id> moved the head, the landing tells card-<id> and closes it as
+        a drain (`delivered`); card-rebase-<id> is not told, not stopped, and no identity of it is closed."""
+        self.ready()
+        self.run_of_card()
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+        self.land()
+        [rebase] = self.rebases()
+        self.rebase_ends()
+        self.git_.heads[SLUG], self.git_.ahead["b" * 40] = "b" * 40, 1
+        self.run_answer = (0, "bin/land: landed\n")
+        self.land()
+        launches = [l for l, _ in self.agent.launches]
+        self.assertEqual([self.record(l.id)["role"] for l in launches], [f"card-rebase-{CID}", f"card-{CID}"])
+        self.assertIn("landed (exit 0)", launches[-1].prompt_file.read_text())
+        self.assertEqual(self.record(launches[-1].id)["resumed_from"], "r1")
+        doc = json.loads((self.home / f"memory/log/identities/card-{CID}.json").read_text())
+        self.assertEqual((doc["state"], doc["closing"]["reason"]), ("closing", "delivered"))
+        self.assertEqual((self.record(rebase.id)["status"], self.agent.stopped), ("done", []))
+        idents = self.home / "memory/log/identities"
+        self.assertEqual(sorted(p.name for p in idents.rglob(f"card-rebase-{CID}*")), [])
+        self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}").exists())
+
     def test_a_landing_removes_the_rebase_state(self):
         self.ready()
         self.run_of_card()
