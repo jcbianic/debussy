@@ -990,6 +990,137 @@ class Grants(Cards):
                 self.assertEqual(self.opens(), [])
 
 
+class Identity(Cards):
+    """Slice 1 of operating/session-module.md (§ 11.3, C1-C4, C6-C8, C11, C12): the card's session card-<id> goes through
+    Identities, and a delivered or closed card closes it for good."""
+
+    def ident(self, cid="d1", closed=False):
+        p = self.home / "memory/log/identities" / ("closed" if closed else "") / f"card-{cid}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def landed(self, cid="d1"):
+        p = self.home / f"memory/log/events/{self.now.date().isoformat()}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"ts": self.now.isoformat(timespec="seconds"), "kind": "land.ok", "slug": f"improve-{cid}"}) + "\n")
+
+    def built(self, cid="d1"):
+        self.answer(cid)
+        self.line(cid, "build", worktree=f".worktrees/improve-{cid}", branch=f"improve-{cid}")
+        self.line(cid, "ready")
+
+    def all_tells(self):
+        return sorted(p.name for p in (self.home / "runtime/tell").rglob("*.md")) if (self.home / "runtime/tell").is_dir() else []
+
+    def test_c1_the_start_is_a_send_of_the_identity(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["identity"], "card-d1")
+        doc = self.ident()
+        self.assertEqual((doc["state"], doc["keys"], doc["charter"]["items"]), ("open", ["start"], ["proposal-d1"]))
+        self.assertEqual([e["event"] for e in self.runs_said()], ["start"])
+
+    def test_c2_an_answer_resumes_with_its_key_and_the_cursor_moves(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertEqual(self.state()["told"], 1)
+        self.assertIn("answers-1", self.ident()["keys"])
+        self.assertTrue(self.ident()["adopted"])
+        self.assertEqual([e["event"] for e in self.runs_said()], ["told", "resume"])
+
+    def test_c3_an_answer_replayed_after_a_crash_is_not_relayed_twice(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        self.put("runtime/cards/d1.engine.json", {**self.state(), "told": 0})   # the cursor was never written
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(len(self.all_tells()), 1)
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_c4_a_nudge_held_by_a_pause_counts_once_when_it_is_delivered(self):
+        self.armed()
+        self.put_run(status="failed")
+        self.put("operating/PAUSE", "maintenance\n")
+        self.step()
+        self.step()
+        self.assertEqual((self.opens(), self.state()["respawns"], self.state()["held_why"]), ([], 0, "PAUSE"))
+        self.assertEqual(len(self.all_tells()), 1)                    # one nudge waits, not one a pass
+        (self.home / "operating/PAUSE").unlink()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("Relance du moteur", launch.prompt_file.read_text())
+        self.assertEqual((self.state()["respawns"], self.state()["held_since"]), (1, ""))
+        self.assertEqual([(e["event"], e.get("why")) for e in self.runs_said()][-1], ("resume", "reprise 1/2"))
+
+    def test_c6_a_card_landed_before_the_slice_is_closed_at_the_cards_step(self):
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.landed()
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+        self.assertIsNone(self.ident())
+        self.assertIn("cards: d1 closed (delivered)", self.cards_log())
+        self.step()
+        self.assertEqual(len([l for l in self.cards_log() if "closed (" in l]), 1)
+        self.assertEqual(self.opens(), [])
+
+    def test_c7_a_close_verdict_during_a_run_stops_it(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.answer(verdict="close")
+        self.step()
+        self.assertEqual([r.id for r in self.agent.stopped], [launch.id])
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "abandoned")
+        self.assertEqual(self.record(launch.id)["status"], "stopped")
+
+    def test_c8_an_answer_to_a_closed_card_is_one_escalation_and_no_resume(self):
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.landed()
+        self.step()
+        self.answer(verdict="refuse", text="encore un détail")
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        [(name, text)] = self.mails().items()
+        self.assertEqual(name, "card-closed-d1.md")
+        self.assertIn("carte d1 fermée (delivered)", text)
+        self.assertIn("encore un détail", text)
+        self.assertEqual(self.state()["told"], 2)
+
+    def test_c11_a_validated_mother_closes_its_session(self):
+        self.armed()
+        self.line("d1", "child", "engine", id="d2")
+        self.put_run(status="done")
+        self.answer(verdict="validate")
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+
+    def test_c12_messages_given_back_by_a_closure_are_escalated(self):
+        self.armed()
+        self.put_run(status="running")
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nle bouton\n")
+        self.answer(verdict="close")
+        self.step()
+        mails = self.mails()
+        self.assertIn("card-unsent-d1.md", mails)
+        self.assertIn("le bouton", mails["card-unsent-d1.md"])
+        self.assertEqual(self.all_tells(), [])
+        self.assertEqual(len(list((self.home / "memory/log/identities/closed/card-d1.unsent").glob("*.md"))), 1)
+
+
 ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
 
 

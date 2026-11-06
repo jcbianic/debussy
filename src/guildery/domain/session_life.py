@@ -23,7 +23,7 @@ IDENTITIES = "memory/log/identities"          # the identity files (relative to 
 CLOSED = IDENTITIES + "/closed"
 LOCKS = "runtime/identities"                  # the locks and the inboxes of before the first run
 FROZEN = ("cwd", "items", "release", "dept", "context", "where", "senders", "memo")
-EVOLVING = ("model", "effort", "tools", "run_budget_usd", "alert_usd", "total_usd")
+EVOLVING = ("model", "effort", "tools", "run_budget_usd", "alert_usd", "total_usd", "permissions")
 KEYS_KEPT = 64                                # the idempotence keys an identity remembers
 PATHS = ("tell", "open", "deliver")
 
@@ -73,6 +73,7 @@ class Charter:
     run_budget_usd: Optional[float] = None
     alert_usd: Optional[float] = None
     total_usd: Optional[float] = None
+    permissions: Optional[dict] = None   # Claude Code's permissions of its runs (Sessions.open `permissions`: deny, additionalDirectories)
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,9 @@ def charter_of(doc: object) -> Charter:
                 raise ValueError(f.name)
         elif f.name == "tools":
             if v is not None and not isinstance(v, str):
+                raise ValueError(f.name)
+        elif f.name == "permissions":
+            if v is not None and not isinstance(v, dict):
                 raise ValueError(f.name)
         elif not isinstance(v, str):
             raise ValueError(f.name)
