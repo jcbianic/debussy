@@ -21,6 +21,7 @@ from guildery.service._tick_pass import Pass, Ports  # noqa: E402
 from guildery.service._usage import UsageReport  # noqa: E402
 from guildery.service.converse import ConverseError, Spawned, Turn  # noqa: E402
 from guildery.service.heartbeat import STOP, Heartbeat  # noqa: E402
+from guildery.service.identities import Identities  # noqa: E402
 from guildery.service.talk import Talk  # noqa: E402
 from tests.guildery.test_sessions import CONF, NOW, Case  # noqa: E402
 
@@ -131,6 +132,7 @@ class Beat(Case):
         ports = Ports(sessions=self.svc, talk=talk, converse=self.conv, git=self.git_, run=run,
                       background=lambda argv, log: self.bg.append((argv, log)), verify=verify, notify=notify,
                       usage=lambda: self.report, wake=wake, drain=lambda **kw: self.drained.append(kw))
+        ports.identities = Identities(self.svc, self.store, settings, home=self.home, clock=lambda: self.now)
         return Heartbeat(p, ports)
 
     def log(self) -> list[str]:

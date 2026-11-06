@@ -181,6 +181,8 @@ class Heartbeat:
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
         from guildery.service.custody import Custody, slots_of
         ports.custody = Custody(home, store, clock=p.clock, slots=slots_of(settings))
+        from guildery.service.identities import Identities
+        ports.identities = Identities(sessions, store, settings, home=home, clock=p.clock, environ=env)
         return cls(p, ports)
 
     def steps(self) -> tuple[str, ...]:

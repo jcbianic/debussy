@@ -32,10 +32,12 @@ one log line per head.
 An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in the same worktree and
 branch, improve-<id>, but its readiness is its journal's, not a session's end: its branch is taken once the journal says `ready`
 and no run of its session card-<id> goes, whether or not an improve-<id> session ever ran. The gates are the same; what the land
-mails say goes to its session by Sessions.tell (the last run of card-<id>), to the governor only if no such run exists
-(or, SUP-14, to the Board Master's inbox while it holds the escalations: guildery.service._tick_escalate). A landing
-(exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path. A card with a context
-(journal armed context != "", Tempo) is never landed: no land, no proof mail, no tell (its PR is `pr`'s).
+mails say goes to its session, the identity card-<id> (Identities.send, awaited: guildery.service.identities), to the governor
+only if no run of it exists or its session is closed (or, SUP-14, to the Board Master's inbox while it holds the escalations:
+guildery.service._tick_escalate). A landing (exit 0) is told to the session too, for its last `say update`, then its session is
+closed as a drain (`delivered`: that last turn runs, then the cards step finds it idle and closed). The hold and the code 4 keep
+their path. A card with a context (journal armed context != "", Tempo) is never landed: no land, no proof mail, no tell (its
+PR is `pr`'s), and its session is not closed here (see _tick_cards).
 
 Step 2c pr, next to land: that card, once its journal says `ready` and no run of card-<id> goes, is delivered as a PR the Director
 merges (never the tick). In the worktree card_journal.build made, <INKLYNE_DIR>/.worktrees/<branch>, on the branch of its last `build`
@@ -49,8 +51,8 @@ production branch), repo or test; it is skipped under --followup, NO_BUILD and N
 wired context would take (`cd <worktree> && …`) and runs and writes nothing. Every command goes through `_allowed`, a
 white list: any argv it does not name, or that an entry of the context's `never` opens, is one log line and no call. A command that
 fails stops the delivery there, no push after it. A failure after the fetch (a conflicted rebase, aborted by `git rebase --abort`,
-a red test, the push, `gh pr create`) is told once to card-<id> (or, with no run of it, escalated as land's are) and runtime/pr/<id>
-says `<conflict|test|push|gh> <head>` (the branch's commit): a later pass on that head does nothing, a new head tries again.
+a red test, the push, `gh pr create`) is told once to card-<id> (or, with no run of it or its session closed, escalated as land's are) and
+runtime/pr/<id> says `<conflict|test|push|gh> <head>` (the branch's commit): a later pass on that head does nothing, a new head tries again.
 
 Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
 runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and w + m < POOL_MAX) the oldest becomes one `from:
@@ -330,22 +332,35 @@ def _rebase(p: Pass, x: Ports, slug: str, head: str) -> bool:
 
 def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, orchestrated: bool = False,
          lead: str = "From bin/land, through the tick") -> None:
-    """What bin/land or the gates have to say about `slug`: told to its orchestrator's last run (`owner`, Sessions.tell with sender
-    `engine`, whose header says it is a relay: queued on disk even when no resume is possible) or, with no such run, a `from: land`
-    mail to the governor; for an orchestrated card with no run, an escalation (_tick_escalate: the Board Master's inbox while it
-    holds them, SUP-14)."""
-    if owner is None:
-        mail = f"from: land\n\n{text}\n"
-        if not orchestrated:
-            return p.post("governor", key, mail)
-        if _tick_escalate.escalate(p, x, "land", key, slug.removeprefix("improve-"), mail) == "boardmaster":
-            p.log(f"land: {slug} {key.split('-', 1)[0]}, told to the boardmaster")
-        return
+    """What bin/land or the gates have to say about `slug`: told to its orchestrator, the identity card-<id> when a run of it exists
+    (`owner`; Identities.send with sender `engine`, whose header says it is a relay: queued even when no resume is possible) or,
+    with no such run, a `from: land` mail to the governor; for an orchestrated card with no run or a closed session, an escalation
+    (_tick_escalate: the Board Master's inbox while it holds them, SUP-14)."""
+    if owner is not None:
+        name = f"card-{slug.removeprefix('improve-')}"
+        try:
+            sent = x.identities.send(name, f"{lead}: {text}", sender="engine", awaited=True)
+            return p.log(f"land: {slug} told to {name} ({sent.outcome}{': ' + sent.reason if sent.reason else ''})")
+        except SessionError as e:   # the message is already queued unless it was invalid (2) or the session is closed (3 CLOSED)
+            p.log(f"land: tell {slug} to {name} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
+            if e.cause != "CLOSED":
+                return
+    mail = f"from: land\n\n{text}\n"
+    if not orchestrated:
+        return p.post("governor", key, mail)
+    if _tick_escalate.escalate(p, x, "land", key, slug.removeprefix("improve-"), mail) == "boardmaster":
+        p.log(f"land: {slug} {key.split('-', 1)[0]}, told to the boardmaster")
+
+
+def _close(p: Pass, x: Ports, slug: str) -> None:
+    """A landed orchestrated card: its session card-<id> is closed `delivered` as a drain (the « landed » turn runs first)."""
+    name = f"card-{slug.removeprefix('improve-')}"
     try:
-        x.sessions.tell(owner, f"{lead}: {text}", sender="engine")
-        p.log(f"land: {slug} told to {owner}")
-    except SessionError as e:   # the message is already queued unless it was invalid (2)
-        p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
+        done = x.identities.close(name, "delivered", by="tick", note=f"bin/land {slug} ok", drain=True)
+        p.log(f"land: {name} {done.state} (delivered)")
+    except SessionError as e:   # no run of it (1): nothing to close
+        if e.code != 1:
+            p.log(f"land: close of {name} failed ({e.code}): {e.reason}")
 
 
 def _land_improvements(p: Pass, x: Ports) -> None:
@@ -441,6 +456,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug, p.runtime / "land.rebase" / slug)
         if journal is not None:
             _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner, True)
+            _close(p, x, slug)
     else:
         _, at, tries = _refusal(_read(land_dir / slug))
         tries = tries + 1 if code == 3 and at == head else 0

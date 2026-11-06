@@ -563,12 +563,110 @@ class Rebase(Orchestrated):
         [text] = [t for t in self.told() if "are spent (2 tries)" in t]
         self.assertIn("exit 2", text)
 
+    def test_c14_the_landing_of_a_rebased_card_drains_card_id_and_leaves_its_rebase_session_alone(self):
+        """operating/session-module.md § 17.1: after a card-rebase-<id> moved the head, the landing tells card-<id> and closes it as
+        a drain (`delivered`); card-rebase-<id> is not told, not stopped, and no identity of it is closed."""
+        self.ready()
+        self.run_of_card()
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+        self.land()
+        [rebase] = self.rebases()
+        self.rebase_ends()
+        self.git_.heads[SLUG], self.git_.ahead["b" * 40] = "b" * 40, 1
+        self.run_answer = (0, "bin/land: landed\n")
+        self.land()
+        launches = [l for l, _ in self.agent.launches]
+        self.assertEqual([self.record(l.id)["role"] for l in launches], [f"card-rebase-{CID}", f"card-{CID}"])
+        self.assertIn("landed (exit 0)", launches[-1].prompt_file.read_text())
+        self.assertEqual(self.record(launches[-1].id)["resumed_from"], "r1")
+        doc = json.loads((self.home / f"memory/log/identities/card-{CID}.json").read_text())
+        self.assertEqual((doc["state"], doc["closing"]["reason"]), ("closing", "delivered"))
+        self.assertEqual((self.record(rebase.id)["status"], self.agent.stopped), ("done", []))
+        idents = self.home / "memory/log/identities"
+        self.assertEqual(sorted(p.name for p in idents.rglob(f"card-rebase-{CID}*")), [])
+        self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}").exists())
+
     def test_a_landing_removes_the_rebase_state(self):
         self.ready()
         self.run_of_card()
         self.put(f"runtime/land.rebase/{SLUG}", f"1 {'b' * 40}\n")
         self.land()
         self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}").exists())
+
+
+class Closure(Orchestrated):
+    """Slice 1 of operating/session-module.md (C5): the landing is told to card-<id> through Identities, then its session closes
+    as a drain: the run that carries « landed » ends, and the next cards step finds it closed for good."""
+
+    def closed(self):
+        p = self.home / f"memory/log/identities/closed/card-{CID}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def test_c5_a_landing_closes_the_session_once_its_last_turn_is_over(self):
+        self.ready()
+        self.run_of_card()
+        self.land()
+        [(resume, _)] = self.agent.launches
+        self.assertIn("landed (exit 0)", resume.prompt_file.read_text())
+        doc = json.loads((self.home / f"memory/log/identities/card-{CID}.json").read_text())
+        self.assertEqual((doc["state"], doc["closing"]["reason"], doc["closing"]["note"]), ("closing", "delivered", f"bin/land {SLUG} ok"))
+        self.agent.finish(resume.id, result="updated")
+        self.svc.wait(resume.id)
+        self.put("operating/prompts/orchestrator.md", "You run card {{CARD_ID}}.\n")
+        self.beat().step("cards")
+        self.assertEqual(self.closed()["closed"]["reason"], "delivered")
+        self.assertIn(f"cards: {CID} closed (delivered)", self.log())
+        self.assertEqual(len(self.agent.launches), 1)
+
+    def test_what_land_says_to_a_closed_session_is_escalated_not_told(self):
+        self.ready()
+        self.run_of_card()
+        self.put(f"memory/log/identities/closed/card-{CID}.json",
+                 {"v": 1, "name": f"card-{CID}", "role": f"card-{CID}", "thread": "", "state": "closed", "created_at": "x", "created_by": "tick",
+                  "charter": {}, "keys": [], "lineage": [], "closing": None,
+                  "closed": {"at": "2026-11-03T12:00:00+01:00", "by": "tick", "reason": "abandoned", "note": ""}})
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+        self.land()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"land-{SLUG}.md"])
+
+
+CLOSED_DOC = {"v": 1, "name": f"card-{CID}", "role": f"card-{CID}", "thread": "", "state": "closed", "created_at": "x", "created_by": "tick",
+              "charter": {}, "keys": [], "lineage": [], "closing": None,
+              "closed": {"at": "2026-11-03T12:00:00+01:00", "by": "tick", "reason": "abandoned", "note": ""}}
+
+
+class ContextClosure(Delivered):
+    """Slice 1 beside main's step pr (a context card, Tempo): what the step says goes to card-<id> through Identities, a PR opened
+    is not a delivery (the session stays open: the Director merges on GitHub, nothing closes it `delivered`), and a closed
+    session is never resumed for it: the word goes up as land's do."""
+
+    def ident(self, closed=False):
+        p = self.home / "memory/log/identities" / ("closed" if closed else "") / f"card-{CID}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def test_c17_the_open_pr_is_told_through_the_identity_and_closes_nothing(self):
+        self.pr()
+        [text] = self.told()
+        self.assertIn(self.URL, text)
+        self.assertEqual((self.ident()["state"], self.ident()["closing"], self.ident(closed=True)), ("open", None, None))
+        self.settle()
+        self.land()                                   # step land: a context card is neither landed nor closed there
+        self.assertEqual((self.ident()["state"], len(self.told())), ("open", 1))
+
+    def test_c17_a_failure_for_a_closed_session_is_escalated_not_told(self):
+        self.put(f"memory/log/identities/closed/card-{CID}.json", CLOSED_DOC)
+        self.fails(*TEST)
+        self.pr()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"pr-{CID}-{HEAD[:12]}.md"])
+
+    def test_c17_the_open_pr_for_a_closed_session_is_escalated_not_told(self):
+        self.put(f"memory/log/identities/closed/card-{CID}.json", CLOSED_DOC)
+        self.pr()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"pr-{CID}.md"])
+        self.assertIn(self.URL, self.mails()[f"pr-{CID}.md"])
 
 
 class Routed(Orchestrated):

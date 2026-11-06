@@ -390,7 +390,7 @@ class SupervisorVerbs:
         try:
             told = self._sessions.tell(run, text or c.text.strip(), sender="taskmaster")
         except SessionError as e:
-            if e.code == 2:
+            if e.code == 2 or e.cause == "CLOSED":   # a closed session (operating/session-module.md § 10): nothing was written
                 raise _Refused(f"{c.verb}: {e.reason}") from e
             return f"{c.verb} {c.card}: queued for {run} ({e.reason})\n", "queued", None
         return f"{c.verb} {c.card}: {told.outcome}{' as ' + told.run if told.run else ''}\n", told.outcome, None

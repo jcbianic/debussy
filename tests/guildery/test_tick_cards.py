@@ -990,6 +990,230 @@ class Grants(Cards):
                 self.assertEqual(self.opens(), [])
 
 
+class Identity(Cards):
+    """Slice 1 of operating/session-module.md (§ 11.3, C1-C4, C6-C8, C11-C13): the card's session card-<id> goes through
+    Identities, and a delivered or closed card closes it for good."""
+
+    def ident(self, cid="d1", closed=False):
+        p = self.home / "memory/log/identities" / ("closed" if closed else "") / f"card-{cid}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def landed(self, cid="d1"):
+        p = self.home / f"memory/log/events/{self.now.date().isoformat()}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"ts": self.now.isoformat(timespec="seconds"), "kind": "land.ok", "slug": f"improve-{cid}"}) + "\n")
+
+    def built(self, cid="d1"):
+        self.answer(cid)
+        self.line(cid, "build", worktree=f".worktrees/improve-{cid}", branch=f"improve-{cid}")
+        self.line(cid, "ready")
+
+    def all_tells(self):
+        return sorted(p.name for p in (self.home / "runtime/tell").rglob("*.md")) if (self.home / "runtime/tell").is_dir() else []
+
+    def test_c1_the_start_is_a_send_of_the_identity(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["identity"], "card-d1")
+        doc = self.ident()
+        self.assertEqual((doc["state"], doc["keys"], doc["charter"]["items"]), ("open", ["start"], ["proposal-d1"]))
+        self.assertEqual([e["event"] for e in self.runs_said()], ["start"])
+
+    def test_c2_an_answer_resumes_with_its_key_and_the_cursor_moves(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertEqual(self.state()["told"], 1)
+        self.assertIn("answers-1", self.ident()["keys"])
+        self.assertTrue(self.ident()["adopted"])
+        self.assertEqual([e["event"] for e in self.runs_said()], ["told", "resume"])
+
+    def test_c3_an_answer_replayed_after_a_crash_is_not_relayed_twice(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        self.put("runtime/cards/d1.engine.json", {**self.state(), "told": 0})   # the cursor was never written
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(len(self.all_tells()), 1)
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_c4_a_nudge_held_by_a_pause_counts_once_when_it_is_delivered(self):
+        self.armed()
+        self.put_run(status="failed")
+        self.put("operating/PAUSE", "maintenance\n")
+        self.step()
+        self.step()
+        self.assertEqual((self.opens(), self.state()["respawns"], self.state()["held_why"]), ([], 0, "PAUSE"))
+        self.assertEqual(len(self.all_tells()), 1)                    # one nudge waits, not one a pass
+        (self.home / "operating/PAUSE").unlink()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("Relance du moteur", launch.prompt_file.read_text())
+        self.assertEqual((self.state()["respawns"], self.state()["held_since"]), (1, ""))
+        self.assertEqual([(e["event"], e.get("why")) for e in self.runs_said()][-1], ("resume", "reprise 1/2"))
+
+    def test_c6_a_card_landed_before_the_slice_is_closed_at_the_cards_step(self):
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.landed()
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+        self.assertIsNone(self.ident())
+        self.assertIn("cards: d1 closed (delivered)", self.cards_log())
+        self.step()
+        self.assertEqual(len([l for l in self.cards_log() if "closed (" in l]), 1)
+        self.assertEqual(self.opens(), [])
+
+    def test_c7_a_close_verdict_during_a_run_stops_it(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.answer(verdict="close")
+        self.step()
+        self.assertEqual([r.id for r in self.agent.stopped], [launch.id])
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "abandoned")
+        self.assertEqual(self.record(launch.id)["status"], "stopped")
+
+    def test_c8_an_answer_to_a_closed_card_is_one_escalation_and_no_resume(self):
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.landed()
+        self.step()
+        self.answer(verdict="refuse", text="encore un détail")
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        [(name, text)] = self.mails().items()
+        self.assertEqual(name, "card-closed-d1.md")
+        self.assertIn("carte d1 fermée (delivered)", text)
+        self.assertIn("encore un détail", text)
+        self.assertEqual(self.state()["told"], 2)
+
+    def rebasing(self, cid="d1", status="running"):
+        self.session("rb1", f"card-rebase-{cid}", "", self.now - timedelta(seconds=60), status=status)
+
+    def test_c13_a_card_whose_rebase_session_runs_is_neither_started_nor_resumed(self):
+        """main's rule (card-<id> left alone while card-rebase-<id> runs in its worktree) holds through Identities."""
+        self.armed()
+        self.rebasing()
+        self.step()                                   # no run of card-d1: no start
+        self.assertEqual((self.opens(), self.ident(), self.runs_said()), ([], None, []))
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="failed")
+        self.answer()
+        self.step()                                   # an answer and a failed run: neither relayed nor nudged
+        self.assertEqual((self.opens(), self.all_tells(), self.state()["told"] if (self.home / "runtime/cards/d1.engine.json").exists() else 0),
+                         ([], [], 0))
+        self.put("runtime/sessions/rb1.json", {**self.record("rb1"), "status": "done"})
+        self.step()                                   # the rebase over: the answer resumes card-d1, never card-rebase-d1
+        [(launch, _)] = self.opens()
+        self.assertEqual((self.record(launch.id)["role"], self.record(launch.id)["resumed_from"]), ("card-d1", "r1"))
+        self.assertEqual(self.record("rb1")["status"], "done")
+
+    def test_c13_a_landed_card_is_not_drained_while_its_rebase_session_runs(self):
+        """A landing closes card-<id> as a drain; while card-rebase-<id> runs, the drain is not served (it would resume card-<id>
+        beside it in the same worktree); it is once the rebase ends, then the session closes. card-rebase-<id> is never closed."""
+        self.armed()
+        self.built()
+        self.put_run(status="done")
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nle dernier mot\n")
+        self.rebasing()
+        self.landed()
+        self.step()
+        self.step()
+        self.assertEqual((self.opens(), self.ident()["state"], self.ident()["closing"]["reason"]), ([], "closing", "delivered"))
+        self.assertEqual((self.agent.stopped, self.record("rb1")["status"]), ([], "running"))
+        self.assertFalse((self.home / "memory/log/identities/card-rebase-d1.json").exists())
+        self.put("runtime/sessions/rb1.json", {**self.record("rb1"), "status": "done"})
+        self.step()                                   # the drain: the message waited is delivered to card-d1
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["role"], "card-d1")
+        self.assertIn("le dernier mot", launch.prompt_file.read_text())
+        self.agent.finish(launch.id, result="ok")
+        self.svc.wait(launch.id)
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+        self.assertFalse((self.home / "memory/log/identities/closed/card-rebase-d1.json").exists())
+
+    def test_c11_a_validated_mother_closes_its_session(self):
+        self.armed()
+        self.line("d1", "child", "engine", id="d2")
+        self.put_run(status="done")
+        self.answer(verdict="validate")
+        self.step()
+        self.assertEqual(self.ident(closed=True)["closed"]["reason"], "delivered")
+
+    def test_c12_messages_given_back_by_a_closure_are_escalated(self):
+        self.armed()
+        self.put_run(status="running")
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nle bouton\n")
+        self.answer(verdict="close")
+        self.step()
+        mails = self.mails()
+        self.assertIn("card-unsent-d1.md", mails)
+        self.assertIn("le bouton", mails["card-unsent-d1.md"])
+        self.assertEqual(self.all_tells(), [])
+        self.assertEqual(len(list((self.home / "memory/log/identities/closed/card-d1.unsent").glob("*.md"))), 1)
+
+
+class ContextIdentity(Wired):
+    """Slice 1 beside main's context cards (Tempo): the first message of card-<id> is Identities.send with the overlaid prompt and
+    a charter carrying the context and the product permissions; an unusable context writes no identity at all; a context card is
+    never landed, so its session is closed `delivered` by nobody (no land.ok): only the Director's close closes it, `abandoned`."""
+    BASE, SIBLING, TEMPO, context, ident = ContextPrompt.BASE, ContextPrompt.SIBLING, ContextPrompt.TEMPO, ContextPrompt.context, Identity.ident
+
+    def test_c15_the_start_of_a_context_card_is_a_send_with_the_overlay_and_the_context_charter(self):
+        self.context(self.TEMPO)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("tempo two", launch.prompt_file.read_text())        # the sibling's section, laid over Self's
+        self.assertNotIn("self two", launch.prompt_file.read_text())
+        self.assertEqual(self.record(launch.id)["identity"], "card-d1")
+        doc = self.ident()
+        self.assertEqual((doc["state"], doc["keys"], doc["charter"]["context"]), ("open", ["start"], "tempo"))
+        self.assertEqual(doc["charter"]["permissions"]["deny"], ["Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)"])
+        self.assertEqual(doc["charter"]["permissions"]["additionalDirectories"], [str(self.home / "inklyne")])
+
+    def test_c15_an_unusable_context_sends_nothing_and_writes_no_identity(self):
+        self.context(self.TEMPO, sibling=None)
+        self.step()
+        self.assertEqual((self.opens(), self.ident()), ([], None))
+        self.assertFalse((self.home / "runtime/identities").exists() and list((self.home / "runtime/identities").rglob("*.md")))
+
+    def test_c16_a_ready_context_card_whose_pr_is_open_stays_open_until_the_director_closes_it(self):
+        self.context(self.TEMPO)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.agent.finish(launch.id, result="ok")
+        self.svc.wait(launch.id)
+        self.answer()
+        self.line("d1", "build", worktree=str(self.home / "inklyne/.worktrees/d1-g2-x"), branch="d1-g2-x")
+        self.line("d1", "ready")
+        self.put("runtime/pr/d1", "open d1 https://github.com/libon/Libon-Tempo/pull/12\n")
+        cursor = self.home / "runtime/cards/d1.engine.json"
+        self.put("runtime/cards/d1.engine.json", {**(json.loads(cursor.read_text()) if cursor.exists() else {}), "told": 1})   # the Go relayed
+        self.step()
+        self.step()
+        self.assertEqual(len(self.opens()), 1)                        # ready: neither resumed nor nudged
+        self.assertEqual(self.ident()["state"], "open")               # no land.ok for a context card: no `delivered` closure
+        self.assertFalse((self.home / "memory/log/identities/closed/card-d1.json").exists())
+        self.answer(verdict="close")
+        self.step()
+        self.assertEqual(Identity.ident(self, closed=True)["closed"]["reason"], "abandoned")
+        self.assertIn("cards: d1 closed (abandoned)", self.cards_log())
+
+
 ROUTED = 'SUP_BM="on" SUP_BM_ACTS="{}"\n'
 
 
