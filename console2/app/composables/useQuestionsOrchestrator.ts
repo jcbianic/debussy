@@ -17,7 +17,7 @@ export function useQuestionsOrchestrator(card: () => Card, fallback: () => CardD
 
   // L'état vivant vient du composable (tours, réponses) ; le détail passé en paramètre sert de repli.
   const vm = computed(() => presentQuestions({
-    questions: cd.detail.value.questions.length ? cd.detail.value.questions : fallback().questions,
+    questions: cd.questions.value.length ? cd.questions.value : fallback().questions,
     pos: pos.value,
     drafts: cd.answerDrafts.value,
     mode: cd.mode.value,
