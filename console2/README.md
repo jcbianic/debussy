@@ -144,5 +144,5 @@ sont dans `app/utils/labels.ts` (objet `L`, auto-importé). Les écrans hors pé
 - `server/gateway/gateway.test.ts`, `server/gateway/artifact.test.ts`, `app/utils/cardView.test.ts` : ils importent le cœur
   de Debussy (`src/journal`, `src/gateway/live`, etc.), non vendu. Le test de contrat sera rejoué contre la passerelle Guildery ;
 - le superviseur Debussy, la page Versions et « Mettre à jour » (ADR 0013) : volontairement pas repris, et retirés de la console. Redémarrer la console ou la
-  passerelle se fait dans Instance › Machine › Services (commande `services-restart`). Le dépôt n'en contenait pas dans `proto/console`
+  passerelle se fait dans Instance › Machine › Services (commande `services-restart`), qui montre aussi le commit sur lequel tourne chaque pièce (console : son build ; passerelle : le commit lu au démarrage ; cœur et tick : la tête du checkout) face à la pointe de `origin/main` (`GET /api/services`). Le dépôt n'en contenait pas dans `proto/console`
   (seuls `CONSOLE_OUTPUT_DIR` / `CONSOLE_BUILD_DIR` dans `nuxt.config.ts` en gardent la trace, inoffensifs).

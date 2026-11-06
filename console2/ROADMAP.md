@@ -78,7 +78,7 @@ Seuls la typographie, la palette, la densité et le rendu de carte et de colonne
 
 ### Réglages (instance)
 - Sous-navigation : Général, Apparence, Profils de session, Extensions ; Quota et consommation, Machine.
-- Quota : stratégie, objectif de fin de fenêtre, réserve pour l'auto-amélioration, seuils, comportement à la limite, projection. Machine : ressources, qui consomme, limite de pression et plafond de sessions, et un bloc Services : « Redémarrer » la console ou la passerelle (commande `services-restart`, avec confirmation, refusée pendant un atterrissage).
+- Quota : stratégie, objectif de fin de fenêtre, réserve pour l'auto-amélioration, seuils, comportement à la limite, projection. Machine : ressources, qui consomme, limite de pression et plafond de sessions, et un bloc Services : le commit sur lequel tournent la console, la passerelle et le cœur et tick face à la pointe de `origin/main` (en avance, à jour ou en retard ; `GET /api/services`), et « Redémarrer » la console ou la passerelle (commande `services-restart`, avec confirmation, refusée pendant un atterrissage).
 
 ### Board d'auto-amélioration
 - Rôle : voir le flux, trancher vite.
