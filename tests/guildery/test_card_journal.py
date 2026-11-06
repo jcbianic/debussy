@@ -448,6 +448,86 @@ class Reading(Case):
 
 
 
+class Splitting(Case):
+    """A `child` line is the engine's note that the card was split into a child card; a mother validates once every child is done."""
+
+    VALIDATE = dict(text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=True)
+
+    def child(self, cid):
+        return self.j.record(ID, "child", sender="engine", id=cid)
+
+    def land(self, cid, ts):
+        f = self.home / "memory/log/events/2026-11-04.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with f.open("a") as out:
+            out.write(json.dumps({"ts": ts, "kind": "land.ok", "slug": f"improve-{cid}"}) + "\n")
+
+    def test_a_child_line_is_written_with_its_event(self):
+        self.arm()
+        e = self.child("d2")
+        self.assertEqual((e["from"], e["kind"], e["id"]), ("engine", "child", "d2"))
+        self.assertEqual(self.lines()[-1], e)
+        self.assertEqual(self.events()[-1], {"ts": "2026-11-04T23:30:00+01:00", "kind": "card.child", "card": ID, "from": "engine", "id": "d2"})
+        self.assertEqual(self.j.journals()[ID].children, ("d2",))
+
+    def test_the_orchestrator_does_not_write_a_child_line(self):
+        self.arm()
+        self.assertEqual(self.refused(self.j.record, ID, "child", id="d2").code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "child", sender="engine", id="../x").code, 2)
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_no_child_after_a_go_on_a_child_or_beyond_five(self):
+        self.arm()
+        self.arm("c1")
+        self.j.record("c1", "armed", sender="engine", mode="orchestrated", idea="i", context="", parent="m1")
+        self.assertEqual(self.refused(self.j.record, "c1", "child", sender="engine", id="x1").code, 3)   # a child
+        for n in range(5):
+            self.child(f"k{n}")
+        self.assertEqual(self.refused(self.child, "k5").code, 3)   # the sixth
+        self.arm("g1")
+        self.go("g1")
+        self.assertEqual(self.refused(self.j.record, "g1", "child", sender="engine", id="x1").code, 3)   # after a Go
+        self.assertEqual(len(self.lines()), 6)
+        self.assertEqual(len(self.lines("g1")), 2)
+
+    def test_a_mother_with_an_open_child_refuses_ask_validate_and_takes_no_build(self):
+        self.arm()
+        self.arm("d2")
+        self.child("d2")
+        e = self.refused(self.j.record, ID, "ask", **self.VALIDATE)
+        self.assertEqual(e.code, 3)
+        self.assertEqual(self.refused(self.j.build, ID).code, 3)
+        self.assertEqual([x["kind"] for x in self.lines()], ["armed", "child"])
+
+    def test_a_mother_validates_once_every_child_is_closed_with_no_go_and_no_proof(self):
+        self.arm()
+        for c in ("d2", "d3"):
+            self.arm(c)
+            self.child(c)
+        self.j.record("d2", "answer", sender="director", verdict="close")
+        self.assertEqual(self.refused(self.j.record, ID, "ask", **self.VALIDATE).code, 3)   # d3 still open
+        self.j.record("d3", "answer", sender="director", verdict="close")
+        self.assertEqual(self.j.record(ID, "ask", **self.VALIDATE)["kind"], "ask")
+        self.assertTrue(self.j.journals()[ID].validating)
+
+    def test_a_child_landed_after_its_build_is_done(self):
+        self.arm()
+        self.arm("d2")
+        self.child("d2")
+        self.go("d2")
+        self.j.build("d2")
+        self.assertEqual(self.refused(self.j.record, ID, "ask", **self.VALIDATE).code, 3)
+        self.land("d2", "2026-11-04T23:00:00+01:00")   # before the build: an older landing of the slug
+        self.assertEqual(self.refused(self.j.record, ID, "ask", **self.VALIDATE).code, 3)
+        self.land("d2", "2026-11-04T23:45:00+01:00")
+        self.j.record(ID, "ask", **self.VALIDATE)
+
+    def test_a_child_with_no_journal_does_not_hold_the_mother(self):
+        self.arm()
+        self.child("ghost")
+        self.j.record(ID, "ask", **self.VALIDATE)
+
+
 class SupervisorCaller(Case):
     """An `answer` is the Director's: a supervisor's session (GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record)
     never writes one. The environment is passed explicitly."""

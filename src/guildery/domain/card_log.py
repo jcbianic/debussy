@@ -55,11 +55,7 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
-<<<<<<< HEAD
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "run", "agent", "check")
-=======
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "child")
->>>>>>> 0fdf6af (domain/card_log : lignes child, parent d'une fille, refus split, carte méta et open_children, parce qu'un orchestrateur doit pouvoir découper une carte trop grosse en cartes filles)
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "run", "agent", "check", "child")
 SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
@@ -69,16 +65,13 @@ OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
 SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
-<<<<<<< HEAD
 PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")   # a new `phase` label: checked by the writer
 RUN_EVENTS = ("start", "resume", "held", "told", "delivered")
 AGENT_ROLES = ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other")
 AGENT_STATES = ("start", "end")
 CHECKS = ("tests", "review")
-=======
 MAX_CHILDREN = 5   # a card is split into at most this many children, over all its `child` lines
 CARD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")   # a card id, as the card journal's ID
->>>>>>> 0fdf6af (domain/card_log : lignes child, parent d'une fille, refus split, carte méta et open_children, parce qu'un orchestrateur doit pouvoir découper une carte trop grosse en cartes filles)
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
