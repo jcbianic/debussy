@@ -169,6 +169,14 @@ class Open(Case):
                 r = self.record(self.svc.open(role, "x").id)
                 self.assertEqual((r["model"], r.get("effort"), r["budget_usd"], r.get("alert_usd")), expected)
 
+    def test_a_non_numeric_cap_in_guildery_conf_is_0_as_before_the_template(self):
+        # Regression: `Settings.number(key, 0)` made a set but non-numeric BUILD_HARD_USD / BUILD_ALERT_USD / SESSION_BUDGET_USD 0.
+        self.build(CONF.replace('BUILD_ALERT_USD="10" BUILD_HARD_USD="30"', 'BUILD_ALERT_USD="x" BUILD_HARD_USD="abc"')
+                   .replace('SESSION_BUDGET_USD="5"', 'SESSION_BUDGET_USD="five"'), policy={"build": {"model": "default"}})
+        b = self.record(self.svc.open("build-7", "x").id)
+        self.assertEqual((b["budget_usd"], b["alert_usd"]), (0, 0))
+        self.assertEqual(self.record(self.svc.open("other", "x").id)["budget_usd"], 0)
+
     def test_a_resume_keeps_the_model_of_a_role_the_policy_gives_none(self):
         first = self.svc.open("other", "go", model="scout")
         self.end(first, result="ok")

@@ -173,7 +173,7 @@ def _budget(key: str, conf, w, build: bool) -> Field:
                 return Field(None, f"{_WORKERS} build.hard_usd (never)")
             if (n := _number(w["hard_usd"])) is not None:
                 return Field(n, f"{_WORKERS} build.hard_usd")
-        return Field(_number(conf.get("BUILD_HARD_USD")), "guildery.conf BUILD_HARD_USD")
+        return Field(_conf_number(conf.get("BUILD_HARD_USD")), "guildery.conf BUILD_HARD_USD")
     if key in LAUNCHERS:
         script, usd = LAUNCHERS[key]
         return Field(usd, f"lanceur {script} (--budget {usd})")
@@ -184,7 +184,7 @@ def _budget(key: str, conf, w, build: bool) -> Field:
         if (n := _number(conf.get("CARD_RUN_BUDGET_USD"))) is not None:
             return Field(n, "guildery.conf CARD_RUN_BUDGET_USD")
         return Field(20, "défaut du tick (CARD_RUN_BUDGET_USD absent)")
-    if (n := _number(conf.get("SESSION_BUDGET_USD"))) is not None:
+    if (n := _conf_number(conf.get("SESSION_BUDGET_USD"))) is not None:
         return Field(n, "guildery.conf SESSION_BUDGET_USD")
     return Field(None, "aucun plafond (SESSION_BUDGET_USD vide)")
 
@@ -192,7 +192,7 @@ def _budget(key: str, conf, w, build: bool) -> Field:
 def _alert(conf, w) -> Field:
     if (n := _number(w.get("alert_usd"))) is not None:
         return Field(n, f"{_WORKERS} build.alert_usd")
-    return Field(_number(conf.get("BUILD_ALERT_USD")), "guildery.conf BUILD_ALERT_USD")
+    return Field(_conf_number(conf.get("BUILD_ALERT_USD")), "guildery.conf BUILD_ALERT_USD")
 
 
 def _card_total(conf) -> Field:
@@ -211,6 +211,15 @@ def _number(x) -> Optional[float]:
     if not _DECIMAL.fullmatch(text):
         return None
     return float(text) if "." in text else int(text)
+
+
+def _conf_number(x) -> Optional[float]:
+    """A cap of guildery.conf as `Settings.number(key, 0)` read it where the cap is set: None when unset or empty (no cap),
+    else its number, and 0 for a value that is no plain number (« abc », « -3 »)."""
+    if x is None or not str(x).strip():
+        return None
+    n = _number(x)
+    return 0 if n is None else n
 
 
 # ---------------------------------------------------------------- the board layer

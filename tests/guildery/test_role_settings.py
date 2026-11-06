@@ -77,6 +77,13 @@ class Model(unittest.TestCase):
         self.assertIsNone(r.budget.value)
         self.assertEqual(r.budget.source, "operating/workers.json build.hard_usd (never)")
 
+    def test_a_set_but_non_numeric_conf_cap_is_0_as_settings_number_read_it_an_unset_one_no_cap(self):
+        # Sessions read `Settings.number(key, 0)` when the key is set: « abc » is 0, an empty value is no cap.
+        r = by_key(conf=dict(CONF, BUILD_HARD_USD="abc", BUILD_ALERT_USD="-3", SESSION_BUDGET_USD="x"))
+        self.assertEqual((r["build"].budget.value, r["build"].alert.value, r["review"].budget.value), (0, 0, 0))
+        r = by_key(conf=dict(CONF, BUILD_HARD_USD="", BUILD_ALERT_USD=" ", SESSION_BUDGET_USD=""))
+        self.assertEqual((r["build"].budget.value, r["build"].alert.value, r["review"].budget.value), (None, None, None))
+
     def test_a_role_without_model_runs_on_default_said_as_the_engines_default(self):
         m = by_key()["compact"].model
         self.assertEqual((m.value, m.source), ("default", "défaut du moteur (sessions.py)"))
