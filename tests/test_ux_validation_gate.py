@@ -1,9 +1,10 @@
 """« À valider » (proposal 2026-11-02-d1): a kind ux card whose improve session ended
 done waits for the Director's look at its before/after pair before bin/tick lands it.
-bin/console shows it in the board's « À valider » column (ux_gate); Valider writes
-runtime/land.valid/improve-<id> with the branch's patch id, Refuser sends his note to
-the governor (its session resumes); bin/tick's step 2c lands it only on a matching
-patch id. A process card is untouched."""
+The board's side (the « À valider » stage, Valider writing runtime/land.valid/improve-<id>
+with the branch's patch id, Refuser sending his note to the governor) is
+guildery.domain.stage and service.proposal_flow (tests/guildery/test_stage.py,
+test_proposal_flow.py's Ux) and the gateway's test_validate_*.py; here, bin/tick's
+step 2c, which lands it only once validated. A process card is untouched."""
 import json
 import os
 import shutil
@@ -12,11 +13,9 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from unittest import mock
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT, tmp_home
 
-CONSOLE = load_script("console")
 TICK = ROOT / "bin/tick"
 PID = "2026-11-02-d99"
 SLUG = f"improve-{PID}"
@@ -73,102 +72,6 @@ class Home:
         out = subprocess.run(["git", "-C", str(self.home), "patch-id", "--stable"], input=diff.stdout,
                              capture_output=True, env=GIT_ENV)
         return out.stdout.decode().split(" ")[0]
-
-
-class ConsoleGate(unittest.TestCase):
-    def setUp(self):
-        self.h = Home(self)
-        home = self.h.home
-        for g, v in (("HOME", home), ("INBOX", home / "bridge/inbox"), ("OUTBOX", home / "bridge/outbox"),
-                     ("LOG", home / "memory/log"), ("RUNTIME", home / "runtime"), ("SESSIONS", home / "runtime/sessions"),
-                     ("TELL", home / "runtime/tell"), ("IMPROVE_QUEUE", home / "runtime/improve-queue"),
-                     ("NO_IMPROVE", home / "operating/NO_IMPROVE"),
-                     ("THEMES", home / "operating/improvement-themes.json"), ("wake", lambda: None)):
-            p = mock.patch.object(CONSOLE, g, v)
-            p.start()
-            self.addCleanup(p.stop)
-        p = mock.patch.object(CONSOLE.STATE, "bump", lambda: None)
-        p.start()
-        self.addCleanup(p.stop)
-        CONSOLE._PATCH.clear()
-
-    def card(self) -> dict:
-        [c] = [c for c in CONSOLE.improvements(CONSOLE.messages(), CONSOLE.sessions()) if c["id"] == PID]
-        return c
-
-    def answer(self, answer: str, note: str = ""):
-        return CONSOLE.act("/api/proposal", {"id": PID, "answer": answer, "note": note})
-
-    def test_no_note_yet_stays_in_progress(self):
-        c = self.card()
-        self.assertEqual((c["stage"], c["who"]), ("building", "governor"))
-
-    def test_note_delivered_waits_for_him_with_its_pair(self):
-        self.h.proof()
-        c = self.card()
-        self.assertEqual((c["stage"], c["who"], c["pairs"]), ("validate", "director", 1))
-
-    def test_validate_writes_the_patch_id_and_logs_it(self):
-        self.h.proof()
-        self.assertEqual(self.answer("validate"), {"validated": SLUG})
-        self.assertEqual((self.h.home / f"runtime/land.valid/{SLUG}").read_text().strip(), self.h.patch())
-        c = self.card()
-        self.assertEqual((c["stage"], c["why"]), ("building", "validée : le tick la lande"))
-        events = "".join(f.read_text() for f in (self.h.home / "memory/log/events").glob("*.jsonl"))
-        self.assertIn('"improve.validated"', events)
-        self.assertEqual(list((self.h.home / "bridge/inbox").glob("*.md")), [])   # no message: nobody to wake
-
-    def test_validate_needs_a_pair(self):
-        self.h.proof(pair=False)
-        self.assertEqual(self.card()["stage"], "validate")
-        with self.assertRaisesRegex(ValueError, "paire"):
-            self.answer("validate")
-        self.assertFalse((self.h.home / f"runtime/land.valid/{SLUG}").exists())
-
-    def test_a_branch_changed_since_the_validation_asks_again(self):
-        self.h.proof()
-        self.answer("validate")
-        git(self.h.home, "checkout", "-q", SLUG)
-        self.h.commit("after, fixed\n")
-        git(self.h.home, "checkout", "-q", "main")
-        self.assertEqual(self.card()["stage"], "validate")
-
-    def test_refuse_needs_a_note_and_goes_to_the_governor(self):
-        self.h.proof()
-        with self.assertRaisesRegex(ValueError, "note"):
-            self.answer("refuse")
-        self.answer("refuse", "Le bouton est sous le pli.")
-        [m] = [m for m in CONSOLE.messages() if m.get("proposal") == PID]
-        self.assertEqual((m["answer"], m["to"], m["thread"]), ("refuse", "governor", f"proposal-{PID}"))
-        self.assertIn("sous le pli", m["body"])
-        c = self.card()
-        self.assertEqual((c["stage"], c["who"]), ("building", "governor"))
-        # Its session resumed and ended after the refusal: à valider again.
-        self.h.session("r2", "2099-01-01T10:00:00+01:00", "2099-01-01T10:30:00+01:00")
-        self.assertEqual(self.card()["stage"], "validate")
-
-    def test_only_a_card_to_validate_takes_validate_or_refuse(self):
-        for answer in ("validate", "refuse"):
-            with self.subTest(answer=answer), self.assertRaisesRegex(ValueError, "pas à valider"):
-                self.answer(answer, "n")
-
-    def test_no_improve_freezes_it(self):
-        self.h.proof()
-        (self.h.home / "operating/NO_IMPROVE").write_text("Debussy\n")
-        with self.assertRaises(ValueError):
-            self.answer("validate")
-
-    def test_a_process_card_is_untouched(self):
-        self.h = Home(self, kind="process")
-        for g in ("HOME", "LOG", "RUNTIME", "SESSIONS"):
-            rel = {"HOME": ".", "LOG": "memory/log", "RUNTIME": "runtime", "SESSIONS": "runtime/sessions"}[g]
-            p = mock.patch.object(CONSOLE, g, self.h.home / rel)
-            p.start()
-            self.addCleanup(p.stop)
-        self.h.proof()
-        c = self.card()
-        self.assertEqual((c["stage"], c["who"]), ("building", "governor"))
-        self.assertNotIn("pairs", c)
 
 
 class TickGate(unittest.TestCase):

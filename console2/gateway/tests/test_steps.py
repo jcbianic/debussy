@@ -1,22 +1,19 @@
-"""Chaque `stage` que la v1 peut donner à une carte a une étape du board : un stage inconnu faisait planter tout le recalcul du
-snapshot (KeyError), donc « Cœur injoignable » dans la console (2026-11-02, stage `validate` de la proposition 2026-11-02-d1)."""
-import re
+"""Chaque `stage` que le flux du board (guildery.service.proposal_flow) peut donner à une carte a une étape du board : un stage inconnu faisait
+planter tout le recalcul du snapshot (KeyError), donc « Cœur injoignable » dans la console (2026-11-02, stage `validate` de la proposition
+2026-11-02-d1)."""
 from pathlib import Path
 
+from guildery.domain.stage import Stage
 from guildery_gateway.steps import STEP_OF_STAGE, VALIDATION, step_of
-
-V1 = Path(__file__).resolve().parents[3] / "bin/console"
 
 
 def test_validate_awaits_the_director():
     assert step_of({"stage": "validate"}) == VALIDATION
 
 
-def test_every_stage_the_v1_returns_has_a_step():
-    src = V1.read_text()
-    board = src[src.index("def improvements("):]
-    stages = set(re.findall(r'"stage":\s*"(\w+)"', board)) | set(re.findall(r'\breturn "(\w+)", "', src[src.index("def ux_gate("):][:1500]))
-    assert stages, "aucun stage trouvé : le test ne lit plus la v1"
+def test_every_stage_of_a_self_card_has_a_step():
+    # GO_SENT arrive en « building » (ProposalFlow.board) ; LANDING et REJECTED sont ceux d'une carte de contexte, dont l'étape vient de sa PR (pr_of).
+    stages = {s.value for s in Stage} - {Stage.GO_SENT.value, Stage.LANDING.value, Stage.REJECTED.value}
     assert stages <= set(STEP_OF_STAGE), sorted(stages - set(STEP_OF_STAGE))
 
 

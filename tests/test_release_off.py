@@ -2,8 +2,7 @@
 version, its first line the motif. bin/guildery refuses every session of that release (the one
 its record would carry: --release, its release-* thread, --resume, the ledger), --force
 included, a conversation turn excepted and a session with no known release let through;
-bin/console's POST /api/release/line writes and removes the file for an open release only and
-state() lists it; bin/release-watch makes no Livraison gesture, no wake and no check pass on it;
+bin/release-watch makes no Livraison gesture, no wake and no check pass on it;
 bin/verify asks no prefetch onto release/<v> and leaves its queued requests waiting. The
 gateway's line-set "release:<v>" is in console2/gateway/tests/test_release_cmd_switch.py."""
 import contextlib
@@ -29,7 +28,6 @@ from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service._pr_config import Config  # noqa: E402
 from guildery.service.verification import Verifier  # noqa: E402
 
-CONSOLE = load_script("console")
 RW = load_script("release-watch")
 V = "1.5.2"
 MOTIF = "on revoit le périmètre"
@@ -99,42 +97,6 @@ class Spawn(unittest.TestCase):
     def test_another_release_not_refused(self):
         r = self.spawn("grill-x", "--release", "1.5.3", "--force", "--force-unknown", "--", "grill it")
         self.assertEqual(r.returncode, 0, r.stderr)
-
-
-class ConsoleLine(unittest.TestCase):
-    """bin/console act("/api/release/line") and state()'s release_off."""
-
-    def setUp(self):
-        self.home = tmp_home(self)
-        for g, v in (("RELEASE_OFF", self.home / "operating/RELEASE_OFF"),
-                     ("CACHE", {**CONSOLE.CACHE, "gh": [{"version": V}, {"version": "auto-2026-10-31"}]})):
-            p = mock.patch.object(CONSOLE, g, v)
-            p.start()
-            self.addCleanup(p.stop)
-        p = mock.patch.object(CONSOLE.STATE, "bump", lambda: None)
-        p.start()
-        self.addCleanup(p.stop)
-        self.flag = self.home / "operating/RELEASE_OFF" / V
-
-    def test_pause_then_relaunch(self):
-        self.assertEqual(CONSOLE.act("/api/release/line", {"version": V, "off": True}), {"release_off": True})
-        motif = self.flag.read_text().splitlines()[0]
-        self.assertTrue(motif.startswith(f"release {V} en pause par le Director via la console "), motif)
-        self.assertEqual(CONSOLE.release_off(), {V: motif})
-        self.assertEqual(CONSOLE.act("/api/release/line", {"version": V, "off": False}), {"release_off": False})
-        self.assertFalse(self.flag.exists())
-        self.assertEqual(CONSOLE.release_off(), {})
-
-    def test_a_lot_is_a_line_too(self):
-        self.assertEqual(CONSOLE.act("/api/release/line", {"version": "auto-2026-10-31", "off": True}), {"release_off": True})
-
-    def test_unknown_or_merged_version_refused(self):
-        for v in ("1.4.0", "", "../PAUSE"):
-            with self.subTest(v=v):
-                with self.assertRaises(ValueError) as e:
-                    CONSOLE.act("/api/release/line", {"version": v, "off": True})
-                self.assertEqual(str(e.exception), "release inconnue ou déjà mergée dans main")
-        self.assertFalse((self.home / "operating/RELEASE_OFF").exists())
 
 
 class ReleaseWatch(unittest.TestCase):

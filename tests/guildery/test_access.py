@@ -185,6 +185,60 @@ class Login(Case):
         for _ in range(4):
             self.assertEqual(self.session.login("director", "devine", VPN), ("failed", 0))
 
+    def test_parallel_tries_from_one_address_get_no_more_tries(self):
+        import threading
+        self.register()
+        out = []
+        threads = [threading.Thread(target=lambda: out.append(self.session.login("director", "devine", VPN))) for _ in range(20)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        self.assertEqual(sorted(k for k, _ in out), sorted(["failed"] * 4 + ["locked"] + ["wait"] * 15))
+
+    def test_addresses_done_trying_are_forgotten(self):
+        self.register()
+        self.session.login("director", "devine", "10.0.0.1")
+        self.clock.t += 901
+        self.session.login("director", "devine", "10.0.0.2")
+        self.assertEqual(set(self.session._tries), {"10.0.0.2"})
+
+
+class SessionHours(unittest.TestCase):
+    """CONSOLE_SESSION_H (proposal 2026-10-31-d11): a whole number of hours >= 1, anything else the default."""
+
+    def test_a_whole_number_of_hours(self):
+        self.assertEqual([api._session_hours(r) for r in ("6", " 12 ", "1")], [6, 12, 1])
+
+    def test_anything_else_is_the_default(self):
+        for raw in ("", "0", "-3", "1.5", "6h", "٣", None, 6):
+            self.assertEqual(api._session_hours(raw), api.SESSION_H, raw)
+        self.assertEqual(api.SESSION_H, 6)
+
+
+class LoginWait(unittest.TestCase):
+    """The login's cap (proposal 2026-11-01-d7): LOGIN_FAILS failed tries within LOGIN_WINDOW_S, sliding."""
+    NOW = 1_800_000_000
+
+    def test_four_failures_in_the_window_still_let_the_address_try(self):
+        n = self.NOW
+        self.assertEqual(api._login_wait([], n), 0)
+        self.assertEqual(api._login_wait([n - 800, n - 600, n - 10, n], n), 0)
+
+    def test_the_fifth_locks_until_the_oldest_leaves_the_window(self):
+        n = self.NOW
+        tries = [n - 600, n - 400, n - 200, n - 100, n]
+        self.assertEqual(api._login_wait(tries, n), 300)
+        self.assertEqual(api._login_wait(tries, n + 299.5), 1)   # never 0 while locked
+        self.assertEqual(api._login_wait(tries, n + 300), 0)     # the oldest out: one more try
+        self.assertEqual(api._login_wait([n] * 5, n), api.LOGIN_WINDOW_S)
+        self.assertEqual((api.LOGIN_FAILS, api.LOGIN_WINDOW_S), (5, 900))
+
+    def test_tries_outside_the_window_or_ahead_do_not_count(self):
+        n = self.NOW
+        self.assertEqual(api._login_wait([n - 900] * 4 + [n], n), 0)
+        self.assertEqual(api._login_wait([n + 5] * 5, n), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 """Directed auto lots (proposal 2026-10-08-d7): the lot each auto mail goes to
 (bin/tick auto_lots: the open lot with the fewest auto chantiers running, ties
 to the oldest), the objectives a directed lot holds and the default lot gets
-the rest of, and bin/console lot_open refusing an objective already held."""
+the rest of. (Opening a directed lot was the console v1's lot_open, retired with it.)"""
 import json
 import os
 import re
@@ -12,12 +12,10 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest import mock
 from zoneinfo import ZoneInfo
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT, tmp_home
 
-CONSOLE = load_script("console")
 TICK = ROOT / "bin/tick"
 CATALOGUE = {"routines": [
     {"id": "flake", "title": "Tests instables", "goal": "g", "priority": "normale", "enabled": True},
@@ -109,52 +107,6 @@ class TickPicksTheLot(unittest.TestCase):
         self.directed(f"{self.day}-2", "flake")
         self.running_on(f"auto/{self.day}-2")
         self.assertEqual(self.choice(), (f"auto/{self.day}-3", "coverage"))
-
-
-class ConsoleOpensALot(unittest.TestCase):
-    """POST /api/lots/open (lot_open): the marker of the next free lot of the
-    week, refused for an objective unknown, cut or held by an open lot."""
-
-    def setUp(self):
-        h = tmp_home(self)
-        self.lots, self.cat = h / "runtime/auto-lots", h / "operating/routines.json"
-        self.cat.write_text(json.dumps(CATALOGUE))
-        self.day = reset_day(time.time())
-        resets = datetime.fromtimestamp(time.time() + RESET_IN_S).astimezone().isoformat()
-        for name, value in (("AUTO_LOTS", self.lots), ("ROUTINE_CAT", self.cat), ("CACHE", {"gh": []}),
-                            ("quota", lambda: {"week": {"resets_at": resets}})):
-            p = mock.patch.object(CONSOLE, name, value)
-            p.start()
-            self.addCleanup(p.stop)
-
-    def open(self, *routines: str) -> dict:
-        return CONSOLE.lot_open({"direction": "Couches du backend", "routines": list(routines)})
-
-    def test_opens_past_the_default_lot_and_refuses_a_held_objective(self):
-        lot = self.open("flake")
-        self.assertEqual(lot["lot"], f"{self.day}-2")
-        self.assertEqual(json.loads((self.lots / f"auto-{self.day}-2.json").read_text())["routines"], ["flake"])
-        with self.assertRaisesRegex(ValueError, f"déjà tenu par le lot auto/{self.day}-2"):
-            self.open("coverage", "flake")
-        self.assertFalse((self.lots / f"auto-{self.day}-3.json").exists())
-        self.assertEqual(self.open("coverage")["lot"], f"{self.day}-3")
-
-    def test_next_lot_is_past_every_branch_and_marker(self):
-        (self.lots.mkdir())
-        (self.lots / f"auto-{self.day}.closed").write_text("{}")
-        CONSOLE.CACHE["gh"] = [{"kind": "auto", "branch": f"auto/{self.day}-4", "version": f"auto-{self.day}-4"}]
-        self.assertEqual(self.open("flake")["lot"], f"{self.day}-5")
-
-    def test_a_closed_directed_lot_holds_nothing(self):
-        self.open("flake")
-        (self.lots / f"auto-{self.day}-2.closed").write_text("{}")
-        self.assertEqual(self.open("flake")["lot"], f"{self.day}-3")
-
-    def test_unknown_cut_or_empty_refused_nothing_written(self):
-        for routines, direction in ((["nope"], "d"), (["old"], "d"), ([], "d"), (["flake"], " ")):
-            with self.subTest(routines=routines, direction=direction), self.assertRaises(ValueError):
-                CONSOLE.lot_open({"direction": direction, "routines": routines})
-        self.assertFalse(list(self.lots.glob("*.json")) if self.lots.exists() else [])
 
 
 if __name__ == "__main__":
