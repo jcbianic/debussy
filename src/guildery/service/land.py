@@ -189,6 +189,8 @@ class Land:
             ld.raw_err(conflicted)
             raise ld.refuse(2, "conflict", f"rebase on main conflicts in: {flat(conflicted)}; resolve in {wt} "
                                            f"(git rebase main), commit, rerun bin/land {slug}")
+        if g.ok("diff", "--quiet", "main", slug):
+            raise ld.refuse(1, "nothing", f"{slug} changes nothing against main once rebased (its commits cancel out)")
         tip = g.out("rev-parse", f"refs/heads/{slug}")
         subjects = [x for x in g.out("log", "--reverse", "--format=%s", f"{old}..{tip}").split("\n") if x]
         # The branch lands as ONE commit on main: the tip's tree on top of `old` (git merge --squash would refuse a staged

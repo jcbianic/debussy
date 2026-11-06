@@ -176,6 +176,16 @@ class ExitCodes(LandCase):
         self.git("checkout", "-q", "main")
         self.assertEqual(self.land_obj().land("a"), 0, self.err.getvalue())
 
+    def test_1_a_branch_whose_net_change_is_nothing_is_refused(self):
+        wt = self.branch("net0", {"lib.txt": "changed\nmiddle\nend\n"})
+        self.git("revert", "--no-edit", "HEAD", cwd=wt)
+        main = self.git("rev-parse", "main")
+        self.assertEqual(self.land_obj().land("net0"), 1)
+        self.assertEqual(self.refusal()["reason"], "nothing")
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertTrue(wt.exists())
+        self.assertNotEqual(self.git("branch", "--list", "net0"), "")
+
     def test_1_nothing_to_land_and_a_held_lock(self):
         self.git("branch", "same")
         self.git("worktree", "add", "-q", str(self.tmp / "same"), "same")
