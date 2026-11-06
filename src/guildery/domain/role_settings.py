@@ -16,10 +16,16 @@ A role's settings, the TEMPLATE (the whole instance), are six fields, each a `Fi
   skill    a folder name of .claude/skills/: validated, applied by no launch (`applied` False).
   enabled  False: the role does not start (applied at launch); absent: yes.
 `Template.for_role(role)` is the rule Sessions applies to a role name: the longest key that equals it or prefixes it.
+
+The BOARD layer: a contexts/<id>.json may carry `roles`: {<role>: {model?, effort?, budget_usd?, skill?, enabled?}}.
+`board_roles` validates the block whole (the caller gives the known skill folder names): one fault and nothing of it
+applies. `Template.on_board` then resolves every role of the template for that board: each field `inherit` or `over`
+(source « surchargé · contexts/<id>.json »), or `na` (« sans objet ») when the role is off there, and the role's
+`state`: inherit | over | off (disabled here) | offInh (disabled by the template) | re (re-enabled here).
 """
 import re
 from dataclasses import dataclass
-from typing import Any, Mapping, Optional, Tuple
+from typing import Any, Collection, Mapping, Optional, Tuple
 
 from guildery.domain.policy import Model, Policy
 
@@ -76,6 +82,39 @@ class Template:
         if keys:
             return next(r for r in self.roles if r.key == max(keys, key=len))
         return _setting(role, Model(), self._policy, self._conf, self._workers)
+
+    def on_board(self, board: BoardRoles) -> Tuple[BoardRole, ...]:
+        """Every role of the template as this board sees it, in template order."""
+        return tuple(_on_board(r, board.overrides.get(r.key, {}), board.file) for r in self.roles)
+
+
+@dataclass(frozen=True)
+class BoardField:
+    """A field of a role on one board: `state` inherit | over | na; `applied`: a launch in that board applies it."""
+    value: Any
+    source: str
+    state: str
+    applied: bool = True
+
+
+@dataclass(frozen=True)
+class BoardRole:
+    key: str
+    state: str                      # inherit | over | off | offInh | re
+    model: BoardField
+    effort: BoardField
+    budget: BoardField
+    skill: BoardField
+    enabled: BoardField
+
+
+@dataclass(frozen=True)
+class BoardRoles:
+    """The validated `roles` block of one board file: `overrides` is {} whenever `faults` is not empty."""
+    board: str
+    file: str
+    overrides: Mapping[str, Mapping[str, Any]]
+    faults: Tuple[str, ...] = ()
 
 
 def template(model_policy: Mapping, conf: Mapping[str, str], workflows: Optional[Mapping] = None,
@@ -172,3 +211,82 @@ def _number(x) -> Optional[float]:
     if not _DECIMAL.fullmatch(text):
         return None
     return float(text) if "." in text else int(text)
+
+
+# ---------------------------------------------------------------- the board layer
+
+_FIELDS = ("model", "effort", "budget_usd", "skill", "enabled")
+_NA = "sans objet"
+_SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")   # as policy.py: one folder name
+
+
+def board_roles(board: str, doc: Any, tpl: Template, skills: Collection[str]) -> BoardRoles:
+    """The `roles` block of the parsed contexts/<board>.json `doc`, validated against the template's role keys and the
+    skill folder names `skills`. Faults are texts; with any, no override is kept."""
+    file = f"contexts/{board}.json"
+    if not isinstance(doc, Mapping):
+        return BoardRoles(board, file, {}, (f"{file}: an object expected",))
+    block = doc.get("roles")
+    if block is None:
+        return BoardRoles(board, file, {}, ())
+    if not isinstance(block, Mapping):
+        return BoardRoles(board, file, {}, (f"{file} roles: an object expected",))
+    known = {r.key for r in tpl.roles}
+    faults, overrides = [], {}
+    for role, fields in block.items():
+        at = f"{file} roles.{role}"
+        if role not in known:
+            faults.append(f"{at}: not a role of model-policy.json")
+        elif not isinstance(fields, Mapping):
+            faults.append(f"{at}: an object expected")
+        else:
+            bad = [f"{at}.{name}: unknown field" for name in fields if name not in _FIELDS]
+            bad += [f for name in _FIELDS if name in fields if (f := _fault(f"{at}.{name}", name, fields[name], skills))]
+            faults += bad
+            overrides[role] = dict(fields)
+    return BoardRoles(board, file, {} if faults else overrides, tuple(faults))
+
+
+def _fault(at: str, name: str, x, skills: Collection[str]) -> Optional[str]:
+    if name == "model" and x not in MODELS:
+        return f"{at}: scout, default or slow expected, got {x!r}"
+    if name == "effort" and x not in EFFORTS:
+        return f"{at}: low, medium, high, xhigh or max expected, got {x!r}"
+    if name == "budget_usd" and not (isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0):
+        return f"{at}: a number above 0 expected, got {x!r}"
+    if name == "skill":
+        if not (isinstance(x, str) and _SKILL_NAME.fullmatch(x) and ".." not in x):
+            return f"{at}: a folder name of .claude/skills/ expected, got {x!r}"
+        if x not in skills:
+            return f"{at}: no such folder in .claude/skills/, got {x!r}"
+    if name == "enabled" and not isinstance(x, bool):
+        return f"{at}: true or false expected, got {x!r}"
+    return None
+
+
+def _on_board(base: RoleSetting, over: Mapping[str, Any], file: str) -> BoardRole:
+    template_on = base.enabled.value is not False
+    enabled = over.get("enabled", base.enabled.value)
+    if "enabled" in over:
+        en = BoardField(over["enabled"], f"surchargé · {file}", "over")
+    else:
+        en = BoardField(base.enabled.value, base.enabled.source, "inherit")
+    state = ("offInh" if not template_on and enabled is not True else "re" if not template_on else
+             "off" if enabled is False else "over" if over else "inherit")
+    if state in ("off", "offInh"):
+        gone = BoardField(None, _NA, "na", False)
+        return BoardRole(base.key, state, gone, gone, gone, gone, en)
+    launcher = base.key in LAUNCHERS or base.key.startswith("compact")
+    return BoardRole(
+        base.key, state,
+        _field(base.model, over, "model", file, base.session),
+        _field(base.effort, over, "effort", file, base.session),
+        _field(base.budget, over, "budget_usd", file, base.session and not launcher),   # a launcher's --budget wins
+        _field(base.skill, over, "skill", file, False),                                 # no launch applies a skill
+        en)
+
+
+def _field(base: Field, over: Mapping[str, Any], name: str, file: str, applied: bool) -> BoardField:
+    if name in over:
+        return BoardField(over[name], f"surchargé · {file}", "over", applied)
+    return BoardField(base.value, base.source, "inherit", base.applied)

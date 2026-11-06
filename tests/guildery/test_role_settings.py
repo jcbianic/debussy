@@ -165,5 +165,109 @@ class Launchers(unittest.TestCase):
         self.assertEqual(rs.LAUNCHERS["committee"], ("bin/committee.bash", 8))
 
 
+SKILLS = {"tdd", "code-review", "analyse-guidee"}
+OFF_POLICY = dict(POLICY, shaper={"model": "slow", "enabled": False})
+
+
+def on_board(doc, policy=POLICY, board="data", skills=SKILLS):
+    """(the BoardRoles, its roles by key) of a parsed contexts/<board>.json against the template of `policy`."""
+    tpl = rs.template(policy, CONF, workflows=WORKFLOWS)
+    boards = rs.board_roles(board, doc, tpl, skills)
+    return boards, {r.key: r for r in tpl.on_board(boards)}
+
+
+class BoardLayer(unittest.TestCase):
+    def test_a_board_without_roles_block_inherits_every_field(self):
+        boards, roles = on_board({"id": "tempo", "label": "Tempo", "status": "declared-not-wired"})
+        self.assertEqual(boards.faults, ())
+        self.assertEqual(boards.file, "contexts/data.json")
+        self.assertEqual([r.key for r in roles.values()], [r.key for r in rs.template(POLICY, CONF).roles])
+        for role in roles.values():
+            self.assertEqual(role.state, "inherit")
+            for f in (role.model, role.effort, role.budget, role.skill, role.enabled):
+                self.assertEqual(f.state, "inherit")
+        g = roles["grill"]
+        self.assertEqual((g.model.value, g.model.source), ("slow", "operating/model-policy.json"))
+        self.assertEqual((g.effort.value, g.budget.value), ("high", 6))
+
+    def test_a_field_override_wins_and_names_its_file(self):
+        _, roles = on_board({"roles": {"review": {"model": "scout", "effort": "low", "budget_usd": 3.5}}})
+        r = roles["review"]
+        self.assertEqual(r.state, "over")
+        self.assertEqual((r.model.value, r.model.state, r.model.source), ("scout", "over", "surchargé · contexts/data.json"))
+        self.assertEqual((r.effort.value, r.effort.state), ("low", "over"))
+        self.assertEqual((r.budget.value, r.budget.state, r.budget.applied), (3.5, "over", True))
+        self.assertEqual((r.skill.value, r.skill.state), (None, "inherit"))   # what the board does not say is inherited
+        self.assertEqual((roles["grill"].state, roles["grill"].model.value), ("inherit", "slow"))
+
+    def test_an_override_the_launch_does_not_apply_says_so(self):
+        _, roles = on_board({"roles": {"committee": {"budget_usd": 3}, "review": {"skill": "tdd"},
+                                       "governor-ops": {"model": "scout"}}})
+        self.assertEqual((roles["committee"].budget.value, roles["committee"].budget.applied), (3, False))   # --budget 8 wins
+        self.assertEqual((roles["review"].skill.value, roles["review"].skill.state, roles["review"].skill.applied),
+                         ("tdd", "over", False))
+        self.assertFalse(roles["governor-ops"].model.applied)   # no session of that role
+
+    def test_enabled_false_makes_the_other_fields_sans_objet(self):
+        _, roles = on_board({"roles": {"review": {"enabled": False, "model": "scout"}}})
+        r = roles["review"]
+        self.assertEqual(r.state, "off")
+        self.assertEqual((r.enabled.value, r.enabled.state, r.enabled.source), (False, "over", "surchargé · contexts/data.json"))
+        for f in (r.model, r.effort, r.budget, r.skill):
+            self.assertEqual((f.value, f.state, f.source, f.applied), (None, "na", "sans objet", False))
+
+    def test_a_role_the_template_disables_stays_off_and_its_fields_sans_objet(self):
+        _, roles = on_board({"roles": {}}, policy=OFF_POLICY)
+        r = roles["shaper"]
+        self.assertEqual(r.state, "offInh")
+        self.assertEqual((r.enabled.value, r.enabled.state, r.enabled.source), (False, "inherit", "operating/model-policy.json"))
+        self.assertEqual((r.model.state, r.model.source), ("na", "sans objet"))
+
+    def test_a_board_reenables_a_role_the_template_disables(self):
+        _, roles = on_board({"roles": {"shaper": {"enabled": True, "effort": "low"}}}, policy=OFF_POLICY)
+        r = roles["shaper"]
+        self.assertEqual(r.state, "re")
+        self.assertEqual((r.enabled.value, r.enabled.state), (True, "over"))
+        self.assertEqual((r.model.value, r.model.state), ("slow", "inherit"))   # the fields count again
+        self.assertEqual((r.effort.value, r.effort.state), ("low", "over"))
+
+    def test_a_board_that_disables_what_the_template_disables_stays_inherited_off(self):
+        _, roles = on_board({"roles": {"shaper": {"enabled": False}}}, policy=OFF_POLICY)
+        self.assertEqual(roles["shaper"].state, "offInh")
+
+    def test_an_invalid_block_is_refused_whole_with_its_faults(self):
+        doc = {"roles": {"review": {"model": "scout"},                 # valid, yet not applied: the block is refused whole
+                         "nobody": {"model": "scout"},                  # not a key of model-policy
+                         "grill": {"model": "opus", "budget_usd": -1},
+                         "card": {"skill": "../x", "enabled": "no"}}}
+        boards, roles = on_board(doc)
+        self.assertEqual(boards.faults, (
+            "contexts/data.json roles.nobody: not a role of model-policy.json",
+            "contexts/data.json roles.grill.model: scout, default or slow expected, got 'opus'",
+            "contexts/data.json roles.grill.budget_usd: a number above 0 expected, got -1",
+            "contexts/data.json roles.card.skill: a folder name of .claude/skills/ expected, got '../x'",
+            "contexts/data.json roles.card.enabled: true or false expected, got 'no'"))
+        self.assertEqual(boards.overrides, {})
+        self.assertEqual({r.state for r in roles.values()}, {"inherit"})
+        self.assertEqual(roles["review"].model.value, "default")
+
+    def test_an_unknown_skill_name_is_a_fault(self):
+        boards, _ = on_board({"roles": {"review": {"skill": "nope"}}})
+        self.assertEqual(boards.faults, ("contexts/data.json roles.review.skill: no such folder in .claude/skills/, got 'nope'",))
+        self.assertEqual(on_board({"roles": {"review": {"skill": "tdd"}}})[0].faults, ())
+
+    def test_other_malformed_blocks_are_faults_not_crashes(self):
+        for doc, fault in [({"roles": []}, "contexts/data.json roles: an object expected"),
+                           ({"roles": {"review": "scout"}}, "contexts/data.json roles.review: an object expected"),
+                           ({"roles": {"review": {"tours": 3}}}, "contexts/data.json roles.review.tours: unknown field"),
+                           ({"roles": {"review": {"effort": "huge"}}},
+                            "contexts/data.json roles.review.effort: low, medium, high, xhigh or max expected, got 'huge'"),
+                           ({"roles": {"review": {"budget_usd": True}}},
+                            "contexts/data.json roles.review.budget_usd: a number above 0 expected, got True"),
+                           ("not a document", "contexts/data.json: an object expected")]:
+            with self.subTest(doc=doc):
+                self.assertEqual(on_board(doc)[0].faults, (fault,))
+
+
 if __name__ == "__main__":
     unittest.main()
