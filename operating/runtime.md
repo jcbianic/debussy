@@ -14,7 +14,7 @@ modules and the ports are in `operating/architecture.md`.
 | File | Role |
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, exact model ids), `MODEL_PRICES` (the watcher's cost estimate), budgets |
-| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow) and `effort` (Claude Code's `--effort`; absent, the model's own: medium on sonnet and opus 5.5) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. A session runs on that one model: omp's plan phase, small model and advisor (`plan`, `plan_yolo`, `smol`, `advisor`) have no Claude Code equivalent in `-p` and went with omp (proposal 2026-10-31-d14). Today (proposal 2026-10-19-d1): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`). |
+| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow) and `effort` (Claude Code's `--effort`; absent, the model's own: medium on sonnet and opus 5.5) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. A session runs on that one model: omp's plan phase, small model and advisor (`plan`, `plan_yolo`, `smol`, `advisor`) have no Claude Code equivalent in `-p` and went with omp (proposal 2026-10-31-d14). Today (proposal 2026-10-19-d1): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`). Two more optional keys per role: `skill` (a folder name of `.claude/skills/`, validated, applied by no launch) and `enabled` (`false`: the role does not start, spawn refused with code 3, cause `ROLE_OFF`); a board's `roles` block (see *Boards*, under Instance) layers over it. |
 | `operating/workers.json` | Chantiers and builders, set from the console (Usine › *Réglages des chantiers*, Director 2026-10-03; host state, git-ignored): `max_workers` (the drive's cap, `DRIVE_MAX_WORKERS`), `drive_every_min` (the drive's period, `DRIVE_EVERY_MIN`: an integer from 1 to 120) and `build` {`model`, `effort`, `alert_usd`, `hard_usd`}. `guildery.conf` reads it over its defaults (10 chantiers, a drive every 15 min, sonnet, high, alert $10, stop $30) at every run. See *Chantiers and builders* |
 | `bin/tick` | the heartbeat, every minute. Bash gate, zero tokens when idle (see below) **→ Python, in part (being finalised): steps 1 to 4b run in `src/guildery/service/heartbeat.py` (entry `api/cli/tick.py`); the pass's flow, its lock and the later steps stay bash; `bin/tick.bash` = the whole old script, way back.** |
 | `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `claude -p --output-format stream-json --verbose` run (proposal 2026-10-31-d14): `--permission-mode bypassPermissions`, `--add-dir` the home, the Director's own Claude Code layer kept out (`--setting-sources project,local`: none of his `~/.claude/settings.json` hooks, plugins, language or model, nor his `~/.claude/CLAUDE.md`; `--strict-mcp-config`: no MCP server; `--settings '{"autoMemoryEnabled": false}'`: no auto-memory), the repository's own `.claude/` settings and `CLAUDE.md` loaded. Its record `runtime/sessions/<id>.json` holds the Claude `session` id (a new session's is the record's own id: `--session-id`) and `transcript` (`~/.claude/projects/*/<session>.jsonl`), `budget_usd` (Claude Code's `--max-budget-usd`: past it the run ends `failed`, `budget_exceeded` set), `alert_usd` (the watcher estimates the running cost from the stream's messages and `MODEL_PRICES`) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same Claude Code session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before 2026-10-02 are Claude Code's (no `agent`; their id is their session); records `agent: omp` (2026-10-02 to proposal 2026-10-31-d14) are still closed from omp's events (`_finish`), and resuming one starts a new Claude Code session from its omp transcript path and last result **→ Python: `src/guildery/service/sessions.py` (+ `api/cli/guildery.py`); `bin/guildery.bash` = way back.** |
@@ -1088,6 +1088,44 @@ sets only `INSTANCE_NAME`, the tagline « powered by Debussy » is the default.
 `inklyne/.debussy/` is something else: the folder the former Debussy tool left
 in the product; it does not change, stays the L1 strategy source
 (`norms/L2-priorities.md`, `README.md`) and is not the engine.
+
+
+### Boards: the `roles` block of `contexts/<id>.json`
+
+A production context of the instance (`$INSTANCE_DIR/contexts/<id>.json`, `<id>` as
+the proposal flow's `CONTEXT_ID`; Self has no file, it is the template) may carry
+an optional `roles` object that sets, for that board only, what a role runs on:
+
+    "roles": { "review": {"model": "scout", "effort": "low"},
+               "build":  {"budget_usd": 12, "enabled": false} }
+
+- **Keys**: a role is a key of `operating/model-policy.json`, spelled as there
+  (a role name of a spawn such as `build-2026` takes the entry of its key, `build`,
+  as in the policy).
+  Each role is an object with any of: `model` (`scout` | `default` | `slow`),
+  `effort` (`low` | `medium` | `high` | `xhigh` | `max`), `budget_usd` (a number
+  above 0), `skill` (a folder name that exists under `.claude/skills/`), `enabled`
+  (a boolean). Any other field is a fault.
+- **Validation**: all or nothing. One fault (unknown role, unknown field, bad value,
+  a skill that is no folder, a role that is not an object, `roles` itself not an
+  object) and the whole block is refused: no override applies, the board inherits
+  the template. The faults are texts naming the file and the field
+  (`contexts/data.json roles.review.model: scout, default or slow expected, got 'opus'`).
+  `Sessions.open(context="<id>")` answers a refused block with `SessionError` 2;
+  the Rôles et modèles page lists the faults on the board and shows no override.
+- **Application** (`Sessions.open(context=)`, no real caller passes one yet): below an
+  explicit flag (`--model`, `--effort`, `--budget`), above the template, `model`,
+  `effort` and `budget_usd` apply to the spawn, which records `context` (a resume
+  inherits it). A launcher's own `--budget` (committee, grill, straighten…) is a
+  flag and wins. `enabled: false` refuses the spawn with code 3, cause `ROLE_OFF`
+  (« rôle désactivé dans le board <id> »), before any run starts; `enabled: true`
+  re-enables a role whose `model-policy.json` entry says `enabled: false`. `skill`
+  is validated and shown, never applied: the prompt is untouched.
+- **Reading**: `GET /api/roles` (console v2, `console2/MAPPING.md` § 31) serves each
+  value with its source and its state per board: inherited, overridden, disabled
+  here, disabled by the template, re-enabled here. A board whose `status` is
+  `declared-not-wired` (Tempo and Data today) is shown with its overrides and a
+  note that they have no effect until the board is wired.
 
 Adopting the engine in a fork, its `.gitattributes`, the Mac and updates from
 the Guildery: `operating/instances.md`.
