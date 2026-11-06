@@ -3,10 +3,11 @@
 // tête avec sa ligne de vie, les sessions dans l'ordre du temps (passé en haut, planifié en bas).
 // Le contenu des messages (envoyé / renvoyé) n'apparaît qu'au survol ou au focus ; le clic ouvre l'inspecteur.
 import type { CardDetail, GraphEdge, GraphNode, StepId } from "~/data/types";
+import { edgeGeometry, expandGraph, graphHub, GRAPH_GEO, GRAPH_MEMBER_LIMIT, layoutGraph, type Placed } from "~/utils/sessionGraphLayout";
 
 const props = defineProps<{ detail: CardDetail; focus: StepId | null }>();
 
-const W = 780, LX = 390, NW = 168, NH = 92, HW = 220, HH = 92, ARROW = 96, GAP = 36, PAD = 14, INDENT = 28, L = 5;
+const { W, LX, NW, HH, PAD } = GRAPH_GEO;   // la géométrie vit dans utils/sessionGraphLayout (disposition, tracés)
 
 const showPlanned = ref(true);
 const sel = ref<{ kind: "node" | "edge"; id: string } | null>(null);
@@ -14,75 +15,21 @@ const root = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 
 // Les itérations d'une même étape sont déjà regroupées (nœud-groupe) : le graphe n'en déplie que ce qu'on lui demande, avec une borne d'affichage.
-const LIMIT = 40;
 const expanded = ref<Set<string>>(new Set());
 const olderShown = ref<Set<string>>(new Set());
 const flip = (r: Ref<Set<string>>, id: string) => { const n = new Set(r.value); if (n.has(id)) n.delete(id); else n.add(id); r.value = n; };
 const toggleGroup = (id: string) => flip(expanded, id);
 const toggleOlder = (id: string) => flip(olderShown, id);
 const nodesBase = computed(() => props.detail.graph.nodes);
-const groups = computed(() => nodesBase.value.filter((n) => n.members));
-const shownMembers = (g: GraphNode) => (olderShown.value.has(g.id) ? g.members! : g.members!.slice(-LIMIT));
-const nodesAll = computed(() => nodesBase.value.flatMap((n) => (n.members && expanded.value.has(n.id) ? shownMembers(n) : [n])));
-const edgesAll = computed<GraphEdge[]>(() => {
-  const open = new Set(groups.value.filter((g) => expanded.value.has(g.id)).map((g) => g.id));
-  const shown = new Set(nodesAll.value.map((n) => n.id));
-  return [
-    ...props.detail.graph.edges.filter((e) => !open.has(e.to)),
-    ...groups.value.filter((g) => open.has(g.id)).flatMap((g) => g.memberEdges!.filter((e) => shown.has(e.to))),
-  ];
-});
-// Tout nœud connu, groupes et membres compris (libellés, inspecteur).
-const everyNode = computed(() => [...nodesBase.value, ...groups.value.flatMap((g) => g.members!)]);
-const everyEdge = computed(() => [...props.detail.graph.edges, ...groups.value.flatMap((g) => g.memberEdges!)]);
-const hub = computed(() => nodesAll.value.find((n) => n.role === "orchestrator") ?? [...nodesAll.value].sort((a, b) => a.col - b.col)[0] ?? null);
-
-type Placed = GraphNode & { x: number; y: number; w: number; h: number; side: "l" | "r" | "c"; parent: string | null; depth: number };
-
-const layout = computed(() => {
-  const h = hub.value;
-  if (!h) return { placed: [] as Placed[], rows: [] as { y: number; step: StepId; show: boolean }[], height: 0 };
-  const rest = nodesAll.value.filter((n) => n.id !== h.id && (showPlanned.value || n.state !== "planned"));
-  const edges = edgesAll.value;
-  const idx = new Map(nodesAll.value.map((n, i) => [n.id, i]));
-  const cmp = (a: GraphNode, b: GraphNode) => a.col - b.col || idx.get(a.id)! - idx.get(b.id)!;
-  const ids = new Set(rest.map((n) => n.id));
-  const par = (n: GraphNode) => { const p = edges.find((e) => e.to === n.id)?.from ?? h.id; return p === h.id || ids.has(p) ? p : h.id; };
-  const kids = (id: string) => rest.filter((n) => par(n) === id).sort(cmp);
-
-  const placed: Placed[] = [{ ...h, x: LX - HW / 2, y: PAD, w: HW, h: HH, side: "c", parent: null, depth: 0 }];
-  const rows: { y: number; step: StepId; show: boolean }[] = [];
-  const top = PAD + HH + 40;
-  let y = top;
-  const done = new Set<string>();
-  const pushRow = (items: { n: GraphNode; side: "l" | "r"; depth: number; x: number }[]) => {
-    const prev = rows[rows.length - 1];
-    rows.push({ y, step: items[0]!.n.step, show: !prev || prev.step !== items[0]!.n.step });
-    items.forEach((it) => { done.add(it.n.id); placed.push({ ...it.n, x: it.x, y, w: NW, h: NH, side: it.side, parent: par(it.n), depth: it.depth }); });
-    y += NH + GAP;
-  };
-  const rightX = LX + ARROW, leftX = LX - ARROW - NW;
-  const chain = (n: GraphNode, side: "l" | "r", depth: number) => {
-    kids(n.id).forEach((c) => {
-      pushRow([{ n: c, side, depth, x: (side === "r" ? rightX + INDENT * depth : leftX - INDENT * depth) }]);
-      chain(c, side, depth + 1);
-    });
-  };
-  const roots = kids(h.id);
-  // deux sessions de même colonne sont parallèles : même ligne, une de chaque côté
-  for (let i = 0; i < roots.length; ) {
-    const grp = roots.filter((r) => r.col === roots[i]!.col).slice(0, 2);
-    const first = roots.slice(i).filter((r) => r.col === roots[i]!.col).slice(0, 2);
-    const g = first.length ? first : grp;
-    pushRow(g.map((n, k) => ({ n, side: k === 0 ? "r" as const : "l" as const, depth: 0, x: k === 0 ? rightX : leftX })));
-    g.forEach((n, k) => chain(n, k === 0 ? "r" : "l", 1));
-    i += g.length;
-  }
-  // sécurité : orphelins ou cycles
-  rest.filter((n) => !done.has(n.id)).forEach((n) => pushRow([{ n, side: "r", depth: 0, x: rightX }]));
-  const height = rows.length ? y - GAP + PAD : top;
-  return { placed, rows, height };
-});
+const shownGraph = computed(() => expandGraph(nodesBase.value, props.detail.graph.edges, { expanded: expanded.value, olderShown: olderShown.value }));
+const groups = computed(() => shownGraph.value.groups);
+const nodesAll = computed(() => shownGraph.value.nodesAll);
+const edgesAll = computed<GraphEdge[]>(() => shownGraph.value.edgesAll);
+const everyNode = computed(() => shownGraph.value.everyNode);
+const everyEdge = computed(() => shownGraph.value.everyEdge);
+const shownMembers = (g: GraphNode) => (olderShown.value.has(g.id) ? g.members! : g.members!.slice(-GRAPH_MEMBER_LIMIT));
+const hub = computed(() => graphHub(nodesAll.value));
+const layout = computed(() => layoutGraph(nodesAll.value, edgesAll.value, showPlanned.value));
 
 const pos = computed(() => new Map(layout.value.placed.map((n) => [n.id, n])));
 const hasKids = computed(() => layout.value.placed.length > 1);
@@ -90,16 +37,7 @@ const visEdges = computed(() => edgesAll.value.filter((e) => pos.value.has(e.fro
 
 const txt = (m?: { summary?: string; payload?: string }) => (m?.summary || m?.payload?.replace(/\s+/g, " ").trim() || "");
 
-const edgeGeo = computed(() => visEdges.value.map((e) => {
-  const a = pos.value.get(e.from)!, b = pos.value.get(e.to)!;
-  if (a.side === "c") {
-    const right = b.side === "r", cy = b.y + NH / 2, t = right ? -2 : 2;
-    const x2 = right ? b.x : b.x + NW, mx = (LX + x2) / 2;
-    return { e, sent: `M${LX},${cy - L} L${x2 + t},${cy - L}`, back: `M${x2 + t},${cy + L} L${LX},${cy + L}`, hit: `M${LX},${cy} L${x2},${cy}`, dots: [[LX, cy - L], [LX, cy + L]], icons: [[mx - 6, cy - L - 16], [mx - 6, cy + L + 4]], cx: mx, cy };
-  }
-  const x0 = Math.max(a.x, b.x), xs = x0 + 22, xr = x0 + 36, y1 = a.y + NH, y2 = b.y - 2, my = (y1 + y2) / 2;
-  return { e, sent: `M${xs},${y1} L${xs},${y2}`, back: `M${xr},${y2} L${xr},${y1}`, hit: `M${(xs + xr) / 2},${y1} L${(xs + xr) / 2},${y2}`, dots: [], icons: [[xs - 17, my - 6], [xr + 6, my - 6]], cx: (xs + xr) / 2, cy: my };
-}));
+const edgeGeo = computed(() => visEdges.value.map((e) => edgeGeometry(e, pos.value.get(e.from)!, pos.value.get(e.to)!)));
 
 const dim = (n: GraphNode) => props.focus !== null && n.step !== props.focus && n.role !== "orchestrator";
 const edgeDim = (e: GraphEdge) => props.focus !== null && pos.value.get(e.to)?.step !== props.focus;
@@ -183,8 +121,8 @@ const sessionState = (st: string) => STATE[st]?.text ?? st;
     <ul v-if="groups.length" class="groups" aria-label="Itérations regroupées">
       <li v-for="g in groups" :key="g.id">
         <span class="gname"><b>{{ g.label }}</b> <span class="muted">{{ g.members!.length }} sessions regroupées</span></span>
-        <UButton size="xs" color="neutral" variant="outline" :icon="expanded.has(g.id) ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :aria-expanded="expanded.has(g.id)" @click="toggleGroup(g.id)">{{ expanded.has(g.id) ? "Replier" : `Déplier (${Math.min(LIMIT, g.members!.length)} plus récentes)` }}</UButton>
-        <UButton v-if="expanded.has(g.id) && g.members!.length > LIMIT" size="xs" color="neutral" variant="ghost" @click="toggleOlder(g.id)">{{ olderShown.has(g.id) ? `Masquer les ${g.members!.length - LIMIT} plus anciens` : `Afficher les ${g.members!.length - LIMIT} plus anciens` }}</UButton>
+        <UButton size="xs" color="neutral" variant="outline" :icon="expanded.has(g.id) ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" :aria-expanded="expanded.has(g.id)" @click="toggleGroup(g.id)">{{ expanded.has(g.id) ? "Replier" : `Déplier (${Math.min(GRAPH_MEMBER_LIMIT, g.members!.length)} plus récentes)` }}</UButton>
+        <UButton v-if="expanded.has(g.id) && g.members!.length > GRAPH_MEMBER_LIMIT" size="xs" color="neutral" variant="ghost" @click="toggleOlder(g.id)">{{ olderShown.has(g.id) ? `Masquer les ${g.members!.length - GRAPH_MEMBER_LIMIT} plus anciens` : `Afficher les ${g.members!.length - GRAPH_MEMBER_LIMIT} plus anciens` }}</UButton>
       </li>
     </ul>
 
