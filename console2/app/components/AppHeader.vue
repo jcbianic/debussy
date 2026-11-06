@@ -29,7 +29,7 @@ const crumbs = computed(() => {
     // Même arborescence que la sous-navigation de Réglages : Accueil › Réglages › groupe › page.
     out.push({ label: L.header.settings, to: "/instance" });
     const res: Record<string, string> = { quota: gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page, machine: "Machine", versions: "Versions et déploiement" };
-        if (b) out.push({ label: "Ressources", to: "/instance/quota" }, { label: res[b] ?? b });
+    if (b) out.push({ label: "Ressources", to: "/instance/quota" }, { label: res[b] ?? b });
     else out.push({ label: "Instance", to: "/instance" }, { label: settingsTab(String(route.query.s ?? "general")).label });
   }
   return out;

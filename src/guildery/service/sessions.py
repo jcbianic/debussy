@@ -254,10 +254,11 @@ class Sessions:
         `$INSTANCE_DIR/contexts/<id>.json`) the session works for, which a resume inherits: the model, effort and budget its `roles`
         block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
         disabled there (or by the template, unless the board re-enables it) does not start.
-        Raises SessionError: 2 invalid (an unknown context, a bad `roles` block), 3 refused (a role disabled: cause ROLE_OFF) by the limits (a flag file, the quota, a release put on hold, a
-        full pool: its Go is queued; a chantier that must wait for the gap, the machine or the ones before it: it is
-        queued; `force` lifts only the pace and the queue, never a PAUSE, a hard stop, an unknown quota or
-        NO_BUILD/NO_IMPROVE), 4 a run of that session goes (or a cloud session may still work that branch)."""
+        Raises SessionError: 2 invalid (an unknown context, a bad `roles` block); 3 refused: a role disabled (cause ROLE_OFF),
+        or by the limits (a flag file, the quota, a release put on hold, a full pool: its Go is queued; a chantier that must
+        wait for the gap, the machine or the ones before it: it is queued; `force` lifts only the pace and the queue, never a
+        PAUSE, a hard stop, an unknown quota or NO_BUILD/NO_IMPROVE); 4 a run of that session goes (or a cloud session may
+        still work that branch)."""
         if not role or role.startswith("-"):
             raise SessionError("refusing to spawn: role must not start with '-'", 2)
         if effort and effort not in EFFORTS:
