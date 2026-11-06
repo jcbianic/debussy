@@ -1,6 +1,6 @@
 """ux — the Director's use of the console, the input of its own UI/UX proposals.
 
-The page (bridge/console/index.html) records what he does there, never what he
+The console v1's page (retired 2026-11-06; the v2 records no such log) recorded what he does there, never what he
 writes: page loads (device), tab views, how long he stayed and how many screens
 he scrolled there (scr: the window's and any scrolling box's vertical distance
 after a gesture of his, over the window's height), clicks on buttons and links

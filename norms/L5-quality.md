@@ -241,7 +241,7 @@ with quota unused, and the Director validates the whole batch once.
    **Preuve de la tête** (QA, proposition 2026-10-30-d1) : le patch-id ne
    remplace pas la preuve de la tête : une PR de lot ne part pas vers `main`
    sans `make ci` complet vert sur sa tête exacte (la Livraison de la console
-   l'exige avant son merge : `lot_ci_check`, `bin/console` ; la file le
+   l'exige avant son merge : `_lot_ci_check`, `guildery.service._release_ship` ; la file le
    demande à chaque nouvelle tête : `bin/verify auto-scan`) ; le gouverneur en
    dit le résultat dans le corps de la PR et au digest (`governor.md` § Auto
    validation).

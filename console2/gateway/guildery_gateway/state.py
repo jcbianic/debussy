@@ -38,7 +38,7 @@ from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
 SELF = "self"
 HELD_WHY = "Go en réserve : Mode présence"   # la raison d'une carte dont le Go attend l'extinction du Mode présence (écart local n° 17)
-UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
+UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-proto", "card-deliverables", "card-exchanges", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
 CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem, later, comment, retry, answer) ; tout autre kind répond « unsupported »
@@ -177,7 +177,8 @@ def agents_view() -> AgentsView:
 
 
 def logo() -> Path | None:
-    """Le logo de la v1, image("logo") (celui de CONSOLE_IMAGERY, sinon bridge/console/logo.png), s'il se lit et est un PNG ; sinon None."""
+    """Le logo de l'instance : celui de CONSOLE_IMAGERY, sinon celui du moteur (bridge/console/logo.png, le seul fichier gardé de la v1),
+    s'il se lit et est un PNG ; sinon None."""
     home = state_home()
     imagery = home / (flow.settings().get("CONSOLE_IMAGERY") or "operating/imagery")
     f = next((b / "logo.png" for b in (imagery, home / "bridge/console") if (b / "logo.png").is_file()), None)

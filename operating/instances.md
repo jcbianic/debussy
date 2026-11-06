@@ -66,27 +66,8 @@ outside the modules. `tests/test_layers.py` (so `bin/land`) wants every
 tracked file classified, no dead path outside `data` and every `data` path
 ignored by git: a file outside the map's folders needs its line.
 
-**From the console** (improve-2026-10-06-d13): clone the Guildery's
-repository, run `bin/console` in the clone, open it in a browser on the same
-machine or the LAN (never through the remote access). A console that is not
-installed opens on **Réglages › Installation**, three steps, one at a time:
-1. **Prérequis**: `bin/doctor`, one line per tool with the command that
-   brings a missing one (§ 4); run them, then « Relancer doctor ».
-2. **Configuration**: the name, the product's repository `owner/name`, its
-   folder and the departments (governor required), then « Configurer »:
-   `bin/instance-new --here` in the clone (below), then the console restarts
-   to read `instance/instance.conf`.
-3. **Vérification**: `bin/instance-new --check` of the clone in the
-   background (up to `INSTANCE_CHECK_TIMEOUT_S` for its tick): ok, or the
-   failed steps and the calls naming inklyne.
-
-Installed means an `$INSTANCE_DIR/instance.conf`, or an event in `memory/log/events/`
-other than the page's own `install.*` ones (`install.doctor`,
-`install.configure`, `install.check`, with `ok` and no value typed): the
-Guildery is, a fresh clone or a worktree is not. Once installed, the page stays
-in Réglages › Installation: step 2 becomes the « Instance » form (§ 2),
-« Relancer doctor » and « Relancer la vérification » run again; it never
-reruns `bin/instance-new` on an instance.
+**From the console** (improve-2026-10-06-d13) was the v1's Réglages › Installation page (doctor, configure, check);
+it left with the v1 (2026-11-06), the fork model being on ice (`operating/ice.md`).
 `bin/instance-new --here --name <Name> [--repo …] [--product-dir …] [--depts …]`
 is the same step 2 by hand: what the command below does after its clone
 (`merge.ours`, `.gitattributes`, `instance/`, departments, pipeline, one
@@ -210,11 +191,10 @@ keeps the Guildery's value in `guildery.conf`.
 | Key | Sets |
 |---|---|
 | `INKLYNE_DIR`, `INKLYNE_REPO` | the product's checkout and its GitHub `owner/name` (names kept for now) |
-| `PRODUCT_NAME`, `PRODUCT_PITCH` | how the console's prompts name the product: « le Director de <name> (<pitch>) » |
+| `PRODUCT_NAME`, `PRODUCT_PITCH` | how the console's prompts named the product: « le Director de <name> (<pitch>) » (the v1's scope prompts; with the v1 retired, no prompt reads them yet) |
 | `RELEASE_NOTES_URL` | the page whose `data-version` crosses a release's `live` gate |
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |
-| `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`, or one of the instance's); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `skin-<id>.css`, first line `/* Skin: <Name> — <one line> */`: the engine's in `bridge/console/`, the instance's in `$INSTANCE_DIR/operating/skins/` (§ 3), same format, which replaces an engine skin of the same id |
-| `CONSOLE_IMAGERY` | the folder (relative to the home, default `operating/imagery`, git-ignored: a fork that versions it does `git add -f`) of the instance's logo and emblems, `logo.png` and `departments/<id>.png` (each department of `roster.json`, plus `director`); Réglages › Apparence writes them. Square PNG advised: logo 512, emblems 256 RGBA. A missing image is the engine's, `bridge/console/<slot>.png` |
+| `CONSOLE_IMAGERY` | the folder (relative to the home, default `operating/imagery`, git-ignored: a fork that versions it does `git add -f`) of the instance's logo and emblems, `logo.png` and `departments/<id>.png` (each department of `roster.json`, plus `director`); the v1's Réglages › Apparence wrote them. Square PNG advised: logo 512, emblems 256 RGBA. The v2 reads the logo only; a missing one is the engine's, `bridge/console/logo.png` |
 | `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord`, `publish` (§ 6) |
 
 No secret in it (it is versioned): they stay in
@@ -226,30 +206,18 @@ Guildery's channel): an instance without that channel puts `discord` in
 ## 3. What belongs to the instance
 **In `instance/`**, its own repository, out of the engine's reach:
 `instance.conf` (§ 2) and `operating/routines.json`, the auto objectives
-(Réglages › Routines writes it; `bin/tick` `auto_pick`, `bin/console`
-`ROUTINE_CAT` and `bin/lib/auto_scope.py` read it under `INSTANCE_DIR`).
+(`bin/tick` `auto_pick` and `bin/lib/auto_scope.py` read it under `INSTANCE_DIR`).
 `bin/instance-new` starts it with the engine's `about` and `"routines": []`:
 a new instance has no auto objective (an absent file is none too: « no auto:
-aucune routine active »). Réglages › Routines writes it without a commit: the
-instance commits in `instance/` by hand. Their runs stay with the data
+aucune routine active »). The instance commits in `instance/` by hand. Their runs stay with the data
 (`memory/log/routines.jsonl`). The clone still holds the engine's
 `operating/routines.json`, unread while `instance/` exists.
-
-**The console's skins** (improve-2026-10-07-d8): an instance's own skin is
-`$INSTANCE_DIR/operating/skins/skin-<id>.css`, in the format of the engine's
-(`bridge/console/skin-<id>.css`: first line `/* Skin: <Name> — <one line> */`,
-the tokens of `skin-atelier.css`). `bin/console` lists both in Réglages ›
-Apparence and serves the instance's first, so one of the same id replaces the
-engine's; an id outside `[a-z0-9][a-z0-9-]*` is neither listed nor served. A
-skin that names the product goes there, never in `bridge/console/` (rule 1,
-§ 1's neutrality debt). The Guildery, without `instance/`, keeps its own in
-`operating/skins/`, which `operating/layers.json` classes `instance`.
 
 **The departments** (guildery#29): `$INSTANCE_DIR/departments/roster.json`,
 when it exists, is the roster every reader takes, else the engine's
 `departments/roster.json`: `ROSTER` in `guildery.conf` for `bin/tick`,
 `bin/converse`, `bin/committee` and `bin/guildery`; `roster_path` of
-`bin/lib/roster.py` for `bin/console`, `bin/push`, `bin/lib/factory.py` and
+`bin/lib/roster.py` for `bin/push`, `bin/lib/factory.py` and
 `bin/lib/release_steps.py`. A charter the same way,
 `$INSTANCE_DIR/departments/<id>/charter.md` else the engine's (`charter_path`;
 `bin/converse` applies the rule itself; the console's « Lire la charte »,
@@ -392,14 +360,14 @@ git diff HEAD...upstream/main -- constitution.md norms departments operating/pro
 git merge upstream/main
 bin/doctor                         # (waits on d13) a tool the update needs
 bin/test
-systemctl --user restart guildery-console guildery-responder
+systemctl --user restart guildery-gateway guildery-console2 guildery-responder
 rm operating/PAUSE
 ```
 
 - Restart: on `main`, `systemctl --user` (plus `systemctl --user
   daemon-reload` when `ops/systemd/` changed); *(waits on d14)*
-  `bin/lib/svc restart guildery-console` and `bin/lib/svc restart
-  guildery-responder`, which is also the Mac's. The tick and the other `bin/`
+  `bin/lib/svc restart guildery-gateway`, `guildery-console2` and
+  `guildery-responder`, which is also the Mac's. The tick and the other `bin/`
   scripts take the update at their next run.
 - A merge, not `bin/land`: `bin/land` rebases, which would rewrite the
   Guildery's commits in the fork and lose the merge base the next update starts
