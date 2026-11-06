@@ -1,15 +1,15 @@
 {
-  "_doc": "The Inklyne production context of the Guildery instance, as DATA, read-only by the console v2 gateway (console2/MAPPING.md § 25). Declared, not wired: no session touches the product's repository until the instance is activated. Release train as in the live Guildery: work branches are cut from main, PRs go to the current release/* branch, promotion to main is the Director's. The board starts empty (board.issues false, board.prs false): no issue and no PR is a card by itself, only what the Director armed or took in through the « Entrées » intake (every open issue of the repository, offered, entered only by his Go). Branches carry the instance tag g2 (<card>-g2-<slug>).",
+  "_doc": "The Inklyne production context of the Guildery instance, as DATA (console2/MAPPING.md § 25), wired for orchestrated cards. The board starts empty (board.issues false, board.prs false): no issue and no PR is a card by itself; the « Entrées » intake (every open issue of the repository, offered) is the only deposit, and an issue enters the flow only by the Director's Go. The card mode is per board (operating/workers.json context_card_mode.inklyne, classic by default; board.cards is deliberately absent: the Director switches the board to orchestrated himself). A product card works in the product's checkout, $INKLYNE_DIR/.worktrees/<card>-g2-<slug>, on a branch cut from origin/<pr_target> after a fetch (never main: the release train cuts work branches from the release branch and sends PRs to it); branches carry the instance tag g2. After the Director's validate, the engine (not the session) pushes the branch once and opens a DRAFT PR to pr_target; the merge stays manual and promotion to main is the Director's. `never` is enforced twice: as deny rules on the card's session (permissions.deny) and by the engine's origin check (no push when origin already has a <card>-g2-* branch).",
   "id": "inklyne",
   "label": "Inklyne",
-  "status": "declared-not-wired",
+  "status": "wired",
   "repo": { "github": "jcbianic/inklyne" },
   "branches": {
-    "from": "main",
+    "from": "release/1.3.10",
     "pr_target": "release/1.3.10",
     "production": "main",
     "tag": "g2",
-    "pr_style": "a branch from the release branch, a PR to it"
+    "pr_style": "a branch cut from origin/<pr_target>, a PR to <pr_target>"
   },
   "merge": "manual",
   "board": { "issues": false, "prs": false },

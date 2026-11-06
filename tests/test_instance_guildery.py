@@ -72,9 +72,25 @@ class GuilderyInstance(unittest.TestCase):
         self.assertEqual((ctx.intake.project, ctx.intake.assignee, [g.id for g in ctx.intake.groups]), ("", None, ["a-cadrer"]))
         self.assertEqual(ctx.intake.groups[0].go, "Cadrer")
         raw = json.loads((SRC / "contexts/inklyne.json").read_text())
-        self.assertEqual(raw["status"], "declared-not-wired")   # Context does not expose status nor the branch tag yet
-        self.assertEqual(raw["branches"]["tag"], "g2")
         self.assertNotIn("board.issues true", raw["_doc"])
+
+    def test_inklyne_is_wired_for_orchestrated_cards_but_the_board_stays_classic(self):
+        """The chain is complete: the context is wired, its `never` is enforced, its branches carry the tag, and the Director alone switches the board."""
+        settings = Settings.load(self.home, {**os.environ, "GUILDERY_HOME": str(self.home)})
+        flow = ProposalFlow.for_tree(self.home, StateStore(self.home), settings, warn=lambda what, **f: None)
+        (ctx,) = flow.contexts()
+        self.assertTrue(ctx.wired)
+        self.assertEqual(ctx.tag, "g2")
+        self.assertEqual(set(ctx.never), {"git push", "gh pr merge", "gh pr merge --admin"})
+        self.assertEqual((ctx.issues, ctx.prs), (False, False))
+        raw = json.loads((SRC / "contexts/inklyne.json").read_text())
+        self.assertEqual(raw["status"], "wired")
+        self.assertEqual(raw["branches"]["pr_target"], "release/1.3.10")
+        self.assertNotIn("cards", raw["board"])   # the card mode is the Director's switch, never the file's
+        self.assertEqual(flow.modes.get("inklyne").cards, "classic")
+        self.assertNotIn("declared-not-wired", raw["_doc"])
+        self.assertIn("origin/<pr_target>", raw["_doc"])   # the doc no longer says main for the product branches
+        self.assertEqual(raw["branches"]["from"], raw["branches"]["pr_target"])   # no more « from main » beside a PR to the release
 
     def test_systemd_units_run_this_home_as_the_instance(self):
         sd = SRC / "systemd"
