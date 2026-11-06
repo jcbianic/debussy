@@ -465,100 +465,49 @@ class Source(unittest.TestCase):
 
 
 class Split(unittest.TestCase):
-    """A too-large card is split into child cards: `child {id}` lines (engine) make the mother a "méta" card; `parent` on a child's armed line."""
+    """A mother card splits into child cards: `child` lines (the engine's) on the mother, `parent` on the child's armed line."""
 
-    def mother(self, *kids):
-        r = Lines().armed().frame()
-        for k in kids:
-            r.add("child", "engine", id=k)
+    def mother(self, n=2):
+        r = Lines().armed()
+        for i in range(n):
+            r.add("child", "engine", id=f"2026-11-06-d{i + 1}")
         return r
 
-    def test_armed_takes_an_optional_valid_parent_and_the_fold_keeps_it(self):
-        row = Lines().armed().rows[0]
-        self.assertEqual(L.entry_faults(row | {"parent": "2026-11-06-d5"}), [])
-        for bad in ("", "a b", 3, "x" * 41, "-x"):
-            self.assertTrue(any(f.startswith("parent") for f in L.entry_faults(row | {"parent": bad})), bad)
-        r = Lines()
-        r.rows.append(row | {"parent": "2026-11-06-d5"})
-        self.assertEqual(r.fold().parent, "2026-11-06-d5")
-        self.assertEqual(Lines().armed().fold().parent, "")
+    def test_a_child_line_and_an_armed_parent_are_well_formed_or_faulty(self):
+        self.assertEqual(L.entry_faults(self.mother(1).rows[1]), [])
+        for bad in ("", "-x", "a b", 3, None, "x" * 41):
+            self.assertTrue(any(f.startswith("id") for f in L.entry_faults(self.mother(1).rows[1] | {"id": bad})), bad)
+        armed = Lines().armed().rows[0]
+        self.assertEqual(L.entry_faults(armed | {"parent": "2026-11-06-d5"}), [])
+        for bad in ("", "a b", 3, None):
+            self.assertTrue(any(f.startswith("parent") for f in L.entry_faults(armed | {"parent": bad})), bad)
 
-    def test_a_child_line_needs_a_valid_id_and_is_the_engines(self):
-        self.assertIn("child", L.KINDS)
-        row = Lines().add("child", "engine", id="2026-11-06-d6").rows[0]
-        self.assertEqual(L.entry_faults(row), [])
-        for bad in (None, "", "a b", 3):
-            self.assertTrue(any(f.startswith("id") for f in L.entry_faults(row | {"id": bad})), bad)
-        self.assertTrue(any(f.startswith("id") for f in L.entry_faults({k: v for k, v in row.items() if k != "id"})))
+    def test_fold_lists_the_children_in_order_and_keeps_the_parent(self):
+        j = self.mother(2).fold()
+        self.assertEqual(j.children, ("2026-11-06-d1", "2026-11-06-d2"))
+        self.assertEqual((j.parent, Lines().armed().fold().children), ("", ()))
+        child = Lines().armed()
+        child.rows[0]["parent"] = "2026-11-06-d5"
+        self.assertEqual(child.fold().parent, "2026-11-06-d5")
+        self.assertEqual(self.mother(1).add("child", "engine", id="bad id").fold().children, ("2026-11-06-d1",))   # a faulty line is skipped
 
-    def test_children_fold_in_order_invalid_lines_ignored(self):
-        r = self.mother("c1", "c2")
-        r.rows.append({"at": "2026-11-04T10:30:00+01:00", "from": "engine", "kind": "child", "id": "no good"})
-        self.assertEqual(r.fold().children, ("c1", "c2"))
-        self.assertEqual(Lines().armed().fold().children, ())
-
-    def test_a_child_line_clears_the_framing_state_and_validation(self):
-        r = Lines().armed().frame("q1").answer(verdict="reframe").add("child", "engine", id="c1")
-        j = r.fold()
-        self.assertEqual((j.awaiting, j.open_questions, j.reframing, j.reframing_at, j.children), ("", (), "", None, ("c1",)))
-        v = Lines().armed().frame().go().proof().ask("v", validate=True).add("child", "engine", id="c1").fold()
-        self.assertEqual((v.validating, v.validated, v.awaiting), (False, False, ""))
-        w = Lines().armed().frame().go().proof().ask("v", validate=True).answer(verdict="validate").add("child", "engine", id="c1").fold()
-        self.assertFalse(w.validated)
-
-    def test_split_is_free_on_a_fresh_framed_card_up_to_five_children(self):
+    def test_split_is_refused_after_a_go_on_a_child_at_five_children_or_when_closed(self):
         self.assertIsNone(L.refusal(Lines().armed().fold(), "split"))
-        self.assertIsNone(L.refusal(Lines().armed().frame("q1").fold(), "split"))
-        self.assertIsNone(L.refusal(self.mother("a", "b", "c", "d").fold(), "split"))
-        self.assertIn("5", L.refusal(self.mother("a", "b", "c", "d", "e").fold(), "split"))
-
-    def test_split_is_refused_after_a_go_on_a_child_on_a_closed_card_and_an_unknown_one(self):
+        self.assertIsNone(L.refusal(self.mother(4).fold(), "split"))
+        self.assertIn("5", L.refusal(self.mother(5).fold(), "split"))
         self.assertIn("Go", L.refusal(Lines().armed().frame().go().fold(), "split"))
-        child = Lines()
-        child.rows.append(Lines().armed().rows[0] | {"parent": "mother-1"})
-        self.assertIn("fille", L.refusal(child.fold(), "split"))
-        self.assertEqual(L.refusal(Lines().armed().frame().answer(verdict="close").fold(), "split"), "carte fermée")
-        self.assertEqual(L.refusal(L.Journal(), "split"), "carte inconnue")
-        self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "split"))
+        child = Lines().armed()
+        child.rows[0]["parent"] = "2026-11-06-d5"
+        self.assertIn("sous-carte", L.refusal(child.fold(), "split"))
+        self.assertEqual(L.refusal(Lines().armed().answer(verdict="close").fold(), "split"), "carte fermée")
+        self.assertIn("classic", L.refusal(Lines().armed("classic").fold(), "split"))
 
-    def test_a_mother_takes_no_frame_build_ready_nor_proof(self):
-        j = self.mother("a").fold()
-        for v in ("frame", "build", "ready", "proof"):
-            self.assertIn("carte méta", L.refusal(j, v), v)
-        for v in ("say", "phase", "blocked", "thread", "note", "ask"):
-            self.assertIsNone(L.refusal(j, v), v)
-
-    def test_a_mother_is_validated_once_no_child_is_open_even_with_no_go_nor_proof(self):
-        j = self.mother("a", "b").fold()
-        self.assertIn("2", L.refusal(j, "validate", open_children=2))
-        self.assertIn("1", L.refusal(j, "validate", open_children=1))
-        self.assertIsNone(L.refusal(j, "validate", open_children=0))
-        # a card with no children keeps its rules, whatever the kwarg
-        self.assertEqual(L.refusal(Lines().armed().frame().fold(), "validate"), "pas de Go dans le journal")
-        self.assertEqual(L.refusal(Lines().armed().frame().go().fold(), "validate", open_children=0), "pas de preuve déposée depuis le Go")
-
-    def test_delivered_is_children_and_validated(self):
-        r = self.mother("a")
-        self.assertFalse(r.fold().delivered)
-        r.ask("v1", validate=True)
-        self.assertFalse(r.fold().delivered)
-        r.answer(verdict="validate")
-        self.assertTrue(r.fold().delivered)
-        self.assertFalse(Lines().armed().frame().go().proof().ask("v", validate=True).answer(verdict="validate").fold().delivered)
-        self.assertFalse(L.Journal().delivered)
-
-    def test_open_children_are_those_neither_closed_nor_landed_a_child_with_no_journal_is_ignored(self):
-        mother = self.mother("a", "b", "c", "d").fold()
-        journals = {
-            "a": Lines().armed().frame().fold(),                       # open
-            "b": Lines().armed().frame().answer(verdict="close").fold(),   # closed
-            "c": Lines().armed().frame().go().fold(),                  # went, not landed: open
-            # "d": no journal
-        }
-        self.assertEqual(L.open_children(mother, journals, set()), ("a", "c"))
-        self.assertEqual(L.open_children(mother, journals, {"c"}), ("a",))
-        self.assertEqual(L.open_children(mother, journals, {"a", "c", "d"}), ())
-        self.assertEqual(L.open_children(Lines().armed().fold(), journals, set()), ())
+    def test_a_mother_is_not_framed_and_validates_without_go_nor_proof(self):
+        j = self.mother(2).fold()
+        self.assertIn("méta", L.refusal(j, "frame"))
+        self.assertIsNone(L.refusal(j, "validate"))
+        self.assertEqual(L.refusal(Lines().armed().fold(), "validate"), "pas de Go dans le journal")
+        self.assertEqual(L.refusal(self.mother(2).answer(verdict="close").fold(), "validate"), "carte fermée")
 
 
 if __name__ == "__main__":

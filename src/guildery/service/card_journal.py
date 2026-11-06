@@ -30,7 +30,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from ..domain import card_log, framing, moment
+from ..domain import card_log, framing
 from ..domain.card_log import Journal
 from ..domain.moment import PARIS
 from ..repository.git import Git, GitError
@@ -43,7 +43,7 @@ CARDS_DIR = "memory/log/cards"
 LOCKS_DIR = "runtime/cards"
 PROPOSALS_DIR = "memory/log/proposals"
 REVIEW_DIR = "bridge/review"
-ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
+ID = card_log.CARD_ID
 DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
                      ".gif": "image", ".webp": "image", ".md": "md"}   # what bridge/review serves of a card's proof
 PROOF_SUFFIXES = (*DELIVERABLE_KINDS, ".txt")
@@ -55,7 +55,6 @@ _SENDER = {"armed": "engine", "run": "engine", "answer": "director", "note": "ta
 _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id", "topic"),
                  "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by"), "child": ("id",),
                  "run": ("event", "run"), "agent": ("role", "state"), "check": ("what", "ok")}
-EVENTS_DIR = "memory/log/events"
 
 
 def _in_custody(home: Path, store: StateStore, instance: str, cid: str) -> bool:
@@ -148,8 +147,8 @@ class CardJournal:
 
     def record(self, card_id: str, kind: str, sender: str = "orchestrator", **fields) -> dict:
         """Add one line of `kind` from `sender` and return it. `armed` (the engine's) is the only line a new journal takes; the
-        others need an armed orchestrated card and obey `card_log.refusal` (an `ask` with `validate` is a `validate`; on a mother, refused while a child is neither closed nor landed).
-        An `armed`, a `run` or a `child` (the mother's note of a card it was split into) line is the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
+        others need an armed orchestrated card and obey `card_log.refusal` (an `ask` with `validate` is a `validate`).
+        An `armed`, a `run` or a `child` line is the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
         CardRefused 2); the orchestrator's and the taskmaster's are refused while operating/NO_IMPROVE holds. An `ask` without an `id`
         gets the first free `q<n>`. A `note` is signed by the journal (`by`, from the signer; a caller's `by` is 2), and refused (3)
         when the signer gives no name: no supervisor session, or a card outside its custody.
@@ -271,32 +270,9 @@ class CardJournal:
         extra = self._proof_facts(cid) if verb == "ready" else {}
         if verb == "answer":
             extra = {"question": str((fields or {}).get("question") or "").strip()}
-        if verb == "validate" and j.children:
-            extra = {"open_children": self._open_children(j)}
         why = card_log.refusal(j, verb or "thread", **extra)
         if why:
             raise CardRefused(1 if why == "carte inconnue" else 3, why)
-
-    def _open_children(self, j: Journal) -> int:
-        """How many children of mother `j` are neither closed nor landed: a child is landed when memory/log/events holds a land.ok of
-        improve-<child> at or after its build (the journal's `built_at`)."""
-        journals = self.journals()
-        waiting = {c for c in j.children if (k := journals.get(c)) and k.verdict != "close"}
-        landed: set[str] = set()
-        if waiting:
-            for f in sorted((self._home / EVENTS_DIR).glob("*.jsonl")):
-                for line in (self._store.read(f) or "").splitlines():
-                    try:
-                        e = json.loads(line)
-                    except ValueError:
-                        continue
-                    slug = e.get("slug") if isinstance(e, dict) and e.get("kind") == "land.ok" else None
-                    cid = slug[len("improve-"):] if isinstance(slug, str) and slug.startswith("improve-") else None
-                    built = journals[cid].built_at if cid in waiting else None
-                    at = moment.parse(e.get("ts")) if built else None
-                    if at and at >= built:
-                        landed.add(cid)
-        return len(card_log.open_children(j, journals, landed))
 
     def _proof_facts(self, cid: str) -> dict:
         """What `refusal('ready')` asks: whether the card's framing wants a proof (a `proof.types`, or kind ux: bin/land's rule) and

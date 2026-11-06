@@ -434,6 +434,25 @@ class Supervise(Cards):
         self.step()
         self.assertEqual(self.opens(), [])
 
+    def test_a_done_mother_with_children_is_left_and_a_refusal_still_reaches_it(self):
+        self.armed()
+        self.line("d1", "child", "engine", id="d2")
+        self.put_run(status="done")
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.answer(verdict="refuse", text="non")
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("verdict refuse", launch.prompt_file.read_text())
+
+    def test_a_delivered_mother_is_neither_driven_nor_told_the_validation(self):
+        self.armed()
+        self.line("d1", "child", "engine", id="d2")
+        self.put_run(status="done")
+        self.answer(verdict="validate")
+        self.step()
+        self.assertEqual((self.opens(), self.tells()), ([], []))
+
     def test_a_done_run_waiting_on_nothing_is_resumed(self):
         self.armed()
         self.put_run(status="done")
@@ -619,82 +638,6 @@ class Supervise(Cards):
         self.step()
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual(self.state()["respawns"], 1)
-
-
-class Mother(Cards):
-    """A card split into children (a `child` line each): a mother, driven by its children's end, not by a Go of its own."""
-    TOLD = "filles livrées ou fermées : ask --validate"
-
-    def mother(self, kids=("d2", "d3")):
-        self.armed("d1")
-        for k in kids:
-            self.line("d1", "child", "engine", id=k)
-            self.armed(k)
-
-    def mother_opens(self):   # the children are orchestrated cards too, started on their own
-        return [(l, r) for l, r in self.opens() if self.record(l.id)["role"] == "card-d1"]
-
-    def told(self):
-        return "".join(m.read_text() for m in self.tells())
-
-    def test_a_done_mother_with_an_open_child_is_left_and_no_try_is_spent(self):
-        self.mother()
-        self.put_run(status="done")
-        self.step()
-        self.step()
-        self.assertEqual(self.mother_opens(), [])
-        self.assertEqual(self.tells(), [])
-        self.assertFalse((self.home / "runtime/cards/d1.engine.json").exists() and self.state()["respawns"])
-
-    def test_every_child_closed_the_mother_s_run_is_told_once(self):
-        self.mother()
-        self.put_run(status="running")
-        self.answer("d2", verdict="close")
-        self.step()
-        self.assertEqual(self.tells(), [])
-        self.answer("d3", verdict="close")
-        self.step()
-        self.assertEqual(len(self.tells()), 1)
-        self.assertIn(self.TOLD, self.told())
-        self.assertTrue(self.state()["children_said"])
-        self.step()
-        self.assertEqual(len(self.tells()), 1)
-
-    def test_a_child_landed_counts_as_done(self):
-        self.mother()
-        self.put_run(status="running")
-        self.answer("d2", verdict="close")
-        self.step()
-        self.assertEqual(self.tells(), [])
-        self.put("memory/log/events/2026-11-06.jsonl", json.dumps({"ts": self.now.isoformat(), "kind": "land.ok", "slug": "improve-d3", "commits": ["x"], "checks": []}) + "\n")
-        self.step()
-        self.assertIn(self.TOLD, self.told())
-
-    def test_a_done_mother_told_of_its_children_is_resumed_by_the_tell(self):
-        self.mother()
-        self.put_run(status="done")
-        self.answer("d2", verdict="close")
-        self.answer("d3", verdict="close")
-        self.step()
-        [(launch, _)] = self.mother_opens()
-        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
-        self.assertIn(self.TOLD, launch.prompt_file.read_text())
-
-    def test_a_delivered_mother_is_no_longer_driven(self):
-        self.mother()
-        self.line("d1", "ask", id="v1", validate=True, question="q", options=[], recommendation={"option": "a", "why": "w"})
-        self.answer("d1", verdict="validate")
-        self.answer("d2", verdict="close")
-        self.answer("d3", verdict="close")
-        self.put_run(status="done")
-        self.step()
-        self.assertEqual((self.mother_opens(), self.tells()), ([], []))
-
-    def test_a_card_without_children_is_unchanged(self):
-        self.armed()
-        self.put_run(status="running")
-        self.step()
-        self.assertEqual(self.tells(), [])
 
 
 class Held(Cards):

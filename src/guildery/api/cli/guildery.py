@@ -4,7 +4,7 @@ way back); the work is `guildery.service.sessions.Sessions`.
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
-  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|split|thread …   an orchestrated card's journal (CARD_USAGE below)
+  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
   supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
   incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
@@ -40,9 +40,8 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
-from guildery.domain.card_log import SAY_TYPES, TOPICS
+from guildery.domain.card_log import MAX_CHILDREN, SAY_TYPES, TOPICS
 from guildery.domain.framing import question_faults
-from guildery.domain.card_log import MAX_CHILDREN
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
@@ -178,12 +177,11 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     proof FILE [--note] [--caption "…"]   deposit a proof in bridge/review/ (--note: the .md improve-<id>.md that bin/land reads); prints it
     ready                              the change is ready: the tick lands it (needs a build, and the proof its framing asks)
     blocked "why"                      the orchestrator is stuck
-    split --file F.json                cut a too-large card (before its Go) into 2 to 5 child cards, {"cards":[{"idea":"…"},…]}, the
-                                       card's children at most 5 in all, ideas all different: each is armed as a card of its own (its own
-                                       Go) and this one becomes a mother (no frame, build nor ready; it closes by `ask --validate` once
-                                       every child is closed or landed); prints the children's ids, one per line
+    split --file F.json                cut a card too large before its Go: F is a JSON list of 2 to 5 idea texts, each armed as a child
+                                       card (waits for its own Go); prints their ids; the card then asks the Director to validate
+                                       once they are delivered
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
-Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card, a split after the Go); 4 unavailable.
+Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
@@ -207,10 +205,10 @@ class _Usage(Exception):
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None,
          out: TextIO | None = None, err: TextIO | None = None, sessions: Sessions | None = None,
          journal: CardJournal | None = None, supervision: Supervision | None = None, verbs: SupervisorVerbs | None = None,
-         ancestors: Callable[[], Iterable[str]] | None = None, flow: ProposalFlow | None = None) -> int:
+         ancestors: Callable[[], Iterable[str]] | None = None) -> int:
     """`home`: the tree this script is part of (its bin/); the state it works on is GUILDERY_HOME's (guildery.conf).
     `sessions`, `journal`, `supervision`, `verbs`: the services, for a test; otherwise built on the real adapters (`card` builds no
-    `Sessions`); `flow`: the ProposalFlow `card <id> split` arms its children with (default: the tree's own)."""
+    `Sessions`)."""
     out, err = out or sys.stdout, err or sys.stderr
     argv = list(argv)
     verb, rest = (argv[0] if argv else ""), argv[1:]
@@ -218,7 +216,7 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         out.write(USAGE)
         return 0
     if verb == "card":
-        return _card(journal, rest, out, err, home, environ, flow)
+        return _card(journal, rest, out, err, home, environ)
     if verb in ("supervise", "incidents"):
         from guildery.service.supervise_verbs import SupervisorVerbs
         from guildery.service.supervision import Supervision
@@ -302,7 +300,7 @@ def _signer(home, env) -> str:
 
 # ------------------------------------------------------------------ card
 
-def _card(journal: CardJournal | None, args: list, out: TextIO, err: TextIO, home, environ, flow: ProposalFlow | None = None) -> int:
+def _card(journal: CardJournal | None, args: list, out: TextIO, err: TextIO, home, environ) -> int:
     """`card <id> <verb> …`: parse, call the CardJournal, turn a CardRefused into stderr and its code."""
     if args[:1] in (["-h"], ["--help"], ["help"]):
         out.write(CARD_USAGE)
@@ -311,10 +309,11 @@ def _card(journal: CardJournal | None, args: list, out: TextIO, err: TextIO, hom
         if len(args) < 2:
             raise _Usage("card: <id> <verb> …")
         cid, verb, rest = args[0], args[1], args[2:]
-        if verb not in _CARD_VERBS and verb != "split":
+        verbs = _CARD_VERBS | {"split": lambda *a: _card_split(*a, home=home, environ=environ)}
+        if verb not in verbs:
             raise _Usage(f"card: unknown verb: {verb}")
         svc = journal or CardJournal.for_tree(home, environ)
-        line = _card_split(svc, cid, rest, flow or (lambda: _tree_flow(home, environ))) if verb == "split" else _CARD_VERBS[verb](svc, cid, rest, out)
+        line = verbs[verb](svc, cid, rest, out)
         if line:
             out.write(line + "\n")
         return 0
@@ -355,45 +354,6 @@ def _card_frame(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
     except (OSError, ValueError) as e:
         raise CardRefused(2, f"{fl['--file']}: not readable JSON ({e})", ("file: not readable JSON",))
     return str(svc.frame(cid, doc))
-
-
-def _tree_flow(home, environ) -> ProposalFlow:
-    """The ProposalFlow on the real adapters of the tree's state (GUILDERY_HOME of its guildery.conf, else the tree itself)."""
-    env = dict(os.environ if environ is None else environ)
-    settings = tree_settings(Path(home), env)
-    return ProposalFlow.for_tree(Path(settings.get("GUILDERY_HOME") or home), settings=settings)
-
-
-def _card_split(svc: CardJournal, cid: str, args: list, flow) -> str:
-    """`split --file F.json`: the ideas of the children ({"cards": [{"idea": …}, …]}, 2 to MAX_CHILDREN, all different, the mother's existing
-    children counted) are checked up front, so a refusal writes nothing; then each is armed by ProposalFlow.idea(parent=). Prints the ids."""
-    words, fl = _flags(args, ("--file",))
-    if words or "--file" not in fl:
-        raise _Usage("card: split --file F.json")
-    try:
-        doc = json.loads(Path(fl["--file"]).read_text())
-    except (OSError, ValueError) as e:
-        raise CardRefused(2, f"{fl['--file']}: not readable JSON ({e})", ("file: not readable JSON",))
-    cards = doc.get("cards") if isinstance(doc, dict) else None
-    if not isinstance(cards, list) or not all(isinstance(c, dict) and isinstance(c.get("idea"), str) and c["idea"].strip() for c in cards):
-        raise CardRefused(2, "cards: a list of {\"idea\": text}", ("cards: a list of {\"idea\": text}",))
-    ideas = [c["idea"] for c in cards]
-    if not 2 <= len(ideas) <= MAX_CHILDREN:
-        raise CardRefused(2, f"cards: 2 to {MAX_CHILDREN} cards, not {len(ideas)}", (f"cards: 2 to {MAX_CHILDREN} cards, not {len(ideas)}",))
-    if len({" ".join(i.split()) for i in ideas}) < len(ideas):
-        raise CardRefused(2, "cards: two ideas are the same", ("cards: two ideas are the same",))
-    svc.thread(cid)   # unknown (1), a classic card (3): refused before anything
-    have = len(svc.journals()[cid].children)
-    if have + len(ideas) > MAX_CHILDREN:
-        raise CardRefused(3, f"{have} cartes filles déjà : au plus {MAX_CHILDREN} en tout, pas {have + len(ideas)}")
-    flow = flow() if callable(flow) else flow
-    ids = []
-    try:
-        for idea in ideas:
-            ids.append(flow.idea(idea, parent=cid))
-    except FlowRefused as e:
-        raise CardRefused({"invalid": 2, "conflict": 3, "unavailable": 4}.get(e.kind, 2), str(e), (str(e),) if e.kind == "invalid" else ())
-    return "\n".join(ids)
 
 
 def _card_ask(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
@@ -478,6 +438,33 @@ def _card_check(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
         raise _Usage('card: check tests|review ok|ko "text"')
     svc.record(cid, "check", what=args[0], ok=args[1] == "ok", text=" ".join(args[2:]))
     return ""
+
+
+def _card_split(svc: CardJournal, cid: str, args: list, out: TextIO, *, home, environ) -> str:
+    words, fl = _flags(args, ("--file",))
+    if words or "--file" not in fl:
+        raise _Usage("card: split --file F.json")
+    try:
+        ideas = json.loads(Path(fl["--file"]).read_text())
+    except (OSError, ValueError) as e:
+        raise CardRefused(2, f"{fl['--file']}: not readable JSON ({e})", ("file: not readable JSON",))
+    if not isinstance(ideas, list) or not 2 <= len(ideas) <= 5 or not all(isinstance(x, str) for x in ideas):
+        raise CardRefused(2, "a list of 2 to 5 idea texts", ("file: a JSON list of 2 to 5 idea texts",))
+    norm = [" ".join(x.split()) for x in ideas]
+    if not all(norm) or len(set(norm)) < len(norm):
+        raise CardRefused(2, "each idea must be non-blank and distinct", ("file: ideas non-blank and distinct",))
+    svc.thread(cid)   # no such card (1), not orchestrated (3), before anything is armed
+    mother = svc.journals()[cid]
+    if mother.validating or len(mother.children) + len(ideas) > MAX_CHILDREN:
+        raise CardRefused(3, f"already split: a validation is pending, or more than {MAX_CHILDREN} children")
+    flow = ProposalFlow.for_tree(home, environ=environ)
+    try:
+        ids = [flow.idea(x, parent=cid) for x in ideas]
+    except FlowRefused as e:
+        raise CardRefused({"conflict": 3, "unavailable": 4}.get(e.kind, 2), str(e)) from e
+    svc.record(cid, "ask", text="Toutes les sous-cartes sont livrées ou fermées : valides-tu ?", validate=True,
+               options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}], recommendation={"option": "a", "why": "les sous-cartes sont livrées"})
+    return "\n".join(ids)
 
 
 def _card_thread(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:

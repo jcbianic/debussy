@@ -15,7 +15,6 @@ from guildery.api.cli import guildery as cli  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
-from guildery.service.proposal_flow import FlowRefused, ProposalFlow  # noqa: E402
 from tests.guildery.test_card_journal import FakeGit  # noqa: E402
 from tests.guildery.test_framing import doc, proposal  # noqa: E402
 
@@ -30,11 +29,10 @@ class Card(unittest.TestCase):
         (self.home / "operating/improvement-themes.json").write_text(json.dumps({"themes": [{"id": "console", "label": "C"}]}))
         self.git = FakeGit()
         self.journal = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git, clock=lambda: NOW)
-        self.flow = ProposalFlow.for_tree(self.home, StateStore(self.home), Settings.load(self.home, environ={}))
 
     def run_card(self, *args):
         out, err = io.StringIO(), io.StringIO()
-        code = cli.main(["card", *args], home=self.home, environ={}, out=out, err=err, journal=self.journal, flow=self.flow)
+        code = cli.main(["card", *args], home=self.home, environ={}, out=out, err=err, journal=self.journal)
         return code, out.getvalue(), err.getvalue()
 
     def arm(self, mode="orchestrated"):
@@ -210,76 +208,58 @@ class Verbs(Card):
 
 
 class Split(Card):
-    def split(self, *ideas, name="s.json"):
-        return self.run_card(ID, "split", "--file", self.file(name, json.dumps({"cards": [{"idea": i} for i in ideas]})))
+    def split(self, *texts, name="split.json"):
+        return self.run_card(ID, "split", "--file", self.file(name, json.dumps(list(texts))))
 
-    def cards_dir(self):
-        return sorted(p.stem for p in (self.home / "memory/log/cards").glob("*.jsonl"))
-
-    def test_split_arms_each_child_prints_one_id_per_line_and_notes_them_on_the_mother(self):
+    def test_split_arms_the_children_and_asks_the_validation_of_the_mother(self):
         self.arm()
-        code, out, err = self.split("Première part", "Seconde part")
-        ids = out.split()
-        self.assertEqual((code, err, len(ids), out.count("\n")), (0, "", 2, 2))
-        self.assertEqual(self.journal.journals()[ID].children, tuple(ids))
-        for cid, idea in zip(ids, ("Première part", "Seconde part")):
-            j = self.journal.journals()[cid]
-            self.assertEqual((j.parent, j.idea, j.mode), (ID, idea, "orchestrated"))
-        self.assertEqual([r.split(" ", 3)[1:3] for r in self.run_card(ID, "thread")[1].splitlines()], [["engine", "armed"], ["engine", "child"], ["engine", "child"]])
-        self.assertEqual(self.run_card(ID, "build")[0], 3)   # a mother builds nothing
+        code, out, _ = self.split("première", "seconde")
+        j = self.journal.journals()
+        first, second = j[ID].children   # the flow's own clock names them <day>-d1, <day>-d2
+        self.assertEqual((code, out, first[-3:], second[-3:]), (0, f"{first}\n{second}\n", "-d1", "-d2"))
+        self.assertEqual((j[first].parent, j[second].idea), (ID, "seconde"))
+        self.assertTrue(j[ID].validating)
+        self.assertIn("validation", self.run_card(ID, "thread")[1])
 
-    def test_split_needs_two_to_five_distinct_ideas_and_writes_nothing_otherwise(self):
+    def test_split_takes_two_to_five_ideas_in_a_json_list(self):
         self.arm()
-        for args in (("seule",), ("a", "b", "c", "d", "e", "f"), ("pareille", "pareille"), ("pareille", "  pareille ")):
-            code, out, err = self.split(*args)
-            self.assertEqual((code, out), (2, ""), args)
-            self.assertTrue(err.strip(), args)
-        for text in ("{", "[]", '{"cards": "x"}', '{"cards": [{"idea": "a"}, {"idea": 3}]}', '{"cards": [{"idea": "a"}, {"idea": " "}]}', '{"cards": [{"idea": "a"}, "b"]}'):
-            self.assertEqual(self.run_card(ID, "split", "--file", self.file("b.json", text))[0], 2, text)
-        for args in ((ID, "split"), (ID, "split", "x"), (ID, "split", "--file", "/absent.json")):
+        for bad in (["seule"], [f"i{n}" for n in range(6)], "pas une liste", [1, 2]):
+            code, out, err = self.run_card(ID, "split", "--file", self.file("b.json", json.dumps(bad)))
+            self.assertEqual((code, out), (2, ""), bad)
+            self.assertTrue(err.strip(), bad)
+        self.assertEqual(self.run_card(ID, "split", "--file", self.file("j.json", "{"))[0], 2)
+        for args in ((ID, "split"), (ID, "split", "x")):
             self.assertEqual(self.run_card(*args)[0], 2, args)
-        self.assertEqual((self.cards_dir(), self.journal.journals()[ID].children), ([ID], ()))
+        self.assertEqual(self.journal.journals()[ID].children, ())
 
-    def test_split_counts_the_children_it_already_has_against_the_cap_of_five(self):
+    def test_a_blank_or_repeated_idea_refuses_the_whole_split_before_any_child_is_armed(self):
         self.arm()
-        for c in ("x1", "x2", "x3", "x4"):
-            self.journal.record(ID, "child", "engine", id=c)
-        code, out, err = self.split("une", "deux")
-        self.assertEqual((code, out), (3, ""))
-        self.assertIn("5", err)
-        self.assertEqual((self.cards_dir(), len(self.journal.journals()[ID].children)), ([ID], 4))
+        for bad in (["x", "x"], ["x", "  x\n"], ["x", "  "], ["", "x"]):
+            code, out, err = self.split(*bad, name="d.json")
+            self.assertEqual((code, out), (2, ""), bad)
+            self.assertTrue(err.strip(), bad)
+        j = self.journal.journals()
+        self.assertEqual((j[ID].children, j[ID].validating, sorted(j)), ((), False, [ID]))
 
-    def test_split_is_refused_after_a_go_under_no_improve_on_a_child_and_on_a_closed_or_unknown_card(self):
-        self.assertEqual(self.split("une", "deux")[0], 1)   # unknown
+    def test_split_is_refused_after_a_go_on_a_child_and_under_no_improve_and_unknown_is_1(self):
+        self.assertEqual(self.split("a", "b")[0], 1)
         self.arm()
         (self.home / "operating/NO_IMPROVE").write_text("pause\n")
-        code, _, err = self.split("une", "deux")
-        self.assertEqual(code, 3)
-        self.assertIn("NO_IMPROVE", err)
+        self.assertEqual(self.split("a", "b")[0], 3)
         (self.home / "operating/NO_IMPROVE").unlink()
         self.go()
-        self.assertEqual(self.split("une", "deux")[0], 3)
-        self.assertEqual(self.cards_dir(), [ID])
-        self.journal.record("k1", "armed", sender="engine", mode="orchestrated", idea="fille", context="", parent="m1")
-        self.assertEqual(self.run_card("k1", "split", "--file", self.file("s.json", json.dumps({"cards": [{"idea": "a"}, {"idea": "b"}]})))[0], 3)
-        self.assertEqual(self.cards_dir(), ["d1", "k1"])
+        self.assertEqual(self.split("a", "b")[0], 3)
+        self.journal.record("d2", "armed", sender="engine", mode="orchestrated", idea="fille", context="", parent="d3")
+        self.assertEqual(self.run_card("d2", "split", "--file", self.file("c.json", json.dumps(["a", "b"])))[0], 3)
+        self.assertEqual(self.journal.journals()[ID].children, ())
 
-    def test_a_flow_refusal_becomes_its_code(self):
+    def test_a_second_split_is_refused_whole_when_the_children_would_pass_five_or_a_validation_is_pending(self):
         self.arm()
-
-        class Refusing:
-            def __init__(self, kind):
-                self.kind = kind
-
-            def idea(self, *a, **k):
-                raise FlowRefused(self.kind, "non")
-
-        for kind, code in (("invalid", 2), ("conflict", 3), ("unavailable", 4)):
-            out, err = io.StringIO(), io.StringIO()
-            got = cli.main(["card", ID, "split", "--file", self.file("s.json", json.dumps({"cards": [{"idea": "a"}, {"idea": "b"}]}))], home=self.home,
-                           environ={}, out=out, err=err, journal=self.journal, flow=Refusing(kind))
-            self.assertEqual((got, out.getvalue()), (code, ""), kind)
-            self.assertEqual(err.getvalue(), "non\n")
+        self.assertEqual(self.split("a", "b", "c")[0], 0)
+        self.assertEqual(self.split("d", "e", "f", name="s2.json")[0], 3)   # 3 + 3 > 5: not one more child is armed
+        self.assertEqual(len(self.journal.journals()[ID].children), 3)
+        self.assertEqual(self.split("d", "e", name="s3.json")[0], 3)   # the validation ask of the first split is still open
+        self.assertEqual(len(self.journal.journals()[ID].children), 3)
 
     def test_usage_documents_split(self):
         self.assertIn("split --file", cli.CARD_USAGE)

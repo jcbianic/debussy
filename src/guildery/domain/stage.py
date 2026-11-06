@@ -20,10 +20,7 @@ workflow (step_of). Rules:
 - with improvement paused (operating/NO_IMPROVE) go, reframe and the validation answers are refused;
 - an orchestrated card (mode "orchestrated": one session, card-<id>, talks to the Director through the card's journal,
   guildery.domain.card_log) takes its stage from `_orchestrated_stage`, from the journal's facts (answer, awaiting,
-  validating, ready) and its orchestrator's run; a classic card ignores those facts;
-- a « méta » card (an orchestrated card with children, split from it by its orchestrator) has no Go: it is BUILDING while its
-  children are carried out (even not framed), VALIDATE when it asks the Director to close it (his Go is then the v1 answer
-  `validate`), LANDED once validated; only a close is taken while it builds.
+  validating, ready) and its orchestrator's run; a classic card ignores those facts.
 
 Public interface: Verdict, Refused, stage_of, step_of, allowed_verdicts, next, v1_answer.
 """
@@ -119,9 +116,8 @@ class CardFacts:
     validating: bool = False          # orchestrated: the open request is a validation of the delivered change
     ready: bool = False               # orchestrated: the orchestrator declared the change ready (the tick lands it)
     orchestrator: RunFacts | None = None   # orchestrated: the latest session card-<id>
-    children: int = 0                 # orchestrated: how many child cards it was split into (non-zero = a « méta » card)
-    children_done: int = 0            # orchestrated: how many of them are closed or landed
-    delivered: bool = False           # orchestrated: a mother whose end the Director validated
+    children: int = 0                 # orchestrated: the child cards a split gave it (a mother card has no Go: it follows them)
+    children_done: int = 0            # ... of which landed or closed
 
 
 def _matches(head: str, task: str) -> bool:
@@ -142,12 +138,12 @@ def _orchestrated_stage(f: CardFacts) -> Stage:
     alive = f.orchestrator is not None and f.orchestrator.status == "running"
     if f.answer == "close":
         return Stage.CLOSED
-    if f.children:   # a mother: carried out by its children, no Go, no framing of its own
-        if f.delivered:
-            return Stage.LANDED
-        return Stage.VALIDATE if f.awaiting == "director" and f.validating else Stage.BUILDING
     if f.landed:
         return Stage.LANDED
+    if f.children and f.children_done < f.children:
+        return Stage.BUILDING  # a mother card: its children are open, it takes close only
+    if f.children and f.awaiting == "director" and f.validating:
+        return Stage.VALIDATE  # all its children are delivered or closed: the Director validates
     if not f.framed:
         return Stage.DROPPED   # being framed, or the orchestrator died before: no verdict to take either way
     if f.answer != "go":
@@ -227,8 +223,6 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
         return Refused("déjà livrée ou fermée")
     if verdict is Verdict.CLOSE:
         return Stage.CLOSED
-    if f.children and stage is Stage.BUILDING:
-        return Refused("carte méta : chaque fille attend son Go")
     if stage in (Stage.GO_SENT, Stage.BUILDING, Stage.LANDING):
         return Refused("déjà tranchée : le Go est transmis, la carte est en construction")
     if stage is Stage.DROPPED:
@@ -242,13 +236,11 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
     if f.paused:
         return Refused("auto-amélioration en pause (operating/NO_IMPROVE)")
     if verdict is Verdict.REFRAME:
-        if f.children:
-            return Refused("carte méta : rien à refuser, ferme-la ou valide-la")
         if not note.strip():
             return Refused("une note est requise pour recadrer" if stage is Stage.FRAMED
                            else "une note est requise pour refuser : ce qui ne va pas, pour sa session", "invalid")
         return stage if stage is Stage.FRAMED else Stage.GO_SENT
-    if stage is Stage.VALIDATE and not (f.mode == "orchestrated" and f.kind != "ux"):   # Go (a process card has no before/after to look at)
+    if stage is Stage.VALIDATE and not (f.mode == "orchestrated" and (f.kind != "ux" or f.children)):   # Go (a process or mother card has no before/after to look at)
         if not f.ux.pairs:
             return Refused("pas de paire avant/après déposée : refuse-la pour la renvoyer à sa session", "invalid")
         if not f.ux.patch:

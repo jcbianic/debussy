@@ -47,6 +47,26 @@ class OrchestratedStage(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(S.stage_of(facts(**kw)), want)
 
+    def test_a_mother_card_builds_while_a_child_is_open_and_validates_once_they_are_all_done(self):
+        ask = {"awaiting": "director", "validating": True}
+        for name, kw, want in [
+            ("a child open, no Go", {"children": 2, "children_done": 1}, St.BUILDING),
+            ("a child open, asking", {"children": 2, "children_done": 1} | ask, St.BUILDING),
+            ("all done, asking, no Go", {"children": 2, "children_done": 2} | ask, St.VALIDATE),
+            ("all done, ask answered", {"children": 2, "children_done": 2, "framed": True}, St.FRAMED),
+            ("closed", {"children": 2, "children_done": 1, "answer": "close"}, St.CLOSED),
+            ("landed", {"children": 2, "children_done": 2, "landed": True}, St.LANDED),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(S.stage_of(facts(**kw)), want)
+
+    def test_a_mother_card_takes_close_while_building_and_a_go_validates_it_even_for_a_ux_kind(self):
+        building = {"children": 2, "children_done": 1, "awaiting": "director", "validating": True}
+        self.assertEqual(S.allowed_verdicts(facts(**building)), {V.CLOSE})
+        done = {"children": 2, "children_done": 2, "awaiting": "director", "validating": True, "kind": "ux"}
+        self.assertEqual(S.next(facts(**done), V.GO), St.GO_SENT)
+        self.assertEqual(S.v1_answer(facts(**done), V.GO), "validate")
+
     def test_context_card_keeps_the_pr_override(self):
         pr = S.PrFacts("2026-11-04-d1", "merged", NOW)
         self.assertEqual(S.stage_of(facts(context="tempo", prs=(pr,), **GO, orchestrator=ALIVE)), St.LANDED)
@@ -106,52 +126,6 @@ class OrchestratedVerdicts(unittest.TestCase):
         self.assertIn("NO_IMPROVE", r.reason)
         self.assertNotIn(V.GO, self.allowed(framed=True, paused=True))
         self.assertIn(V.CLOSE, self.allowed(framed=True, paused=True))
-
-
-class Mother(unittest.TestCase):
-    """A card with children (a « méta » card) is run by its children: no Go of its own, it closes on the Director's validation."""
-
-    def test_stages(self):
-        for name, kw, want in [
-            ("children, not framed, no Go", {"children": 2}, St.BUILDING),
-            ("children, orchestrator dead", {"children": 2, "orchestrator": DEAD}, St.BUILDING),
-            ("children, all done, not asked yet", {"children": 2, "children_done": 2}, St.BUILDING),
-            ("children, validating", {"children": 2, "children_done": 2, "awaiting": "director", "validating": True}, St.VALIDATE),
-            ("children, validating but answered", {"children": 2, "children_done": 2, "validating": True}, St.BUILDING),
-            ("children, delivered", {"children": 2, "children_done": 2, "delivered": True}, St.LANDED),
-            ("children, closed", {"children": 2, "answer": "close"}, St.CLOSED),
-            ("closed beats delivered", {"children": 2, "delivered": True, "answer": "close"}, St.CLOSED),
-        ]:
-            with self.subTest(name):
-                self.assertEqual(S.stage_of(facts(**kw)), want)
-
-    def test_a_classic_card_ignores_the_children_facts(self):
-        self.assertEqual(S.stage_of(S.CardFacts(id="x", now=NOW, children=2, delivered=True)), St.DROPPED)
-
-    def test_the_building_mother_takes_a_close_only_and_says_why_a_go_is_refused(self):
-        f = facts(children=2, children_done=1)
-        self.assertEqual(S.allowed_verdicts(f), {V.CLOSE})
-        for v in (V.GO, V.LATER, V.REFRAME):
-            with self.subTest(v):
-                r = S.next(f, v, "x")
-                self.assertIsInstance(r, S.Refused)
-                self.assertEqual(r.reason, "carte méta : chaque fille attend son Go")
-        self.assertEqual(S.next(f, V.CLOSE), St.CLOSED)
-
-    def test_the_validating_mother_takes_a_go_as_a_validation_and_a_close(self):
-        f = facts(children=2, children_done=2, awaiting="director", validating=True)
-        self.assertEqual(S.allowed_verdicts(f), {V.GO, V.LATER, V.CLOSE})
-        self.assertEqual(S.next(f, V.GO), St.GO_SENT)
-        self.assertEqual(S.v1_answer(f, V.GO), "validate")
-        self.assertIsInstance(S.next(f, V.REFRAME, "non"), S.Refused)
-
-    def test_a_delivered_or_closed_mother_takes_nothing(self):
-        self.assertEqual(S.allowed_verdicts(facts(children=2, children_done=2, delivered=True)), set())
-        self.assertEqual(S.allowed_verdicts(facts(children=2, answer="close")), set())
-
-    def test_step_never_raises(self):
-        for kw in ({"children": 2}, {"children": 2, "delivered": True}, {"children": 2, "awaiting": "director", "validating": True}):
-            S.step_of(S.stage_of(facts(**kw)))
 
 
 if __name__ == "__main__":

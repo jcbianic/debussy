@@ -22,9 +22,11 @@ Rules of the board's state machine live in guildery.domain.stage (one copy); the
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,7 +34,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import episodes, moment, stage as stg
-from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode, open_children
+from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode, refusal
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -261,13 +263,15 @@ class ProposalFlow:
 
     @classmethod
     def for_tree(cls, home: Path | str, store: StateStore | None = None, settings: Settings | None = None, *, wake: Callable[[], None] = lambda: None,
-                 warn: Callable[..., None] = lambda what, **fields: None, gh_timeout_s: float = 30) -> "ProposalFlow":
-        """The flow on the real adapters of the state `home` (the caller's `store` and `settings`, already built; absent: the home's own
-        StateStore and Settings, for a caller that holds neither, such as the CLI): its git, and for a context's repository the `gh` of the
-        PATH, never cached, `gh_timeout_s` at most per call. `wake` and `warn` are the caller's."""
-        store = store or StateStore(home)
-        settings = settings or Settings.load(home)
-        return cls(home, store, settings, Git(home), lambda repo: GhCli(repo, timeout=gh_timeout_s, ttl=0), wake=wake, warn=warn)
+                 warn: Callable[..., None] = lambda what, **fields: None, gh_timeout_s: float = 30,
+                 environ: Mapping[str, str] | None = None) -> "ProposalFlow":
+        """The flow on the real adapters of the state `home` (the caller's `store` and `settings`, already built; absent: `home` is the
+        tree, its guildery.conf read with `environ`, this process's by default, and the state its GUILDERY_HOME), its git, and for a
+        context's repository the `gh` of the PATH, never cached, `gh_timeout_s` at most per call. `wake` and `warn` are the caller's."""
+        if settings is None:
+            settings = Settings.load(home, dict(os.environ if environ is None else environ))
+            home = settings.get("GUILDERY_HOME") or home
+        return cls(home, store or StateStore(home), settings, Git(home), lambda repo: GhCli(repo, timeout=gh_timeout_s, ttl=0), wake=wake, warn=warn)
 
     # ------------------------------------------------------------------ board
 
@@ -436,17 +440,16 @@ class ProposalFlow:
         idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid.
         `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
         `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
-        orchestrated path, with no context. `parent` (a card id): the idea is a child split from that orchestrated card, which notes it (a `child`
-        line, FlowRefused conflict after its Go, on a child, or at its 5th child; invalid when it is unknown) before the child is armed with its
-        parent: orchestrated always (no context, mode classic invalid). A child line whose arming then fails stays on the mother, and is ignored."""
-        if parent and (context or mode == "classic"):
-            raise FlowRefused("invalid", "fille : carte orchestrée d'Auto-amélioration seulement", "parent")
+        orchestrated path, with no context. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
+        context or classic mode): refused (conflict) when the mother cannot split (card_log.refusal); the mother's journal then lists the child."""
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
         if source and source not in SOURCES:
             raise FlowRefused("invalid", f"source : {' ou '.join(SOURCES)}", "source")
         if mode == "orchestrated" and context:
             raise FlowRefused("invalid", "orchestrée : Auto-amélioration seulement", "mode")
+        if parent and (context or mode == "classic"):
+            raise FlowRefused("invalid", "une sous-carte : orchestrée, Auto-amélioration seulement", "parent")
         wanted = _clean(text, IDEA_MAX)
         if not wanted:
             raise FlowRefused("invalid", "idée vide", "description")
@@ -464,11 +467,11 @@ class ProposalFlow:
             for cid, j in journals.items():
                 if j.idea == wanted and j.armed_at and 0 <= (now - j.armed_at).total_seconds() < self.DUPLICATE_S:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({cid}) : elle est en cours de cadrage")
+            if parent and (why := refusal(journals.get(parent, Journal()), "split")):
+                raise FlowRefused("conflict", f"{parent} : {why}")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if parent:
-                    self._note_child(parent, pid)
-                if not context and ("orchestrated" if parent else mode or self.modes.get("self").cards) == "orchestrated":
+                if parent or not context and (mode or self.modes.get("self").cards) == "orchestrated":
                     self._arm(pid, wanted, screen, source, parent)
                 elif source:
                     raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
@@ -481,23 +484,18 @@ class ProposalFlow:
     DUPLICATE_S = 300
 
     def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", parent: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother it was split
-        from): its journal's first line, then the tick is woken to start its session."""
-        self._record(pid, "armed", mode="orchestrated", idea=wanted, context="", **({"screen": screen} if screen else {}),
-                     **({"source": source} if source else {}), **({"parent": parent} if parent else {}))
-        self._wake()
-        return pid
-
-    def _note_child(self, parent: str, child: str) -> None:
-        """The mother's line that it was split into `child` (the journal's guard: no Go yet, not a child itself, at most five)."""
-        self._record(parent, "child", id=child)
-
-    def _record(self, pid: str, kind: str, **fields: Any) -> None:
-        """An engine line of card `pid`; a CardRefused becomes a FlowRefused (4 unavailable, 3 conflict, else invalid)."""
+        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother card, which
+        then lists `pid` as its child): its journal's first line, then the tick is woken to start its session."""
         try:
-            self._journal.record(pid, kind, "engine", **fields)
+            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="",
+                                 **({"screen": screen} if screen else {}), **({"source": source} if source else {}),
+                                 **({"parent": parent} if parent else {}))
+            if parent:
+                self._journal.record(parent, "child", "engine", id=pid)
         except CardRefused as e:
             raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
+        self._wake()
+        return pid
 
     def _send_idea(self, pid: str, wanted: str, context: str, lead: str = "") -> str:
         """The request to AIOps to frame idea `pid` in its conversation (a first send, or a re-send: the same thread)."""
@@ -667,11 +665,10 @@ class ProposalFlow:
         paused = self._paused()
         ctxs = {c.id: c for c in self.contexts()}
         journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
-        def landed_at_of(pid: str, j: Journal) -> str | None:   # bin/land's land.ok of improve-<id> after the build
-            t = moment.parse((lands.get(f"improve-{pid}") or {}).get("ts"))
-            return lands[f"improve-{pid}"]["ts"] if t and j.built_at and t >= j.built_at else None
+        def landed_ts(cid: str, j: Journal) -> str | None:   # an orchestrated card's land.ok: improve-<id>'s, after its build
+            t = moment.parse((lands.get(f"improve-{cid}") or {}).get("ts"))
+            return lands[f"improve-{cid}"]["ts"] if t and j.built_at and t >= j.built_at else None
 
-        landed_ids = {pid for pid, j in journals.items() if landed_at_of(pid, j)}
         out: list[tuple[Card, CardFacts]] = []
         for pid in framed.keys() | ideas.keys() | journals.keys():
             p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
@@ -704,21 +701,22 @@ class ProposalFlow:
             landed_at = None
             ux = UxFacts()
             if j:   # landed: bin/land's land.ok of improve-<id> after the build; « à valider » looks at the proof of a ux card
-                landed_at = landed_at_of(pid, j)
+                landed_at = landed_ts(pid, j)
+                if j.children and j.validated:   # a mother card: the Director's validation delivers it
+                    landed_at = moment.paris_epoch(j.last_at.timestamp())
                 if p.get("kind") == "ux" and j.validating:
                     ux = self._ux_facts(pid)
             elif status == "done" and not ctx and ans != "close" and not queued:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
-            kids = [c for c in j.children if c in journals] if j else []   # a child line with no journal (arming failed) is ignored
             seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
                 run=None if j else seen, queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None,
-                **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen,
-                          "children": len(kids), "children_done": len(kids) - len(open_children(j, journals, landed_ids)), "delivered": j.delivered} if j else {}))
+                **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen, "children": len(j.children),
+                      "children_done": sum(c in journals and (journals[c].verdict == "close" or bool(landed_ts(c, journals[c]))) for c in j.children)} if j else {}))
             st = stg.stage_of(facts)
             # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
             # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
@@ -792,12 +790,12 @@ class ProposalFlow:
                 return "à décider", "director", None
             return ("pas maintenant", "", None) if j.verdict == "later" else ("recadrage demandé à l'orchestrateur", "guildery", None)
         if st is Stage.VALIDATE:
-            return "à valider : le changement livré, sa preuve", "director", None
+            return ("à valider : les sous-cartes sont livrées ou fermées" if f.children else "à valider : le changement livré, sa preuve"), "director", None
         if st is Stage.BUILDING:
+            if f.children:
+                return f"méta : {f.children_done}/{f.children} livrées", "", None
             if f.awaiting:
                 return "question posée", "director", None
-            if f.children:
-                return f"méta : {f.children_done}/{f.children} livrées", "guildery", None
             return "construction : " + j.phase if j.phase else "construction", "guildery", None
         if f.ready:
             return "prête : le tick la lande (bin/land)", "guildery", None
@@ -1056,7 +1054,7 @@ class ProposalFlow:
         if where not in (None, "local"):
             raise FlowRefused("invalid", "carte orchestrée : la session tourne en local", "where")
         try:
-            if answer == "validate" and facts.kind == "ux":
+            if answer == "validate" and facts.kind == "ux" and not facts.children:
                 self._validate(card, note)
             entry = self._journal.record(card.id, "answer", "director", verdict=answer, **({"text": note} if note else {}))
         except CardRefused as e:
