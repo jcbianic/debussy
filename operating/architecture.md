@@ -11,7 +11,7 @@ par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departm
 
 | Couche de la pile | Ce qui tourne | Où |
 |---|---|---|
-| Bash résiduel | lanceurs de 2-3 lignes, `bin/tick` (déroulé de la passe), `bin/console2`, `bin/gateway`, `bin/responder`, `bin/review`, `bin/test`, `bin/console` (v1), `bin/lib/python312`, `bin/lib/pyrun` | `bin/`, `bin/lib/` |
+| Bash résiduel | lanceurs de 2-3 lignes, `bin/tick` (déroulé de la passe), `bin/console2`, `bin/gateway`, `bin/responder`, `bin/test`, `bin/console` (v1), `bin/lib/python312`, `bin/lib/pyrun` | `bin/`, `bin/lib/` |
 | Python 3.14 | le paquet `guildery` : toute la logique portée | `src/guildery/` |
 | Python « legacy » | modules de `bin/lib/*.py` (asks, factory, release_steps, verify_queue, remote, …) et scripts Python de `bin/` que le port n'a pas absorbés | `bin/lib/`, `bin/` |
 | Console v2 | front Nuxt 4 (Node 24) + passerelle FastAPI (Python 3.14, `uv`) | `console2/`, `console2/gateway/` |
@@ -117,7 +117,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `github.py` | la seule porte vers GitHub | port `Github`: `prs`, `pr`, `issues`, `api`, `merge`, `edit_body`, `ready` | réel `GhCli` (CLI `gh`, avec `graphql`, `edit`, `comment`) ; faux `github_fake.FakeGithub` | les `subprocess.run(["gh", …])` de chaque appelant |
 | `git.py` | la seule porte vers git pour rebaser/pousser des branches de release, sans commande destructrice | `Git`: `read`, `fetch`, `follow`, `worktree`, `rebase`, `push` (`patch-id` est une forme de `read`, `detach` une forme de `worktree`) | un seul | `bin/lib/follow-origin.sh`, les `git` de `bin/release-*` |
 | `checkout.py` | la porte de git pour un atterrissage : toute commande de lecture/merge, REFUSE `reset`, `push`, `clean`, `--force`, `--hard` | `Checkout`: `run`, `out`, `ok`, `show`, `merges`, `drop_throwaway` | un seul | les `git` de `bin/land` |
-| `host.py` | la machine : services et signes vitaux | port `Host`: `start`, `restart`, `state`, `is_active`, `metrics`, `load`, `boot_time`, `stack_up` ; `for_platform` | réels `Systemd` (Linux), `Launchd` (macOS) ; faux `host_fake.FakeHost` | `bin/lib/svc.bash`, les lectures `systemctl`/`launchctl`/`top` |
+| `host.py` | la machine : services et signes vitaux | port `Host`: `start`, `restart`, `state`, `is_active`, `metrics`, `load`, `boot_time`, `stack_up` ; `for_platform` | réels `Systemd` (Linux), `Launchd` (macOS) ; faux `host_fake.FakeHost` | les lectures `systemctl`/`launchctl`/`top` |
 | `agent_runner.py` | comment la Guildery lance un agent et lit ce qu'il a fait (la lecture du flux passe par `domain/run_reading` ; elle couvre les sous-agents natifs : `subagents/` du transcript, via `run_reading.subagent`) | port `AgentRunner`: `start`, `send`, `events`, `stop`, `reap`, `cloud_launch`, `cloud_send`, `watch_cloud` | réel `ClaudeCli` (`claude -p --output-format stream-json`) ; faux `agent_fake.FakeAgent` (script de jeu : `say`, `finish`, `vanish`) | le lancement et la lecture de flux de `bin/guildery`, `bin/lib/factory.py` |
 | `side_ask.py` | une question de côté à Claude Code (SUP-10, `supervise aside`) : un tour sans outils ni session gardée (`--tools "" --no-session-persistence`, `--max-budget-usd`), sur un condensé, ou en fourche d'une session (`--resume R --fork-session`) ; par `command.run` (124 délai, 127 absent), lu par `domain/run_reading.summarize`. Module à part : `AgentRunner` et `ClaudeCli` sont au cliquet de leurs 8 verbes | port `SideAsk`: `ask(Ask) -> Answer` | réel `ClaudeAsk` ; faux `side_ask_fake.FakeAsk` (rejoue ses réponses, garde les `Ask`) | n/a (nouveau) |
 | `channel.py` | où sortent les paroles de la Guildery au Directeur | port `Channel`: `send` | réels `Discord` (bot, puis webhook), `WebPush`, `LogOnly` ; faux `channel_fake.FakeChannel` | l'envoi de `bin/notify`, `bin/push` |
@@ -280,13 +280,13 @@ Une route en lecture seule sert la page Rôles et modèles (`roles.py` -> `RoleS
 
 `bin/*.bash` présents : `brief`, `build`, `committee`, `compact`, `conversation`, `converse`, `doctor`, `guildery`, `instance-new`, `instance-prs`,
 `instance-request`, `land`, `launchd`, `notify`, `pr-review`, `relocate-transcripts`, `spawn-drain`, `stack`, `sweep`, `sync`, `tick`, `tls`, `usage`
-(23 fichiers, plus `bin/lib/svc.bash`).
+(23 fichiers).
 
 Variantes : `bin/auto-merge`, `bin/ci-prep`, `bin/pr-size`, `bin/release-merge`, `bin/testrun`, `bin/verify` étaient des scripts Python : ils restent des scripts
 Python de 26 à 105 lignes qui ajoutent `src/` à `sys.path` et appellent `guildery.api.cli.<nom>.main` (pas de `.bash`). `bin/serve-demo` et `bin/stack-portal`
-sont des lanceurs `pyrun`, leur ancien code est en `*.legacy`. `bin/lib/svc` passe par `pyrun svc` (ancien : `bin/lib/svc.bash`).
+sont des lanceurs `pyrun`, de même que `bin/lib/svc` (`pyrun svc`) ; leur ancien code (`*.legacy`, `svc.bash`) a été supprimé.
 
-Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `bin/responder` (lanceurs sans logique), `bin/review`, `bin/test`, `bin/lib/python312`, `bin/lib/pyrun`,
+Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `bin/responder` (lanceurs sans logique), `bin/test`, `bin/lib/python312`, `bin/lib/pyrun`,
 `bin/console` (v1), et des scripts que le port n'a pas touchés (`bin/observe`, `bin/publish`, `bin/push`, `bin/grill`, `bin/straighten`, `bin/postmortem`,
 `bin/voice`, `bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
 `verify_queue`, `remote`, `asks`, `roster`, …). `bin/lib/verify_queue.py` n'est qu'une cale : `import verify_queue` rend le module `service/_verify_queue.py` lui-même (pas une copie) pour `bin/console`, `bin/release-watch`, `bin/lib/factory.py`, la passerelle et les tests.
