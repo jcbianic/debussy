@@ -183,7 +183,7 @@ class TickDryRun(unittest.TestCase):
             with self.subTest(how=how):
                 lines = self.dry(*args, **env)
                 self.assertEqual(self.steps(lines),
-                                 ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
+                                 ["1", "1b", "1c", "2", "2b", "2c", "2d", "3", "3'", "3''", "3'''", "4", "4b",
                                   "5", "5a", "5a'", "5b", "5c", "6"])
                 text = "\n".join(lines)
                 # What the state calls for, printed: the route, the filing, the
@@ -405,7 +405,7 @@ class TickDryRun(unittest.TestCase):
             self.assertIn(step, lines)
         self.assertNotIn("improve-queue-", text)   # no mail to the governor
         self.assertNotIn("act: bin/instance-prs", text)
-        self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
+        self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "2d", "3", "3'", "3''", "3'''", "4", "4b",
                                              "5", "5a", "5a'", "5b", "5c", "6"])   # the rest of the tick goes on
 
     def ops_run_model(self, policy: dict | None, used: float = 10) -> str:
