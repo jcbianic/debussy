@@ -5,6 +5,8 @@
 // Hors périmètre (non migrés) : Accueil, Panneau de contrôle, Conversations, Réglages, volet de discussion,
 // et les panneaux internes du détail (Diff, Tests, Écrans, Métriques, Livraison, Post-mortem, Pistes, Questions).
 
+import type { PhaseKey } from "./boardModel.ts";
+
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
 export const L = {
@@ -52,6 +54,8 @@ export const L = {
 
   board: {
     all: "Tout", mine: "À moi", live: "En cours", bySubject: "Par sujet", groupBySubject: "Regrouper les cartes par sujet dans chaque colonne",
+    groupPhase: "Grouper par sujet (sinon par phase)", noPhase: "Autres",
+    phaseGroup: { conception: "Conception", plan: "Planning", implementation: "Implémentation", review: "Review", preuve: "Preuve" } as Record<PhaseKey, string>,
     density: "Densité des cartes", full: "Cartes détaillées", compact: "Cartes repliées", newTask: "Nouvelle tâche",
     columns: "Colonnes du board", medianDelay: "de délai médian · cible", delivered: (n: number) => plural(n, "livrée", "livrées"), onDays: "sur", days: "j",
     waitingYou: (n: number) => `${n} attendent ton verdict ou ta réponse`,

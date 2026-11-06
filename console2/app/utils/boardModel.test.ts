@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { L } from "./labels.ts";
-import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, phaseKey, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, phaseKey, phaseLanesOf, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -186,4 +186,15 @@ test("une carte en construction qui attend le Director est à toi, même avec un
   const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ?" };
   assert.equal(activityOf({ step: "building", waitingDirector: w }, true, true, done), "needs-you");
   assert.equal(activityOf({ step: "building", waitingDirector: w }, false, false, done), "needs-you");
+});
+
+test("phaseLanesOf: fixed order, empty groups hidden, no phase last", () => {
+  const c = (id: string, phase?: string) => ({ id, ...(phase === undefined ? {} : { orchestrated: { phase } }) });
+  const cards = [c("a", "preuves"), c("b", "build"), c("c"), c("d", "Conception"), c("e", "relecture"), c("f", "xyz"), c("g", "build")];
+  const lanes = phaseLanesOf(cards);
+  assert.deepEqual(lanes.map((l) => l.subject), ["Conception", "Implémentation", "Review", "Preuve", "Autres"]);
+  assert.deepEqual(lanes.map((l) => l.cards.map((x) => x.id)), [["d"], ["b", "g"], ["e"], ["a"], ["c", "f"]]);
+  assert.ok(lanes.every((l) => l.inferred === false));
+  // a second pass with the proof card first: the order stays fixed
+  assert.deepEqual(phaseLanesOf([c("p", "preuve"), c("i", "implementation")]).map((l) => l.subject), ["Implémentation", "Preuve"]);
 });

@@ -85,6 +85,20 @@ export function phaseKey(phase?: string): PhaseKey | undefined {
   return p ? PHASE_PREFIXES.find(([prefix]) => p.startsWith(prefix))?.[1] : undefined;
 }
 
+// Les cartes en construction groupées par phase, dans un ordre fixe (jamais selon l'activité) ; les groupes vides
+// n'apparaissent pas, et les cartes sans phase connue ferment la marche.
+const PHASE_ORDER: PhaseKey[] = ["conception", "plan", "implementation", "review", "preuve"];
+export function phaseLanesOf<T extends { orchestrated?: { phase?: string } }>(cards: T[]): Lane<T>[] {
+  const by = new Map<PhaseKey | undefined, T[]>();
+  for (const c of cards) {
+    const k = phaseKey(c.orchestrated?.phase);
+    by.set(k, [...(by.get(k) ?? []), c]);
+  }
+  const lanes: Lane<T>[] = PHASE_ORDER.map((k) => ({ subject: L.board.phaseGroup[k], inferred: false, cards: by.get(k) ?? [] }));
+  lanes.push({ subject: L.board.noPhase, inferred: false, cards: by.get(undefined) ?? [] });
+  return lanes.filter((l) => l.cards.length > 0);
+}
+
 // Le nom de l'étape pour la ligne « en cours » : le cadrage l'emporte sur la phase ; sinon la phase du journal (phaseKey), sinon l'étape.
 export function stageVerb(step: string, phase?: string): string {
   if (step === "framing") return L.tile.stageFraming;
