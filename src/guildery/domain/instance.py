@@ -64,7 +64,7 @@ def instance_conf(name: str, repo: str = "", product_dir: str = "") -> str:
         + (f'INKLYNE_DIR="{product_dir}"\n' if product_dir else 'INKLYNE_DIR=""    # the product\'s checkout: none yet\n')
         + 'MODULES_OFF="verify stacks release-watch discord"\n'
         "# Loopback only. To open them to the local network: 0.0.0.0 (off loopback,\n"
-        "# the console asks for the login set with `bin/console passwd`).\n"
+        "# the console asks for the login set with `bin/passwd`).\n"
         'STACK_BIND="127.0.0.1"\nCONSOLE_BIND="127.0.0.1"\nREVIEW_BIND="127.0.0.1"\n')
 
 

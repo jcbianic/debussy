@@ -182,7 +182,7 @@ EOF
     else printf 'INKLYNE_DIR=""    # the product'"'"'s checkout: none yet\n'; fi
     printf 'MODULES_OFF="verify stacks release-watch discord"\n'
     printf '# Loopback only. To open them to the local network: 0.0.0.0 (off loopback,\n'
-    printf '# the console asks for the login set with `bin/console passwd`).\n'
+    printf '# the console asks for the login set with `bin/passwd`).\n'
     printf 'STACK_BIND="127.0.0.1"\n'
     printf 'CONSOLE_BIND="127.0.0.1"\n'
     printf 'REVIEW_BIND="127.0.0.1"\n'

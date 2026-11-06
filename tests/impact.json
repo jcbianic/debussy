@@ -243,6 +243,27 @@
    "tests/test_release_off.py",
    "tests/test_verify_prefetch.py"
   ],
+  "src/guildery/domain/password.py": [
+   "tests/guildery/test_access.py",
+   "tests/guildery/test_passwd.py",
+   "tests/guildery/test_remote_audit.py",
+   "tests/test_console2_gateway.py"
+  ],
+  "src/guildery/api/access.py": [
+   "tests/guildery/test_access.py",
+   "tests/guildery/test_passwd.py",
+   "tests/guildery/test_remote_audit.py",
+   "tests/test_console2_gateway.py"
+  ],
+  "src/guildery/service/console_login.py": [
+   "tests/guildery/test_passwd.py"
+  ],
+  "src/guildery/api/cli/passwd.py": [
+   "tests/guildery/test_passwd.py"
+  ],
+  "bin/passwd": [
+   "tests/guildery/test_passwd.py"
+  ],
   "src/": [
    "tests/test_architecture.py"
   ],
