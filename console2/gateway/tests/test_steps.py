@@ -213,3 +213,15 @@ def test_an_orchestrated_card_ignores_the_mail_and_reply_rules():
     reply = {**verdict, "reply": {"answer": "reframe", "at": "2026-11-04T10:10:00+01:00"}}
     assert steps.step_of(reply) == steps.VERDICT
     assert steps.step_of(verdict, [_answer("2026-11-04T10:05:00+01:00")]) == steps.VERDICT
+
+
+def test_an_orchestrated_card_counts_building_and_go_sent_from_its_go():
+    """Le réveil de l'orchestrateur ouvre un nouveau run : la durée de Construction ne repart pas de là, elle part du Go."""
+    wake = {"status": "running", "started_at": "2026-11-03T12:00:00+01:00"}
+    assert steps.entered_at(_card(orch_step="building", run=wake)) == "2026-11-03T08:59:00Z"
+    done = {"status": "done", "started_at": "2026-11-03T12:00:00+01:00", "ended_at": "2026-11-03T10:30:00+01:00"}
+    assert steps.entered_at(_card(orch_step="go-sent", run=done)) == "2026-11-03T08:59:00Z"
+    no_reply = _card(orch_step="building", run=wake, reply=None)
+    assert steps.entered_at(no_reply) == "2026-11-03T11:00:00Z"
+    # une carte classique garde l'entrée de son run
+    assert steps.entered_at(_card(run=wake)) == "2026-11-03T11:00:00Z"
