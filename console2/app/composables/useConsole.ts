@@ -91,7 +91,7 @@ export function useConsole() {
   // La relance passe par le cœur : la carte repart quand le snapshot suivant arrive, pas avant.
   const retry = (task: string) => gw.send({ kind: "retry", task });
   // La tâche naît dans le contexte actif ; « Tous » et « Self » : pas de contexte, la carte reste dans Self.
-  const addProblem = (description: string, ctx: string = context.value, cardMode?: "classic" | "orchestrated", screen?: string) => gw.send({ kind: "problem", description, ...(ctx === "all" || ctx === "self" ? {} : { context: ctx }), ...(cardMode && (ctx === "all" || ctx === "self") ? { cardMode } : {}), ...(screen && (ctx === "all" || ctx === "self") ? { screen } : {}) });
+  const addProblem = (description: string, ctx: string = context.value, cardMode?: "classic" | "orchestrated", screen?: string) => gw.send({ kind: "problem", description, ...(ctx === "all" || ctx === "self" ? {} : { context: ctx }), ...(cardMode && ctx !== "all" ? { cardMode } : {}), ...(screen && (ctx === "all" || ctx === "self") ? { screen } : {}) });
 
   // Le plus ancien cadrage en attente de verdict du contexte actif : la prochaine chose à faire pour l'humain (même règle que l'Accueil).
   const nextVerdict = computed(() => featuredOf(cards.value, context.value));

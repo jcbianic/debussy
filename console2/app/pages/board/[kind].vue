@@ -94,9 +94,11 @@ const mode = computed<ModeValue | undefined>({
 });
 const modeIcon = computed(() => MODES.find((x) => x.value === mode.value)?.icon ?? "i-lucide-laptop");
 // Le mode des cartes du board (lot 5 des cartes orchestrées) : comment naissent ses nouvelles cartes, classique (AIOps cadre, le maestro
-// construit) ou orchestrée (une session par carte, du cadrage à la livraison). Servi pour Auto-amélioration seulement (`cards` du contexte
-// « self ») ; sans lui, pas de sélecteur. Les cartes déjà déposées gardent leur mode.
-const cardMode = computed(() => (kind === "self" ? ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.cards : undefined));
+// construit) ou orchestrée (une session par carte, du cadrage à la livraison). Servi pour Auto-amélioration et pour un contexte câblé (`cards` du
+// contexte du board) ; sans lui, pas de sélecteur. Les cartes déjà déposées gardent leur mode.
+// Le board de production filtré sur un contexte câblé (Inklyne) a le sien : `cards` de ce contexte ; non filtré, pas de sélecteur.
+const cardsContext = computed(() => boardContext(kind, ctxFilter.value));
+const cardMode = computed(() => ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === cardsContext.value)?.cards);
 const CARD_MODES = [
   { value: "classic", label: "Classique", icon: "i-lucide-user-round" },
   { value: "orchestrated", label: "Orchestrée", icon: "i-lucide-workflow" },
@@ -109,7 +111,7 @@ const cards = computed<CardModeValue | undefined>({
     const m = CARD_MODES.find((x) => x.value === value);
     if (!m || cardsBusy.value || value === cards.value) return;
     cardsBusy.value = true;
-    const receipt = await gw.send({ kind: "board-cards", context: "self", cards: m.value });
+    const receipt = await gw.send({ kind: "board-cards", context: cardsContext.value ?? "self", cards: m.value });
     cardsBusy.value = false;
     if (!receipt.ok) toast.add({ title: "Mode des cartes non changé", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" });
     else toast.add({ title: `Mode des cartes : ${m.label}`, description: "Les nouvelles cartes naissent ainsi ; celles déjà déposées gardent leur mode.", color: "success", icon: m.icon });

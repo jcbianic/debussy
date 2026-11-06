@@ -4,8 +4,9 @@ import type { Receipt } from "@contract";
 // L'envoi d'une nouvelle tâche, optimiste : la modale se ferme au clic, un toast « Envoi au cadrage… » attend le reçu du cœur
 // puis devient « Tâche <id> créée » ; un refus ou une panne rouvre la modale avec le texte saisi et l'alerte, rien n'est perdu.
 export type CardMode = "classic" | "orchestrated";
-// Le mode de la carte ne se choisit que pour Self (et seulement si la passerelle le sert : `board` défini) ; production : aucun.
-export const cardModeFor = (target: string, chosen: CardMode | undefined): CardMode | undefined => (target === "self" ? chosen : undefined);
+// Le mode de la carte se choisit pour tout board qui en a un (Self, ou un contexte câblé comme Inklyne) : `boardCards`, le `cards` du contexte
+// de la cible dans le snapshot, est défini. Sans lui (la passerelle ne le sert pas), rien n'est envoyé.
+export const cardModeFor = (target: string, chosen: CardMode | undefined, boardCards: CardMode | undefined): CardMode | undefined => (target !== "" && boardCards !== undefined ? chosen : undefined);
 type Deps = {
   send: (description: string, target: string, cardMode?: CardMode) => Promise<Receipt>;
   // La modale : fermée et vidée au clic ; rouverte avec le texte et le refus en cas d'échec.
