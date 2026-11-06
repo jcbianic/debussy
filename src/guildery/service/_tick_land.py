@@ -161,6 +161,17 @@ def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, o
         p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
 
 
+def _journal(p: Pass, x: Ports, cid: str, why: str, run: str) -> None:
+    """One `run` line, event rebase, from the engine in the card's journal (why: lancé, résolu, rendu à l'orchestrateur; run: the
+    short session's id). A refusal or any failure of the write is one line of tick.log: the landing goes on."""
+    if x.cards is None:
+        return
+    try:
+        x.cards.record(cid, "run", "engine", event="rebase", why=why, **({"run": run} if run else {}))
+    except Exception as e:
+        p.log(f"land: {cid} run line rebase not written ({type(e).__name__}: {e})")
+
+
 def _rebase_state(p: Pass, slug: str) -> dict:
     try:
         doc = json.loads((p.runtime / "land.rebase" / f"{slug}.json").read_text())
@@ -207,6 +218,7 @@ def _rebase_open(p: Pass, x: Ports, slug: str, head: str, err: str) -> str | Non
         p.log(f"land: card-rebase-{cid} held ({e.reason}), next pass")
     else:
         p.log(f"land: {slug} refused at {head[:12]} (exit 2), card-rebase-{cid} opened ({state['run']})")
+        _journal(p, x, cid, "lancé", state["run"])
     _rebase_write(p, slug, state)
     return None
 
@@ -246,6 +258,7 @@ def _rebases(p: Pass, x: Ports, orch: dict, heads: dict[str, str]) -> None:
                 continue
             _rebase_write(p, slug, state)
             p.log(f"land: {slug} card-rebase-{cid} opened ({state['run']}), was held")
+            _journal(p, x, cid, "lancé", state["run"])
             continue
         status = runs.get(run, "")
         if status == "running":
@@ -255,14 +268,18 @@ def _rebases(p: Pass, x: Ports, orch: dict, heads: dict[str, str]) -> None:
         if aborted:
             x.run(["git", "-C", str(worktree), "rebase", "--abort"], {})
             p.log(f"land: {slug} left mid-rebase by card-rebase-{cid}, aborted")
-        if not aborted and state.get("head") != head:
-            continue   # the branch moved: the re-arm lands it
+        if not aborted and state.get("head") != head:   # the branch moved: the re-arm lands it
+            if status == "done":
+                _journal(p, x, cid, "résolu", run)
+                _rebase_write(p, slug, {**state, "said": True})
+            continue
         why = "its run did not end done" if status != "done" else "the branch is where it was"
         _say(p, x, slug, f"land-{slug}",
              f"`bin/land {slug}` refused, exit 2, at {str(state.get('head'))[:12]}: {err}\n\n"
              f"The short session card-rebase-{cid} (run {run}) did not resolve it ({why}"
              f"{', its rebase was left in progress and aborted' if aborted else ''}). Rebase or fix the branch in its worktree and commit: "
              "the tick leaves this head alone until the branch moves, then lands the new one.", owner, journal is not None)
+        _journal(p, x, cid, "rendu à l'orchestrateur", run)
         _rebase_write(p, slug, {**state, "said": True})
 
 

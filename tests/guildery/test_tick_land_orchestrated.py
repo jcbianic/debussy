@@ -3,6 +3,7 @@ the same gates as a classic one, what bin/land says told to its session and not 
 import json
 import sys
 import unittest
+from unittest import mock
 from datetime import timedelta
 from pathlib import Path
 
@@ -312,6 +313,48 @@ class Rebase(Orchestrated):
         del self.git_.heads[SLUG]
         self.land()
         self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}.json").exists())
+
+
+    # -- the card's thread says the short session (run lines, event rebase)
+
+    def rebase_lines(self):
+        p = self.home / f"memory/log/cards/{CID}.jsonl"
+        rows = [json.loads(line) for line in p.read_text().splitlines()]
+        return [(r["from"], r["why"], r.get("run")) for r in rows if r["kind"] == "run" and r.get("event") == "rebase"]
+
+    def test_the_rebase_is_said_in_the_journal_launched_then_resolved(self):
+        self.land()
+        run = self.end_rebase()
+        self.assertEqual(self.rebase_lines(), [("engine", "lancé", run.id)])
+        self.move_head()
+        self.run_answer = (1, "bin/land: lock busy\n")   # not landed yet: the next pass sees the moved head again
+        self.land()
+        self.land()   # said once, whatever the number of passes before the landing
+        self.assertEqual(self.rebase_lines(), [("engine", "lancé", run.id), ("engine", "résolu", run.id)])
+
+    def test_the_rebase_handed_back_is_said_in_the_journal_once(self):
+        self.land()
+        run = self.end_rebase()
+        self.land()
+        self.land()
+        self.assertEqual(self.rebase_lines(), [("engine", "lancé", run.id), ("engine", "rendu à l'orchestrateur", run.id)])
+
+    def test_a_held_spawn_says_nothing_until_it_is_launched(self):
+        self.put("operating/PAUSE", "")
+        self.land()
+        self.assertEqual(self.rebase_lines(), [])
+        (self.home / "operating/PAUSE").unlink()
+        self.land()
+        [run] = self.rebase_runs()
+        self.assertEqual(self.rebase_lines(), [("engine", "lancé", run.id)])
+
+    def test_a_refused_journal_write_is_one_log_line_and_never_stops_the_landing(self):
+        with mock.patch.object(CardJournal, "record", side_effect=RuntimeError("disk full")):
+            self.land()
+        self.assertEqual(len(self.rebase_runs()), 1)
+        self.assertEqual(self.state()["tries"], 1)
+        self.assertEqual(len([line for line in self.log() if "run line rebase not written" in line]), 1)
+        self.assertEqual(self.log()[-1], f"land: 0 landed ({SLUG} exit 2), 0 more ready")
 
 
 class Routed(Orchestrated):

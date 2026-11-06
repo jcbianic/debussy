@@ -25,8 +25,9 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
   A new phase's label is one of PHASES (closed list, checked when the line is written, not here: an old journal's free label
   still reads and folds).
-- run (engine): event start|resume|held|told|delivered (the run's life: it starts, resumes on the Director's word, waits for a
-  free pool slot, is told something, delivers), run (optional, the run's id, <= 80), why (optional, <= 300).
+- run (engine): event start|resume|held|told|delivered|rebase (the run's life: it starts, resumes on the Director's word, waits for a
+  free pool slot, is told something, delivers; rebase: the short session card-rebase-<id> the tick opens on a land conflict, `why`
+  « lancé », « résolu » or « rendu à l'orchestrateur », `run` its id), run (optional, the run's id, <= 80), why (optional, <= 300).
 - agent (orchestrator): role (one of AGENT_ROLES), state start|end, cost_usd (optional, >= 0), note (optional, <= 300): a sub-agent
   begins or ends.
 - check (orchestrator): what tests|review, ok (true or false), text (1 to 300): the outcome of a run of the tests or of the review.
@@ -66,7 +67,7 @@ TOPICS = ("conception",)   # the topics a question may carry: the optional desig
 SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
 PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")   # a new `phase` label: checked by the writer
-RUN_EVENTS = ("start", "resume", "held", "told", "delivered")
+RUN_EVENTS = ("start", "resume", "held", "told", "delivered", "rebase")
 AGENT_ROLES = ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other")
 AGENT_STATES = ("start", "end")
 CHECKS = ("tests", "review")
