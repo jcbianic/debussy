@@ -15,6 +15,9 @@ is `agent_fake.FakeAgent`.
   cloud_send(...)       a message queued into a cloud session (`claude -p --cloud <session>`)
   watch_cloud(id)       the detached watcher of a cloud session's end
 
+A resident run (`Launch.resident`, a FIFO path) stays open between messages: its first user line is the prompt, and the
+module-level `feed(fifo, text)` writes the next ones (False when nobody reads). It is no port verb.
+
 What the adapter hides: the stream-json (runtime/logs/<id>.jsonl, stderr in <id>.err), where Claude
 Code keeps transcripts (<CLAUDE_DIR>/projects/<slug>/<session>.jsonl; omp's, for the records
 from before 2026-10-31, under ~/.omp/agent/sessions), the options every session gets, and how a run's end is
@@ -35,6 +38,7 @@ import pty
 import re
 import select
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -74,6 +78,7 @@ class Launch:
     budget_usd: Optional[float] = None
     tools: Optional[str] = None
     permissions: Optional[dict] = None   # merged into --settings (deny rules, additionalDirectories)
+    resident: Optional[str] = None   # path of a FIFO: the run stays open, reading stream-json user lines from it (see `feed`)
 
 
 @dataclass(frozen=True)
@@ -215,7 +220,7 @@ class ClaudeCli:
         cfg = {"claude": self._claude, "cwd": launch.cwd, "prompt": str(launch.prompt_file),
                "out": str(self._logs / f"{launch.id}.jsonl"), "err": str(self._logs / f"{launch.id}.err"),
                "rc": str(self._logs / f"{launch.id}.rc"), "args": _arguments(launch) + which,
-               "id": launch.id, "control": self._control}
+               "id": launch.id, "control": self._control, "fifo": launch.resident}
         env = {**os.environ, "GUILDERY_SESSION_ID": launch.id,
                "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")]))}
         proc = subprocess.Popen([sys.executable, "-m", "guildery.repository.agent_runner", json.dumps(cfg)],
@@ -302,6 +307,8 @@ def _arguments(launch: Launch) -> list[str]:
             "--permission-mode", "bypassPermissions", "--add-dir", launch.home,
             "--setting-sources", "project,local", "--strict-mcp-config", "--settings",
             json.dumps(json.loads(SETTINGS) | {"permissions": launch.permissions}) if launch.permissions else SETTINGS]
+    if launch.resident:
+        args += ["--input-format", "stream-json"]
     if launch.effort:
         args += ["--effort", launch.effort]
     if launch.tools is not None:
@@ -335,11 +342,18 @@ def _supervise(cfg: dict) -> int:
     exited (the runner stays alive until then: a reader sees a run still going, never a half-settled one)."""
     signal.signal(signal.SIGTERM, lambda *_: None)
     rc, control, run_id = 1, cfg.get("control"), cfg.get("id", "")
-    watcher = None
+    watcher, fifo, fd = None, cfg.get("fifo"), None
     try:
         os.chdir(cfg["cwd"])
-        with open(cfg["prompt"], "rb") as stdin, open(cfg["out"], "wb") as out, open(cfg["err"], "ab") as err:
-            claude = subprocess.Popen([cfg["claude"], *cfg["args"]], stdin=stdin, stdout=out, stderr=err)
+        if fifo:   # a resident: this process holds the FIFO open both ways, so claude never reads an end of input
+            Path(fifo).parent.mkdir(parents=True, exist_ok=True)   # runtime/supervision/resident/ may not exist yet
+            Path(fifo).unlink(missing_ok=True)
+            os.mkfifo(fifo, 0o600)
+            fd = os.open(fifo, os.O_RDWR)
+        with open(cfg["prompt"], "rb") as prompt, open(cfg["out"], "wb") as out, open(cfg["err"], "ab") as err:
+            claude = subprocess.Popen([cfg["claude"], *cfg["args"]], stdin=fd if fd is not None else prompt, stdout=out, stderr=err)
+            if fd is not None:
+                _write_line(fd, prompt.read().decode("utf-8", "replace"), 60)
             if control:
                 try:
                     watcher = subprocess.Popen([*control, "_watch", run_id, str(claude.pid)], stdin=subprocess.DEVNULL,
@@ -356,6 +370,10 @@ def _supervise(cfg: dict) -> int:
         with open(cfg["err"], "a") as err:
             err.write(f"agent_runner: {e}\n")
         rc = 127
+    if fd is not None:
+        os.close(fd)
+    if fifo:
+        Path(fifo).unlink(missing_ok=True)
     tmp = cfg["rc"] + ".part"
     Path(tmp).write_text(f"{rc}\n")
     os.replace(tmp, cfg["rc"])
@@ -372,6 +390,36 @@ def _supervise(cfg: dict) -> int:
         except subprocess.TimeoutExpired:
             watcher.kill()
     return rc
+
+
+def _write_line(fd: int, text: str, timeout_s: float) -> None:
+    """`text` as one stream-json user line on `fd` (an open FIFO end): OSError, or TimeoutError past `timeout_s`."""
+    data = (json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}}) + "\n").encode()
+    end = time.monotonic() + timeout_s
+    while data:
+        left = end - time.monotonic()
+        if left <= 0 or not select.select([], [fd], [], left)[1]:
+            raise TimeoutError("the FIFO took no more")
+        data = data[os.write(fd, data):]
+
+
+def feed(fifo: str, text: str, *, timeout_s: float = 5) -> bool:
+    """`text` as the next user turn of a resident run, through its FIFO. False, nothing written, when `fifo` is not a
+    FIFO, nobody reads it (the run is over) or it takes nothing within `timeout_s`. Writers hold the caller's lock:
+    a line over PIPE_BUF (4 KB) is not written atomically."""
+    try:
+        if not stat.S_ISFIFO(os.stat(fifo).st_mode):
+            return False
+        fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)   # ENXIO: no reader
+    except OSError:
+        return False
+    try:
+        _write_line(fd, text, timeout_s)
+        return True
+    except (OSError, TimeoutError):
+        return False
+    finally:
+        os.close(fd)
 
 
 # ---------------------------------------------------------------- cloud, reaping

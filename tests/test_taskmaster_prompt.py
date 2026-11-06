@@ -23,7 +23,7 @@ class TaskmasterPrompt(unittest.TestCase):
         self.assertEqual(ROOT / supervision.ROLE_PROMPTS["tm"], PROMPT)
 
     def test_it_says_the_rules_a_task_master_keeps(self):
-        for needle in ("End with `supervise memo`", "never answer for the Director", "never a Go", "operating/NO_IMPROVE",
+        for needle in ("End every turn with `supervise memo`", "never answer for the Director", "never a Go", "operating/NO_IMPROVE",
                        "--topic flag", "once per ask", "costs a run", "exit 3", "from: engine", "escalate", "do nothing",
                        "supervise reland", "runtime/land/improve-"):
             with self.subTest(needle=needle):
@@ -57,6 +57,19 @@ class TaskmasterPrompt(unittest.TestCase):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))
         self.assertEqual(named, {v for v, r in RULES.items() if "tm" in r.who})
         self.assertEqual(named, set(re.findall(r"supervise ([a-z-]+)", supervision._VERBS["tm"])))
+
+    def test_it_is_a_resident_session_that_takes_turns_and_may_be_closed_at_any_time(self):
+        for needle in ("one session kept open", "is a new turn", "End every turn with `supervise memo`", "may be closed at any time",
+                       "the memo is the next session's memory", "once per turn", "A refusal is final for this turn"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+        self.assertNotIn("You keep no session between wakes", self.text)
+        self.assertNotIn("only memory", self.text)
+
+    def test_it_may_reply_to_the_director_after_his_message_and_nothing_else_to_him(self):
+        for needle in ("supervise reply", "under `- from director` that asks you something is answered with `supervise reply", "no `answer` line"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
 
     def test_its_retirement_judges_its_own_post_mortem_with_evidence_and_no_memo(self):
         # SUP-17: the retire wake's brief opens « ## Retirement »

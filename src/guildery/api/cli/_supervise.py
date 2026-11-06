@@ -8,10 +8,10 @@
   supervise wake <instance> --reason R --brief-file F
       one fresh session of tm-<board>-<n> or boardmaster (Supervision.wake: the guards and the caps are there, whoever calls),
       F being the « Cards in custody » of its brief. The ledger's `by`: the dispatcher's session that calls (dispatch-*),
-      else director. Exit 0 opened (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
+      else director. Exit 0 opened or fed to a resident (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
       not start, 2 invalid.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
-      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, escalate, memo, reassign, report, tell-director,
+      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, escalate, reply, memo, reassign, report, tell-director,
       message, propose, postmortem; the Board Master's held by SUP_BM_ACTS, but postmortem),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
@@ -47,6 +47,7 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("reland", "<card>                             1 per episode, class land-stuck"),
     ("grant", "<card> -- why                      1 per card lifetime, class budget"),
     ("escalate", "-- text                            3 per day (to the Board Master)"),
+    ("reply", "-- text                            6 per day, 1500 characters: your answer to a message of the Director's"),
     ("memo", "-- text                            1 per wake, 2000 characters at most"),
     ("reassign", "<card> --to new|<tm>               Board Master, 3 per day"),
     ("report", "-- text                            Board Master, 1 per wake, 1500 characters at most"),
@@ -98,7 +99,7 @@ def _wake(args: list, out: TextIO, err: TextIO | None, make: Callable[[bool], Su
         w = make(True).wake(args[0], opts["--reason"], brief, by=by())
     except ValueError as e:
         raise Usage(f"supervise wake: {e}") from None
-    if w.status == "opened":
+    if w.status in ("opened", "fed"):
         out.write(f"{w.run}\n")
         return 0
     if err is not None:

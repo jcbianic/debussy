@@ -234,6 +234,26 @@ class Memo(Verbs):
         self.assertEqual((self.home / self.MEMO).read_text(), "first\n")
         self.assertEqual(self.call("memo", self.caller("S-tm2", "tm-self-1"), text="next wake").code, 0)
 
+    def wakes(self, **doc):
+        self.put("runtime/supervision/wakes/tm-self-1.json", {"at": "2026-11-03T13:00:00+01:00", "reason": "r", "inbox": [], **doc})
+
+    def test_a_resident_gets_one_memo_per_turn(self):
+        self.wakes(run="S-tm", resident=True, turn=1)
+        self.assertEqual(self.call("memo", text="turn one").code, 0)
+        self.refused("memo", text="again in turn one")
+        self.wakes(run="S-tm", resident=True, turn=2)
+        self.assertEqual(self.call("memo", text="turn two").code, 0)
+        self.refused("memo", text="again in turn two")
+        self.assertEqual((self.home / self.MEMO).read_text(), "turn two\n")
+        self.assertEqual([l["run"] for l in self.ledger() if l["result"] == "ok"], ["S-tm#1", "S-tm#2"])
+
+    def test_a_wakes_file_of_another_run_or_a_one_shot_keeps_the_plain_session_id(self):
+        self.wakes(run="S-other", resident=True, turn=1)
+        self.call("memo", text="a")
+        self.wakes(run="S-tm", turn=3)
+        self.refused("memo", text="b")        # same wake, no turn counted
+        self.assertEqual([l["run"] for l in self.ledger() if l["result"] == "ok"], ["S-tm"])
+
     def test_a_memo_of_2001_characters_is_2(self):
         self.assertEqual(self.call("memo", text="x" * 2001).code, 2)
         self.assertEqual(self.call("memo", text="x" * 2000).code, 0)
@@ -609,11 +629,42 @@ class BoardMaster(Verbs):
         rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/boardmaster.jsonl").read_text().splitlines()]
         self.assertEqual([r["text"] for r in rows], ["t0", "t1", "t2"])
 
+    def test_a_task_master_replies_only_to_a_newer_message_of_the_director(self):
+        sup = self.sup()
+        self.refused("reply", text="nobody asked")
+        sup.post("tm-self-1", "ton avis sur c1 ?", sender="director")
+        self.now += timedelta(minutes=1)
+        self.assertEqual(self.call("reply", text="c1 avance").code, 0)
+        self.refused("reply", text="and again")
+        self.now += timedelta(minutes=1)
+        sup.post("tm-self-1", "et c2 ?", sender="director")
+        self.now += timedelta(minutes=1)
+        self.assertEqual(self.call("reply", text="c2 attend").code, 0)
+        rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/tm-self-1.jsonl").read_text().splitlines()]
+        self.assertEqual([r["text"] for r in rows], ["c1 avance", "c2 attend"])
+        self.assertEqual(self.call("reply", text="x" * 1501).code, 2)
+        self.refused("reply", self.bm, text="the Board Master has tell-director")
+
     def test_a_task_master_has_none_of_them(self):
         self.card()
         self.refused("reassign", card="c1", to="new")
         self.refused("report", text="x")
         self.refused("tell-director", text="x")
+
+
+class AsideResident(Verbs):
+    """The aside's cap sees a running resident at its cost so far, as the wakes' gate does."""
+
+    def build(self, conf: str = runtime.SUP_CONF + 'SUP_RESIDENT="on"\n', policy=None):
+        super().build(conf, policy)
+
+    def test_an_aside_is_paid_from_what_the_resident_has_cost_not_from_its_budget(self):
+        self.card()
+        run = self.sup().wake("tm-self-2", "r", "- c2").run   # S-tm (a running tm-self-1, 1 $) and this resident
+        self.agent.progress(run, cost_est=3.0)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)   # 1 + 3 + 0.5 <= 5
+        self.agent.progress(run, cost_est=4.8)
+        self.assertIn("aside: tm-self spent", self.refused("aside", card="c1", text="q").reason)
 
 
 class Aside(Verbs):

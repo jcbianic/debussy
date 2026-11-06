@@ -349,6 +349,168 @@ class Wakes(WakeCase):
         self.assertIn("supervise: wake of tm-self-1 failed (spawn of tm-self-1 failed: claude: not found)", self.log())
 
 
+class Resident(WakeCase):
+    """SUP_RESIDENT on: the tick feeds the live resident instead of waking a new session, takes what it showed as seen at once
+    (no pending), does not count a running resident as a wake in progress, and counts its end once."""
+
+    resident_conf = 'SUP_RESIDENT="on"\n'
+
+    def setUp(self):
+        self.fed, self.feed_ok, self.steps = [], True, []
+        self.feed_fn = lambda fifo, text, **kw: (self.fed.append((fifo, text)), self.feed_ok)[1]
+        super().setUp()
+
+    def beat(self, **kw):
+        h = super().beat(**kw)
+        h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, h._ports.cards, self.svc,
+                                           clock=lambda: self.now, feed=self.feed_fn)
+        step = self.pass_.step   # a real pass prints no step line: kept here
+        self.pass_.step = lambda text: (self.steps.append(text), step(text))[1]
+        return h
+
+    def tick(self, minutes, **kw):
+        self.now = self.t0 + timedelta(minutes=minutes)
+        self.out.truncate(0)
+        self.out.seek(0)
+        return self.go(conf=WAKE_CONF.format(self.mode) + self.resident_conf, **kw)
+
+    def test_a_change_is_fed_once_and_the_resident_is_not_a_wake_in_progress(self):
+        self.tick(0)
+        self.tick(21)
+        [launch] = self.launches()
+        self.assertTrue(self.record(launch.id)["resident"].endswith("resident/tm-self-1.fifo"))
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["run"], wake["status"], wake["counted"], "pending" in wake), (launch.id, "running", False, False))
+        self.assertEqual(wake["seen"], {"d1": f"run-silent|{self.r1}"})   # taken as seen at once
+        self.assertTrue(self.steps[-1].endswith(", 1 woken, 0 held"), self.steps[-1])
+        for k in range(10):
+            self.tick(22 + k)
+        self.assertEqual((len(self.launches()), self.fed), (1, []))
+        self.now = self.t0 + timedelta(minutes=34)
+        self.agent.finish(self.r1, rc=1, error=True)
+        self.going()
+        self.tick(34)
+        self.tick(56)                    # the new run goes silent: one feed, no new session
+        self.assertEqual((len(self.launches()), len(self.fed)), (1, 1))
+        self.assertIn("reason: changed: d1 run-silent", self.fed[0][1])
+        self.assertTrue(self.steps[-1].endswith(", 0 woken, 0 held, 1 fed"), self.steps[-1])
+        for k in range(10):
+            self.tick(57 + k)
+        self.assertEqual((len(self.launches()), len(self.fed)), (1, 1))
+        self.assertTrue(self.steps[-1].endswith(", 0 woken, 0 held"), self.steps[-1])   # no ", 0 fed"
+
+    def test_the_end_of_a_resident_is_counted_once_and_the_next_change_opens_a_fresh_one(self):
+        self.tick(0)
+        self.tick(21)
+        self.finish(cost=0.4)
+        for k in range(3):
+            self.tick(22 + k)
+        wake = self.tm()["wake"]
+        self.assertEqual((wake["status"], wake["counted"], self.tm()["failures"]), ("done", True, 0))
+        self.assertEqual(wake["day"]["cost_usd"], 0.4)
+        self.assertEqual(len(self.launches()), 1)
+        self.now = self.t0 + timedelta(minutes=34)
+        self.agent.finish(self.r1, rc=1, error=True)
+        self.going()
+        self.tick(34)
+        self.tick(56)
+        self.assertEqual((len(self.launches()), self.fed), (2, []))
+        self.assertTrue(self.record(self.launches()[1].id)["resident"])
+        self.assertEqual(self.tm()["wake"]["run"], self.launches()[1].id)
+
+
+    # ---- the tick stops a resident that must not go on
+
+    def up(self):
+        """tm-self-1's resident opened at minute 21; its record."""
+        self.tick(0)
+        self.tick(21)
+        [launch] = self.launches()
+        return launch.id
+
+    def status(self, run):
+        return self.record(run)["status"]
+
+    def stopped_clean(self, run):
+        self.assertEqual(self.status(run), "stopped")
+        wf = json.loads((self.home / "runtime/supervision/wakes/tm-self-1.json").read_text())
+        self.assertNotIn("timed_out", wf)
+
+    def test_the_wake_time_limit_leaves_a_resident_alone(self):
+        run = self.up()
+        for k in range(10):
+            self.tick(30 + k * 40)       # an hour and more past SUP_WAKE_MAX_MIN, under SUP_RESIDENT_MAX_H
+        self.assertEqual(self.status(run), "running")
+
+    def test_a_resident_older_than_sup_resident_max_h_is_stopped_without_a_timeout_mark(self):
+        run = self.up()
+        self.tick(21 + 7 * 60 + 59)
+        self.assertEqual(self.status(run), "running")
+        self.tick(21 + 8 * 60 + 1)
+        self.stopped_clean(run)
+        self.assertIn(f"supervise: resident {run} of tm-self-1 stopped (older than SUP_RESIDENT_MAX_H 8)", self.log())
+        self.tick(21 + 8 * 60 + 2)
+        self.assertEqual((self.tm()["wake"]["status"], self.tm()["failures"]), ("stopped", 0))   # a stop is no failure
+
+    def test_a_resident_started_on_another_paris_day_is_stopped(self):
+        self.resident_conf = 'SUP_RESIDENT="on" SUP_RESIDENT_MAX_H="48"\n'
+        run = self.up()
+        self.tick(21 + 10 * 60)          # 23:00 Paris: the same day
+        self.assertEqual(self.status(run), "running")
+        self.tick(21 + 12 * 60)          # 01:00 the day after
+        self.stopped_clean(run)
+        self.assertIn(f"supervise: resident {run} of tm-self-1 stopped (a new Paris day)", self.log())
+
+    def test_a_resident_is_stopped_once_its_family_is_at_the_day_cap(self):
+        run = self.up()
+        self.agent.progress(run, cost_est=4.9)
+        self.tick(25)
+        self.assertEqual(self.status(run), "running")
+        self.agent.progress(run, cost_est=5.0)
+        self.tick(26)
+        self.stopped_clean(run)
+        self.assertIn(f"supervise: resident {run} of tm-self-1 stopped (the family is at its day cap)", self.log())
+
+    def stops_when(self, why, undo):
+        run = self.up()
+        undo()
+        self.tick(25)
+        self.stopped_clean(run)
+        self.assertIn(f"supervise: resident {run} of tm-self-1 stopped ({why})", self.log())
+
+    def test_a_resident_is_stopped_when_sup_resident_goes_off(self):
+        self.stops_when("SUP_RESIDENT is off", lambda: setattr(self, "resident_conf", 'SUP_RESIDENT="off"\n'))
+
+    def test_a_resident_is_stopped_when_its_instance_retires(self):
+        self.stops_when("the instance is retired", self.retire_tm)
+
+    def test_a_resident_is_stopped_under_no_improve_though_the_step_is_skipped(self):
+        self.stops_when("operating/NO_IMPROVE", lambda: self.put("operating/NO_IMPROVE", "x\n"))
+
+    def test_a_resident_is_stopped_under_pause(self):
+        self.stops_when("operating/PAUSE", lambda: self.put("operating/PAUSE", "x\n"))
+
+    def retire_tm(self):
+        path = self.home / "runtime/supervision/tm/tm-self-1.json"
+        doc = json.loads(path.read_text())
+        at = self.now.isoformat(timespec="seconds")
+        doc["retired_at"] = at
+        doc["slots"] = [{**sl, "ended_at": at, "outcome": "landed"} for sl in doc["slots"]]
+        path.write_text(json.dumps(doc))
+
+    def test_a_dry_run_says_the_stop_and_stops_nothing(self):
+        run = self.up()
+        self.tick(21 + 8 * 60 + 1, dry=True)
+        self.assertEqual(self.status(run), "running")
+        self.assertTrue(any(l.startswith("    act: stop ") and run in l and "tm-self-1" in l for l in self.dry_lines()), self.dry_lines())
+
+    def test_a_sup_wake_that_is_not_on_stops_the_resident_too(self):
+        run = self.up()
+        self.mode = "off"
+        self.tick(25)
+        self.stopped_clean(run)
+
+
 class WakeOff(WakeCase):
     mode = "off"
 

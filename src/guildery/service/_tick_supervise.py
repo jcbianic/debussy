@@ -16,6 +16,9 @@ lines of the action ledger runtime/supervision/actions.jsonl within the episode.
 SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
   custody     Custody.settle: the cards from their arming assigned to a task-master instance, the ended ones released; an
               unreadable instance file set aside (its possible cards wait), said once in tick.log with its incident.board
+  residents   a running resident is stopped (never timed_out) when SUP_RESIDENT or SUP_WAKE is not on, its instance is retired, its family
+              is at the day cap, it began on another Paris day or is older than SUP_RESIDENT_MAX_H (default 8); also under
+              NO_IMPROVE and PAUSE, before the step is skipped
   hung        a supervisor run (tm-*, boardmaster, dispatch-*) running for more than SUP_WAKE_MAX_MIN (default 15) is
               stopped, said once in tick.log, and its wake counted as failed (timed-out) by the liveness below (hung)
   liveness    each instance's last wake (runtime/supervision/wakes/<id>.json, whoever started it), once ended, counted once in
@@ -26,6 +29,9 @@ SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
               runtime/supervision/briefs/<id>.md, taken as seen (said once per digest, an inbox included); on one
               Supervision.wake per instance whose cards changed into a class that needs judgment, or whose inbox holds a message
               (guildery.domain.taskmaster_wake.decide). A held wake (cap, limits, busy) says nothing and is tried again next pass.
+SUP_RESIDENT: a task-master's wake may be a resident session (Supervision.wake): the tick does not count a running resident as a wake
+in progress, so a change is fed to it (", k fed" on the step line) instead of waiting; what a resident was shown is taken as seen at
+once (no `pending`), and its end is counted once like any wake's.
 SUP-13: then the Board Master (guildery.service._tick_boardmaster, SUP_BM off|dry|on): its liveness and its wake, about hourly
 when the board changed, at once for its inbox; the step line ends `, boardmaster <what>` unless SUP_BM is off.
 SUP-17: last, the post-mortems (guildery.service._tick_postmortem, SUP_PM_TM / SUP_PM_BM off|det|llm): a retired instance's
@@ -43,12 +49,13 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import custody, episodes, limits, moment, taskmaster_wake
+from guildery.domain import custody, episodes, limits, moment, supervise_caps, taskmaster_wake
 from guildery.domain.supervision import Thresholds
 from guildery.repository.state_store import PARIS
 from guildery.service._tick_boardmaster import boardmaster
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service._tick_postmortem import postmortems, waiting
+from guildery.service.supervision import run_usd
 
 STEP = "3''' supervise"
 CARDS = "runtime/supervision/cards"
@@ -62,10 +69,10 @@ DEDUP_DAYS = 2
 def supervise(p: Pass, x: Ports) -> None:
     if p.followup:
         return p.step(f"{STEP}: skipped (--followup)")
-    if p.switches.on("NO_IMPROVE"):
-        return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
-    if p.switches.on("PAUSE"):
-        return p.step(f"{STEP}: skipped (operating/PAUSE)")
+    for flag in ("NO_IMPROVE", "PAUSE"):
+        if p.switches.on(flag):
+            _stop_residents(p, x, flag=f"operating/{flag}")   # a flag holds every wake: a resident does not go on either
+            return p.step(f"{STEP}: skipped (operating/{flag})")
     sup = x.supervision
     scans = {s.card_class.card: s for s in sup.scan()} if sup is not None else {}
     kept = {f.stem for f in _glob(p.home / CARDS)}
@@ -89,6 +96,10 @@ def supervise(p: Pass, x: Ports) -> None:
                       f"{', '.join(plan.orphans) or 'none'})")
         except Exception as e:   # custody never stops the step
             p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
+    try:
+        _stop_residents(p, x, seen=seen)
+    except Exception as e:   # the residents' limits never stop the step
+        p.log(f"supervise: resident stops failed ({type(e).__name__}: {e})")
     try:
         hung(p, x, now)
     except Exception as e:   # the time limit never stops the step
@@ -141,7 +152,7 @@ def _taskmasters(p: Pass, x: Ports, scans: dict, now: datetime, seen: "_Seen") -
     mode = _mode(p)
     if x.custody is None or x.supervision is None:
         return f"wake {mode}"
-    tally = {"woken": 0, "held": 0, "would": 0}
+    tally = {"woken": 0, "held": 0, "would": 0, "fed": 0}
     runs = _Runs(x)
     running: dict[str, bool] = {}
     for pass_ in ("liveness", "wake"):
@@ -160,7 +171,7 @@ def _taskmasters(p: Pass, x: Ports, scans: dict, now: datetime, seen: "_Seen") -
                 p.log(f"supervise: {inst.id} failed ({type(e).__name__}: {e})")
     if mode != "on":
         return f"wake {mode}" + (f", {tally['would']} would wake" if mode == "dry" else "")
-    return f"{tally['woken']} woken, {tally['held']} held"
+    return f"{tally['woken']} woken, {tally['held']} held" + (f", {tally['fed']} fed" if tally["fed"] else "")
 
 
 def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
@@ -175,7 +186,7 @@ def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
     if rec is None:
         return False
     if rec.running:
-        return True
+        return not rec.raw.get("resident")   # a resident is no wake in progress: the next change is fed to it, its end counted later
     doc = inst.extra.get("wake")
     doc = dict(doc) if isinstance(doc, dict) else {}
     if p.dry or (doc.get("run") == run_id and doc.get("counted")):
@@ -196,16 +207,70 @@ def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
     return False
 
 
+def _stop_residents(p: Pass, x: Ports, *, flag: str = "", seen: "_Seen | None" = None) -> None:
+    """Every running resident (a task-master's session kept open on its FIFO) that must not go on is stopped (Sessions.stop) and
+    said once in tick.log, never marked timed_out (its liveness counts it as a plain stop): with `flag` (NO_IMPROVE or PAUSE,
+    without a pass of the step) all of them; else the ones whose SUP_RESIDENT or SUP_WAKE is not on, whose instance is retired,
+    whose family is at its day cap (run_usd), that began on another Paris day, or older than SUP_RESIDENT_MAX_H (default 8).
+    A dry run says `act: stop <run> (<role>, <why>)` and stops nothing."""
+    if x.sessions is None:
+        return
+    runs = x.sessions.list(settle=False)
+    residents = [r for r in runs if r.running and r.raw.get("resident") and limits.is_supervisor(r.role)]
+    if not residents:
+        return
+    now = p.clock()
+    retired: set[str] = set()
+    if not flag and x.custody is not None:
+        try:
+            retired = {i.id for i in x.custody.registry().instances if i.retired_at is not None}
+        except Exception:
+            pass
+    max_h = p.settings.number("SUP_RESIDENT_MAX_H", 8)
+    today = now.astimezone(PARIS).date()
+    for r in residents:
+        why = flag
+        if not why and ((p.settings.get("SUP_RESIDENT") or "off").strip() != "on"):
+            why = "SUP_RESIDENT is off"
+        elif not why and _mode(p) != "on":
+            why = "SUP_WAKE is not on"
+        elif not why and r.role in retired:
+            why = "the instance is retired"
+        elif not why:
+            started = moment.parse(r.started_at) if r.started_at else None
+            if started is not None and started.astimezone(PARIS).date() != today:
+                why = "a new Paris day"
+            elif started is not None and max_h > 0 and (now - started).total_seconds() > max_h * 3600:
+                why = f"older than SUP_RESIDENT_MAX_H {max_h:g}"
+            elif seen is not None and _at_cap(p, r.role, runs, x, seen, now):
+                why = "the family is at its day cap"
+        if not why:
+            continue
+        if p.dry:
+            p.act("stop", r.id, f"({r.role}, {why})")
+            continue
+        x.sessions.stop(r.id)
+        p.log(f"supervise: resident {r.id} of {r.role} stopped ({why})")
+
+
+def _at_cap(p: Pass, role: str, runs: list, x: Ports, seen: "_Seen", now: datetime) -> bool:
+    """Whether the day's spend of `role`'s family (the records at run_usd, the ledger's costs) has reached its cap."""
+    family = supervise_caps.family_of(role)
+    cap = p.settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
+    spent = supervise_caps.spent(family, ((r.role, r.started_at, run_usd(x.sessions, r)) for r in runs), seen.actions(), now=now, tz=PARIS)
+    return spent >= cap
+
+
 def hung(p: Pass, x: Ports, now: datetime) -> None:
     """Every supervisor run (limits.is_supervisor: tm-*, boardmaster, dispatch-*) running for more than SUP_WAKE_MAX_MIN,
     whoever started it, is stopped (Sessions.stop) and said once in tick.log; a wake's file (wakes/<role>.json naming that run)
     gets `timed_out` first, so its liveness counts it as a failed wake (custody.TIMED_OUT), never as a deliberate stop. A hung
-    wake no longer holds its instance nor a SUP_CONCURRENT seat for ever. A dry run says `act: stop <run>` and stops nothing."""
+    wake no longer holds its instance nor a SUP_CONCURRENT seat for ever. A resident is left out (_stop_residents). A dry run says `act: stop <run>` and stops nothing."""
     limit = p.settings.number("SUP_WAKE_MAX_MIN", 15)
     if limit <= 0 or x.sessions is None:
         return
     for r in x.sessions.list(settle=False):
-        started = moment.parse(r.started_at) if r.running and limits.is_supervisor(r.role) else None
+        started = moment.parse(r.started_at) if r.running and limits.is_supervisor(r.role) and not r.raw.get("resident") else None
         age = (now - started).total_seconds() if started is not None else 0
         if age <= limit * 60:
             continue
@@ -262,12 +327,18 @@ def _wake(p: Pass, x: Ports, inst, running: bool, scans: dict, now: datetime, se
         x.custody.mark(inst.id, {**doc, **commit})
         return
     w = x.supervision.wake(inst.id, d.reason, text)
-    if w.status == "opened":
+    if w.status == "fed":   # a live resident took the change as a turn: seen at once, the resident's run stays the doc's
+        tally["fed"] += 1
+        day = _day(doc, now)
+        day["wakes"] += 1
+        x.custody.mark(inst.id, {**doc, **commit, "day": day})
+    elif w.status == "opened":
         tally["woken"] += 1
         day = _day(doc, now)
         day["wakes"] += 1
-        x.custody.mark(inst.id, {**doc, "pending": commit, "run": w.run, "at": _iso(now), "status": "running", "counted": False,
-                                 "day": day})
+        resident = w.cause == "resident"   # nothing to wait for: what it was shown is seen at once, no pending
+        x.custody.mark(inst.id, {**doc, **(commit if resident else {"pending": commit}), "run": w.run, "at": _iso(now),
+                                 "status": "running", "counted": False, "day": day})
     elif w.status == "held":   # capped (its one incident a day is wake()'s), busy, a limit: tried again next pass, nothing said
         tally["held"] += 1
     elif w.status == "failed":

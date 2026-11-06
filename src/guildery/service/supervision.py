@@ -56,6 +56,7 @@ from typing import Callable, Collection, Mapping
 from guildery.domain import incidents, limits, moment, presence, supervise_caps, supervision
 from guildery.domain.incidents import Incident
 from guildery.domain.supervision import CardClass, Signals, Thresholds
+from guildery.repository import agent_runner
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.card_journal import CardJournal, CardRefused
@@ -63,12 +64,14 @@ from guildery.service.sessions import Session, SessionError, Sessions
 from guildery.service.switches import Switches, supervisor_caller
 
 TAIL_BYTES = 64 * 1024
+RESIDENT_GRACE_S = 15   # a resident younger than this may not have made its FIFO yet: a failed feed is not "dead" before
 ENGINE = "runtime/cards/{}.engine.json"
 LAND = "runtime/land/improve-{}"
 PRESENCE = "runtime/presence.json"
 EVENTS = "memory/log/events"
 SUP = "runtime/supervision"
 WAKES = SUP + "/wakes/{}.json"
+RESIDENT = SUP + "/resident/{}.fifo"   # the FIFO a resident task-master reads its turns from
 INBOX = SUP + "/inbox/{}"
 OUTBOX = SUP + "/outbox/{}.jsonl"
 ACTIONS = SUP + "/actions.jsonl"
@@ -97,6 +100,7 @@ bin/guildery supervise retry <card>                               1 per episode,
 bin/guildery supervise reland <card>                              1 per episode, 2 per card per day, class land-stuck: the tick lands it again
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
 bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
+bin/guildery supervise reply -- "text"                            6 per day, 1500 characters: your answer to the Director, only after a message from him newer than your last reply
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most (not once retired)
 bin/guildery supervise postmortem -- '{"worked": [{"text": "…", "evidence": ["f1"]}], "worked_less": […], "lessons": […], "suggestions": [{"text": "…", "cause": "<incident cause|other>", "evidence": […], "expected_effect": "…"}]}'
                                                                   1 per wake, once retired: your own post-mortem's judgment
@@ -135,7 +139,8 @@ class Scan:
 @dataclass(frozen=True)
 class Wake:
     """What `wake` did. status: opened (`run` is its record) | held (`cause`: a flag, a limit, capped, concurrent, busy;
-    nothing started, the caller tries again later) | refused (`cause` caller: a supervisor may not wake one) |
+    nothing started, the caller tries again later; `opened` with cause `resident`: the session stays open on a FIFO) |
+    fed (a live resident took this wake as its next turn, `run` its record) | refused (`cause` caller: a supervisor may not wake one) |
     failed (the run did not start)."""
     status: str
     run: str = ""
@@ -148,7 +153,9 @@ class Supervision:
     caller's environment (GUILDERY_SESSION_ID names the session that calls, if any)."""
 
     def __init__(self, home: Path | str, store: StateStore, settings: Settings, cards: CardJournal, sessions: Sessions, *,
-                 clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None):
+                 clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None,
+                 feed: Callable[..., bool] = agent_runner.feed):
+        self._feed = feed   # (fifo, text) -> bool: a resident's next turn; a seam for the tests
         self._home, self._store, self._settings = Path(home), store, settings
         self._cards, self._sessions = cards, sessions
         self._clock = clock or (lambda: datetime.now(PARIS))
@@ -215,15 +222,26 @@ class Supervision:
             self._say_capped(family, spent, cap, now)
             return Wake("held", cause="capped", reason=f"{family}: {_usd(spent)}/{_usd(cap)} $ spent today, a wake costs up to "
                                                        f"{_usd(budget)} $ (supervisor-capped)")
+        inbox = self._inbox(instance)
+        wants = (_kind(instance) == "tm" and not brief.startswith(PM_HEADERS["tm"])
+                 and (self._settings.get("SUP_RESIDENT") or "off").strip() == "on")
+        if wants and (live := self._resident(instance, runs)):
+            fed = self._feed_turn(live, instance, reason, brief, by, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
+            if fed is not None:
+                return fed
+            runs = self._sessions.list()   # the stale resident is stopped: open a fresh one
         running = [r for r in runs if r.running and limits.is_supervisor(r.role)]
-        if len(running) >= self._settings.number("SUP_CONCURRENT", 2):
-            return Wake("held", cause="concurrent", reason=f"{len(running)} supervisor wake(s) running (SUP_CONCURRENT)")
+        residents = [r for r in running if r.raw.get("resident")]
+        one_shots = [r for r in running if not r.raw.get("resident")]   # a resident does not count in SUP_CONCURRENT
+        if len(one_shots) >= self._settings.number("SUP_CONCURRENT", 2):
+            return Wake("held", cause="concurrent", reason=f"{len(one_shots)} supervisor wake(s) running (SUP_CONCURRENT)")
         if any(r.role == instance for r in running):
             return Wake("held", cause="busy", reason=f"a wake of {instance} is running")
-        inbox = self._inbox(instance)
+        resident = wants and len(residents) < self._settings.number("SUP_RESIDENT_MAX", 1)
         prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
         try:
-            run = self._sessions.open(instance, prompt, budget_usd=budget, tools=WAKE_TOOLS)
+            run = self._sessions.open(instance, prompt, budget_usd=cap if resident else budget, tools=WAKE_TOOLS,
+                                      resident=str(self._home / RESIDENT.format(instance)) if resident else "")
         except SessionError as e:
             if e.code == 3:
                 return Wake("held", cause=e.cause or "refused", reason=e.reason)
@@ -231,9 +249,39 @@ class Supervision:
                 raise ValueError(e.reason) from e
             return Wake("failed", cause="launch", reason=e.reason)
         self._store.write(self._home / WAKES.format(instance),
-                          {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox]})
+                          {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox],
+                           **({"turn": 1, "resident": True} if resident else {})})
         self.act(by, "wake", run=run.id, reason=reason, result=f"opened {instance}")
-        return Wake("opened", run=run.id)
+        return Wake("opened", run=run.id, cause="resident" if resident else "")
+
+    def _resident(self, instance: str, runs: list[Session]) -> Session | None:
+        """The running resident record of `instance`, if any."""
+        return next((r for r in runs if r.running and r.role == instance and r.raw.get("resident")), None)
+
+    def _feed_turn(self, live: Session, instance: str, reason: str, brief: str, by: str, now: datetime, inbox: list[Path],
+                   budget: str) -> Wake | None:
+        """The wake as the next turn of the live resident `live`: Wake("fed"), its shown inbox files in done/. The FIFO taking
+        nothing: held `busy` while the resident is younger than RESIDENT_GRACE_S (its runner may not have made the FIFO yet);
+        older, it is dead or wedged: stopped, and None (the caller opens a fresh one, nothing consumed)."""
+        doc = self._store.read(self._home / WAKES.format(instance))
+        doc = doc if isinstance(doc, dict) and doc.get("run") == live.id else {}
+        opened = set(doc.get("inbox") or [])   # shown by the opening prompt already
+        text = "\n".join(self._turn(instance, reason, brief, now, [p for p in inbox if p.name not in opened], budget)) + "\n"
+        if not self._feed(str(self._home / RESIDENT.format(instance)), text):
+            started = moment.parse(live.started_at) if live.started_at else None
+            if started is None or (now - started).total_seconds() < RESIDENT_GRACE_S:
+                return Wake("held", cause="busy", reason=f"the resident {instance} is starting: its FIFO takes nothing yet")
+            self._sessions.stop(live.id)
+            return None
+        folder = self._home / INBOX.format(instance)
+        for p in inbox:
+            (folder / "done").mkdir(parents=True, exist_ok=True)
+            p.replace(folder / "done" / p.name)
+        turn = doc.get("turn") if isinstance(doc.get("turn"), int) else 1
+        self._store.write(self._home / WAKES.format(instance),
+                          {"run": live.id, "at": _iso(now), "reason": reason, "inbox": [], "turn": turn + 1, "resident": True})
+        self.act(by, "wake", run=live.id, reason=reason, result=f"fed {instance}")
+        return Wake("fed", run=live.id)
 
     # ------------------------------------------------------------------ the action ledger
 
@@ -258,12 +306,20 @@ class Supervision:
 
     def post(self, role: str, text: str, *, sender: str) -> Path:
         """A message for `role`'s next wake: inbox/<role>/<stamp>.md, front matter `from` and `at`. The stamp orders them,
-        two in the same instant included."""
+        two in the same instant included. A task-master with a live resident (SUP_RESIDENT on) takes it at once, as its next
+        turn, when no flag holds and its family is under the day cap: the file goes to done/ (else it stays for the next wake).
+        Lock order: wake.lock, then inbox.lock."""
         _role(role)
         if not _SENDER.fullmatch(sender or ""):
             raise ValueError(f"invalid sender: {sender!r}")
         if not text.strip():
             raise ValueError("empty message")
+        if _kind(role) == "tm" and (self._settings.get("SUP_RESIDENT") or "off").strip() == "on":
+            with self._store.lock(self._home / WAKE_LOCK):
+                return self._post(role, text, sender, True)
+        return self._post(role, text, sender, False)
+
+    def _post(self, role: str, text: str, sender: str, feed: bool) -> Path:
         folder = self._home / INBOX.format(role)
         now = self._clock()
         with self._store.lock(self._home / SUP / "inbox.lock"):
@@ -272,7 +328,34 @@ class Supervision:
                 stamp += 1
             path = folder / f"{stamp}.md"
             self._store.write(path, f"---\nfrom: {sender}\nat: {_iso(now)}\n---\n{text.rstrip()}\n")
+            if feed and (fed := self._feed_message(role, path, sender, now)):
+                return fed
         return path
+
+    def _feed_message(self, role: str, path: Path, sender: str, now: datetime) -> Path | None:
+        """The message `path` as the next turn of `role`'s live resident: the file in done/ (its new place), None when it could
+        not be fed (a flag, the day cap, no live resident, a FIFO that takes nothing): it stays in the inbox. Under wake.lock."""
+        switches = Switches(self._home, self._settings)
+        if any(switches.on(flag) for flag in ("NO_IMPROVE", "PAUSE")):
+            return None
+        runs = self._sessions.list(settle=False)   # a post is a writer of the inbox only: no record is settled here
+        live = self._resident(role, runs)
+        if live is None:
+            return None
+        family = supervise_caps.family_of(role)
+        cap = self._settings.number("SUP_TM_DAY_USD", 0)
+        if self._spent(family, runs, now) + self._settings.number("SUP_WAKE_USD", 1) > cap:
+            return None
+        if not self._feed(str(self._home / RESIDENT.format(role)), _inbox_text([path]) + "\n" + _END["tm"]):
+            return None
+        (path.parent / "done").mkdir(parents=True, exist_ok=True)
+        moved = path.replace(path.parent / "done" / path.name)
+        doc = self._store.read(self._home / WAKES.format(role))
+        if isinstance(doc, dict) and doc.get("run") == live.id:
+            turn = doc.get("turn") if isinstance(doc.get("turn"), int) else 1
+            self._store.write(self._home / WAKES.format(role), {**doc, "turn": turn + 1})
+        self.act(sender, "feed", run=live.id, result=f"fed {role}")
+        return moved
 
     def settle(self, role: str) -> list[str]:
         """The inbox files `role`'s last wake showed, moved to inbox/<role>/done/ once that run ended `done` or `stopped` (what
@@ -296,11 +379,21 @@ class Supervision:
         self._store.write(self._home / WAKES.format(role), {**doc, "settled": True})
         return moved
 
-    def reply(self, role: str, text: str) -> dict:
-        """A supervisor's reply to the Director's messages: one line {at, role, text} of outbox/<role>.jsonl."""
+    def reply(self, role: str, text: str, *, answering: bool = False) -> dict:
+        """A supervisor's reply to the Director's messages: one line {at, role, text} of outbox/<role>.jsonl. `answering`: a
+        task-master's `supervise reply`, allowed only after a message `from: director` (in its inbox or inbox/done/, by its front
+        matter, never by a body) newer than the last line of its outbox; ValueError saying so otherwise."""
         _role(role)
         if not text.strip():
             raise ValueError("empty reply")
+        if answering:
+            asked = _director_asked(self._home / INBOX.format(role))
+            last = max((t for d in _jsonl(self._home / OUTBOX.format(role)) if (t := moment.parse(str(d.get("at") or ""))) is not None),
+                       default=None)
+            if asked is None:
+                raise ValueError("reply: the Director has sent you no message")
+            if last is not None and asked <= last:
+                raise ValueError("reply: you already answered the Director's last message")
         line = {"at": _iso(self._clock()), "role": role, "text": text.strip()}
         self._store.append(self._home / OUTBOX.format(role), json.dumps(line, ensure_ascii=False) + "\n")
         return line
@@ -309,7 +402,7 @@ class Supervision:
 
     def _spent(self, family: str, runs: list[Session], now: datetime) -> float:
         """The family's spend of `now`'s Paris day: ended runs' cost, running ones' budget, the ledger's costs."""
-        return supervise_caps.spent(family, ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in runs),
+        return supervise_caps.spent(family, ((r.role, r.started_at, run_usd(self._sessions, r)) for r in runs),
                                     _jsonl(self._home / ACTIONS), now=now, tz=PARIS)
 
     def _say_capped(self, family: str, spent: float, cap: float, now: datetime) -> None:
@@ -324,17 +417,19 @@ class Supervision:
         return sorted(folder.glob("*.md")) if folder.is_dir() else []
 
     def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> str:
+        """The opening of a session: its role prompt, its memo and its verbs, then the wake's turn."""
         kind = _kind(instance)
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = quoted(_read(self._home / MEMO.format(instance))) or "(none yet)"   # quoted: never an inbox line (review 2 Q1)
-        parts = [role.rstrip("\n"), "",
-                 f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget,
-                 "## Memo (your previous sessions)", memo,
-                 "## Inbox", _inbox_text(inbox),
-                 *_body(kind, brief),
-                 "## Your verbs and caps", _VERBS[kind],
-                 _END_PM[kind] if brief.startswith(PM_HEADERS[kind]) else _END[kind]]
+        parts = [role.rstrip("\n"), "", "## Memo (your previous sessions)", memo, "## Your verbs and caps", _VERBS[kind],
+                 *self._turn(instance, reason, brief, now, inbox, budget)]
         return "\n".join(parts) + "\n"
+
+    def _turn(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> list[str]:
+        """One wake's turn, what a resident is fed: the Wake header, the budget, the inbox, the brief and the closing line."""
+        kind = _kind(instance)
+        return [f"## Wake {instance} · {_iso(now)} · reason: {reason}", budget, "## Inbox", _inbox_text(inbox), *_body(kind, brief),
+                _END_PM[kind] if brief.startswith(PM_HEADERS[kind]) else _END[kind]]
 
     def incidents(self, days: int = 7) -> list[Incident]:
         """The incident.* entries of the event log's last `days` Paris days (today's included), normalized, oldest first,
@@ -522,6 +617,31 @@ def _jsonl(p: Path):
             continue
         if isinstance(d, dict):
             yield d
+
+
+def _director_asked(folder: Path) -> datetime | None:
+    """The `at` of the newest message from the Director (front matter `from: director`) among the inbox files and its done/."""
+    newest = None
+    for f in [*sorted(folder.glob("*.md")), *sorted((folder / "done").glob("*.md"))]:
+        body = _read(f)
+        if not (body.startswith("---\n") and "\n---\n" in body[4:]):
+            continue
+        head = dict(l.split(": ", 1) for l in body[4:].split("\n---\n", 1)[0].splitlines() if ": " in l)
+        at = moment.parse(head.get("at", "")) if head.get("from") == "director" else None
+        if at is not None and (newest is None or at > newest):
+            newest = at
+    return newest
+
+
+def run_usd(sessions: Sessions, r: Session) -> float:
+    """What a run counts for in a family's day: an ended one its cost, a running one its budget, except a running resident (its
+    budget is the whole day cap), which counts at what its stream has cost so far."""
+    if r.running and r.raw.get("resident"):
+        try:
+            return sessions.output(r.id, steps=0, settle=False).cost_usd or 0.0
+        except SessionError:
+            pass
+    return (r.budget_usd if r.running else r.cost_usd) or 0.0
 
 
 def _kind(instance: str) -> str:

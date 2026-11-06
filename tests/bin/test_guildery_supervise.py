@@ -15,6 +15,7 @@ from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.sessions import Sessions  # noqa: E402
 from guildery.service.supervision import Supervision  # noqa: E402
 from tests.guildery.test_supervision_scan import NOW, Gather, ago, use  # noqa: E402
+from tests.guildery import test_supervisor_runtime as runtime  # noqa: E402
 from tests.guildery.test_supervisor_runtime import Sup  # noqa: E402
 from tests.guildery.test_supervise_verbs import Verbs  # noqa: E402
 
@@ -121,6 +122,15 @@ class SuperviseWake(Sup):
         self.assertIn("- c1 · class run-silent · run R1 running", launch.prompt_file.read_text())
         self.assertIn("reason: changed cards", launch.prompt_file.read_text())
         self.assertEqual([(l["by"], l["verb"]) for l in self.ledger()], [("director", "wake")])
+
+    def test_a_wake_fed_to_a_resident_is_0_and_says_its_run(self):
+        self.build(runtime.SUP_CONF + 'SUP_RESIDENT="on"\n')
+        self.feed_fn = lambda fifo, text, **kw: True
+        code, first, _ = self.cli("wake", "tm-self-1", "--reason", "r", "--brief-file", self.brief())
+        code2, out, err = self.cli("wake", "tm-self-1", "--reason", "again", "--brief-file", self.brief())
+        self.assertEqual((code, code2, err), (0, 0, ""))
+        self.assertEqual(out, first)   # the same run: the resident
+        self.assertEqual(len(self.agent.launches), 1)
 
     def test_a_held_wake_is_3_with_its_cause(self):
         self.put("operating/NO_IMPROVE", "pause\n")

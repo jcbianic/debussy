@@ -27,6 +27,7 @@ or a budget):
   retry          tm, bm   restarts-spent   1 per episode
   grant          tm       budget           1 per card for its lifetime
   escalate       tm       no card          3 per day, 1500 characters
+  reply          tm       no card          6 per day, 1500 characters: an answer to the Director, only after a message of his (the service checks)
   memo           tm, bm   no card          1 per wake, 2000 characters
   reassign       bm       any live class   3 per day
   report         bm       no card          1 per wake, 1500 characters
@@ -104,6 +105,7 @@ RULES = {
     "retry": Rule((TM, BM), ("card",), ("restarts-spent",), episode=1),
     "grant": Rule((TM,), ("card", "text"), ("budget",), card_life=1),
     "escalate": Rule((TM,), ("text",), (), day=3, chars=1500),
+    "reply": Rule((TM,), ("text",), (), day=6, chars=1500),
     "memo": Rule((TM, BM), ("text",), (), wake=1, chars=2000),
     "reassign": Rule((BM,), ("card", "to"), day=3),
     "report": Rule((BM,), ("text",), (), wake=1, chars=1500),

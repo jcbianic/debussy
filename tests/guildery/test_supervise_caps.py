@@ -253,6 +253,16 @@ class Limits(unittest.TestCase):
         self.assertEqual(set(R["look"].needs), {"card"})
 
 
+class Reply(unittest.TestCase):
+    def test_reply_is_the_task_master_s_six_a_day_of_1500_characters_on_no_card(self):
+        R = supervise_caps.RULES["reply"]
+        self.assertEqual((R.who, R.needs, R.classes, R.day, R.chars), (("tm",), ("text",), (), 6, 1500))
+        self.assertEqual(refusal("reply", card="", cls=""), "")
+        self.assertIn("task-master", refusal("reply", kind="boardmaster", by="boardmaster", card="", cls=""))
+        done = [line("reply", run="S1")] * 6
+        self.assertIn("6 per day", refusal("reply", done, card="", cls="", wake="S2"))
+
+
 class Acts(unittest.TestCase):
     """SUP_BM_ACTS (SUP-13): what the Board Master may do before SUP-14 reroutes the governor's escalations to it."""
 

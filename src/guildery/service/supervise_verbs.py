@@ -14,7 +14,8 @@
   6. a task-master holds it in custody (Custody.holder); the Board Master holds every card of the board;
   7. the card's class, 8. the caps (supervise_caps.refusal over the ledger, the Paris day);
   9. the effect, then one line of the ledger `ok …` (Supervision.act: by the instance, the verb, the card, its run or, for a verb
-     on no card, the caller's session, the episode).
+     on no card, the caller's session, the episode). A resident's session is one wake per turn: `<session>#<turn>`, from
+     wakes/<instance>.json, for the « per wake » caps and the ledger's run.
 Steps 2 to 8 refuse with Done 3 and one ledger line `refused: <why>`, and write nothing else (a log is allowed under NO_IMPROVE).
 The caps are read and the line written under runtime/supervision/verbs.lock, so two calls never both pass a cap. The check of
 an aside's day's cap and its reservation also hold runtime/supervision/wake.lock (taken inside verbs.lock, never the other
@@ -74,8 +75,8 @@ from guildery.service.custody import Custody, slots_of
 from guildery.service.postmortems import DIR as PM_DIR, PostmortemRefused, Postmortems
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, LAND, MEMO, PROPOSALS, SUP, WAKE_LOCK, Scan, Supervision, landed_cards,
-                                         proposals)
+from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, LAND, MEMO, PROPOSALS, SUP, WAKE_LOCK, WAKES, Scan, Supervision,
+                                          landed_cards, proposals, run_usd)
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = VERBS_LOCK   # runtime/supervision/verbs.lock: the tick reads a .retry under it too
@@ -184,6 +185,9 @@ class SupervisorVerbs:
         who = supervisor_caller(self._home, self._environ, self._settings)
         kind = supervise_caps.kind_of(who)
         wake = self._environ.get("GUILDERY_SESSION_ID") or ""
+        doc = self._store.read(self._home / WAKES.format(who)) if wake and who else None
+        if isinstance(doc, dict) and doc.get("run") == wake and doc.get("resident") is True and isinstance(doc.get("turn"), int):
+            wake = f"{wake}#{doc['turn']}"   # a resident's "wake" is its turn: the per-wake caps count per turn
         by = who or "not-a-supervisor"
         ctx = {"card": c.card, "run": c.run or ("" if rule.card else wake)}
         if not kind:
@@ -450,6 +454,14 @@ class SupervisorVerbs:
         self._store.write(path, {**doc, "report": c.text.strip(), "report_at": self._clock().astimezone(PARIS).isoformat(timespec="seconds")})
         return f"report {BOARD}\n", "", None
 
+    def _reply(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
+        """A task-master's answer to the Director: a line of its outbox, only after a message of his newer than its last reply."""
+        try:
+            self._sup.reply(who, c.text.strip(), answering=True)
+        except ValueError as e:
+            raise _Refused(str(e)) from e
+        return f"answered the Director (runtime/supervision/outbox/{who}.jsonl)\n", "", None
+
     def _tell_director(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         self._sup.reply(who, c.text.strip())
         return "told the Director (runtime/supervision/outbox/boardmaster.jsonl)\n", "", None
@@ -499,7 +511,7 @@ class SupervisorVerbs:
         usd = self._settings.number("SUP_ASIDE_USD", 0.5)
         family = supervise_caps.family_of(who)
         cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
-        runs = ((r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in self._sessions.list(settle=False))
+        runs = ((r.role, r.started_at, run_usd(self._sessions, r)) for r in self._sessions.list(settle=False))
         spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
         if spent + usd > cap:
             return f"aside: {family} spent {spent:g}/{cap:g} $ today, an aside of {usd:g} $ would pass the cap"

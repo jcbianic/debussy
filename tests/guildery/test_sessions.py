@@ -137,6 +137,22 @@ class Open(Case):
         self.assertTrue(s.running and s.worker)
         self.assertTrue((self.home / f"runtime/sessions/{s.id}.json").exists())
 
+    def test_a_resident_session_records_its_fifo_and_launches_with_it(self):
+        s = self.svc.open("tm-a", "hi", resident="/fifo/tm-a.fifo")
+        self.assertEqual(self.record(s.id)["resident"], "/fifo/tm-a.fifo")
+        self.assertEqual(self.agent.launches[-1][0].resident, "/fifo/tm-a.fifo")
+        plain = self.svc.open("tm-b", "hi")
+        self.assertNotIn("resident", self.record(plain.id))
+        self.assertIsNone(self.agent.launches[-1][0].resident)
+
+    def test_a_resident_is_refused_with_resume_or_cloud(self):
+        first = self.svc.open("tm-a", "go")
+        self.end(first, result="ok")
+        for kw in ({"resume": first.id}, {"cloud": True}):
+            with self.assertRaises(SessionError) as c:
+                self.svc.open("tm-a", "again", resident="/fifo/x", **kw)
+            self.assertEqual(c.exception.code, 2)
+
     def test_optional_fields_appear_only_when_given(self):
         r = self.record(self.svc.open("governor", "hi", effort="low", alert_usd=2, thread="proposal-d1-20261103-120000", release="release/v1.3").id)
         self.assertEqual((r["thread"], r["effort"], r["alert_usd"], r["release"], r["worker"]), ("proposal-d1-20261103-120000", "low", 2, "v1.3", False))

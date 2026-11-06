@@ -242,7 +242,7 @@ class Sessions:
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
-             replay: Sequence[str] = (), context: str = "", permissions: dict | None = None) -> Session:
+             replay: Sequence[str] = (), context: str = "", permissions: dict | None = None, resident: str = "") -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
@@ -255,6 +255,7 @@ class Sessions:
         block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
         disabled there (or by the template, unless the board re-enables it) does not start.
         `permissions`: Claude Code's permissions (deny rules, additionalDirectories) for its runs, recorded and inherited by a resume.
+        `resident`: the path of a FIFO the run stays open on (agent_runner.feed writes its next turns); not with `resume` or `cloud` (SessionError 2).
         Raises SessionError: 2 invalid (an unknown context, a bad `roles` block); 3 refused: a role disabled (cause ROLE_OFF),
         or by the limits (a flag file, the quota, a release put on hold, a full pool: its Go is queued; a chantier that must
         wait for the gap, the machine or the ones before it: it is queued; `force` lifts only the pace and the queue, never a
@@ -269,6 +270,8 @@ class Sessions:
         prev = self._record(self._resolve(resume)) if resume else None
         if resume and (cloud or (prev or {}).get("agent") == "claude-cloud"):
             raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead: guildery tell {prev['id']} -- …", 2)
+        if resident and (resume or cloud):
+            raise SessionError("refusing a resident session with resume or cloud: it is a new local run", 2)
         context, board = self._board(role, context or (prev or {}).get("context") or "")
         verdict = limits.allow(limits.Action("spawn", role=role, thread=thread, force=force, force_unknown=force_unknown),
                                self._snapshot())
@@ -287,14 +290,14 @@ class Sessions:
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-                              prev, force, cloud, queued, replay, mark, context, board, permissions)
+                              prev, force, cloud, queued, replay, mark, context, board, permissions, resident)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-              prev, force, cloud, queued, replay, mark, context, board, permissions=None) -> Session:
+              prev, force, cloud, queued, replay, mark, context, board, permissions=None, resident="") -> Session:
         permissions = permissions or (prev or {}).get("permissions")
         template = self._template()
         setting = template.for_role(role)
@@ -369,6 +372,8 @@ class Sessions:
                 record["resumed_from"] = prev["id"]
             if context:
                 record["context"] = context
+            if resident:
+                record["resident"] = resident
             if thread:
                 record["thread"] = thread
             if effort:
@@ -385,7 +390,7 @@ class Sessions:
             if mark is not None and started.get("pid"):
                 self._queue.pool_adopt(mark, started["pid"])   # an improve-* in the cloud keeps its place: the watcher's pid
             return _session(started)
-        launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools, permissions)
+        launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools, permissions, resident or None)
         try:
             ref = self._runner.send(osession, launch) if osession else self._runner.start(launch)
         except Exception as e:   # the run did not start: the record ends failed, as bin/guildery's does

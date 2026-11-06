@@ -121,6 +121,87 @@ class ClaudeCliRun(Case):
         self.assertNotEqual(self.run_to_end(ref).exit_code, 0)   # sleep took the TERM and the supervisor recorded it
 
 
+class ClaudeCliResident(Case):
+    """A resident run: claude reads stream-json user lines from a FIFO the supervisor owns; `feed` writes one."""
+
+    def resident_stub(self):
+        self.stub.write_text('#!/bin/sh\nd=$(dirname "$0")\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$d/argv"\n'
+                             'while IFS= read -r line; do printf "%s\\n" "$line" >> "$d/stdin.lines"; done\n')
+        self.stub.chmod(0o755)
+
+    def lines(self, n):
+        end = time.monotonic() + 15
+        path = self.tmp / "stdin.lines"
+        while time.monotonic() < end:
+            got = path.read_text().splitlines() if path.exists() else []
+            if len(got) >= n:
+                return [json.loads(x) for x in got]
+            time.sleep(0.02)
+        self.fail(f"fewer than {n} stdin lines")
+
+    def user(self, doc):
+        self.assertEqual((doc["type"], doc["message"]["role"]), ("user", "user"))
+        return doc["message"]["content"][0]["text"]
+
+    def start(self):
+        self.resident_stub()
+        self.fifo = self.tmp / "resident" / "tm.fifo"   # its folder does not exist yet: the runner makes it
+        return self.cli.start(self.launch(resident=str(self.fifo)))
+
+    def test_the_prompt_is_the_first_user_line_then_feed_adds_one_and_the_run_outlives_its_writer(self):
+        ref = self.start()
+        self.assertEqual(self.user(self.lines(1)[0]), "do the thing\n")
+        argv = (self.tmp / "argv").read_text().split("\n")
+        self.assertEqual(argv[argv.index("--input-format") + 1], "stream-json")
+        self.assertTrue(stat.S_ISFIFO(self.fifo.stat().st_mode))
+        self.assertTrue(agent_runner.feed(str(self.fifo), "second turn"))
+        self.assertEqual(self.user(self.lines(2)[1]), "second turn")
+        time.sleep(0.2)   # the writer is closed: the run must not see an end of input
+        self.assertTrue(self.cli.events(ref).alive)
+        self.assertTrue(agent_runner.feed(str(self.fifo), "third"))
+        self.assertEqual(self.user(self.lines(3)[2]), "third")
+        self.cli.stop(ref)
+
+    def test_a_one_shot_run_has_no_input_format(self):
+        self.stub_prints("")
+        self.run_to_end(self.cli.start(self.launch()))
+        self.assertNotIn("--input-format", (self.tmp / "argv").read_text().split("\n"))
+
+    def test_stop_ends_the_run_writes_rc_and_removes_the_fifo(self):
+        self.stub.write_text('#!/bin/sh\nd=$(dirname "$0")\ntouch "$d/started"\nexec sleep 30\n')
+        self.stub.chmod(0o755)
+        self.fifo = self.tmp / "resident" / "tm.fifo"   # its folder does not exist yet: the runner makes it
+        ref = self.cli.start(self.launch(resident=str(self.fifo)))
+        end = time.monotonic() + 15
+        while not (self.tmp / "started").exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.cli.stop(ref)
+        ev = self.run_to_end(ref)
+        self.assertIsNotNone(ev.exit_code)
+        self.assertFalse(self.fifo.exists())
+        self.assertFalse(agent_runner.feed(str(self.fifo), "late"))
+
+    def test_a_stale_fifo_is_replaced(self):
+        self.resident_stub()
+        fifo = self.tmp / "resident" / "tm.fifo"
+        fifo.parent.mkdir()
+        os.mkfifo(fifo)
+        ref = self.cli.start(self.launch(resident=str(fifo)))
+        self.lines(1)
+        self.assertTrue(agent_runner.feed(str(fifo), "x"))
+        self.cli.stop(ref)
+
+    def test_feed_is_false_for_a_missing_path_a_fifo_nobody_reads_and_a_regular_file(self):
+        self.assertFalse(agent_runner.feed(str(self.tmp / "nope.fifo"), "x"))
+        dead = self.tmp / "dead.fifo"
+        os.mkfifo(dead)
+        self.assertFalse(agent_runner.feed(str(dead), "x"))
+        regular = self.tmp / "regular"
+        regular.write_text("")
+        self.assertFalse(agent_runner.feed(str(regular), "x"))
+        self.assertEqual(regular.read_text(), "")
+
+
 class ClaudeCliControl(Case):
     """The supervisor settles the end of a run itself: `<control> _watch <id> <claude pid>` next to claude, `<control> _finish
     <id> <rc> <its pid>` once claude has exited, its `.rc` already written."""
