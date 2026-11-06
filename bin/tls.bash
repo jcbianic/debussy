@@ -64,7 +64,7 @@ if [[ "${1:-}" == renew || ! -s "$crt" || ! -s "$key" ]]; then
   mv "$tmp/key" "$key"
   mv "$tmp/crt" "$crt"
   echo "Certificat serveur signé : $crt ($san)"
-  echo "La console le prend à son prochain démarrage : systemctl --user restart guildery-console guildery-console2"
+  echo "La console le prend à son prochain démarrage : systemctl --user restart guildery-console2"
 fi
 
 echo "Valable jusqu'au $(openssl x509 -enddate -noout -in "$crt" | cut -d= -f2) ; renouveler : bin/tls renew"

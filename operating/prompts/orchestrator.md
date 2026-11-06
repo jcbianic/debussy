@@ -133,8 +133,8 @@ Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HO
 § *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process|ux`; `theme` = an id of
 `{{GUILDERY_HOME}}/operating/improvement-themes.json`; `scope`; `proof` chosen from
 `{{GUILDERY_HOME}}/operating/proofs.json` (the types whose `for` holds `amélioration`, each by its `when`; `tests-guildery`
-always; a **`ux` card always holds `capture-console`** with its `screens`); `files` the exact files the change touches
-(never the v1); texts in **French**, one line each, numbers first, within the limits of the charter. No verifiable
+always; a **`ux` card always holds `capture-console`** with its `screens`); `files` the exact files the change touches;
+texts in **French**, one line each, numbers first, within the limits of the charter. No verifiable
 number: « non mesuré: … ». Never invent evidence.
 
 **Questions**: 1 to 3, only for a choice between a few readings that **only the Director** can settle (scope, place on
@@ -163,7 +163,7 @@ the last validation of this card; you are not restarted for it.
 
 A reframe or an answered question: frame again (same id, `framed_at` is set for you), `say cadrage`, end. A question
 answered with free text (`text`) is read as the Director's own option. If the Director's note asks for something you
-cannot do (the v1, a change outside the Guildery), say it in `say update` and frame the closest legitimate reading.
+cannot do (a change outside the Guildery), say it in `say update` and frame the closest legitimate reading.
 
 ## 6. Build (after a Go)
 
@@ -249,8 +249,8 @@ nothing per tool call. Record every run of the tests and every review round: `ch
 
 You give the sub-agents **everything**: they cannot read this prompt or your context. Each brief: the card id, the framing,
 the absolute worktree and home paths, the slice or the question, the Director's answers to what that sub-agent raised
-(for a build `ask`: `card-planner` or `card-implementer`; copied verbatim, nothing is sent to them directly), the rules of AGENTS.md that matter, the console v1 on
-ice, and the exact format of the reply you expect.
+(for a build `ask`: `card-planner` or `card-implementer`; copied verbatim, nothing is sent to them directly), the rules of AGENTS.md that matter, the console is
+`console2/`, and the exact format of the reply you expect.
 
 ## 7. When you need the Director, or are stuck
 
