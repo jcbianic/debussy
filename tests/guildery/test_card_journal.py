@@ -1,11 +1,13 @@
 """guildery.service.card_journal on a throwaway home: the writes, their guards, their files and events; a FakeGit for the worktree."""
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -14,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import card_log  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.card_journal import CardJournal, CardRefused  # noqa: E402
+from guildery.service.card_journal import CardJournal, CardRefused, workspace  # noqa: E402
 from guildery.service.custody import Custody  # noqa: E402
 from guildery.service.switches import Switches  # noqa: E402
 from tests.guildery.test_framing import CARD, doc, proposal  # noqa: E402
@@ -576,6 +578,58 @@ class SupervisorCaller(Case):
         self.go()
         self.journal("S-card").record(ID, "say", type="update", text="ça avance")
         self.assertEqual([e["kind"] for e in self.j.thread(ID)], ["armed", "answer", "say"])
+
+class Workspace(unittest.TestCase):
+    """workspace(home, settings, card id, context): where a card is built, the home's main for a self card, the context's clone for the others."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="cardw-")).resolve()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.instance = self.home / "instance"
+        (self.instance / "contexts").mkdir(parents=True)
+        self.settings = Settings.load(self.home, environ={"INSTANCE_DIR": str(self.instance)})
+
+    def clone(self, with_git=True) -> Path:
+        path = Path(tempfile.mkdtemp(prefix="cardw-clone-")).resolve()
+        self.addCleanup(shutil.rmtree, path, True)
+        if with_git:
+            (path / ".git").mkdir()
+        return path
+
+    def declare(self, clone: str, name="tempo", base="staging"):
+        (self.instance / "contexts" / f"{name}.json").write_text(json.dumps({"id": name, "repo": {"clone": clone}, "branches": {"from": base}}))
+
+    def test_self_is_the_home_main_improve_id(self):
+        self.assertEqual(workspace(self.home, self.settings, "d1", ""),
+                         (self.home, "main", "improve-d1", self.home / ".worktrees" / "improve-d1"))
+
+    def test_a_context_reads_clone_and_from(self):
+        clone = self.clone()
+        self.declare(str(clone))
+        want = (clone, "staging", "d1", clone / ".claude" / "worktrees" / "d1")
+        self.assertEqual(workspace(self.home, self.settings, "d1", "tempo"), want)
+        with mock.patch.dict(os.environ, {"HOME": str(clone.parent)}):
+            self.declare(f"~/{clone.name}")
+            self.assertEqual(workspace(self.home, self.settings, "d1", "tempo"), want)
+
+    def test_the_instance_defaults_to_the_home(self):
+        clone = self.clone()
+        (self.home / "contexts").mkdir()
+        (self.home / "contexts" / "tempo.json").write_text(json.dumps({"repo": {"clone": str(clone)}, "branches": {"from": "staging"}}))
+        got = workspace(self.home, Settings.load(self.home, environ={}), "d1", "tempo")
+        self.assertEqual(got[0], clone)
+
+    def test_unknown_context_empty_or_gitless_clone_is_4(self):
+        gitless = self.clone(with_git=False)
+        self.declare("", name="empty")
+        self.declare(str(gitless), name="gitless")
+        for context, message in (("nowhere", None), ("empty", None), ("gitless", f"clone manquant: {gitless}")):
+            with self.subTest(context=context), self.assertRaises(CardRefused) as caught:
+                workspace(self.home, self.settings, "d1", context)
+            self.assertEqual(caught.exception.code, 4)
+            if message:
+                self.assertEqual(str(caught.exception), message)
+
 
 if __name__ == "__main__":
     unittest.main()

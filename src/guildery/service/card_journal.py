@@ -13,7 +13,8 @@ of a framing: guildery.domain.framing). This module does the I/O around those ru
     journal.thread("a1")                                      # the lines, oldest first
     journal.journals()                                        # {card id: Journal}, folded, for the board
 
-Public interface: CardJournal with journals, thread, record, frame, build, proof. A refusal that wrote nothing is a
+Public interface: CardJournal with journals, thread, record, frame, build, proof; workspace(home, settings, card id, context), where a card
+is built (repo root, base, branch, worktree). A refusal that wrote nothing is a
 CardRefused whose `code` is the exit code of `bin/guildery card`: 1 unknown card, 2 invalid (`lines` lists the faults),
 3 refused (the card's state, a switch, a card that is not orchestrated), 4 unavailable (the disk or git failed).
 
@@ -88,6 +89,32 @@ class CardRefused(Exception):
     def __init__(self, code: int, message: str, lines: tuple[str, ...] = ()):
         super().__init__(message)
         self.code, self.lines = code, tuple(lines)
+
+
+def workspace(home: Path | str, settings: Settings, card_id: str, context: str) -> tuple[Path, str, str, Path]:
+    """Where a card is built: (repo root, base, branch, worktree). A self card (context '') is the home on `main`, branch and worktree
+    improve-<id> under .worktrees/. A card of a context is the clone its `$INSTANCE_DIR/contexts/<context>.json` names (`repo.clone`, `~`
+    expanded, a folder holding a .git), from `branches.from`, branch <id>, worktree <clone>/.claude/worktrees/<id>.
+    CardRefused 4: an unknown or unreadable context, a missing clone."""
+    home = Path(home)
+    if not context:
+        slug = f"improve-{card_id}"
+        return home, "main", slug, home / ".worktrees" / slug
+    file = Path(settings.get("INSTANCE_DIR") or home) / "contexts" / f"{context}.json"
+    try:
+        doc = json.loads(file.read_text())
+    except (OSError, ValueError) as e:
+        raise CardRefused(4, f"contexte inconnu: {context}") from e
+    repo = doc.get("repo") if isinstance(doc, dict) else None
+    raw = repo.get("clone") if isinstance(repo, dict) else None
+    clone = Path(os.path.expanduser(raw)) if isinstance(raw, str) and raw.strip() else None
+    if clone is None or not (clone / ".git").exists():
+        raise CardRefused(4, f"clone manquant: {clone or ''}")
+    branches = doc.get("branches")
+    base = branches.get("from") if isinstance(branches, dict) else None
+    if not isinstance(base, str) or not base.strip():
+        raise CardRefused(4, f"base manquante: {context} (branches.from)")
+    return clone, base, card_id, clone / ".claude" / "worktrees" / card_id
 
 
 class CardJournal:
