@@ -74,6 +74,21 @@ export const L = {
     answer: "Répondre", answerAria: (task: string) => `Répondre à la question de ${task}, dans l'onglet Échanges`,
   },
 
+  // La Définition du board (feuille plein large de l'Auto-amélioration) : les étapes en kanban ou en workflow, et ce qui fait entrer ou sortir une carte.
+  // Les noms d'étapes, de colonnes et les conditions viennent de operating/board-self.yaml (GET /api/board/self/flow) : jamais écrits ici.
+  boardDef: {
+    title: "Définition du board", description: "Les étapes du board, ce qui fait entrer une carte dans une étape et ce qui l'en fait sortir, et les fichiers qui le décrivent.",
+    open: "Définition du board", openAria: "Ouvrir la définition du board", closeAria: "Fermer la définition du board",
+    tabs: { steps: "Étapes", files: "Fichiers" },
+    view: { kanban: "Kanban", workflow: "Workflow" }, viewAria: "Vue des étapes",
+    optional: "Optionnelle", enters: "Entre quand", exits: "Sort quand",
+    verdicts: { go: "Go", reframe: "Ajuster", close: "Rejeter" } as Record<string, string>,
+    enterLine: (when: string) => `Entre quand ${when}`,
+    exitLine: (to: string, verdict: string | null, when: string) => `Sort vers ${to}${verdict ? ` (${verdict})` : ""} quand ${when}`,
+    empty: "Aucune étape à montrer : le cœur ne décrit pas ce board.",
+    loading: "Lecture du board…", failed: (m: string) => `La définition du board n'est pas lisible : ${m}`,
+  },
+
   tile: {
     agents: (n: number) => `+${n} agent${n > 1 ? "s" : ""}`,
     orchestrated: "Orchestrée", orchestratedHint: "Carte orchestrée : une seule session, l'orchestrateur, la conduit et te parle dans l'onglet Échanges", phase: (p: string) => `Phase : ${p}`,
