@@ -49,6 +49,9 @@ class GuilderyInstance(unittest.TestCase):
         self.assertNotIn(c2, ("3150",))
         self.assertNotIn(gw, ("8910",))
 
+    def test_the_supervisors_are_on_with_their_acts(self):
+        self.assertEqual(self.conf("SUP_WAKE", "SUP_BM", "SUP_BM_ACTS"), ["on", "on", "on"])
+
     def test_inklyne_context_and_sidebar(self):
         ctx = json.loads((SRC / "contexts/inklyne.json").read_text())
         self.assertEqual((ctx["id"], ctx["repo"]["github"]), ("inklyne", "jcbianic/inklyne"))
