@@ -810,6 +810,18 @@ class Contexts(Case):
         self.flow.read_context("tempo")
         self.assertEqual(self.card("d1").step, "delivered")
 
+    def test_a_context_with_a_tag_gives_a_card_the_pr_of_its_tagged_branch_only(self):
+        tagged = {**TEMPO, "branches": {**TEMPO["branches"], "tag": "g2"}}
+        for doc, head, step in ((tagged, "d1-fix", "awaiting-verdict"), (tagged, "d1-g2-fix", "landing"), (TEMPO, "d1-fix", "landing")):
+            with self.subTest(tag=doc["branches"].get("tag", ""), head=head):
+                self.gh._prs.clear()
+                self.declare(doc)
+                self.proposal("d1", context="tempo")
+                self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
+                self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5), "headRefName": head})
+                self.flow.read_context("tempo")
+                self.assertEqual(self.card("d1").step, step)
+
     def test_a_context_cards_run_is_its_issues_build_session_and_it_is_never_landed_by_bin_land(self):
         self.declare()
         self.proposal("d1", context="tempo", issue=42)

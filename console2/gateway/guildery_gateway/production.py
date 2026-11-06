@@ -52,6 +52,7 @@ class ProdContext:
     merge: str | None = None
     intake: bool = False                               # le contexte a des entrées (`intake`) : le bouton « Entrées » de son board
     cards: str | None = None                           # câblé : comment naissent les cartes de son board (classic | orchestrated, ProposalFlow.modes) ; sinon None
+    tag: str = ""                                      # `branches.tag` : le tag de l'instance dans ses branches de travail (<carte>-<tag>-…), "" sans
 
 
 # ── les entrées d'un contexte (contract-guildery/production.ts : ContextIntakeView) ──
@@ -91,6 +92,7 @@ class Pr:
     step: str       # l'étape qu'elle donne à la carte native : landing (ouverte), delivered (fusionnée), rejected (fermée)
     at: str
     url: str | None
+    tag: str = ""   # le tag de l'instance du contexte : avec lui, seule une branche `<carte>-<tag>-…` est celle d'une carte native
 
 
 _lock = threading.Lock()
@@ -120,7 +122,7 @@ def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
     modes = flow.get().modes
-    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None,
+    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None, tag=c.tag,
                         cards=m.cards if c.wired and (m := modes.get(c.id)) else None,
                         steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
@@ -151,7 +153,7 @@ def _card(ctx: ProdContext, c) -> CardView:
 def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
     """Les cartes d'un contexte, lues sur GitHub (lecture seule) par le service, et ses PR avec leur branche. Lève à la première erreur de gh."""
     r = flow.get().read_context(ctx.id)
-    return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, p.step, p.at, p.url) for p in r.prs]
+    return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, p.step, p.at, p.url, ctx.tag) for p in r.prs]
 
 
 def _now() -> str:
@@ -236,22 +238,24 @@ def cards_of(ctx: ProdContext, wait: bool = False) -> list[CardView]:
     return list(hit[1]) if hit else []
 
 
-def _matches(head: str, task: str) -> bool:
-    return head == task or head.startswith(task + "-")
+def _matches(head: str, task: str, tag: str = "") -> bool:
+    """La branche `head` est celle de la carte `task` : `<id>` ou `<id>-…` ; avec le tag de l'instance du contexte, seulement `<id>-<tag>-…`
+    (les branches du Guildery lui-même, aux mêmes ids de carte dans le même dépôt, ne sont jamais prises)."""
+    return head.startswith(f"{task}-{tag}-") if tag else head == task or head.startswith(task + "-")
 
 
 def adopted(task: str, context: str) -> Pr | None:
-    """La PR d'une carte native du contexte : celle dont la branche est l'id de la carte (`<id>` ou `<id>-…`, la convention de bin/build),
+    """La PR d'une carte native du contexte : celle dont la branche est l'id de la carte (`<id>` ou `<id>-…`, la convention de bin/build ; `<id>-<tag>-…` si le contexte a un tag),
     la plus récente. Rien tant que la lecture GitHub n'a pas eu lieu, ou si l'étape cible n'est pas au workflow du contexte."""
     with _lock:
-        recs = [r for r in _prs.get(context, ()) if _matches(r.head, task)]
+        recs = [r for r in _prs.get(context, ()) if _matches(r.head, task, r.tag)]
     return max(recs, key=lambda r: r.at, default=None)
 
 
 def adopts(gh_task: str, natives: set[str]) -> bool:
     """La carte gh-<n> est la PR d'une carte native : elle ne s'affiche pas deux fois."""
     with _lock:
-        return any(r.task == gh_task and any(_matches(r.head, n) for n in natives) for recs in _prs.values() for r in recs)
+        return any(r.task == gh_task and any(_matches(r.head, n, r.tag) for n in natives) for recs in _prs.values() for r in recs)
 
 
 def read_view(ctx: ProdContext) -> ContextReadView | None:

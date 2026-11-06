@@ -763,7 +763,9 @@ class ProposalFlow:
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
                     **self._instance_pr(p.get("pr"))}
             c = ctxs.get(ctx)
-            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())) if ctx else ()
+            # With a tag, only `<card>-<tag>-…` heads are this card's (the Guildery's own branches carry the same card ids in the same checkout).
+            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())
+                             if not (c and c.tag) or r.head.startswith(f"{pid}-{c.tag}-")) if ctx else ()
             full = replace(facts, prs=pr_facts)
             # A production-context card's Go the maestro never started (no session, not queued, no PR; the Guildery's own cards have « play »): quiet for GO_GRACE_S in the card's threads, it is stalled.
             quiet = max([x.mtime for x in (last.get(f"proposal-{pid}"), last.get(f"unblock-card-proposal-{pid}")) if x] + [a_at.timestamp() if a_at else 0])

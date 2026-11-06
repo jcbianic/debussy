@@ -68,6 +68,14 @@ class Readiness(Orchestrated):
         self.assertEqual(self.runs, [([str(self.home / "bin/land"), SLUG], {"LAND_LOCK_WAIT_S": "0"})])
         self.assertEqual(self.log()[-1], f"land: 1 landed ({SLUG} exit 0), 0 more ready")
 
+    def test_a_ready_context_card_never_reaches_bin_land(self):
+        self.line("armed", "engine", mode="orchestrated", idea="x", context="inklyne")
+        for kind, f in (("frame", dict(file="f", title="t", questions=[])), ("answer", dict(verdict="go")), ("build", dict(worktree=f".worktrees/{SLUG}", branch=SLUG)), ("ready", {})):
+            self.line(kind, "director" if kind == "answer" else "orchestrator", **f)
+        self.run_of_card("done")
+        self.land()
+        self.assertEqual(self.runs, [])   # its work is in the product checkout: the engine delivers it (a draft PR), bin/land never lands it
+
     def test_not_ready_or_a_run_going_or_not_ahead_is_left_alone(self):
         self.run_of_card("done")
         self.line("armed", "engine", mode="orchestrated", idea="x", context="")

@@ -460,3 +460,40 @@ def test_a_context_card_whose_builder_awaits_a_scope_verdict_is_to_validate_with
     finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
         for f in (HOME / "memory/log/proposals/2026-11-04-z2.json", HOME / "bridge/inbox/processed/z2-go.md", HOME / "runtime/sessions/s-z2.json"):
             f.unlink(missing_ok=True)
+
+
+# ── l'adoption d'une PR par une carte native : la branche porte le tag de l'instance (`<carte>-<tag>-…`) quand le contexte en a un ──
+def _adoption(client, fake_gh, tag: str, *suffixes: str):
+    """Une carte native du contexte `tempo` (tag `tag` ou aucun) et une PR ouverte par suffixe, de branche `<carte>-<suffixe>` (numéro 50, 51…).
+    Rend (la carte, les tâches `gh-<n>` affichées)."""
+    from conftest import proposal
+    pid = "2026-11-04-z9"
+    declare(CTX | ({"branches": {"from": "staging", "pr_target": "staging", "tag": tag}} if tag else {}))
+    proposal(pid, "Un chantier Tempo", context="tempo", issue=390)
+    rows = [{"number": 50 + i, "title": s, "createdAt": f"{iso(1)[:10]}T10:00:00Z", "url": f"https://github.com/acme/shop/pull/{50 + i}", "headRefName": f"{pid}-{s}"}
+            for i, s in enumerate(suffixes)]
+    fake_gh.rows.update({"open": rows, "merged": [], "closed": []})
+    production.forget()
+    try:
+        cards = state(client)["cards"]
+        return next(c for c in cards if c["task"] == pid), sorted(c["task"] for c in cards if c["task"].startswith("gh-"))
+    finally:
+        (HOME / f"memory/log/proposals/{pid}.json").unlink(missing_ok=True)
+
+
+def test_a_context_with_a_tag_adopts_only_the_pr_of_its_tagged_branch(client, gh):
+    c, shown = _adoption(client, gh, "g2", "fix", "g2-fix")
+    assert c["step"] == "landing" and c["publishPr"] == {"url": "https://github.com/acme/shop/pull/51"}
+    assert shown == ["gh-50"]   # the untagged branch is not this card's: its PR stays a card of its own
+
+
+def test_a_context_with_a_tag_does_not_adopt_an_untagged_branch(client, gh):
+    c, shown = _adoption(client, gh, "g2", "fix")
+    assert c["step"] != "landing" and "publishPr" not in c
+    assert shown == ["gh-50"]
+
+
+def test_a_context_without_a_tag_keeps_adopting_a_branch_named_after_the_card(client, gh):
+    c, shown = _adoption(client, gh, "", "fix")
+    assert c["step"] == "landing" and c["publishPr"] == {"url": "https://github.com/acme/shop/pull/50"}
+    assert shown == []
