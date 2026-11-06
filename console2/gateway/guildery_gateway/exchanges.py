@@ -147,7 +147,7 @@ def _frame_asks(task: str, e: dict, answers: dict[str, dict]) -> list[ExchangeAs
 
 def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, dict]) -> ExchangeView | None:
     kind = e["kind"]
-    if kind not in SHOWN:
+    if kind not in SHOWN:   # `run`, `agent`, `check`, `child` (une mère découpée) ou un genre inconnu : la ligne n'est pas montrée, la fiche ne casse pas
         return None
     out = dict(id=f"{e['at']}:{rank}", at=e["at"], kind=kind, **{"from": e["from"]})
     if kind == "armed":

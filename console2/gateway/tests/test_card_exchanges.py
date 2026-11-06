@@ -124,6 +124,16 @@ def test_a_line_cut_short_is_skipped(client):
     assert len(x["entries"]) == 9
 
 
+def test_a_child_line_of_a_split_mother_does_not_break_the_card_and_is_not_shown(client):
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une mère", context=""),
+          line(1, "child", "engine", id=f"{DAY}-x3"),
+          line(2, "say", type="update", text="Découpée."))
+    r = client.get(f"/api/card/{ID}")
+    assert r.status_code == 200
+    assert [e["kind"] for e in r.json()["exchanges"]["entries"]] == ["armed", "say"]
+    assert client.get(f"/api/card/{ID}/dag").status_code == 200   # le DAG de la mère ne casse pas non plus sur la ligne `child`
+
+
 def test_no_exchanges_for_a_classic_card_or_without_a_journal(client):
     assert "exchanges" not in client.get(f"/api/card/{ID}").json()
     put(f"memory/log/cards/{CLASSIC}.jsonl", line(0, "armed", "engine", mode="classic", idea="x", context="") + "\n")
