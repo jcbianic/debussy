@@ -217,6 +217,12 @@ class BoardFlowView(View):
     steps: list[BoardFlowStepView]
 
 
+class BoardFocusView(View):
+    """Le Mode présence d'un board : `on`, l'interrupteur ; `held`, les Go que le moteur retient encore (0 éteint)."""
+    on: bool
+    held: int
+
+
 class Context(View):
     id: str
     label: str
@@ -224,6 +230,7 @@ class Context(View):
     read: ContextReadView | None = None      # un contexte de production avec dépôt : l'état de sa lecture GitHub
     where: BoardWhereView | None = None      # le board a un mode d'exécution (ProposalFlow.modes) : « self » seul pour l'instant
     cards: Literal["classic", "orchestrated"] | None = None   # comment naissent ses nouvelles cartes (ProposalFlow.modes, card_mode) : « self » seul
+    focus: BoardFocusView | None = None      # Mode présence (ProposalFlow.modes, card_focus) : « self » seul
 
 
 class Versions(View):

@@ -798,3 +798,49 @@ def test_a_malformed_board_cards_is_refused_and_writes_nothing(client, body, fie
     r = board_cards(client, **body)
     assert (r.status_code, r.json()["error"]["field"]) == (400, field)
     assert tree() == before
+
+
+# ── Mode présence : le Go que le moteur retient tant que l'interrupteur est allumé ──
+def self_focus(c):
+    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")["focus"]
+
+
+def board_focus(c, **body):
+    return post(c, {"kind": "board-focus", "context": "self", **body})
+
+
+def test_board_focus_sets_card_focus_and_keeps_the_other_keys(client):
+    workers = HOME / "operating/workers.json"
+    assert self_focus(client) == {"on": False, "held": 0}   # pas de workers.json : interrupteur éteint
+    board_mode(client, mode="both", default="cloud")
+    try:
+        r = board_focus(client, on=True)
+        assert r.status_code == 200 and r.json()["ok"] and r.json()["focus"] == {"on": True, "held": 0}
+        assert self_focus(client) == {"on": True, "held": 0}
+        assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True, "card_focus": True}   # ce que lit le tick
+        assert board_focus(client, on=False).json()["focus"] == {"on": False, "held": 0}
+        assert self_focus(client) == {"on": False, "held": 0}
+        assert json.loads(workers.read_text())["card_focus"] is False
+    finally:
+        workers.unlink()
+
+
+def test_board_focus_is_allowed_under_no_improve(client):
+    flag = HOME / "operating/NO_IMPROVE"
+    flag.write_text("pause\n")
+    try:
+        r = board_focus(client, on=True)
+        assert r.status_code == 200 and r.json()["focus"]["on"] is True
+    finally:
+        flag.unlink()
+        (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("body,field", [
+    ({"on": "yes"}, "on"), ({"on": 1}, "on"), ({}, "on"), ({"on": True, "extra": 1}, "extra"), ({"on": True, "context": "tempo"}, "context"),
+])
+def test_a_malformed_board_focus_is_refused_and_writes_nothing(client, body, field):
+    before = tree()
+    r = board_focus(client, **body)
+    assert (r.status_code, r.json()["error"]["field"]) == (400, field)
+    assert tree() == before

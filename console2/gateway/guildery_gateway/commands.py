@@ -188,6 +188,29 @@ def send_board_cards(context: str, cards: str) -> dict:
     return {"cards": m.cards}
 
 
+def parse_board_focus(raw: dict) -> tuple[str, bool]:
+    """(contexte, allumé) d'une commande `board-focus` : l'interrupteur Mode présence d'un board, réglé dans son en-tête."""
+    extra = sorted(set(raw) - {"kind", "context", "on"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    ctx, on = raw.get("context"), raw.get("on")
+    if not isinstance(ctx, str) or not ctx:
+        raise Refused(400, refusal("invalid", "contexte manquant", "context"))
+    if not isinstance(on, bool):
+        raise Refused(400, refusal("invalid", "on : vrai ou faux", "on"))
+    return ctx, on
+
+
+def send_board_focus(context: str, on: bool) -> dict:
+    """Le Mode présence écrit par le service ; rend l'état en vigueur, {focus: {on, held}}. Refused sinon (autre board). Pas de
+    NO_IMPROVE ici : retenir les Go n'en lance aucun, et l'éteindre ne fait que les laisser partir."""
+    try:
+        m = flow.get().modes.set_focus(context, on)
+    except FlowRefused as e:
+        raise flow_refusal(e)
+    return {"focus": {"on": m.focus, "held": m.held}}
+
+
 def _task(raw: dict) -> str:
     task = raw.get("task")
     if not isinstance(task, str) or not TASK.match(task):
