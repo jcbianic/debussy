@@ -106,9 +106,11 @@ def _str_list(v) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
-def card_faults(doc, card_id: str, theme_ids: set[str]) -> list[str]:
+def card_faults(doc, card_id: str, theme_ids: set[str], *, context: str = "", proof_ids: set[str] | None = None) -> list[str]:
     """The faults of the framing document of an orchestrated card, `<field>: <what>`; [] when valid. `proposals` holds exactly
-    one proposal, whose id is the card's; then the fields every card carries, `questions` and the text limits (`faults`)."""
+    one proposal, whose id is the card's; then the fields every card carries, `questions` and the text limits (`faults`).
+    A card armed for a `context` (a product, not a Guildery self-improvement) needs no theme nor scope; `proof_ids`, when given,
+    are the only proof types its `proof.types` may name."""
     props = doc.get("proposals") if isinstance(doc, dict) else None
     if not isinstance(props, list) or len(props) != 1 or not isinstance(props[0], dict):
         return ["proposals: exactly one proposal"]
@@ -126,14 +128,17 @@ def card_faults(doc, card_id: str, theme_ids: set[str]) -> list[str]:
         out += [f"files[{i}]: {f} is on ice (console v1)" for i, f in enumerate(files, 1) if on_ice(f)]
     if p.get("size") not in SIZES:
         out.append(f"size: one of {'|'.join(SIZES)}")
-    if p.get("theme") not in theme_ids:
-        out.append("theme: not a known theme")
-    scope = p.get("scope")
-    if not isinstance(scope, str) or not SCOPE.fullmatch(scope):
-        out.append("scope: instance, core or module:<id>")
+    if not context:
+        if p.get("theme") not in theme_ids:
+            out.append("theme: not a known theme")
+        scope = p.get("scope")
+        if not isinstance(scope, str) or not SCOPE.fullmatch(scope):
+            out.append("scope: instance, core or module:<id>")
     proof = p.get("proof")
     if proof is not None and not (isinstance(proof, dict) and _str_list(proof.get("types")) and _str_list(proof.get("screens"))):
         out.append("proof: {types: [str], screens: [str]}")
+    elif proof is not None and proof_ids is not None:
+        out += [f"proof.types: {t} is not a proof of this context" for t in proof["types"] if t not in proof_ids]
     if "design" in p and not isinstance(p["design"], bool):
         out.append("design: a boolean")
     if "minimal" in p and not isinstance(p["minimal"], bool):

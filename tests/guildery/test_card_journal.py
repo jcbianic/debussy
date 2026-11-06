@@ -41,8 +41,8 @@ class Case(unittest.TestCase):
         (self.home / "operating").mkdir()
         (self.home / "operating/improvement-themes.json").write_text(json.dumps({"themes": [{"id": "console", "label": "Console"}]}))
 
-    def arm(self, cid=ID, mode="orchestrated"):
-        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context="")
+    def arm(self, cid=ID, mode="orchestrated", context=""):
+        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context=context)
 
     def go(self, cid=ID):
         return self.j.record(cid, "answer", sender="director", verdict="go")
@@ -253,6 +253,20 @@ class Framing(Case):
         self.assertFalse((self.home / "memory/log/proposals").exists())
         self.assertEqual(len(self.lines()), 1)
 
+    def test_a_product_card_is_framed_without_theme_nor_scope_on_the_products_proofs(self):
+        (self.home / "operating/proofs.json").write_text(json.dumps({"version": 1, "types": [
+            {"id": "tests-verts", "for": ["inklyne"]}, {"id": "smoke", "for": ["amélioration"]}]}))
+        self.arm(context="inklyne")
+        bare = proposal(id=ID, theme=None, scope=None, proof={"types": ["tests-verts"], "screens": []})
+        self.assertEqual(self.j.frame(ID, doc(bare)), self.home / f"memory/log/proposals/{ID}.json")
+        e = self.refused(self.j.frame, ID, doc(bare | {"proof": {"types": ["smoke"], "screens": []}}))
+        self.assertEqual((e.code, e.lines), (2, ("proof.types: smoke is not a proof of this context",)))
+
+    def test_a_self_card_still_needs_theme_and_scope(self):
+        self.arm()
+        e = self.refused(self.j.frame, ID, doc(proposal(id=ID, theme=None, scope=None)))
+        self.assertEqual(e.lines, ("theme: not a known theme", "scope: instance, core or module:<id>"))
+
     def test_frame_after_a_go_is_refused(self):
         self.arm()
         self.go()
@@ -331,6 +345,14 @@ class Proofs(Case):
         self.assertEqual(str(self.refused(self.j.record, ID, "ready")), "pas de build depuis le Go")
         self.j.build(ID)
         self.j.record(ID, "ready")
+
+    def test_a_product_card_of_kind_ux_owes_a_proof_only_when_its_framing_names_one(self):
+        (self.home / "operating/proofs.json").write_text(json.dumps({"version": 1, "types": [{"id": "tests-verts", "for": ["inklyne"]}]}))
+        self.arm(context="inklyne")
+        self.j.frame(ID, doc(proposal(id=ID, kind="ux", theme=None, scope=None, proof=None)))
+        self.go()
+        self.j.build(ID)
+        self.j.record(ID, "ready")   # a self card of kind ux would be refused: « preuve manquante »
 
 
 NOTE = dict(text="le run tourne en rond depuis 20 min", topic="flag")

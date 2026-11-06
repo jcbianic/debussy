@@ -161,10 +161,11 @@ class CardJournal:
         rel = f"{PROPOSALS_DIR}/{card_id}.json"
         path = self._home / rel
 
-        def check(_: Journal) -> None:
+        def check(j: Journal) -> None:
             if not isinstance(doc, dict):
                 raise CardRefused(2, "invalid framing", ("proposals: exactly one proposal",))
-            if faults := framing.card_faults(doc, card_id, self._theme_ids()):
+            if faults := framing.card_faults(doc, card_id, self._theme_ids(), context=j.context,
+                                             proof_ids=self._proof_ids(j.context) if j.context else None):
                 raise CardRefused(2, "invalid framing", tuple(faults))
 
         def write() -> None:
@@ -267,20 +268,20 @@ class CardJournal:
         return _VERB_OF.get(kind)   # armed has no verb: the card must exist and be orchestrated
 
     def _guard(self, j: Journal, verb: str | None, *, kind: str = "", cid: str = "", fields: dict | None = None) -> None:
-        extra = self._proof_facts(cid) if verb == "ready" else {}
+        extra = self._proof_facts(cid, j.context) if verb == "ready" else {}
         if verb == "answer":
             extra = {"question": str((fields or {}).get("question") or "").strip()}
         why = card_log.refusal(j, verb or "thread", **extra)
         if why:
             raise CardRefused(1 if why == "carte inconnue" else 3, why)
 
-    def _proof_facts(self, cid: str) -> dict:
-        """What `refusal('ready')` asks: whether the card's framing wants a proof (a `proof.types`, or kind ux: bin/land's rule) and
+    def _proof_facts(self, cid: str, context: str = "") -> dict:
+        """What `refusal('ready')` asks: whether the card's framing wants a proof (a `proof.types`, or kind ux for a self card: bin/land's rule) and
         whether its note bridge/review/improve-<id>.md is in the home."""
         p = self._proposal(cid)
         proof = p.get("proof")
         types = (proof.get("types") if isinstance(proof, dict) else None) or []
-        needed = (len(types) > 0 if isinstance(types, (list, dict, str)) else False) or p.get("kind") == "ux"
+        needed = (len(types) > 0 if isinstance(types, (list, dict, str)) else False) or (p.get("kind") == "ux" and not context)
         return {"proof_needed": needed, "proof_there": (self._home / REVIEW_DIR / f"improve-{cid}.md").is_file()}
 
     def _proposal(self, cid: str) -> dict:
@@ -292,6 +293,12 @@ class CardJournal:
         d = self._store.read("operating/improvement-themes.json")
         themes = d.get("themes") if isinstance(d, dict) and isinstance(d.get("themes"), list) else []
         return {t["id"] for t in themes if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]}
+
+    def _proof_ids(self, context: str) -> set[str]:
+        """The ids of the proofs of operating/proofs.json whose `for` holds the context (a product's cards: `inklyne`)."""
+        d = self._store.read("operating/proofs.json")
+        types = d.get("types") if isinstance(d, dict) and isinstance(d.get("types"), list) else []
+        return {t["id"] for t in types if isinstance(t, dict) and isinstance(t.get("id"), str) and context in (t.get("for") or [])}
 
     @staticmethod
     def _ident(cid: str) -> None:
