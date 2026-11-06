@@ -191,6 +191,103 @@ class Open(Case):
         self.assertEqual((r["status"], r["result"]), ("failed", "launch failed: no claude"))
 
 
+class Board(Case):
+    """open(context=): a contexts/<id>.json `roles` block changes what a launch in that board runs on (domain/role_settings)."""
+
+    REVIEW = {"review": {"model": "default", "effort": "high"}}
+
+    def board(self, roles, name="data", policy=None):
+        self.build(policy=self.REVIEW if policy is None else policy)
+        self.put(f"contexts/{name}.json", {"id": name, "label": name.title(), "roles": roles})
+
+    def refused(self, code, *args, **kw) -> SessionError:
+        with self.assertRaises(SessionError) as c:
+            self.svc.open(*args, **kw)
+        self.assertEqual(c.exception.code, code)
+        self.assertEqual(self.agent.launches, [])   # no run started...
+        self.assertEqual(list((self.home / "runtime/sessions").glob("*")) if (self.home / "runtime/sessions").exists() else [], [])   # ...and no record
+        return c.exception
+
+    def test_a_board_override_sets_model_effort_and_budget_of_a_spawn_in_that_context(self):
+        self.board({"review": {"model": "scout", "effort": "low", "budget_usd": 1.5}})
+        s = self.svc.open("review-7", "go", context="data")
+        r = self.record(s.id)
+        self.assertEqual((r["model"], r["model_role"], r["effort"], r["budget_usd"], r["context"]),
+                         ("claude-haiku-4-5", "scout", "low", 1.5, "data"))
+        launch, _ = self.agent.launches[0]
+        self.assertEqual((launch.model, launch.effort, launch.budget_usd), ("claude-haiku-4-5", "low", 1.5))
+
+    def test_a_board_override_of_a_build_sets_its_cap_and_keeps_the_template_alert(self):
+        self.board({"build": {"budget_usd": 12, "effort": "max"}}, policy={"build": {"model": "default"}})
+        r = self.record(self.svc.open("build-7", "go", context="data").id)
+        self.assertEqual((r["budget_usd"], r["alert_usd"], r["effort"]), (12, 10, "max"))
+
+    def test_a_board_that_overrides_only_one_field_leaves_the_others_to_the_template(self):
+        self.board({"review": {"effort": "low"}})
+        r = self.record(self.svc.open("review-7", "go", context="data").id)
+        self.assertEqual((r["model_role"], r["effort"], r["budget_usd"]), ("default", "low", 5))
+
+    def test_an_explicit_flag_still_beats_the_board_override(self):
+        self.board({"review": {"model": "scout", "effort": "low", "budget_usd": 1.5}})
+        r = self.record(self.svc.open("review-7", "go", context="data", model="slow", effort="max", budget_usd=9).id)
+        self.assertEqual((r["model"], r["model_role"], r["effort"], r["budget_usd"], r["context"]),
+                         ("claude-opus-5-5", "slow", "max", 9, "data"))
+
+    def test_without_context_nothing_changes(self):
+        self.board({"review": {"model": "scout", "effort": "low", "budget_usd": 1.5}})
+        alone = self.record(self.svc.open("review-7", "go").id)
+        self.assertEqual((alone["model_role"], alone["effort"], alone["budget_usd"]), ("default", "high", 5))
+        self.assertNotIn("context", alone)
+        self.assertNotIn("context", self.record(self.svc.open("review-8", "go", context="").id))
+
+    def test_a_role_disabled_in_the_board_is_refused_3_role_off_and_starts_no_run(self):
+        self.board({"review": {"enabled": False}})
+        e = self.refused(3, "review-7", "go", context="data")
+        self.assertEqual(e.cause, "ROLE_OFF")
+        self.assertIn("rôle désactivé dans le board data", e.reason)
+        self.svc.open("grill", "go", context="data")   # another role of that board starts
+
+    def test_a_template_enabled_false_refuses_everywhere_a_board_may_reenable(self):
+        self.board({"review": {"enabled": True}, "grill": {"effort": "low"}}, policy={**self.REVIEW, "grill": {"model": "slow", "enabled": False}})
+        e = self.refused(3, "grill", "go")                 # no context: the template's own refusal
+        self.assertEqual(e.cause, "ROLE_OFF")
+        self.assertIn("désactivé", e.reason)
+        self.refused(3, "grill", "go", context="data")     # a board that does not re-enable it
+        self.put("contexts/ops.json", {"id": "ops", "label": "Ops", "roles": {"grill": {"enabled": True}}})
+        r = self.record(self.svc.open("grill", "go", context="ops").id)   # a board that does
+        self.assertEqual((r["model_role"], r["context"]), ("slow", "ops"))
+
+    def test_an_unknown_context_or_invalid_roles_block_is_refused_2(self):
+        self.board({"review": {"model": "opus", "budget_usd": -1}, "nobody": {"enabled": False}, "grill": {"skill": "nowhere"}},
+                   policy={**self.REVIEW, "grill": {"model": "slow"}})
+        e = self.refused(2, "review-7", "go", context="data")
+        for fault in ("roles.review.model", "roles.review.budget_usd", "roles.nobody", "roles.grill.skill"):
+            self.assertIn(fault, e.reason)   # whole block refused, faults named
+        for ctx in ("nope", "../data", "self", "Data"):
+            with self.subTest(context=ctx):
+                self.refused(2, "review-7", "go", context=ctx)
+        self.put("contexts/bad.json", "{not json")
+        self.refused(2, "review-7", "go", context="bad")
+
+    def test_a_resume_keeps_its_context(self):
+        self.board({"review": {"model": "scout", "effort": "low"}})
+        first = self.svc.open("review-7", "go", context="data")
+        self.end(first, result="ok")
+        r = self.record(self.svc.open("review-7", "again", resume=first.id, force=True).id)
+        self.assertEqual((r["context"], r["model_role"], r["effort"]), ("data", "scout", "low"))
+
+    def test_the_skill_override_is_validated_but_does_not_touch_the_prompt(self):
+        (self.home / ".claude/skills/tdd").mkdir(parents=True)
+        self.board({"review": {"skill": "tdd"}})
+        plain = self.svc.open("review-7", "Review PR 7\nplease")
+        skilled = self.svc.open("review-8", "Review PR 7\nplease", context="data")
+        read = lambda s: (self.home / f"runtime/sessions/{s.id}.prompt.md").read_bytes()
+        self.assertEqual(read(skilled), read(plain))
+        self.assertEqual(read(skilled), b"Review PR 7\nplease\n")
+        self.assertNotIn("skill", self.record(skilled.id))
+        self.assertEqual(self.agent.launches[1][0].prompt_file.read_bytes(), b"Review PR 7\nplease\n")
+
+
 class Limits(Case):
     def refused(self, role, **kw) -> str:
         with self.assertRaises(SessionError) as c:

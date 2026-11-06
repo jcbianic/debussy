@@ -62,6 +62,7 @@ from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
+from guildery.service.proposal_flow import CONTEXT_ID
 from guildery.service.switches import Switches, supervisor_caller
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -241,7 +242,7 @@ class Sessions:
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
-             replay: Sequence[str] = ()) -> Session:
+             replay: Sequence[str] = (), context: str = "") -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
@@ -249,8 +250,11 @@ class Sessions:
         the gap, the machine or the queue, no budget cap. A new improve-* without `cwd` goes there too when
         operating/workers.json says `improve_where: cloud` (its worktree and branch are made here: _improve_cloud). `queued`: the start of a waiting entry of
         runtime/spawn-queue/ (bin/spawn-drain): held again, it stays there, not queued twice. `replay`: the
-        options (the caller's words) a queued start replays.
-        Raises SessionError: 2 invalid, 3 refused by the limits (a flag file, the quota, a release put on hold, a
+        options (the caller's words) a queued start replays. `context`: the board (a production context,
+        `$INSTANCE_DIR/contexts/<id>.json`) the session works for, which a resume inherits: the model, effort and budget its `roles`
+        block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
+        disabled there (or by the template, unless the board re-enables it) does not start.
+        Raises SessionError: 2 invalid (an unknown context, a bad `roles` block), 3 refused (a role disabled: cause ROLE_OFF) by the limits (a flag file, the quota, a release put on hold, a
         full pool: its Go is queued; a chantier that must wait for the gap, the machine or the ones before it: it is
         queued; `force` lifts only the pace and the queue, never a PAUSE, a hard stop, an unknown quota or
         NO_BUILD/NO_IMPROVE), 4 a run of that session goes (or a cloud session may still work that branch)."""
@@ -263,6 +267,7 @@ class Sessions:
         prev = self._record(self._resolve(resume)) if resume else None
         if resume and (cloud or (prev or {}).get("agent") == "claude-cloud"):
             raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead: guildery tell {prev['id']} -- …", 2)
+        context, board = self._board(role, context or (prev or {}).get("context") or "")
         verdict = limits.allow(limits.Action("spawn", role=role, thread=thread, force=force, force_unknown=force_unknown),
                                self._snapshot())
         if isinstance(verdict, limits.Refused):
@@ -280,19 +285,20 @@ class Sessions:
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-                              prev, force, cloud, queued, replay, mark)
+                              prev, force, cloud, queued, replay, mark, context, board)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-              prev, force, cloud, queued, replay, mark) -> Session:
+              prev, force, cloud, queued, replay, mark, context, board) -> Session:
         template = self._template()
         setting = template.for_role(role)
         policy_model = "" if setting.model == template.for_role("").model else setting.model.value   # "": the engine's default, a resume keeps its own
-        model_role = model or policy_model or (prev or {}).get("model_role") or "default"
-        effort = effort or setting.effort.value or ""
+        over = {name: f.value for name, f in (("model", board.model), ("effort", board.effort), ("budget_usd", board.budget)) if f.state == "over"} if board else {}
+        model_role = model or over.get("model") or policy_model or (prev or {}).get("model_role") or "default"
+        effort = effort or over.get("effort") or setting.effort.value or ""
         if effort and effort not in EFFORTS:
             raise SessionError(f"unknown effort in model-policy.json for {role}: {effort}", 2)
         cwd = cwd or (prev or {}).get("cwd") or str(self._home)
@@ -323,9 +329,9 @@ class Sessions:
         if _is_build(role):
             alert = setting.alert.value if setting.alert else None
             if budget is None:
-                budget = setting.budget.value
-        elif alert is None and budget is None:   # a launcher's own number (`--budget`) comes by its flag: the session default here
-            budget = template.for_role("").budget.value
+                budget = over.get("budget_usd", setting.budget.value)
+        elif alert is None and budget is None:   # a launcher's own number (`--budget`) comes by its flag: the board's, else the session default here
+            budget = over.get("budget_usd", template.for_role("").budget.value)
         if cloud:   # the account's own model, no cost reading here: no cap, no alert, no effort
             budget, alert, effort = None, None, ""
         model_id = self._settings.get(f"MODEL_{model_role}")
@@ -358,6 +364,8 @@ class Sessions:
                 "session": None if cloud else (osession or run_id), "transcript": transcript if osession else None}
             if prev is not None:
                 record["resumed_from"] = prev["id"]
+            if context:
+                record["context"] = context
             if thread:
                 record["thread"] = thread
             if effort:
@@ -382,6 +390,31 @@ class Sessions:
             self._queue.pool_adopt(mark, ref.pid)   # the marker names the runner now, whose end frees it
         record = self._update(run_id, lambda r: r.update(pid=ref.pid))
         return _session(record)
+
+    def _board(self, role: str, context: str) -> "tuple[str, Optional[role_settings.BoardRole]]":
+        """The role as the board `context` sees it (`$INSTANCE_DIR/contexts/<context>.json`), None without a board, and the
+        role's refusal when it is off: the template's own `enabled: false` applies with no board too. SessionError 2: an
+        unknown context or a `roles` block with a fault (refused whole), 3 ROLE_OFF: the role does not start there."""
+        template = self._template()
+        setting = template.for_role(role)
+        board: Optional[role_settings.BoardRole] = None
+        if context:
+            file = Path(self._settings.get("INSTANCE_DIR") or self._home) / "contexts" / f"{context}.json"
+            if not CONTEXT_ID.match(context) or context == "self" or not file.is_file():
+                raise SessionError(f"unknown context: {context} (no $INSTANCE_DIR/contexts/{context}.json)", 2)
+            skills = self._code / ".claude/skills"
+            known = {p.name for p in skills.iterdir() if p.is_dir()} if skills.is_dir() else set()
+            roles = role_settings.board_roles(context, self._store.read(file), template, known)
+            if roles.faults:
+                raise SessionError("invalid roles block: " + "; ".join(roles.faults), 2)
+            board = next((b for b in template.on_board(roles) if b.key == setting.key), None)
+        state = board.state if board else "offInh" if setting.enabled.value is False else ""
+        if state in ("off", "offInh"):
+            why = (f"rôle désactivé dans le board {context}" if state == "off" else
+                   "rôle désactivé par le modèle (operating/model-policy.json enabled: false)"
+                   + (f", pas réactivé dans le board {context}" if context else ""))
+            raise SessionError(f"refusing to spawn {role}: {why}", 3, "ROLE_OFF")
+        return context, board
 
     def _gate(self, role: str, prompt: str, queued: str, replay: Sequence[str]) -> None:
         """A chantier waits its turn: first come, first served; a release-manager-* (its wakes follow a release's
