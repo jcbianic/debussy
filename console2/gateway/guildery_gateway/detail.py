@@ -72,8 +72,8 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: date
             add(GO_SENT, cursor, t0)
         add(BUILDING, t0, None if r["status"] == "running" else t1)
         cursor = t1 if r["status"] != "running" else None
-    if c.get("orch_step") and cur == BUILDING and t_go is not None and not any(b is None for _, b in out.get(BUILDING, [])):
-        add(BUILDING, t_go, None)   # un build orchestré ne démarre pas de session improve-<id> : la Construction court depuis le Go
+    if cur == BUILDING and c.get("orch_step") and t_go and BUILDING not in out:
+        add(BUILDING, t_go, None)   # une construction orchestrée ne lance pas de session improve-<id> : son Go est son entrée
     if cur == GO_SENT and cursor is not None:
         add(GO_SENT, cursor, None)
     elif cur == VALIDATION and cursor is not None:

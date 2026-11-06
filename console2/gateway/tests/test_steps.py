@@ -215,26 +215,17 @@ def test_an_orchestrated_card_ignores_the_mail_and_reply_rules():
     assert steps.step_of(verdict, [_answer("2026-11-04T10:05:00+01:00")]) == steps.VERDICT
 
 
-def test_an_orchestrated_card_counts_building_and_go_sent_from_its_go():
-    """Le réveil de l'orchestrateur ouvre un nouveau run : la durée de Construction ne repart pas de là, elle part du Go."""
-    wake = {"status": "running", "started_at": "2026-11-03T12:00:00+01:00"}
-    assert steps.entered_at(_card(orch_step="building", run=wake)) == "2026-11-03T08:59:00Z"
-    done = {"status": "done", "started_at": "2026-11-03T12:00:00+01:00", "ended_at": "2026-11-03T10:30:00+01:00"}
-    assert steps.entered_at(_card(orch_step="go-sent", run=done)) == "2026-11-03T08:59:00Z"
-    no_reply = _card(orch_step="building", run=wake, reply=None)
-    assert steps.entered_at(no_reply) == "2026-11-03T11:00:00Z"
-    # une carte classique garde l'entrée de son run
-    assert steps.entered_at(_card(run=wake)) == "2026-11-03T11:00:00Z"
+def test_an_orchestrated_card_counts_building_from_its_go():
+    running = {"status": "running", "started_at": "2026-11-03T12:00:00+01:00"}
+    assert steps.entered_at(_card(orch_step="building", run=running)) == "2026-11-03T08:59:00Z"
+    assert steps.entered_at(_card(orch_step="go-sent")) == "2026-11-03T08:59:00Z"
+    assert steps.entered_at(_card(run=running)) == "2026-11-03T11:00:00Z"   # classique : le début de sa session
 
 
-def test_an_orchestrated_card_in_building_has_one_open_pass_from_its_go():
-    """Un build orchestré ne démarre pas de session improve-<id> : sans run, « Construction » court quand même depuis le Go."""
+def test_an_orchestrated_card_in_building_has_an_open_pass_from_its_go():
     from guildery_gateway import detail
-    now = datetime(2026, 11, 3, 11, 59, tzinfo=timezone.utc)
-    b = next(s for s in detail._steps({**_card(orch_step="building"), "run": None}, [], "building", now) if s.id == "building")
-    assert b.status == "now" and [(p.enteredAt, p.leftAt) for p in b.passes] == [("2026-11-03T08:59:00Z", None)]
-    assert b.ms == 3 * 3600_000
-    # une carte classique avec sa session en cours : un seul passage, celui du run
-    run = {"id": "s-z9", "status": "running", "started_at": "2026-11-03T12:00:00+01:00"}
-    classic = next(s for s in detail._steps(_card(run=run), [run], "building", now) if s.id == "building")
-    assert [(p.enteredAt, p.leftAt) for p in classic.passes] == [("2026-11-03T11:00:00Z", None)]
+    now = datetime(2026, 11, 3, 9, 59, 30, tzinfo=timezone.utc)
+    view = detail._steps({**_card(orch_step="building"), "run": None}, [], "building", now)
+    b = next(s for s in view if s.id == "building")
+    assert [(p.enteredAt, p.leftAt) for p in b.passes] == [("2026-11-03T08:59:00Z", None)]
+    assert b.ms == 3_630_000

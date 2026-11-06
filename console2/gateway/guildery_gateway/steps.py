@@ -141,8 +141,8 @@ def entered_at(c: dict, msgs: list[dict] | None = None) -> str:
         return iso(adj[1])
     if step in (DELIVERED, CLOSED):
         t = c.get("done_at")
-    elif c.get("orch_step") and step in (BUILDING, GO_SENT):   # chaque réveil de l'orchestrateur ouvre un run : l'entrée est le Go
-        t = reply.get("at") or (run or {}).get("started_at")
+    elif c.get("orch_step") and step in (BUILDING, GO_SENT):
+        t = reply.get("at") or (run or {}).get("started_at")   # une carte orchestrée entre en construction à son Go, pas à chaque réveil du moteur
     elif step == BUILDING:
         t = (run or {}).get("started_at") or reply.get("at")
     elif step in (GO_SENT, LANDING):
