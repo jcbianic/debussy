@@ -1,15 +1,15 @@
 {
-  "_doc": "The Inklyne production context of the Guildery instance, as DATA (console2/MAPPING.md § 25), wired for orchestrated cards. The board starts empty (board.issues false, board.prs false): no issue and no PR is a card by itself; the « Entrées » intake (every open issue of the repository, offered) is the only deposit, and an issue enters the flow only by the Director's Go. The card mode is per board (operating/workers.json context_card_mode.inklyne, classic by default; board.cards is deliberately absent: the Director switches the board to orchestrated himself). A product card works in the product's checkout, $INKLYNE_DIR/.worktrees/<card>-g2-<slug>, on a branch cut from origin/<pr_target> after a fetch (never main: the release train cuts work branches from the release branch and sends PRs to it); branches carry the instance tag g2. After the Director's validate, the engine (not the session) pushes the branch once and opens a DRAFT PR to pr_target; the merge stays manual and promotion to main is the Director's. `never` is enforced twice: as deny rules on the card's session (permissions.deny) and by the engine's origin check (no push when origin already has a <card>-g2-* branch).",
+  "_doc": "The Inklyne production context of the Guildery instance, as DATA, read-only by the console v2 gateway (console2/MAPPING.md § 25). Wired: the Director's armed cards run in the product's repository. The board is empty (board.issues and board.prs false): a card is there only once the Director armed it, and the Entrées (intake, no project) are the only deposit: an open issue enters by his Go, an idea by his own words. Card mode per board: board.cards, classic when absent; the Director switches to \"orchestrated\" himself by editing this setting (\"cards\": \"orchestrated\" in board), there is no console switch. A product card works in $INKLYNE_DIR/.worktrees/<card>-g2-<slug>, its branch cut from origin/<pr_target> (fetch only, release/* is never cut nor pushed); after the Director's validate the ENGINE pushes the branch and opens a DRAFT PR to pr_target; the merge stays manual and the promotion to main is the Director's. `never` is enforced twice: deny rules in the card's session and the engine's own check that origin has no <card>-g2-* branch before it pushes.",
   "id": "inklyne",
   "label": "Inklyne",
   "status": "wired",
   "repo": { "github": "jcbianic/inklyne" },
   "branches": {
-    "from": "release/1.3.10",
+    "from": "origin/<pr_target>",
     "pr_target": "release/1.3.10",
     "production": "main",
     "tag": "g2",
-    "pr_style": "a branch cut from origin/<pr_target>, a PR to <pr_target>"
+    "pr_style": "a branch cut from origin/<pr_target>, a draft PR to it opened by the engine"
   },
   "merge": "manual",
   "board": { "issues": false, "prs": false },

@@ -242,7 +242,7 @@ class Sessions:
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
-             replay: Sequence[str] = (), context: str = "", deny: Sequence[str] = (), add_dirs: Sequence[str] = ()) -> Session:
+             replay: Sequence[str] = (), context: str = "", permissions: dict | None = None) -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
@@ -254,7 +254,7 @@ class Sessions:
         `$INSTANCE_DIR/contexts/<id>.json`) the session works for, which a resume inherits: the model, effort and budget its `roles`
         block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
         disabled there (or by the template, unless the board re-enables it) does not start.
-        `deny`, `add_dirs`: permission rules refused to the run and directories added to it, kept in the record for a resume.
+        `permissions`: Claude Code's permissions (deny rules, additionalDirectories) for its runs, recorded and inherited by a resume.
         Raises SessionError: 2 invalid (an unknown context, a bad `roles` block); 3 refused: a role disabled (cause ROLE_OFF),
         or by the limits (a flag file, the quota, a release put on hold, a full pool: its Go is queued; a chantier that must
         wait for the gap, the machine or the ones before it: it is queued; `force` lifts only the pace and the queue, never a
@@ -287,14 +287,15 @@ class Sessions:
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-                              prev, force, cloud, queued, replay, mark, context, board, tuple(deny), tuple(add_dirs))
+                              prev, force, cloud, queued, replay, mark, context, board, permissions)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-              prev, force, cloud, queued, replay, mark, context, board, deny=(), add_dirs=()) -> Session:
+              prev, force, cloud, queued, replay, mark, context, board, permissions=None) -> Session:
+        permissions = permissions or (prev or {}).get("permissions")
         template = self._template()
         setting = template.for_role(role)
         policy_model = "" if setting.model == template.for_role("").model else setting.model.value   # "": the engine's default, a resume keeps its own
@@ -304,8 +305,6 @@ class Sessions:
         if effort and effort not in EFFORTS:
             raise SessionError(f"unknown effort in model-policy.json for {role}: {effort}", 2)
         cwd = cwd or (prev or {}).get("cwd") or str(self._home)
-        deny = deny or tuple((prev or {}).get("deny") or ())
-        add_dirs = add_dirs or tuple((prev or {}).get("add_dirs") or ())
         budget, alert = budget_usd, alert_usd
         if prev is not None and not _is_build(role):
             budget = budget if budget is not None else prev.get("budget_usd")
@@ -378,17 +377,15 @@ class Sessions:
                 record["release"] = rel
             if alert is not None:
                 record["alert_usd"] = alert
-            if deny:
-                record["deny"] = list(deny)
-            if add_dirs:
-                record["add_dirs"] = list(add_dirs)
+            if permissions:
+                record["permissions"] = permissions
             self._store.write(self._file(run_id), record)   # this start is on record: the next gate sees it
         if cloud:
             started = self._cloud.start(run_id)
             if mark is not None and started.get("pid"):
                 self._queue.pool_adopt(mark, started["pid"])   # an improve-* in the cloud keeps its place: the watcher's pid
             return _session(started)
-        launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools, deny, add_dirs)
+        launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools, permissions)
         try:
             ref = self._runner.send(osession, launch) if osession else self._runner.start(launch)
         except Exception as e:   # the run did not start: the record ends failed, as bin/guildery's does

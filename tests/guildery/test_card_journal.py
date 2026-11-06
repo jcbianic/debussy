@@ -42,8 +42,8 @@ class Case(unittest.TestCase):
         (self.home / "operating").mkdir()
         (self.home / "operating/improvement-themes.json").write_text(json.dumps({"themes": [{"id": "console", "label": "Console"}]}))
 
-    def arm(self, cid=ID, mode="orchestrated", context=""):
-        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context=context)
+    def arm(self, cid=ID, mode="orchestrated"):
+        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context="")
 
     def go(self, cid=ID):
         return self.j.record(cid, "answer", sender="director", verdict="go")
@@ -254,20 +254,6 @@ class Framing(Case):
         self.assertFalse((self.home / "memory/log/proposals").exists())
         self.assertEqual(len(self.lines()), 1)
 
-    def test_a_product_card_is_framed_without_theme_nor_scope_on_the_products_proofs(self):
-        (self.home / "operating/proofs.json").write_text(json.dumps({"version": 1, "types": [
-            {"id": "tests-verts", "for": ["inklyne"]}, {"id": "smoke", "for": ["amélioration"]}]}))
-        self.arm(context="inklyne")
-        bare = proposal(id=ID, theme=None, scope=None, proof={"types": ["tests-verts"], "screens": []})
-        self.assertEqual(self.j.frame(ID, doc(bare)), self.home / f"memory/log/proposals/{ID}.json")
-        e = self.refused(self.j.frame, ID, doc(bare | {"proof": {"types": ["smoke"], "screens": []}}))
-        self.assertEqual((e.code, e.lines), (2, ("proof.types: smoke is not a proof of this context",)))
-
-    def test_a_self_card_still_needs_theme_and_scope(self):
-        self.arm()
-        e = self.refused(self.j.frame, ID, doc(proposal(id=ID, theme=None, scope=None)))
-        self.assertEqual(e.lines, ("theme: not a known theme", "scope: instance, core or module:<id>"))
-
     def test_frame_after_a_go_is_refused(self):
         self.arm()
         self.go()
@@ -295,97 +281,72 @@ class Building(Case):
         self.assertEqual(len(self.lines()), 2)
 
 
-def git(cwd, *args):
-    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+class BuildingAContextCard(Case):
+    """A card of a wired production context is built in the product's checkout (INKLYNE_DIR), from origin/<pr_target>, fetch only."""
 
-
-class ContextBuilding(Case):
-    """A product card: its worktree is in the product checkout, cut from origin/<pr_target> after a fetch, never pushed."""
+    def sh(self, cwd, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
     def setUp(self):
         super().setUp()
-        base = Path(tempfile.mkdtemp(prefix="cardj-prod-")).resolve()
-        self.addCleanup(shutil.rmtree, base, True)
-        self.origin, self.ink, self.instance = base / "origin.git", base / "inklyne", base / "instance"
-        seed = base / "seed"
-        git(base, "init", "-q", "--bare", str(self.origin))
-        git(base, "init", "-q", "-b", "main", str(seed))
-        for k, v in (("user.email", "t@t"), ("user.name", "t")):
-            git(seed, "config", k, v)
-        (seed / "f").write_text("1")
-        git(seed, "add", "f")
-        git(seed, "commit", "-q", "-m", "one")
-        git(seed, "branch", "release/x")
-        git(seed, "remote", "add", "origin", str(self.origin))
-        git(seed, "push", "-q", "origin", "main", "release/x")
-        git(base, "clone", "-q", str(self.origin), str(self.ink))
-        (seed / "g").write_text("2")   # release/x moves on the origin after the clone: the build must fetch it
-        git(seed, "add", "g")
-        git(seed, "commit", "-q", "-m", "two")
-        git(seed, "push", "-q", "origin", "main:release/x")
-        self.tip = git(seed, "rev-parse", "HEAD")
-        self.refs_before = git(self.origin, "for-each-ref")
-        self.context(status="wired")
-        self.use(INKLYNE_DIR=str(self.ink))
-        self.store = StateStore(self.home, clock=lambda: NOW)
-        self.store.write("memory/log/proposals/d1.json", {"proposals": [{"id": ID, "title": "Éditeur : le mode « plein écran » !"}]})
+        self.origin, self.clone = self.home / "origin.git", self.home / "inklyne"
+        self.sh(self.home, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self.sh(self.home, "clone", "-q", str(self.origin), str(self.clone))
+        self.sh(self.clone, "commit", "-q", "--allow-empty", "-m", "start")
+        self.sh(self.clone, "push", "-q", "origin", "HEAD:main", "HEAD:release/x")
+        self.sh(self.clone, "commit", "-q", "--allow-empty", "-m", "later on main")   # the clone's own HEAD is not the release
+        (self.home / "contexts").mkdir()
+        self.context({"id": "inklyne", "status": "wired", "branches": {"tag": "g2", "pr_target": "release/x"}})
 
-    def context(self, **over):
-        doc = {"id": "inklyne", "status": "declared-not-wired", "repo": {"github": "o/inklyne"}, "never": ["git push"],
-               "branches": {"pr_target": "release/x", "tag": "g2"}} | over
-        (self.instance / "contexts").mkdir(parents=True, exist_ok=True)
-        (self.instance / "contexts/inklyne.json").write_text(json.dumps(doc))
+    def context(self, doc):
+        (self.home / "contexts/inklyne.json").write_text(json.dumps(doc))
 
-    def use(self, **env):
-        self.j = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW),
-                             Settings.load(self.home, environ={"INSTANCE_DIR": str(self.instance), **env}), self.git, clock=lambda: NOW)
+    def journal(self, inklyne=None):
+        env = {"INSTANCE_DIR": str(self.home), "INKLYNE_DIR": str(self.clone) if inklyne is None else inklyne}
+        self.j = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ=env), self.git,
+                             clock=lambda: NOW, environ=env)
 
-    def test_build_of_a_context_card(self):
-        self.arm(context="inklyne")
+    def ready(self):
+        self.j.record(ID, "armed", sender="engine", mode="orchestrated", idea="une idée", context="inklyne")
+        self.j.frame(ID, doc(proposal(id=ID)))
         self.go()
+
+    def test_the_worktree_is_in_the_product_checkout_on_a_g2_branch_from_the_release(self):
+        self.journal()
+        self.ready()
         path = self.j.build(ID)
-        branch = "d1-g2-editeur-le-mode-plein-ecran"
-        self.assertEqual(path, self.ink / ".worktrees" / branch)
-        self.assertEqual(git(path, "branch", "--show-current"), branch)
-        self.assertEqual(git(path, "rev-parse", "HEAD"), self.tip)   # cut from the fetched origin/release/x
-        self.assertEqual(git(self.ink, "rev-parse", "origin/release/x"), self.tip)
-        self.assertEqual(git(self.origin, "for-each-ref"), self.refs_before)   # nothing pushed, no release/* made
-        self.assertEqual(self.git.calls, [])   # the home's git is never asked: no improve-d1 branch or worktree
-        self.assertFalse((self.home / ".worktrees").exists())
-        self.assertEqual(self.lines()[-1]["worktree"], str(path))
-        self.assertEqual(self.lines()[-1]["branch"], branch)
+        self.assertEqual(path, self.clone / ".worktrees/d1-g2-show-the-journal")
+        self.assertEqual(self.sh(path, "branch", "--show-current"), "d1-g2-show-the-journal")
+        self.assertEqual(self.sh(path, "rev-parse", "HEAD"), self.sh(self.clone, "rev-parse", "origin/release/x"))
+        self.assertEqual(self.git.calls, [])   # nothing in the home
+        self.assertEqual(self.sh(self.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads").split(), ["main", "release/x"])   # nothing pushed
+        last = self.lines()[-1]
+        self.assertEqual((last["kind"], last["branch"], last["worktree"]), ("build", "d1-g2-show-the-journal", str(path)))
 
-    def test_the_branch_slug_is_at_most_forty_characters(self):
-        self.store.write("memory/log/proposals/d1.json", {"proposals": [{"id": ID, "title": "Un titre vraiment très long " * 4}]})
-        self.arm(context="inklyne")
-        self.go()
-        branch = git(self.j.build(ID), "branch", "--show-current")
-        self.assertRegex(branch, r"^d1-g2-[a-z0-9-]{1,40}$")
-        self.assertFalse(branch.endswith("-"))
+    def test_an_unwired_context_or_one_without_tag_or_target_refuses_and_writes_no_line(self):
+        self.journal()
+        self.ready()
+        for doc_ in ({"status": "declared-not-wired", "branches": {"tag": "g2", "pr_target": "release/x"}},
+                     {"status": "wired", "branches": {"pr_target": "release/x"}}, {"status": "wired", "branches": {"tag": "g2"}}):
+            self.context(doc_)
+            self.assertEqual(self.refused(self.j.build, ID).code, 3)
+        self.assertEqual([l["kind"] for l in self.lines()], ["armed", "frame", "answer"])
+        self.assertFalse((self.clone / ".worktrees").exists())
 
-    def test_an_unwired_context_is_refused_and_nothing_is_made(self):
-        self.context(status="declared-not-wired")
-        self.arm(context="inklyne")
-        self.go()
-        self.assertEqual(self.refused(self.j.build, ID).code, 3)
-        self.assertFalse((self.ink / ".worktrees").exists())
-        self.assertEqual(len(self.lines()), 2)
+    def test_no_product_checkout_is_unavailable_and_writes_no_line(self):
+        self.journal(inklyne="")
+        self.ready()
+        self.assertEqual(self.refused(self.j.build, ID).code, 4)
+        self.journal(inklyne=str(self.home / "absent"))
+        self.assertEqual(self.refused(self.j.build, ID).code, 4)
+        self.assertEqual(len(self.lines()), 3)
 
-    def test_a_product_card_of_kind_ux_owes_a_proof_only_when_its_framing_names_one(self):
-        (self.home / "operating/proofs.json").write_text(json.dumps({"version": 1, "types": [{"id": "tests-verts", "for": ["inklyne"]}]}))
-        self.arm(context="inklyne")
-        self.j.frame(ID, doc(proposal(id=ID, kind="ux", theme=None, scope=None, proof=None)))
+    def test_a_self_card_is_unchanged_whatever_the_product_settings(self):
+        self.journal()
+        self.arm()
         self.go()
-        self.j.build(ID)
-        self.j.record(ID, "ready")   # a self card of kind ux would be refused: « preuve manquante »
-
-    def test_a_missing_product_directory_is_unavailable(self):
-        self.arm(context="inklyne")
-        self.go()
-        for env in ({"INKLYNE_DIR": ""}, {"INKLYNE_DIR": str(self.ink / "absent")}):
-            self.use(**env)
-            self.assertEqual(self.refused(self.j.build, ID).code, 4)
-        self.assertEqual(len(self.lines()), 2)
+        self.assertEqual(self.j.build(ID), self.home / ".worktrees/improve-d1")
+        self.assertEqual(self.git.calls, [(self.home / ".worktrees/improve-d1", "improve-d1", {"branch": True, "base": "main"})])
 
 
 class Proofs(Case):

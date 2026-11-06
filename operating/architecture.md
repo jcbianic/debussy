@@ -223,18 +223,6 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
   release, publish, drive…) et 6 (garde du gouverneur et son run d'ops). Le port est en cours de finalisation par un autre agent ;
   relire `bin/tick` et `service/heartbeat.py` avant de s'appuyer sur ce paragraphe.
 
-### 3.6 Cartes orchestrées d'un contexte produit (2026-11-06-d1)
-
-Une carte orchestrée peut naître sur le board d'un contexte **câblé** (`contexts/<id>.json` avec `status: "wired"`, `never` non vide, `branches.tag` en `[a-z0-9]{1,8}` : le Guildery de l'instance `guildery` câble Inklyne, tag `g2`). Le board part vide (`board.issues` et `board.prs` à false) ; les « Entrées » en sont le seul dépôt, et le mode des cartes est un réglage **par board** (`operating/workers.json` `context_card_mode.<id>`, classique par défaut ; `board.cards` reste absent du fichier de contexte : le Directeur bascule lui-même). Les coutures, dans l'ordre d'une carte :
-
-- **Armer** : `ProposalFlow.idea` (mode explicite ou celui du board, via `BoardModes.get`/`set_cards` d'un contexte câblé, refusé sinon) arme une carte de contexte et `_arm` écrit `context` dans la ligne `armed` du journal ; la commande `problem` de la passerelle accepte `cardMode orchestrated` pour un contexte déclaré et laisse au service le seul contrôle du câblage ; le snapshot dit le mode des cartes de chaque contexte câblé (`Context.cards`) et la console l'offre au formulaire et à l'en-tête du board.
-- **Construire** : `CardJournal.build` d'une carte de contexte crée le worktree `$INKLYNE_DIR/.worktrees/<carte>-<tag>-<slug>`, branche `<carte>-<tag>-<slug>` coupée de `origin/<pr_target>` après un `fetch` seul (jamais main, jamais de branche `release/*` créée ou poussée) ; refusé tant que le contexte n'est pas câblé (3) ou sans `INKLYNE_DIR` (4). `framing.card_faults` n'exige ni thème ni scope d'une carte de contexte et ses preuves sont celles du produit (`proofs.json` `for` inklyne).
-- **La session** : `_tick_cards` choisit un `Mode` ; une carte de contexte démarre avec `operating/prompts/orchestrator-context.md`, la liste `deny` tirée du `never` du contexte (`Launch.deny` -> `permissions.deny` des réglages, gardée dans l'enregistrement de session pour la reprise, `Sessions.open(deny=…, add_dirs=…)`) et le checkout du produit en `--add-dir` ; un contexte non câblé n'a pas de session.
-- **Livrer** : `_tick_deliver` (étape 2d du tick, `service/_tick_deliver.py`) : une carte prête (`ready`) et validée par le Directeur voit sa branche poussée une fois par le **moteur**, puis une PR **brouillon** ouverte vers `pr_target` (`GhCli.api` envoie les champs booléens en `-F`, les chaînes en `-f`) ; `runtime/cards/<id>.pr.json` est écrit avant le POST (un POST qui échoue est retenté seul, le push jamais répété). Le moteur ne fusionne jamais : `merge: manual`.
-- **Adopter** : `production.adopted`/`adopts` — un contexte à tag n'adopte que les PR de branche `<carte>-<tag>-…` (les branches du Guildery portent les mêmes ids de carte dans le même dépôt) ; la carte prend l'étape de sa PR (`landing`, `delivered`, `rejected`). `_tick_land` laisse les cartes de contexte : `bin/land` ne les touche jamais.
-
-Écarts connus : (1) on ne sait pas si `permissions.deny` tient sous `bypassPermissions` ; le moteur ne s'y fie donc pas seul et vérifie que `origin` n'a pas déjà une branche de la carte avant son propre push (`never` = règles deny + cette vérification). (2) `operating/NO_IMPROVE` (et `limits.py`) traite toute carte `card-*` comme de l'auto-amélioration : il arrête aussi les cartes produit (le tick ne les sert plus, `_tick_deliver` non plus). (3) Le Go d'une entrée (« Cadrer ») reste classique : l'orchestration d'une carte produit vient d'une idée armée, pas de l'intake. (4) L'onglet diff de la fiche d'une carte produit ne lit pas encore le worktree du produit.
-
 ## 4. Le front : console v2
 
 `console2/` en deux étages, plus la passerelle.
@@ -305,6 +293,21 @@ Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `b
 `bin/console` (v1), et des scripts que le port n'a pas touchés (`bin/observe`, `bin/publish`, `bin/push`, `bin/grill`, `bin/straighten`, `bin/postmortem`,
 `bin/voice`, `bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
 `verify_queue`, `remote`, `asks`, `roster`, …). `bin/lib/verify_queue.py` n'est qu'une cale : `import verify_queue` rend le module `service/_verify_queue.py` lui-même (pas une copie) pour `bin/console`, `bin/release-watch`, `bin/lib/factory.py`, la passerelle et les tests.
+
+## 6b. Cartes orchestrées d'un contexte produit (Inklyne, carte 2026-11-06-d1)
+
+Le board Inklyne (`instances/guildery/contexts/inklyne.json`, `status: wired`) peut porter des cartes orchestrées ; le mode se règle par board dans ce fichier (`board.cards`, `classic` si absent), pas dans `workers.json`. Les coutures :
+- **Armement** : le board est vide (`board.issues` et `board.prs` à `false`) ; les Entrées (sans projet) sont le seul dépôt, une carte n'existe qu'armée par le Directeur (`ProposalFlow._arm` écrit le contexte). Une carte produit a pour branche `<carte>-g2-<titre>` (`branches.tag`), seule adoptée par ce board (`production._matches`).
+- **Construction** : `CardJournal.build` crée le worktree dans `$INKLYNE_DIR/.worktrees/<carte>-g2-<titre>` depuis `origin/<pr_target>` après un fetch seul ; `_tick_cards` ajoute `orchestrator-context.md`, les règles `deny` (`git push`, `gh pr merge`, depuis `never`) et le dossier produit (`Launch.permissions`, fusionnées dans `--settings`) ; refus si le contexte n'est pas câblé, `INKLYNE_DIR` vide ou le dossier absent ; `_tick_land` ignore ces cartes.
+- **Livraison** : après `ready` et le validate du Directeur, le moteur (jamais la session) pousse la branche, une fois, sans force, et ouvre une PR brouillon vers `pr_target` (`runtime/cards/<id>.pr.json`) ; il refuse si `origin` a déjà une branche `<carte>-g2-*`. Le merge reste manuel.
+
+Écarts connus :
+- Les règles `deny` sous `bypassPermissions` ne sont pas vérifiées : le moteur contrôle donc `origin` lui-même avant de pousser.
+- `operating/NO_IMPROVE` arrête aussi les cartes produit (`card-*` y compte comme auto-amélioration).
+- Le mode des cartes se règle dans le fichier du contexte : aucun interrupteur dans la console.
+- Le Go des Entrées reste classique (`ContextIntakes.go`) ; seule une idée d'un board orchestré arme une carte orchestrée.
+- L'onglet diff d'une carte produit lit encore les branches `improve-*` du Guildery.
+- Le cadrage d'une carte produit garde les listes de thème et de portée du Guildery (`releases`, `instance`).
 
 ## 7. Dette connue
 

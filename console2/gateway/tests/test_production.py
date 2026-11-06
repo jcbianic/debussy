@@ -69,23 +69,6 @@ def test_an_empty_contexts_folder_changes_nothing(client, gh):
     assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
 
 
-def test_a_wired_context_carries_its_card_mode_and_an_unwired_one_none(client, gh):
-    declare({**CTX, "status": "wired"})
-    declare({**CTX, "id": "dormant", "label": "Dormant"}, name="dormant.json")
-    ctxs = {c["id"]: c for c in state(client)["contexts"]}
-    assert ctxs["tempo"]["cards"] == "classic"      # câblé, rien dans workers.json : classique
-    assert "cards" not in ctxs["dormant"]           # déclaré seulement : pas de mode des cartes
-    workers = HOME / "operating/workers.json"
-    workers.parent.mkdir(parents=True, exist_ok=True)
-    workers.write_text(json.dumps({"context_card_mode": {"tempo": "orchestrated", "dormant": "orchestrated"}}))
-    try:
-        production.forget()
-        ctxs = {c["id"]: c for c in state(client)["contexts"]}
-        assert ctxs["tempo"]["cards"] == "orchestrated" and "cards" not in ctxs["dormant"]
-    finally:
-        workers.unlink()
-
-
 def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh):
     gh.rows.update(issue=[{"number": 7, "title": "Idée", "createdAt": iso(1), "url": "https://github.com/acme/shop/issues/7"}],
                    open=[{"number": 8, "title": "Ajoute X", "createdAt": iso(2), "url": "https://github.com/acme/shop/pull/8"}],
@@ -462,38 +445,15 @@ def test_a_context_card_whose_builder_awaits_a_scope_verdict_is_to_validate_with
             f.unlink(missing_ok=True)
 
 
-# ── l'adoption d'une PR par une carte native : la branche porte le tag de l'instance (`<carte>-<tag>-…`) quand le contexte en a un ──
-def _adoption(client, fake_gh, tag: str, *suffixes: str):
-    """Une carte native du contexte `tempo` (tag `tag` ou aucun) et une PR ouverte par suffixe, de branche `<carte>-<suffixe>` (numéro 50, 51…).
-    Rend (la carte, les tâches `gh-<n>` affichées)."""
-    from conftest import proposal
-    pid = "2026-11-04-z9"
-    declare(CTX | ({"branches": {"from": "staging", "pr_target": "staging", "tag": tag}} if tag else {}))
-    proposal(pid, "Un chantier Tempo", context="tempo", issue=390)
-    rows = [{"number": 50 + i, "title": s, "createdAt": f"{iso(1)[:10]}T10:00:00Z", "url": f"https://github.com/acme/shop/pull/{50 + i}", "headRefName": f"{pid}-{s}"}
-            for i, s in enumerate(suffixes)]
-    fake_gh.rows.update({"open": rows, "merged": [], "closed": []})
-    production.forget()
-    try:
-        cards = state(client)["cards"]
-        return next(c for c in cards if c["task"] == pid), sorted(c["task"] for c in cards if c["task"].startswith("gh-"))
-    finally:
-        (HOME / f"memory/log/proposals/{pid}.json").unlink(missing_ok=True)
+def test_a_tagged_context_adopts_only_the_branches_with_its_tag_and_an_untagged_one_keeps_the_plain_id(gh):
+    declare({**CTX, "status": "wired", "branches": {"pr_target": "staging", "tag": "g2"}})
+    assert [c.tag for c in production.declared()] == ["g2"]
 
-
-def test_a_context_with_a_tag_adopts_only_the_pr_of_its_tagged_branch(client, gh):
-    c, shown = _adoption(client, gh, "g2", "fix", "g2-fix")
-    assert c["step"] == "landing" and c["publishPr"] == {"url": "https://github.com/acme/shop/pull/51"}
-    assert shown == ["gh-50"]   # the untagged branch is not this card's: its PR stays a card of its own
-
-
-def test_a_context_with_a_tag_does_not_adopt_an_untagged_branch(client, gh):
-    c, shown = _adoption(client, gh, "g2", "fix")
-    assert c["step"] != "landing" and "publishPr" not in c
-    assert shown == ["gh-50"]
-
-
-def test_a_context_without_a_tag_keeps_adopting_a_branch_named_after_the_card(client, gh):
-    c, shown = _adoption(client, gh, "", "fix")
-    assert c["step"] == "landing" and c["publishPr"] == {"url": "https://github.com/acme/shop/pull/50"}
-    assert shown == []
+    def put(head, tag=""):
+        production._prs["tempo"] = [production.Pr("gh-1", head, "landing", "2026-11-06T01:00:00Z", None, tag)]
+    put("d1-g2-x", "g2")
+    assert production.adopted("d1", "tempo").head == "d1-g2-x" and production.adopts("gh-1", {"d1"})
+    put("d1-x", "g2")
+    assert production.adopted("d1", "tempo") is None and not production.adopts("gh-1", {"d1"})
+    put("d1-x")
+    assert production.adopted("d1", "tempo").head == "d1-x" and production.adopts("gh-1", {"d1"})

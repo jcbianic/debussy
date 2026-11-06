@@ -2,6 +2,7 @@
 tell with a cursor, a lost run resumed twice at most, blocked and budget said once. The Beat fixture of test_heartbeat
 (FakeAgent, a throwaway home); the journals are written by hand."""
 import json
+import subprocess
 import sys
 import unittest
 from datetime import timedelta
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service._tick_cards import _relay  # noqa: E402
+from guildery.repository.git import Git  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.service._tick_pass import Pass  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
@@ -23,8 +25,6 @@ from tests.guildery import test_heartbeat as hb  # noqa: E402
 from tests.guildery.test_sessions import NOW  # noqa: E402
 
 PROMPT = "You run card {{CARD_ID}}.\nUse {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n"
-CONTEXT_PROMPT = ("Product card {{CARD_ID}} of {{CONTEXT}} in {{PRODUCT_DIR}} for {{PR_TARGET}}, worktree {{WORKTREE_HINT}}.\n"
-                  "Use {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n")
 
 
 class Cards(hb.Beat):
@@ -254,108 +254,6 @@ class RunLines(Cards):
         self.assertEqual(sorted(self.record(l.id)["role"] for l, _ in self.opens()), ["card-d1", "card-d2"])
         self.assertEqual([e["event"] for e in self.runs_said("d2")], ["start"])
         self.assertTrue(any("d1" in l and "unavailable: disk" in l for l in self.cards_log()))
-
-
-class Product(Cards):
-    """A card of a context (Inklyne): its session follows the product's rules, in the product's checkout, with the context's `never`
-    commands refused as deny rules; a context not wired starts nothing."""
-
-    DENY = ("Bash(git push:*)", "Bash(git -C * push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)")
-
-    def setUp(self):
-        super().setUp()
-        self.put("operating/prompts/orchestrator-context.md", CONTEXT_PROMPT)
-        self.ink = self.home / "inklyne"
-        self.context()
-
-    def context(self, status="wired", **kw):
-        self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "repo": {"github": "o/inklyne"},
-                                          "branches": {"pr_target": "release/1.3.10", "tag": "g2"},
-                                          "never": ["git push", "gh pr merge", "gh pr merge --admin"], **kw})
-
-    def conf(self, extra=""):
-        return f'INSTANCE_DIR="{self.home}"\nINKLYNE_DIR="{self.ink}"\n{extra}'
-
-    def beat(self, **kw):
-        return super().beat(conf=self.conf(), **kw)
-
-    def test_a_wired_context_card_starts_with_the_product_prompt_the_deny_list_and_the_product_dir(self):
-        self.armed(context="inklyne")
-        self.step()
-        [(launch, _)] = self.opens()
-        prompt = launch.prompt_file.read_text()
-        self.assertNotIn("{{", prompt)
-        self.assertIn(f"Product card d1 of inklyne in {self.ink} for release/1.3.10, worktree {self.ink}/.worktrees/d1-g2-<slug>.", prompt)
-        self.assertIn(f"{self.home}/bin/guildery card d1 thread", prompt)
-        self.assertEqual((launch.deny, launch.dirs, launch.cwd), (self.DENY, (str(self.ink),), str(self.home)))
-        self.assertEqual((self.record(launch.id)["deny"], self.record(launch.id)["add_dirs"]), (list(self.DENY), [str(self.ink)]))
-
-    def test_a_context_not_wired_starts_nothing_and_says_so(self):
-        self.armed(context="inklyne")
-        for n, status in enumerate(("declared-not-wired", None), 1):
-            with self.subTest(status=status):
-                self.context(status=status) if status else (self.home / "contexts/inklyne.json").unlink()
-                self.step()
-                self.assertEqual(self.opens(), [])
-                self.assertEqual(len([l for l in self.cards_log() if "d1 context inklyne is not wired, no session" in l]), n)
-
-    def test_a_context_card_without_the_product_checkout_starts_nothing(self):
-        self.armed(context="inklyne")
-        h = super(Product, self).beat(conf=f'INSTANCE_DIR="{self.home}"\n')
-        h.step("cards")
-        self.assertEqual(self.opens(), [])
-        self.assertTrue(any("INKLYNE_DIR" in l for l in self.cards_log()))
-
-    def test_the_real_context_prompt_fills_every_placeholder_and_forbids_the_delivery_to_the_session(self):
-        self.put("operating/prompts/orchestrator-context.md", (ROOT / "operating/prompts/orchestrator-context.md").read_text())
-        self.armed(context="inklyne")
-        self.step()
-        [(launch, _)] = self.opens()
-        prompt = launch.prompt_file.read_text()
-        self.assertNotIn("{{", prompt)
-        self.assertIn("release/1.3.10", prompt)
-        self.assertIn(f"{self.ink}/.worktrees/d1-g2-<slug>", prompt)
-        self.assertIn("Never push", prompt)
-
-    def test_a_missing_context_prompt_launches_nothing(self):
-        self.armed(context="inklyne")
-        (self.home / "operating/prompts/orchestrator-context.md").unlink()
-        self.step()
-        self.assertEqual(self.opens(), [])
-        self.assertTrue(any("orchestrator-context.md missing" in l for l in self.cards_log()))
-
-    def test_a_self_card_keeps_the_self_prompt_and_has_no_deny_nor_extra_dir(self):
-        self.armed("d1")
-        self.armed("d2", context="inklyne")
-        self.step()
-        launches = {l.prompt_file.read_text().split(" ", 1)[0]: l for l, _ in self.opens()}
-        self.assertEqual(sorted(launches), ["card-d1", "card-d2"])
-        self.assertIn("Product card d2 of inklyne", launches["card-d2"].prompt_file.read_text())
-        self.assertEqual((launches["card-d1"].deny, launches["card-d1"].dirs), ((), ()))
-        self.assertTrue(launches["card-d1"].prompt_file.read_text().endswith("\n\n" + PROMPT.replace("{{CARD_ID}}", "d1").replace("{{GUILDERY_HOME}}", str(self.home))))
-
-    def test_a_resume_of_a_context_card_keeps_the_deny_list_and_the_product_dir(self):
-        self.armed(context="inklyne")
-        self.step()
-        [(first, _)] = self.opens()
-        self.session(first.id, "card-d1", "", self.now - timedelta(seconds=600), status="lost", deny=list(self.DENY), add_dirs=[str(self.ink)])
-        self.step()
-        (_, (second, _)) = self.opens()
-        self.assertEqual(self.record(second.id)["resumed_from"], first.id)
-        self.assertEqual((second.deny, second.dirs), (self.DENY, (str(self.ink),)))
-
-    def test_a_context_start_refused_by_the_limits_is_held_never_queued_and_the_next_pass_starts_it(self):
-        # Sessions.open's spawn queue replays a start without its deny list; a card-* is never in it (upkeep), a refusal is a held
-        self.armed(context="inklyne")
-        self.put("operating/PAUSE", "pause\n")
-        self.step()
-        self.assertEqual(self.opens(), [])
-        self.assertEqual(self.state()["held_why"], "PAUSE")
-        self.assertEqual(list((self.home / "runtime/spawn-queue").glob("*")), [])
-        (self.home / "operating/PAUSE").unlink()
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertEqual(launch.deny, self.DENY)
 
 
 class Told(Cards):
@@ -1075,6 +973,167 @@ class Forwarded(RoutedCase):
         self.step()
         self.assertEqual((self.mails(), self.bm_inbox()), (before, []))
         self.assertEqual(list(before), ["card-blocked-d1.md"])
+
+
+DELTA = "PRODUCT card of {{CONTEXT}} in {{PRODUCT_DIR}}, PR to {{PR_TARGET}}.\n"
+
+
+class ProductCards(Cards):
+    """A card of a wired context: the orchestrator prompt plus the product delta, deny rules and the product dir; nothing else starts."""
+
+    def setUp(self):
+        super().setUp()
+        self.product = self.home / "inklyne"
+        self.product.mkdir()
+        self.put("operating/prompts/orchestrator-context.md", DELTA)
+        self.wire("wired")
+
+    def wire(self, status):
+        self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "branches": {"tag": "g2", "pr_target": "release/x"}})
+
+    def step(self, product=None, **kw):
+        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{self.product if product is None else product}"\n', **kw)
+        h.step("cards")
+        return h
+
+    def test_a_context_card_gets_the_delta_and_the_product_permissions(self):
+        self.armed(context="inklyne")
+        self.step()
+        [(launch, _)] = self.opens()
+        prompt = launch.prompt_file.read_text()
+        self.assertIn(f"{self.home}/bin/guildery card d1 thread", prompt)   # the orchestrator prompt first
+        self.assertTrue(prompt.rstrip().endswith(f"PRODUCT card of inklyne in {self.product}, PR to release/x."))
+        self.assertNotIn("{{", prompt)
+        perms = launch.permissions
+        self.assertLessEqual({"Bash(git push:*)", "Bash(gh pr merge:*)"}, set(perms["deny"]))
+        self.assertEqual(perms["additionalDirectories"], [str(self.product)])
+
+    def test_a_self_card_keeps_its_prompt_and_gets_no_permissions(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIsNone(launch.permissions)
+        self.assertEqual(launch.prompt_file.read_text().split("\n\n", 1)[1], PROMPT.replace("{{CARD_ID}}", "d1").replace("{{GUILDERY_HOME}}", str(self.home)))
+
+    def test_an_unwired_context_or_an_empty_product_dir_starts_nothing_and_says_so(self):
+        self.armed(context="inklyne")
+        self.wire("declared-not-wired")
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(len([l for l in self.cards_log() if "d1 not started" in l and "wired" in l]), 1)
+        self.wire("wired")
+        self.step(product="")
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(any("d1 not started" in l and "INKLYNE_DIR" in l for l in self.cards_log()))
+
+    def test_a_missing_delta_is_not_started_and_the_other_cards_still_run(self):
+        (self.home / "operating/prompts/orchestrator-context.md").unlink()
+        self.armed(context="inklyne")
+        self.armed("d2")
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["role"], "card-d2")
+        self.assertTrue(any("d1 not started" in l and "orchestrator-context.md" in l for l in self.cards_log()))
+
+    def test_a_resume_of_a_context_card_keeps_the_permissions(self):
+        perms = {"deny": ["Bash(git push:*)"], "additionalDirectories": [str(self.product)]}
+        self.armed(context="inklyne")
+        self.put_run(status="lost", permissions=perms)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(launch.permissions, perms)
+
+
+def _git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True, capture_output=True, text=True).stdout
+
+
+class Deliver(ProductCards):
+    """A ready and validated product card: the engine pushes its branch once to origin and opens a draft PR; never merges."""
+    BRANCH = "d1-g2-thing"
+
+    def setUp(self):
+        super().setUp()
+        self.origin = self.home / "origin.git"
+        _git(self.home, "init", "-q", "--bare", str(self.origin))
+        self.product.rmdir()
+        _git(self.home, "clone", "-q", str(self.origin), str(self.product))
+        _git(self.product, "checkout", "-q", "-b", self.BRANCH)
+        _git(self.product, "commit", "-q", "--allow-empty", "-m", "work")
+        self.run_answer = (0, "https://github.com/o/r/pull/7\n")
+        self.pr_file = self.home / "runtime/cards/d1.pr.json"
+
+    def step(self, product=None, **kw):
+        product = str(self.product) if product is None else product
+        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{product}" INKLYNE_REPO="o/r"\n', **kw)
+        h._ports.inklyne = Git(product or self.home)   # as Heartbeat.open: the code dir when INKLYNE_DIR is empty
+        h.step("cards")
+        return h
+
+    def card(self, validated=True, ready=True, context="inklyne"):
+        self.armed(context=context)
+        self.line("d1", "frame", file="x.json", title="Thing", questions=[])
+        self.answer()
+        self.line("d1", "build", worktree=str(self.product), branch=self.BRANCH)
+        if validated:
+            self.answer(verdict="validate")
+        if ready:
+            self.line("d1", "ready")
+        self.put_run()
+
+    def remote(self):
+        return _git(self.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+
+    def creates(self):
+        return [a for a, _ in self.runs if a[:3] == ["gh", "pr", "create"]]
+
+    def test_ready_and_validated_pushes_the_branch_once_and_opens_one_draft_pr(self):
+        self.card()
+        self.step()
+        self.assertEqual(self.remote(), [self.BRANCH])
+        [argv] = self.creates()
+        self.assertEqual(argv[:11], ["gh", "pr", "create", "-R", "o/r", "--draft", "--base", "release/x", "--head", self.BRANCH, "--title"])
+        self.assertEqual((argv[11], argv[12]), ("Thing", "--body"))
+        doc = json.loads(self.pr_file.read_text())
+        self.assertEqual((doc["branch"], doc["pushed"], doc["pr"]), (self.BRANCH, True, "https://github.com/o/r/pull/7"))
+        self.step()
+        self.assertEqual(len(self.creates()), 1)
+
+    def test_ready_but_not_validated_delivers_nothing(self):
+        self.card(validated=False)
+        self.step()
+        self.assertEqual((self.remote(), self.creates(), self.pr_file.exists()), ([], [], False))
+
+    def test_a_branch_already_on_origin_without_our_record_is_refused_once(self):
+        _git(self.product, "push", "-q", "origin", self.BRANCH)
+        self.card()
+        self.step()
+        self.step()
+        self.assertEqual(self.creates(), [])
+        self.assertEqual(len([l for l in self.cards_log() if "d1 not pushed" in l]), 1)
+        self.assertEqual(len([m for m in self.mails() if "card-delivery" in m]), 1)
+
+    def test_a_failed_pr_call_is_retried_alone(self):
+        self.card()
+        self.run_answer = (1, "boom")
+        self.step()
+        doc = json.loads(self.pr_file.read_text())
+        self.assertEqual((doc["pushed"], "pr" in doc), (True, False))
+        _git(self.product, "push", "-q", "origin", "--delete", self.BRANCH)   # a second push would be seen: none must happen
+        self.run_answer = (0, "https://github.com/o/r/pull/8\n")
+        self.step()
+        self.assertEqual(self.remote(), [])
+        self.assertEqual(len(self.creates()), 2)
+        self.assertEqual(json.loads(self.pr_file.read_text())["pr"], "https://github.com/o/r/pull/8")
+
+    def test_a_self_card_or_an_empty_product_dir_delivers_nothing(self):
+        self.card(context="")
+        self.step()
+        self.assertEqual((self.remote(), self.creates(), self.pr_file.exists()), ([], [], False))
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.card()
+        self.step(product="")
+        self.assertEqual((self.remote(), self.creates(), self.pr_file.exists()), ([], [], False))
 
 
 if __name__ == "__main__":

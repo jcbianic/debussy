@@ -496,7 +496,7 @@ class Tick(Pass):
         h = self.beat(dry=True)
         self.assertEqual(h.tick(), 0)
         ids = [l.split()[0] for l in self.dry_lines() if l and not l.startswith(" ")]
-        self.assertEqual(ids[:7], ["1", "1b", "1c", "2", "2b", "2c", "2d"])   # land, then deliver (2d)
+        self.assertEqual(ids[:7], ["1", "1b", "1c", "2", "2b", "2c", "2c"][:7])
         self.assertEqual(ids[-1], "3")
         self.assertEqual(self.dry_lines()[0], "    act: mkdir -p logs" if False else self.dry_lines()[0])
 

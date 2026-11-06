@@ -6,11 +6,11 @@ import { ContractError, MAX_ANSWERS, parseCommand } from "../../contract/contrac
 const refused = (raw: unknown, field: string) =>
   assert.throws(() => parseCommand(raw), (e: unknown) => e instanceof ContractError && e.field === field);
 
-test("problem : cardMode classic ou orchestrated, orchestrée aussi avec un contexte (le service juge s'il est câblé), screen réservé à Self", () => {
+test("problem : cardMode classic ou orchestrated, orchestrée sans contexte de production", () => {
   assert.deepEqual(parseCommand({ kind: "problem", description: " x ", cardMode: "orchestrated" }), { kind: "problem", description: "x", cardMode: "orchestrated" });
   assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "tempo", cardMode: "classic" }), { kind: "problem", description: "x", context: "tempo", cardMode: "classic" });
   refused({ kind: "problem", description: "x", cardMode: "fancy" }, "cardMode");
-  assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "inklyne", cardMode: "orchestrated" }), { kind: "problem", description: "x", context: "inklyne", cardMode: "orchestrated" });
+  refused({ kind: "problem", description: "x", context: "tempo", cardMode: "orchestrated" }, "cardMode");
   assert.deepEqual(parseCommand({ kind: "problem", description: "x", screen: "/board/self" }), { kind: "problem", description: "x", screen: "/board/self" });
   refused({ kind: "problem", description: "x", screen: "a b" }, "screen");
   refused({ kind: "problem", description: "x", screen: 3 }, "screen");

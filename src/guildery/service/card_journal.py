@@ -8,7 +8,7 @@ of a framing: guildery.domain.framing). This module does the I/O around those ru
     journal.record("a1", "armed", sender="engine", mode="orchestrated", idea="…", context="")
     journal.record("a1", "say", type="update", text="…")      # the line written
     journal.frame("a1", doc)                                  # memory/log/proposals/a1.json, the path
-    journal.build("a1")                                       # the worktree .worktrees/improve-a1 (a product card's: the product's), the path
+    journal.build("a1")                                       # the worktree .worktrees/improve-a1, the path
     journal.proof("a1", "/tmp/note.md", note=True)            # bridge/review/improve-a1.md, the path
     journal.thread("a1")                                      # the lines, oldest first
     journal.journals()                                        # {card id: Journal}, folded, for the board
@@ -26,9 +26,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import unicodedata
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -83,42 +81,6 @@ def _session_signer(home: Path, store: StateStore, environ: Mapping[str, str]) -
     return sign
 
 
-@dataclass(frozen=True)
-class Product:
-    """The product a context card works on (contexts/<id>.json of the instance, INKLYNE_DIR): its checkout `dir` ("" when unset), its
-    GitHub `repo`, the branch its PRs go to (`branches.pr_target`), the instance `tag` of its work branches (`branches.tag`), the
-    commands no session may run (`never`) and whether the context is `wired` (`status: "wired"`)."""
-    dir: str
-    repo: str
-    pr_target: str
-    tag: str
-    never: tuple[str, ...]
-    wired: bool
-
-
-def product(settings: Settings, context: str) -> Product | None:
-    """The product of the context `context`, read from `$INSTANCE_DIR/contexts/<context>.json`; None when the file is missing or unusable."""
-    root = Path(settings.get("INSTANCE_DIR") or settings.get("GUILDERY_HOME") or ".")
-    try:
-        doc = json.loads((root / "contexts" / f"{context}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(doc, dict):
-        return None
-    repo, branches, never = doc.get("repo"), doc.get("branches"), doc.get("never")
-    repo = repo.get("github") if isinstance(repo, dict) else None
-    branches = branches if isinstance(branches, dict) else {}
-    text = lambda v: v.strip() if isinstance(v, str) else ""   # noqa: E731
-    return Product(settings.get("INKLYNE_DIR").strip(), text(repo), text(branches.get("pr_target")), text(branches.get("tag")),
-                   tuple(x for x in never if isinstance(x, str) and x.strip()) if isinstance(never, list) else (), doc.get("status") == "wired")
-
-
-def _slug(title: str) -> str:
-    """A title made safe for a branch name: ascii, lower case, [a-z0-9-], 40 characters at most, no dash at either end."""
-    ascii_ = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:40].strip("-")
-
-
 class CardRefused(Exception):
     """A request refused before anything was written. `code`: 1 unknown card, 2 invalid, 3 refused, 4 unavailable;
     `lines`: the faults of an invalid one, `<field>: <what>`."""
@@ -134,9 +96,11 @@ class CardJournal:
     when the caller may not write one (default: no signer, every note refused)."""
 
     def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, *, clock: Callable[[], datetime] | None = None,
-                 signer: Callable[[str], str | None] | None = None, environ: Mapping[str, str] | None = None):
-        """`environ`: the caller's environment (default: this process's): a supervisor's session writes no Director line."""
-        self._home, self._store, self._git = Path(home), store, git
+                 signer: Callable[[str], str | None] | None = None, environ: Mapping[str, str] | None = None,
+                 git_for: Callable[[Path], Git] = Git):
+        """`environ`: the caller's environment (default: this process's): a supervisor's session writes no Director line.
+        `git_for(checkout)`: the Git of the product's checkout (INKLYNE_DIR), where a context card is built."""
+        self._home, self._store, self._git, self._git_for = Path(home), store, git, git_for
         self._signer = signer
         self._settings, self._environ = settings, environ
         self._switches = Switches(self._home, settings)
@@ -199,11 +163,10 @@ class CardJournal:
         rel = f"{PROPOSALS_DIR}/{card_id}.json"
         path = self._home / rel
 
-        def check(j: Journal) -> None:
+        def check(_: Journal) -> None:
             if not isinstance(doc, dict):
                 raise CardRefused(2, "invalid framing", ("proposals: exactly one proposal",))
-            if faults := framing.card_faults(doc, card_id, self._theme_ids(), context=j.context,
-                                             proof_ids=self._proof_ids(j.context) if j.context else None):
+            if faults := framing.card_faults(doc, card_id, self._theme_ids()):
                 raise CardRefused(2, "invalid framing", tuple(faults))
 
         def write() -> None:
@@ -219,36 +182,40 @@ class CardJournal:
         return path
 
     def build(self, card_id: str) -> Path:
-        """The card's worktree, once a Go is in the journal; add the `build` line; return the worktree. A self card: .worktrees/improve-<id>
-        of the home on the branch improve-<id> (made from main, or the branch as it is when it exists). A card of a context: the
-        product's, $INKLYNE_DIR/.worktrees/<id>-<tag>-<slug> on that branch (<slug>: the framing's title made safe), cut from
-        origin/<pr_target> after a fetch, nothing pushed. CardRefused 3 while the context is not wired, 4 without a product checkout."""
+        """The card's worktree, .worktrees/improve-<id> on the branch improve-<id> (made from main, or the branch as it is when
+        it exists), once a Go is in the journal; add the `build` line; return the worktree. A context card (a wired context with a
+        `branches.tag` and `pr_target`) is built in the product's checkout instead: $INKLYNE_DIR/.worktrees/<id>-<tag>-<title slug>,
+        on that branch cut from origin/<pr_target> after a fetch (nothing pushed); CardRefused 3 when the context is not wired
+        or lacks them, 4 when INKLYNE_DIR is not a folder. The `build` line then carries the absolute worktree."""
         self._ident(card_id)
-        context = card_log.fold(self._entries(card_id)).context
-        if not context:
-            slug = f"improve-{card_id}"
-            path = self._home / ".worktrees" / slug
-            self._commit(card_id, "build", "orchestrator", {"worktree": f".worktrees/{slug}", "branch": slug},
-                         effect=lambda: self._git.worktree(path, slug, branch=True, base="main"))
-            return path
-        prod = product(self._settings, context)
-        branch = "-".join(x for x in (card_id, prod.tag if prod else "", _slug(str(self._proposal(card_id).get("title") or ""))) if x)
-        path = Path(prod.dir if prod else "") / ".worktrees" / branch
+        if ctx := card_log.fold(self._entries(card_id)).context:
+            return self._build_product(card_id, ctx)
+        slug = f"improve-{card_id}"
+        path = self._home / ".worktrees" / slug
+        self._commit(card_id, "build", "orchestrator", {"worktree": f".worktrees/{slug}", "branch": slug},
+                     effect=lambda: self._git.worktree(path, slug, branch=True, base="main"))
+        return path
 
-        def check(_: Journal) -> None:
-            if prod is None or not prod.wired:
-                raise CardRefused(3, f"{context}: the context is not wired (contexts/{context}.json, status wired)")
-            if not prod.tag or not prod.pr_target:
-                raise CardRefused(3, f"{context}: branches.tag and branches.pr_target are needed to cut a work branch")
-            if not prod.dir or not Path(prod.dir).is_dir():
-                raise CardRefused(4, f"unavailable: INKLYNE_DIR ({prod.dir or 'unset'}) is not a directory")
+    def _build_product(self, cid: str, ctx: str) -> Path:
+        conf = self._store.read(Path(self._settings.get("INSTANCE_DIR") or self._home) / "contexts" / f"{ctx}.json") if ID.fullmatch(ctx) else None
+        br = conf.get("branches") if isinstance(conf, dict) else None
+        tag, target = (br.get("tag"), br.get("pr_target")) if isinstance(br, dict) else (None, None)
+        if not isinstance(conf, dict) or conf.get("status") != "wired" or not (isinstance(tag, str) and tag and isinstance(target, str) and target):
+            raise CardRefused(3, f"{ctx}: not a wired context with a branch tag and a pr_target")
+        checkout = self._settings.get("INKLYNE_DIR")
+        if not checkout or not Path(checkout).is_dir():
+            raise CardRefused(4, f"unavailable: INKLYNE_DIR ({checkout or 'empty'}) is not a folder")
+        title = self._proposal(cid).get("title")
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower() if isinstance(title, str) else "").strip("-")[:40].strip("-") or "card"
+        branch = f"{cid}-{tag}-{slug}"
+        path = Path(checkout) / ".worktrees" / branch
+        git = self._git_for(Path(checkout))
 
         def make() -> None:
-            checkout = Git(prod.dir)   # type: ignore[union-attr]
-            checkout.fetch(prod.pr_target)   # type: ignore[union-attr]   # fetch only: the product's remote is never written
-            checkout.worktree(path, branch, branch=True, base=f"origin/{prod.pr_target}")   # type: ignore[union-attr]
+            git.fetch(target)
+            git.worktree(path, branch, branch=True, base=f"origin/{target}")
 
-        self._commit(card_id, "build", "orchestrator", {"worktree": str(path), "branch": branch}, precheck=check, effect=make)
+        self._commit(cid, "build", "orchestrator", {"worktree": str(path), "branch": branch}, effect=make)
         return path
 
     def proof(self, card_id: str, source: Path | str, *, note: bool = False, caption: str = "") -> Path:
@@ -330,20 +297,20 @@ class CardJournal:
         return _VERB_OF.get(kind)   # armed has no verb: the card must exist and be orchestrated
 
     def _guard(self, j: Journal, verb: str | None, *, kind: str = "", cid: str = "", fields: dict | None = None) -> None:
-        extra = self._proof_facts(cid, j.context) if verb == "ready" else {}
+        extra = self._proof_facts(cid) if verb == "ready" else {}
         if verb == "answer":
             extra = {"question": str((fields or {}).get("question") or "").strip()}
         why = card_log.refusal(j, verb or "thread", **extra)
         if why:
             raise CardRefused(1 if why == "carte inconnue" else 3, why)
 
-    def _proof_facts(self, cid: str, context: str = "") -> dict:
-        """What `refusal('ready')` asks: whether the card's framing wants a proof (a `proof.types`, or kind ux for a self card: bin/land's rule) and
+    def _proof_facts(self, cid: str) -> dict:
+        """What `refusal('ready')` asks: whether the card's framing wants a proof (a `proof.types`, or kind ux: bin/land's rule) and
         whether its note bridge/review/improve-<id>.md is in the home."""
         p = self._proposal(cid)
         proof = p.get("proof")
         types = (proof.get("types") if isinstance(proof, dict) else None) or []
-        needed = (len(types) > 0 if isinstance(types, (list, dict, str)) else False) or (p.get("kind") == "ux" and not context)
+        needed = (len(types) > 0 if isinstance(types, (list, dict, str)) else False) or p.get("kind") == "ux"
         return {"proof_needed": needed, "proof_there": (self._home / REVIEW_DIR / f"improve-{cid}.md").is_file()}
 
     def _proposal(self, cid: str) -> dict:
@@ -355,12 +322,6 @@ class CardJournal:
         d = self._store.read("operating/improvement-themes.json")
         themes = d.get("themes") if isinstance(d, dict) and isinstance(d.get("themes"), list) else []
         return {t["id"] for t in themes if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]}
-
-    def _proof_ids(self, context: str) -> set[str]:
-        """The ids of the proofs of operating/proofs.json whose `for` holds the context (a product's cards: `inklyne`)."""
-        d = self._store.read("operating/proofs.json")
-        types = d.get("types") if isinstance(d, dict) and isinstance(d.get("types"), list) else []
-        return {t["id"] for t in types if isinstance(t, dict) and isinstance(t.get("id"), str) and context in (t.get("for") or [])}
 
     @staticmethod
     def _ident(cid: str) -> None:

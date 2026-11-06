@@ -114,13 +114,11 @@ test("le mode choisi part avec l'envoi, tel quel", async () => {
   assert.deepEqual(seen, [["une idée", "self", "orchestrated"], ["une autre", "self", undefined]]);
 });
 
-test("cardModeFor : le choix vaut pour tout board qui a un mode des cartes (Self comme Inklyne), pas pour les autres", () => {
-  assert.equal(cardModeFor("self", "orchestrated", "classic"), "orchestrated");
-  assert.equal(cardModeFor("self", "classic", "orchestrated"), "classic");
-  assert.equal(cardModeFor("inklyne", "orchestrated", "classic"), "orchestrated");
-  assert.equal(cardModeFor("inklyne", "orchestrated", undefined), undefined);
-  assert.equal(cardModeFor("tempo", "orchestrated", undefined), undefined);
-  assert.equal(cardModeFor("self", undefined, "classic"), undefined);
+test("cardModeFor : le choix ne vaut que pour Self ; un contexte de production n'en envoie pas", () => {
+  assert.equal(cardModeFor("self", "orchestrated"), "orchestrated");
+  assert.equal(cardModeFor("self", "classic"), "classic");
+  assert.equal(cardModeFor("tempo", "orchestrated"), undefined);
+  assert.equal(cardModeFor("self", undefined), undefined);
 });
 
 test("la page jointe : le chemin, plus l'onglet d'une carte, rien d'autre de la query", () => {

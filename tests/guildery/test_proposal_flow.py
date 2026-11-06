@@ -14,7 +14,7 @@ from guildery.repository.git import GitError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.proposal_flow import BoardMode, FlowRefused, ProposalFlow  # noqa: E402
+from guildery.service.proposal_flow import FlowRefused, ProposalFlow  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 11, 3, 12, 0, tzinfo=PARIS)
@@ -705,46 +705,19 @@ class Contexts(Case):
         self.assertEqual((c.id, c.label, c.repo, c.pr_target, [s.id for s in c.steps], c.wait_causes), ("tempo", "Tempo", "acme/shop", "staging", [s["id"] for s in TEMPO["workflow"]["steps"]], {"awaiting-verdict": "verdict"}))
         self.assertEqual([t["kind"] for t in c.train], ["work", "pr", "base"])
 
-    def test_context_reads_status_never_and_tag(self):
-        self.declare({**TEMPO, "status": "wired", "never": ["git push", "gh pr merge", "", 3], "branches": {**TEMPO["branches"], "tag": "g2"}})
+    def test_a_context_has_a_card_mode_and_a_branch_tag_only_once_wired(self):
+        """`status: wired` + `board.cards` (classic when absent) give the board its card mode, served by modes.get; `branches.tag` is the
+        instance tag of its work branches ("" when invalid). A declared-not-wired context has no mode."""
+        self.declare({**TEMPO, "status": "declared-not-wired", "board": {"cards": "orchestrated"}})
+        self.assertIsNone(self.flow.modes.get("tempo"))
+        self.declare({**TEMPO, "status": "wired", "board": {"cards": "orchestrated"}, "branches": {"pr_target": "staging", "tag": "g2"}})
         (c,) = self.flow.contexts()
-        self.assertEqual((c.wired, c.never, c.tag), (True, ("git push", "gh pr merge"), "g2"))
-        self.declare({**TEMPO, "status": "declared-not-wired"})
+        self.assertEqual((c.cards, c.tag, self.flow.modes.get("tempo").cards), ("orchestrated", "g2", "orchestrated"))
+        self.declare({**TEMPO, "status": "wired", "branches": {"tag": "g 2!"}})
         (c,) = self.flow.contexts()
-        self.assertEqual((c.wired, c.never, c.tag), (False, (), ""))
-        for bad in ("G2", "g-2", "", "abcdefghi", 7):
-            self.declare({**TEMPO, "branches": {**TEMPO["branches"], "tag": bad}})
-            (c,) = self.flow.contexts()
-            self.assertEqual(c.tag, "", bad)
-
-    def test_board_cards_of_a_wired_context(self):
-        """A wired context has its own card mode (context_card_mode.<id> of workers.json, classic by default); the Guildery's
-        card_mode is untouched; an unwired or unknown context has none and refuses one."""
-        modes, workers = self.flow.modes, self.home / "operating/workers.json"
-        self.put("operating/workers.json", {"max_workers": 4, "card_mode": "classic"})
-        self.declare({**TEMPO, "status": "declared-not-wired"})
-        self.assertIsNone(modes.get("tempo"))
-        with self.assertRaises(FlowRefused) as e:
-            modes.set_cards("tempo", "orchestrated")
-        self.assertEqual((e.exception.kind, e.exception.field), ("conflict", "context"))
-        self.assertEqual(json.loads(workers.read_text()), {"max_workers": 4, "card_mode": "classic"})
-        self.declare({**TEMPO, "status": "wired"})
-        self.assertEqual(modes.get("tempo"), BoardMode("tempo", "local", "local", "classic"))
-        self.assertEqual(modes.set_cards("tempo", "orchestrated"), BoardMode("tempo", "local", "local", "orchestrated"))
-        self.assertEqual(json.loads(workers.read_text()), {"max_workers": 4, "card_mode": "classic", "context_card_mode": {"tempo": "orchestrated"}})
-        self.assertEqual(modes.get("tempo").cards, "orchestrated")
-        self.assertEqual(modes.get("self").cards, "classic")
-        with self.assertRaises(FlowRefused) as e:
-            modes.set_cards("tempo", "auto")
-        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "cards"))
-        self.put("operating/workers.json", {"context_card_mode": {"tempo": "nope", "other": "orchestrated"}})
-        self.assertEqual(modes.get("tempo").cards, "classic")
-        self.assertEqual(modes.set_cards("tempo", "classic").cards, "classic")
-        self.assertEqual(json.loads(workers.read_text()), {"context_card_mode": {"tempo": "classic", "other": "orchestrated"}})
-        with self.assertRaises(FlowRefused) as e:
-            modes.set_cards("nowhere", "classic")
-        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "context"))
-        self.assertIsNone(modes.get("nowhere"))
+        self.assertEqual((c.cards, c.tag, self.flow.modes.get("tempo").cards), ("classic", "", "classic"))
+        self.declare({**TEMPO, "status": "wired", "board": {"cards": "auto"}})
+        self.assertEqual(self.flow.modes.get("tempo").cards, "classic")
 
     def test_an_unusable_file_is_ignored_and_said_once(self):
         self.declare("{nope", "a.json")
@@ -810,17 +783,16 @@ class Contexts(Case):
         self.flow.read_context("tempo")
         self.assertEqual(self.card("d1").step, "delivered")
 
-    def test_a_context_with_a_tag_gives_a_card_the_pr_of_its_tagged_branch_only(self):
-        tagged = {**TEMPO, "branches": {**TEMPO["branches"], "tag": "g2"}}
-        for doc, head, step in ((tagged, "d1-fix", "awaiting-verdict"), (tagged, "d1-g2-fix", "landing"), (TEMPO, "d1-fix", "landing")):
-            with self.subTest(tag=doc["branches"].get("tag", ""), head=head):
-                self.gh._prs.clear()
-                self.declare(doc)
-                self.proposal("d1", context="tempo")
-                self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
-                self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5), "headRefName": head})
-                self.flow.read_context("tempo")
-                self.assertEqual(self.card("d1").step, step)
+    def test_a_tagged_context_card_adopts_only_the_pr_whose_branch_carries_the_tag(self):
+        self.declare({**TEMPO, "status": "wired", "branches": {"pr_target": "staging", "tag": "g2"}})
+        self.proposal("d1", context="tempo")
+        self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
+        self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5), "headRefName": "d1-x"})
+        self.flow.read_context("tempo")
+        self.assertEqual(self.card("d1").step, "awaiting-verdict")
+        self.gh._prs[0]["headRefName"] = "d1-g2-x"
+        self.flow.read_context("tempo")
+        self.assertEqual(self.card("d1").step, "landing")
 
     def test_a_context_cards_run_is_its_issues_build_session_and_it_is_never_landed_by_bin_land(self):
         self.declare()

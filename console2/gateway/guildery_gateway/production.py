@@ -51,8 +51,7 @@ class ProdContext:
     train: list[dict] = field(default_factory=list)   # [{id, label, kind, manual?, reason?}] : voir train_of
     merge: str | None = None
     intake: bool = False                               # le contexte a des entrées (`intake`) : le bouton « Entrées » de son board
-    cards: str | None = None                           # câblé : comment naissent les cartes de son board (classic | orchestrated, ProposalFlow.modes) ; sinon None
-    tag: str = ""                                      # `branches.tag` : le tag de l'instance dans ses branches de travail (<carte>-<tag>-…), "" sans
+    tag: str = ""                                      # `branches.tag` : une carte native n'adopte que les PR dont la branche est `<id>-<tag>-…`
 
 
 # ── les entrées d'un contexte (contract-guildery/production.ts : ContextIntakeView) ──
@@ -92,7 +91,7 @@ class Pr:
     step: str       # l'étape qu'elle donne à la carte native : landing (ouverte), delivered (fusionnée), rejected (fermée)
     at: str
     url: str | None
-    tag: str = ""   # le tag de l'instance du contexte : avec lui, seule une branche `<carte>-<tag>-…` est celle d'une carte native
+    tag: str = ""   # le tag du contexte : avec lui, seule `<carte>-<tag>-…` rattache la PR à une carte native
 
 
 _lock = threading.Lock()
@@ -121,9 +120,7 @@ def forget() -> None:
 def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
-    modes = flow.get().modes
     return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None, tag=c.tag,
-                        cards=m.cards if c.wired and (m := modes.get(c.id)) else None,
                         steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
 
@@ -239,13 +236,11 @@ def cards_of(ctx: ProdContext, wait: bool = False) -> list[CardView]:
 
 
 def _matches(head: str, task: str, tag: str = "") -> bool:
-    """La branche `head` est celle de la carte `task` : `<id>` ou `<id>-…` ; avec le tag de l'instance du contexte, seulement `<id>-<tag>-…`
-    (les branches du Guildery lui-même, aux mêmes ids de carte dans le même dépôt, ne sont jamais prises)."""
     return head.startswith(f"{task}-{tag}-") if tag else head == task or head.startswith(task + "-")
 
 
 def adopted(task: str, context: str) -> Pr | None:
-    """La PR d'une carte native du contexte : celle dont la branche est l'id de la carte (`<id>` ou `<id>-…`, la convention de bin/build ; `<id>-<tag>-…` si le contexte a un tag),
+    """La PR d'une carte native du contexte : celle dont la branche est l'id de la carte (`<id>` ou `<id>-…`, la convention de bin/build),
     la plus récente. Rien tant que la lecture GitHub n'a pas eu lieu, ou si l'étape cible n'est pas au workflow du contexte."""
     with _lock:
         recs = [r for r in _prs.get(context, ()) if _matches(r.head, task, r.tag)]
@@ -317,7 +312,7 @@ def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
 
 def context_views(contexts: list[ProdContext]) -> list[Context]:
     """Chaque contexte avec les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub."""
-    return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c), cards=c.cards) for c in contexts]
+    return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c)) for c in contexts]
 
 
 # ── les entrées d'un contexte (MAPPING.md § 28) ──

@@ -120,7 +120,7 @@ def _read(path: Path) -> str:
 
 
 def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
-    """improve-<id> -> (the journal, the id of the latest run of card-<id> or None, whether a run of it goes), for each orchestrated card of the Guildery itself (a context card works in the product checkout: the engine delivers it, bin/land never lands it)."""
+    """improve-<id> -> (the journal, the id of the latest run of card-<id> or None, whether a run of it goes), for each orchestrated card."""
     journals = x.cards.journals() if x.cards is not None else {}
     rows = sorted((str(r.raw.get("started_at") or ""), r.role, r.id, str(r.raw.get("status") or ""))
                   for r in x.sessions.list(settle=False) if str(r.raw.get("role") or "").startswith("card-"))
@@ -128,7 +128,7 @@ def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
     for _, role, rid, status in rows:
         last[role] = (rid, status)
     return {f"improve-{k}": (j, last.get(f"card-{k}", (None, ""))[0], last.get(f"card-{k}", (None, ""))[1] == "running")
-            for k, j in journals.items() if j.mode == "orchestrated" and not j.context}
+            for k, j in journals.items() if j.mode == "orchestrated"}
 
 
 def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, orchestrated: bool = False) -> None:

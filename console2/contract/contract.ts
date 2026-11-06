@@ -359,6 +359,7 @@ export function parseCommand(raw: unknown): Command {
     case "problem": {
       only(["kind", "description", "context", "cardMode", "screen"]);
       if (c.cardMode !== undefined && c.cardMode !== "classic" && c.cardMode !== "orchestrated") throw new ContractError("cardMode : classic ou orchestrated", "cardMode");
+      if (c.cardMode === "orchestrated" && c.context !== undefined && c.context !== "self") throw new ContractError("orchestrée : Auto-amélioration seulement", "cardMode");
       if (c.screen !== undefined && (typeof c.screen !== "string" || !/^\S{1,200}$/.test(c.screen))) throw new ContractError("screen : 200 caractères au plus, sans espace", "screen");
       if (c.screen !== undefined && c.context !== undefined && c.context !== "self") throw new ContractError("screen : Auto-amélioration seulement", "screen");
       if (c.context !== undefined && (typeof c.context !== "string" || c.context === "")) throw new ContractError("contexte invalide", "context");

@@ -92,29 +92,6 @@ class CardFaults(unittest.TestCase):
         self.assertEqual(self.faults(doc(proposal(problem="p" * 301))), ["problem: 301 > 300"])
 
 
-class ProductCardFaults(unittest.TestCase):
-    """A card armed for a context (a product) needs no theme nor scope; its proofs are the context's, not the Guildery's."""
-    PRODUCT = {"tests-verts", "planche"}
-
-    def faults(self, p, **kw):
-        return F.card_faults(doc(p), CARD, THEMES, **({"context": "inklyne", "proof_ids": self.PRODUCT} | kw))
-
-    def test_no_theme_nor_scope_needed_with_a_context(self):
-        p = proposal(theme=None, scope=None, proof={"types": ["tests-verts"], "screens": []})
-        self.assertEqual(self.faults(p), [])
-        self.assertEqual(F.card_faults(doc(p), CARD, THEMES), ["theme: not a known theme", "scope: instance, core or module:<id>"])
-
-    def test_a_proof_type_must_be_the_contexts(self):
-        p = proposal(theme=None, scope=None, proof={"types": ["tests-verts", "smoke"], "screens": []})
-        self.assertEqual(self.faults(p), ["proof.types: smoke is not a proof of this context"])
-        self.assertEqual(self.faults(p, proof_ids={"tests-verts", "smoke"}), [])
-
-    def test_the_other_rules_stay(self):
-        self.assertEqual(self.faults(proposal(theme=None, scope=None, size="XL", files=["bin/console"])),
-                         ["files[1]: bin/console is on ice (console v1)", "size: one of S|M|L",
-                          "proof.types: smoke is not a proof of this context"])
-
-
 class MovedRules(unittest.TestCase):
     """The rules are what bin/lib/framing_check.py had (its own tests, tests/lib/test_framing_check.py, run unchanged)."""
 

@@ -12,7 +12,8 @@ from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from tests.guildery.test_card_journal import FakeGit as JournalGit  # noqa: E402
-from tests.guildery.test_proposal_flow import DAY, NOW, Case as FlowCase, ago  # noqa: E402
+from tests.guildery.test_proposal_flow import DAY, NOW, TEMPO, TEMPO_INTAKE, Case as FlowCase, ProjectGithub, ago, plain  # noqa: E402
+from guildery.service.proposal_flow import ProposalFlow  # noqa: E402
 
 ID = "o1"
 
@@ -445,52 +446,50 @@ class Arming(Case):
         self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
-    def wire(self, cards=None):
-        self.put("contexts/ctx.json", json.dumps({"id": "ctx", "label": "Ctx", "repo": {"github": "acme/shop"}, "status": "wired",
-                                                    "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}}))
-        if cards:
-            self.mode("classic", context_card_mode={"ctx": cards})
-
-    def test_orchestrated_idea_in_a_wired_context_arms_it(self):
-        self.mode("classic")
-        self.wire()
-        pid = self.flow.idea("une idée produit", context="ctx", mode="orchestrated")
+    def test_an_idea_on_a_wired_orchestrated_board_arms_a_card_of_that_context(self):
+        self.put("contexts/tempo.json", {**TEMPO, "status": "wired", "board": {"cards": "orchestrated"}})
+        pid = self.flow.idea("x", context="tempo")
         (line,) = self.lines(pid)
-        self.assertEqual((line["from"], line["kind"], line["mode"], line["idea"], line["context"]), ("engine", "armed", "orchestrated", "une idée produit", "ctx"))
+        self.assertEqual((line["kind"], line["mode"], line["context"]), ("armed", "orchestrated", "tempo"))
         self.assertEqual(self.inbox(), [])
-        self.assertEqual(self.woke, [1])
-        self.assertEqual([c.id for c in self.flow.board("ctx")], [pid])
-        self.wire("orchestrated")   # the board's own card mode, no explicit mode
-        (line,) = self.lines(self.flow.idea("une autre idée produit", context="ctx"))
-        self.assertEqual((line["kind"], line["context"]), ("armed", "ctx"))
-        self.assertEqual(self.inbox(), [])
+        self.assertEqual(self.lines(self.flow.idea("y", context="tempo", mode="orchestrated"))[0]["context"], "tempo")
+        self.put("contexts/tempo.json", {**TEMPO, "status": "wired", "board": {"cards": "classic"}})
+        self.flow.idea("z", context="tempo")   # the board's mode is classic: AIOps frames it
+        self.assertEqual(len(self.inbox()), 1)
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
 
-    def test_a_wired_context_whose_card_mode_is_classic_goes_to_aiops_and_an_unwired_one_refuses_or_stays_classic(self):
-        self.mode()   # the Guildery's own board is orchestrated: it must not leak to the product
-        self.wire()
-        self.flow.idea("classique", context="ctx")
-        (f,) = self.inbox()
-        self.assertEqual(StateStore.frontmatter(f.read_text())[0]["card_context"], "ctx")
-        self.assertFalse((self.home / "memory/log/cards").exists())
-        self.flow.idea("classique explicite", context="ctx", mode="classic")
-        self.assertEqual(len(self.inbox()), 2)
-        self.flow.idea("hors câblage", context="nowhere")
-        self.assertEqual(len(self.inbox()), 3)
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.idea("x", context="nowhere", mode="orchestrated")
-        self.assertEqual((e.exception.kind, e.exception.field, str(e.exception).startswith("orchestrée")), ("invalid", "mode", True))
-        self.assertFalse((self.home / "memory/log/cards").exists())
-
-    def test_screen_and_source_stay_refused_with_a_context(self):
-        self.mode("classic")
-        self.wire("orchestrated")
-        for kw in ({"screen": "/board/ctx"}, {"source": "boardmaster"}):
+    def test_orchestrated_on_a_context_that_is_not_wired_is_refused_and_screen_or_source_still_need_the_orchestrated_path(self):
+        self.mode()
+        self.put("contexts/tempo.json", {**TEMPO, "status": "declared-not-wired", "board": {"cards": "orchestrated"}})
+        self.put("contexts/data.json", {**TEMPO, "id": "data", "status": "wired", "board": {"cards": "classic"}})
+        for kw in ({"context": "tempo", "mode": "orchestrated"}, {"context": "nope", "mode": "orchestrated"}):
             with self.subTest(kw=kw):
                 with self.assertRaises(FlowRefused) as e:
-                    self.flow.idea("x", context="ctx", mode="orchestrated", **kw)
+                    self.flow.idea("x", **kw)
                 self.assertEqual(e.exception.kind, "invalid")
-        self.assertEqual(self.inbox(), [])
+        self.flow.idea("y", context="tempo")   # no mode on a not-wired context: AIOps, as before
+        self.assertEqual(len(self.inbox()), 1)
         self.assertFalse((self.home / "memory/log/cards").exists())
+        for kw in ({"context": "tempo", "source": "boardmaster"}, {"context": "data", "source": "boardmaster"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("w", **kw)
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_an_intake_go_on_a_wired_orchestrated_board_gives_an_item_launched_by_the_armed_card(self):
+        gh = ProjectGithub("acme/shop", [plain("acme/shop", 3, title="Exporter les heures")])
+        self.flow = ProposalFlow(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git, lambda repo: gh,
+                                 wake=lambda: self.woke.append(1), warn=lambda what, **f: self.warned.append((what, f)), clock=lambda: NOW)
+        self.put("contexts/tempo.json", {**TEMPO_INTAKE, "status": "wired", "board": {"issues": False, "cards": "orchestrated"}})
+        pid = self.flow.intakes.go("tempo", "acme/shop#3")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["kind"], line["context"]), ("armed", "tempo"))
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual([(i.ref, i.card) for i in self.flow.intakes.items("tempo")], [("acme/shop#3", pid)])
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intakes.go("tempo", "acme/shop#3")
+        self.assertEqual(e.exception.kind, "conflict")
 
     def test_a_board_master_idea_is_an_armed_line_with_its_source_and_an_automatic_card(self):
         self.mode("classic")

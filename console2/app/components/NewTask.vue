@@ -22,16 +22,15 @@ const tabs = computed(() => [
   ...prod.value.map((c) => ({ value: c.id, label: c.label, color: c.color })),
 ]);
 const targetLabel = computed(() => tabs.value.find((o) => o.value === target.value)?.label ?? "");
-// Le mode de la carte, par idée : proposé pour tout board qui a un mode des cartes (Self, un contexte câblé comme Inklyne), c'est-à-dire quand
-// la passerelle sert le `cards` du contexte de la cible, le même que le sélecteur de l'en-tête du board, qui donne la valeur par défaut.
-// Présélectionné sur celui du board de la cible à chaque ouverture ou changement d'onglet.
-const boardCards = computed(() => ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === target.value)?.cards);
+// Le mode de la carte, par idée : proposé pour Self quand la passerelle sert le mode des cartes (le même `cards` du contexte « self » que le
+// sélecteur de l'en-tête du board, qui donne la valeur par défaut). Présélectionné sur celui du board à chaque ouverture ; jamais pour un produit.
+const boardCards = computed(() => ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.cards);
 const cardMode = ref<CardMode>("classic");
 const CARD_MODES = [
   { value: "classic", label: "Classique", icon: "i-lucide-user-round", hint: "Le cadrage passe par AIOps, comme avant." },
   { value: "orchestrated", label: "Orchestrée", icon: "i-lucide-workflow", hint: "Une session dédiée cadre, construit et te tient au courant dans l'onglet Échanges." },
 ] as const;
-const chooseMode = computed(() => boardCards.value !== undefined);
+const chooseMode = computed(() => boardCards.value !== undefined && target.value === "self");
 // Le dernier contexte envoyé, retenu en préférence : il sert quand l'écran n'en porte pas (utils/newTask.ts, newTaskContext).
 const last = usePref<string>("debussy-new-task-context", "");
 // À l'ouverture : l'onglet que dicte l'origine (« + » d'un board, FAB, sidebar ou ⌘J). Rouverte après un échec : le produit choisi reste (`kept`).
@@ -39,13 +38,11 @@ let kept = false;
 watch(newTask, (open) => {
   if (!open) { newTaskFrom.value = { from: "screen" }; return; }
   if (kept) { kept = false; return; }
+  cardMode.value = boardCards.value ?? "classic";
   from.value = ideaScreen(route.path, route.query.vue);
   const screen = screenContext({ path: route.path, card: onCard.value ? card(onCard.value)?.context : undefined, filter: context.value });
   target.value = newTaskContext(newTaskFrom.value, { known: tabs.value.map((t) => t.value), screen, last: last.value || undefined });
-  cardMode.value = boardCards.value ?? "classic";
 });
-// Changer d'onglet reprend le mode du board de la cible.
-watch(target, () => { cardMode.value = boardCards.value ?? "classic"; });
 // Optimiste : la modale se ferme au clic, le toast « Envoi au cadrage… » devient « Tâche <id> créée » au reçu ;
 // un refus ou une panne rouvre la modale avec le texte saisi (ajouté devant ce qui a été tapé depuis) et l'alerte.
 const { sending, submit: send } = createNewTaskSubmit({
@@ -62,7 +59,7 @@ const { sending, submit: send } = createNewTaskSubmit({
     };
   },
 });
-const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value, cardModeFor(target.value, cardMode.value, boardCards.value)); };
+const submit = () => { if (text.value.trim() && !sending.value) last.value = target.value; void send(text.value, target.value, chooseMode.value ? cardModeFor(target.value, cardMode.value) : undefined); };
 const pick = (i: number) => { const t = tabs.value[i]; if (newTask.value && prod.value.length && t) target.value = t.value; };
 defineShortcuts({
   meta_j: () => canSend.value && openNewTask({ from: "screen" }),

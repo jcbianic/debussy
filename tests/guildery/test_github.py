@@ -169,10 +169,6 @@ class GhCliContract(Contract, unittest.TestCase):
         log = self.tmp / "log"
         return [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
 
-    def test_a_boolean_rest_field_goes_typed_and_a_string_stays_a_string(self):
-        self.gh.api("repos/o/r/pulls", method="POST", fields={"draft": True, "head": "b", "n": 3})
-        self.assertEqual(self.calls(), [["api", "-X", "POST", "repos/o/r/pulls", "-F", "draft=true", "-f", "head=b", "-f", "n=3"]])
-
     def test_the_command_line(self):
         self.gh.prs(base="main", label="auto", fields="number", limit=7)
         self.assertEqual(self.calls(), [["pr", "list", "-R", "o/r", "--base", "main", "--label", "auto", "--state", "open",

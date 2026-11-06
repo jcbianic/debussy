@@ -64,7 +64,6 @@ MAX_CARDS = 60         # per context
 CONTEXT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
-TAG = re.compile(r"^[a-z0-9]{1,8}\Z")
 LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 INTAKE_REF = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d{1,7})$")   # an intake item: <owner>/<repo>#<n>, the repository in the id
 INTAKE_MARK = "Entrée du contexte"   # the idea's line that ties its card to the intake item it came from
@@ -136,9 +135,8 @@ class Context:
     mine: str | None = None       # `board.prs_of`: only the PRs this login authored or is assigned
     prs: bool = True              # its PRs are cards by themselves; False (`board.prs: false`): one is a card only through a native card (its branch)
     intake: "Intake | None" = None
-    wired: bool = False           # `status: "wired"`: a session may work in its repository; any other status, the context is declared only
-    never: tuple[str, ...] = ()   # `never`: the commands no session of the context may run (git push, gh pr merge...)
-    tag: str = ""                 # `branches.tag`: the instance tag of its work branches (<card>-<tag>-<slug>), [a-z0-9]{1,8}, else empty
+    cards: str | None = None      # its card mode (`board.cards`, classic when absent), only once wired (`status: wired`); None: the board has no mode yet
+    tag: str = ""                 # `branches.tag`: the instance tag of its work branches ("" when absent or invalid)
 
 
 @dataclass(frozen=True)
@@ -441,18 +439,16 @@ class ProposalFlow:
         paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
         card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
         wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
-        idea's own choice, which wins over the board's; orchestrated needs no context, or a wired one, whose card mode is its own
-        BoardModes.get(context).cards, classic by default and for an unwired context): anything else is invalid.
+        idea's own choice, which wins over the board's; orchestrated with a context needs a wired board): anything else is invalid.
         `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
         `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
-        orchestrated path, with no context; `screen` and `source` are refused on a wired context's card. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
+        orchestrated path, with no context. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
         context or classic mode): refused (conflict) when the mother cannot split (card_log.refusal); the mother's journal then lists the child."""
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
         if source and source not in SOURCES:
             raise FlowRefused("invalid", f"source : {' ou '.join(SOURCES)}", "source")
-        board = self.modes.get(context) if context and context != "self" else None   # a wired context's board mode; None: the Guildery's own or not wired
-        if mode == "orchestrated" and context and board is None:
+        if mode == "orchestrated" and context and self.modes.get(context) is None:
             raise FlowRefused("invalid", "orchestrée : Auto-amélioration ou un contexte câblé seulement", "mode")
         if parent and (context or mode == "classic"):
             raise FlowRefused("invalid", "une sous-carte : orchestrée, Auto-amélioration seulement", "parent")
@@ -477,9 +473,7 @@ class ProposalFlow:
                 raise FlowRefused("conflict", f"{parent} : {why}")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if parent or ((mode or (board or self.modes.get("self")).cards) == "orchestrated" and (board or not context)):
-                    if context and (screen or source):
-                        raise FlowRefused("invalid", "une carte de produit : ni page ni source", "screen" if screen else "source")
+                if parent or (mode or (bm := self.modes.get(context or "self")) and bm.cards) == "orchestrated":
                     self._arm(pid, wanted, screen, source, context, parent)
                 elif source:
                     raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
@@ -492,9 +486,8 @@ class ProposalFlow:
     DUPLICATE_S = 300
 
     def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", context: str = "", parent: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `context`: the wired
-        production context it belongs to, "" for the Guildery; `parent`: the mother card, which then lists `pid` as its child): its
-        journal's first line, then the tick is woken to start its session."""
+        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother card,
+        which then lists `pid` as its child): its journal's first line, then the tick is woken to start its session."""
         try:
             self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context=context,
                                  **({"screen": screen} if screen else {}), **({"source": source} if source else {}),
@@ -763,7 +756,6 @@ class ProposalFlow:
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
                     **self._instance_pr(p.get("pr"))}
             c = ctxs.get(ctx)
-            # With a tag, only `<card>-<tag>-…` heads are this card's (the Guildery's own branches carry the same card ids in the same checkout).
             pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())
                              if not (c and c.tag) or r.head.startswith(f"{pid}-{c.tag}-")) if ctx else ()
             full = replace(facts, prs=pr_facts)
@@ -1176,12 +1168,12 @@ class ProposalFlow:
         target = (doc.get("branches") or {}).get("pr_target") if isinstance(doc.get("branches"), dict) else None
         target = target if isinstance(target, str) and BRANCH.match(target) and not target.startswith("-") else None
         board = doc.get("board") if isinstance(doc.get("board"), dict) else {}
+        tag = (doc.get("branches") or {}).get("tag") if isinstance(doc.get("branches"), dict) else None
+        cards = (board.get("cards") if board.get("cards") in CARD_MODES else "classic") if doc.get("status") == "wired" else None
         mine = board.get("prs_of") if isinstance(board.get("prs_of"), str) and LOGIN.match(board["prs_of"]) else None
         return Context(cid, label.strip(), repos[0] if repos else None, target, tuple(steps), waits, self._train(path, target, doc.get("train")),
                        doc["merge"] if isinstance(doc.get("merge"), str) else None, repos, board.get("issues") is not False, mine,
-                       board.get("prs") is not False, self._intake(path, doc.get("intake")), doc.get("status") == "wired",
-                       tuple(x for x in doc["never"] if isinstance(x, str) and x.strip()) if isinstance(doc.get("never"), list) else (),
-                       tag if isinstance(tag := (doc.get("branches") or {}).get("tag") if isinstance(doc.get("branches"), dict) else None, str) and TAG.match(tag) else "")
+                       board.get("prs") is not False, self._intake(path, doc.get("intake")), cards, tag if isinstance(tag, str) and LOGIN.match(tag) else "")
 
     def _intake(self, path: Path, raw) -> Intake | None:
         """`intake` of a context file: {project: "<owner>/<number>", assignee, groups: [{id, label, go, statuses: [..], resume?}]} (1 to 4 groups,
@@ -1239,24 +1231,17 @@ class BoardModes:
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
     not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
     is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards). The production
-    contexts have no place choice (local only) but a **wired** one has its own card mode, `context_card_mode.<id>` (classic by
-    default); a declared-only or unknown context has no mode (None)."""
+    contexts have none yet (None)."""
 
     def __init__(self, flow: ProposalFlow):
         self._o = flow
 
-    def _wired(self, context: str) -> bool:
-        return any(c.id == context and c.wired for c in self._o.contexts())
-
     def get(self, context: str = "self") -> BoardMode | None:
-        """The mode of board `context` ("self" or "": the Guildery's own; a wired context: local only, its own card mode); None
-        for any other. A missing file or key reads « Local seulement », as the engine does."""
+        """The mode of board `context` ("self" or "": the Guildery's own); None for any other. A missing file or key reads
+        « Local seulement », as the engine does."""
         if context not in ("self", ""):
-            if not self._wired(context):
-                return None
-            by = self._doc().get("context_card_mode")
-            cards = by.get(context) if isinstance(by, dict) else None
-            return BoardMode(context, "local", "local", cards if cards in CARD_MODES else "classic")
+            ctx = next((c for c in self._o.contexts() if c.id == context), None)
+            return BoardMode(context, "local", "local", ctx.cards) if ctx and ctx.cards else None
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
         cards = board_mode(doc.get("card_mode"), (self._o._home / ORCHESTRATOR).is_file())
@@ -1284,25 +1269,10 @@ class BoardModes:
 
     def set_cards(self, context: str, cards: str) -> BoardMode:
         """Board `context`'s card mode set: `cards` classic or orchestrated (`card_mode` of the file, as `bin/guildery card-mode`
-        writes it); every other key kept. A wired context's own is `context_card_mode.<id>`. Returns the mode in force.
-        FlowRefused: an unknown board or mode (invalid), a declared context not wired (conflict), orchestrated while the
-        orchestrator's prompt is not installed (conflict, the Guildery's board), the file unwritable (unavailable)."""
+        writes it); every other key kept. Returns the mode in force. FlowRefused: another board or an unknown mode (invalid),
+        orchestrated while the orchestrator's prompt is not installed (conflict), the file unwritable (unavailable)."""
         if context not in ("self", ""):
-            if not any(c.id == context for c in self._o.contexts()):
-                raise FlowRefused("invalid", "ce board n'existe pas", "context")
-            if not self._wired(context):
-                raise FlowRefused("conflict", "ce contexte n'est pas câblé : pas de mode des cartes", "context")
-            if cards not in CARD_MODES:
-                raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
-            with self._o._lock:
-                doc = self._doc()
-                by = doc.get("context_card_mode")
-                doc["context_card_mode"] = {**(by if isinstance(by, dict) else {}), context: cards}
-                try:
-                    self._o._store.write(self._o._home / WORKERS, doc)
-                except OSError as e:
-                    raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-            return self.get(context)
+            raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
         if cards not in CARD_MODES:
             raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
         if cards == "orchestrated" and not (self._o._home / ORCHESTRATOR).is_file():
@@ -1447,6 +1417,9 @@ class ContextIntakes:
         for m in self._o._messages():
             if m.inbound and m.idea and m.card_context == context and (x := mark.search(m.body)):
                 out.setdefault(x[1], m.idea)
+        for cid, j in self._o._journal.journals().items():   # an intake Go on an orchestrated board: the armed card
+            if j.context == context and j.armed_at and (x := mark.search(j.idea)):
+                out.setdefault(x[1], cid)
         return out
 
 

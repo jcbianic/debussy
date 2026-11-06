@@ -64,8 +64,7 @@ _TOOL_NAMES = {"read": "Read", "write": "Write", "edit": "Edit", "bash": "Bash",
 @dataclass(frozen=True)
 class Launch:
     """One run. `id`: the record's id, which names the run's files. `home`: `--add-dir`. `tools`:
-    a comma-separated list in the Guildery's words (read,write) or Claude's; None: all, "": none.
-    `deny`, `dirs`: the rules refused to the run and the directories added to it."""
+    a comma-separated list in the Guildery's words (read,write) or Claude's; None: all, "": none."""
     id: str
     prompt_file: Path
     cwd: str
@@ -74,8 +73,7 @@ class Launch:
     effort: str = ""
     budget_usd: Optional[float] = None
     tools: Optional[str] = None
-    deny: tuple = ()     # permission rules refused to the run (settings permissions.deny)
-    dirs: tuple = ()     # more directories the run may reach (`--add-dir`)
+    permissions: Optional[dict] = None   # merged into --settings (deny rules, additionalDirectories)
 
 
 @dataclass(frozen=True)
@@ -302,8 +300,8 @@ def _arguments(launch: Launch) -> list[str]:
     out: his settings, CLAUDE.md, MCP servers and auto-memory; the login stays Claude Code's)."""
     args = ["-p", "--output-format", "stream-json", "--verbose", "--model", launch.model,
             "--permission-mode", "bypassPermissions", "--add-dir", launch.home,
-            *[a for d in launch.dirs for a in ("--add-dir", d)],
-            "--setting-sources", "project,local", "--strict-mcp-config", "--settings", _settings(launch.deny)]
+            "--setting-sources", "project,local", "--strict-mcp-config", "--settings",
+            json.dumps(json.loads(SETTINGS) | {"permissions": launch.permissions}) if launch.permissions else SETTINGS]
     if launch.effort:
         args += ["--effort", launch.effort]
     if launch.tools is not None:
@@ -311,12 +309,6 @@ def _arguments(launch: Launch) -> list[str]:
     if launch.budget_usd is not None:
         args += ["--max-budget-usd", f"{launch.budget_usd:g}"]
     return args
-
-
-def _settings(deny: tuple) -> str:
-    if not deny:
-        return SETTINGS
-    return json.dumps({**json.loads(SETTINGS), "permissions": {"deny": list(deny)}})
 
 
 def _tools(spec: str) -> str:
