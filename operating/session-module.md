@@ -5,16 +5,32 @@ aucune ligne de code de production n'est écrite. Base lue : la branche `claude/
 `service/sessions.py` y fait 941 lignes), avec `operating/architecture.md` (§ 2 à 3.3, § 7), `operating/runtime.md` et `AGENTS.md`.
 Vocabulaire de conception : celui du skill `codebase-design` (module, interface, profondeur, seam, adaptateur, levier, localité).
 
-Le document tranche tout ce qui est à la portée d'un agent ; les deux décisions qui reviennent au Directeur sont à la fin (§ 17),
+Le document tranche tout ce qui est à la portée d'un agent ; les décisions qui reviennent au Directeur sont à la fin (§ 18),
 avec une recommandation. L'agent qui implémente la tranche 1 suit le § 15 sans rien demander.
+
+**Addendum du 2026-11-06 : le processus résident (§ 17).** Le Directeur préfère un processus `claude` qui reste ouvert pour une
+identité active, à qui les messages arrivent pendant qu'il travaille, plutôt qu'« un processus `claude -p` par run, le message en
+file jusqu'à la fin du run ». La règle « un processus par tour » qui l'écartait (§ 13, alt. 3) venait d'un brief, pas du Directeur ;
+le § 17 la reprend sur ses mérites, avec des sondes réelles (sans outils) et la liste de ce qui reste à vérifier. Les §§ 0, 1, 3, 5,
+6, 13, 14 et 16 sont mis à jour là où ça change ; ce qui y est marqué **(§ 17)** vient de l'addendum. La tranche 1 (PR #64) reste
+valable telle quelle : ses appelants ne changent pas (§ 17.9).
 
 ## 0. En bref
 
-- **Une identité durable par rôle, un processus par tour.** Le module public `service/identities.py` (classe `Identities`)
+- **Une identité durable par rôle ; un tour est un run.** Le module public `service/identities.py` (classe `Identities`)
   parle d'*identités* (`card-2026-11-04-d18`, `tm-self-3`, `boardmaster`, `governor@proposal-2026-11-04-d18`) ; chaque tour d'une
-  identité est un run `claude -p`, neuf ou en reprise, décidé dedans. Les appelants ne connaissent plus ni `--resume`, ni
-  `--session-id`, ni `runtime/tell/`, ni les verrous, ni le runner.
+  identité est un run (un enregistrement `runtime/sessions/<run>.json`), neuf ou en reprise, décidé dedans. Les appelants ne
+  connaissent plus ni `--resume`, ni `--session-id`, ni `runtime/tell/`, ni les verrous, ni le runner, ni le processus.
+- **(§ 17) Un processus résident par identité ouverte et active**, pour les rôles que la table marque `resident` : un `claude -p`
+  en flux d'entrée (`--input-format stream-json`), tenu par un **hôte** détaché (`repository/agent_host.py`, un par identité, comme
+  le superviseur de run d'aujourd'hui), qui reçoit les messages par une socket Unix et les écrit dans le tour en cours ; il s'arrête
+  seul après `idle_minutes` d'inactivité et repart par `--resume` au message suivant. Le processus est un **cache chaud**, jamais la
+  source de vérité : l'identité (fichier), la transcription (session Claude) et la file (`runtime/tell/`) le sont. Un tour reste un
+  enregistrement de run : les lecteurs (console, passerelle, `Ledger`) ne changent pas. Les autres rôles gardent un processus par
+  tour ; les deux modes partagent la même session Claude (vérifié, § 17.1), le retour arrière est donc une ligne de la table.
 - **Six verbes** : `send`, `read`, `list`, `interrupt`, `close`, `tend` (le plafond est 7 ; une place reste libre et doit le rester).
+  **(§ 17)** `send` gagne un mot-clé `urgency` (`"next"` par défaut, `"now"`, `"later"`) : *quand* le message est lu par un tour qui
+  travaille ; `awaited` reste (*qui* attend : l'allure et la file levées). Aucun verbe de plus, ni ici ni sur le port.
   Ce qui varie d'un rôle à l'autre est une **donnée** (la `Charter` d'une identité, la table `operating/session-life.json`), jamais
   un verbe de plus.
 - **Fermer** est un état durable (`memory/log/identities/closed/<nom>.json`, raison, auteur) : plus aucune reprise ni réveil,
@@ -37,8 +53,13 @@ avec une recommandation. L'agent qui implémente la tranche 1 suit le § 15 sans
 | **rôle** | `role` | la partie du nom avant `@` : ce que lisent la politique de modèle (`model-policy.json`), les gardes (`limits`), le pool, `is_worker`. Inchangé. |
 | **fil** | `thread` | la conversation du Directeur à laquelle un tour répond (`proposal-<id>`, `gov-<dept>`, `scope-<v>`…). Seuls les tours de conversation en ont un. |
 | **charte** | `Charter` | ce qu'une identité est, déclaré par l'appelant au premier `send` : dossier, portée, département, contexte, où elle tourne, qui peut lui écrire (champs **figés**), modèle, effort, outils, plafonds (champs **évolutifs**). |
-| **run** | l'enregistrement `runtime/sessions/<run>.json` (`sessions.Session` aujourd'hui) | un processus `claude -p` : une invite, un résultat, un coût, une fin (`done`, `failed`, `stopped`, `lost`). |
-| **tour** | n/a | ce qu'un run est vu depuis l'identité : un ou plusieurs messages livrés, une réponse. Un tour = un run. |
+| **run** | l'enregistrement `runtime/sessions/<run>.json` (`sessions.Session` aujourd'hui) | un tour : une invite (un ou plusieurs messages), un résultat, un coût, une fin (`done`, `failed`, `stopped`, `lost`). Hors résidence, un run est aussi un processus `claude -p` ; **(§ 17)** chez un rôle résident, plusieurs runs se suivent dans un même processus. |
+| **tour** | n/a | ce qu'un run est vu depuis l'identité : un ou plusieurs messages livrés, une réponse (un `result` du flux). Un tour = un run, dans les deux modes. |
+| **processus** (résident) | `process`, l'id de l'hôte | **(§ 17)** un `claude -p --input-format stream-json` qui reste ouvert entre les tours d'une identité, tenu par son hôte ; **chaud** tant qu'il vit, **froid** sinon (l'identité n'a que sa transcription). Il n'est jamais la vérité : sa perte coûte au plus le tour en cours. |
+| **hôte** | `agent_host`, `runtime/hosts/<h>.json` | **(§ 17)** le petit processus détaché (`setsid`) qui possède les tuyaux d'un processus résident : il écrit les messages reçus par sa socket, découpe le flux en tours, appelle `_finish` à chaque fin de tour et à la fin du processus, s'arrête après `idle_minutes`. |
+| **urgence** | `urgency` | **(§ 17)** quand un tour qui travaille lit le message : `next` (après les appels d'outils en cours, sans rien perdre), `now` (le tour est coupé, le message ouvre le suivant), `later` (à la fin du tour). Sans tour en cours, les trois démarrent un tour. |
+| **accusé** | `receipt` | **(§ 17)** ce que le processus dit d'un message écrit dans son entrée (`command_lifecycle` : `queued`, `started`, `completed`, par l'uuid du message) ; « » : le message attend dans la file de la Guildery. |
+| **tour porté** | `carried` | **(§ 17)** un tour que le processus ouvre de lui-même pour un message `next` arrivé trop tard pour le tour en cours (aucun appel d'outil restant) : enregistré comme un run, sans repasser les gardes de démarrage (§ 17.4). |
 | **génération** | `generation` (n), `session` (uuid Claude) | la durée de vie d'une identité sur une même session Claude (une transcription). Une reprise reste dans la génération ; une relève en ouvre une nouvelle. |
 | **continuité** | `continuity` | comment une identité enchaîne ses tours : `resume` (même session Claude tant que la règle le permet), `fresh` (chaque tour est une génération neuve ; la continuité vit hors de la transcription : mémo, journal, boîte), `ephemeral` (un tour sans persistance Claude, `--no-session-persistence`). |
 | **relève** | `relieve` | ouvrir la génération suivante d'une identité `resume` dont la génération courante dépasse sa règle ; la nouvelle reçoit une **note de relève** (mémo déclaré, dernier résultat, messages en attente). |
@@ -116,6 +137,13 @@ dérivée, jamais stockée : on la lit des runs et des files (pas deux vérités
 
 Activité (dans `View.activity`) : `none` (aucun run), `running`, `idle`, `held` (messages en file, aucun run), `interrupted`
 (dernier run `stopped`, tranche 2 ; en tranche 1 un run `stopped` compte comme `idle`, parité avec `Control.deliver`).
+
+**(§ 17) La chaleur, un axe à part.** Chez un rôle résident, `View.warm` dit si un processus vit (lu dans `runtime/hosts/<h>.json`
+et la vie de son pid, jamais stocké dans le fichier d'identité). Elle ne change ni l'état durable ni l'activité : `idle` chaud et
+`idle` froid se traitent pareil par l'appelant, seul le chemin de livraison diffère (écrire dans le processus, ou en lancer un par
+`--resume`). Transitions de la chaleur : froid → chaud au premier tour qui part ; chaud → froid par l'inactivité (`idle_minutes`,
+l'hôte s'arrête seul, `tend` le rattrape), la fermeture, la relève, le plafond de processus, une panne. Pendant `running`, un
+`send` n'attend plus la fin du run : il est écrit dans le tour (`next`, `now`) ; seul `later` attend la fin, dans la file.
 
 ## 4. L'interface publique
 
@@ -328,6 +356,12 @@ Chaque ligne est une décision qu'aucun appelant ne prend plus :
 | éphémère sans persistance, fourche d'une autre session | continuité `ephemeral`, `charter`… (tranche 9) | `repository/side_ask.py` |
 | les anciens runs (avant le module) | adoption | n/a |
 | fermeture respectée par les anciens chemins | garde de `Sessions` (§ 10) | n/a |
+| **(§ 17)** un processus par tour ou un processus résident, et combien de temps il reste chaud | la règle de rôle (`resident.idle_minutes`), `RESIDENT` et `RESIDENT_MAX` de `guildery.conf` | n/a (tout est un processus par run) |
+| **(§ 17)** écrire dans un tour qui travaille, ou attendre sa fin | `urgency` du `send` → `Launch.urgency` → l'hôte | `Followups.ended` → `_deliver` (toujours à la fin) |
+| **(§ 17)** accusé, ordre, rien de perdu dans une panne | l'hôte (uuid par message, `inflight/`), `domain/resident.py` | n/a |
+| **(§ 17)** le coût d'un tour quand le flux le donne cumulé | l'hôte écrit la base cumulée au début du tour ; `run_reading` soustrait | n/a |
+| **(§ 17)** le plafond d'un tour dans un processus qui en fait plusieurs | l'hôte (interruption à `run_budget_usd`) ; `--max-budget-usd` du processus = le reste de `total_usd` | `--max-budget-usd` par run |
+| **(§ 17)** ramasser ce qu'un processus a laissé tourner | l'hôte, à la fin du processus (pas du tour) | le superviseur, à la fin du run |
 
 ## 6. Ports, adaptateurs, disposition
 
@@ -346,6 +380,17 @@ hypothetical seam ») ; `StateStore` sur un dossier temporaire suffit et teste l
 verbe** (cliquet à 8) : seulement deux champs de `Launch` à la tranche 9 (`persist: bool = True`, `fork: str = ""`) que `ClaudeCli`
 traduit en `--no-session-persistence` et `--resume <fork> --fork-session`, et que `FakeAgent` enregistre.
 
+**(§ 17) Le processus résident ne crée toujours aucun verbe de port.** `Launch` gagne `resident: bool = False`, `urgency: str =
+"next"`, `idle_s: int = 0` ; `Ref` gagne `host: str = ""` (la socket de l'hôte, vide hors résidence). `start(launch)` avec
+`resident` lance l'hôte (au lieu du superviseur `_supervise`) et son premier tour ; `send(session, launch)` écrit le message dans le
+processus chaud de `session` s'il vit, sinon lance un hôte par `--resume` : c'est déjà ce que dit sa docstring (« a message to an
+existing session ») ; `stop(ref)` d'un tour résident est une **interruption douce** (message de contrôle, § 17.1 S3 et § 17.4) qui passe au
+SIGTERM du groupe de l'hôte après `INTERRUPT_GRACE_S` ; `events(ref)` lit le flux du tour (l'hôte découpe un fichier par tour) ;
+`reap` est inchangé. Le seam a deux adaptateurs réels pour le même port (`ClaudeCli` par run, `ClaudeCli` résident) et un faux :
+`FakeAgent` gagne un mode résident (§ 17.8). La logique de l'hôte (découper les tours, accusés, base de coût, plafond de tour,
+inactivité) est une fonction pure de `domain/resident.py` (un état et un événement du flux → un état et des actions) ; l'hôte n'est
+que la boucle d'E/S autour.
+
 Disposition finale (tranche 10) :
 
 ```
@@ -353,7 +398,8 @@ api/cli/guildery.py ─▶ service/identities.py (Identities : 6 verbes)
                           ├─▶ service/_runs.py      (l'actuel Sessions, privé : lancer, régler, lister les runs, gardes)
                           ├─▶ service/_followups.py, _spawn_queue.py, _cloud.py   (inchangés, propriétaire : _runs)
                           ├─▶ domain/session_life.py (règles pures) ─ domain/limits.py, domain/role_settings.py
-                          └─▶ repository/agent_runner.py (port) ─ ClaudeCli | FakeAgent
+                          ├─▶ domain/resident.py     (§ 17 : la machine pure de l'hôte)
+                          └─▶ repository/agent_runner.py (port) ─ ClaudeCli (par run | résident ─▶ agent_host.py) | FakeAgent
 ```
 
 Pendant les tranches 1 à 9, `service/sessions.py` reste public (ses appelants actuels n'ont pas tous migré) ; `Identities` l'utilise
@@ -650,11 +696,17 @@ ferme.
    parcourant `runtime/sessions/`. Écarté : la profondeur baisse, la décision « neuf ou reprise » reste aux appelants.
 2. **L'identité = la session Claude (`session`).** Une relève change la session Claude : ce ne peut pas être l'identité durable, et
    un uuid ne dit rien à l'appelant (« l'orchestrateur de la carte X »).
-3. **Un processus vivant par identité** (`--input-format stream-json`, messages écrits dans un `claude` qui reste ouvert). Écarté :
-   « un processus par tour » est la règle demandée ; un processus résident survit mal aux redémarrages (le tick et son
-   `KillMode=process`, systemd, un redémarrage de l'hôte), brouille le plafond par run (`--max-budget-usd`), le ramassage (qui
-   s'appuie sur la fin du run) et le pool ; la reprise `claude -p --resume` est peu coûteuse grâce au cache. L'interface n'expose pas
-   de processus : si un jour c'est rentable, c'est un adaptateur derrière `send`, sans changer les appelants.
+3. **Un processus vivant par identité** (`--input-format stream-json`, messages écrits dans un `claude` qui reste ouvert).
+   *Version d'origine* : écarté parce que « un processus par tour est la règle demandée », et pour la survie aux redémarrages, le
+   plafond par run, le ramassage et le pool. **Révisé par l'addendum (§ 17) : retenu, par rôle.** La « règle demandée » venait d'un
+   brief, pas du Directeur, qui préfère le contraire. Les quatre objections tiennent sur le fond mais ont chacune une parade : un
+   hôte détaché par identité survit au tick, aux unités et à `bin/land` exactement comme le superviseur de run d'aujourd'hui, et le
+   processus n'est qu'un cache (sa perte coûte au plus le tour en cours, § 17.6) ; le plafond par tour passe à l'hôte, le flux donnant
+   un coût cumulé (vérifié, § 17.1) ; le ramassage a lieu à la fin du processus, borné par `idle_minutes` ; le pool compte les tours
+   actifs, et un plafond `RESIDENT_MAX` compte les processus chauds. L'argument « la reprise est peu coûteuse » reste vrai et il est
+   mesuré (≈ 1 s de démarrage, § 17.1) : c'est pourquoi la valeur du résident est **l'écriture dans un tour qui travaille**, pas le
+   processus chaud entre deux tours, et pourquoi `idle_minutes` est court par défaut. Comme prévu, c'est un adaptateur derrière
+   `send` : aucun appelant de la tranche 1 ne change.
 4. **Un verbe par cas** (`start`, `resume`, `tell`, `relieve`). Les appelants choisiraient encore la mécanique : c'est la situation
    actuelle. Écarté.
 5. **L'état d'identité dans le dernier enregistrement de run** (`closed: true` sur le dernier run). Plusieurs écrivains, un état qu'on
@@ -684,6 +736,14 @@ ferme.
 | `next_move` mal réglé pour un rôle (une reprise de trop gros contexte) | la table est une donnée : on corrige `operating/session-life.json`, le tour suivant l'applique ; un fichier invalide retombe sur la règle par défaut (fresh, la parité) |
 | La garde lit un fichier par `open` et `tell` | un petit JSON ; les lectures de runs restent celles d'aujourd'hui |
 | Un fichier d'identité illisible | on échoue fermé (refus 3, « état illisible ») et une ligne de `tick.log` : mieux qu'une reprise non voulue ; le Directeur le corrige à la main |
+| **(§ 17)** `next` n'injecte pas entre deux appels d'outils (non vérifié : sondes sans outils seulement) | V1 est une porte : sans elle, la tranche R1 ne part pas (le résident n'apporterait que ≈ 1 s par tour) |
+| **(§ 17)** un message accusé puis perdu dans une panne du processus | l'hôte ne passe le fichier dans `sent/` qu'à l'accusé `started` ; `queued` le garde dans `inflight/`, rendu à la file à la mort du processus (§ 17.6) ; critère de retour arrière n° 1 |
+| **(§ 17)** un hôte orphelin (identité fermée, processus vivant) | `tend` : `stop-stray` étendu aux hôtes (`runtime/hosts/`), ligne de `tick.log` ; la fermeture termine le processus elle-même |
+| **(§ 17)** la mémoire (≈ 210 Mo par processus inactif mesurés sans outils ni MCP) | `RESIDENT_MAX` (4 par défaut), éviction du plus anciennement actif des inactifs ; `idle_minutes` court |
+| **(§ 17)** un tour porté (`carried`) qui contourne l'allure | il ne naît que d'un tour admis, qui travaillait ; PAUSE, l'arrêt dur et les drapeaux qui tiennent le rôle retiennent aussi l'injection (§ 17.4) ; compté dans le ledger comme un run |
+| **(§ 17)** un processus qui boucle sur des pannes | trois morts en dix minutes : l'identité repasse en un processus par tour (`fallback`) jusqu'à sa prochaine génération, ligne de `tick.log`, événement `session.process.fallback` |
+| **(§ 17)** un outil d'arrière-plan qui vit d'un tour à l'autre | voulu (un serveur lancé au tour 1 sert au tour 2) ; ramassé à la fin du processus, donc au plus `idle_minutes` après le dernier tour |
+| **(§ 17)** la socket Unix et sa longueur (108 octets au plus pour `AF_UNIX`) | chemin court `runtime/hosts/<h>.sock`, `<h>` = 12 hex du hachage du nom ; dossier `0700`, socket `0600` (même utilisateur unix : pas une frontière de sécurité, comme `runtime/tell/` aujourd'hui) |
 
 ## 15. Première tranche : les cartes orchestrées (`card-<id>`)
 
@@ -802,8 +862,17 @@ de `runtime/tell/<session>/*.md` ; le `tell` d'orchestrateur de `_tick_land`.
 
 Chaque tranche : test d'abord, `bin/land`, et son critère de fin vérifié avant la suivante.
 
+**(§ 17) Plan révisé.** Trois tranches s'insèrent après la tranche 1 et avant la 2 (R0, R1, R2, détaillées au § 17.10) ; les
+tranches 2 à 10 gardent leur contenu, et chacune décide pour sa famille la clé `resident` de la table (colonne « résident » du
+§ 17.3) : la console (2) gagne « Écrire » en `next` et « Arrêter et dire » en `now` ; les superviseurs (3) gardent `tm` par tour
+(continuité `fresh`) et le Board Master devient candidat ; les conversations (4) deviennent le second cas résident, celui où le
+Directeur attend le plus. Rien n'oblige une famille à devenir résidente : `resident` absent = un processus par tour, la parité.
+
 | # | Famille | Fichiers touchés | Risque | Tests | Critère de fin | Supprimé |
 |---|---|---|---|---|---|---|
+| R0 | mesure (aucun changement de comportement) | `sessions.py` (événements `session.told` à l'écriture d'un message, `session.delivered` à son tour, `waited_s`), `bin/lib/` un script de mesure qui lit `runtime/tell/*/sent/`, `runtime/sessions/` et `memory/log/cards/` | faible | `test_sessions.py` (deux événements) | sept jours de référence : le délai médian et p90 entre l'acceptation d'un message et son tour, par famille | n/a |
+| R1 | le mécanisme, éteint | `domain/resident.py` (nouveau), `repository/agent_host.py` (nouveau), `agent_runner.py` (champs de `Launch`, `Ref.host`, `ClaudeCli` résident), `agent_fake.py` (mode résident), `domain/run_reading.py` (le coût d'un tour = cumul − base, `usage` du tour), `sessions.py` (`tell(urgency=)`, les champs `process`, `cost_base_usd`, `carried` des runs, `Control.finish(turn=True)`), `identities.py` (`send(urgency=)`, `Sent.receipt`, `View.warm`), `session_life.py` (`Rule.resident`), `guildery.conf` (`RESIDENT=off`, `RESIDENT_MAX=4`, `INTERRUPT_GRACE_S=10`) | moyen (nouveau code de processus), nul en service (`RESIDENT=off`) | § 17.8 : R-D1 à R-D12 (domaine), R-I1 à R-I14 (service, `FakeAgent`) ; contrat de l'adaptateur sur un faux `claude` scripté (§ 17.8) ; les suites existantes vertes sans retouche | V1 vérifié avant d'écrire la tranche ; la suite verte avec `RESIDENT=off` et `on` | n/a |
+| R2 | pilote : `card-<id>` résident | `session_life.DEFAULTS["card"]` (`resident.idle_minutes`), `guildery.conf` `RESIDENT=on` | moyen (une carte vivante) | C1-C12 de la tranche 1 verts tels quels avec `RESIDENT=on` ; R-C1 à R-C4 (§ 17.8) | sept jours : aucun message perdu, délai p90 sous la référence de R0, coût médian par carte livrée à ± 15 %, aucun hôte orphelin, aucun repli `fallback` non expliqué (§ 17.10) | n/a |
 | 2 | `improve-<id>` (cartes classiques), la console v2 et le CLI | `identities.py` (+ `list`, `interrupt` ; `total_usd`), `_tick_land.py` (`improve-*` : `send`, `close` à `land.ok`), `_tick_cards.py` (plafond cumulé par `charter.total_usd` + grants : la charte redonnée avec le nouveau total), `api/cli/guildery.py` (`close <nom|run> --reason R [--drain]`, `ps --identities` ; `tell` → `send`, `stop` → `interrupt`, `spawn` → `send` avec `fresh=True` sans `--resume`), passerelle `guildery_gateway/sessions.py` et `commands.py` (l'état d'identité dans la fiche de session et de carte, `POST /api/session/close`, le refus `CLOSED` montré), `console2/` (bouton « Fermer », badge « fermée (raison) »), patch local du contrat | moyen (passerelle et console) | I25, `interrupt` ; CLI dans `tests/bin/` ; passerelle (pytest de `console2/gateway/tests/`) ; front (`node --test`) | un `improve-*` livré est fermé ; la console écrit, arrête et ferme par le module ; `_tick_cards` ne lit plus `CARD_BUDGET_USD` lui-même | `Sessions.tell`/`stop` appelés par la passerelle et le CLI ; le calcul de plafond cumulé de `_tick_cards` |
 | 3 | superviseurs : `tm-*`, `boardmaster` ; la table et la relève | `operating/session-life.json` (nouveau, la table du § 8.2), `session_life.py` (`rules`, `rule_for`, `relieve_due`, `close_due`, `handoff`, `debrief`, état `relieving`), `identities.py` (relève, débrief, `close` par `tend`), `sessions.py` (garde `relieving` à la livraison de fin de run ; `Followups.ended` appelle un rappel `on_ended(name)` injecté par `Identities.for_tree` → `tend(name)`), `supervision.py` (`wake` → `send`), `_tick_supervise.py` (`hung` → `interrupt`), `_tick_postmortem.py` (fermeture `retired` au scellé, ou à la retraite si `SUP_PM_TM=off`), `supervise_verbs.py` (`tell` → `send(sender="taskmaster")`, `stop` → `interrupt`) | moyen (le Board Master change de continuité) | D13-D17, I22-I24, I26 ; `test_supervisor_runtime.py`, `test_tick_supervise.py` verts | un `tm-*` retiré est fermé ; le Board Master a une génération par jour au plus, sa relève passe par un débrief, son coût par réveil est mesuré une semaine (comparé aux sept jours d'avant) | « never a resume » codé dans `wake` (devient la règle `tm` de la table) |
 | 4 | tours de conversation | `converse.py` (`turn` → `send(invite, charter(senders=("engine",), model, effort, run_budget), fresh=…)`), `_converse.py` (`why_not_resumed` supprimé : la règle `@`), `guildery.conf` (`CONVERSE_RESUME_*` lus comme défaut de la table, puis retirés), `_followups.py` (avertissement de contexte inchangé) | moyen (le Directeur attend ces réponses) | les tests de `converse` existants verts ; un tour lourd → `relieved` avec la raison dite (la ligne `fresh session (…)`) | `Converse._previous` et `bin/lib/converse-resume.sh` sans appelant | `_previous`, `why_not_resumed` |
@@ -817,7 +886,397 @@ Chaque tranche : test d'abord, `bin/land`, et son critère de fin vérifié avan
 Lecteurs de runs (`Ledger`, `supervision.scan`, `card_dag`, `Talk`) : ils lisent des **runs**, pas des identités ; à la tranche 10 ils
 passent par `Identities.read(name).last` ou, pour les coûts, gardent `Ledger` qui lit `runtime/sessions/` directement (inchangé).
 
-## 17. Questions pour le Directeur
+## 17. Processus résident (addendum, 2026-11-06)
+
+**Ce que l'addendum tranche.** Un processus `claude` résident par identité ouverte et active, pour les rôles que la table marque
+`resident` ; tenu par un **hôte détaché par identité** (pas un démon) ; `send(urgency="next")` par défaut, `"now"` pour couper,
+`"later"` pour attendre la fin du tour ; un tour reste un run (`runtime/sessions/<run>.json`) ; le processus est un cache, sa perte
+ne coûte au plus que le tour en cours ; pilote : les cartes `card-<id>`, après une tranche de mesure et une tranche « mécanisme
+éteint ». **Une porte avant d'écrire le code** : V1 (l'injection entre deux appels d'outils) doit être vérifiée ; sans elle, le
+résident n'apporte qu'environ une seconde par tour et ne vaut pas sa complexité.
+
+### 17.1 Vérifié, déduit, à vérifier
+
+Toutes les sondes : Claude Code 2.1.318, `claude -p --input-format stream-json --output-format stream-json --verbose
+--replay-user-messages --model haiku --tools ""`, `--max-budget-usd 0.30` sauf mention, une ou deux phrases courtes ; aucune n'a
+d'outil. Ligne d'entrée : `{"type":"user","message":{"role":"user","content":[{"type":"text","text":"…"}]}}` (+ `uuid`,
+`priority` quand indiqué). Scripts : `probe.py`, `probe2.py`, `probe3.py`, `probe4.py` et `midrun.py` dans le scratchpad de la
+session de conception (non versionnés ; le protocole ci-dessous suffit à les refaire). Coût total des sondes : moins de 0,02 $.
+
+**Vérifié par essai**
+
+| # | Protocole | Résultat réel |
+|---|---|---|
+| S0 | (essai du brief) message 1 long à t=0, message 2 à t=4 s sans `priority` | le tour 1 finit normalement (13,6 s, un `result`) ; le message 2 est traité **après**, comme un second tour du même processus, resté vivant (nouveau `system/init`) |
+| S1 | processus A `--session-id S` : « retiens GIRAFE-42 » ; stdin fermé ; processus B `--resume S` **en flux d'entrée** : « quel mot ? », puis un second message dans B | A sort en 0 ; B répond `GIRAFE-42`, puis le second tour aussi ; `session_id` identique partout. **`--resume` + stream-json marche** |
+| S2 | message long, puis à t=3 s un message `priority:"next"` avec `uuid` U | à t=3,0 s un événement `command_lifecycle {command_uuid: U, state: "queued"}` (**accusé immédiat**) ; sans appel d'outil, le message attend la fin du tour (13,7 s), puis `started`, rejoué avec **notre uuid U** (`--replay-user-messages`), répondu, `completed` (16,7 s) |
+| S3 | message long, puis à t=3 s la ligne brute `{"type":"control_request","request_id":"req-int-1","request":{"subtype":"interrupt"}}` | aussitôt `{"type":"control_response","response":{"subtype":"success","request_id":"req-int-1","response":{"still_queued":[]}}}`, une ligne `user` « [Request interrupted by user] », un `result` `error_during_execution` (`is_error` vrai, `total_cost_usd` 0) ; **le processus reste vivant** et traite normalement le message suivant. C'est le format du message de contrôle d'interruption, non documenté |
+| S4 | message long, puis à t=3 s un message `priority:"now"` sans `origin` | à t=3,0 s `queued`, le tour 1 finit en `error_during_execution`, `started` ; le message est répondu à 4,2 s : **`now` = interrompre + ouvrir le tour suivant** |
+| S5 | trois tours identiques courts dans un processus (`--session-id` imposé) | `--session-id` respecté ; `total_cost_usd` 0,000826 → 0,000911 → 0,000991 et `modelUsage` (inputTokens 2 → 4 → 6) sont **cumulés sur le processus** ; `usage` est **celui du tour** (out 38, 4, 4) |
+| S6 | message long, stdin fermé à t=3 s | le tour **finit** (résultat complet à 9,1 s), puis le processus sort en 0 : fermer l'entrée est l'arrêt propre |
+| S7 | `--max-budget-usd 0.0004`, quatre tours courts | tour 1 `success` (0,00028) ; tour 2 **va au bout et dépasse** (0,00057) puis `error_max_budget_usd` (« Reached maximum budget ($0.0004) », `result` nul) ; tours 3 et 4 refusés à coût nul ; processus vivant ; sortie 1 à la fermeture. Le plafond est vérifié **après** le tour |
+| S8 | message long, SIGINT à t=4 s, puis un message | `result` `error_during_execution`, puis le processus **sort** (0) sans lire le message : SIGINT arrête le processus, pas seulement le tour |
+| S9 | même session : stream-json (`--session-id S`) → `claude -p --resume S "…"` classique → stream-json `--resume S` | les trois se souviennent du mot ; même `session_id` : **les deux modes partagent une session**, le retour arrière ne perd pas la continuité |
+| S10 | RSS du processus inactif 5 s après son tour (S9, A) | **214 616 kB** (≈ 210 Mo), sans enfant (sans outils ni MCP : avec, plus) |
+| S11 | horodatages de S1 et S9 | `system/init` ≈ 0,6 s après le lancement, première réponse ≈ 1,3 s : **un démarrage par `--resume` coûte ≈ 1 s** |
+| S12 | événements vus en tête de processus | `autocompact_state {enabled: true, effective_window: 980000, threshold: 901600, enforced: true, source: "model-default"}` (haiku, fenêtre 1 M) ; un `system/init` **par tour** ; `post_turn_summary`, `active_goal`, `rate_limit_event` |
+
+**Vérifié par la documentation** (lue par un agent, non rejouée ici) : `priority` `"next"`/absent = lu dans le même tour dès que
+les appels d'outils en cours sont finis, sinon tour suivant ; `"later"` = retenu jusqu'à la fin du tour ; `"now"` +
+`origin:{kind:"human"}` (≥ 2.1.286) = le travail d'arrière-plan passe en fond et le message est lu dans le même tour ; `shouldQuery:
+false` = retenu et fusionné au prochain ; `interrupt()` et ses reçus `still_queued`/`cancelled` (≥ 2.1.205), `cancel_queued`
+(≥ 2.1.219) ; `--max-turns` par tour ; auto-compaction et `compact_boundary` ; SIGTERM sort en 143 sans résultat ; aucune limite de
+durée documentée pour une session en flux.
+
+**Déduit** (cohérent avec les essais, pas démontré) :
+- un processus inactif ne fait aucun appel modèle (aucun événement pendant l'attente de S10 ; pas d'observation sur des heures) ;
+- l'hôte mort, `claude` voit la fin de son entrée et finit son tour puis sort (S6), **à condition** que sa sortie soit un fichier, pas
+  un tuyau (sinon il meurt de SIGPIPE) : c'est une exigence de conception (§ 17.2.1) ;
+- un `system/init` marque le début d'un tour ; un tour se rattache à son message par l'uuid du rejeu ou du `command_lifecycle` ;
+- un message écrit dans un processus **inactif** n'a pas d'événement `command_lifecycle` dans nos sondes (seuls les messages arrivés
+  pendant un tour en ont) : son accusé est son rejeu (`user`, `isReplay`, notre uuid) ;
+- un tour interrompu rapporte un coût nul : ses jetons sont peut-être facturés sans être rapportés (V8).
+
+**À vérifier** (essais à faire ; ceux qui demandent un outil, en environnement sûr et **avec l'accord du Directeur** : un essai avec
+outils a été refusé par le classifieur de sécurité ; jamais `--permission-mode bypassPermissions`, jamais un agent non surveillé) :
+
+| # | Question | Protocole proposé | Bloque |
+|---|---|---|---|
+| **V1** | `next` est-il lu **entre deux appels d'outils** du même tour ? | surveillé, `--tools Read --allowedTools Read --permission-mode default`, dossier jetable de trois fichiers : « lis a.txt, puis b.txt, puis c.txt, résume » ; à la première lecture, un `next` « ajoute le mot ANANAS au résumé » ; attendu : un seul `result`, ANANAS dedans, `command_lifecycle started` avant le `result` | **R1 (porte)** |
+| V2 | `now` + `origin:{kind:"human"}` : le tour continue-t-il en lisant le message ? | comme V1, `priority:"now"`, `origin` humain ; attendu : pas d'`error_during_execution` | le choix de `now` pour la console (§ 17.4) |
+| V3 | ordre de la file interne quand `next`, `later` et sans priorité se mélangent | sans outils : un tour long, puis trois messages de priorités différentes à 1 s d'écart ; ordre des `started` | R1 (l'hôte n'envoie jamais `later`, § 17.5 ; à confirmer quand même) |
+| V4 | `still_queued` non vide et le format de `cancel_queued` | sans outils : tour long, deux `next`, puis l'interruption S3 ; lire `still_queued` ; essayer `{"type":"control_request","request_id":…,"request":{"subtype":"cancel_queued"}}` (nom supposé) | `interrupt` doux (§ 17.5) ; repli connu : SIGTERM |
+| V5 | un message `started` dont le tour meurt (SIGKILL de `claude`) : est-il dans la transcription après `--resume` ? | sans outils : tour long, SIGKILL à t=3 s, `--resume` en flux : « quel était mon dernier message ? » ; lire aussi la transcription (uuid) | la remise après panne (§ 17.6) |
+| V6 | `claude` déduplique-t-il deux lignes de même `uuid` ? | sans outils : le même message deux fois, même uuid | l'idempotence (l'hôte la fait de toute façon) |
+| V7 | un processus inactif pendant des heures : mémoire, connexion, jeton OAuth rafraîchi ? | sans outils : un tour, 6 h d'attente, un tour ; RSS toutes les 10 min | `idle_minutes` long (Question 3) |
+| V8 | un tour interrompu est-il facturé ? | sans outils : interruption à t=5 s d'un long texte ; comparer `rate_limit_event`/quota avant et après, ou le coût d'un second tour identique | le ledger des tours interrompus |
+| V9 | `compact_boundary` : forme, et un réglage pour désactiver l'auto-compaction (`autocompact_state.source` suggère qu'il existe) | sans outils, `haiku`, fenêtre réduite si un réglage le permet ; sinon lire la doc des réglages | § 17.7 (on l'accepte de toute façon) |
+| V10 | deux processus sur la même session (un chaud, un `--resume` lancé à côté) | sans outils : A chaud, B `--resume S` ; qui écrit où | la garde « un seul hôte par identité » (§ 17.2.1) : on l'impose de toute façon |
+| V11 | RSS avec les vrais réglages (outils, `bypassPermissions` des runs actuels, MCP éteint) | mesure passive sur l'hôte vivant, un run réel en cours (`ps -o rss`) : aucune session lancée pour l'essai | `RESIDENT_MAX` |
+| V12 | une tâche Bash d'arrière-plan survit-elle d'un tour à l'autre, et `GUILDERY_SESSION_ID` y est-il celui du lancement ? | surveillé, avec V1 | le ramassage (§ 17.6) |
+
+### 17.2 Le modèle
+
+Un **processus résident** par identité **ouverte et active** dont la règle dit `resident`. Il naît au premier tour qui part (un
+`send` à une identité froide), vit tant que des tours arrivent, et meurt :
+- seul, après `idle_minutes` sans tour ni message en vol (l'hôte ferme l'entrée : S6, arrêt propre) ;
+- à la fermeture (`close`), à la relève (`relieve` : l'ancien processus est fermé, un neuf naît sur une nouvelle session Claude), à
+  l'éviction (`RESIDENT_MAX` atteint : le plus anciennement actif des inactifs), au plafond (`error_max_budget_usd`), en panne.
+
+L'identité ne change pas de nature : elle reste durable, son fichier reste la vérité, sa continuité vit dans la transcription (la
+session Claude), sa file dans `runtime/tell/<session>/`. Le processus est un **cache chaud** : le perdre, c'est revenir à la
+situation d'aujourd'hui (le tour suivant part par `--resume`, ≈ 1 s, S11). C'est ce qui rend la résidence sûre : tout ce qui
+survit à un redémarrage survit déjà.
+
+**Qu'est-ce qu'un run maintenant ?** Toujours un **tour** : un enregistrement `runtime/sessions/<run>.json` par `result` du flux,
+créé quand le tour part (par `Sessions.open` pour un tour admis, par l'hôte pour un tour porté), réglé à son `result`. Le schéma
+gagne trois clés seulement : `process` (l'id de l'hôte ; absente hors résidence), `cost_base_usd` (le coût cumulé du processus au
+début du tour : le coût du tour est `total_cost_usd − cost_base_usd`, S5), `carried: true` (un tour porté). Les lecteurs actuels
+(console, passerelle, `Ledger`, `supervision.scan`, `card_dag`, `bin/lib/factory.py`) lisent des runs comme avant : un tour a son
+`status`, son coût (le sien, jamais le cumul), son résultat, son flux (`runtime/logs/<run>.jsonl`, que l'hôte découpe tour par
+tour). Le processus a son propre fichier, **hors** de `runtime/sessions/` pour que personne ne le compte : `runtime/hosts/<h>.json`
+(`name`, `session`, `pid` de l'hôte, `claude_pid`, `opening_run`, `started_at`, `last_turn_at`, `turns`, `cost_total_usd`, `socket`,
+`idle_s`), et son flux entier `runtime/logs/host-<h>.jsonl` (la source d'où l'on redécoupe les tours si l'hôte meurt).
+
+`GUILDERY_SESSION_ID` d'un processus résident = l'id de son **premier** run (`opening_run`), fixé au lancement pour toute la vie du
+processus (un environnement ne change pas en cours de route) : `switches.supervisor_caller` et `supervise_verbs` lisent cet
+enregistrement et y trouvent le bon rôle ; le ramassage cherche cet id (§ 17.6).
+
+#### 17.2.1 Qui possède le processus
+
+| Critère | A. Démon `guildery-sessiond` (unité systemd, socket unique) | **B. Hôte détaché par identité** (`python -m guildery.repository.agent_host`, `setsid`, socket `runtime/hosts/<h>.sock`) | C. tmux (comme `guildery-responder`) |
+|---|---|---|---|
+| Survie au tick (oneshot, `KillMode=process`) | oui | oui (comme le superviseur de run d'aujourd'hui) | oui |
+| Survie à `bin/land` et aux redémarrages d'unités | **non** : son code change à presque chaque atterrissage de `src/guildery/` ; le redémarrer ferme tous les processus (ils finissent leur tour, S6), ne pas le redémarrer fait tourner du vieux code | oui : un hôte garde le code de son lancement, le suivant prend le nouveau (comme un run aujourd'hui) | oui |
+| Survie à un redémarrage de la machine | non (aucune) ; reprise par `--resume` | non ; idem | non ; idem |
+| Complexité | un serveur concurrent (sélecteur, N tuyaux, N découpages), un point unique de panne, une unité de plus à juger dans `bin/land` | une boucle d'E/S par hôte (≈ 200 lignes : une socket, un fichier, un tuyau), la logique pure dans `domain/resident.py` ; les pannes restent locales à une identité | un terminal interactif à piloter par `send-keys` : pas de flux structuré, pas d'accusés |
+| Testabilité | le service par `FakeAgent` ; le démon, un serveur à tester en bloc | le service par `FakeAgent` ; `domain/resident.py` par table ; l'hôte par un contrat sur un faux `claude` scripté (§ 17.8) | mauvaise |
+| Ramassage (`reap` par `GUILDERY_SESSION_ID` dans le cgroup du superviseur) | un cgroup unique et propre (`systemctl --user stop` nettoie tout) | inchangé : l'hôte est dans le cgroup de qui l'a lancé (le tick, la passerelle, le CLI), exactement comme aujourd'hui ; `_reap_candidates` marche tel quel | inchangé |
+| Observabilité | un journal unique | `runtime/hosts/<h>.json` + `host-<h>.jsonl` + un journal `runtime/logs/host-<h>.log` ; `View.warm`, `bin/guildery ps --identities` | `tmux attach` |
+| Plafond `RESIDENT_MAX` | naturel (un compteur en mémoire) | compté sur `runtime/hosts/*.json` dont le pid vit, sous le verrou `runtime/hosts/admit.lock` | idem B |
+
+**Tranché : B.** Elle prolonge un mécanisme qui marche déjà (le superviseur détaché de `agent_runner._supervise`, ses rappels
+`_finish` et `_watch`, son `.rc`) au lieu d'en créer un ; elle survit à `bin/land`, ce que A ne peut pas faire sans faire tourner du
+vieux code ; une panne ne touche qu'une identité. Le coût de B (pas de vue centrale) se paie par des fichiers d'état lisibles, que
+`tend` parcourt chaque minute.
+
+Exigences de l'hôte : la sortie de `claude` va dans un **fichier** (`host-<h>.jsonl`), que l'hôte lit en le suivant (jamais un tuyau
+de sortie : la mort de l'hôte ne doit pas tuer `claude`) ; l'entrée est un tuyau que seul l'hôte tient ; **un hôte par identité**
+(verrou `runtime/identities/<nom>.lock` tenu pendant le lancement, refus d'un second si `runtime/hosts/<h>.json` a un pid vivant) ;
+la socket est créée `0600` dans un dossier `0700` ; son chemin est court (`AF_UNIX` : 108 octets) ; SIGTERM au groupe de l'hôte tue
+aussi `claude` (même groupe, comme aujourd'hui).
+
+### 17.3 La règle par rôle
+
+`operating/session-life.json` (§ 8) gagne une clé facultative par rôle, valide seulement avec la continuité `resume` (sur `fresh`
+ou `ephemeral` : une faute, le fichier refusé en entier, comme `relieve`) :
+
+```json
+"card": {"continuity": "resume", "resident": {"idle_minutes": 10}, "relieve": {"context_tokens": 600000}, "close": {"idle_days": 30}}
+```
+
+Absente : un processus par tour (la parité). Avant la tranche 3 (le fichier), la valeur vit dans `session_life.DEFAULTS`, comme
+`continuity` en tranche 1. `guildery.conf` : `RESIDENT=off|on` (l'interrupteur général, `off` jusqu'au pilote), `RESIDENT_MAX=4`
+(processus chauds en même temps, ≈ 1 Go à 210 Mo chacun), `INTERRUPT_GRACE_S=10`, `RESIDENT_ACK_S=5`.
+
+| Clé | Résident | `idle_minutes` | Pourquoi |
+|---|---|---|---|
+| `card` | **oui (pilote, R2)** | 10 | un tour de carte dure longtemps et reçoit des réponses du Directeur et des refus de `bin/land` pendant qu'il travaille : c'est là que « le message attend la fin du run » coûte le plus |
+| `@` (conversations) | oui, tranche 4 | 15 | le Directeur attend ces réponses ; il écrit par rafales |
+| `@gov`, `tm`, rôles `fresh` / `ephemeral` | impossible | n/a | une génération neuve par tour : rien à garder chaud |
+| `boardmaster` | non pour l'instant | n/a | un réveil court par heure : garder 210 Mo une heure pour gagner ≈ 1 s ne paie pas ; à revoir avec la tranche 3 si ses réveils s'allongent |
+| `improve`, `build`, `deps`, `release-manager` | décidé par leur tranche | n/a | même raisonnement que `card` ; après le pilote |
+
+Pourquoi des durées courtes : un processus chaud entre deux tours ne fait gagner que le démarrage (≈ 1 s, S11) ; le cache de prompt
+est du côté du serveur et vaut aussi pour un `--resume`. La valeur de la résidence est **pendant** le tour (l'injection) ; hors tour,
+le processus est presque un coût (mémoire). Une durée longue est une question au Directeur (Question 3).
+
+### 17.4 L'interface : six verbes, `send(urgency=…)`
+
+```python
+URGENCIES = ("next", "now", "later")                       # domain/session_life.py
+
+def send(self, name: str, text: str, *, sender: str = "engine", charter: Charter | None = None, awaited: bool = False,
+         fresh: bool = False, key: str = "", urgency: str = "next") -> Sent: ...
+
+@dataclass(frozen=True)
+class Sent:                         # champs ajoutés à la fin, avec défaut : les appelants de la tranche 1 ne changent pas
+    outcome: str                    # started | resumed | relieved | queued | held   (inchangé)
+    name: str
+    run: str = ""
+    generation: int = 0
+    duplicate: bool = False
+    cause: str = ""
+    reason: str = ""
+    receipt: str = ""               # (§ 17) queued | started : ce que le processus chaud a accusé ; "" : dans la file de la Guildery
+    cut: str = ""                   # (§ 17) urgency="now" : le run (le tour) coupé
+
+@dataclass(frozen=True)
+class View:                         # ajoutés : warm: bool = False, process: str = "" (l'id de l'hôte)
+```
+
+**`urgency` remplace-t-il `awaited` ? Non.** Ce sont deux axes : `awaited` dit **qui attend** (un tour qui part pour ce message lève
+l'allure et la file, jamais PAUSE ni l'arrêt dur) ; `urgency` dit **quand un tour qui travaille le lit**. Les fusionner obligerait
+un relais de réponses (attendu, mais qui ne doit rien couper) à choisir entre deux mensonges. Les deux restent, et `awaited=False`
+garde son défaut.
+
+Les **issues** ne changent pas de nom ni de sens pour l'appelant ; seul le chemin diffère :
+
+| Situation | Un processus par tour (aujourd'hui) | Résident |
+|---|---|---|
+| aucun run | `started` | `started` (hôte et processus neufs) |
+| inactive | `resumed` | `resumed` : un tour dans le processus chaud (`receipt="started"`), ou un hôte neuf par `--resume` |
+| relève due | `relieved` | `relieved` : l'ancien processus fermé (EOF), un neuf sur une nouvelle session |
+| un tour travaille, `next` | `queued` (lu à la fin du run) | `queued`, `receipt="queued"` : écrit dans le tour, lu après ses appels d'outils en cours (V1) |
+| un tour travaille, `later` | `queued` | `queued`, `receipt=""` : dans la file de la Guildery, livré par `tend` à la fin du tour |
+| un tour travaille, `now` | le run arrêté (`Sessions.stop`) puis repris avec le message : `resumed`, `cut=<run>` | `resumed`, `cut=<tour>`, `receipt="started"` (S4) |
+| une garde refuse | `held` | `held` |
+
+`queued` veut donc toujours dire « aucun tour neuf n'est parti pour ce message ; le tour en cours le lira », et `held` « accepté,
+mais aucun tour ne le lira tant que la garde refuse ». Un appelant qui veut savoir si le processus l'a déjà en main lit `receipt`.
+
+**Gardes de l'injection.** Écrire dans un tour qui travaille revient à la reprise de fin de run d'aujourd'hui, sans le processus
+neuf : mêmes gardes **sauf** celles qui comptent les départs (pool, file des chantiers, allure : le tour est déjà admis). La garde
+de fermeture (§ 10), PAUSE, l'arrêt dur, un quota inconnu et les drapeaux qui tiennent le rôle (NO_IMPROVE pour `card-*`) retiennent
+aussi l'injection : le message reste en file (`held`), le tour en cours finit sans lui. **Arrêter est toujours permis, parler non** :
+un `now` sous PAUSE coupe le tour et le message reste `held`.
+
+**Qui peut couper.** `urgency="now"` : `sender` `director` (la console) ou `engine` quand l'appelant l'a décidé (aucun appelant
+actuel) ; un superviseur (`taskmaster`, `boardmaster`) → 2 « un superviseur ne coupe pas un tour : `supervise stop` », qui reste
+gardé par ses propres règles (`supervise_verbs`). Défaut partout : `next`.
+
+**Tour porté.** Un `next` arrivé quand le tour n'a plus d'appel d'outil ouvre de lui-même un tour (S0, S2). L'hôte l'enregistre
+(`carried: true`, rattaché par l'uuid) ; il ne repasse pas les gardes de départ (il continue un tour admis ; il est payé et compté
+dans le ledger comme un run). Ce n'est pas une porte dérobée : il ne naît que d'un message qui a passé les gardes de l'injection.
+
+**`interrupt(name, by, reason)`** : chez un résident, l'interruption douce (S3) : le tour finit en `stopped`, le processus reste
+chaud, l'activité devient `interrupted` (`tend` ne la réveille pas, comme au § 4.4). Les messages que le processus avait accusés
+mais pas commencés (`still_queued`) sont annulés (`cancel_queued`, V4) et rendus à la file de la Guildery ; tant que V4 n'est pas
+vérifié, ou si le processus ne répond pas dans `INTERRUPT_GRACE_S`, l'interruption passe au SIGTERM du groupe de l'hôte (le
+processus refroidit, les messages `inflight/` reviennent à la file : le comportement d'aujourd'hui). **Jamais SIGINT** : il arrête
+le processus entier (S8).
+
+**`close`** : `drain=False` : interruption douce puis fin du processus (EOF, puis SIGTERM après la grâce), messages en vol rendus
+dans `Closed.unsent` avec ceux de la file ; `drain=True` : plus rien n'est accepté, le processus finit le tour et ce qu'il a accusé,
+puis l'hôte ferme l'entrée ; `tend` finit la fermeture. **`tend`** gagne trois décisions : un hôte inactif au-delà de deux fois
+`idle_s` (il aurait dû s'arrêter seul) → EOF ; un hôte d'une identité `closed` → arrêté (`stop-stray` étendu) ; un hôte mort avec
+des messages `inflight/` → rendus à la file, puis livrés comme toute file (un hôte neuf par `--resume`). **`read`**, **`list`** :
+`View.warm`, `View.process` en plus.
+
+Toujours six verbes ; `send` gagne un mot-clé. Le port gagne trois champs de `Launch` et un de `Ref` (§ 6) ; `Sessions.tell` gagne
+`urgency=` ; `Control.finish` gagne `turn=True` (un tour fini sans fin de processus : pas de ramassage, la marque de pool du tour
+rendue) : des mots-clés, aucun verbe, `VERB_EXCEPTIONS` intact.
+
+### 17.5 Livraison, accusés, ordre
+
+1. `Identities.send` accepte le message comme aujourd'hui (verrou d'identité, clé, file `runtime/tell/<session>/<stamp>.md`) ; son
+   en-tête gagne `uuid:` (`uuid5(<espace Guildery>, "<nom>/<key>")` quand une `key` est donnée, sinon un uuid4) et `urgency:`.
+2. Un tour travaille dans un processus chaud et l'urgence est `next` ou `now` : `Sessions.tell(..., urgency=)` → `runner.send(session,
+   Launch(resident=True, urgency=…, id=<uuid>))` → la socket de l'hôte : `{"op":"send","uuid":U,"urgency":"next","file":"…"}`.
+   L'hôte écrit la ligne `{"type":"user","message":…,"uuid":U,"priority":"next"}` et attend l'accusé au plus `RESIDENT_ACK_S` :
+   `command_lifecycle` de `U` (`queued` ou `started`), ou le rejeu de `U` (processus inactif). Il répond
+   `{"ok":true,"state":"queued"|"started"}` ; le fichier passe de la file à `inflight/` (`queued`) ou à `sent/` (`started`). Pas
+   d'accusé, socket absente, hôte mort : le fichier reste dans la file, `Sent(outcome="queued", receipt="")`, `tend` réessaie.
+3. `later`, ou aucun processus chaud : la file, livrée par le chemin d'aujourd'hui (`Followups.ended` → `_deliver`, qui passe par
+   `Sessions.open(resume=…)` → `runner.send` : dans le processus chaud s'il vit, sinon un hôte par `--resume`).
+4. L'hôte suit `command_lifecycle` : `started` d'un `inflight/` → `sent/` ; `completed` → rien (le `result` règle le tour).
+
+**Idempotence.** La clé reste la vérité (§ 4.1, les 64 dernières) ; l'uuid déterministe la prolonge jusqu'au processus : l'hôte garde
+les uuids écrits par le processus en cours et répond `duplicate` à une seconde écriture du même (V6 dira si `claude` le fait aussi).
+**Ordre.** Sous le verrou de l'identité, les messages partent dans l'ordre d'acceptation ; l'hôte écrit en série ; il n'écrit
+jamais de `later` (la Guildery le garde), ce qui évite la question de l'ordre entre priorités (V3). **Un lot**, comme
+`_deliver_locked` : les messages en file au moment d'un départ partent en un seul message (sections `## <date> · <expéditeur>`,
+superviseurs cités en `>`), inchangé. Un message injecté est un message seul, avec le même en-tête par expéditeur.
+**Messages arrivés pendant une panne** : la socket ne répond pas, ils restent dans la file ; `tend` relance un hôte par `--resume` et
+les livre en lot (§ 17.6).
+
+### 17.6 Pannes et reprise
+
+| Panne | Détection | Ce que deviennent le tour, les messages, le processus |
+|---|---|---|
+| `claude` sort en plein tour (code ≠ 0, plantage) | l'hôte (`waitpid`) | tour réglé `failed` (`lost_cause: "process exited mid-turn (rc N)"`) ; `inflight/` rendus à la file ; l'hôte appelle `_finish(<opening_run>, rc, <son pid>)` (ramassage, événement `session.process.ended {reason: "crash"}`) puis sort |
+| `result` `error_during_execution` sans interruption demandée | l'hôte (le flux) | tour `failed` ; le processus continue (S3 : il survit) |
+| `error_max_budget_usd` | l'hôte | tour réglé (`budget_exceeded`) ; le processus ne peut plus rien faire (S7) : EOF, `reason: "budget"` ; l'identité : plafond total atteint → `held` `SPENT`, sinon le tour suivant repart d'un hôte neuf |
+| l'hôte meurt (SIGKILL, OOM) | `tend` / `Sessions.reconcile` : pid de l'hôte mort | `claude` finit son tour et sort (S6, sortie dans un fichier) ; `tend` redécoupe `host-<h>.jsonl` (`domain/resident.split`) : un tour qui a son `result` est réglé depuis le flux même sans `.rc` (règle nouvelle de `_refresh` pour un run qui a `process`), sinon `lost` comme aujourd'hui ; `inflight/` rendus à la file |
+| redémarrage de la machine, des unités, `bin/land` | (aucune pour `bin/land` : les hôtes y survivent) ; au reboot, tout est mort | runs `running` → `lost` par `reconcile` (inchangé) ; les fichiers d'hôte morts nettoyés par `tend` (`reason: "lost"`) ; l'identité reste `open`, froide ; le message suivant repart par `--resume` |
+| un tour coupé par la panne alors que son message était `started` | — | il est dans la transcription (V5) : il n'est pas renvoyé ; le run `failed` suit la politique de l'appelant d'aujourd'hui (les cartes : la relance `nudge-<run>`, deux au plus) |
+| trois morts de processus en dix minutes | `tend` (les événements `session.process.ended`) | **repli** : l'identité repasse en un processus par tour jusqu'à sa génération suivante (`session.process.fallback`, ligne de `tick.log`) |
+
+Pas de relance automatique sans message : un processus mort ne renaît qu'au tour suivant (un `send`, ou une file que `tend` livre),
+comme une reprise aujourd'hui. **`reap`** : à la fin du **processus** (inactivité, fermeture, relève, panne), par
+`GUILDERY_SESSION_ID=<opening_run>`, dans le cgroup de l'hôte ; un tour qui finit ne ramasse rien (un serveur lancé au tour 1 peut
+servir au tour 2 ; V12). La marque de pool, elle, suit le tour. **`Sessions.reconcile`** : `lost` garde son sens (un run `running`
+dont le processus porteur a disparu sans laisser de résultat). **Événements** : `session.process.started {name, process, session,
+resumed}`, `session.process.ended {name, process, reason: idle|closed|relieved|evicted|budget|crash|lost, turns, cost_usd}`,
+`session.process.fallback`, `session.compacted`, et ceux de R0 (`session.told`, `session.delivered {waited_s}`).
+
+### 17.7 Budget, contexte, mémoire, pool
+
+- **Coût d'un tour** : le flux donne un `total_cost_usd` et un `modelUsage` **cumulés sur le processus**, et un `usage` **du tour**
+  (S5). L'hôte inscrit `cost_base_usd` au départ du tour ; `run_reading` règle le tour avec `cost = total − base` et l'`usage` du
+  `result` (un paramètre `base` de `summarize`, pur). Le `Ledger` additionne des runs : aucun double compte.
+- **`run_budget_usd`** (le plafond d'un tour) : `--max-budget-usd` ne peut plus le porter (il cumule, et ne se vérifie qu'après le
+  tour, S7). L'hôte l'applique en cours de tour, avec l'estimation que `_watch` calcule déjà (`run_reading._price` sur l'`usage` des
+  messages `assistant`) : au plafond, interruption douce, tour `budget_exceeded`. Dépassement au plus d'un appel modèle, mieux que
+  `claude` lui-même (un tour entier, S7).
+- **`--max-budget-usd` du processus** = ce qui reste de `charter.total_usd` (le plafond cumulé de l'identité) au lancement, sinon
+  `RESIDENT_PROCESS_USD` (`guildery.conf`, 5 × `run_budget_usd` par défaut) : un garde-fou de `claude` derrière celui de l'hôte.
+- **La relève devient « fermer le processus, en ouvrir un neuf »** : la règle (`relieve_due`) est lue au `send` suivant, toujours
+  paresseuse ; relève due → l'ancien processus reçoit le débrief s'il y en a un (un dernier tour, chaud), puis EOF ; le neuf naît
+  sur une nouvelle session avec la note de relève (§ 4.1, `handoff`). Une relève n'est jamais faite en plein tour.
+- **Compaction automatique : acceptée, lue, jamais compté sur elle.** Elle est active par défaut (S12 : seuil 901 600 jetons sur
+  une fenêtre de 1 M) ; les seuils de relève (150 k à 600 k) passent bien avant. Si elle arrive (un tour démesuré), l'hôte lit
+  `compact_boundary` (V9), marque le tour `compacted`, émet `session.compacted`, et la relève devient due au `send` suivant
+  (`why: "compacted"`) : une transcription compactée a perdu ce qu'une note de relève dit explicitement. La désactiver ôterait le
+  filet de sécurité d'un tour unique trop gros : non.
+- **Mémoire** : ≈ 210 Mo par processus inactif (S10, sans outils ; V11 avec les vrais réglages). `RESIDENT_MAX=4`. Au plafond, le
+  plus anciennement actif des inactifs est fermé (`evicted`) ; si tous travaillent, le tour part **par run** (non résident) : le
+  plafond ne refuse jamais un tour. **Coût en modèle d'un inactif** : nul (déduit).
+- **Pool** (`POOL_MAX`, `IMPROVE_MAX`) : compte les **tours actifs**, pas les processus. La marque (`runtime/pool/improve/…`) est
+  prise au départ d'un tour admis (comme aujourd'hui, par `Sessions.open`), au nom du tour, et rendue à sa fin par
+  `Control.finish(turn=True)` ; un tour porté reprend la marque du tour qui l'a précédé, sans la refuser. Un processus inactif
+  n'occupe aucune place.
+
+### 17.8 Surface de test
+
+Le principe du § 11 tient : `Identities` sur un vrai `Sessions`, un vrai `StateStore` temporaire, le seul double `FakeAgent`,
+l'horloge injectée ; **aucun vrai processus** dans les tests du service. `FakeAgent` gagne un mode résident, même API que
+l'existante pour que les tests de la tranche 1 tournent dans les deux modes : un `Launch(resident=True)` ouvre un « processus » de
+faux par session ; `send` à une session chaude enregistre le message dans `injected` (`(session, uuid, urgency, texte)`) au lieu d'un
+lancement ; `finish(run)` finit le **tour** et laisse le processus chaud ; `vanish(run)` tue le processus en plein tour ; nouveaux
+gestes du script : `absorb(uuid)` (le tour en cours lit le message injecté), `carry(uuid)` (le message ouvre un tour porté),
+`idle_exit(session)`, `refuse_ack(session)` (l'hôte ne répond pas), `cumulative(session, usd)` (le coût cumulé du flux).
+
+| # | Domaine (`test_resident.py`, sans fichier) | Attendu |
+|---|---|---|
+| R-D1 | `split` d'un flux de trois tours (S5 rejoué en lignes) | trois tours, chacun avec son `result`, ses coûts `total − base` (0,000826, 0,000085, 0,000080) et son `usage` |
+| R-D2 | `on_event` : `command_lifecycle queued/started/completed` de U | les actions « inflight U », « sent U », rien |
+| R-D3 | rejeu `user` de U sans lifecycle (processus inactif) | « sent U » |
+| R-D4 | `result error_during_execution` après une interruption demandée / sans | tour `stopped` / `failed` |
+| R-D5 | `error_max_budget_usd` | tour réglé `budget_exceeded`, action « EOF » |
+| R-D6 | coût estimé d'un tour au plafond `run_budget_usd` | action « interrompre » une fois |
+| R-D7 | inactivité `idle_s` atteinte, rien en vol / un message en vol | « EOF » / rien |
+| R-D8 | flux tronqué (l'hôte mort) : dernier tour sans `result` | ce tour `lost`, les précédents réglés |
+| R-D9 | `compact_boundary` | tour `compacted` |
+| R-D10 | `rules` : `resident` sur `fresh` ; `idle_minutes` 0 ou négatif | fautes |
+| R-D11 | uuid déterministe : même `(nom, key)` | même uuid |
+| R-D12 | trois morts en dix minutes | repli |
+
+| # | Service (`test_identities_resident.py`, `RESIDENT=on`) | Attendu |
+|---|---|---|
+| R-I1 | premier `send` d'une carte | `started` ; un lancement `resident`, un fichier d'hôte, `View.warm` |
+| R-I2 | `send` pendant un tour (`next`) | `queued`, `receipt="queued"`, `injected` contient U ; aucun lancement ; fichier dans `inflight/` |
+| R-I3 | puis `absorb(U)`, `finish` | un seul run ; fichier dans `sent/` ; processus chaud |
+| R-I4 | `send` pendant un tour, puis `carry(U)` | un second run `carried: true`, coût = cumul − base |
+| R-I5 | `send(urgency="later")` pendant un tour, puis `finish` | `queued`, `receipt=""` ; à la fin, un tour dans le processus chaud porte le message |
+| R-I6 | `send(urgency="now", sender="director")` pendant un tour | `resumed`, `cut` = le tour, tour `stopped` ; `taskmaster` + `now` → 2 |
+| R-I7 | `send` à une identité chaude inactive | `resumed`, `receipt="started"`, **aucun lancement** |
+| R-I8 | `refuse_ack` | `queued`, `receipt=""`, message dans la file ; `tend` réessaie |
+| R-I9 | PAUSE pendant un tour, `send` `next` ; `now` du Directeur | `held` ; le `now` coupe le tour et reste `held` |
+| R-I10 | `vanish` en plein tour avec un message `inflight/` ; `tend` | tour `failed`, message rendu à la file, puis livré par un hôte neuf `--resume` |
+| R-I11 | `idle_exit` puis `send` | `resumed` par un lancement `send` (`--resume` de la même session) |
+| R-I12 | `close(drain=False)` chaud avec un message en vol | `Closed.unsent` le contient ; processus fermé ; `reap` par `opening_run` |
+| R-I13 | `RESIDENT_MAX=1`, deux identités | la seconde évince la première inactive ; si la première travaille, la seconde part par run |
+| R-I14 | `interrupt` chaud | tour `stopped`, processus chaud, `tend` ne livre rien ; le `send` suivant repart avec la file |
+
+Appelants (R2) : les tests C1-C12 de la tranche 1, **inchangés**, passent avec `RESIDENT=on` (le fixture choisit le mode) ; plus R-C1
+(une réponse du Directeur pendant un tour de carte est injectée, pas mise en attente de fin), R-C2 (« landed » puis `close(drain=True)`
+sur un processus chaud : le tour finit, EOF, `tend` ferme), R-C3 (une carte fermée : son hôte arrêté par `tend`), R-C4 (`supervise
+tell` d'un maître de tâches pendant un tour : `next`, jamais `now`).
+
+L'**adaptateur** (`agent_host.py`, `ClaudeCli` résident) a son test de contrat à part, dans `tests/repository/` : un faux `claude`
+scripté (un script Python qui parle stream-json comme S0-S8 : `system/init`, rejeu, `command_lifecycle`, `result`, `control_response`)
+lancé par l'hôte ; c'est un processus, mais pas un agent, sans réseau, hermétique. Le même contrat se rejoue à la main contre le
+vrai `claude` (`--tools ""`, haiku) avant R2.
+
+### 17.9 Compatibilité : ce que devient le code actuel
+
+| Aujourd'hui | Devient |
+|---|---|
+| `ClaudeCli.start/send` → `_supervise` (un processus par run) | inchangé hors résidence ; `Launch.resident` → `agent_host` (un hôte qui lance `claude` en flux d'entrée et sert ses tours) |
+| `agent_runner._supervise`, `.rc`, `_watch`, `_finish` | inchangés pour les runs ; l'hôte écrit un `.rc` par tour et appelle `_finish(<tour>, rc, turn=True)` à chaque `result`, `_finish(<opening_run>, rc, <pid de l'hôte>)` à sa propre fin ; `_watch` n'est plus lancé à côté (l'hôte surveille lui-même) |
+| `Followups.ended` (à la fin d'un run) | appelé à la fin de chaque **tour** ; son `_deliver` livre la file (`later`, ce qui n'a pas pu être injecté) dans le processus chaud par `Sessions.open(resume=…)` → `runner.send` |
+| `runtime/tell/<session>/` | toujours la file de la Guildery ; gagne `inflight/` (accusé `queued` par le processus, pas commencé) ; en-tête `uuid:`, `urgency:` ; la puce de la console compte la file (pas `inflight/`, que le processus a en main) |
+| `Sessions.tell` | `urgency=` (mot-clé) ; écrit dans le processus chaud quand un tour travaille |
+| `Sessions.stop` | sur un tour résident : l'interruption douce, puis SIGTERM |
+| tranche 1 : `Identities.send/read/close/tend`, `_tick_cards`, `_tick_land`, `supervise_verbs` | **aucun changement d'appel** : issues identiques, champs ajoutés avec défaut ; le relais des réponses (`answers-<n>`, `awaited=True`) part en `next` par défaut : lu pendant le tour au lieu d'après, c'est l'effet voulu ; la relance (`nudge-<run>`) ne vise qu'un tour fini : inchangée |
+
+### 17.10 Migration, pilote, mesure, retour arrière
+
+**Étrangleur par famille**, comme le module : l'interrupteur `RESIDENT` et la clé `resident` d'une règle ; un rôle sans la clé ne
+voit aucune différence. Les deux modes partagent la session Claude (S9) : une identité passe de l'un à l'autre à n'importe quel
+tour.
+
+**Pilote : `card-<id>`.** Pourquoi : la tranche 1 en a fait des identités (le chemin `send` existe, testé par C1-C12) ; c'est la
+famille où le message attend le plus longtemps la fin d'un run (un tour de carte travaille des dizaines de minutes) ; elle est
+tenue par NO_IMPROVE et ne touche ni le produit ni les chantiers ; une panne y coûte une relance que `_tick_cards` sait déjà faire.
+Un rôle « moins critique » aurait été préférable s'il en existait un qui reprend sa session : les candidats (`summary`, `aside`,
+`review`, `compact`) sont `fresh` ou `ephemeral`, où la résidence n'a pas de sens ; `release-manager` touche les releases du
+produit, plus critique que les cartes.
+
+**Mesure avant de basculer (R0).** `memory/log/events/` n'enregistre aujourd'hui ni l'acceptation ni la livraison d'un message :
+seuls les fichiers le disent. La référence se calcule donc sur l'hôte vivant (la machine de conception n'a ni `runtime/` ni
+`memory/log/` : rien n'a pu être mesuré ici) : pour chaque fichier de `runtime/tell/<s>/sent/` (son nom est l'instant d'acceptation,
+à la nanoseconde), le délai jusqu'au `started_at` du premier run de la session `s` lancé après ; pour les cartes, en plus, le délai
+entre une ligne `answer` du journal (`memory/log/cards/<id>`) et ce run (il compte la période du tick). R0 ajoute `session.told` et
+`session.delivered {waited_s}` pour que la mesure d'après soit un simple `Ledger.events`. Sept jours de référence, médiane et p90 par
+famille ; la cible du pilote : p90 des messages arrivés pendant un tour de carte sous la minute (la période du tick reste).
+
+**Tranches** (§ 16) : **R0** mesure ; **R1** le mécanisme, éteint (`RESIDENT=off`), toute la surface de test, la porte V1 franchie
+avant d'écrire ; **R2** `card` résident, sept jours ; puis la tranche 2 d'origine (la console : « Écrire » en `next`, « Arrêter et
+dire » en `now`, après V2), la 3 (`boardmaster` à revoir), la 4 (conversations résidentes), etc.
+
+**Retour arrière** : `RESIDENT=off` (tous) ou la clé `resident` retirée (un rôle) ; les hôtes vivants finissent leur tour et
+s'arrêtent à l'inactivité (ou `tend` les ferme par EOF) ; le tour suivant part par run sur la même session. Aucune donnée à migrer.
+Critères (n'importe lequel suffit pendant le pilote) :
+1. **un** message accepté qui n'a été ni lu par un tour ni rendu par une fermeture (le contrôle : chaque `session.told` a son
+   `session.delivered` ou son `unsent`) ;
+2. des runs `lost` de cartes plus fréquents que deux fois la référence de R0 ;
+3. le coût médian d'une carte livrée en hausse de plus de 15 % ;
+4. un hôte orphelin (identité fermée ou absente) vu par deux passes de `tend` de suite ;
+5. la mémoire des hôtes au-delà de 1,5 Go, ou un repli `fallback` sans cause comprise.
+
+## 18. Questions pour le Directeur
 
 1. **Les maîtres de tâches (`tm-*`) : garder « une session neuve à chaque réveil » (SUP-7) ou passer à la reprise avec relève ?**
    Le module sait faire les deux (une ligne de `operating/session-life.json`). Recommandation : livrer la tranche 3 en parité
@@ -826,3 +1285,15 @@ passent par `Identities.read(name).last` ou, pour les coûts, gardent `Ledger` q
 2. **Une session fermée peut-elle être rouverte depuis la console ?** Recommandation : **non**. La fermeture reste terminale ; pour
    reprendre un travail fini, on ouvre une nouvelle carte (ou, pour une identité permanente, on ne la ferme pas). La console montre la
    raison de la fermeture et les messages rendus, et propose d'écrire dans le fil de la carte à la place.
+3. **(§ 17) Combien de temps un processus reste-t-il chaud sans travailler ?** Les mesures disent qu'un processus chaud ne fait
+   gagner qu'environ une seconde par tour hors tour (S11), pour environ 210 Mo de mémoire (S10) ; la vraie valeur est pendant le
+   tour. Recommandation : **courte** : 10 min pour les cartes, 15 min pour les conversations, `RESIDENT_MAX=4` ; une identité
+   « toujours chaude » seulement si vous en nommez une (le Board Master serait la seule candidate) et après V7 (un processus
+   inactif pendant des heures).
+4. **(§ 17) Qui peut couper un tour ?** Recommandation : par défaut tout message est `next` (lu dès que le tour le peut, sans rien
+   perdre) ; seul vous, depuis la console, coupez (`now`, un bouton « Arrêter et dire » distinct de « Écrire ») ; les superviseurs
+   jamais (ils gardent `supervise stop`, gardé par leurs règles) ; arrêter reste permis sous PAUSE, parler non.
+5. **(§ 17) L'essai V1 avec un outil.** Il décide si la résidence vaut sa complexité (sans lui, elle n'apporte qu'environ une
+   seconde par tour) ; il demande un outil, que le classifieur de sécurité a refusé à un agent seul. Recommandation : que vous le
+   lanciez vous-même, ou l'autorisiez explicitement, en session surveillée, avec le seul outil `Read` sur un dossier jetable
+   (`--permission-mode default --allowedTools Read`, jamais `bypassPermissions`), protocole du § 17.1 ; R1 ne commence qu'après.
