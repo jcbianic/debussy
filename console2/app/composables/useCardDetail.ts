@@ -6,8 +6,7 @@ import { useCardOverlays } from "./card-detail/overlays";
 import { boardOf, nextDecision } from "~/utils/nextDecision";
 
 export type { ActionResult, ProofDraft } from "./card-detail/actions";
-// Au-delà, une précision sans tour d'agent est dite en panne (l'effet du cœur est asynchrone et peut ne rien produire).
-export const CLARIFY_TIMEOUT_MIN = 1.5;
+export { CLARIFY_TIMEOUT_MIN } from "~/utils/questionsView";
 
 // Détail d'une carte + état mutable (réponses aux questions) + navigation entre cartes proches : l'assemblage de trois morceaux
 // (card-detail/load : lecture au cœur ; overlays : surcouches locales ; actions : écritures) et ce qui ne leur appartient pas (totaux, voisines).
