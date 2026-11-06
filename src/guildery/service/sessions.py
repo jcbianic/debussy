@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from guildery.domain import limits
+from guildery.domain import session_life
 from guildery.domain import role_settings
 from guildery.domain.policy import Policy
 from guildery.repository.agent_runner import AgentRunner, ClaudeCli, Events, Launch, Ref, Step
@@ -73,7 +74,7 @@ LOST = "lost"
 _ITEM = re.compile(r"(pr|issue)-[0-9]+")
 _TICK_SUFFIX = re.compile(r"-\d{8}-\d{6}$")
 _LANE = re.compile(r"[A-Za-z0-9._-]{1,40}")
-TELL_SENDERS = ("director", "engine", "taskmaster", "boardmaster")   # who may write to a session through tell
+TELL_SENDERS = session_life.SENDERS   # who may write to a session through tell (one copy: domain/session_life)
 _TELL_WHO = {"director": "the Director", "engine": "engine relay (the tick, not the Director)",
              "taskmaster": "supervisor note (advice, not the Director)", "boardmaster": "supervisor note (advice, not the Director)"}
 
@@ -160,9 +161,11 @@ class Output:
 
 @dataclass(frozen=True)
 class Told:
-    outcome: str                 # queued | resumed
+    outcome: str                 # queued | resumed | held (tell(hold=True): the message waits, its resume refused)
     session: str                 # the Claude session addressed
     run: str = ""                # the record of the resume, when resumed
+    cause: str = ""              # held: the cause of the refusal (PAUSE, POOL, ahead-of-pace...)
+    reason: str = ""             # held: its sentence
 
 
 def _prices(settings: Settings, lenient: bool) -> dict:
@@ -242,7 +245,7 @@ class Sessions:
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
-             replay: Sequence[str] = (), context: str = "") -> Session:
+             replay: Sequence[str] = (), context: str = "", identity: str = "") -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
@@ -253,7 +256,9 @@ class Sessions:
         options (the caller's words) a queued start replays. `context`: the board (a production context,
         `$INSTANCE_DIR/contexts/<id>.json`) the session works for, which a resume inherits: the model, effort and budget its `roles`
         block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
-        disabled there (or by the template, unless the board re-enables it) does not start.
+        disabled there (or by the template, unless the board re-enables it) does not start. `identity`: the identity the run
+        belongs to (service/identities.py), written in its record (a resume inherits its run's); a closed identity (memory/log/
+        identities/, operating/session-module.md § 10) is neither started nor resumed: 3 CLOSED, before any other guard.
         Raises SessionError: 2 invalid (an unknown context, a bad `roles` block); 3 refused: a role disabled (cause ROLE_OFF),
         or by the limits (a flag file, the quota, a release put on hold, a full pool: its Go is queued; a chantier that must
         wait for the gap, the machine or the ones before it: it is queued; `force` lifts only the pace and the queue, never a
@@ -266,6 +271,8 @@ class Sessions:
         if alert_usd is not None and alert_usd < 0:
             raise SessionError(f"invalid alert: {alert_usd}", 2)
         prev = self._record(self._resolve(resume)) if resume else None
+        identity = identity or str((prev or {}).get("identity") or "")
+        self._closure_guard(identity or session_life.name_of(role, thread), "open")
         if resume and (cloud or (prev or {}).get("agent") == "claude-cloud"):
             raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead: guildery tell {prev['id']} -- …", 2)
         context, board = self._board(role, context or (prev or {}).get("context") or "")
@@ -286,14 +293,14 @@ class Sessions:
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-                              prev, force, cloud, queued, replay, mark, context, board)
+                              prev, force, cloud, queued, replay, mark, context, board, identity)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-              prev, force, cloud, queued, replay, mark, context, board) -> Session:
+              prev, force, cloud, queued, replay, mark, context, board, identity="") -> Session:
         template = self._template()
         setting = template.for_role(role)
         policy_model = "" if setting.model == template.for_role("").model else setting.model.value   # "": the engine's default, a resume keeps its own
@@ -367,6 +374,8 @@ class Sessions:
                 record["resumed_from"] = prev["id"]
             if context:
                 record["context"] = context
+            if identity:
+                record["identity"] = identity
             if thread:
                 record["thread"] = thread
             if effort:
@@ -438,13 +447,17 @@ class Sessions:
 
     # ------------------------------------------------------------------ tell
 
-    def tell(self, id: str, message: str, sender: str = "director") -> Told:
+    def tell(self, id: str, message: str, sender: str = "director", *, awaited: bool = True, hold: bool = False) -> Told:
         """A message to a session: the Director's (the console's « Écris à cette session »), or from `sender`, one of TELL_SENDERS
         (the engine's relay, a supervisor's note; another is SessionError 2), named in its front matter and in the resume's header.
         It waits in runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
         (`open(..., resume=<its last run>, force=True)`) when none does. A conversation turn takes
         none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code). A supervisor's session (the
-        caller's GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director (SessionError 3)."""
+        caller's GUILDERY_SESSION_ID naming a tm-*, boardmaster or dispatch-* record) never speaks as the Director (SessionError 3).
+        A session whose identity is closing or closed takes none (SessionError 3 CLOSED, nothing written: § 10 of
+        operating/session-module.md). `awaited=False` (`awaited: false` in its front matter): nobody waits on it, its resume does
+        not lift the pace and the queue unless another message of the batch is awaited. `hold=True`: a resume refused after the
+        message is written is `Told("held", cause=, reason=)` instead of a SessionError (the message waits)."""
         if sender not in TELL_SENDERS:
             raise SessionError(f"sender: one of {'|'.join(TELL_SENDERS)}", 2)
         who = supervisor_caller(self._home, self._environ, self._settings) if sender == "director" else None
@@ -455,6 +468,7 @@ class Sessions:
             raise SessionError("empty message", 2)
         if rec.get("thread"):
             raise SessionError("a conversation turn: answer it in its conversation", 2)
+        self._closure_guard(str(rec.get("identity") or "") or session_life.name_of(rec.get("role") or ""), "tell")
         if rec.get("agent") == "claude-cloud":
             return self._cloud.tell(rec, message, sender)
         key = rec.get("session") or rec["id"]
@@ -465,10 +479,16 @@ class Sessions:
             while (folder / f"{self._stamp(stamp)}.md").exists():
                 stamp += 1   # two messages in the same instant keep their order
             name = self._stamp(stamp)
-            self._store.write(folder / f"{name}.md", f"---\nfrom: {sender}\nat: {self._now()}\nto: {rec['id']}\n---\n{message}\n")
+            quiet = "" if awaited else "awaited: false\n"
+            self._store.write(folder / f"{name}.md", f"---\nfrom: {sender}\nat: {self._now()}\nto: {rec['id']}\n{quiet}---\n{message}\n")
             if self._running_on(key):
                 return Told("queued", key)
-            return self._deliver_locked(key)
+            try:
+                return self._deliver_locked(key)
+            except SessionError as e:
+                if not hold:
+                    raise
+                return Told("held", key, cause=e.cause, reason=e.reason)
 
     # ---------------------------------------------------------------- output
 
@@ -566,6 +586,23 @@ class Sessions:
             self._sleep(poll_s)
 
     # ------------------------------------------------------------- internal
+
+    def _closure_guard(self, name: str, path: str) -> None:
+        """§ 10 of operating/session-module.md: SessionError 3 CLOSED when the identity `name` (memory/log/identities/<name>.json,
+        or closed/) refuses `path` (session_life.wake_refusal); an unreadable file fails closed. Read without a lock: the writes are
+        atomic. A name that is none (an old record, an odd role) is not guarded."""
+        try:
+            session_life.parse(name)
+        except ValueError:
+            return
+        base = self._home / session_life.IDENTITIES
+        for f in (base / "closed" / f"{name}.json", base / f"{name}.json"):
+            if f.exists():
+                found = session_life.identity_of(self._store.read(f))
+                why = session_life.wake_refusal(found, path, unreadable=found is None)
+                if why:
+                    raise SessionError(f"{why}; don't retry", 3, "CLOSED")
+                return
 
     def _now(self) -> str:
         return self._clock().isoformat(timespec="seconds")
@@ -853,6 +890,7 @@ class Sessions:
         read = [self._store.frontmatter(m.read_text(errors="replace")) for m in msgs]
         senders = [meta.get("from") if meta.get("from") in TELL_SENDERS else "director" for meta, _ in read]
         header = _tell_header(senders)
+        awaited = any(str(meta.get("awaited", "")).strip().lower() != "false" for meta, _ in read)   # no header: awaited (parity)
         named = len(_tell_kinds(senders)) > 1   # a mixed batch: each section names its sender
         parts = [header]
         for (meta, body), who in zip(read, senders):
@@ -862,7 +900,7 @@ class Sessions:
                 text = "\n".join(f"> {l}" if l.strip() else ">" for l in text.splitlines())
             parts.append(f"\n## {meta.get('at', '').split(' ')[0]}{by}\n{text}\n")
         try:
-            new = self.open(last["role"], "".join(parts), resume=last["id"], force=True)
+            new = self.open(last["role"], "".join(parts), resume=last["id"], force=awaited)
         except SessionError as e:   # the messages stay queued
             raise SessionError(f"{e.reason}\nresume of {last['id']} failed: messages stay queued", 1, e.cause) from e
         sent = self._tell / key / "sent"
