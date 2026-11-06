@@ -29,7 +29,7 @@
     "operating/prompts/reviewer.md", "operating/prompts/release-reviewer.md"],
    "note": "mixed: engine files with the product's shape written in (its repository in gh commands, its docs and CLAUDE.md, its proof kind); counted in the debt until the instance supplies it"},
   {"layer": "engine", "paths": [
-    "bin/", "console2/", "bridge/console/", "bridge/review/", "bridge/README.md", "tests/", "ops/", "operating/",
+    "bin/", "console2/", "bridge/console/", "bridge/README.md", "tests/", "ops/", "operating/",
     "AGENTS.md", "GLOSSARY.md", "skills-lock.json", ".agents/", "src/", "pyproject.toml", "uv.lock", ".python-version", ".claude/skills/", ".gitignore"]}
  ]
 }
