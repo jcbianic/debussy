@@ -87,8 +87,9 @@ class GhCli:
 
     def api(self, path, *, paginate=False, method="GET", fields=None):
         if method != "GET":
-            out = self._run(["api", "-X", method, path, *(a for k, v in (fields or {}).items() for a in ("-f", f"{k}={v}"))],
-                            cache=False)
+            typed = [a for k, v in (fields or {}).items()   # a boolean goes typed (-F true/false), the rest as a string (-f)
+                     for a in (("-F", f"{k}={str(v).lower()}") if isinstance(v, bool) else ("-f", f"{k}={v}"))]
+            out = self._run(["api", "-X", method, path, *typed], cache=False)
             try:
                 return json.loads(out or "null")
             except ValueError:
