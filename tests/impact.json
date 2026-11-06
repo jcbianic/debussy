@@ -218,6 +218,7 @@
   "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_supervise_wiring.py", "tests/test_architecture.py"],
   "tests/spike/aside_fork.py": ["tests/test_spike_aside.py"],
+  "tests/gitfix.py": ["tests/bin/test_build_cloud.py", "tests/guildery/test_git.py", "tests/guildery/test_land.py", "tests/lib/test_release_sync.py", "tests/test_land.py"],
   "src/guildery/repository/agent_runner.py": ["tests/guildery/test_agent_runner.py", "tests/guildery/test_sessions.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/side_ask.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/side_ask_fake.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py"],

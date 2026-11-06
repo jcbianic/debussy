@@ -9,15 +9,15 @@
     land.status()                       # the last landing events, the lock, the suites waiting
 
 The steps of `land(slug)`:
-  1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (300; 0: not at all) at most
+  1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (300; 0: not at all) at most; then main aligned on origin/main (pulled; diverged or ahead of origin: 1)
   2. rebase the branch on main in its worktree (--reapply-cherry-picks: a landing reverted comes back); a conflict: aborted, the files listed (2). The branch then becomes ONE commit
      (`git commit-tree` of its tip's tree on main: the first subject, "(+N commits)", every subject in the body)
   3. syntax checks of the touched files (bash -n, compile, node --check, JSON); 3b. `bin/test --fast <touched files>` in the
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. console2/ touched (its gateway and docs apart): `bin/console2 build` into console2/.output.new before the merge (3)
-  4. move main to that one squash commit (fast-forward) in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
+  4. land that one squash commit through origin (a PR GitHub squash-merges, then main is pulled) in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
   5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (responder,
-     gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted by a new commit, the old
+     gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted through a PR too (origin/main, then pulled), the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.
   6. the worktree removed, then the branch (update-ref -d at its tip: it is not merged, only squashed)  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
      main's tip when LAND_FULL_BATCH (5) landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S (1200 s), green empties the
@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Optional, TextIO
 
 from guildery.repository.checkout import Checkout
+from guildery.repository.git import Git
 from guildery.repository.state_store import EVENTS_DIR, StateStore
 from guildery.service import _land_batch as batch
 from guildery.service import _land_deploy as deploy
@@ -44,6 +45,7 @@ from guildery.service._land_ctx import Landing, Refused, Services, busy, flat, h
 from guildery.service._land_full import run_full
 from guildery.service._land_marker import Marker, active as active_landings
 from guildery.service._land_merge import Stash, clashes, flat_clashes, touched_dirty
+from guildery.service._land_remote import ship
 from guildery.service._land_services import UnitsServices
 
 __all__ = ["Land", "NotFound", "active_landings", "home_of"]
@@ -172,6 +174,12 @@ class Land:
             raise ld.refuse(1, "home", "the home has a merge, rebase, revert or conflict in progress")
         if busy(w):
             raise ld.refuse(1, "worktree", f"{wt} has a merge, rebase, revert or conflict in progress")
+        # main must be origin/main before the rebase: what another instance landed is pulled, a local lead is refused.
+        why = Git(home, exe=g.exe).follow("main")
+        if not why and g.out("rev-parse", "main") != g.out("rev-parse", "origin/main"):
+            why = "main is ahead of origin/main"
+        if why:
+            raise ld.refuse(4 if "fast-forward" in why else 1, "origin", f"{why}; main must equal origin/main before a landing (bin/sync)")
         dirty_wt = w.out("status", "--porcelain", "--untracked-files=all")
         if dirty_wt:
             raise ld.refuse(1, "worktree", f"uncommitted changes in {wt} (commit them): {flat(dirty_wt)}")
@@ -249,12 +257,15 @@ class Land:
             if why:
                 raise ld.refuse(1, "stash", why)
             ld.say(f"stashed the home's changes on {' '.join(dirty)}")
-        merged = g.run("merge", "--ff-only", "-q", sq)
-        if merged.code:
-            text = (merged.out + merged.err).strip()
+        try:
+            new = ship(ld, sq, subjects[0] + (f" (+{n - 1} commits)" if n > 1 else ""))   # GitHub's squash commit, not sq
+            if why := Git(home, exe=g.exe).follow("main"):
+                raise ld.refuse(4, "pull", f"landed on origin (PR merged) but the home could not pull it: {why}")
+        except Refused:
             if not stash.pop(ld.warn):
-                raise ld.refuse(4, "stash-pop", f"the merge failed ({text}) and the stash pop conflicted; stash {stash.sha} left")
-            raise ld.refuse(1, "merge", f"git merge --ff-only failed (main moved meanwhile? rerun): {text}")
+                raise ld.refuse(4, "stash-pop", f"the landing was refused and the stash pop conflicted; stash {stash.sha} left")
+            raise
+        ld.commits = g.out("log", "-1", "--format=%h", new)
         ld.landed = True
         ld.say(f"main {old[:7]} → {new[:7]}")
 
@@ -270,9 +281,11 @@ class Land:
                 if inactive:
                     why = (why + "; " if why else "") + f"{flat(chr(10).join(inactive))} inactive after restart"
                 # The stash still holds the home's changes: the touched files are as landed, so the revert is clean.
-                revert = deploy.revert_landing(ld, old, new, files, why)
+                revert = deploy.revert_landing(ld, wt, new, why)
                 if revert:
                     ld.landed = False
+                    if follow := Git(home, exe=g.exe).follow("main"):
+                        ld.warn(f"the revert is on origin but the home could not pull it: {follow}")
                     if built:
                         deploy.undo_build(home)
                     still = deploy.restart(ld, svc, units)
@@ -283,8 +296,8 @@ class Land:
                                                    + (f", still inactive: {flat(chr(10).join(still))}" if still else "")
                                                    + f". To land again: in {wt}, git rebase --reapply-cherry-picks main, fix, "
                                                      f"commit, rerun bin/land {slug}")
-                raise ld.refuse(5, "inactive", f"{why}; the revert of {old}..{new} FAILED, main still holds it: the home "
-                                               f"(git status) and the stash {stash.sha or '(none)'} need the Director")
+                raise ld.refuse(5, "inactive", f"{why}; the revert of {old}..{new} FAILED, it is not on origin: main "
+                                               f"still holds the landing; the home (git status) and the stash {stash.sha or '(none)'} need the Director")
             if units:
                 ld.say(f"restarted {' '.join(units)}, active")
         if down:

@@ -70,6 +70,8 @@ class LandCase(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="guildery-land-svc-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = gitfix.clone_tree(self.template, self.tmp / "home")
+        gh = gitfix.origin(self.home, self.tmp)   # a bare origin and a gh shim: a landing goes through a PR
+        os.environ["PATH"] = f"{gh}{os.pathsep}{os.environ['PATH']}"   # restored by the patcher's stop
         self.services = FakeServices()
         self.spawned, self.out, self.err = [], io.StringIO(), io.StringIO()
         self.env = {"LAND_SETTLE_S": "0", "LAND_LOCK_WAIT_S": "0", "LAND_FULL_SUITE": "1",
@@ -128,6 +130,15 @@ class ExitCodes(LandCase):
         self.assertEqual(self.spawned, [("ok", self.git("rev-parse", "main"))])   # the fast run: the whole suite follows
         self.assertIn("land ok: landed", self.out.getvalue())
         self.assertEqual(self.git("log", "-1", "--format=%s"), "change")
+
+    def test_0_the_landing_goes_through_a_pull_request_on_origin(self):
+        self.branch("pr", {"lib.txt": "changed\n"})
+        self.assertEqual(self.land_obj().land("pr"), 0, self.err.getvalue())
+        self.assertEqual(self.git("rev-parse", "origin/main"), self.git("rev-parse", "main"))
+        self.assertEqual(self.git("-C", str(self.tmp / "origin.git"), "branch", "--list", "land/*"), "")
+        calls = (self.tmp / "gh.log").read_text().splitlines()
+        self.assertEqual([c.split()[0:2] for c in calls if c.startswith("pr merge") or "/pulls" in c], [["api", "-X"], ["pr", "merge"]])
+        self.assertEqual(self.events()[-1]["commits"], [self.git("rev-parse", "--short", "main")])   # GitHub's squash, not the pushed one
 
     def test_0_a_three_commit_branch_lands_as_one_commit(self):
         wt = self.tmp / "tri"
@@ -188,7 +199,7 @@ class ExitCodes(LandCase):
         self.assertTrue(wt.exists())
         self.assertNotEqual(self.git("branch", "--list", "net0"), "")
 
-    def test_1_main_moved_after_the_squash_is_refused_and_rerun_lands(self):
+    def test_0_origin_moved_meanwhile_lands_anyway_when_github_sees_no_conflict(self):
         wt = self.branch("mv", {"lib.txt": "changed\nmiddle\nend\n"})
         test, first = self, True
 
@@ -198,21 +209,92 @@ class ExitCodes(LandCase):
                 first = False
                 (test.home / "other.txt").write_text("main moved\n")
                 test.git("commit", "-qam", "main moves")
+                test.git("push", "-q", "origin", "main")
             return FakeServices()
-        self.services = None
-        count = int(self.git("rev-list", "--count", "main"))
         land = Land(self.home, services=moving, sleep=lambda s: None, env=self.env, spawn=lambda slug, sha: None,
                     out=self.out, err=self.err)
-        self.assertEqual(land.land("mv"), 1)
-        self.assertEqual(self.refusal()["reason"], "merge")
-        moved = self.git("rev-parse", "main")
-        self.assertEqual(self.git("log", "-1", "--format=%s", moved), "main moves")
-        self.assertTrue(wt.exists())
-        self.assertNotEqual(self.git("branch", "--list", "mv"), "")
-        self.services = FakeServices()
-        self.assertEqual(self.land_obj().land("mv"), 0, self.err.getvalue())
-        self.assertEqual(int(self.git("rev-list", "--count", "main")), count + 2)
-        self.assertEqual(self.git("rev-parse", "main^"), moved)
+        self.assertEqual(land.land("mv"), 0, self.err.getvalue())
+        self.assertEqual((self.home / "other.txt").read_text(), "main moved\n")
+        self.assertEqual((self.home / "lib.txt").read_text(), "changed\nmiddle\nend\n")
+        self.assertEqual(self.git("rev-parse", "origin/main"), self.git("rev-parse", "main"))
+        self.assertFalse(wt.exists())
+
+    def other_pushes(self, rel, text):
+        """Another instance of the Guildery pushes a commit to origin's main."""
+        other = self.tmp / "other"
+        subprocess.run(["git", "clone", "-q", str(self.tmp / "origin.git"), str(other)], check=True, capture_output=True)
+        (other / rel).write_text(text)
+        self.git("add", rel, cwd=other)
+        self.git("commit", "-qm", "another instance", cwd=other)
+        self.git("push", "-q", "origin", "main", cwd=other)
+
+    def test_0_what_another_instance_pushed_is_pulled_first_and_the_branch_rebases_on_it(self):
+        self.branch("ff", {"lib.txt": "changed\nmiddle\nend\n"})
+        self.other_pushes("other.txt", "from afar\n")
+        self.assertEqual(self.land_obj().land("ff"), 0, self.err.getvalue())
+        self.assertEqual((self.home / "other.txt").read_text(), "from afar\n")
+        self.assertEqual((self.home / "lib.txt").read_text(), "changed\nmiddle\nend\n")
+        self.assertEqual(self.git("rev-parse", "origin/main"), self.git("rev-parse", "main"))
+
+    def refused_by_github(self, slug, switch):
+        wt = self.branch(slug, {"lib.txt": "changed\nmiddle\nend\n"})
+        (self.tmp / "ghbin" / switch).write_text("")
+        main, pushed = self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")
+        self.assertEqual(self.land_obj().land(slug), 1)
+        self.assertEqual(self.refusal()["reason"], "github")
+        self.assertEqual((self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")), (main, pushed))
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.tmp / "origin.git"), pushed)
+        self.assertTrue(wt.is_dir())
+        self.assertEqual(self.git("branch", "--list", slug), f"+ {slug}")
+
+    def test_1_github_unreachable_is_refused_with_no_local_fallback(self):
+        self.refused_by_github("off", "gh-offline")
+
+    def test_1_a_merge_github_refuses_closes_the_pr_and_is_refused(self):
+        self.refused_by_github("conf", "gh-conflict")
+        calls = (self.tmp / "gh.log").read_text().splitlines()
+        self.assertTrue(any("pulls/1" in c and "PATCH" in c and "closed" in c for c in calls), calls)
+        self.assertEqual(self.git("-C", str(self.tmp / "origin.git"), "branch", "--list", "land/*"), "")
+
+    def test_1_no_origin_is_refused_and_nothing_merged(self):
+        wt = self.branch("noorigin", {"lib.txt": "changed\nmiddle\nend\n"})
+        self.git("remote", "remove", "origin")
+        main = self.git("rev-parse", "main")
+        self.assertEqual(self.land_obj().land("noorigin"), 1)
+        self.assertEqual(self.refusal()["reason"], "origin")
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertTrue(wt.is_dir())
+
+    def test_1_a_main_ahead_of_origin_is_refused_and_nothing_is_pushed(self):
+        self.branch("ahead", {"lib.txt": "changed\nmiddle\nend\n"})
+        (self.home / "other.txt").write_text("local only\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "local lead")
+        main, pushed = self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")
+        self.assertEqual(self.land_obj().land("ahead"), 1)
+        self.assertEqual(self.refusal()["reason"], "origin")
+        self.assertIn("bin/sync", self.err.getvalue())
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.tmp / "origin.git"), pushed)
+        self.assertFalse((self.tmp / "gh.log").exists())
+
+    def test_1_a_main_diverged_from_origin_is_refused(self):
+        self.branch("div", {"lib.txt": "changed\nmiddle\nend\n"})
+        (self.home / "other.txt").write_text("local only\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "local lead")
+        self.other_pushes("far.txt", "from afar\n")
+        self.assertEqual(self.land_obj().land("div"), 1)
+        self.assertEqual(self.refusal()["reason"], "origin")
+
+    def test_4_the_homes_work_clashing_with_what_origin_brought_stops_the_landing(self):
+        self.branch("clash", {"lib.txt": "branch\nmiddle\nend\n"})
+        self.other_pushes("lib.txt", "far\nmiddle\nend\n")
+        (self.home / "lib.txt").write_text("home\nmiddle\nend\n")
+        main = self.git("rev-parse", "main")
+        self.assertEqual(self.land_obj().land("clash"), 4)
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertEqual((self.home / "lib.txt").read_text(), "home\nmiddle\nend\n")
 
     def test_1_nothing_to_land_and_a_held_lock(self):
         self.git("branch", "same")
@@ -231,6 +313,7 @@ class ExitCodes(LandCase):
         wt = self.branch("clash", {"lib.txt": "branch\nmiddle\nend\n"})
         (self.home / "lib.txt").write_text("main\nmiddle\nend\n")
         self.git("commit", "-qam", "main moves")
+        self.git("push", "-q", "origin", "main")
         before = self.git("rev-parse", "clash")
         self.assertEqual(self.land_obj().land("clash"), 2)
         ev = self.refusal()
@@ -287,7 +370,9 @@ class ExitCodes(LandCase):
         with mock.patch.dict(os.environ, {"GIT_AUTHOR_DATE": "2020-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"}):
             wt = self.branch("r", {"bin/responder": "#!/usr/bin/env python3\nprint(1)\n"})
         self.assertEqual(self.land_obj().land("r"), 5, self.err.getvalue())
-        self.assertIn("Revert r landing", self.git("log", "-1", "--format=%s"))
+        self.assertIn("Revert r landing", self.git("log", "-1", "--format=%s", "origin/main"))   # the revert went through a PR
+        self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "origin/main"))   # no local commit
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt), "r")   # the worktree is back on its branch
         self.assertFalse((self.home / "bin/responder").exists())
         self.assertEqual(self.services.restarted, ["guildery-responder", "guildery-responder"])
         ev = self.refusal()
@@ -338,11 +423,13 @@ class FullSuite(LandCase):
         (self.home / "bin/notify").chmod(0o755)
         self.git("add", "bin/notify")
         self.git("commit", "-qm", "notify")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         self.branch("late", {"tests/fail": "1\n"})
         self.env = dict(self.env)
         # the fast run passes (the stub's fail flag is read by the whole suite only through `tests/fail`): land by hand
         (self.home / "bin/test").write_text(STUB_TEST.replace('[ ! -e tests/fail ] ||', '[ "${1:-}" = --fast ] || [ ! -e tests/fail ] ||'))
         self.git("commit", "-qam", "stub")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         self.assertEqual(self.land_obj().land("late"), 0, self.err.getvalue())
         landed = self.git("rev-parse", "main")
         self.land_obj().full_suite("late", landed)
@@ -362,6 +449,7 @@ class Batched(LandCase):
         self.now = 1_000_000.0
         (self.home / "bin/test").write_text(STUB_TEST.replace('[ ! -e tests/fail ] ||', '[ "${1:-}" = --fast ] || [ ! -e tests/fail ] ||'))
         self.git("commit", "-qam", "stub")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
 
     def land_obj(self, **kw):
         return super().land_obj(clock=lambda: self.now, **kw)
@@ -425,6 +513,7 @@ class Batched(LandCase):
         (self.home / "bin/notify").chmod(0o755)
         self.git("add", "bin/notify")
         self.git("commit", "-qm", "notify")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         self.env["LAND_FULL_BATCH"] = "3"
         self.land_n("a", "b")
         self.branch("c", {"tests/fail": "1\n"})
@@ -444,6 +533,7 @@ class Batched(LandCase):
         (self.home / "tests/fail").unlink()
         self.git("rm", "-q", "tests/fail")
         self.git("commit", "-qm", "fix")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         self.env["LAND_FULL_BATCH"] = "1"
         self.land_n("d")
         self.assertEqual(self.waiting(), ["a", "b", "c", "d"])

@@ -15,6 +15,7 @@ import tempfile
 import time
 import unittest
 
+from tests import gitfix
 from tests.support import ROOT, tmp_home
 
 STUB_TEST = """#!/usr/bin/env bash
@@ -85,7 +86,8 @@ case "$1" in
 esac
 ''')
         (shim / "pnpm").chmod(0o755)
-        self.env = dict(self.env, PATH=f"{shim}:{self.env['PATH']}")
+        gh = gitfix.origin(self.home, self.tmp)   # a bare origin and a gh shim: a landing goes through a PR
+        self.env = dict(self.env, PATH=f"{gh}:{shim}:{self.env['PATH']}")
 
     def git(self, *args, cwd=None):
         return subprocess.run(["git", "-C", str(cwd or self.home), *args], check=True,
@@ -125,6 +127,15 @@ esac
 
 
 class Land(LandCase):
+    def test_the_landing_goes_through_a_pull_request_on_origin(self):
+        self.branch("viapr", {"lib.txt": "changed\n"})
+        r = self.land("viapr")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git("rev-parse", "origin/main"), self.git("rev-parse", "main"))
+        self.assertEqual(self.git("-C", str(self.tmp / "origin.git"), "branch", "--list", "land/*"), "")
+        calls = (self.tmp / "gh.log").read_text().splitlines()
+        self.assertEqual([c.split()[0:2] for c in calls if c.startswith("pr merge") or "/pulls" in c], [["api", "-X"], ["pr", "merge"]])
+
     def test_an_ordinary_branch_lands_under_mains_judge(self):
         wt = self.branch("plain", {"lib.txt": "changed\n", "tests/paths.py": 'PATHS = {"m": {}}\n'})
         self.commit(wt, {"extra.txt": "second\n"})
@@ -133,6 +144,7 @@ class Land(LandCase):
             "set -uo pipefail\n", "set -uo pipefail\necho \"judge: main's\" >&2\n", 1)
         (self.home / "bin/land").write_text(mark)
         self.git("commit", "-qam", "main's judge")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         r = self.land("plain", from_wt=wt)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("judge: main's", r.stderr)
@@ -259,6 +271,7 @@ echo "Ran 3 tests in 0.001s"
         wt = self.branch("conf", {"lib.txt": "branch\n"})
         (self.home / "lib.txt").write_text("main\n")
         self.git("commit", "-qam", "main moves")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         head = self.git("rev-parse", "conf")
         r = self.land("conf")
         self.assertEqual(r.returncode, 2, r.stderr)
@@ -320,6 +333,7 @@ echo "Ran $(grep -c . tests/cases) tests in 0.001s"
         (self.home / "bin/notify").chmod(0o755)
         self.git("add", "bin/notify")
         self.git("commit", "-qm", "notify stand-in")
+        self.git("push", "-q", "origin", "main")   # what origin holds is what main holds
         self.branch("late", {"bin/test": self.fast_bin_test(), "tests/full-fail": "1\n", "lib.txt": "late\n"})
         r = self.land("late")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -511,7 +525,8 @@ esac
         self.assertEqual(r.returncode, 5, r.stderr)
         self.assertIn("guildery-console2 inactive after restart", r.stderr)
         self.assertIn("--reapply-cherry-picks", r.stderr)
-        self.assertIn("Revert v2 landing", self.git("log", "-1", "--format=%s"))
+        self.assertIn("Revert v2 landing", self.git("log", "-1", "--format=%s", "origin/main"))
+        self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "origin/main"))
         self.assertEqual((self.home / "console2/app/page.txt").read_text(), "v1")
         self.assertEqual((self.home / "console2/.output/server/index.mjs").read_text(), good)
         self.assertEqual(self.restarts()[-2:], ["guildery-console2", "guildery-console2"])

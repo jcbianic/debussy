@@ -5,7 +5,8 @@ import re
 import shutil
 from pathlib import Path
 
-from guildery.service._land_ctx import Landing, Services, flat, run_merged
+from guildery.service._land_ctx import Landing, Refused, Services, flat, run_merged
+from guildery.service._land_remote import ship
 
 _LIB = re.compile(r"bin/lib/.*")
 _GATEWAY = re.compile(r"bin/gateway|console2/gateway/.*")
@@ -90,13 +91,19 @@ def restart(ld: Landing, svc: Services, units: "list[str]") -> "list[str]":
     return [u for u in units if not svc.is_active(u)]
 
 
-def revert_landing(ld: Landing, old: str, new: str, files: "list[str]", why: str) -> "str | None":
-    """Revert old..new as one new commit of the touched paths only (the home's index may hold the Director's staged changes).
-    The short id of the revert, None when it failed."""
-    if not ld.git.ok("revert", "--no-commit", f"{old}..{new}"):
-        return None
+def revert_landing(ld: Landing, wt: Path, new: str, why: str) -> "str | None":
+    """Revert `new` (the landed commit only) as a PR: in the card's worktree, detached on origin/main, the revert is committed,
+    shipped and squash-merged, the branch checked out again (also on failure). The short id of the revert on origin, None when
+    it did not get there (nothing is left committed anywhere)."""
+    w = ld.git_of(wt)
     msg = f"Revert {ld.slug} landing ({flat(ld.commits)}): {why} (bin/land)"
-    paths = ["--", *(f":(literal){f}" for f in files)] if files else []
-    if ld.git.run("commit", "-q", "-m", msg, *paths).code:
+    try:
+        if not (w.ok("checkout", "-q", "--detach", "origin/main") and w.ok("revert", "--no-commit", new)
+                and w.ok("commit", "-q", "-m", msg)):
+            return None
+        return ld.git.out("rev-parse", "--short", ship(ld, w.out("rev-parse", "HEAD"), msg))
+    except Refused:
         return None
-    return ld.git.out("rev-parse", "--short", "HEAD")
+    finally:
+        w.run("revert", "--abort")
+        w.run("checkout", "-q", ld.slug)
