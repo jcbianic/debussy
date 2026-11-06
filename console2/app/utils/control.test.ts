@@ -1,8 +1,14 @@
 // Tests de l'onglet « Maintenant » : plafond → file, plafonds de groupe, parts de quota, éléments à traiter.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allSessions } from "../data/mock.ts";
+import { allCards, allSessions, allThreads, contexts } from "../data/mock.ts";
 import { applyCeiling, attentionItems, capGroup, ceilingPreview, describeCeiling, isLive, moveSession, nudgeSession, pauseGroup, pauseSession, projectWindow, quotaShare, raiseLimit, resumeSession, slotsUsed, stopSession } from "./control.ts";
+
+test("la démo ne connaît que Self et Tempo", () => {
+  assert.deepEqual(contexts.map((c) => c.id), ["self", "tempo"]);
+  const known = new Set(["self", "tempo"]);
+  for (const l of [allCards, allSessions, allThreads]) assert.ok(l.every((x) => known.has(x.context)));
+});
 
 const fresh = () => structuredClone(allSessions);
 const count = (l: ReturnType<typeof fresh>, f: (s: (typeof allSessions)[number]) => boolean) => l.filter(f).length;

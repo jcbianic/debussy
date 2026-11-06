@@ -10,7 +10,7 @@ const STEP_HINTS: Record<string, string> = {
   framing: "L'agent rédige le cadrage", "awaiting-verdict": "Attend ton go", building: "Une session construit", validation: "Attend ton œil sur l'avant/après", "go-sent": "Go donné : aucune session ne tourne encore", review: "Revue indépendante",
   landing: "Branche prête ou PR ouverte : rebase, tests, fusion", delivered: "PR fusionnée dans main", rejected: "Refusé au verdict", closed: "Fermée avant la fin",
 };
-const CONTEXT_COLORS: Record<string, string> = { self: "var(--sk-accent)", data: "var(--sk-info)", tempo: "var(--sk-human)", libon: "var(--sk-info)", perso: "var(--sk-human)" };
+const CONTEXT_COLORS: Record<string, string> = { self: "var(--sk-accent)", tempo: "var(--sk-human)", libon: "var(--sk-info)", perso: "var(--sk-human)" };
 
 const stoppedProp = (c: CardView) => {
   const stopped = cardStopped(c);

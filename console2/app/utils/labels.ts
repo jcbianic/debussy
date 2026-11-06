@@ -13,8 +13,8 @@ export const L = {
   // Le nom de l'instance vient du snapshot (brandNameOf) : jamais écrit ici. `title` : le fil d'Ariane des Releases (pages/releases/index.vue).
   brand: { poweredBy: "sur Debussy", self: (name: string) => `${name} s'améliore`, selfScope: (name: string) => `${name} s'améliore lui-même`, title: "Debussy" },
 
-  boards: { self: "Auto-amélioration", production: "Production", productionSoonTitle: "Board de production",
-    productionSoon: "Les boards Data et Tempo arrivent avec les workflows de production du cœur. Pour l'instant, Debussy ne gère que l'auto-amélioration." },
+  boards: { self: "Auto-amélioration", production: "Production", productionSoonTitle: "Board de production", productionAll: "tous les contextes de production",
+    productionSoon: "Les boards de production arrivent avec les workflows de production du cœur. Pour l'instant, Debussy ne gère que l'auto-amélioration." },
 
   header: {
     home: "Accueil", breadcrumb: "Fil d'Ariane", openNav: "Ouvrir la navigation", simulated: "Données simulées",

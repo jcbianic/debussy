@@ -52,6 +52,16 @@ class Mauricio(unittest.TestCase):
                 # bytes, not text: the instance ships a binary logo (imagery/logo.png), still checked
                 self.assertNotIn(b"inklyne", p.read_bytes().lower(), p)
 
+    def test_production_contexts_and_sidebar(self):
+        # The Director retired the Data delivery context (the Data department stays): only Tempo is left.
+        self.assertFalse((SRC / "contexts/data.json").exists())
+        links = json.loads((SRC / "operating/sidebar.json").read_text())["links"]
+        self.assertEqual([lk["context"] for lk in links if "context" in lk], ["tempo"])
+        for lk in links:
+            if "context" in lk:
+                with self.subTest(context=lk["context"]):
+                    self.assertTrue((SRC / f"contexts/{lk['context']}.json").is_file())
+
     def test_json_valid(self):
         files = list(SRC.rglob("*.json"))
         self.assertTrue(files)

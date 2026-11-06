@@ -34,7 +34,7 @@ Seuls la typographie, la palette, la densité et le rendu de carte et de colonne
 ### Sidebar
 - Rôle : identité, contexte, navigation. Repliable en rail d'icônes (⌘B, mémorisé) ; en largeur étroite, tiroir ouvert par le menu du header.
 - Marque : logo et nom de l'instance (MAURICIO). Debussy n'apparaît qu'en sous-titre.
-- Contexte (Tous, Self, Data, Tempo) : sélecteur sous la marque, raccourci C puis 0-3. Il filtre ce que la barre montre (compteurs, board de production), les sessions et les fils.
+- Contexte (Tous, Self, Tempo) : sélecteur sous la marque, raccourci C puis 0-2. Il filtre ce que la barre montre (compteurs, board de production), les sessions et les fils.
 - Source des contextes : « Self » existe toujours ; l'instance déclare les autres dans `contexts.json` à sa racine (`{"contexts":[{"id":"libon","label":"Libon"}]}`). Le cœur les sert dans le snapshot (capacités `contexts` et `production-board`, absentes sans déclaration, donc sélecteur masqué). Une tâche naît dans le contexte actif (commande `problem` avec `context`) ; « Tous » et « Self » la laissent dans Self. Le contexte étiquette la carte : le dépôt de livraison reste unique.
 - Flux : « Prochain à trancher » (le plus ancien cadrage en attente, tous boards) et total « N à trancher ou répondre » ; Production, Auto-amélioration, Conversations. Badge plein = à toi, badge en contour = non lus.
 - Signature : sous Production et Auto-amélioration, un mini-pipeline segmenté (Cadrage, À trancher, Construction, Review, Atterrissage), largeur proportionnelle au nombre de cartes ; l'ambre est ce qui attend l'humain.

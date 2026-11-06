@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Le contexte filtre tout ce que la barre montre (compteurs, board de production), les sessions et les fils.
-// Raccourcis : C puis 0 (tous), 1 (Self), 2 (Data), 3 (Tempo).
+// Raccourcis : C puis 0 (tous), puis 1, 2… dans l'ordre des contextes déclarés.
 defineProps<{ collapsed?: boolean }>();
 const { context, contexts, contextInfo, agentsSwitch, contextAgents, setContextAgents } = useConsole();
 type Ctx = string;

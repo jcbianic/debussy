@@ -23,3 +23,9 @@ test("la tuile : « Ouvrir la carte » remplace « Voir le fil », les cases du 
   assert.equal(L.tile.totalTime, "Temps total cumulé"); assert.equal(L.tile.totalCost, "Coût cumulé");
   assert.equal(L.tile.orchestrated, "Orchestrée"); // la fiche (card/Head.vue) la garde
 });
+
+test("les textes du board de production ne nomment aucun contexte", () => {
+  assert.equal(L.boards.productionAll, "tous les contextes de production");
+  assert.doesNotMatch(L.boards.productionAll, /\bData\b|\bTempo\b/);
+  assert.doesNotMatch(L.boards.productionSoon, /\bData\b|\bTempo\b/);
+});

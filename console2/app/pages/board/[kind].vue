@@ -26,7 +26,7 @@ const brandName = computed(() => brandNameOf(gw.snapshot.value));
 useHead({ title: computed(() => `${kind === "self" ? L.boards.self : L.boards.production} · ${brandName.value}`) });
 // Le board de production prend la couleur de son contexte ; l'auto-amélioration garde celle de l'instance.
 const accent = computed(() => (kind === "self" ? "var(--sk-accent)" : contextInfo.value && contextInfo.value.id !== "self" ? contextInfo.value.color : "var(--sk-ink3)"));
-const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.value) : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : "Data et Tempo"));
+const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.value) : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : L.boards.productionAll));
 // « Nouvelle tâche » de l'en-tête : la modale s'ouvre sur le contexte du board (utils/newTask.ts).
 const { openNewTask } = useOverlays();
 const addHere = () => openNewTask({ from: "board", context: boardContext(kind, ctxFilter.value) });

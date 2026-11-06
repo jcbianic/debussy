@@ -169,6 +169,11 @@ test("la phrase désactivé / réactivé d'un board câblé n'ajoute rien : seul
 test("la démo est à la forme de GET /api/roles et ses résumés disent ce que ses rôles portent", async () => {
   const { demoRoles } = await import("../data/mock.ts");
   assert.ok(demoRoles.roles.length > 0);
+  assert.deepEqual(demoRoles.boards.map((b) => b.id), ["self", "tempo"]);
+  const states = new Set(demoRoles.roles.flatMap((r) => Object.values(r.boards).map((b) => b!.state)));
+  for (const s of ["inherit", "over", "off", "offInh", "re"] as const) assert.ok(states.has(s), `la démo montre l'état ${s}`);
+  assert.ok(demoRoles.roles.some((r) => r.boards.tempo!.skill.state === "over" && !r.boards.tempo!.skill.applied), "la démo montre un skill surchargé non appliqué");
+  assert.ok(demoRoles.roles.every((r) => !("data" in r.boards)), "la démo n'a pas de board data");
   for (const b of demoRoles.boards) {
     const on = demoRoles.roles.map((r) => r.boards[b.id]!);
     const fields = on.filter((r) => r.state !== "off" && r.state !== "offInh").reduce((n, r) => n + (["model", "effort", "budget", "skill"] as const).filter((f) => r[f].state === "over").length, 0);

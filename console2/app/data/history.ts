@@ -38,7 +38,7 @@ const QUOTA_FACTOR: Record<Model, number> = { opus: 0.72, sonnet: 0.9, haiku: 1.
 const MAX_TURNS = defaultLevers(HIST_CEILING).maxTurns;
 // Les tâches de chaque contexte : l'identifiant avance avec le temps (une tâche dure un jour ou deux).
 const TASKS: Record<string, { prefix: string; first: number; count: number }> = {
-  self: { prefix: "si-", first: 100, count: 45 }, data: { prefix: "da-", first: 1, count: 21 }, tempo: { prefix: "te-", first: 1, count: 7 },
+  self: { prefix: "si-", first: 100, count: 45 }, tempo: { prefix: "te-", first: 1, count: 7 },
 };
 
 export function generateHistory(): HistSession[] {
@@ -52,7 +52,7 @@ export function generateHistory(): HistSession[] {
     for (let i = 0; i < n; i++) {
       const activity = pickW(Object.fromEntries(ACTIVITIES.map((a) => [a, PROFILES[a].w])) as Record<Activity, number>);
       const p = PROFILES[activity];
-      const context = pickW({ self: 0.55, data: 0.28, tempo: 0.17 }) as Context;
+      const context = pickW({ self: 0.55, tempo: 0.17 }) as Context;
       const t = TASKS[context]!;
       const task = p.task ? `${t.prefix}${String(t.first + Math.min(t.count - 1, Math.max(0, Math.floor(((HISTORY_DAYS - d) / HISTORY_DAYS) * t.count + (R() * 3 - 1.5))))).padStart(4, "0")}` : null;
       const where = R() < p.cloud ? "cloud" : "local";

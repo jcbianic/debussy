@@ -575,7 +575,6 @@ const sid = (seed: number) => `s-${8700 + (seed % 90)}`;
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28);
 const PATHS: Record<Card["context"], string[]> = {
   self: ["src/console.ts", "src/session.ts", "prompts/dev-debussy.md"],
-  data: ["queries/retention.sql", "dashboards/corridors.yml", "queries/revenu.sql"],
   tempo: ["src/duree.ts", "src/fuseaux.ts", "src/session.ts"],
 };
 
@@ -867,16 +866,6 @@ const PISTES: Record<string, () => PisteSet> = {
       pros: ["Occupe le moins de place.", "Indépendant de la langue."], cons: ["Icône ambiguë pour un nouveau venu.", "Moins accessible sans libellé."],
       screens: [SC("p-icone-1", "Barre de menu, icône + compteur", X("bar", "Debussy", "Debussy"), X("badge", "↓ 3", "↓ 3", "warn"), X("row", "3 commits de retard", "3 commits behind"), X("button", "Voir le détail", "View details"))] },
   ] }),
-  "da-0020": () => ({ question: "Comment présenter la rétention à 30 jours ?", pistes: [
-    { id: "p-courbe", title: "Courbe par cohorte", recommended: true, session: "s-9102",
-      summary: "Une courbe de rétention par cohorte mensuelle d'inscription, sur 30 jours.",
-      pros: ["La forme de la chute se lit d'un coup d'œil.", "Compare facilement deux cohortes."], cons: ["Illisible au-delà de 6 cohortes superposées."],
-      screens: [SC("p-courbe-1", "Rétention J+30 par cohorte", X("bar", "Corridors", "Corridors"), X("title", "Rétention à 30 jours", "30-day retention"), X("chart", "Courbes par cohorte", "Cohort curves", "accent", "6 cohortes"), X("badge", "J+30 : 41 %", "D+30: 41%", "ok"), X("button", "Exporter", "Export"))] },
-    { id: "p-tableau", title: "Tableau de cohortes", session: "s-9102",
-      summary: "Un tableau cohortes × jours, coloré selon le taux de rétention.",
-      pros: ["Montre toutes les cohortes sans superposition.", "Valeurs exactes lisibles."], cons: ["La tendance se lit moins vite.", "Prend plus de hauteur."],
-      screens: [SC("p-tableau-1", "Tableau des cohortes", X("bar", "Corridors", "Corridors"), X("title", "Rétention à 30 jours", "30-day retention"), X("row", "Sept. · 1 240 inscrits · 41 %", "Sep. · 1,240 sign-ups · 41%"), X("row", "Août · 1 310 inscrits · 38 %", "Aug. · 1,310 sign-ups · 38%"), X("row", "Juil. · 1 105 inscrits · 44 %", "Jul. · 1,105 sign-ups · 44%"), X("input", "Filtrer par corridor", "Filter by corridor"))] },
-  ] }),
 };
 
 const visualFor = (card: Card): VisualEvidence | undefined => {
@@ -896,12 +885,6 @@ const visualFor = (card: Card): VisualEvidence | undefined => {
       expected: "Le message passe de la phrase longue à « v1 : −3 » et reste sur une ligne ; le détail s'affiche au survol.",
       before: SC("k-menu-b", "Avant", X("bar", "Debussy", "Debussy"), X("text", "Ta version v1 a 3 commits de retard sur le cœur, mets à jour dès que possible.", "Your v1 copy is 3 commits behind the core, update soon.", "warn")),
       after: SC("k-menu-a", "Après", X("bar", "Debussy", "Debussy"), X("text", "v1 : −3", "v1: −3", "warn"), X("button", "Détail", "Details")) },
-  ] };
-  if (card.task === "da-0020") return { head: "9c1e4a7", keys: [
-    { id: "k-retention", name: "Dashboard corridors, bloc rétention", commit: "3b7f0d2", capturedMin: 25, devices: ["desktop"], langs: ["fr"], themes: ["light", "dark"],
-      expected: "Le bloc « Rétention à 30 jours » affiche la courbe de la cohorte de septembre et la valeur J+30.",
-      before: SC("k-retention-b", "Avant", X("bar", "Corridors", "Corridors"), X("title", "Revenu", "Revenue"), X("chart", "Revenu par corridor", "Revenue by corridor", "accent")),
-      after: SC("k-retention-a", "Après", X("bar", "Corridors", "Corridors"), X("title", "Revenu", "Revenue"), X("chart", "Revenu par corridor", "Revenue by corridor", "accent"), X("title", "Rétention à 30 jours", "30-day retention"), X("chart", "Courbe de la cohorte", "Cohort curve", "ok", "41 %")) },
   ] };
   return undefined;
 };

@@ -46,7 +46,6 @@ const f = (title: string, o: Partial<Record<string, string>> = {}) => ({
 
 export const contexts: { id: Context; label: string; hint: string; color: string }[] = [
   { id: "self", label: "Self", hint: "Auto-amélioration de Mauricio", color: "var(--sk-accent)" },
-  { id: "data", label: "Data", hint: "Analyses et métriques Libon", color: "var(--sk-info)" },
   { id: "tempo", label: "Tempo", hint: "Projet Tempo", color: "var(--sk-human)" },
 ];
 
@@ -156,7 +155,7 @@ export const releases: Release[] = [
 // Cloud : plafond de sessions simultanées et budget du jour (simulés).
 export const cloud = { maxSessions: 6, budgetDay: 20 };
 
-// Rôles et modèles de la démo (exemple, à la forme de `GET /api/roles`) : quelques rôles, trois boards. Les valeurs, les skills et les surcharges
+// Rôles et modèles de la démo (exemple, à la forme de `GET /api/roles`) : quelques rôles, deux boards. Les valeurs, les skills et les surcharges
 // sont inventés ; un vrai cœur répond ce qu'il lit dans operating/model-policy.json, guildery.conf et contexts/<id>.json.
 const rf = <V>(value: V, source: string, applied = true): RoleField<V> => ({ value, source, applied });
 const POLICY = "operating/model-policy.json";
@@ -169,11 +168,11 @@ const inheritBoard = (t: RoleTemplate, state: BoardRole["state"] = t.enabled.val
   const h = <V>(f: RoleField<V>): BoardRoleField<V> => ({ ...f, state: "inherit" });
   return { state, model: h(t.model), effort: h(t.effort), budget: h(t.budget), skill: h(t.skill), enabled: h(t.enabled) };
 };
-const demoRole = (key: string, dept: string | null, template: RoleTemplate, boards: Partial<Record<"tempo" | "data", Partial<BoardRole>>> = {}): RoleView => ({
+const demoRole = (key: string, dept: string | null, template: RoleTemplate, boards: Partial<Record<"tempo", Partial<BoardRole>>> = {}): RoleView => ({
   key, dept, session: true, template,
-  boards: { self: inheritBoard(template), tempo: { ...inheritBoard(template), ...boards.tempo }, data: { ...inheritBoard(template), ...boards.data } },
+  boards: { self: inheritBoard(template), tempo: { ...inheritBoard(template), ...boards.tempo } },
 });
-// Les deux boards de la démo ne sont pas câblés : leurs surcharges sont montrées, non appliquées (comme le cœur les sert).
+// Le board Tempo de la démo n'est pas câblé : ses surcharges sont montrées, non appliquées (comme le cœur les sert).
 const overField = <V>(value: V, file: string, applied = false): BoardRoleField<V> => ({ value, source: `surchargé · ${file}`, state: "over", applied });
 const noField: BoardRoleField<null> = { value: null, source: "sans objet", state: "na", applied: false };
 const buildTemplate = demoTemplate("default", { budget: 30, alert: 10, skill: "tdd" });
@@ -186,17 +185,15 @@ export const demoRoles: RolesView = {
   skills: ["tdd", "code-review", "grilling"],
   boards: [
     { id: "self", label: "Self", wired: true, why: null, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 } },
-    { id: "tempo", label: "Tempo", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 1, disabled: 1, reenabled: 0 } },
-    { id: "data", label: "Data", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/data.json", faults: [], summary: { fields: 2, disabled: 0, reenabled: 1 } },
+    { id: "tempo", label: "Tempo", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 2, disabled: 1, reenabled: 1 } },
   ],
   roles: [
     demoRole("grill", "product", demoTemplate("slow", { skill: "grilling" })),
-    demoRole("shaper", null, shaperTemplate, { data: { state: "re", enabled: overField(true, "contexts/data.json") } }),
+    demoRole("shaper", null, shaperTemplate, { tempo: { state: "re", enabled: overField(true, "contexts/tempo.json") } }),
     demoRole("build", "tech", buildTemplate, {
       tempo: { state: "off", model: noField, effort: noField, budget: noField, skill: noField, enabled: overField(false, "contexts/tempo.json") },
-      data: { state: "over", budget: overField(15, "contexts/data.json"), skill: overField("code-review", "contexts/data.json", false) },
     }),
-    demoRole("review", "qa", reviewTemplate, { tempo: { state: "over", effort: overField("low", "contexts/tempo.json") } }),
+    demoRole("review", "qa", reviewTemplate, { tempo: { state: "over", effort: overField("low", "contexts/tempo.json"), skill: overField("code-review", "contexts/tempo.json", false) } }),
     demoRole("card", null, demoTemplate("default", { budget: 20, total: 60 })),
   ],
 };
@@ -249,18 +246,14 @@ export const system = {
   },
 };
 
-// Self = l'existant ; Data et Tempo : données synthétiques pour montrer le filtrage par contexte.
+// Self = l'existant ; Tempo : données synthétiques pour montrer le filtrage par contexte.
 const tag = <T extends object>(list: T[], context: Context) => list.map((x) => ({ ...x, context }));
 const mk = (task: string, step: Card["step"], sinceMin: number, title: string, extra: Partial<Card> = {}): Omit<Card, "context"> => ({ task, step, sinceMin, title, trigger: "revue hebdomadaire", ...extra });
-const dataCards = [
-  mk("da-0021", "awaiting-verdict", 70, "MAU de septembre, définition officielle", { framing: { version: 1, status: "awaiting-verdict", fields: f("MAU de septembre, définition officielle", { problem: "Le chiffre publié utilise une définition de MAU antérieure à la définition validée.", evidence: "Écart de 4,2 % entre la datasource certifiée et le tableau de bord.", change: "Recalculer depuis la datasource certifiée et annoter le tableau de bord.", scope: "Requête MAU et annotation du dashboard.", outOfScope: "Les autres métriques d'engagement.", expectedEffect: "Un chiffre unique, cité avec son niveau de confiance.", risk: "Faible : lecture seule." }) } }),
-  mk("da-0020", "building", 33, "Rétention à 30 j, dashboard corridors", { session: "s-9102", unread: 1 }),
-  mk("da-0018", "review", 90, "Écart de revenu Tableau / BigQuery", { session: "s-9099", pr: undefined }),
-  mk("da-0015", "delivered", 800, "Définition d'ARPU au référentiel", { deliveryMin: 19 }),
-];
 const tempoCards = [
   mk("te-0007", "awaiting-verdict", 240, "Durée de session mal comptée", { framing: { version: 1, status: "awaiting-verdict", fields: f("Durée de session mal comptée", { problem: "Les sessions coupées par un changement de réseau sont comptées deux fois.", evidence: "Échantillon synthétique de 40 sessions : 6 doublons.", change: "Fusionner les segments d'une même session sur 5 min.", scope: "Module de calcul de durée.", outOfScope: "L'affichage.", expectedEffect: "Durées moyennes fiables.", risk: "Moyen : change des chiffres historiques." }) } }),
   mk("te-0006", "building", 18, "Tests de fuseaux horaires", { session: "s-9110" }),
+  mk("te-0005", "building", 33, "Durée médiane par fuseau, tableau de bord", { session: "s-9102", unread: 1 }),
+  mk("te-0003", "review", 90, "Écart de durée entre deux sources", { session: "s-9099", pr: undefined }),
   mk("te-0004", "delivered", 1500, "Durées arrondies à la seconde", { deliveryMin: 11 }),
 ];
 // Thèmes : regroupent les cartes terminées (voir BoardColumn). Un thème = le sujet de la tâche, pas son état.
@@ -268,22 +261,17 @@ const THEMES: Record<string, string> = {
   "si-0142": "Chartes", "si-0122": "Chartes", "si-0124": "Chartes", "si-0143": "Cadrage",
   "si-0141": "Mise à jour", "si-0131": "Mise à jour", "si-0139": "Quota", "si-0137": "Atterrissage", "si-0135": "Atterrissage",
   "si-0133": "Atterrissage", "si-0127": "Atterrissage", "si-0126": "Atterrissage", "si-0129": "Livraison", "si-0144": "Revues",
-  "si-0140": "Livraison", "si-0138": "Console", "si-0147": "Cadrage", "si-0120": "Console", "da-0021": "Métriques", "da-0020": "Dashboards", "da-0018": "Métriques", "da-0015": "Métriques",
-  "te-0007": "Durées", "te-0006": "Durées", "te-0004": "Durées",
+  "si-0140": "Livraison", "si-0138": "Console", "si-0147": "Cadrage", "si-0120": "Console",
+  "te-0007": "Durées", "te-0006": "Durées", "te-0005": "Durées", "te-0004": "Durées", "te-0003": "Durées",
 };
-export const allCards: Card[] = [...tag(base, "self"), ...tag(dataCards, "data"), ...tag(tempoCards, "tempo")].map((c) => ({ ...c, theme: THEMES[c.task] }));
-const dataSessions: Omit<Session, "context">[] = [
-  { id: "s-9102", task: "da-0020", agent: "dev-data", profile: "build", state: "running", startedMin: 33, cost: 0.71, budget: 2, turns: 18, maxTurns: 60, where: "local", branch: "feat/retention-30j", activity: "production", model: "sonnet", tokens: 260 },
-  { id: "s-9099", task: "da-0018", agent: "review", profile: "review", state: "waiting-human", startedMin: 90, cost: 0.4, budget: 1.5, turns: 12, maxTurns: 30, where: "local", activity: "review", model: "sonnet", tokens: 130 },
-];
+export const allCards: Card[] = [...tag(base, "self"), ...tag(tempoCards, "tempo")].map((c) => ({ ...c, theme: THEMES[c.task] }));
 const tempoSessions: Omit<Session, "context">[] = [
+  { id: "s-9102", task: "te-0005", agent: "dev-tempo", profile: "build", state: "running", startedMin: 33, cost: 0.71, budget: 2, turns: 18, maxTurns: 60, where: "local", branch: "feat/duree-mediane", activity: "production", model: "sonnet", tokens: 260 },
+  { id: "s-9099", task: "te-0003", agent: "review", profile: "review", state: "waiting-human", startedMin: 90, cost: 0.4, budget: 1.5, turns: 12, maxTurns: 30, where: "local", activity: "review", model: "sonnet", tokens: 130 },
   { id: "s-9110", task: "te-0006", agent: "dev-tempo", profile: "build", state: "running", startedMin: 18, cost: 0.36, budget: 2, turns: 9, maxTurns: 60, where: "cloud", branch: "test/fuseaux", activity: "production", model: "haiku", tokens: 140 },
 ];
-export const allSessions: Session[] = [...tag(baseSessions, "self"), ...tag(dataSessions, "data"), ...tag(tempoSessions, "tempo")];
-const dataThreads: Omit<Thread, "context">[] = [
-  { id: "t-da-0020", title: "Rétention à 30 jours", kind: "session", ref: "s-9102", agent: "dev-data", state: "active", unread: 1, lastMin: 5, messages: [{ id: "m1", from: "agent", author: "dev-data", atMin: 6, text: "J'utilise la définition de rétention du référentiel : utilisateur actif à J+30 parmi la cohorte d'inscription. Je vérifie les cohortes vides." }] },
-];
+export const allSessions: Session[] = [...tag(baseSessions, "self"), ...tag(tempoSessions, "tempo")];
 const tempoThreads: Omit<Thread, "context">[] = [
   { id: "t-te-0007", title: "Durée de session", kind: "card", ref: "te-0007", agent: "cadrage", state: "waiting-you", unread: 1, lastMin: 240, messages: [{ id: "m1", from: "agent", author: "cadrage", atMin: 240, text: "Cadrage v1 proposé. Il attend ton verdict." }] },
 ];
-export const allThreads: Thread[] = [...tag(baseThreads, "self"), ...tag(dataThreads, "data"), ...tag(tempoThreads, "tempo")];
+export const allThreads: Thread[] = [...tag(baseThreads, "self"), ...tag(tempoThreads, "tempo")];
