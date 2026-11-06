@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { useCardProofs } from "~/composables/card-detail/slices";
 // L'onglet Écrans sur un vrai cœur : les captures avant/après produites par la commande de l'instance (ADR 0006).
 import type { CardDetail, Device, Lang, ProofKeyDisplay, ThemeMode } from "~/data/types";
 import { axisAvailable, select, variantAt, type ProofSelection } from "~/utils/cardView";
 
 const props = defineProps<{ detail: CardDetail }>();
-const { can, isSending, reviewProof, regenerateProof, proofDrafts, addProofDraft, removeProofDraft, sendProofDrafts } = useCardDetail(props.detail.task);
+const { can, isSending, reviewProof, regenerateProof, proofDrafts, addProofDraft, removeProofDraft, sendProofDrafts } = useCardProofs(props.detail.task);
 const toast = useToast();
 
 const proofs = computed(() => props.detail.proofs);

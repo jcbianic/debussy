@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import { useCardRuns } from "~/composables/card-detail/slices";
 import type { CardDetail, TestRun, TestFailure } from "~/data/types";
 
 const props = defineProps<{ detail: CardDetail }>();
-const cd = useCardDetail(props.detail.task) as ReturnType<typeof useCardDetail> & { rerun?: (id: string) => void };
+const cd = useCardRuns(props.detail.task);
 const runs = computed(() => props.detail.runs ?? []);
 const results = computed(() => (props.detail.evidence?.captures ?? []).filter((c) => c.kind === "result"));
 const running = computed(() => runs.value.filter((r) => r.state === "running"));
-const rerun = (id: string) => cd.rerun?.(id);
+const rerun = (id: string) => cd.rerun(id);
 // Détail réel du cœur : un résumé par itération de build (pas de commit, de fichier ni de trace), sans relance possible.
 const real = computed(() => !!props.detail.core);
 const gateway = useCapabilities();   // dans setup() : un `useCapabilities()` dans un computed s'exécute hors composant (avertissement inject())

@@ -1,12 +1,13 @@
 // L'orchestrateur de l'onglet Questions : le seul endroit qui lit la fiche (`useCardDetail`), envoie les réponses, dit le résultat par un toast et écoute le clavier.
 // Il donne au présentateur (components/card/QuestionsView.vue) un `vm` (utils/questionsView, pur) et des gestes ; le présentateur ne sait rien d'autre.
+import { useCardQuestions } from "~/composables/card-detail/slices";
 import type { Card, CardDetail, QuestionOption } from "~/data/types";
 import { nextUndrafted, optionForKey, presentQuestions } from "~/utils/questionsView";
 
 export type QuestionsOrchestrator = ReturnType<typeof useQuestionsOrchestrator>;
 
 export function useQuestionsOrchestrator(card: () => Card, fallback: () => CardDetail) {
-  const cd = useCardDetail(card().task);
+  const cd = useCardQuestions(card().task);
   const toast = useToast();
 
   const pos = ref(0);

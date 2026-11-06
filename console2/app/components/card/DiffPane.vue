@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useCardReview } from "~/composables/card-detail/slices";
 import type { CardDetail, DiffFile } from "~/data/types";
 
 const props = defineProps<{ detail: CardDetail }>();
-const { comments, draftCount, addComment, removeComment, sendComments, demo, isSending } = useCardDetail(props.detail.task);
+const { comments, draftCount, addComment, removeComment, sendComments, demo, isSending } = useCardReview(props.detail.task);
 const toast = useToast();
 // Lecture seule tant que le cœur ne sait pas recevoir de commentaires : pas de « + », pas de barre « Renvoyer », pas de brouillons.
 // Une carte livrée aussi (son post-mortem existe) : un retour sur son diff ouvre un correctif, pas une reprise (le cœur le refuse).

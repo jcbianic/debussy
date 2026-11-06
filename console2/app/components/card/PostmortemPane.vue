@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardPostmortem } from "~/composables/card-detail/slices";
 import type { Card, CardDetail } from "~/data/types";
 import { draftOf, LIMITS, OUTCOMES, type PostmortemDraft } from "~/utils/postmortem";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
@@ -14,7 +15,7 @@ const targetAt = computed(() => (pm.value ? Math.min(100, (pm.value.targetMin / 
 
 // ─── Cœur : le post-mortem réel (ADR 0005, 0007) ────────────────────────────────────────────
 // Le déterministe vient du cœur (effet attendu du cadrage, délai contre cible, coût) ; l'issue et le constaté ne viennent que de l'humain.
-const { detail: live, demo, can, recordPostmortem, isSending } = useCardDetail(props.card.task);
+const { detail: live, demo, can, recordPostmortem, isSending } = useCardPostmortem(props.card.task);
 const core = computed(() => (demo.value ? undefined : live.value.core?.postmortem ?? props.detail.core?.postmortem));
 const draft = ref<PostmortemDraft>(draftOf(core.value));
 const editing = ref(false);

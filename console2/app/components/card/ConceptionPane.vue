@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardConversation } from "~/composables/card-detail/slices";
 // L'onglet Conception (groupe Cadrage, `card-exchanges`) : la phase de conception optionnelle d'une carte orchestrée. Les écrans proposés (les mêmes que ceux
 // du Prototype), la question ouverte avec ses options (commande `answer`, par option) et une réponse libre (`answer`, par texte) pour un mélange, puis
 // l'historique des questions passées et de leurs réponses. Rien de tout cela n'est dans Échanges (rowsOf écarte la conception). La logique est dans
@@ -9,7 +10,7 @@ import type { ProtoScreen } from "~/composables/card-detail/load";
 import { designOf } from "~/utils/exchanges";
 
 const props = defineProps<{ card: Card; detail: CardDetail; screens: ProtoScreen[] }>();
-const { answer, can, isSending, closed } = useCardDetail(props.card.task);
+const { answer, can, isSending, closed } = useCardConversation(props.card.task);
 const toast = useToast();
 const C = L.card.conception;
 const E = L.card.exchanges;

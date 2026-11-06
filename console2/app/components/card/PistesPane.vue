@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useCardPistes } from "~/composables/card-detail/slices";
 import type { Card, CardDetail, Device, Lang, Piste, ThemeMode } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail }>();
-const { choosePiste, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount, demo, can, isSending } = useCardDetail(props.card.task);
+const { choosePiste, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount, demo, can, isSending } = useCardPistes(props.card.task);
 const toast = useToast();
 
 const set = computed(() => props.detail.pistes);

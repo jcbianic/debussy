@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardConversation } from "~/composables/card-detail/slices";
 // L'onglet Échanges (groupe Échanges, `card-exchanges`) : le fil du journal d'une carte orchestrée, dans l'ordre. L'orchestrateur à gauche, le Director
 // à droite, le moteur au centre en petit. Ce qui attend le Director (question ouverte, demande de validation, cadrage à trancher) est marqué « à toi » ;
 // ce qui est passé reste lisible, sans le bruit. Les gestes : une option d'une question ouverte (commande `answer`, cadrage ou question posée en
@@ -11,7 +12,7 @@ import type { Card, CardDetail } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail; rows: ExchangeRow[] }>();
 const { gw, verdict } = useConsole();
-const { answer, sendMessage, can, isSending, closed } = useCardDetail(props.card.task);
+const { answer, sendMessage, can, isSending, closed } = useCardConversation(props.card.task);
 const toast = useToast();
 const x = computed(() => props.detail.core?.exchanges);
 const E = L.card.exchanges;

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useCardConversation } from "~/composables/card-detail/slices";
 import type { Card, CardDetail } from "~/data/types";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const { threadFor } = useConsole();
 const dock = useChatDock();
-const { demo, can, closed, sendMessage, askStatus, isSending } = useCardDetail(props.card.task);
+const { demo, can, closed, sendMessage, askStatus, isSending } = useCardConversation(props.card.task);
 const toast = useToast();
 
 // Démo mock : conversation simulée avec l'orchestrateur (dock). Vrai cœur : le fil de la tâche, journalisé (ADR 0005).

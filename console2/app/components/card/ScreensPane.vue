@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useCardScreens } from "~/composables/card-detail/slices";
 import type { CardDetail, Device, Lang, ShotKey, ThemeMode } from "~/data/types";
 
 const props = defineProps<{ detail: CardDetail }>();
-const { demo, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardDetail(props.detail.task);
+const { demo, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardScreens(props.detail.task);
 const toast = useToast();
 
 const visual = computed(() => props.detail.visual);

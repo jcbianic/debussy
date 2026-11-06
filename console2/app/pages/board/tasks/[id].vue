@@ -35,9 +35,7 @@ const card = computed(() => {
 // La file de tests : une ligne sous l'en-tête, relue à l'heure courante de la console.
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (card.value?.testQueue ? testQueueLine(card.value.testQueue, nowMs.value) : undefined));
-// Ajouts du composable en cours d'extension : lus de façon défensive.
-const runningCount = computed<number>(() => unref((cd as any).runningCount) ?? 0);
-const artDraftCount = computed<number>(() => unref((cd as any).artDraftCount) ?? 0);
+const { runningCount, artDraftCount } = cd;
 
 // Fermer la carte : le cœur interrompt ce qui tourne pour elle ; la fiche passe à « Fermé » au snapshot suivant.
 const { closing, error: closeError, closeCard } = useCloseCard();
