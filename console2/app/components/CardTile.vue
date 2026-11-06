@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Card } from "~/data/types";
-import { liveLine, shortMinutes } from "~/utils/boardModel";
+import { liveLine, liveMinutes, shortMinutes } from "~/utils/boardModel";
 import { reframing } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
 import { waitLine } from "~/utils/waiting";
@@ -16,7 +16,7 @@ const { of: liveOf, activity: activityOf } = useBoardLive();
 const act = computed(() => activityOf(props.card));
 const live = computed(() => liveOf(props.card.task));
 const liveCost = computed(() => live.value.reduce((n, l) => n + (l.costUsd ?? 0), 0));
-const stage = computed(() => ({ step: props.card.step, phase: props.card.orchestrated?.phase }));
+const stage = computed(() => ({ step: props.card.step, phase: props.card.orchestrated?.phase, sinceMin: props.card.sinceMin }));
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
@@ -62,7 +62,7 @@ const age = computed(() => {
   const step = `« ${stepLabel(c.step)} »`;
   if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${question.value ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
-  if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
+  if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(liveMinutes(l, stage.value))}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (rf.value && (act.value === "pending" || act.value === "idle")) return { text: `${L.tile.reframing} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.reframingHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
@@ -107,7 +107,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-if="needsYou" class="pip" :title="L.tile.toYou" :aria-label="L.tile.toYou" />
         <span v-if="card.unread" class="unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
-        <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
+        <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(liveMinutes(live[0]!, stage)) : "" }}</span>
         <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
         <span v-else-if="act === 'pending' && !rf" class="pending" :title="L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>

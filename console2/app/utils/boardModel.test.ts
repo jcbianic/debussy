@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { L } from "./labels.ts";
-import { activityOf, PENDING_MIN, burnOf, liveLine, stageVerb, phaseKey, phaseLanesOf, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, PENDING_MIN, burnOf, liveLine, liveMinutes, stageVerb, phaseKey, phaseLanesOf, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -163,6 +163,19 @@ test("phaseKey ranks a journal phase by prefix", () => {
   for (const p of ["revue", "review", "Relecture"]) assert.equal(phaseKey(p), "review");
   for (const p of ["preuve", " Preuves "]) assert.equal(phaseKey(p), "preuve");
   for (const p of ["", undefined, "framing", "xyz"]) assert.equal(phaseKey(p), undefined);
+});
+
+test("a stage-named orchestration session shows the card's time in its step, not the session's age; other roles keep their minutes", () => {
+  const r = { id: "r", role: "Orchestration", minutes: 3 };
+  const stage = { step: "building", phase: "implémentation", sinceMin: 180 };
+  assert.equal(liveLine([r], undefined, stage), "Implémentation · 3 h");
+  assert.equal(liveLine([r], 2, { step: "building", phase: "implémentation" }), "Implémentation · 3 min · +2 agents");
+  assert.equal(liveLine([{ id: "b", role: "Construction", minutes: 12 }], undefined, stage), "Construction · 12 min");
+  assert.equal(liveLine([r]), "Orchestration · 3 min");
+  assert.equal(liveMinutes(r, stage), 180);
+  assert.equal(liveMinutes(r, { step: "building" }), 3);
+  assert.equal(liveMinutes(r), 3);
+  assert.equal(liveMinutes({ id: "b", role: "Construction", minutes: 12 }, stage), 12);
 });
 
 test("stageVerb names the stage: Cadrage at framing, else the journal phase by prefix, else the step label", () => {
