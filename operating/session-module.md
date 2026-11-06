@@ -892,8 +892,28 @@ passent par `Identities.read(name).last` ou, pour les coûts, gardent `Ledger` q
 `resident` ; tenu par un **hôte détaché par identité** (pas un démon) ; `send(urgency="next")` par défaut, `"now"` pour couper,
 `"later"` pour attendre la fin du tour ; un tour reste un run (`runtime/sessions/<run>.json`) ; le processus est un cache, sa perte
 ne coûte au plus que le tour en cours ; pilote : les cartes `card-<id>`, après une tranche de mesure et une tranche « mécanisme
-éteint ». **Une porte avant d'écrire le code** : V1 (l'injection entre deux appels d'outils) doit être vérifiée ; sans elle, le
-résident n'apporte qu'environ une seconde par tour et ne vaut pas sa complexité.
+éteint ». **La porte V1 est franchie** (essai du 2026-11-06, voir « Résultat de V1 » ci-dessous) : `next` est lu entre deux appels
+d'outils, dans le même tour.
+
+### Résultat de V1 (2026-11-06, autorisé par le Directeur, session surveillée)
+
+Protocole : `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages --model haiku
+--tools Read --allowedTools Read --max-budget-usd 0.30 --no-session-persistence`, un seul processus, six petits fichiers à lire
+un par un (« un appel Read par fichier »). Un second message est envoyé 3,5 s après le début, pendant la lecture. Script :
+`scratchpad/v1/run.py` (argument `next` ou `later`). Le coût total des trois essais est de l'ordre du centime.
+
+| Priorité | Ce qui s'est passé | Un seul tour ? | « ANANAS » dans la réponse finale ? |
+|---|---|---|---|
+| `next` (essai 1) | message envoyé à 3,5 s, rejoué à 4,3 s, juste après le résultat de `f3` et avant l'appel de `f4` | oui, un seul `result`, `num_turns` = 7 | lu pendant le tour (le texte final est tronqué dans ce relevé) |
+| `next` (essai 2) | envoyé à 3,5 s, rejoué à 3,6 s, entre `f2` et `f3` | oui, `num_turns` = 7 | **oui** |
+| `later` (témoin) | envoyé à 3,5 s ; les six lectures finissent, `result` à 11,2 s ; le message n'est rejoué qu'à 12,1 s | non : un second tour (`num_turns` = 1) | non dans le premier, **oui** dans le second |
+
+Conclusions : (1) `next` injecte le message à la frontière entre deux appels d'outils, dans le même tour, et le modèle en tient
+compte dans sa réponse ; (2) `later` se comporte comme l'ancien modèle (attendre la fin du tour) ; (3) le délai observé entre
+l'envoi et la lecture est de 0,1 à 0,8 s, le temps que l'appel en cours se termine. **Limite non mesurée** : si l'outil en cours
+dure longtemps (une commande de plusieurs minutes), la documentation dit que le message est lu « dès que ces appels d'outils
+sont terminés » ; il attend donc la fin de cet appel. Seul `now` coupe. À mesurer avec un outil lent (V1b, `Bash` interdit
+ici sans l'accord du Directeur ; un `Read` sur un très gros fichier ne suffit pas).
 
 ### 17.1 Vérifié, déduit, à vérifier
 
@@ -942,7 +962,7 @@ outils a été refusé par le classifieur de sécurité ; jamais `--permission-m
 
 | # | Question | Protocole proposé | Bloque |
 |---|---|---|---|
-| **V1** | `next` est-il lu **entre deux appels d'outils** du même tour ? | surveillé, `--tools Read --allowedTools Read --permission-mode default`, dossier jetable de trois fichiers : « lis a.txt, puis b.txt, puis c.txt, résume » ; à la première lecture, un `next` « ajoute le mot ANANAS au résumé » ; attendu : un seul `result`, ANANAS dedans, `command_lifecycle started` avant le `result` | **R1 (porte)** |
+| **V1 (fait, voir ci-dessus)** | `next` est-il lu **entre deux appels d'outils** du même tour ? | surveillé, `--tools Read --allowedTools Read --permission-mode default`, dossier jetable de trois fichiers : « lis a.txt, puis b.txt, puis c.txt, résume » ; à la première lecture, un `next` « ajoute le mot ANANAS au résumé » ; attendu : un seul `result`, ANANAS dedans, `command_lifecycle started` avant le `result` | **R1 (porte)** |
 | V2 | `now` + `origin:{kind:"human"}` : le tour continue-t-il en lisant le message ? | comme V1, `priority:"now"`, `origin` humain ; attendu : pas d'`error_during_execution` | le choix de `now` pour la console (§ 17.4) |
 | V3 | ordre de la file interne quand `next`, `later` et sans priorité se mélangent | sans outils : un tour long, puis trois messages de priorités différentes à 1 s d'écart ; ordre des `started` | R1 (l'hôte n'envoie jamais `later`, § 17.5 ; à confirmer quand même) |
 | V4 | `still_queued` non vide et le format de `cancel_queued` | sans outils : tour long, deux `next`, puis l'interruption S3 ; lire `still_queued` ; essayer `{"type":"control_request","request_id":…,"request":{"subtype":"cancel_queued"}}` (nom supposé) | `interrupt` doux (§ 17.5) ; repli connu : SIGTERM |
@@ -1293,7 +1313,7 @@ Critères (n'importe lequel suffit pendant le pilote) :
 4. **(§ 17) Qui peut couper un tour ?** Recommandation : par défaut tout message est `next` (lu dès que le tour le peut, sans rien
    perdre) ; seul vous, depuis la console, coupez (`now`, un bouton « Arrêter et dire » distinct de « Écrire ») ; les superviseurs
    jamais (ils gardent `supervise stop`, gardé par leurs règles) ; arrêter reste permis sous PAUSE, parler non.
-5. **(§ 17) L'essai V1 avec un outil.** Il décide si la résidence vaut sa complexité (sans lui, elle n'apporte qu'environ une
+5. **(§ 17) L'essai V1 avec un outil. FAIT et concluant** (voir « Résultat de V1 ») ; reste V1b (outil lent). Question d'origine : Il décide si la résidence vaut sa complexité (sans lui, elle n'apporte qu'environ une
    seconde par tour) ; il demande un outil, que le classifieur de sécurité a refusé à un agent seul. Recommandation : que vous le
    lanciez vous-même, ou l'autorisiez explicitement, en session surveillée, avec le seul outil `Read` sur un dossier jetable
    (`--permission-mode default --allowedTools Read`, jamais `bypassPermissions`), protocole du § 17.1 ; R1 ne commence qu'après.
