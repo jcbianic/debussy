@@ -1,6 +1,5 @@
-"""G1 : les boucles de la passerelle (loops.py). Horloge simulée, svc simulé : aucun thread, aucun `systemctl`, aucun `gh`, rien hors de l'état factice."""
+"""G1 : les boucles de la passerelle (loops.py). Horloge simulée : aucun thread, aucun `gh`, rien hors de l'état factice."""
 import json
-import stat
 import time
 
 import pytest
@@ -21,16 +20,6 @@ class Clock:
         return self.t
 
 
-class Svc:
-    """Le faux `bin/lib/svc is-active guildery-console` : up = la v1 tourne."""
-    def __init__(self, up=True):
-        self.up, self.calls = up, 0
-
-    def __call__(self):
-        self.calls += 1
-        return self.up
-
-
 @pytest.fixture()
 def auto(monkeypatch):
     monkeypatch.setenv("GATEWAY_LOOPS", "auto")
@@ -40,16 +29,16 @@ def owner(lp):
     return lp.health()["owner"]
 
 
-def mk(svc, clock, ticks, **kw):
-    return Loops(clock=clock, active=svc, tasks={"remote": Task(lambda: ticks.append(clock()))}, on_takeover=[], sync=True, **kw)
+def mk(clock, ticks, **kw):
+    return Loops(clock=clock, tasks={"remote": Task(lambda: ticks.append(clock()))}, on_takeover=[], sync=True, **kw)
 
 
 def test_off_runs_nothing(monkeypatch):
     monkeypatch.delenv("GATEWAY_LOOPS", raising=False)
-    ticks, svc, clock = [], Svc(up=False), Clock()
-    lp = mk(svc, clock, ticks)
+    ticks, clock = [], Clock()
+    lp = mk(clock, ticks)
     assert lp.start() is False and lp.thread is None   # aucun thread créé
-    assert lp.step() == set() and ticks == [] and svc.calls == 0   # svc même pas interrogé
+    assert lp.step() == set() and ticks == []
     assert lp.health() == {"mode": "off", "owner": "off", "last": {}, "errors": {}}
     monkeypatch.setenv("GATEWAY_LOOPS", "n'importe quoi")
     assert loops.mode() == "off"
@@ -60,85 +49,35 @@ def test_module_default_is_inert(monkeypatch):
     assert loops.LOOPS.start() is False and loops.LOOPS.thread is None
 
 
-def test_auto_with_v1_up_changes_nothing(auto):
-    ticks, svc, clock = [], Svc(up=True), Clock()
-    lp = mk(svc, clock, ticks)
-    for _ in range(10):
-        clock.t += 11
-        assert lp.step() == set()
-    assert ticks == [] and owner(lp) == "v1"
-
-
-def test_takeover_needs_two_readings_and_handback_is_prompt(auto):
+def test_auto_holds_the_hand_from_the_first_turn(auto):
     """Le câblage : les tours de la passerelle suivent la main (les règles fines, le service : tests/guildery/test_watcher.py)."""
-    ticks, svc, clock = [], Svc(up=False), Clock()
-    lp = mk(svc, clock, ticks)
-    assert lp.step() == set() and owner(lp) == "v1"        # un constat : pas encore
-    clock.t += 3
-    assert lp.step() == set() and svc.calls == 1           # le constat est gardé 10 s (pas d'appel de plus)
-    clock.t += 8                                           # 11 s après le premier constat
+    ticks, clock = [], Clock()
+    lp = mk(clock, ticks)
     assert lp.step() == {"remote"} and owner(lp) == "gateway"
     clock.t += 2
     lp.step()
     assert len(ticks) == 2
-    svc.up = True                                          # la v1 redémarre
-    clock.t += 2
-    lp.step()
-    assert len(ticks) == 3                                 # constat encore en cache : un dernier tour (fenêtre de 10 s, documentée)
-    clock.t += 9
-    assert lp.step() == set() and owner(lp) == "v1"
-    clock.t += 2
-    lp.step()
-    assert len(ticks) == 3                                 # plus rien : un seul écrivain à la fois
-    # (aucune exécution double) chaque tick a eu lieu pendant que svc disait inactif, ou dans la fenêtre de cache de 10 s
-    svc.up = False
-    clock.t += 11
-    lp.step()
-    clock.t += 11
-    assert lp.step() == {"remote"} and owner(lp) == "gateway"
-
-
-def test_doubt_means_v1_runs(auto):
-    ticks, clock = [], Clock()
-    def boom():
-        raise OSError("svc introuvable")
-    lp = mk(boom, clock, ticks)
-    for _ in range(5):
-        clock.t += 11
-        lp.step()
-    assert ticks == [] and owner(lp) == "v1"
-
-
-def test_svc_exit_codes(auto, tmp_path, monkeypatch):
-    for code, expect in ((0, True), (3, False), (2, True), (127, True)):
-        f = tmp_path / f"svc{code}"
-        f.write_text(f"#!/bin/sh\nexit {code}\n")
-        f.chmod(f.stat().st_mode | stat.S_IXUSR)
-        monkeypatch.setenv("GATEWAY_LOOPS_SVC", str(f))
-        assert loops.svc_active() is expect
-    monkeypatch.setenv("GATEWAY_LOOPS_SVC", str(tmp_path / "absent"))
-    assert loops.svc_active() is True
 
 
 def test_a_failing_task_is_kept_in_health(auto):
-    clock, svc = Clock(), Svc(up=False)
+    clock = Clock()
     n = []
     def bad():
         n.append(1)
         raise ValueError("boum")
-    lp = Loops(clock=clock, active=svc, tasks={"remote": Task(bad)}, on_takeover=[], sync=True)
-    lp.step(); clock.t += 11; lp.step(); clock.t += 2; lp.step()
+    lp = Loops(clock=clock, tasks={"remote": Task(bad)}, on_takeover=[], sync=True)
+    lp.step(); clock.t += 2; lp.step()
     assert lp.health()["errors"] == {"remote": "ValueError: boum"} and len(n) == 2   # la boucle continue
     assert lp.health()["errors"]["remote"] == "ValueError: boum"
 
 
 def test_owner_change_is_journaled_once(auto, capfd):
-    clock, svc = Clock(), Svc(up=False)
-    lp = mk(svc, clock, [])
-    lp.step(); clock.t += 11; lp.step(); clock.t += 2; lp.step()
+    clock = Clock()
+    lp = mk(clock, [])
+    lp.step(); clock.t += 2; lp.step(); clock.t += 2; lp.step()
     err = capfd.readouterr().err
     lines = [l for l in err.splitlines() if " gateway loops " in l]
-    assert len(lines) == 1 and lines[0].endswith("owner=gateway was=v1")
+    assert len(lines) == 1 and lines[0].endswith("owner=gateway was=off")
 
 
 # --- l'accès distant, sur l'état factice, avec le vrai Audit de la passerelle -------------------------------------------------------------
@@ -176,16 +115,15 @@ def events(kind):
 
 def takeover():
     """Une passerelle qui vient de prendre la main, avec les vraies tâches (Audit.flush) et le vrai rechargement de l'état."""
-    clock, svc = Clock(time.time()), Svc(up=False)
-    lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[loops._takeover])
-    lp.step(); clock.t += 11
+    clock = Clock(time.time())
+    lp = Loops(clock=clock, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[loops._takeover])
     assert lp.step() == {"remote"} and owner(lp) == "gateway"
     return lp, clock
 
 
 def test_a_cut_made_on_discord_is_logged_once_and_state_is_saved(remote):
     REMOTE_HOLD.parent.mkdir(exist_ok=True)
-    REMOTE_HOLD.write_text("remote off by Director via Discord\n")   # REMOTE OFF, la v1 arrêtée
+    REMOTE_HOLD.write_text("remote off by Director via Discord\n")   # REMOTE OFF
     before = len(events("remote.cut"))
     lp, clock = takeover()
     assert len(events("remote.cut")) == before + 1 and events("remote.cut")[-1]["by"] == "discord"
@@ -206,7 +144,7 @@ def test_a_device_in_use_is_saved_by_the_loop(remote):
     assert saved["last"]["tel"] > time.time() - 60   # et enfin écrit (admit() ne fait que marquer)
 
 
-def test_takeover_rereads_what_the_v1_wrote_meanwhile(remote):
+def test_takeover_rereads_what_a_previous_process_wrote(remote):
     STATE.parent.mkdir(exist_ok=True)
     STATE.write_text(json.dumps({"last": {"tel": time.time()}, "refused": {"1.2.3.4": {"count": 3, "last": "x"}}, "recent": [], "hold": None}))
     takeover()
@@ -228,17 +166,14 @@ def test_loop_thread_does_not_delay_startup(monkeypatch):
     from fastapi.testclient import TestClient
     from guildery_gateway.app import app
     monkeypatch.setenv("GATEWAY_LOOPS", "auto")
-    gate = {"n": 0}
     def slow():
-        gate["n"] += 1
         time.sleep(3)
-        return True
-    lp = Loops(active=slow)
+    lp = Loops(tasks={"remote": Task(slow)})
     monkeypatch.setattr(loops, "LOOPS", lp)
     t = time.monotonic()
     with TestClient(app) as c:
         r = c.get("/api/health")
         took = time.monotonic() - t
         assert r.status_code == 200 and took < 2.0
-        assert r.json()["loops"]["mode"] == "auto" and r.json()["loops"]["owner"] == "v1"
+        assert r.json()["loops"]["mode"] == "auto"
     assert lp.thread is None   # arrêté au finally du lifespan

@@ -1,20 +1,15 @@
-"""Les tâches de fond de l'ancienne console (`watcher()` de bin/console), tenues par la passerelle quand elle ne tourne plus.
+"""Les tâches de fond de la console (celles du `watcher()` de la v1, retirée), tenues par la passerelle.
 
 Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `ReleaseFlow.refresh`. Un seul audit,
 un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée. Les décisions (qui tient la main, quelles tâches, leurs périodes)
 sont celles de `guildery.service.watcher.Watcher` (règles : `guildery.domain.watch`) ; ce module garde les threads, l'horloge et le branchement des tâches.
 
 Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
-- `off`  : rien ne tourne, aucun thread n'est même créé (état de la v1 seul écrivain, comme avant).
-- `auto` : les boucles ne tournent que si l'unité `guildery-console` est inactive (`bin/lib/svc is-active`, relu toutes les 10 s). Arrêter la v1
-  suffit à basculer (après deux constats successifs d'inactivité : 10 à 20 s) ; la redémarrer rend la main à la v1 au constat suivant (au plus
-  10 s). Un doute (svc muet, en échec, trop lent) vaut « la v1 tourne » : jamais deux écrivains par erreur.
+- `off`  : rien ne tourne, aucun thread n'est même créé.
+- `auto` : la passerelle tient la main dès son premier tour (avant le retrait de la v1, elle ne la prenait que si l'unité `guildery-console`
+  était inactive) ; deux passerelles sur le même état ne dupliquent pas l'archive (flock `runtime/archive.lock`).
 
-Fenêtre de recouvrement (honnête) : entre le redémarrage de la v1 et le constat suivant de la passerelle (10 s au plus) les deux peuvent tourner.
-Pour GitHub et les archives cela ne duplique rien (l'archive est idempotente sous le flock `runtime/archive.lock`, celui de la v1 aussi) ; un `remote.cut`
-ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
-
-Tâches, chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
+Tâches, chacune dans son thread pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
 remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = Ledger.usage (ce que fait bin/usage) ; summaries = relsum_auto et gates = refresh_gates
 (release_summaries.py : un appel de modèle par une session ; release_gates.py : les portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
@@ -23,7 +18,6 @@ Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` 
 from __future__ import annotations
 
 import os
-import subprocess
 import threading
 import time
 from dataclasses import dataclass
@@ -40,24 +34,12 @@ from .quota import ledger
 from .release_gates import Gates
 from .release_summaries import Summaries
 
-UNIT = "guildery-console"
-TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour, comme watcher())
-SVC_TIMEOUT_S = 5.0
+TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour)
 
 
 def mode() -> str:
     """`off` (défaut, et toute valeur inconnue) ou `auto`."""
     return watch.mode_of(os.environ.get("GATEWAY_LOOPS"))
-
-
-def svc_active() -> bool:
-    """L'unité de la v1 tourne-t-elle ? `bin/lib/svc is-active --quiet` (code : `watch.v1_up`). Tout doute (introuvable, trop lent) : oui."""
-    svc = os.environ.get("GATEWAY_LOOPS_SVC") or str(CODE_ROOT / "bin/lib/svc")
-    try:
-        r = subprocess.run([svc, "is-active", "--quiet", UNIT], capture_output=True, timeout=SVC_TIMEOUT_S)
-    except (OSError, subprocess.SubprocessError):
-        return True
-    return watch.v1_up(r.returncode)
 
 
 @dataclass
@@ -69,19 +51,18 @@ class Task:
 def _remote_tick() -> None:
     try:
         access.audit().flush()
-    except OSError as e:   # comme watcher() : un disque plein ne tue pas la boucle
+    except OSError as e:   # un disque plein ne tue pas la boucle
         raise RuntimeError(f"accès distant : {e}") from e
 
 
 def _takeover() -> None:
-    """La prise de main : le cache GitHub de la v1 n'est plus lu (ReleaseFlow écrit `runtime/console-gh.json` et le relit), l'audit de l'accès distant
-    relit `runtime/remote.json` (la v1 a pu l'écrire depuis le démarrage de la passerelle)."""
+    """La prise de main : l'audit de l'accès distant relit `runtime/remote.json` (ce qu'un processus précédent y a laissé)."""
     access.audit().reload()
 
 
 def _gh() -> None:
     """Une lecture de GitHub (ReleaseFlow.refresh : releases, lots, feuille de route, archive des fusionnées, cache runtime/console-gh.json). Une lecture en cours
-    (celle de ship-merge, d'« Actualiser ») rend la suivante muette ; l'erreur de GitHub est celle du cache (`gh_error` de la v1), pas celle de la boucle."""
+    (celle de ship-merge, d'« Actualiser ») rend la suivante muette ; l'erreur de GitHub est celle du cache (`gh_error`), pas celle de la boucle."""
     releases.refresh(wait=False)
 
 
@@ -128,12 +109,12 @@ def default_tasks() -> dict[str, Task]:
 class Loops:
     """Les threads et l'horloge ; les décisions (qui tient la main, quelles tâches, quelles périodes) sont celles de `guildery.service.watcher.Watcher`."""
 
-    def __init__(self, clock: Callable[[], float] = time.time, active: Callable[[], bool] = svc_active, tasks: dict[str, Task] | None = None,
-                 on_takeover: list[Callable[[], None]] | None = None, sync: bool = False, owner_ttl_s: float = watch.OWNER_TTL_S):
+    def __init__(self, clock: Callable[[], float] = time.time, tasks: dict[str, Task] | None = None,
+                 on_takeover: list[Callable[[], None]] | None = None, sync: bool = False):
         self.clock, self.sync = clock, sync
         self.tasks = default_tasks() if tasks is None else tasks
         self.on_takeover = [_takeover] if on_takeover is None else on_takeover
-        self.watcher = Watcher(active, reading_ttl_s=owner_ttl_s)
+        self.watcher = Watcher()
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -146,7 +127,7 @@ class Loops:
             self.watcher.finished(name)
 
     def step(self, now: float | None = None) -> set[str]:
-        """Un tour : qui tient la main ? si c'est la passerelle, les tâches dues sont lancées. Rend celles lancées."""
+        """Un tour : en `auto`, la passerelle tient la main et les tâches dues sont lancées. Rend celles lancées."""
         turn = self.watcher.turn(self.clock() if now is None else now, mode(), self.tasks)
         if turn.was is not None:
             journal.emit("loops", owner=turn.owner, was=turn.was)

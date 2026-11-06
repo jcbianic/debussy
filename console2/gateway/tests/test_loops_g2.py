@@ -1,8 +1,7 @@
 """G2 : les tâches GitHub, archives, quota, portes et résumés tenues par la passerelle (loops.py). Faux `gh` (celui de test_release_cmd_ship), faux `Ledger.usage`,
-horloge et svc simulés. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes : release_gates ; les résumés : release_summaries, par une session.)"""
+horloge simulée. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes : release_gates ; les résumés : release_summaries, par une session.)"""
 import json
 import os
-import stat
 import subprocess
 import sys
 import time
@@ -42,11 +41,8 @@ def usage(monkeypatch):
 
 
 def gateway_loops(clock, **kw):
-    """Une passerelle qui tient déjà la main (svc inactif depuis longtemps), avec les vraies tâches, exécutées en ligne."""
-    lp = Loops(clock=clock, active=lambda: False, sync=True, **kw)
-    lp.step()
-    clock.t += 11
-    return lp
+    """Une passerelle en `auto`, avec les vraies tâches, exécutées en ligne : elle tient la main dès son premier tour."""
+    return Loops(clock=clock, sync=True, **kw)
 
 
 @pytest.fixture(autouse=True)
@@ -243,7 +239,7 @@ def test_a_task_that_raises_lands_in_health_errors(auto, monkeypatch):
     def boom():
         raise RuntimeError("gh en panne")
     clock = Clock()
-    lp = Loops(clock=clock, active=lambda: False, sync=True,
+    lp = Loops(clock=clock, sync=True,
                tasks={"remote": Task(lambda: None), "gh": Task(boom, threaded=True)}, on_takeover=[])
     lp.step(); clock.t += 11; lp.step()
     assert lp.health()["errors"] == {"gh": "RuntimeError: gh en panne"} and "gh" in lp.health()["last"]
@@ -252,7 +248,7 @@ def test_a_task_that_raises_lands_in_health_errors(auto, monkeypatch):
 def test_off_starts_nothing_even_with_everything_due(world, usage, monkeypatch):
     monkeypatch.delenv("GATEWAY_LOOPS", raising=False)
     clock = Clock()
-    lp = Loops(clock=clock, active=lambda: False, sync=True)
+    lp = Loops(clock=clock, sync=True)
     assert lp.start() is False
     for _ in range(3):
         clock.t += 200
@@ -267,8 +263,7 @@ def test_slow_task_runs_in_its_own_thread_and_does_not_double_start(auto):
         started.append(1)
         release.wait(5)
     clock = Clock()
-    lp = Loops(clock=clock, active=lambda: False, tasks={"remote": Task(lambda: None), "gh": Task(slow, threaded=True)}, on_takeover=[])
-    lp.step(); clock.t += 11
+    lp = Loops(clock=clock, tasks={"remote": Task(lambda: None), "gh": Task(slow, threaded=True)}, on_takeover=[])
     assert "gh" in lp.step()
     clock.t += 130                                   # gh dû à nouveau mais le précédent tourne encore
     assert "gh" not in lp.step() and len(started) == 1
@@ -286,15 +281,8 @@ def test_slow_task_runs_in_its_own_thread_and_does_not_double_start(auto):
 # --- deux vrais processus, une seule exécution -------------------------------------------------------------------------------------
 
 def test_two_processes_never_duplicate(world, auto, usage, tmp_path):
-    """Deux passerelles (deux vrais processus, mêmes fichiers) en `auto` + un faux `svc` partagé : tant que la « v1 » est active aucune n'écrit ;
-    la v1 arrêtée, les deux voient « inactive », et chacune lance sa boucle : le verrou de fichier de l'archive et le verrou de lecture de chaque processus
-    font qu'il n'y a qu'un enregistrement, une seule demande de post-mortem, un seul `wake`."""
-    svc = tmp_path / "svc"
-    state = tmp_path / "svc.code"
-    svc.write_text(f"#!/bin/sh\nexit $(cat {state})\n")
-    svc.chmod(svc.stat().st_mode | stat.S_IXUSR)
-    state.write_text("0")                              # la v1 tourne
-    out = tmp_path / "out"
+    """Deux passerelles (deux vrais processus, mêmes fichiers) en `auto` lancent chacune leur boucle : le verrou de fichier de l'archive et le verrou
+    de lecture de chaque processus font qu'il n'y a qu'un enregistrement, une seule demande de post-mortem, un seul `wake`."""
     code = f'''
 import json, sys, time
 from guildery.service._gh_sync import GhSync
@@ -307,21 +295,17 @@ GhSync._deps_open = lambda self, prs: []
 GhSync._new_release_proposals = lambda self, v: None
 GhSync._roadmap = lambda self, prs: None
 loops.TURN_S = 0.1
-lp = loops.Loops(tasks={{"gh": loops.Task(loops._gh), "remote": loops.Task(lambda: None)}}, owner_ttl_s=0.2)
+lp = loops.Loops(tasks={{"gh": loops.Task(loops._gh), "remote": loops.Task(lambda: None)}})
 lp.start()
 time.sleep(6)
 lp.stop()
 h = lp.health()
 print("OWNER", h["owner"], "ERR", h["errors"], flush=True)
 '''
-    env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1", "GATEWAY_LOOPS": "auto", "GATEWAY_LOOPS_SVC": str(svc),
+    env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1", "GATEWAY_LOOPS": "auto",
            "PATH": os.environ["PATH"]}
     gateway = Path(__file__).resolve().parents[1]
-    # `loops.Loops(...)` du sous-processus lit `svc_active` par défaut, donc GATEWAY_LOOPS_SVC
     procs = [subprocess.Popen([sys.executable, "-c", code], cwd=gateway, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
-    time.sleep(2.5)
-    assert not (archive_dir() / f"{VERSION}.release.json").exists()   # la v1 tourne : personne n'a écrit
-    state.write_text("3")                                              # la v1 s'arrête
     outs = [p.communicate(timeout=30) for p in procs]
     assert all(p.returncode == 0 for p in procs), outs
     assert all("OWNER gateway ERR {}" in o[0] for o in outs), outs
