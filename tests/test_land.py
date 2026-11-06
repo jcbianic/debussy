@@ -127,6 +127,7 @@ esac
 class Land(LandCase):
     def test_an_ordinary_branch_lands_under_mains_judge(self):
         wt = self.branch("plain", {"lib.txt": "changed\n", "tests/paths.py": 'PATHS = {"m": {}}\n'})
+        self.commit(wt, {"extra.txt": "second\n"})
         # main's judge moved on after the branch was cut: the worktree's older copy hands over to it.
         mark = (self.home / "bin/land").read_text().replace(
             "set -uo pipefail\n", "set -uo pipefail\necho \"judge: main's\" >&2\n", 1)
@@ -136,6 +137,12 @@ class Land(LandCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("judge: main's", r.stderr)
         self.assertEqual((self.home / "lib.txt").read_text(), "changed\n")
+        self.assertEqual((self.home / "extra.txt").read_text(), "second\n")
+        # One landing, one commit on main past the judge's: the two branch commits are squashed.
+        landed = self.git("log", "--format=%s", "HEAD~1..HEAD").splitlines()
+        self.assertEqual(len(landed), 1, landed)
+        self.assertTrue(landed[0].endswith("(+1 commits)"), landed)
+        self.assertEqual(self.git("log", "-1", "--format=%s", "HEAD~1"), "main's judge")
         self.assertFalse(wt.exists())
         ok = self.events()[-1]
         self.assertEqual((ok["kind"], ok["landed"]), ("land.ok", True))
@@ -507,6 +514,7 @@ esac
         r = self.land("v2")
         self.assertEqual(r.returncode, 5, r.stderr)
         self.assertIn("guildery-console2 inactive after restart", r.stderr)
+        self.assertIn("--reapply-cherry-picks", r.stderr)
         self.assertIn("Revert v2 landing", self.git("log", "-1", "--format=%s"))
         self.assertEqual((self.home / "console2/app/page.txt").read_text(), "v1")
         self.assertEqual((self.home / "console2/.output/server/index.mjs").read_text(), good)
