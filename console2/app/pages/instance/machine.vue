@@ -3,6 +3,7 @@ useHead({ title: "Machine · Debussy" });
 const { system, pressure, gw } = useConsole();
 const { levers, setMaxRunning } = useControl();
 const host = useHost();
+const hist = useHostHistory();
 const demo = computed(() => !gw.live.value);
 // Mesure du cœur : « mesuré à HH:MM:SS », et l'âge dit si le dernier relevé est périmé.
 const at = computed(() => (host.sample.value ? new Date(host.sample.value.at).toLocaleTimeString("fr-FR") : ""));
@@ -43,6 +44,11 @@ const nextOk = computed(() => Math.max(next.value.cpu, next.value.mem) <= maxPre
       <section v-if="h.diskFreeGb !== undefined" class="c"><h2>Disque</h2><p class="big num">{{ h.diskFreeGb }} Go</p><div v-if="demo" class="track"><span style="width: 18%" /></div><p class="m num">libres sur le disque du journal du cœur</p></section>
       <section v-if="slots && slots.max > 0" class="c"><h2>Sessions</h2><p class="big num">{{ slots.running }} <small>/ {{ slots.max }}</small></p><div class="track"><span :style="{ width: Math.min(100, (slots.running / Math.max(1, slots.max)) * 100) + '%' }" /></div><p class="m num">en cours / emplacements (réservés : {{ slots.reserved }}, partagés : {{ slots.shared }})</p><PoolSetting class="ps" /></section>
     </div>
+
+    <section aria-labelledby="hh">
+      <h2 id="hh">Historique</h2>
+      <ControlHostHistory v-model="hist.period.value" :view="hist.view.value" :error="hist.error.value" :missing="hist.missing.value" :served="hist.served.value" />
+    </section>
 
     <ServicesRestart />
 

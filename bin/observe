@@ -254,15 +254,42 @@ def observe_files(st: dict, log: Log, now: str):
     except (OSError, ValueError, KeyError, TypeError):
         pass
 
-    # The machine, one sample per hour (Réglages › Machine): host()'s numbers and the chantiers running.
-    hour = datetime.now(PARIS).strftime("%F %H")
-    if st.get("host_hour") != hour:
-        try:
-            import host   # here, not at the top: its import reads guildery.conf, needed once an hour
-            log(now, "host.sample", **host.sample(), workers=workers)
+    observe_host(st, log, now, workers)
+
+
+def observe_host(st: dict, log: Log, now: str, workers: int):
+    """The machine (Réglages › Machine): host()'s numbers and the chantiers running, one reading per 5 minutes in
+    runtime/host-samples.jsonl (kept 7 days), the first of each hour also the host.sample event."""
+    t = parse_ts(now).astimezone(PARIS)
+    hour = t.strftime("%F %H")
+    slot = f"{hour}:{t.minute // 5}"
+    if st.get("host_slot") == slot:
+        return
+    try:
+        import host   # here, not at the top: its import reads guildery.conf, needed once per slot
+        sample = host.sample()
+        if st.get("host_hour") != hour:
+            log(now, "host.sample", **sample, workers=workers)
             st["host_hour"] = hour
-        except Exception:   # never a failed pass: a gap in the curves, tried again next pass
-            pass
+        st["host_slot"] = slot
+    except Exception:   # never a failed pass: a gap in the curves, tried again next pass
+        return
+    f = RUNTIME / "host-samples.jsonl"
+    try:
+        with f.open("a") as out:
+            out.write(json.dumps({"ts": now, **sample, "workers": workers}) + "\n")
+    except Exception:
+        pass
+    try:
+        with f.open() as src:
+            first = json.loads(src.readline())["ts"]
+        if parse_ts(first) < t - timedelta(days=7):
+            keep = [x for x in f.read_text().splitlines() if parse_ts(json.loads(x)["ts"]) >= t - timedelta(days=7)]
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text("\n".join(keep) + "\n")
+            os.replace(tmp, f)
+    except Exception:
+        pass
 
 
 def observe_prs(st: dict, log: Log, now: str):

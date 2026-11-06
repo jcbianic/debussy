@@ -1212,6 +1212,7 @@
    "tests/test_tick_dry.py"
   ],
   "bin/observe": [
+   "tests/lib/test_observe_host_samples.py",
    "tests/test_gov_threads.py",
    "tests/test_no_improve.py"
   ],

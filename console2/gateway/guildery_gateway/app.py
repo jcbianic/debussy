@@ -10,6 +10,7 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -28,6 +29,7 @@ from . import voice as voice_mod
 from . import detail as detail_mod
 from . import extensions as ext_mod
 from . import host as host_mod
+from . import host_history as host_history_mod
 from . import journal
 from . import loops as loops_mod
 from . import mail as mail_mod
@@ -43,6 +45,7 @@ from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import settings as settings_mod
 from . import stream
+from .paths import state_home
 from .state import SOURCE, logo
 
 @asynccontextmanager
@@ -208,6 +211,14 @@ def roles() -> JSONResponse:
         return respond(roles_mod.view())
     except ValueError as e:
         return respond({"ok": False, "error": {"code": "unavailable", "message": str(e)}}, 503)
+
+
+@app.get("/api/host/history")
+def host_history(period: str = "24h") -> JSONResponse:
+    """L'historique de la charge de la machine (host_history.py) : 24h, 7d (un relevé toutes les 5 min) ou 30d (un par heure). Autre période : 400. Lecture seule."""
+    if period not in host_history_mod.PERIODS:
+        return respond({"ok": False, "error": {"code": "invalid", "message": "period : 24h, 7d ou 30d", "field": "period"}}, 400)
+    return respond(host_history_mod.history(state_home(), period, datetime.now(timezone.utc)))
 
 
 @app.get("/api/switches")

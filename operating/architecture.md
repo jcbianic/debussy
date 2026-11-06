@@ -232,7 +232,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
   `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervision`, `usePoll`…) ; le modèle pur est dans
   `console2/app/utils/*.ts` (`boardModel`, `cardView`, `consumption`, `supervision`…) et `console2/wire/delta.ts` (deltas du flux).
 - `console2/server/` (Nitro) : `api/**` relaie vers la passerelle (`state`, `stream`, `card/[task]`, `session/[id]`, `release/[id]`, `mail`,
-  `board/[kind]/{files,file,flow}`, `command.post`, `host`, `settings`, `switches`, `consumption`, `review/media`, `health`, `supervision`, `incidents`, `supervision/message.post` par `gateway/relay-supervision.ts`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
+  `board/[kind]/{files,file,flow}`, `command.post`, `host`, `host/history` (`gateway/relay-host-history.ts`), `settings`, `switches`, `consumption`, `review/media`, `health`, `supervision`, `incidents`, `supervision/message.post` par `gateway/relay-supervision.ts`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
   `gateway/{guard,csrf,errors,artifact}` et `utils/{gateway,guard}`. Le TLS, le cookie et le CSRF restent ici.
 - `console2/contract/` : le contrat de la passerelle, vendu depuis Debussy (`LOCAL-PATCHES.md` liste les écarts).
 
@@ -241,7 +241,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
   `console2/app/pages/**`, `layouts/default.vue`, `app.vue`.
 
 **Passerelle** (`console2/gateway/guildery_gateway/`, FastAPI) : traduit le contrat en appels du paquet `guildery` (`app.py`, `state.py`, `stream.py`,
-`commands.py`, `releases.py`, `sessions.py`, `consumption.py`, `mail.py`, `board_files.py`, `roles.py`, `loops.py`…). La supervision (SUP-12) : `supervision.py` sert `GET /api/supervision`
+`commands.py`, `releases.py`, `sessions.py`, `consumption.py`, `mail.py`, `board_files.py`, `roles.py`, `loops.py`…). L'historique de la machine : `bin/observe` ajoute un relevé toutes les 5 min à `runtime/host-samples.jsonl` (gardé 7 jours), `host_history.py` sert `GET /api/host/history?period=24h|7d|30d` (24 h et 7 j depuis ce fichier, 30 j depuis les événements horaires `host.sample` du journal ; un dict simple, lecture seule), relayé par `server/api/host/history.get.ts`, tracé par `useHostHistory` et `control/HostHistory.vue` sur la page Machine ; types dans `console2/contract-guildery/host-history.ts`. La supervision (SUP-12) : `supervision.py` sert `GET /api/supervision`
 (`SupervisionBoard.overview`) et `POST /api/supervision/message` (un fichier `from: director` de `runtime/supervision/inbox/<to>/` par `Supervision.post`, aucun réveil ;
 409 sous NO_IMPROVE), `incidents.py` sert `GET /api/incidents?days&cause&card&board` (`Supervision.incidents` et `domain/incidents.aggregate`, comme
 `bin/guildery incidents --json`) ; leurs types sont dans `console2/contract-guildery/supervision.ts`. Pages : `/control/supervision`, `/control/incidents`. `loops.py` tient les tâches de fond de l'ancienne
