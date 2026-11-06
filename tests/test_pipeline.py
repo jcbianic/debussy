@@ -1,14 +1,18 @@
 """operating/pipeline.json (proposal 2026-10-05-d26): the release steps bin/tick
-runs and the gates bin/console follows after a merge, as data."""
+runs and the gates a merged release follows, as data. How the file is read (its
+fallbacks) is guildery.domain.release_model (next_steps, gate_state), checked by
+tests/guildery/test_release_model.py; here, the shipped file itself."""
 import json
 import os
+import sys
 import unittest
-from unittest import mock
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.domain.release_model import GATES_ALL  # noqa: E402
 
 PIPELINE = ROOT / "operating/pipeline.json"
-CONSOLE = load_script("console")
 
 
 class TrackedFile(unittest.TestCase):
@@ -32,35 +36,9 @@ class TrackedFile(unittest.TestCase):
                     script = ROOT / "bin" / step
                     self.assertTrue(script.is_file() and os.access(script, os.X_OK), f"no executable bin/{step}")
 
-    def test_gates_known_to_the_console(self):
-        self.assertLessEqual(set(self.doc["gates"]), set(CONSOLE.GATES_FR))
+    def test_gates_known_to_the_rules(self):
+        self.assertLessEqual(set(self.doc["gates"]), set(GATES_ALL))
         self.assertEqual(self.doc["gates"][:1], ["merged"])
-
-
-class ConsoleGates(unittest.TestCase):
-    def setUp(self):
-        self.file = tmp_home(self) / "operating/pipeline.json"
-        p = mock.patch.object(CONSOLE, "PIPELINE", self.file)
-        p.start()
-        self.addCleanup(p.stop)
-
-    def gates(self, content: str | None) -> tuple:
-        if content is not None:
-            self.file.write_text(content)
-        return CONSOLE.pipeline_gates()
-
-    def test_listed_gates_in_their_order(self):
-        self.assertEqual(self.gates(json.dumps({"gates": ["merged", "published"]})), ("merged", "published"))
-        self.assertEqual(self.gates(json.dumps({"release_steps": [], "gates": ["merged"]})), ("merged",))
-
-    def test_absent_or_invalid_file_gives_todays_gates(self):
-        today = ("merged", "packages", "published", "live")
-        for content in (None, "", "{", "[]", "null", json.dumps({"release_steps": []}),
-                        json.dumps({"gates": "merged"}), json.dumps({"gates": []}),
-                        json.dumps({"gates": ["packages", "merged"]}), json.dumps({"gates": ["merged", "deployed"]}),
-                        json.dumps({"gates": ["merged", "live", "live"]}), json.dumps({"gates": ["merged", ["live"]]})):
-            with self.subTest(content=content):
-                self.assertEqual(self.gates(content), today)
 
 
 if __name__ == "__main__":

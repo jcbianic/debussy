@@ -14,8 +14,12 @@ import unittest
 from pathlib import Path
 
 from tests import test_workflows as wf   # a module, so its TestCase is not collected here again
-from tests.support import ROOT, load_script, ice
+from tests.support import ROOT, ice
 from roster import roster_path   # bin/lib/roster.py: the departments the instance's scripts read
+
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.domain.policy import Policy  # noqa: E402
 
 SCRIPT = ROOT / "bin/instance-new"
 CONF_KEYS = ("INSTANCE_NAME", "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL",
@@ -178,7 +182,7 @@ class InstanceNew(unittest.TestCase):
         self.assert_instance_dir(home, depts=True)
         w = json.loads((home / "operating/workflows.json").read_text())
         self.assertEqual(named_departments(w), keep)
-        load_script("console").workflows_check(w)   # still a file the console takes
+        Policy.from_docs(w)   # still a file the rules take (a malformed one raises)
         # Item mappings survive; the rest is bin/instance-new's cut (tests/test_workflows.py cut).
         upstream = json.loads((ROOT / "operating/workflows.json").read_text())
         self.assertEqual([r[2] for r in w["roles"] if r[2]], [r[2] for r in upstream["roles"] if r[2]])

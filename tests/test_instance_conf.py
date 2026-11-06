@@ -1,17 +1,20 @@
 """guildery.conf § Instance: instance/instance.conf points the engine at another product and brand.
 
 guildery.conf is copied into a throwaway home and sourced there, with the
-secrets and the caches pointed into it too; the console's own conf(), C and
-prompt fragments are taken from bin/console's source and run against it.
+secrets and the caches pointed into it too; the Python reader of the same file
+(guildery.repository.settings, what the package and the gateway read) must agree.
 """
-import ast
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
 from tests.support import ROOT, tmp_home
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.settings import Settings  # noqa: E402
 
 DEFAULTS = {
     "INKLYNE_REPO": "jcbianic/inklyne",
@@ -31,16 +34,6 @@ INSTANCE_TAGLINE="powered by Debussy"
 """
 
 
-def console_bits():
-    """bin/console's conf(), its C = conf(…) and the prompt fragments built from C."""
-    tree = ast.parse((ROOT / "bin/console").read_text())
-    keep = [n for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "conf"
-            or isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ("C", "OF_PRODUCT", "PRODUCT_PITCH")
-                                                 for t in n.targets)]
-    return compile(ast.Module(body=keep, type_ignores=[]), "bin/console", "exec")
-
-
 class InstanceConf(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
@@ -58,17 +51,12 @@ class InstanceConf(unittest.TestCase):
         out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout
         return dict(zip(names, out.split("\0")))
 
-    def console(self) -> dict:
-        g = {"HOME": self.home, "subprocess": subprocess}
-        exec(console_bits(), g)
-        return g
+    def read(self) -> Settings:
+        return Settings.load(self.home, environ=os.environ)
 
     def test_without_instance_conf_the_values_are_todays(self):
         self.assertEqual(self.sourced(), DEFAULTS)
-        g = self.console()
-        self.assertEqual({k: g["C"][k] for k in DEFAULTS}, DEFAULTS)
-        self.assertEqual(f"le Director {g['OF_PRODUCT']}{g['PRODUCT_PITCH']}",
-                         "le Director d'Inklyne (une application d'écriture avec un coach IA)")
+        self.assertEqual({k: self.read().get(k) for k in DEFAULTS}, DEFAULTS)
 
     def test_instance_dir_is_the_home_without_instance_and_instance_with_its_conf(self):
         # The Guildery: no instance/, its objectives stay at operating/routines.json of the home.
@@ -77,7 +65,7 @@ class InstanceConf(unittest.TestCase):
         self.assertEqual(self.sourced("INSTANCE_DIR")["INSTANCE_DIR"], str(self.home))
         (self.home / "instance/instance.conf").write_text('INSTANCE_NAME="Demo"\n')
         self.assertEqual(self.sourced("INSTANCE_DIR")["INSTANCE_DIR"], str(self.home / "instance"))
-        self.assertEqual(self.console()["C"]["INSTANCE_DIR"], str(self.home / "instance"))
+        self.assertEqual(self.read().get("INSTANCE_DIR"), str(self.home / "instance"))
 
     def test_instance_conf_overrides_and_the_console_reads_it(self):
         (self.home / "instance").mkdir()
@@ -86,9 +74,7 @@ class InstanceConf(unittest.TestCase):
         want = dict(DEFAULTS, INKLYNE_REPO="acme/mauricio", INKLYNE_DIR="/srv/mauricio", PRODUCT_NAME="Mauricio",
                     PRODUCT_PITCH="", INSTANCE_NAME="Mauricio", INSTANCE_TAGLINE="powered by Debussy")
         self.assertEqual(self.sourced(), want)
-        g = self.console()
-        self.assertEqual({k: g["C"][k] for k in DEFAULTS}, want)
-        self.assertEqual(f"Le Director {g['OF_PRODUCT']}{g['PRODUCT_PITCH']} a validé", "Le Director de Mauricio a validé")
+        self.assertEqual({k: self.read().get(k) for k in DEFAULTS}, want)
 
     def test_guildery_instance_conf_names_another_file(self):
         (self.home / "instance").mkdir()
@@ -98,7 +84,7 @@ class InstanceConf(unittest.TestCase):
         os.environ["GUILDERY_INSTANCE_CONF"] = str(other)
         got = self.sourced()
         self.assertEqual((got["PRODUCT_NAME"], got["INSTANCE_NAME"], got["INKLYNE_REPO"]), ("Orbit", "Orbit", "jcbianic/inklyne"))
-        self.assertEqual(self.console()["OF_PRODUCT"], "d'Orbit")
+        self.assertEqual((self.read().get("PRODUCT_NAME"), self.read().get("INSTANCE_NAME")), ("Orbit", "Orbit"))
 
 
 if __name__ == "__main__":
