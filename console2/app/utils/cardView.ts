@@ -372,7 +372,7 @@ export function toCardDetail(view: CardDetailView, nowMs: number, options: { clo
     // Ce que le cœur sert : la fiche affiche un onglet seulement si sa section existe.
     core: {
       journal: view.journal !== undefined, sessions: view.sessions !== undefined, ...(postmortem ? { postmortem } : {}),
-      ...(view.delivery ? { delivery: view.delivery } : {}), ...(view.exchanges ? { exchanges: view.exchanges } : {}), ...(view.deliveryMs === undefined ? {} : { deliveryMin: view.deliveryMs / MIN }),
+      ...(view.delivery ? { delivery: view.delivery } : {}), ...(view.exchanges ? { exchanges: view.exchanges } : {}), ...(view.timeline ? { timeline: view.timeline } : {}), ...(view.deliveryMs === undefined ? {} : { deliveryMin: view.deliveryMs / MIN }),
     },
   };
 }

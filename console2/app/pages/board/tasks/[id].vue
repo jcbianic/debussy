@@ -235,7 +235,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardSessionGraph v-else-if="tab === 'sessions'" :detail="detail" :focus="focus" />
         <!-- PROTOTYPE JETABLE 2026-11-03-d3 : ?variant=A|B|C montre les variantes du Journal ; sans lui, le Journal actuel. -->
         <JournalProto v-else-if="protoVariant" :detail="detail" :variant="protoVariant" />
-        <CardJournalPane v-else :detail="detail" :focus="focus" />
+        <CardJournalPane v-else :card="card" :detail="detail" :focus="focus" />
       </div>
     </main>
 
