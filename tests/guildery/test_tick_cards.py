@@ -1,8 +1,11 @@
 """Step 3'' cards: the orchestrated cards' session started in the home, the Director's journal answers delivered to it by
 tell with a cursor, a lost run resumed twice at most, blocked and budget said once. The Beat fixture of test_heartbeat
 (FakeAgent, a throwaway home); the journals are written by hand."""
+import difflib
 import json
 import subprocess
+import re
+import shlex
 import sys
 import unittest
 from datetime import timedelta
@@ -151,6 +154,190 @@ class Spawn(Cards):
         h = self.beat()
         h._ports.cards = None
         h.step("cards")
+
+
+class Wired(Cards):
+    def beat(self, conf="", **kw):   # main's gate: INKLYNE_DIR a folder (the context wired by its file)
+        (self.home / "inklyne").mkdir(exist_ok=True)
+        return super().beat(conf=f'INKLYNE_DIR="{self.home / "inklyne"}"\n{conf}', **kw)
+
+
+class ContextPrompt(Wired):
+    """The prompt of a card of a production context: Self's, byte for byte, without a context; with one, Self's sections
+    overlaid by the sibling operating/prompts/orchestrator-context.md and the context's own file; unusable, nothing starts."""
+    BASE = "intro\n\n## 1. One\nshared one\n\n## 2. Two\nself two\n\n## 3. Three\nshared three\n"
+    SIBLING = "tempo intro\n\n## 2. Two\ntempo two\n\n"
+    TEMPO = {"id": "tempo", "label": "Tempo", "status": "wired", "test": ["uv", "run", "pytest"],
+             "branches": {"from": "staging", "pr_target": "staging"}}
+
+    def context(self, doc=None, sibling=SIBLING, base=BASE):
+        self.put("operating/prompts/orchestrator.md", base)
+        if sibling is not None:
+            self.put("operating/prompts/orchestrator-context.md", sibling)
+        if doc is not None:
+            self.put("contexts/tempo.json", doc)
+        self.armed(context="tempo")
+
+    def assert_not_started(self, why):
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(len(self.cards_log()), 1, self.cards_log())
+        self.assertRegex(self.cards_log()[0], rf"^cards: d1 (context tempo not usable \(.*{why}.*\)|not started: .*{why}.*)$")
+        self.assertFalse((self.home / "runtime/cards/d1.engine.json").exists() and self.state()["respawns"])
+
+    def test_without_a_context_the_prompt_is_the_real_orchestrator_prompt_with_the_two_tokens_replaced(self):
+        real = (ROOT / "operating/prompts/orchestrator.md").read_text()
+        self.put("operating/prompts/orchestrator.md", real)
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        header = "card-d1 · orchestrateur de la carte d1 : Make the thing\n\n"
+        self.assertEqual(launch.prompt_file.read_text(), header + real.replace("{{GUILDERY_HOME}}", str(self.home)).replace("{{CARD_ID}}", "d1"))
+
+    def test_a_context_overlays_the_sibling_preamble_and_sections_on_the_shared_ones(self):
+        self.context(self.TEMPO)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(launch.prompt_file.read_text(), "card-d1 · orchestrateur de la carte d1 : Make the thing\n\n"
+                         "tempo intro\n\n## 1. One\nshared one\n\n## 2. Two\ntempo two\n\n## 3. Three\nshared three\n")
+
+    def test_the_context_file_is_read_under_the_instance_dir(self):
+        self.context()
+        inst = self.home / "elsewhere"
+        (inst / "contexts").mkdir(parents=True)
+        (inst / "contexts/tempo.json").write_text(json.dumps(self.TEMPO))
+        h = self.beat(conf=f"\nINSTANCE_DIR={inst}\n")
+        h.step("cards")
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_an_unknown_context_starts_nothing_and_says_why_once(self):
+        self.context()
+        self.assert_not_started("tempo")
+
+    def test_a_missing_sibling_file_starts_nothing(self):
+        self.context(self.TEMPO, sibling=None)
+        self.assert_not_started("orchestrator-context.md")
+
+    def test_a_sibling_section_the_base_does_not_have_starts_nothing(self):
+        self.context(self.TEMPO, sibling="tempo intro\n\n## 7. Seven\nnew\n")
+        self.assert_not_started("section")
+
+    def test_a_test_that_is_not_a_non_empty_list_of_strings_starts_nothing(self):
+        for bad in (None, "pytest", [], ["uv", 3], [""]):
+            with self.subTest(test=bad):
+                self.setUp()
+                self.context(self.TEMPO | {"test": bad})
+                self.assert_not_started("test")
+
+    def test_a_base_branch_that_is_not_a_non_empty_string_starts_nothing(self):
+        for bad in (None, "", 3, ["staging"], {}):
+            with self.subTest(base=bad):
+                self.setUp()
+                self.context(self.TEMPO | {"branches": {"from": bad, "pr_target": "staging"}})
+                self.assert_not_started("branches.from")
+        self.setUp()
+        self.context({k: v for k, v in self.TEMPO.items() if k != "branches"})
+        self.assert_not_started("branches.(from|pr_target)")
+
+    def test_a_context_file_that_is_not_json_starts_nothing(self):
+        self.context()
+        (self.home / "contexts").mkdir(exist_ok=True)
+        (self.home / "contexts/tempo.json").write_text("{nope")
+        self.assert_not_started("tempo")
+
+
+class TempoPrompt(Wired):
+    """The prompt of a Tempo card, rendered from the REAL orchestrator.md and the REAL sibling with a fixture contexts/tempo.json
+    (the shape of the Mauricio instance's): no Self instruction left, the product's own in place, the end at `ready`."""
+    TEMPO = {
+        "id": "tempo", "label": "Tempo", "status": "wired", "repo": {"github": "libon/Libon-Tempo", "clone": "a dedicated clone, never edited"},
+        "branches": {"from": "staging", "pr_target": "staging", "production": "main", "pr_style": "rebase the branch onto staging, squash-merge"},
+        "prepare": ["bash", "-c", "(cd backend && uv sync) && (cd frontend && npm ci)"],
+        "test": ["bash", "-c", "set -e; (cd backend && uv run ruff check && uv run pytest); (cd frontend && npm run lint && npm test)"],
+        "never": ["git push", "gh pr merge", "gh pr merge --admin", "render", "gcloud", "bq"],
+        "protected_paths": [".github/", "render.yaml", "backend/alembic/", "payment (Stripe)", "authentication and admin accounts"],
+    }
+    REAL = (ROOT / "operating/prompts/orchestrator.md").read_text()
+
+    def render(self, doc=None):
+        self.put("operating/prompts/orchestrator.md", self.REAL)
+        self.put("operating/prompts/orchestrator-context.md", (ROOT / "operating/prompts/orchestrator-context.md").read_text())
+        self.put("contexts/tempo.json", self.TEMPO if doc is None else doc)
+        self.armed(context="tempo")
+        self.step()
+        [(launch, _)] = self.opens()
+        return launch.prompt_file.read_text()
+
+    def test_no_self_instruction_is_left(self):
+        prompt = self.render()
+        for needle in ("bin/land", "AGENTS.md", ".worktrees/improve-", "improve-d", "bin/test", "tests-guildery", "la lande",
+                       "Auto-amélioration", "operating/architecture.md", "GLOSSARY.md", "capture-console", "§ 9", "{{"):
+            with self.subTest(absent=needle):
+                self.assertNotIn(needle, prompt)
+
+    def test_the_landing_section_says_the_director_merges_and_the_run_ends(self):
+        prompt = self.render()
+        for needle in ("not the Self landing", "squash-merge", "say update", "never run any landing, merge or push"):
+            with self.subTest(present=needle):
+                self.assertIn(needle, prompt)
+        self.assertNotIn("No engine lands", prompt)
+
+    def test_the_product_instructions_are_in(self):
+        prompt = self.render()
+        for needle in ("uv sync", "npm ci", "uv run pytest", "npm test", ".github/", "backend/alembic/", "render.yaml", "gh pr merge",
+                       "gcloud", "origin/staging", "for: inklyne", "tests-verts", "CLAUDE.md", "card d1 ready", "Tempo"):
+            with self.subTest(present=needle):
+                self.assertIn(needle, prompt)
+
+    def test_the_card_ends_at_ready_squash_merged_into_the_pr_target_by_the_director_alone(self):
+        prompt = self.render()
+        self.assertIn("squash-merged into staging by the Director alone on GitHub", prompt)
+        self.assertIn("never by you or the engine", prompt)
+
+    def test_gh_pr_merge_only_shows_in_the_never_list(self):
+        lines = [l for l in self.render().splitlines() if "gh pr merge" in l]
+        self.assertEqual(lines, ["- gh pr merge", "- gh pr merge --admin"])
+
+    def test_every_section_heading_of_the_self_prompt_is_in_the_tempo_prompt(self):
+        prompt = self.render()
+        for heading in re.findall(r"(?m)^## \d+\..*$", self.REAL):
+            with self.subTest(heading=heading):
+                self.assertIn(heading + "\n", prompt)
+
+    def test_the_duel_worktree_comes_from_the_base_in_the_worktree_that_build_prints(self):
+        prompt = self.render()
+        self.assertIn("git -C <worktree> worktree add -b d1-min <worktree>-min origin/staging", prompt)
+        self.assertIn("git -C <worktree> branch -D d1-min", prompt)
+
+    def test_every_card_command_is_the_absolute_home_and_the_card_id(self):
+        prompt = self.render()
+        found = re.findall(r"(\S*)bin/guildery card (\S+)", prompt)
+        self.assertTrue(found)
+        for before, cid in found:
+            self.assertEqual((before.endswith(f"{self.home}/"), cid), (True, "d1"), (before, cid))
+
+    def test_the_context_commands_and_lists_are_rendered_as_shell_lines_and_bullets(self):
+        prompt = self.render()
+        self.assertIn(shlex.join(self.TEMPO["prepare"]), prompt)
+        self.assertIn(shlex.join(self.TEMPO["test"]), prompt)
+        for item in self.TEMPO["never"] + self.TEMPO["protected_paths"]:
+            self.assertIn(f"\n- {item}\n", prompt)
+
+    def test_a_clone_that_is_not_an_absolute_path_reads_clone_non_configure(self):
+        self.assertIn("clone non configuré", self.render())
+        self.setUp()
+        prompt = self.render(self.TEMPO | {"repo": {"github": "libon/Libon-Tempo", "clone": "/srv/clones/tempo"}})
+        self.assertIn("/srv/clones/tempo", prompt)
+        self.assertNotIn("clone non configuré", prompt)
+
+    def test_section_3_differs_from_the_self_one_on_the_relay_sentence_only(self):
+        section = lambda text: re.search(r"(?ms)^## 3\..*?(?=^## 4\.)", text).group(0).splitlines()
+        self_3 = section(self.REAL.replace("{{GUILDERY_HOME}}", str(self.home)).replace("{{CARD_ID}}", "d1"))
+        changed = [d for d in difflib.ndiff(self_3, section(self.render())) if d[0] in "+-"]
+        self.assertEqual(len(changed), 2, changed)
+        self.assertTrue(all("Engine relay" in d for d in changed), changed)
+        self.assertIn("bin/land", changed[0])
+        self.assertNotIn("bin/land", changed[1])
 
 
 class RunLines(Cards):
@@ -985,11 +1172,11 @@ class Forwarded(RoutedCase):
         self.assertEqual(list(before), ["card-blocked-d1.md"])
 
 
-DELTA = "PRODUCT card of {{CONTEXT}} in {{PRODUCT_DIR}}, PR to {{PR_TARGET}}.\n"
+DELTA = "PRODUCT card of {{CONTEXT}}, PR to {{PR_TARGET}}.\n"
 
 
 class ProductCards(Cards):
-    """A card of a wired context: the orchestrator prompt plus the product delta, deny rules and the product dir; nothing else starts."""
+    """A card of a wired context: the orchestrator prompt overlaid by the context's sibling, deny rules and the product dir; nothing else starts."""
 
     def setUp(self):
         super().setUp()
@@ -999,20 +1186,19 @@ class ProductCards(Cards):
         self.wire("wired")
 
     def wire(self, status):
-        self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "branches": {"tag": "g2", "pr_target": "release/x"}})
+        self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "test": ["true"], "branches": {"tag": "g2", "from": "release/x", "pr_target": "release/x"}})
 
     def step(self, product=None, **kw):
         h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{self.product if product is None else product}"\n', **kw)
         h.step("cards")
         return h
 
-    def test_a_context_card_gets_the_delta_and_the_product_permissions(self):
+    def test_a_context_card_gets_the_sibling_prompt_and_the_product_permissions(self):
         self.armed(context="inklyne")
         self.step()
         [(launch, _)] = self.opens()
         prompt = launch.prompt_file.read_text()
-        self.assertIn(f"{self.home}/bin/guildery card d1 thread", prompt)   # the orchestrator prompt first
-        self.assertTrue(prompt.rstrip().endswith(f"PRODUCT card of inklyne in {self.product}, PR to release/x."))
+        self.assertTrue(prompt.rstrip().endswith("PRODUCT card of inklyne, PR to release/x."))   # the sibling, rendered, laid over Self's
         self.assertNotIn("{{", prompt)
         perms = launch.permissions
         self.assertLessEqual({"Bash(git push:*)", "Bash(gh pr merge:*)"}, set(perms["deny"]))
@@ -1060,7 +1246,7 @@ class ProductCards(Cards):
         self.step()
         [(launch, _)] = self.opens()
         self.assertEqual(self.record(launch.id)["role"], "card-d2")
-        self.assertTrue(any("d1 not started" in l and "orchestrator-context.md" in l for l in self.cards_log()))
+        self.assertTrue(any("d1 " in l and "not usable" in l and "orchestrator-context.md" in l for l in self.cards_log()))
 
     def test_a_resume_of_a_context_card_keeps_the_permissions(self):
         perms = {"deny": ["Bash(git push:*)"], "additionalDirectories": [str(self.product)]}

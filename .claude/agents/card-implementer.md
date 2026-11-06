@@ -37,6 +37,12 @@ branch, `git rebase` (unless the brief asks you to rebase this branch on main, i
 `bin/guildery spawn`, `pkill -f` on a pattern (kill a PID you started, nothing else), any write to `bridge/inbox`
 or a mailbox, any read of production. If the work needs one of them, stop and say so.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md replaces `AGENTS.md`, and the brief's prepare command (once per worktree) and test command replace
+`bin/test`, here and in the adoption of the minimal candidate. The brief's protected paths and `never` list are hard
+limits: touch none, run none, and stop and say so if the slice needs one.
+
 ## Your reply (the only thing the orchestrator reads)
 English, plain text, exactly:
 ```

@@ -38,6 +38,7 @@ AIOps : elle écrit une ligne `armed` dans le journal de la carte (`memory/log/c
 `card-<id>`, la mène de bout en bout : `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
 → `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes). Dès le `validate` du Directeur, le board range la carte
 en « En atterrissage », « à venir » tant qu'aucun marqueur `bin/land` ni session ne la tient ; la porte 2c, elle, attend toujours `ready`.
+Une carte Tempo est orchestrée comme une carte Self : même chemin, même journal, même session `card-<id>`. Seul son prompt change : `_tick_cards._prompt` y pose `operating/prompts/orchestrator-context.md` (le dépôt Tempo, la base staging, les tests du produit) à la place des consignes propres à Self. Si le contexte n'est pas utilisable, la carte n'est pas démarrée (une ligne de log).
 
 | Qui | Quoi | Où ça cale, qui relance |
 |---|---|---|

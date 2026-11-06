@@ -34,6 +34,14 @@ Also: `git -C <home> status --porcelain` shows **nothing of this card** in the h
 worktree). A change in the home is a blocking finding.
 Also run `bin/test --fast` on the touched files and report the result.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md replaces `AGENTS.md` as the standard, and the brief's test command replaces `bin/test --fast` (run
+after its prepare command, still never more than the brief names). The brief's protected paths and `never` list are hard
+limits: a protected path touched, or a `never` command run, is a blocking finding. On such a card the diff base is
+`origin/<base>` given in the brief, not `main...HEAD`, and the context's `test` command from the brief is the only Bash
+command allowed in place of `bin/test --fast`.
+
 ## Your reply (the only thing the orchestrator reads)
 English, plain text, exactly:
 ```

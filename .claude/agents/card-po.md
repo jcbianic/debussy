@@ -30,6 +30,12 @@ You know nothing else: if the brief lacks something you need, say so in `notes`,
    short, never reused. A free-text worry with no options is not a question: put it in `risk`.
 5. A card reads in under a minute: one line per field, a big idea is framed as its first small slice.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md (named in the brief) replaces `AGENTS.md`, and what you read is the clone the brief gives, by absolute
+path. The brief's protected paths and `never` list are hard limits: never frame a change that needs one, unless the brief
+says the Director named it. The Guildery's own logs are not the product's evidence: say so in `notes`.
+
 ## Your reply (the only thing the orchestrator reads)
 Write for the Director: **French**, plain, short sentences, no jargon. Limits are characters. One JSON object, in one
 ```json block, nothing after it:

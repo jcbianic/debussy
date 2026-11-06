@@ -231,6 +231,66 @@ class Orchestrator(unittest.TestCase):
         self.assertIn("created by you, not by `card build`", self.text)
 
 
+class ContextOrchestrator(unittest.TestCase):
+    """operating/prompts/orchestrator-context.md, the sibling a card with a product context (Tempo) runs: it keeps the
+    orchestrator's discipline with the 2 base tokens and the 10 placeholders `_tick_cards._render` fills."""
+    text = read(ROOT / "operating/prompts/orchestrator-context.md")
+    PLACEHOLDERS = ["BASE", "CLONE", "CONTEXT", "LABEL", "NEVER", "PREPARE", "PROTECTED", "PR_TARGET", "REPO", "TEST"]
+
+    def test_every_command_carries_the_absolute_home(self):
+        for m in re.finditer(r"bin/guildery", self.text):
+            self.assertEqual(self.text[max(0, m.start() - len("{{GUILDERY_HOME}}/")):m.start()], "{{GUILDERY_HOME}}/", self.text[m.start() - 30:m.start() + 30])
+        self.assertNotIn(" card-{{CARD_ID}}/bin", self.text)
+
+    def test_no_other_token(self):
+        tokens = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", self.text)))
+        self.assertEqual(tokens, sorted("{{%s}}" % t for t in ["CARD_ID", "GUILDERY_HOME"] + self.PLACEHOLDERS))
+
+    def test_the_planner_runs_in_opus_and_no_other_call_passes_a_model(self):
+        self.assertIn('**`card-planner`** with `model: "opus"`', self.text)
+        self.assertIn("Never pass `model` to any other `Agent` call: the sub-agent's definition decides", self.text)
+        self.assertNotIn("sonnet", self.text.lower())
+
+
+class ProductContext(unittest.TestCase):
+    """The six definitions that work a card say what changes for a card of a product context (Tempo): the brief's commands,
+    protected paths and never list are hard limits and the product's CLAUDE.md replaces AGENTS.md. The designer has none."""
+    ROLES = ("architect", "po", "planner", "implementer", "reviewer", "prover")
+
+    def paragraph(self, n: str) -> str:
+        body = read(AGENTS / f"card-{n}.md").split("---\n", 2)[2]
+        self.assertEqual(body.count("## Product context"), 1, n)
+        return re.split(r"(?m)^## ", body.split("## Product context", 1)[1], maxsplit=1)[0]
+
+    def test_each_definition_has_the_paragraph(self):
+        for n in self.ROLES:
+            para = self.paragraph(n)
+            for needle in ("product context", "CLAUDE.md", "protected paths", "never"):
+                self.assertIn(needle, para, (n, needle))
+            self.assertLessEqual(len(para.strip().splitlines()), 6, n)
+
+    def test_the_brief_replaces_the_guildery_tools_where_the_definition_names_them(self):
+        for n in ("implementer", "reviewer", "prover", "planner"):
+            self.assertRegex(self.paragraph(n), r"bin/test", n)
+        for n in ("architect", "po", "planner", "implementer", "reviewer", "prover"):
+            self.assertIn("AGENTS.md", self.paragraph(n), n)
+        self.assertRegex(self.paragraph("prover"), r"(?s)tests-verts.{0,200}tests-guildery|tests-guildery.{0,200}tests-verts")
+
+    def test_the_reviewer_diffs_against_the_origin_base_and_runs_the_context_test(self):
+        para = self.paragraph("reviewer")
+        self.assertIn("origin/<base>", para)
+        self.assertIn("main...HEAD", para)
+        self.assertRegex(para, r"(?s)only Bash\s+command.{0,80}bin/test --fast")
+
+    def test_the_prover_reads_proofs_json_from_the_guildery_home(self):
+        para = self.paragraph("prover")
+        self.assertIn("<home>/operating/proofs.json", para)
+        self.assertRegex(para, r"not (from )?the product worktree")
+
+    def test_the_designer_is_untouched(self):
+        self.assertNotIn("Product context", read(AGENTS / "card-designer.md"))
+
+
 class Skill(unittest.TestCase):
     def test_it_is_a_real_folder_and_cites_every_verb_and_every_code(self):
         folder = ROOT / ".claude/skills/card-journal"

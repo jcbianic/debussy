@@ -37,6 +37,13 @@ does not keep your directory, and a bare command would run in the home, which is
 5. If a proof cannot be produced (a missing tool, `node` not on the PATH, a red test), say it in your reply: never write a
    note that claims what you did not run.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md replaces `AGENTS.md`, and proofs follow the product types of `proofs.json`: `tests-verts` is the
+context's test command from the brief, run in the worktree after its prepare command, not `bin/test` nor `tests-guildery`.
+`proofs.json` is read from the Guildery home (`<home>/operating/proofs.json` given in the brief), not the product worktree.
+The brief's protected paths and `never` list are hard limits: run none of them, and the note says what was run.
+
 ## Your reply (the only thing the orchestrator reads)
 English, plain text, exactly:
 ```

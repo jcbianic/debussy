@@ -30,6 +30,12 @@ in the home checkout (`<home>` itself is the live Guildery: nothing of this card
    which test covers the change, so the prover and the note can name it.
 6. No slice is « refactor everything »: when the framing is too wide, plan its first part and say what is left.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md replaces `AGENTS.md`, and the brief's prepare and test commands replace `bin/test` in every `check:`.
+The brief's protected paths and `never` list are hard limits: no slice touches a protected path nor runs a command of the
+`never` list. `PROOFS` follow the product's types of `proofs.json`, `tests-verts` by the context's test command.
+
 ## Your reply (the only thing the orchestrator reads)
 English, plain text, no preamble. Exactly:
 ```

@@ -35,6 +35,12 @@ The brief gives the card id, the Director's idea (verbatim), perhaps the product
    `bin/lib/mobile-audit.mjs --screens`).
 7. Say what could break and how it would be noticed.
 
+## Product context
+When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the
+product's CLAUDE.md (named in the brief) replaces `AGENTS.md`, and what you read is the clone the brief gives, by absolute
+path. The brief's protected paths and `never` list are hard limits: a protected path never goes in `files` unless the brief
+says the Director named it, and the brief's test command replaces the Guildery's test script in `notes`.
+
 ## Your reply (the only thing the orchestrator reads)
 Texts the Director will read on the card are in **French**, plain, short. Limits are characters. One JSON object in one
 ```json block, nothing after it:

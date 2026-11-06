@@ -6,7 +6,7 @@ a close, nor a mother card (it has child cards) the Director validated (delivere
 
   1. no run of `card-<id>`: one is started (Sessions.open, the home as its cwd, operating/prompts/orchestrator.md as its prompt
      with {{GUILDERY_HOME}} and {{CARD_ID}} replaced, CARD_RUN_BUDGET_USD the cap of the run), once the card's cumulated cost
-     is under CARD_BUDGET_USD; a card of a context (a product card) gets operating/prompts/orchestrator-context.md appended and
+     is under CARD_BUDGET_USD; a card of a context (a product card) gets operating/prompts/orchestrator-context.md laid over Self's sections and
      the permissions PRODUCT_DENY + the product dir, is a session of that context, and starts only if its context is wired,
      INKLYNE_DIR a folder and the delta there (else it is held, said once in the journal and tick.log);
   2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are delivered to the last run by
@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from datetime import datetime
 from pathlib import Path
 
@@ -62,6 +63,7 @@ from guildery.domain import episodes, moment, supervise_caps, supervision
 from guildery.service import _tick_escalate
 from guildery.service.card_journal import ID
 from guildery.service._tick_pass import Pass, Ports
+from guildery.service.proposal_flow import CONTEXT_ID
 from guildery.service.sessions import SessionError
 
 STEP = "3'' cards"
@@ -73,7 +75,7 @@ BRANCH_SLUG = re.compile(r"[a-z0-9-]+")   # what follows <card>-<tag>- in a prod
 MAX_BRANCH = 100
 DELIVERY = "runtime/cards/{}.pr.json"   # {"branch", "target", "pushed", "pr", "refused"}: the engine's delivery of a product card
 PROMPT = "operating/prompts/orchestrator.md"
-PRODUCT_PROMPT = "operating/prompts/orchestrator-context.md"   # appended to PROMPT for a card of a wired context (a product card)
+PRODUCT_PROMPT = "operating/prompts/orchestrator-context.md"   # laid over PROMPT's sections for a card of a wired context (a product card)
 PRODUCT_DENY = ["Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)"]   # no bin/land, no push, no merge: the engine delivers
 MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
@@ -297,16 +299,19 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
 
 def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
     perms = {}
-    if j.context:   # a product card: the prompt grows by the delta, the session may not push nor merge and sees the product dir
+    if j.context:   # a product card: the prompt is overlaid by the context's sibling, the session may not push nor merge and sees the product dir
         product = _product(p, j.context)
         if isinstance(product, str):   # held, said once (journal and tick.log) until it starts
             if not st["held_said"]:
                 p.log(f"cards: {cid} not started: {product}")
             _held(p, x, cid, st, SessionError(product, 3, "CONTEXT"))
             return False
-        template, perms = template + "\n\n" + product[0], {"permissions": product[1], "context": j.context}
+        perms = {"permissions": product, "context": j.context}
+    prompt = _prompt(p, cid, j, template)
+    if prompt is None:   # a context the prompt cannot be built for: never the Self prompt in its place (_prompt said why)
+        return False
     try:
-        s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
+        s = x.sessions.open(role, prompt, items=(f"proposal-{cid}",), dept="ops",
                             budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20), **perms)
     except SessionError as e:
         if e.code == 3:
@@ -346,17 +351,11 @@ def _wired(p: Pass, ctx: str) -> tuple[str, str, str] | str:
     return checkout, target, tag if isinstance(tag, str) else ""
 
 
-def _product(p: Pass, ctx: str) -> tuple[str, dict] | str:
-    """(the delta prompt with the context's words in, the session's permissions) for a card of context `ctx`, or why it does not start."""
+def _product(p: Pass, ctx: str) -> dict | str:
+    """The session's permissions for a card of context `ctx`, or why it does not start."""
     if isinstance(w := _wired(p, ctx), str):
         return w
-    checkout, target, _ = w
-    try:
-        delta = (p.home / PRODUCT_PROMPT).read_text()
-    except OSError:
-        return f"{PRODUCT_PROMPT} missing"
-    delta = delta.replace("{{CONTEXT}}", ctx).replace("{{PRODUCT_DIR}}", checkout).replace("{{PR_TARGET}}", target)
-    return delta, {"deny": list(PRODUCT_DENY), "additionalDirectories": [checkout]}
+    return {"deny": list(PRODUCT_DENY), "additionalDirectories": [w[0]]}
 
 
 def _deliver(p: Pass, x: Ports, cid: str, j) -> None:
@@ -463,10 +462,75 @@ def _mail(p: Pass, x: Ports, cid: str, slug: str, text: str) -> None:
     p.log(f"cards: {cid} {slug}, told to the {to}")
 
 
-def _prompt(p: Pass, cid: str, j, template: str) -> str:
+def _prompt(p: Pass, cid: str, j, template: str) -> str | None:
+    """The orchestrator's prompt: Self's `template` as is without a context; with one, overlaid by the context's sibling
+    prompt. None, after one `cards: <id> context <ctx> not usable (<why>)` line, when the context cannot be used."""
     head = next((l.strip() for l in (j.idea or "").splitlines() if l.strip()), "")
+    if j.context:
+        template, why = _context_prompt(p, j.context, template)
+        if template is None:
+            p.log(f"cards: {cid} context {j.context} not usable ({why})")
+            return None
     body = template.replace("{{GUILDERY_HOME}}", str(p.home)).replace("{{CARD_ID}}", cid)
     return f"card-{cid} · orchestrateur de la carte {cid} : {head}\n\n{body}"
+
+
+def _context_prompt(p: Pass, ctx: str, template: str) -> tuple[str | None, str]:
+    """(the template overlaid by orchestrator-context.md, "") or (None, why): the context's raw file under INSTANCE_DIR (as
+    Sessions reads a board) must name a `test` command and a `branches.from`, and the sibling prompt must exist and fit the template."""
+    file = Path(p.settings.get("INSTANCE_DIR") or p.home) / "contexts" / f"{ctx}.json"
+    if not CONTEXT_ID.match(ctx) or ctx == "self":
+        return None, f"not a context id: {ctx}"
+    try:
+        doc = json.loads(file.read_text())
+    except (OSError, ValueError) as e:
+        return None, f"no readable contexts/{ctx}.json ({type(e).__name__})"
+    test = doc.get("test") if isinstance(doc, dict) else None
+    if not (isinstance(test, list) and test and all(isinstance(a, str) and a for a in test)):
+        return None, f"contexts/{ctx}.json: test is not a non-empty list of strings"
+    base = doc.get("branches", {}).get("from") if isinstance(doc.get("branches"), dict) else None
+    if not (isinstance(base, str) and base):
+        return None, f"contexts/{ctx}.json: branches.from is not a non-empty string"
+    try:
+        sibling = (p.home / PRODUCT_PROMPT).read_text()
+    except OSError:
+        return None, f"{PRODUCT_PROMPT} missing"
+    merged = _overlay(template, sibling)
+    if merged is None:
+        return None, f"{PRODUCT_PROMPT} has a section the orchestrator prompt does not"
+    return _render(merged, ctx, doc), ""
+
+
+def _render(text: str, ctx: str, doc: dict) -> str:
+    """`text` with the sibling's placeholders filled from the context's raw file: label, repository, clone (only an absolute
+    path, else « clone non configuré »), branches, prepare and test as shell lines, never and protected paths as bullets."""
+    def sub(key: str, name: str):
+        v = doc.get(key)
+        return v.get(name) if isinstance(v, dict) else None
+    def word(v, default: str = "non configuré") -> str:
+        return v if isinstance(v, str) and v else default
+    def argv(v) -> str:
+        return shlex.join(v) if isinstance(v, list) and v and all(isinstance(a, str) for a in v) else "(none)"
+    def bullets(v) -> str:
+        return "\n".join(f"- {x}" for x in v if isinstance(x, str) and x) if isinstance(v, list) and v else "- (none)"
+    clone, base = sub("repo", "clone"), word(sub("branches", "from"))
+    values = {"CONTEXT": ctx, "LABEL": word(doc.get("label"), ctx), "REPO": word(sub("repo", "github")),
+              "CLONE": clone if isinstance(clone, str) and clone.startswith("/") else "clone non configuré", "BASE": base,
+              "PR_TARGET": word(sub("branches", "pr_target"), base), "PREPARE": argv(doc.get("prepare")), "TEST": argv(doc.get("test")),
+              "NEVER": bullets(doc.get("never")), "PROTECTED": bullets(doc.get("protected_paths"))}
+    return re.sub(r"\{\{(" + "|".join(values) + r")\}\}", lambda m: values[m.group(1)], text)
+
+
+def _overlay(base: str, sibling: str) -> str | None:
+    """`base` with the sibling's preamble and the sections it numbers (`## <N>.`) in place of the same-numbered ones; None
+    when the sibling has a section number `base` lacks."""
+    cut = re.compile(r"(?m)^(?=## \d+\.)")
+    have, mine = cut.split(base), cut.split(sibling)
+    number = lambda part: int(re.match(r"## (\d+)\.", part).group(1))
+    swap = {number(part): part for part in mine[1:]}
+    if not swap.keys() <= {number(part) for part in have[1:]}:
+        return None
+    return mine[0] + "".join(swap.get(number(part), part) for part in have[1:])
 
 
 def _relay(cid: str, answers: list[dict], home: str = "") -> str:
