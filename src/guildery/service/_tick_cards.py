@@ -17,6 +17,11 @@ a close:
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
   The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
   Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
+  6. operating/workers.json `card_focus` (Mode présence, the Director's switch, read each pass): while it is on, a Go the session
+     has not been told yet (the first `go` answer at or after the cursor, the journal's course still being that Go) is held: not
+     told, and neither a spawn nor a nudge is made for that card, since both lead the orchestrator to read the Go in the thread;
+     the cursor stays before it and the Go goes out the first pass after the switch is off. Question answers, validation
+     (validate, refuse), framing, and a build whose Go was already told keep running and are resumed as ever.
 
 `runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
 also read. The card's cap is CARD_BUDGET_USD plus the grants (the first MAX_GRANTS, each CARD_RUN_BUDGET_USD at most), and a grant dated after the last run's start lifts that run's
@@ -58,7 +63,7 @@ MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is 
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
-               "retry_day": "", "retries": 0, "retry_backed": ""}
+               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -189,13 +194,17 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["budget_said"] = True
         return
     st["budget_said"] = False
+    held = _held_go(j, answers, st["told"]) if _focus(p) else None
+    if held is None:
+        st["held_said"] = False
     if last is None:
+        if held is not None:
+            return _hold(p, cid, st, role)
         n = _spawn(p, x, cid, j, template, role, st)
         if n:
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
         return
-    held = _held_go(j, answers, st["told"]) if _focus(p) else None
     cut = len(answers) if held is None else held
     acted = False
     if cut > st["told"]:
@@ -225,6 +234,8 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         return
     if last.status not in ("failed", "lost", "done", "stopped"):
         return
+    if held is not None:   # the nudge sends the orchestrator to the thread, where the held Go is
+        return _hold(p, cid, st, role)
     if st["respawns"] >= CARD_AUTO_TRIES:
         if not st["capped_said"]:
             _mail(p, x, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
@@ -253,6 +264,12 @@ def _focus(p: Pass) -> bool:
     """Mode présence: operating/workers.json `card_focus`, read on every pass (the Director's switch)."""
     doc = p.store.read(Path(p.settings.get("WORKERS_FILE") or p.home / "operating/workers.json"))
     return isinstance(doc, dict) and doc.get("card_focus") is True
+
+
+def _hold(p: Pass, cid: str, st: dict, role: str) -> None:
+    if not st["held_said"]:
+        st["held_said"] = True
+        p.log(f"cards: {cid} Go held (mode présence), {role} is neither started, resumed nor told until the switch is off")
 
 
 def _held_go(j, answers: list[dict], told: int) -> int | None:

@@ -823,6 +823,63 @@ class Focus(Cards):
         self.assertNotIn("verdict go", text)
         self.assertEqual(self.state()["told"], 1)
 
+    def test_a_held_go_is_not_leaked_by_the_resume_nudge_of_a_done_run(self):
+        self.framed_and_done()
+        self.answer()
+        self.focus(True)
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.state()["respawns"], 0)
+        self.assertEqual(len([l for l in self.cards_log() if "held (mode présence)" in l]), 1)
+        self.focus(False)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertIn("verdict go", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_build_that_got_its_go_before_the_switch_is_resumed_when_its_run_is_lost(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.answer()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 1})
+        self.focus(True)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertIn("Relance du moteur", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["respawns"], 1)
+
+    def test_a_refuse_after_a_told_go_is_told_and_the_run_resumes_while_focus_is_on(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.answer()
+        self.line("d1", "ask", id="v1", topic="validation")
+        self.answer(verdict="refuse", text="pas ça")
+        self.put_run(status="done")
+        self.put("runtime/cards/d1.engine.json", {"told": 1})
+        self.focus(True)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertIn("verdict refuse", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 2)
+
+    def test_a_held_go_starts_no_session_and_the_cursor_stays(self):
+        self.armed()
+        self.answer()
+        self.focus(True)
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.state()["told"], 0)
+        self.focus(False)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["told"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
