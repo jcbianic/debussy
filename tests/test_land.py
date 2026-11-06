@@ -426,11 +426,8 @@ esac
         self.assertEqual(self.land("gw2").returncode, 0)
         self.assertEqual(self.restarts()[2:], ["guildery-gateway", "guildery-console2"])
 
-    def test_a_bridge_console_change_restarts_nothing_a_lib_change_the_gateway_and_a_responder_change_only_itself(self):
+    def test_a_lib_change_restarts_the_gateway_and_a_responder_change_only_itself(self):
         self.units()
-        self.branch("bc", {"bridge/console/x.js": "export const a = 1\n"})
-        self.assertEqual(self.land("bc").returncode, 0)
-        self.assertEqual(self.restarts(), [])   # the console v1 runs nowhere
         self.branch("lib", {"bin/lib/x.txt": "x\n"})
         self.assertEqual(self.land("lib").returncode, 0)
         self.assertEqual(self.restarts(), ["guildery-gateway", "guildery-console2"])
@@ -459,9 +456,8 @@ esac
 
     def test_other_files_start_no_build_and_restart_no_console2(self):
         self.units()
-        self.branch("lib", {"lib.txt": "x\n", "bin/console": "#!/usr/bin/env python3\nprint(1)\n"})
+        self.branch("lib", {"lib.txt": "x\n", "bin/other": "#!/usr/bin/env python3\nprint(1)\n"})
         self.assertEqual(self.land("lib").returncode, 0)
-        # the console v1 runs nowhere: touching it restarts nothing
         self.assertEqual(self.restarts(), [])
         self.assertEqual(self.calls("pnpm.log"), [])
 

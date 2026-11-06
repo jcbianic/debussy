@@ -21,7 +21,7 @@ def tool_of(rel: str, first: str) -> str:
     """Which check a touched file gets: json, node, python, bash, or "" (none)."""
     if rel.endswith(".json"):
         return "json"
-    if (rel.startswith("bridge/console/") and rel.endswith(".js")) or (rel.startswith("bin/lib/") and rel.endswith(".mjs")):
+    if rel.startswith("bin/lib/") and rel.endswith(".mjs"):
         return "node"
     if rel.endswith(".py"):
         return "python"

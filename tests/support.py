@@ -127,6 +127,7 @@ ICE = os.environ.get("GUILDERY_ICE") == "1"
 
 
 def ice(cls):
-    """Frozen (on ice): the console v1 (bin/console, bridge/console) is no longer served; its tests are kept, counted
-    (skipped, so bin/land still sees them) and run again with GUILDERY_ICE=1. See operating/ice.md."""
-    return unittest.skipUnless(ICE, "console v1 is on ice: GUILDERY_ICE=1 runs it (operating/ice.md)")(cls)
+    """Frozen (on ice): code kept but no longer run in production (today the fork instance model: bin/instance-new,
+    -prs, -request); its tests are kept, counted (skipped, so bin/land still sees them) and run again with
+    GUILDERY_ICE=1. See operating/ice.md."""
+    return unittest.skipUnless(ICE, "on ice: GUILDERY_ICE=1 runs it (operating/ice.md)")(cls)
