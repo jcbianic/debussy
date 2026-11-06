@@ -566,6 +566,85 @@ class Tell(Case):
         self.assertEqual(len(list((self.home / "runtime/tell" / t.id).glob("*.md"))), 1)
 
 
+class IdentityGuard(Case):
+    """operating/session-module.md § 10: the old paths of Sessions respect an identity's closure (memory/log/identities/), and
+    the two keywords of the coexistence (tell's awaited and hold, open's identity)."""
+
+    def closed(self, name="card-d4", state="closed"):
+        c = {"at": "2026-11-03T12:30:00+01:00", "by": "tick", "reason": "delivered", "note": ""}
+        doc = {"v": 1, "name": name, "role": name, "thread": "", "state": state, "created_at": "x", "created_by": "tick",
+               "charter": {}, "keys": [], "lineage": [], "closing": c if state == "closing" else None, "closed": c if state == "closed" else None}
+        self.put(f"memory/log/identities/{'closed/' if state == 'closed' else ''}{name}.json", doc)
+
+    def idle(self, role="card-d4"):
+        s = self.svc.open(role, "go")
+        self.end(s, result="ok")
+        return s
+
+    def code(self, call):
+        with self.assertRaises(SessionError) as c:
+            call()
+        return c.exception.code, c.exception.cause, c.exception.reason
+
+    def test_i11_a_closed_identity_is_neither_told_nor_resumed_nor_started_again(self):
+        s = self.idle()
+        self.closed()
+        n = len(self.agent.launches)
+        for call in (lambda: self.svc.tell(s.id, "x"), lambda: self.svc.open("card-d4", "x", resume=s.id),
+                     lambda: self.svc.open("card-d4", "x")):
+            code, cause, reason = self.code(call)
+            self.assertEqual((code, cause), (3, "CLOSED"))
+            self.assertIn("session fermée (delivered, 2026-11-03T12:30:00+01:00 par tick)", reason)
+        self.assertEqual(len(self.agent.launches), n)
+        self.assertEqual(list((self.home / "runtime/tell").rglob("*.md")), [])
+
+    def test_the_closure_comes_before_a_pause(self):
+        self.closed()
+        self.put("operating/PAUSE", "")
+        self.assertEqual(self.code(lambda: self.svc.open("card-d4", "x"))[1], "CLOSED")
+
+    def test_a_closing_identity_takes_no_message_but_its_drain_runs(self):
+        s = self.idle()
+        self.closed(state="closing")
+        self.assertEqual(self.code(lambda: self.svc.tell(s.id, "x"))[:2], (3, "CLOSED"))
+        self.svc.open("card-d4", "the drain", resume=s.id)
+
+    def test_an_unreadable_identity_fails_closed(self):
+        s = self.idle()
+        self.put("memory/log/identities/card-d4.json", "{not json")
+        self.assertEqual(self.code(lambda: self.svc.open("card-d4", "x", resume=s.id))[:2], (3, "CLOSED"))
+
+    def test_the_identity_keyword_is_recorded_and_a_resume_inherits_it(self):
+        s = self.svc.open("card-d5", "go", identity="card-d5")
+        self.assertEqual(self.record(s.id)["identity"], "card-d5")
+        self.end(s, result="ok")
+        told = self.svc.tell(s.id, "more")
+        self.assertEqual(self.record(told.run)["identity"], "card-d5")
+        self.closed("card-d5")
+        self.assertEqual(self.code(lambda: self.svc.tell(told.run, "x"))[1], "CLOSED")
+
+    def test_hold_turns_a_refused_resume_into_held_and_the_message_stays(self):
+        s = self.idle("governor")
+        self.put("operating/PAUSE", "")
+        told = self.svc.tell(s.id, "x", sender="engine", hold=True)
+        self.assertEqual((told.outcome, told.cause), ("held", "PAUSE"))
+        self.assertIn("PAUSE", told.reason)
+        self.assertEqual(len(list((self.home / "runtime/tell" / s.id).glob("*.md"))), 1)
+        with self.assertRaises(SessionError):   # without hold, as before
+            self.svc.tell(s.id, "y", sender="engine")
+
+    def test_a_message_not_awaited_does_not_lift_the_pace(self):
+        s = self.idle("governor")
+        self.put("runtime/usage.json", {"fetched_at": NOW.timestamp(),
+                                        "five_hour": {"utilization": 10.0, "resets_at": (NOW + timedelta(hours=2)).isoformat()},
+                                        "seven_day": {"utilization": 70.0, "resets_at": (NOW + timedelta(hours=100)).isoformat()}})
+        told = self.svc.tell(s.id, "nudge", sender="engine", awaited=False, hold=True)
+        self.assertEqual((told.outcome, told.cause), ("held", "ahead-of-pace"))
+        [m] = (self.home / "runtime/tell" / s.id).glob("*.md")
+        self.assertIn("\nawaited: false\n", m.read_text())
+        self.assertEqual(self.svc.tell(s.id, "the Director's").outcome, "resumed")   # one awaited message lifts the batch
+
+
 class Reading(Case):
     def test_output_gives_the_steps_while_running_and_the_result_after(self):
         s = self.svc.open("x", "p")
