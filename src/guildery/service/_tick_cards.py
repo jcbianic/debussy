@@ -274,7 +274,8 @@ def _hold(p: Pass, cid: str, st: dict, role: str) -> None:
 
 def _held_go(j, answers: list[dict], told: int) -> int | None:
     """The index of the first `go` answer at or after the cursor, while the card's course is still that Go (`j.verdict`: a later
-    reframe, later or close supersedes it); None when no Go waits. It is what Mode présence keeps in the journal, untold."""
+    reframe, later or close supersedes it); None when no Go waits. It is what Mode présence keeps in the journal, untold.
+    BoardModes._held (service/proposal_flow.py) restates this rule to count the Go held: keep the two in step."""
     if j.verdict != "go":
         return None
     return next((i for i in range(told, len(answers)) if answers[i].get("verdict") == "go"), None)

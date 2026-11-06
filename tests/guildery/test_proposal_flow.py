@@ -330,6 +330,37 @@ class Decide(Case):
             self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
         self.assertIsNone(modes.get("tempo"))
 
+    def test_presence_mode_lives_in_workers_json_and_counts_the_go_held(self):
+        """`card_focus` (Mode présence) is the tick's key: set_focus keeps every other key, the other setters keep it, turning it off
+        wakes the tick (the held Go go out), and `held` counts the orchestrated cards whose Go the engine has not told yet."""
+        modes, path = self.flow.modes, self.home / "operating/workers.json"
+        self.assertEqual((modes.get("self").focus, modes.get("self").held), (False, 0))
+        self.put("operating/workers.json", {"max_workers": 4, "card_mode": "classic"})
+        for cid in ("g1", "g2", "g3"):   # g1 answered go, not told; g2 answered go and told; g3 only a question answer (never held)
+            self.flow.journal.record(cid, "armed", "engine", mode="orchestrated", idea=f"idée {cid}", context="")
+        self.flow.journal.record("g1", "answer", "director", verdict="go")
+        self.flow.journal.record("g2", "answer", "director", verdict="go")
+        self.flow.journal.record("g3", "answer", "director", text="un mot")
+        self.put("runtime/cards/g1.engine.json", {"told": 0})
+        self.put("runtime/cards/g2.engine.json", {"told": 1})
+        self.assertEqual(modes.get("self").held, 0)   # the switch is off: nothing is held
+        self.woke.clear()
+        self.assertEqual((modes.set_focus("self", True).focus, modes.get("self").held), (True, 1))
+        self.assertEqual(json.loads(path.read_text()), {"max_workers": 4, "card_mode": "classic", "card_focus": True})
+        self.assertEqual(self.woke, [])   # turning it on starts nothing
+        modes.set("self", "both", "cloud")
+        modes.set_cards("self", "classic")
+        self.assertEqual(json.loads(path.read_text()), {"max_workers": 4, "card_mode": "classic", "card_focus": True,
+                                                        "improve_where": "cloud", "improve_both": True})
+        self.assertEqual((modes.set_focus("", False).focus, modes.get("self").held), (False, 0))
+        self.assertFalse(json.loads(path.read_text())["card_focus"])
+        self.assertEqual(self.woke, [1])
+        for ctx, on, field in (("tempo", True, "context"), ("self", "yes", "on"), ("self", 1, "on")):
+            with self.subTest(ctx=ctx, on=on), self.assertRaises(FlowRefused) as e:
+                modes.set_focus(ctx, on)
+            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
+        self.assertEqual(self.woke, [1])
+
     def test_an_absent_card_mode_is_orchestrated_once_the_prompt_is_installed(self):
         """A new idea is orchestrated unless card_mode says "classic" or the orchestrator's prompt is not installed."""
         self.assertEqual(self.flow.modes.get("self").cards, "classic")   # no workers.json, no prompt
