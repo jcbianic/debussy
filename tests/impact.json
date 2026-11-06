@@ -1470,6 +1470,8 @@
    "tests/test_layers.py"
   ],
   "operating/model-policy.json": [
+   "tests/guildery/test_role_settings.py",
+   "tests/guildery/test_role_settings_service.py",
    "tests/guildery/test_supervisor_runtime.py",
    "tests/test_tick_dry.py"
   ],

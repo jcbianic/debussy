@@ -192,6 +192,11 @@ class Rebase(Orchestrated):
                          {"tries": 1, "head": HEAD, "run": run.id, "err": "bin/land: refused (conflict)"})
         self.assertEqual((self.home / f"runtime/land/{SLUG}").read_text(), f"2 {HEAD} 0\n")
 
+    def test_the_short_session_budget_is_the_conf_key(self):
+        self.land(conf='CARD_REBASE_BUDGET_USD="1.5"\n')
+        [run] = self.rebase_runs()
+        self.assertEqual(self.record(run.id)["budget_usd"], 1.5)
+
     def test_without_a_worktree_the_orchestrator_is_told_as_before(self):
         self.worktree.rmdir()
         self.land()

@@ -10,7 +10,7 @@ A role's settings, the TEMPLATE (the whole instance), are six fields, each a `Fi
   effort   the policy's, builders: workers.json `build.effort`, else BUILD_EFFORT; absent, the model's own default
            (value None: that is a state, not a value).
   budget   the run's cap in USD: builders BUILD_HARD_USD, a role a launcher starts with `--budget` the launcher's
-           (`LAUNCHERS`), `card` CARD_RUN_BUDGET_USD, a supervisor (`tm`, `boardmaster`) SUP_WAKE_USD (Supervision.wake),
+           (`LAUNCHERS`), `card` CARD_RUN_BUDGET_USD, `card-rebase` (the land tick's short session) CARD_REBASE_BUDGET_USD, a supervisor (`tm`, `boardmaster`) SUP_WAKE_USD (Supervision.wake),
            the others SESSION_BUDGET_USD; `governor-ops` is no session.
            A flag on the command line wins over all of them (Sessions.open), the launcher's number is what runs by
            default. `alert` (builders: BUILD_ALERT_USD) and `total` (`card`: CARD_BUDGET_USD, the runs together).
@@ -33,7 +33,7 @@ from guildery.domain.policy import Model, Policy
 MODELS = ("scout", "default", "slow")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CONF_KEYS = ("MODEL_scout", "MODEL_default", "MODEL_slow", "SESSION_BUDGET_USD", "BUILD_MODEL", "BUILD_EFFORT",
-             "BUILD_ALERT_USD", "BUILD_HARD_USD", "CARD_RUN_BUDGET_USD", "CARD_BUDGET_USD", "SUP_WAKE_USD")
+             "BUILD_ALERT_USD", "BUILD_HARD_USD", "CARD_RUN_BUDGET_USD", "CARD_BUDGET_USD", "CARD_REBASE_BUDGET_USD", "SUP_WAKE_USD")
 
 # The launchers that start a role with their own `--budget`: role key -> (script, USD). A test reads each script
 # and checks the number is still there; bin/compact.bash's budget depends on the mode (COMPACT_MODES).
@@ -141,9 +141,14 @@ def _setting(key: str, entry: Model, policy: Policy, conf: Mapping[str, str], wo
         effort=_effort(entry, conf, w, build),
         budget=_budget(key, conf, w, build),
         alert=_alert(conf, w) if build else None,
-        total=_card_total(conf) if key == "card" or key.startswith("card-") else None,
+        total=_card_total(conf) if (key == "card" or key.startswith("card-")) and not _rebase(key) else None,
         skill=Field(entry.skill, _POLICY, False) if entry.skill else Field(None, "aucun skill", False),
         enabled=Field(entry.enabled, _POLICY) if entry.enabled is not None else Field(True, "défaut : aucune clé enabled"))
+
+
+def _rebase(key: str) -> bool:
+    """The land tick's short session card-rebase-<id>: its own key, budget and no card total."""
+    return key == "card-rebase" or key.startswith("card-rebase-")
 
 
 def _model(entry: Model, conf, w, build: bool) -> Field:
@@ -186,6 +191,10 @@ def _budget(key: str, conf, w, build: bool) -> Field:
     if key == "compact" or key.startswith("compact-"):
         modes = ", ".join(f"{m} {usd}" for m, usd in COMPACT_MODES)
         return Field(None, f"lanceur bin/compact.bash (selon le mode : {modes})")
+    if _rebase(key):
+        if (n := _number(conf.get("CARD_REBASE_BUDGET_USD"))) is not None:
+            return Field(n, "guildery.conf CARD_REBASE_BUDGET_USD")
+        return Field(3, "défaut du tick (CARD_REBASE_BUDGET_USD absent)")
     if key == "card" or key.startswith("card-"):
         if (n := _number(conf.get("CARD_RUN_BUDGET_USD"))) is not None:
             return Field(n, "guildery.conf CARD_RUN_BUDGET_USD")
