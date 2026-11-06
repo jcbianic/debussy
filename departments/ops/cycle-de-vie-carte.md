@@ -155,8 +155,8 @@ le détail) ; le diagramme reprend ses chiffres à la main.
 
 ## La source du diagramme
 
-Une page HTML autonome, rendue par Chromium (le `playwright-core` qu'utilise
-`bin/lib/mobile-audit.mjs`) à 390 px de large, facteur 3, page entière :
+Une page HTML autonome, rendue par Chromium (le `playwright-core` que trouve
+`bin/lib/console2-shots.mjs`, voir son en-tête) à 390 px de large, facteur 3, page entière :
 
 ```js
 // rendu.mjs : node rendu.mjs <playwright-core> <page.html> <sortie.png>

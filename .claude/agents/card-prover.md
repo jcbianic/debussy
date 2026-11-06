@@ -27,12 +27,19 @@ does not keep your directory, and a bare command would run in the home, which is
    commands), what it showed (the useful output, counts), and **the test that covers the change** (file and name, or why none).
    For a `smoke`, the command that exercises the changed path and its useful output. For `capture-console`, the files you
    made, named in the note.
-3. A `kind: ux` card, or `capture-console`: `cd <worktree> && node bin/lib/mobile-audit.mjs --screens <the screens>` and at
-   least **one before/after pair** per screen: the screen as it was (the audit run from `<home>`, which is `main`: it only serves a snapshot on 127.0.0.1 and must write
-   its captures into the proofs folder, never into the home; check `git -C <home> status --porcelain` stays empty) and as it is (run from the worktree). Name
-   the files `<screen>-avant.png` and `<screen>-apres.png` in the proofs folder (the deposit adds the `improve-<id>-` prefix
-   itself: the delivered names are `improve-<id>-<screen>-avant.png` and `-apres.png`), and for each pair a `<screen>.txt`
-   (the attendu, French, 300 characters at most: what must change, what must not move).
+3. A `kind: ux` card, or `capture-console`: at least **one before/after pair** per screen, both taken from the worktree with
+   `bin/lib/console2-shots.mjs` (it builds the console v2 in a temporary folder, serves it on 127.0.0.1 and photographs each
+   screen at 390x844 and 1440x900, light theme, French; it never writes into the tree nor into `bridge/review`):
+   `cd <worktree> && node bin/lib/console2-shots.mjs --screens <the screens> --side avant --ref main --bare --out <home>/runtime/cards/<id>/proofs`
+   (the screen as it was: console2/ of the `main` commit) then the same with `--side apres` and without `--ref` (as it is).
+   `--help` lists the screen ids; about a minute per run (install and build). `--bare` writes `<screen>[-mobile]-avant.png`
+   and `-apres.png`: the deposit adds the `improve-<id>-` prefix itself, so the delivered names are
+   `improve-<id>-<screen>[-mobile]-avant.png` and `-apres.png`, the pairs the card's Screens tab shows. For each screen a
+   `<screen>.txt` (the attendu, French, 300 characters at most: what must change, what must not move). `video-console`: the
+   same with `--side apres --video`, which adds `parcours.webm`. The console runs on simulated data: enough to show a layout,
+   a component, a text, not a rule that depends on real data; say so in the note when the change is such a rule (a real
+   gateway: `--core http://127.0.0.1:<port>` and `--task <id>` for `carte`). A run that exits non-zero wrote no proof: report
+   its message (no playwright, the build, a screen in error), never a capture of something else.
 4. If a proof cannot be produced (a missing tool, `node` not on the PATH, a red test), say it in your reply: never write a
    note that claims what you did not run.
 

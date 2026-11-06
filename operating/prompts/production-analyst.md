@@ -117,8 +117,8 @@ Valid JSON, exactly this shape, **0 to 2** proposals, most valuable first, ids
 ```
 `proof`: how the applied change proves its quality, `types` ids of
 `operating/proofs.json` whose `for` holds `amélioration`, chosen by their
-`when` (the `required` ones always), `screens` the `bin/lib/mobile-audit.mjs
---screens` ids when `capture-console` is in `types` (else `[]`).
+`when` (the `required` ones always), `screens` the `bin/lib/console2-shots.mjs
+--screens` ids (`node bin/lib/console2-shots.mjs --help` lists them) when `capture-console` is in `types` (else `[]`).
 Re-read the file after writing it: valid JSON or nothing; then `python3
 bin/lib/framing_check.py <the .json>` exits 0 (problem ≤ 300, 2 to 4 evidence
 lines ≤ 220, change ≤ 400, expected_effect ≤ 200, risk ≤ 250 characters);
