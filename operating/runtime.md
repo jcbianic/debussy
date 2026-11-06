@@ -975,8 +975,8 @@ errors), an hourly quota sample, and with gh the release PRs (opened, pushed,
 Guildery verdict, merged, closed). State between passes: `runtime/observe.json`.
 Each tick runs it in the background, with the release PRs at most once per
 `SWEEP_MIN_INTERVAL_MIN` (`runtime/observe-gh.last`; `--no-gh` in between); the
-console runs `observe --no-gh` on every
-file change. Its first pass backfilled sessions and messages from 2026-09-19.
+console v1 also ran `observe --no-gh` on every file change, the v2 does not: a
+change is recorded at the next tick. Its first pass backfilled sessions and messages from 2026-09-19.
 
 **Compaction.** `observe stats <day> [days]` computes the numbers (cost and
 median duration per session family, wakes by reason, reply latency, review

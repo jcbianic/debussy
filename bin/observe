@@ -9,7 +9,7 @@ Nothing has to call it at the right moment: whoever changed the state (a
 session, the Director, a script), the next pass records it.
 
   observe              full pass (bin/tick, every run)
-  observe --no-gh      files only (bin/console, on every state change)
+  observe --no-gh      files only (bin/tick, between two PR passes)
   observe stats DAY [DAYS]   deterministic stats over DAYS days ending DAY (JSON)
 
 The first pass backfills sessions and messages from their own timestamps, so

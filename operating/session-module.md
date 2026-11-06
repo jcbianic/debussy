@@ -484,7 +484,7 @@ temps et l'usure.
 
 | Chemin | Contenu | Durabilité | Lecteurs |
 |---|---|---|---|
-| `runtime/sessions/<run>.json` | **inchangé** : un run ; gagne `identity` (le nom, écrit quand `Sessions.open(identity=…)` le reçoit) et, tranche 3, `generation` | runtime (comme aujourd'hui) | `Sessions`, `Ledger` (coûts), la passerelle, `bin/lib/factory.py`, `bin/console` (v1, sur glace : jamais modifiée), `supervision`, `card_dag`… : clés ajoutées seulement, aucun lecteur ne casse |
+| `runtime/sessions/<run>.json` | **inchangé** : un run ; gagne `identity` (le nom, écrit quand `Sessions.open(identity=…)` le reçoit) et, tranche 3, `generation` | runtime (comme aujourd'hui) | `Sessions`, `Ledger` (coûts), la passerelle, `bin/lib/factory.py`, `supervision`, `card_dag`… : clés ajoutées seulement, aucun lecteur ne casse |
 | `runtime/tell/<session>/` (+ `sent/`) | **inchangé** : la file des messages d'une session Claude | runtime | la puce « N message(s) en attente » de la console, `_tick_cards` (jusqu'à la tranche 1), `Sessions` |
 | `memory/log/identities/<nom>.json` | **nouveau** : l'identité ouverte ou `closing` (schéma ci-dessous) | durable (gitignoré, sur l'hôte, comme `memory/log/cards/`) | `Identities`, la garde de `Sessions` |
 | `memory/log/identities/closed/<nom>.json` | l'identité fermée (déplacée par `rename` : le dossier du haut ne garde que les vivantes, `list(state="open")` reste bornée) | durable | idem |
@@ -751,7 +751,7 @@ de garde ne le réveille déjà plus).
    `sessions.py` : la garde) ; `operating/runtime.md` § Conversations/cartes : « une carte livrée ou fermée ferme sa session
    `card-<id>` (`memory/log/identities/closed/`) ; un message après fermeture est refusé (code 3) et escaladé ».
 
-Rien d'autre ne change : ni la console, ni la passerelle, ni `bin/console` (sur glace), ni les autres familles.
+Rien d'autre ne change : ni la console, ni la passerelle, ni les autres familles.
 
 ### 15.2 Ordre de travail (test d'abord, un commit par pas, `bin/test --fast <fichiers>` à chaque pas)
 
