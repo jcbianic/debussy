@@ -3,6 +3,7 @@
 // le présentateur (components/card/QuestionsView.vue) en affiche le résultat.
 import type { AnswerInput } from "@contract";
 import type { CardQuestion, QuestionOption } from "../data/types.ts";
+import type { CardMode } from "./cardMode.ts";
 import { batchMode, pendingAnswers, type AnswerDraft } from "./answerDraft.ts";
 
 // Au-delà, une précision sans tour d'agent est dite en panne (l'effet du cœur est asynchrone et peut ne rien produire).
@@ -12,7 +13,7 @@ export type QuestionsFacts = {
   questions: CardQuestion[];
   pos: number;                          // index demandé dans les questions ouvertes (borné ici)
   drafts: Record<string, AnswerDraft>;
-  demo: boolean;                        // la fiche simulée (`full` de card-detail/load)
+  mode: CardMode;
   orchestrated: boolean;
   canAnswers: boolean;                  // le cœur accepte le lot `answers`
   canClarify: boolean;
@@ -49,7 +50,7 @@ export type QuestionsVM = {
   done: CardQuestion[];
   current?: QuestionVM;
   pos: number;
-  demo: boolean;
+  mode: CardMode;
   closed: boolean;
   canClarify: boolean;
   batch: boolean;
@@ -96,15 +97,15 @@ export function presentQuestions(f: QuestionsFacts): QuestionsVM {
       turns,
       // En attente de l'agent : le dernier tour est le nôtre (état du cœur, il survit à un rechargement), ou la demande part.
       waiting: sendingAsk || last?.from === "human",
-      stalled: !f.demo && !sendingAsk && last?.from === "human" && last.atMin >= CLARIFY_TIMEOUT_MIN,
+      stalled: f.mode.clarifyIsAsync && !sendingAsk && last?.from === "human" && last.atMin >= CLARIFY_TIMEOUT_MIN,
       sendingAnswer: f.sending(`answer:${q.id}`),
       sendingAsk,
     };
   }
   return {
-    open, lapsed, done, current, pos, demo: f.demo, closed: f.closed, canClarify: f.canClarify, batch, pending, sendingBatch,
+    open, lapsed, done, current, pos, mode: f.mode, closed: f.closed, canClarify: f.canClarify, batch, pending, sendingBatch,
     busy: !!current?.sendingAnswer || sendingBatch,
-    reframing: !f.demo && f.framing?.status === "adjusting" && done.some((x) => (x.answer?.atMin ?? Infinity) <= f.cardSinceMin),
+    reframing: f.mode.answerReframes && f.framing?.status === "adjusting" && done.some((x) => (x.answer?.atMin ?? Infinity) <= f.cardSinceMin),
     framingVersion: f.framing?.version,
   };
 }

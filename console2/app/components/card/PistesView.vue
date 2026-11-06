@@ -96,7 +96,7 @@ function submit(id: string) {
               <ul><li v-for="(x, i) in p.cons" :key="i"><UIcon name="i-lucide-minus" class="ic bad" /><span>{{ x }}</span></li></ul>
             </div>
           </div>
-          <div v-if="!p.screens.length && vm.demo" class="noui">
+          <div v-if="!p.screens.length && vm.mode.wireframesDrawn" class="noui">
             <UIcon name="i-lucide-layout-template" class="ic" />
             <span>Cette piste ne change pas l'interface.</span>
           </div>
@@ -142,11 +142,11 @@ function submit(id: string) {
             :loading="vm.sending" :disabled="vm.locked[p.id]" @click="emit('choose', p)"
           />
           <p v-if="vm.singleChoiceNote" class="note">Un seul choix. Il est lu à la prochaine itération de build : il ne bloque ni ne relance rien.</p>
-          <form v-if="vm.demo" class="cform" @submit.prevent="submit(p.id)">
+          <form v-if="vm.mode.annotatesArtifacts" class="cform" @submit.prevent="submit(p.id)">
             <UInput v-model="drafts[p.id]" :aria-label="`Commenter la piste ${p.title}`" :placeholder="`Un retour sur « ${p.title} »… (Entrée pour l'ajouter)`" class="grow" icon="i-lucide-message-square" />
             <UButton type="submit" label="Ajouter" size="sm" color="neutral" variant="outline" :disabled="!(drafts[p.id] ?? '').trim()" />
           </form>
-          <ul v-if="vm.demo && vm.commentsOf[p.id]?.length" class="clist">
+          <ul v-if="vm.mode.annotatesArtifacts && vm.commentsOf[p.id]?.length" class="clist">
             <li v-for="c in vm.commentsOf[p.id]" :key="c.id" :data-s="c.status">
               <UIcon name="i-lucide-message-square" class="ic" />
               <span class="ct">{{ c.text }}</span>
@@ -158,7 +158,7 @@ function submit(id: string) {
       </section>
 
       <p v-if="err" class="err" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
-      <div v-if="vm.demo" class="bar" :data-on="vm.draftCount > 0">
+      <div v-if="vm.mode.annotatesArtifacts" class="bar" :data-on="vm.draftCount > 0">
         <UIcon name="i-lucide-messages-square" class="ic" />
         <span class="num"><b>{{ vm.draftCount }}</b> {{ vm.draftCount > 1 ? "retours en brouillon" : "retour en brouillon" }}</span>
         <UButton label="Renvoyer à la session" icon="i-lucide-send" size="sm" :disabled="vm.draftCount === 0" @click="emit('sendAll')" />

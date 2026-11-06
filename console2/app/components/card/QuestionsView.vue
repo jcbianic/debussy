@@ -28,7 +28,7 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
         <span class="num">Question {{ c.position }} sur {{ c.total }}</span>
         <span v-if="vm.batch && c.drafted" class="mark" data-draft-mark>Brouillon</span>
         <UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs" aria-label="Question suivante" :disabled="!c.canNext" @click="emit('step', 1)" />
-        <span v-if="vm.demo" class="who"><NuxtLink :to="`/sessions/${q.from}`" class="from mono">{{ q.from }}</NuxtLink> · {{ ago(q.atMin) }}</span>
+        <span v-if="vm.mode.namesSessions" class="who"><NuxtLink :to="`/sessions/${q.from}`" class="from mono">{{ q.from }}</NuxtLink> · {{ ago(q.atMin) }}</span>
         <span v-else-if="c.version !== undefined" class="who" :data-old="c.outdated || undefined">Question du cadrage v{{ c.version }}<template v-if="c.outdated"> (cadrage courant : v{{ vm.framingVersion }})</template></span>
       </div>
 
@@ -63,19 +63,19 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
 
       <p v-if="vm.busy" class="note" role="status"><UIcon name="i-lucide-loader-circle" class="ic spin" />{{ vm.sendingBatch ? "Envoi des réponses…" : "Envoi de la réponse…" }}</p>
       <p v-else-if="vm.batch" class="note">Tes choix restent en brouillon jusqu'à l'envoi : l'orchestrateur recadre une fois avec toutes tes réponses.</p>
-      <p v-else-if="!vm.demo" class="note">Sans réponse, la recommandation fait foi. Ta réponse part à AIOps, qui recadre la carte : attends ce recadrage pour trancher.</p>
+      <p v-else-if="vm.mode.answerReframes" class="note">Sans réponse, la recommandation fait foi. Ta réponse part à AIOps, qui recadre la carte : attends ce recadrage pour trancher.</p>
       <p v-if="err" class="err" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
 
       <div class="clar">
         <ol v-if="c.turns.length" class="thread" aria-label="Précisions">
           <li v-for="(t, i) in c.turns" :key="i" :data-from="t.from">
-            <span class="by">{{ t.from === "human" ? "Toi" : vm.demo ? q.from : "Agent" }}</span>
+            <span class="by">{{ t.from === "human" ? "Toi" : vm.mode.namesSessions ? q.from : "Agent" }}</span>
             <p>{{ t.text }}</p>
           </li>
-          <li v-if="c.waiting && !c.stalled" class="typing" data-from="agent" role="status"><span class="by">{{ vm.demo ? q.from : "Agent" }}</span><p><UIcon name="i-lucide-loader-circle" class="ic spin" />{{ c.sendingAsk ? "envoi…" : "l'agent répond…" }}</p></li>
+          <li v-if="c.waiting && !c.stalled" class="typing" data-from="agent" role="status"><span class="by">{{ vm.mode.namesSessions ? q.from : "Agent" }}</span><p><UIcon name="i-lucide-loader-circle" class="ic spin" />{{ c.sendingAsk ? "envoi…" : "l'agent répond…" }}</p></li>
           <li v-else-if="c.stalled" class="typing" data-from="agent" role="status"><span class="by">Agent</span><p>Pas de réponse après 90 s. La demande est journalisée ; tu peux réessayer ou trancher sans.</p></li>
         </ol>
-        <form v-if="vm.demo || vm.canClarify" class="ask" @submit.prevent="emit('sendAsk')">
+        <form v-if="vm.canClarify" class="ask" @submit.prevent="emit('sendAsk')">
           <UInput v-model="ask" icon="i-lucide-message-circle-question-mark" :placeholder="c.turns.length ? 'Une autre précision…' : 'Demander une précision…'" aria-label="Demander une précision" class="grow" :disabled="c.waiting && !c.stalled" />
           <UButton type="submit" label="Demander" color="neutral" variant="ghost" icon="i-lucide-corner-down-left" :disabled="!ask.trim() || (c.waiting && !c.stalled)" />
         </form>
@@ -95,10 +95,10 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
       <ul v-if="showDone" class="dl">
         <li v-for="x in vm.done" :key="x.id" class="d">
           <p class="dq">{{ x.text }}</p>
-          <p class="ans"><UIcon name="i-lucide-corner-down-right" class="ic" /><b>{{ answerLabel(x) }}</b><span class="when">{{ vm.demo ? `${x.from} · ` : "" }}{{ ago(x.answer!.atMin) }}</span>
+          <p class="ans"><UIcon name="i-lucide-corner-down-right" class="ic" /><b>{{ answerLabel(x) }}</b><span class="when">{{ vm.mode.namesSessions ? `${x.from} · ` : "" }}{{ ago(x.answer!.atMin) }}</span>
             <UButton v-if="x.turns?.length" :label="`${x.turns.length} échange${x.turns.length > 1 ? 's' : ''}`" size="xs" color="neutral" variant="ghost" :trailing-icon="openThreads.has(x.id) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="openThreads.has(x.id)" @click="toggle(x.id)" /></p>
           <ol v-if="openThreads.has(x.id)" class="thread">
-            <li v-for="(t, i) in x.turns" :key="i" :data-from="t.from"><span class="by">{{ t.from === "human" ? "Toi" : vm.demo ? x.from : "Agent" }}</span><p>{{ t.text }}</p></li>
+            <li v-for="(t, i) in x.turns" :key="i" :data-from="t.from"><span class="by">{{ t.from === "human" ? "Toi" : vm.mode.namesSessions ? x.from : "Agent" }}</span><p>{{ t.text }}</p></li>
           </ol>
         </li>
       </ul>

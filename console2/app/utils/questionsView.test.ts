@@ -2,13 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CLARIFY_TIMEOUT_MIN, nextUndrafted, optionForKey, presentQuestions, answerLabel, type QuestionsFacts } from "./questionsView.ts";
 import type { CardQuestion } from "../data/types.ts";
+import { cardMode } from "./cardMode.ts";
 
 const opt = (id: string) => ({ id, label: `Option ${id}` });
 const q = (id: string, over: Partial<CardQuestion> = {}): CardQuestion => ({
   id, from: "s1", step: "framing", atMin: 10, text: `Question ${id}`, options: [opt("a"), opt("b"), opt("c")], status: "open", ...over,
 });
 const facts = (questions: CardQuestion[], over: Partial<QuestionsFacts> = {}): QuestionsFacts => ({
-  questions, pos: 0, drafts: {}, demo: false, orchestrated: false, canAnswers: false, canClarify: true, closed: false, cardSinceMin: 0, sending: () => false, ...over,
+  questions, pos: 0, drafts: {}, mode: cardMode(false), orchestrated: false, canAnswers: false, canClarify: true, closed: false, cardSinceMin: 0, sending: () => false, ...over,
 });
 
 test("les questions se rangent : ouvertes (la plus ancienne d'abord : atMin le plus grand), répondues (dans l'ordre des réponses), restées sans réponse", () => {
@@ -75,7 +76,7 @@ test("l'envoi en cours occupe la pane : celui de la réponse, celui du lot", () 
 test("précision : en attente tant que le dernier tour est le nôtre, en panne passé le délai (jamais en démo)", () => {
   const mine = q("a", { turns: [{ from: "human", text: "?", atMin: CLARIFY_TIMEOUT_MIN }] });
   assert.deepEqual([presentQuestions(facts([mine])).current?.waiting, presentQuestions(facts([mine])).current?.stalled], [true, true]);
-  assert.equal(presentQuestions(facts([mine], { demo: true })).current?.stalled, false);
+  assert.equal(presentQuestions(facts([mine], { mode: cardMode(true) })).current?.stalled, false);
   const fresh = q("a", { turns: [{ from: "human", text: "?", atMin: 0.2 }] });
   assert.deepEqual([presentQuestions(facts([fresh])).current?.waiting, presentQuestions(facts([fresh])).current?.stalled], [true, false]);
   const answered = q("a", { turns: [{ from: "human", text: "?", atMin: 3 }, { from: "agent", text: "!", atMin: 2 }] });
@@ -98,7 +99,7 @@ test("recadrage en cours : ta réponse est plus récente que le cadrage, jamais 
   const answered = q("d", { status: "answered", answer: { optionId: "a", atMin: 2 } });
   const base = { framing: { version: 1, status: "adjusting" }, cardSinceMin: 5 };
   assert.equal(presentQuestions(facts([answered], base)).reframing, true);
-  assert.equal(presentQuestions(facts([answered], { ...base, demo: true })).reframing, false);
+  assert.equal(presentQuestions(facts([answered], { ...base, mode: cardMode(true) })).reframing, false);
   assert.equal(presentQuestions(facts([answered], { ...base, framing: { version: 1, status: "ok" } })).reframing, false);
   assert.equal(presentQuestions(facts([answered], { ...base, cardSinceMin: 1 })).reframing, false);
 });

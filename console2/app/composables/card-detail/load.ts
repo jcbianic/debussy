@@ -3,6 +3,7 @@
 import type { ComputedRef, Ref } from "vue";
 import { detailFor } from "~/data/detail";
 import type { CardDetailView } from "@contract";
+import { cardMode } from "~/utils/cardMode";
 import { reducedDetail } from "~/utils/cardGuard";
 import { proofUrl, toCardDetail } from "~/utils/cardView";
 import { rowsOf, type ExchangeRow } from "~/utils/exchanges";
@@ -76,7 +77,8 @@ export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | un
     const d = toCardDetail(e.view, Math.max(clock.value, e.at), { closed: closed.value });
     return d.description ? d : { ...d, description: c.description ?? "" };
   });
-  return { demo, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
+  const mode = computed(() => cardMode(demo.value));
+  return { demo, mode, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
 }
 
 // Le prototype d'une carte (`card-proto`) : les écrans que le cœur sert avant le Go, lus du détail déjà chargé (même état que useCardLoad).

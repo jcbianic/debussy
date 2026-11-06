@@ -2,6 +2,7 @@
 // La page (pages/board/tasks/[id].vue) dit quels onglets existent (`hasTab`, selon ce que le cœur sert) ; ce module dit
 // comment ils se rangent, lequel s'ouvre par défaut pour une étape, et ce que veut dire un `?vue=`.
 import type { ExchangesView } from "@contract";
+import type { CardMode } from "./cardMode.ts";
 import { awaitsYou, designOf, rowsOf } from "./exchanges.ts";
 import { L } from "./labels.ts";
 
@@ -23,9 +24,9 @@ export const visibleGroups = (hasTab: (id: CardTabId) => boolean): CardTabGroup[
   (CARD_GROUPS as unknown as CardTabGroup[]).map((g) => ({ ...g, tabs: g.tabs.filter((t) => hasTab(t.id)) })).filter((g) => g.tabs.length);
 
 // Ce que le cœur sert pour une carte, réduit aux faits dont dépend l'existence des onglets : sans Vue, sans passerelle (la page les rassemble).
-// Démo mock : la fiche complète est simulée, un onglet existe dès que la fonctionnalité l'est. Vrai cœur : un onglet n'existe que si le cœur a produit sa section.
+// Démo mock (`tabsFollowFeatures`) : la fiche complète est simulée, un onglet existe dès que la fonctionnalité l'est. Vrai cœur : un onglet n'existe que si le cœur a produit sa section.
 export type TabFacts = {
-  demo: boolean;
+  mode: CardMode;
   has: (feature: string) => boolean;     // la passerelle sert cette fonctionnalité
   can: { message: boolean; ask: boolean };
   exchanges: boolean;                    // le cœur sert `exchanges` (carte orchestrée)
@@ -41,23 +42,23 @@ export function tabAvailable(id: CardTabId, f: TabFacts): boolean {
     case "echanges": return f.has("card-exchanges") && f.exchanges;
     case "dag": return f.exchanges;
     case "cadrage": return true;
-    case "pistes": return f.demo ? f.has("card-pistes") : f.pistes;
-    case "questions": return f.demo ? f.has("card-questions") : f.questions > 0;
+    case "pistes": return f.mode.tabsFollowFeatures ? f.has("card-pistes") : f.pistes;
+    case "questions": return f.mode.tabsFollowFeatures ? f.has("card-questions") : f.questions > 0;
     // Le prototype et les livrables ne sont jamais simulés : seulement ce que le cœur sert.
     case "prototype": return f.has("card-proto") && f.proto > 0;
     case "livrables": return f.has("card-deliverables") && f.deliverables > 0;
     // La phase Conception (optionnelle) : une carte orchestrée dont le journal porte une question de conception.
     case "conception": return f.has("card-exchanges") && f.exchanges && f.design;
-    case "diff": return f.demo ? f.has("card-diff") : f.diff;
+    case "diff": return f.mode.tabsFollowFeatures ? f.has("card-diff") : f.diff;
     case "tests": return f.runs > 0 || f.has("card-runs");
     case "ecrans": return f.has("card-visual");
-    case "metriques": return f.demo ? f.has("card-metrics") : f.metrics;
+    case "metriques": return f.mode.tabsFollowFeatures ? f.has("card-metrics") : f.metrics;
     // Démo : toujours l'onglet. Cœur : seulement pour une carte livrée (le cœur sert alors le post-mortem, « à écrire » ou « écrit »).
-    case "postmortem": return f.demo ? f.has("card-postmortem") : f.postmortem;
+    case "postmortem": return f.mode.tabsFollowFeatures ? f.has("card-postmortem") : f.postmortem;
     case "livraison": return f.delivery;
     case "sessions": return f.graphNodes > 0;
     // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier. Une carte orchestrée a Échanges à la place.
-    case "orchestration": return f.exchanges ? false : f.demo ? f.has("card-thread") : f.thread || f.can.message || f.can.ask;
+    case "orchestration": return f.exchanges ? false : f.mode.tabsFollowFeatures ? f.has("card-thread") : f.thread || f.can.message || f.can.ask;
     case "journal": return f.journal > 0 || f.coreJournal;
   }
 }

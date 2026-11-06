@@ -9,7 +9,7 @@ export function usePistesOrchestrator(card: () => Card, detail: () => CardDetail
   const toast = useToast();
   const err = ref("");
   const vm = computed(() => presentPistes({
-    set: detail().pistes, demo: cd.demo.value, canPick: cd.can.value.piste, sending: cd.isSending("piste"), comments: cd.artComments.value, draftCount: cd.artDraftCount.value,
+    set: detail().pistes, mode: cd.mode.value, canPick: cd.can.value.piste, sending: cd.isSending("piste"), comments: cd.artComments.value, draftCount: cd.artDraftCount.value,
   }));
 
   async function choose(p: Piste) {
@@ -17,7 +17,7 @@ export function usePistesOrchestrator(card: () => Card, detail: () => CardDetail
     err.value = "";
     const r = await cd.choosePiste(p.id);
     if (!r.ok) { err.value = r.message; toast.add({ title: "Choix non pris en compte", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-    toast.add({ title: `Piste choisie : ${p.title}`, description: chosenNote(cd.demo.value), color: "success", icon: "i-lucide-check" });
+    toast.add({ title: `Piste choisie : ${p.title}`, description: chosenNote(cd.mode.value), color: "success", icon: "i-lucide-check" });
   }
   const addComment = (piste: string, text: string) => cd.addArtComment("piste", piste, text);
   const removeComment = (id: string) => cd.removeArtComment(id);

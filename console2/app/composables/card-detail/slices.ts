@@ -9,7 +9,7 @@ type Task = Ref<string> | string;
 export function useCardQuestions(task: Task) {
   const cd = useCardDetail(task);
   return {
-    detail: cd.detail, demo: cd.demo, closed: cd.closed, isSending: cd.isSending,
+    detail: cd.detail, mode: cd.mode, closed: cd.closed, isSending: cd.isSending,
     can: computed(() => ({ answers: cd.can.value.answers, clarify: cd.can.value.clarify })),
     answer: cd.answer, sendAnswers: cd.sendAnswers, answerDrafts: cd.answerDrafts, setAnswerDraft: cd.setAnswerDraft, clearAnswerDrafts: cd.clearAnswerDrafts, askClarification: cd.askClarification,
   };
@@ -19,7 +19,7 @@ export function useCardQuestions(task: Task) {
 export function useCardConversation(task: Task) {
   const cd = useCardDetail(task);
   return {
-    demo: cd.demo, closed: cd.closed, isSending: cd.isSending,
+    mode: cd.mode, closed: cd.closed, isSending: cd.isSending,
     can: computed(() => ({ answer: cd.can.value.answer, message: cd.can.value.message, ask: cd.can.value.ask })),
     answer: cd.answer, sendMessage: cd.sendMessage, askStatus: cd.askStatus,
   };
@@ -29,7 +29,7 @@ export function useCardConversation(task: Task) {
 export function useCardPistes(task: Task) {
   const cd = useCardDetail(task);
   return {
-    demo: cd.demo, isSending: cd.isSending, can: computed(() => ({ piste: cd.can.value.piste })), choosePiste: cd.choosePiste,
+    mode: cd.mode, isSending: cd.isSending, can: computed(() => ({ piste: cd.can.value.piste })), choosePiste: cd.choosePiste,
     artComments: cd.artComments, addArtComment: cd.addArtComment, removeArtComment: cd.removeArtComment, sendArtComments: cd.sendArtComments, artDraftCount: cd.artDraftCount,
   };
 }
@@ -38,7 +38,7 @@ export function useCardPistes(task: Task) {
 export function useCardScreens(task: Task) {
   const cd = useCardDetail(task);
   return {
-    demo: cd.demo,
+    mode: cd.mode,
     artComments: cd.artComments, addArtComment: cd.addArtComment, removeArtComment: cd.removeArtComment, sendArtComments: cd.sendArtComments, artDraftCount: cd.artDraftCount,
     regenShots: cd.regenShots, shotReview: cd.shotReview, setShotReview: cd.setShotReview,
   };
@@ -57,7 +57,7 @@ export function useCardProofs(task: Task) {
 // Les retours sur le diff.
 export function useCardReview(task: Task) {
   const cd = useCardDetail(task);
-  return { demo: cd.demo, isSending: cd.isSending, comments: cd.comments, draftCount: cd.draftCount, addComment: cd.addComment, removeComment: cd.removeComment, sendComments: cd.sendComments };
+  return { mode: cd.mode, isSending: cd.isSending, comments: cd.comments, draftCount: cd.draftCount, addComment: cd.addComment, removeComment: cd.removeComment, sendComments: cd.sendComments };
 }
 
 // Les runs de tests : la démo les relance et les fait avancer.
@@ -69,5 +69,5 @@ export function useCardRuns(task: Task) {
 // Le post-mortem d'une carte livrée.
 export function useCardPostmortem(task: Task) {
   const cd = useCardDetail(task);
-  return { detail: cd.detail, demo: cd.demo, isSending: cd.isSending, can: computed(() => ({ postmortem: cd.can.value.postmortem })), recordPostmortem: cd.recordPostmortem };
+  return { detail: cd.detail, mode: cd.mode, isSending: cd.isSending, can: computed(() => ({ postmortem: cd.can.value.postmortem })), recordPostmortem: cd.recordPostmortem };
 }

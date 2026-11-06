@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabAvailable, type TabFacts, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
+import { cardMode } from "./cardMode.ts";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
 import { awaitsYou, rowsOf } from "./exchanges.ts";
 
@@ -264,7 +265,7 @@ test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais 
 
 // ─── tabAvailable : quels onglets existent, selon ce que la démo ou le cœur sert ───
 const facts = (over: Partial<TabFacts> = {}): TabFacts => ({
-  demo: false, has: () => false, can: { message: false, ask: false }, exchanges: false, design: false,
+  mode: cardMode(false), has: () => false, can: { message: false, ask: false }, exchanges: false, design: false,
   pistes: false, questions: 0, diff: false, metrics: false, postmortem: false, delivery: false,
   runs: 0, thread: false, journal: 0, coreJournal: false, graphNodes: 0, proto: 0, deliverables: 0, ...over,
 });
@@ -282,7 +283,7 @@ test("tabAvailable : sur un vrai cœur, un onglet n'existe que si le cœur a pro
 });
 
 test("tabAvailable : en démo, l'onglet existe dès que la fonctionnalité est servie", () => {
-  const f = facts({ demo: true, has: has("card-diff", "card-postmortem", "card-thread") });
+  const f = facts({ mode: cardMode(true), has: has("card-diff", "card-postmortem", "card-thread") });
   assert.deepEqual([tabAvailable("diff", f), tabAvailable("postmortem", f), tabAvailable("orchestration", f)], [true, true, true]);
   assert.equal(tabAvailable("metriques", f), false);
 });
@@ -304,7 +305,7 @@ test("tabAvailable : le fil de la tâche existe après un message, ou si le cœu
 });
 
 test("tabAvailable : prototype et livrables jamais simulés ; Tests dès un run ou la fonctionnalité ; Journal, Sessions, Livraison sur leurs données", () => {
-  assert.equal(tabAvailable("prototype", facts({ demo: true, has: has("card-proto") })), false);
+  assert.equal(tabAvailable("prototype", facts({ mode: cardMode(true), has: has("card-proto") })), false);
   assert.equal(tabAvailable("prototype", facts({ has: has("card-proto"), proto: 2 })), true);
   assert.equal(tabAvailable("livrables", facts({ has: has("card-deliverables"), deliverables: 1 })), true);
   assert.equal(tabAvailable("livrables", facts({ deliverables: 1 })), false);

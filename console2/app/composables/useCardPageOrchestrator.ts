@@ -23,7 +23,7 @@ export function useCardPageOrchestrator() {
   useHead({ title: computed(() => `${snapCard.value?.task} · ${brandNameOf(snapshot.value)}`) });
 
   const cd = useCardDetail(taskId);
-  const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, demo, runningCount, artDraftCount } = cd;
+  const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, mode, runningCount, artDraftCount } = cd;
   // Ce que le cœur sert avant le Go ou hors paires : le prototype, les livrables, le journal d'une carte orchestrée.
   const proto = useCardProto(taskId);
   const deliverables = useCardDeliverables(taskId);
@@ -59,7 +59,7 @@ export function useCardPageOrchestrator() {
   const tabFacts = computed<TabFacts>(() => {
     const d = detail.value;
     return {
-      demo: demo.value, has: (f) => has(f as Parameters<typeof has>[0]), can: { message: cd.can.value.message, ask: can("ask") },
+      mode: mode.value, has: (f) => has(f as Parameters<typeof has>[0]), can: { message: cd.can.value.message, ask: can("ask") },
       exchanges: !!d.core?.exchanges, design: design.value.present,
       pistes: !!d.pistes, questions: d.questions.length, diff: !!d.diff, metrics: !!d.metrics, postmortem: !!d.core?.postmortem, delivery: !!d.core?.delivery,
       runs: d.runs.length, thread: d.thread !== undefined, journal: d.journal.length, coreJournal: !!d.core?.journal, graphNodes: d.graph.nodes.length,
@@ -70,7 +70,7 @@ export function useCardPageOrchestrator() {
   const tabs = computed(() => groups.value.flatMap((g) => g.tabs));
   const tabIds = computed(() => tabs.value.map((t) => t.id));
   // Sur un vrai cœur, « Orchestration » devient le fil de la tâche : le moteur est un orchestrateur, pas un agent à qui parler en direct.
-  const labelOf = (t: { id: CardTabId; label: string }) => (t.id === "orchestration" && !demo.value ? L.card.tabs.thread : t.label);
+  const labelOf = (t: { id: CardTabId; label: string }) => (t.id === "orchestration" && mode.value.taskThreadLabel ? L.card.tabs.thread : t.label);
   // Ce qui manque vraiment, dit en une ligne sous le rail.
   const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.missing.diff], ["card-visual", L.card.missing.visual], ["card-metrics", L.card.missing.metrics], ["card-pistes", L.card.missing.pistes], ["card-questions", L.card.missing.questions], ["card-postmortem", L.card.missing.postmortem], ["card-comments", L.card.missing.comments], ["card-thread", L.card.missing.thread], ["card-usage", L.card.missing.usage]];
   const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));

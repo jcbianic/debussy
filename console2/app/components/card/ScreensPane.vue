@@ -3,7 +3,7 @@ import { useCardScreens } from "~/composables/card-detail/slices";
 import type { CardDetail, Device, Lang, ShotKey, ThemeMode } from "~/data/types";
 
 const props = defineProps<{ detail: CardDetail }>();
-const { demo, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardScreens(props.detail.task);
+const { mode: cardMode, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardScreens(props.detail.task);
 const toast = useToast();
 
 const visual = computed(() => props.detail.visual);
@@ -86,7 +86,7 @@ function moveKey(d: number, e: KeyboardEvent) {
 
 <template>
   <!-- Vrai cœur : de vraies images ; démo mock : fils de fer simulés. -->
-  <CardProofImages v-if="!demo" :detail="detail" />
+  <CardProofImages v-if="cardMode.screensFromProofs" :detail="detail" />
   <div v-else class="pane">
     <div v-if="visual && key" class="shots">
       <ul class="keys" role="listbox" aria-label="Écrans clés" aria-orientation="horizontal">
