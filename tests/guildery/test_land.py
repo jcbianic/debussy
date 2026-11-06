@@ -228,11 +228,17 @@ class ExitCodes(LandCase):
 
     def test_units_follow_the_files_and_a_unit_not_running_is_named_not_restarted(self):
         self.services = FakeServices(down=["guildery-gateway"])
-        self.branch("u", {"bin/console": "#!/usr/bin/env python3\nprint(1)\n", "bin/responder": "#!/usr/bin/env python3\n"})
+        self.branch("u", {"bin/lib/x.txt": "x\n", "bin/responder": "#!/usr/bin/env python3\n"})
         self.assertEqual(self.land_obj().land("u"), 0, self.err.getvalue())
-        self.assertEqual(self.services.restarted, ["guildery-console", "guildery-responder", "guildery-console2"])
+        self.assertEqual(self.services.restarted, ["guildery-responder", "guildery-console2"])
         self.assertIn("guildery-gateway not running before the merge", self.out.getvalue())
-        self.assertEqual(self.events()[-1]["restarted"], ["guildery-console", "guildery-responder", "guildery-console2"])
+        self.assertEqual(self.events()[-1]["restarted"], ["guildery-responder", "guildery-console2"])
+
+    def test_the_console_v1_runs_nowhere_so_touching_it_restarts_nothing(self):
+        self.branch("v1", {"bin/console": "#!/usr/bin/env python3\nprint(1)\n", "bridge/console/a.js": "1\n"})
+        self.assertEqual(self.land_obj().land("v1"), 0, self.err.getvalue())
+        self.assertEqual(self.services.restarted, [])
+        self.assertEqual(self.events()[-1]["restarted"], [])
 
 
 class Restamp(LandCase):

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from guildery.service._land_ctx import Landing, Services, flat, run_merged
 
-_CONSOLE = re.compile(r"bin/console|bin/lib/.*|bridge/console/.*")
+_LIB = re.compile(r"bin/lib/.*")
 _GATEWAY = re.compile(r"bin/gateway|console2/gateway/.*")
 
 
@@ -18,11 +18,11 @@ def needs_build(files: "list[str]") -> bool:
 
 def units_for(files: "list[str]", built: bool) -> "list[str]":
     """The units that run the changed code, in the order they restart: the gateway before the console2 that talks to it. The
-    gateway runs bin/console in process, so a console change restarts it too."""
+    gateway loads bin/lib/ (framing_check, svc), so a change there restarts it; the console v1 runs nowhere, a change to it
+    restarts nothing."""
     units, gw = [], False
-    if any(_CONSOLE.fullmatch(f) for f in files):
+    if any(_LIB.fullmatch(f) for f in files):
         gw = True
-        units.append("guildery-console")
     if "bin/responder" in files:
         units.append("guildery-responder")
     if any(_GATEWAY.fullmatch(f) for f in files):
