@@ -95,3 +95,9 @@ export function relayBoardFile(coreUrl: string, kind: string, path: string, doFe
   if (!BOARD_FILE_PATH.test(path)) return Promise.resolve({ status: 400, message: "Chemin de fichier invalide" });
   return coreUrl ? relayUrl(coreUrl, `/api/board/${BOARD_KIND}/file?path=${encodeURIComponent(path)}`, doFetch, "Fichier introuvable") : Promise.resolve({ status: 404, message: NO_BOARD_FILES });
 }
+
+// Le board décrit (colonnes, étapes, conditions d'entrée et de sortie, `GET /api/board/{kind}/flow`) : mêmes refus que les fichiers, le 404 du cœur est relayé.
+export function relayBoardFlow(coreUrl: string, kind: string, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (kind !== BOARD_KIND) return Promise.resolve({ status: 400, message: "Board invalide" });
+  return coreUrl ? relayUrl(coreUrl, `/api/board/${BOARD_KIND}/flow`, doFetch, "Ce board n'est pas décrit") : Promise.resolve({ status: 404, message: NO_BOARD_FILES });
+}

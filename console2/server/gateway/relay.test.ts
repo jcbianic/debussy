@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHttpGateway } from "./http-gateway.ts";
 import { relayArtifact } from "./artifact.ts";
-import { relayBoardFile, relayBoardFiles, relaySettingsHistory } from "./relay.ts";
+import { relayBoardFile, relayBoardFiles, relayBoardFlow, relaySettingsHistory } from "./relay.ts";
 import { relaySwitches } from "./relay-switches.ts";
 
 const answer = (status: number, body: unknown): typeof fetch => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
@@ -72,4 +72,29 @@ test("board : 404 du cœur relayé, panne en 502", async () => {
   assert.equal((await relayBoardFile("http://x", "self", "operating/pipeline.json", spyFetch(404).doFetch)).status, 404);
   assert.equal((await relayBoardFiles("http://x", "self", spyFetch(500).doFetch)).status, 502);
   assert.equal((await relayBoardFile("http://x", "self", "operating/pipeline.json", spyFetch(500).doFetch)).status, 502);
+});
+
+// Le board décrit (étapes, colonnes, conditions) : passerelle GET /api/board/{kind}/flow, relayée comme les fichiers.
+test("board flow : un autre board, 400 sans aucun appel au cœur", async () => {
+  const { urls, doFetch } = spyFetch();
+  for (const kind of ["production", "", "SELF", "self/..", "self?x=1"]) assert.equal((await relayBoardFlow("http://x", kind, doFetch)).status, 400, kind);
+  assert.deepEqual(urls, []);
+});
+
+test("board flow : sans cœur (démo), 404 sans aucun appel", async () => {
+  const { urls, doFetch } = spyFetch();
+  assert.equal((await relayBoardFlow("", "self", doFetch)).status, 404);
+  assert.deepEqual(urls, []);
+});
+
+test("board flow : relayé tel quel depuis exactement /api/board/self/flow", async () => {
+  const flow = { kind: "self", mode: "kanban", columns: [], steps: [] };
+  const { urls, doFetch } = spyFetch(200, flow);
+  assert.deepEqual(await relayBoardFlow("http://127.0.0.1:8911/", "self", doFetch), { status: 200, body: flow });
+  assert.deepEqual(urls, ["http://127.0.0.1:8911/api/board/self/flow"]);
+});
+
+test("board flow : 404 du cœur relayé, panne en 502", async () => {
+  assert.equal((await relayBoardFlow("http://x", "self", spyFetch(404).doFetch)).status, 404);
+  assert.equal((await relayBoardFlow("http://x", "self", spyFetch(500).doFetch)).status, 502);
 });
