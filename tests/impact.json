@@ -157,6 +157,10 @@
    "tests/guildery/test_role_settings.py",
    "tests/guildery/test_sessions.py"
   ],
+  "src/guildery/service/role_settings.py": [
+   "tests/guildery/test_role_settings_service.py",
+   "tests/test_console2_gateway.py"
+  ],
   "src/guildery/domain/pr_*.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_release_merge.py",

@@ -1,0 +1,118 @@
+"""service/role_settings: the table of the session roles read from the files of a throwaway home (read-only)."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.service.role_settings import RoleSettings  # noqa: E402
+
+CONF = """MODEL_scout="claude-haiku-4-5"
+MODEL_default="claude-sonnet-5-5"
+MODEL_slow="claude-opus-5-5"
+SESSION_BUDGET_USD="5"
+BUILD_MODEL="default" BUILD_EFFORT="high" BUILD_ALERT_USD="10" BUILD_HARD_USD="30"
+CARD_RUN_BUDGET_USD="20"
+CARD_BUDGET_USD="60"
+"""
+
+
+def context(label, status=None, roles=None):
+    doc = {"id": label.lower(), "label": label}
+    if status:
+        doc["status"] = status
+    if roles is not None:
+        doc["roles"] = roles
+    return json.dumps(doc)
+
+
+class Table(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        (self.home / "operating").mkdir()
+        for name in ("model-policy.json", "workflows.json"):
+            shutil.copy(ROOT / "operating" / name, self.home / "operating" / name)
+        (self.home / "guildery.conf").write_text(CONF)
+        (self.home / ".claude/skills/code-review").mkdir(parents=True)
+        (self.home / ".claude/skills/tdd").mkdir(parents=True)
+        (self.home / "contexts").mkdir()
+
+    def table(self):
+        return RoleSettings.for_tree(self.home, {"GUILDERY_HOME": str(self.home)}).table()
+
+    def put(self, name, text):
+        (self.home / "contexts" / name).write_text(text)
+
+    def test_table_reads_the_real_files_of_a_throwaway_home(self):
+        self.put("tempo.json", context("Tempo", "declared-not-wired"))
+        self.put("data.json", context("Data", "declared-not-wired", {
+            "review": {"model": "scout", "skill": "code-review"}, "build": {"enabled": False}}))
+        t = self.table()
+        self.assertEqual(len(t.roles), 14)
+        self.assertEqual([b.id for b in t.boards], ["self", "data", "tempo"])
+        self.assertEqual([b.wired for b in t.boards], [True, False, False])
+        self.assertEqual(t.skills, ("code-review", "tdd"))
+        self.assertEqual(t.models, {"scout": "claude-haiku-4-5", "default": "claude-sonnet-5-5", "slow": "claude-opus-5-5"})
+        data = {r.key: r for r in t.boards[1].roles}
+        self.assertEqual((data["review"].state, data["review"].model.value, data["review"].model.state), ("over", "scout", "over"))
+        self.assertEqual(data["review"].effort.state, "inherit")
+        self.assertEqual((data["build"].state, data["build"].model.source), ("off", "sans objet"))
+        self.assertEqual({r.key: r.state for r in t.boards[0].roles}, {r.key: "inherit" for r in t.roles})
+        self.assertEqual({r.state for r in t.boards[2].roles}, {"inherit"})
+
+    def test_self_has_no_file_and_equals_the_template(self):
+        t = self.table()
+        self.assertEqual([(b.id, b.label, b.file, b.status) for b in t.boards], [("self", "Self", "", None)])
+        for tpl, on_self in zip(t.roles, t.boards[0].roles):
+            self.assertEqual((on_self.model.value, on_self.effort.value, on_self.budget.value), (tpl.model.value, tpl.effort.value, tpl.budget.value))
+
+    def test_an_unreadable_context_file_is_a_board_fault_never_fatal(self):
+        self.put("broken.json", "{not json")
+        self.put("tempo.json", context("Tempo", "declared-not-wired"))
+        self.put("shout.json", context("Shout", None, {"review": {"model": "opus"}}))
+        t = self.table()
+        boards = {b.id: b for b in t.boards}
+        self.assertEqual(set(boards), {"self", "broken", "shout", "tempo"})
+        self.assertEqual(boards["broken"].faults, ("contexts/broken.json: an object expected",))
+        self.assertEqual(len(boards["shout"].faults), 1)
+        self.assertIn("opus", boards["shout"].faults[0])
+        self.assertEqual({r.state for r in boards["shout"].roles}, {"inherit"})   # refused whole: no partial override
+        self.assertEqual((boards["tempo"].faults, boards["tempo"].wired), ((), False))
+
+    def test_a_file_whose_name_is_not_a_context_id_is_not_a_board(self):
+        self.put("Notes.json", context("Notes"))
+        self.put("self.json", context("Self"))
+        self.put("readme.txt", "x")
+        self.assertEqual([b.id for b in self.table().boards], ["self"])
+
+    def test_the_label_is_the_files_or_the_id(self):
+        self.put("tempo.json", context("Tempo Shop"))
+        self.put("data.json", json.dumps({"roles": {}}))
+        self.assertEqual({b.id: b.label for b in self.table().boards}, {"self": "Self", "data": "data", "tempo": "Tempo Shop"})
+
+    def test_a_missing_contexts_folder_leaves_self_alone(self):
+        shutil.rmtree(self.home / "contexts")
+        self.assertEqual([b.id for b in self.table().boards], ["self"])
+
+    def test_reading_writes_nothing(self):
+        self.put("data.json", context("Data", None, {"review": {"model": "scout"}}))
+        before = sorted((p.name, p.stat().st_mtime_ns) for p in self.home.rglob("*") if p.is_file())
+        self.table()
+        self.assertEqual(sorted((p.name, p.stat().st_mtime_ns) for p in self.home.rglob("*") if p.is_file()), before)
+
+    def test_the_builders_values_are_those_the_spawn_reads_workers_json_through_guildery_conf(self):
+        (self.home / "operating/workers.json").write_text(json.dumps({"build": {"model": "slow", "hard_usd": 40}}))
+        (self.home / "guildery.conf").write_text(CONF + 'POOL_MAX="13" IMPROVE_MAX="3"\nWORKERS_FILE="$GUILDERY_HOME/operating/workers.json"\nW_HARD=""\n')
+        build = {r.key: r for r in self.table().roles}["build"]
+        # Sessions builds its template from the same Settings values: workers.json reaches BUILD_* through guildery.conf
+        self.assertEqual((build.model.value, build.model.source), ("slow", "guildery.conf BUILD_MODEL"))
+        self.assertEqual((build.budget.value, build.budget.source), (40, "guildery.conf BUILD_HARD_USD"))
+
+
+if __name__ == "__main__":
+    unittest.main()

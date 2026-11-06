@@ -31,6 +31,7 @@ from . import journal
 from . import loops as loops_mod
 from . import mail as mail_mod
 from . import production as prod_mod
+from . import roles as roles_mod
 from . import media as media_mod
 from . import presence as presence_mod
 from . import releases as rel_mod
@@ -197,6 +198,15 @@ def consumption(days: str | None = None) -> JSONResponse:
 def extensions() -> JSONResponse:
     """Les extensions de l'instance (extensions.py) : les modules de operating/modules.json, et l'état de la voix (installée, installation en cours)."""
     return respond(ext_mod.view())
+
+
+@app.get("/api/roles")
+def roles() -> JSONResponse:
+    """Rôles et modèles (roles.py, capacité roles-models) : le template des rôles de session et la vue de chaque board, avec la source de chaque valeur. Lecture seule."""
+    try:
+        return respond(roles_mod.view())
+    except ValueError as e:
+        return respond({"ok": False, "error": {"code": "unavailable", "message": str(e)}}, 503)
 
 
 @app.get("/api/switches")
