@@ -186,6 +186,32 @@ class ExitCodes(LandCase):
         self.assertTrue(wt.exists())
         self.assertNotEqual(self.git("branch", "--list", "net0"), "")
 
+    def test_1_main_moved_after_the_squash_is_refused_and_rerun_lands(self):
+        wt = self.branch("mv", {"lib.txt": "changed\nmiddle\nend\n"})
+        test, first = self, True
+
+        def moving():
+            nonlocal first
+            if first:
+                first = False
+                (test.home / "other.txt").write_text("main moved\n")
+                test.git("commit", "-qam", "main moves")
+            return FakeServices()
+        self.services = None
+        count = int(self.git("rev-list", "--count", "main"))
+        land = Land(self.home, services=moving, sleep=lambda s: None, env=self.env, spawn=lambda slug, sha: None,
+                    out=self.out, err=self.err)
+        self.assertEqual(land.land("mv"), 1)
+        self.assertEqual(self.refusal()["reason"], "merge")
+        moved = self.git("rev-parse", "main")
+        self.assertEqual(self.git("log", "-1", "--format=%s", moved), "main moves")
+        self.assertTrue(wt.exists())
+        self.assertNotEqual(self.git("branch", "--list", "mv"), "")
+        self.services = FakeServices()
+        self.assertEqual(self.land_obj().land("mv"), 0, self.err.getvalue())
+        self.assertEqual(int(self.git("rev-list", "--count", "main")), count + 2)
+        self.assertEqual(self.git("rev-parse", "main^"), moved)
+
     def test_1_nothing_to_land_and_a_held_lock(self):
         self.git("branch", "same")
         self.git("worktree", "add", "-q", str(self.tmp / "same"), "same")
