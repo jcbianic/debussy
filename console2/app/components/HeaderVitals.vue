@@ -72,7 +72,7 @@ async function probe() {
 .pop header { display: flex; justify-content: space-between; align-items: baseline; }
 .pop h2 { margin: 0; font: 600 11px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
 .pop header a { font-size: 12.5px; color: var(--sk-accent); text-decoration: underline; text-underline-offset: 3px; }
-.acct { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--sk-ink2); } .acct span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ok { color: var(--sk-ok); } .bad { color: var(--sk-bad); }
+.acct { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--sk-ink2); } .acct span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bad { color: var(--sk-bad); }
 .acct2 { margin: -6px 0 0 24px; font-size: 12.5px; color: var(--sk-ink3); }
 .err { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 .press { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 600; } .press i { width: 8px; height: 8px; border-radius: 99px; background: var(--sk-ok); }
