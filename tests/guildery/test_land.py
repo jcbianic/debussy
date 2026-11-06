@@ -280,7 +280,10 @@ class ExitCodes(LandCase):
 
     def test_5_a_unit_inactive_after_the_restart_reverts_the_landing_and_restarts_again(self):
         self.services = FakeServices(broken=["guildery-responder"])
-        wt = self.branch("r", {"bin/responder": "#!/usr/bin/env python3\nprint(1)\n"})
+        # An old author date: the squash commit must never hash like the branch's own commit (same second, same tree, parent
+        # and subject), which would make the branch an ancestor of main once landed.
+        with mock.patch.dict(os.environ, {"GIT_AUTHOR_DATE": "2020-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"}):
+            wt = self.branch("r", {"bin/responder": "#!/usr/bin/env python3\nprint(1)\n"})
         self.assertEqual(self.land_obj().land("r"), 5, self.err.getvalue())
         self.assertIn("Revert r landing", self.git("log", "-1", "--format=%s"))
         self.assertFalse((self.home / "bin/responder").exists())

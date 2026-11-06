@@ -15,7 +15,7 @@ The steps of `land(slug)`:
   3. syntax checks of the touched files (bash -n, compile, node --check, JSON); 3b. `bin/test --fast <touched files>` in the
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. console2/ touched (its gateway and docs apart): `bin/console2 build` into console2/.output.new before the merge (3)
-  4. fast-forward main to that commit in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
+  4. move main to that one squash commit (fast-forward) in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
   5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (responder,
      gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted by a new commit, the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.

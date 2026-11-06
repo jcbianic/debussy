@@ -1107,7 +1107,7 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   branch moves): `2` conflict → resume the improve session to rebase on main
   in its worktree and commit (or resolve it yourself); `3` a check or the
   tests failed → resume it to fix and commit; `5` reverted (a service didn't come back) → resume
-  it with the error: rebase, revert the revert, fix, commit. A `4` (the home's
+  it with the error: `git rebase --reapply-cherry-picks main`, fix, commit. A `4` (the home's
   uncommitted changes) goes straight to the Director. Failed or lost session:
   respawn it once, then tell him. A `done` one that stays *en cours* with no mail
   was refused `1` (uncommitted work in its worktree: `tail runtime/logs/tick.log`):

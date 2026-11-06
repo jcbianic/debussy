@@ -275,7 +275,7 @@ The tick lands the card with `bin/land`; its messages come to you as a restart (
 - `2` (rebase conflicts): `card-implementer` rebases `improve-{{CARD_ID}}` on `main` **in the worktree** and resolves
   (where `main` removed or rewrote a file the branch also edits, `main` wins unless the card's point lives there).
 - `3` (a check or a test failed): `card-implementer` fixes it, test first, commits.
-- `5` (reverted: a service did not come back): rebase on `main`, revert the revert, fix, commit.
+- `5` (reverted: a service did not come back): `git rebase --reapply-cherry-picks main`, fix, commit.
 - **preuve manquante**: deposit the note (`proof … --note`).
 Then `ready` again and `say update` (what failed and what you did). For a `ux` card, a commit after the Director's
 validation may ask him to validate again: say it in the `update`. A `4` or a `hold` is the maestro's and the Director's:

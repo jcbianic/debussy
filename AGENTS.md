@@ -53,7 +53,7 @@ asks for it explicitly. A card, an idea or a fix whose files are under
    `bridge/console/*.js`, the v1 on ice, if a branch the Director asked for
    touches it), `jq empty` on `*.json`), runs `bin/test` (the tests under
    `tests/`, hermetic, whatever the branch touches; the tests may evolve: deleting
-   or renaming one is fine, the count is recorded in `land.ok`, not judged), fast-forwards `main`,
+   or renaming one is fine, the count is recorded in `land.ok`, not judged), squashes the rebased branch into ONE commit on `main`,
    setting aside only the touched files the home has modified (the home's
    other uncommitted changes, another task's or the Director's, are never
    touched), puts the console v2's build in place when `console2/` was touched
@@ -71,7 +71,7 @@ asks for it explicitly. A card, an idea or a fix whose files are under
      `bin/test` killed by a signal twice: a signal is rerun once, never a `3`):
      fix the cause, rerun.
    - `2` the rebase conflicts: aborted, files listed. The session that wrote
-     the change resolves it in its worktree (`git rebase main`) and reruns.
+     the change resolves it in its worktree (`git rebase --reapply-cherry-picks main`) and reruns.
    - `3` a check or `bin/test` failed, or the console v2's build did: nothing
      merged; fix in the worktree, commit, rerun.
    - `4` the home's uncommitted changes conflict with the branch: nothing
@@ -79,7 +79,7 @@ asks for it explicitly. A card, an idea or a fix whose files are under
      left): tell the Director.
    - `5` a service was not active after the restart: the landing is reverted by
      a new commit and the service restarted; worktree and branch stay. To land
-     again: rebase, revert the revert, fix, rerun.
+     again: `git rebase --reapply-cherry-picks main`, fix, rerun.
 
    `bin/land` never resets or forces; on `1`–`4` before the merge, `main` and
    the home are left as found.
