@@ -441,17 +441,19 @@ class ProposalFlow:
         paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
         card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
         wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
-        idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid.
+        idea's own choice, which wins over the board's; orchestrated needs no context, or a wired one, whose card mode is its own
+        BoardModes.get(context).cards, classic by default and for an unwired context): anything else is invalid.
         `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
         `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
-        orchestrated path, with no context. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
+        orchestrated path, with no context; `screen` and `source` are refused on a wired context's card. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
         context or classic mode): refused (conflict) when the mother cannot split (card_log.refusal); the mother's journal then lists the child."""
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
         if source and source not in SOURCES:
             raise FlowRefused("invalid", f"source : {' ou '.join(SOURCES)}", "source")
-        if mode == "orchestrated" and context:
-            raise FlowRefused("invalid", "orchestrée : Auto-amélioration seulement", "mode")
+        board = self.modes.get(context) if context and context != "self" else None   # a wired context's board mode; None: the Guildery's own or not wired
+        if mode == "orchestrated" and context and board is None:
+            raise FlowRefused("invalid", "orchestrée : Auto-amélioration ou un contexte câblé seulement", "mode")
         if parent and (context or mode == "classic"):
             raise FlowRefused("invalid", "une sous-carte : orchestrée, Auto-amélioration seulement", "parent")
         wanted = _clean(text, IDEA_MAX)
@@ -475,8 +477,10 @@ class ProposalFlow:
                 raise FlowRefused("conflict", f"{parent} : {why}")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if parent or not context and (mode or self.modes.get("self").cards) == "orchestrated":
-                    self._arm(pid, wanted, screen, source, parent)
+                if parent or ((mode or (board or self.modes.get("self")).cards) == "orchestrated" and (board or not context)):
+                    if context and (screen or source):
+                        raise FlowRefused("invalid", "une carte de produit : ni page ni source", "screen" if screen else "source")
+                    self._arm(pid, wanted, screen, source, context, parent)
                 elif source:
                     raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
                 else:
@@ -487,11 +491,12 @@ class ProposalFlow:
 
     DUPLICATE_S = 300
 
-    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", parent: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother card, which
-        then lists `pid` as its child): its journal's first line, then the tick is woken to start its session."""
+    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", context: str = "", parent: str = "") -> str:
+        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `context`: the wired
+        production context it belongs to, "" for the Guildery; `parent`: the mother card, which then lists `pid` as its child): its
+        journal's first line, then the tick is woken to start its session."""
         try:
-            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="",
+            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context=context,
                                  **({"screen": screen} if screen else {}), **({"source": source} if source else {}),
                                  **({"parent": parent} if parent else {}))
             if parent:

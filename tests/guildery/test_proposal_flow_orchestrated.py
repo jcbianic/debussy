@@ -445,6 +445,53 @@ class Arming(Case):
         self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
+    def wire(self, cards=None):
+        self.put("contexts/ctx.json", json.dumps({"id": "ctx", "label": "Ctx", "repo": {"github": "acme/shop"}, "status": "wired",
+                                                    "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}}))
+        if cards:
+            self.mode("classic", context_card_mode={"ctx": cards})
+
+    def test_orchestrated_idea_in_a_wired_context_arms_it(self):
+        self.mode("classic")
+        self.wire()
+        pid = self.flow.idea("une idée produit", context="ctx", mode="orchestrated")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["from"], line["kind"], line["mode"], line["idea"], line["context"]), ("engine", "armed", "orchestrated", "une idée produit", "ctx"))
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual(self.woke, [1])
+        self.assertEqual([c.id for c in self.flow.board("ctx")], [pid])
+        self.wire("orchestrated")   # the board's own card mode, no explicit mode
+        (line,) = self.lines(self.flow.idea("une autre idée produit", context="ctx"))
+        self.assertEqual((line["kind"], line["context"]), ("armed", "ctx"))
+        self.assertEqual(self.inbox(), [])
+
+    def test_a_wired_context_whose_card_mode_is_classic_goes_to_aiops_and_an_unwired_one_refuses_or_stays_classic(self):
+        self.mode()   # the Guildery's own board is orchestrated: it must not leak to the product
+        self.wire()
+        self.flow.idea("classique", context="ctx")
+        (f,) = self.inbox()
+        self.assertEqual(StateStore.frontmatter(f.read_text())[0]["card_context"], "ctx")
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.flow.idea("classique explicite", context="ctx", mode="classic")
+        self.assertEqual(len(self.inbox()), 2)
+        self.flow.idea("hors câblage", context="nowhere")
+        self.assertEqual(len(self.inbox()), 3)
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x", context="nowhere", mode="orchestrated")
+        self.assertEqual((e.exception.kind, e.exception.field, str(e.exception).startswith("orchestrée")), ("invalid", "mode", True))
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_screen_and_source_stay_refused_with_a_context(self):
+        self.mode("classic")
+        self.wire("orchestrated")
+        for kw in ({"screen": "/board/ctx"}, {"source": "boardmaster"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("x", context="ctx", mode="orchestrated", **kw)
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.inbox(), [])
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
     def test_a_board_master_idea_is_an_armed_line_with_its_source_and_an_automatic_card(self):
         self.mode("classic")
         pid = self.flow.idea("Borner bin/test", mode="orchestrated", source="boardmaster")
