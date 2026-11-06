@@ -16,7 +16,7 @@ The end is the land.ok; without one the card is live (a run is `running`, or the
 it ends at the last thing the card left. A phase that cannot be closed stays open (`open`) and no end is invented.
 
 Besides the journal's own kinds, the three timing lines `card_log` defines are read here, in the shape it gives them:
-- `run` (engine): `event` start|resume|held|told|delivered, `run` (the run's id), `why`. `held` (`why` the reason, « pool plein »
+- `run` (engine): `event` start|resume|held|told|delivered|rebase, `run` (the run's id), `why`. `held` (`why` the reason, « pool plein »
   when it has none; one line per streak) says the pool was full when the session had to start or resume: it lasts until the
   next run starts. `resume` is the resume signal (when the journal has any `start` or `resume` line it says them, else the run
   records' every run after the first). `told` marks a moment and says nothing more. A run's duration and cost come from the run

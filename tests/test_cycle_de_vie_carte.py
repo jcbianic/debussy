@@ -14,6 +14,12 @@ class StoppedRun(unittest.TestCase):
         self.assertIn("un run `stopped` n'est jamais repris tout seul : il l'est une fois par un `.retry` qui le nomme "
                       "(« Relancer », le `retry` ou le `stop` d'un superviseur)", self.text)
 
+    def test_a_conflict_goes_to_a_short_session_first(self):
+        needle = "code 2 : d'abord une session courte `card-rebase-<id>` (3 $, 2 essais)"
+        self.assertIn(needle, self.text)
+        self.assertIn("code 2 : d'abord une session courte <code>card-rebase-&lt;id&gt;</code> (3 $, 2 essais)", self.text)
+        self.assertNotIn("2, 5 ou 3 épuisé : un courrier `from: land` au gouverneur", self.text)
+
 
 if __name__ == "__main__":
     unittest.main()
