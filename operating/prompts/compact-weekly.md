@@ -60,8 +60,8 @@ default; `"ux"` = a change to the console, `console2/` and its gateway):
 ```
 `proof`: how the applied change proves its quality, `types` ids of
 `operating/proofs.json` whose `for` holds `amélioration`, chosen by their
-`when` (the `required` ones always), `screens` the `bin/lib/mobile-audit.mjs
---screens` ids when `capture-console` is in `types` (else `[]`). `evidence`
+`when` (the `required` ones always), `screens` the `bin/lib/console2-shots.mjs
+--screens` ids (`node bin/lib/console2-shots.mjs --help` lists them) when `capture-console` is in `types` (else `[]`). `evidence`
 grounds the proposal; `proof` is the change's own.
 
 ## Rules for a good proposal

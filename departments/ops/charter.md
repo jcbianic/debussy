@@ -156,7 +156,7 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    `proof` is how the applied change will prove its quality: `types`, ids of
    `operating/proofs.json` whose `for` holds `amélioration`, each chosen by its
    `when` (the `required` ones always), and `screens`, the ids of
-   `bin/lib/mobile-audit.mjs --screens` when `capture-console` is in `types`
+   `bin/lib/console2-shots.mjs --screens` when `capture-console` is in `types`
    (else `[]`). A card with `proof` lands only once its session has delivered
    it (`bridge/review/improve-<id>.md`).
    `design` (optional boolean): `true` proposes the optional Conception phase (a

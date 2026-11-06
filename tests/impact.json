@@ -746,6 +746,7 @@
    "tests/test_ux_validation_gate.py",
    "tests/test_workflows.py"
   ],
+  "bin/lib/console2-shots.mjs": ["tests/test_console2_gateway.py"],
   "bin/lib/verify_queue.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_delivery_base.py",
