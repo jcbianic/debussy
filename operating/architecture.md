@@ -220,7 +220,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 `bin/tick` (830 lignes ; l'ancien script de 1 224 lignes est gardé en `bin/tick.bash`) n'est PAS entièrement porté. Dans `main` :
 
 - Portés (`service/heartbeat.py`, groupes `_tick_*`, entrée `api/cli/tick.py`) : reconcile (1), observe (1b), verify (1c), route (2), flush (2b),
-  land (2c) et improve-queue, pause (3), build (3'), cards (3'', corvée des cartes orchestrées), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
+  land (2c ; saute les cartes à contexte, que `bin/land` ne prend jamais) et improve-queue, pr (2c, dans `_tick_land` : la PR d'une carte à contexte prête, inerte tant que le contexte est `declared-not-wired` ou `INKLYNE_DIR` vide, liste blanche d'argv dont le seul push est sa branche `<id>-<tag>-<slug>` (celle du worktree que `card build` a coupé dans `INKLYNE_DIR/.worktrees`), une notification par tête de branche), pause (3), build (3'), cards (3'', corvée des cartes orchestrées), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
 - Restent en bash dans `bin/tick` : le déroulé de la passe, le verrou, `--dry-run` côté bash, les pas 5 (sweep, brief, étapes de
   release, publish, drive…) et 6 (garde du gouverneur et son run d'ops). Le port est en cours de finalisation par un autre agent ;
   relire `bin/tick` et `service/heartbeat.py` avant de s'appuyer sur ce paragraphe.

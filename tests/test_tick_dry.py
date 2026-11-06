@@ -193,6 +193,9 @@ class TickDryRun(unittest.TestCase):
                 self.assertIn("act: bin/converse governor dept-governor", text)
                 self.assertIn("act: bin/guildery spawn governor", text)
                 self.assertIn("5a' sync: non évalué : dépend de gh", text)
+                calls = self.calls.read_text() if self.calls.exists() else ""
+                self.assertNotIn("push", calls)   # step 2c pr: the PR of a context card is neither pushed nor opened by a dry run
+                self.assertNotIn("gh pr", calls)
 
     def test_delivery_mode_runs_no_release_step(self):
         # DELIVERY_BASE (an instance that delivers straight onto a branch): no release train, so no
@@ -400,7 +403,7 @@ class TickDryRun(unittest.TestCase):
         (self.home / "operating/NO_IMPROVE").write_text("Debussy\n")
         lines = self.dry("--dry-run")
         text = "\n".join(lines)
-        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c improve-queue: skipped (operating/NO_IMPROVE)",
+        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c pr: skipped (operating/NO_IMPROVE)", "2c improve-queue: skipped (operating/NO_IMPROVE)",
                      "3' instance-prs: skipped (operating/NO_IMPROVE)"):
             self.assertIn(step, lines)
         self.assertNotIn("improve-queue-", text)   # no mail to the governor

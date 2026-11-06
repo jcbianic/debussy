@@ -202,6 +202,82 @@ class Reading(Case):
         self.assertEqual([c.id for c in self.flow.board()], ["a1"])
 
 
+class ProductGit(JournalGit):
+    """The Git of the product checkout: a fetch and a worktree, nothing runs."""
+
+    def fetch(self, *refs):
+        self.calls.append(("fetch", refs))
+
+
+class ContextCard(Case):
+    """A card whose journal is armed with a context (Tempo): it ends in a PR to the context's base, the Director merges it; no land.ok is its."""
+
+    def setUp(self):
+        super().setUp()
+        (self.home / "clone").mkdir()   # the product checkout (INKLYNE_DIR): a context card is built there, in <id>-<tag>-<slug>
+        self.put("contexts/tempo.json", json.dumps({**TEMPO, "status": "wired", "branches": {**TEMPO["branches"], "tag": "g2"}}))
+        self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
+        env = {"INSTANCE_DIR": str(self.home), "INKLYNE_DIR": str(self.home / "clone")}
+        self.journal = CardJournal(self.home, StateStore(self.home, clock=lambda: self.at), Settings.load(self.home, environ=env), JournalGit(),
+                                   clock=lambda: self.at, environ=env, git_for=lambda checkout: ProductGit())
+
+    def ready_card(self):
+        self.write("armed", "engine", mode="orchestrated", idea="Une idée Tempo", context="tempo")
+        self.frame(context="tempo")
+        self.go()
+        self.session("s1", f"card-{ID}", "done", started=100, ended=5)
+        self.branch = self.journal.build(ID).name   # what the build cut: <id>-g2-<title slug>
+        self.write("ready")
+
+    def pr(self, state="OPEN", head=None, **extra):
+        head = head or self.branch
+        self.gh._prs.append({"number": 8, "title": "PR", "state": state, "baseRefName": "staging", "createdAt": ago(hours=2), "headRefName": head, **extra})
+        self.flow.read_context("tempo")
+
+    def test_ready_without_a_pr_says_the_pr_is_to_open_and_is_never_the_ticks_landing(self):
+        self.ready_card()
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("building", "prête : PR vers staging à ouvrir", "guildery", "building"))
+        self.flow.read_context("tempo")   # read, no PR of the card
+        self.assertEqual(self.card()["why"], "prête : PR vers staging à ouvrir")
+
+    def test_an_open_pr_of_the_cards_branch_is_the_landing_step_and_the_merge_is_the_directors(self):
+        self.ready_card()
+        self.pr()
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("landing", "PR vers staging : le merge est au Directeur", "director", "landing"))
+        self.assertEqual(c.verdicts, {"close"})
+
+    def test_a_merged_pr_delivers_the_card_on_its_merge_date(self):
+        self.ready_card()
+        self.pr("MERGED", mergedAt=ago(hours=1))
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("landed", "livrée sur staging", "delivered", ago(hours=1)))
+
+    def test_a_pr_closed_without_merge_is_rejected(self):
+        self.ready_card()
+        self.pr("CLOSED", closedAt=ago(hours=1))
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step), ("rejected", "PR vers staging fermée sans fusion", "rejected"))
+
+    def test_a_land_ok_of_the_branch_never_delivers_a_context_card(self):
+        self.ready_card()
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=1), "kind": "land.ok", "slug": f"improve-{ID}", "commits": ["x"], "checks": []}) + "\n")
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step), ("building", "prête : PR vers staging à ouvrir", "building"))
+
+    def test_a_card_without_context_keeps_the_ticks_landing(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "done", started=100, ended=5)
+        self.journal.build(ID)
+        self.write("ready")
+        self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=2), "headRefName": ID})
+        self.flow.read_context("tempo")
+        self.assertEqual((self.card()["stage"], self.card()["why"]), ("building", "prête : le tick la lande (bin/land)"))
+
+
 class ClassicUnchanged(Case):
     def build_home(self):
         self.idea("d1", "Une idée\nsur deux lignes")

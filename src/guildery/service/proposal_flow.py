@@ -667,7 +667,9 @@ class ProposalFlow:
         paused = self._paused()
         ctxs = {c.id: c for c in self.contexts()}
         journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
-        def landed_ts(cid: str, j: Journal) -> str | None:   # an orchestrated card's land.ok: improve-<id>'s, after its build
+        def landed_ts(cid: str, j: Journal) -> str | None:   # an orchestrated card's land.ok: improve-<id>'s, after its build; a context card's is its PR's merge, never a land.ok
+            if j.context:
+                return None
             t = moment.parse((lands.get(f"improve-{cid}") or {}).get("ts"))
             return lands[f"improve-{cid}"]["ts"] if t and j.built_at and t >= j.built_at else None
 
@@ -712,10 +714,13 @@ class ProposalFlow:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
+            c = ctxs.get(ctx)
+            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())
+                             if not (c and c.tag) or r.head.startswith(f"{pid}-{c.tag}-")) if ctx else ()
             seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
-                framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
+                framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at, prs=pr_facts if j else (),
                 run=None if j else seen, queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None,
                 **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen, "children": len(j.children),
                       "children_done": sum(c in journals and (journals[c].verdict == "close" or bool(landed_ts(c, journals[c]))) for c in j.children)} if j else {}))
@@ -725,8 +730,8 @@ class ProposalFlow:
             m = last.get(f"proposal-{pid}")
             stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and not j and m and (m.inbound or m.sender == "governor") \
                 and now.timestamp() - m.mtime >= FRAMING_GRACE_S and not self._framing_runs(pid, sess) else None
-            why, who, done_at = self._orch_why(st, facts, j) if j else self._why(st, facts, run, a, p, landed_at)
-            if j and st is Stage.LANDED:
+            why, who, done_at = self._orch_why(st, facts, j, c) if j else self._why(st, facts, run, a, p, landed_at)
+            if j and st is Stage.LANDED and not ctx:
                 done_at = landed_at
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
             if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
@@ -755,9 +760,6 @@ class ProposalFlow:
                     **_scope(p.get("scope"), module_ids),
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
                     **self._instance_pr(p.get("pr"))}
-            c = ctxs.get(ctx)
-            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())
-                             if not (c and c.tag) or r.head.startswith(f"{pid}-{c.tag}-")) if ctx else ()
             full = replace(facts, prs=pr_facts)
             # A production-context card's Go the maestro never started (no session, not queued, no PR; the Guildery's own cards have « play »): quiet for GO_GRACE_S in the card's threads, it is stalled.
             quiet = max([x.mtime for x in (last.get(f"proposal-{pid}"), last.get(f"unblock-card-proposal-{pid}")) if x] + [a_at.timestamp() if a_at else 0])
@@ -777,13 +779,22 @@ class ProposalFlow:
             return stg.step_of(stage).id
 
     @staticmethod
-    def _orch_why(st: Stage, f: CardFacts, j: Journal) -> tuple[str, str, str | None]:
-        """(why, who, done_at) of an orchestrated card: what its journal and its orchestrator say of its stage."""
+    def _orch_why(st: Stage, f: CardFacts, j: Journal, ctx: Context | None = None) -> tuple[str, str, str | None]:
+        """(why, who, done_at) of an orchestrated card: what its journal and its orchestrator say of its stage. A card with a context
+        ends in a PR to the context's base (facts.prs): its landing and its delivery are the PR's, the Director merges it."""
+        base = (ctx.pr_target if ctx else None) or "staging"
         alive = f.orchestrator is not None and f.orchestrator.status == "running"
         if st is Stage.CLOSED:
             return "fermée", "", moment.paris_epoch(j.verdict_at.timestamp()) if j.verdict_at else None
+        if st is Stage.LANDED and f.context:
+            merged = [p.at for p in f.prs if p.state == "merged" and (p.head == f.id or p.head.startswith(f.id + "-"))]
+            return f"livrée sur {base}", "", moment.z(max(merged)) if merged else None
         if st is Stage.LANDED:
             return "livrée", "", None
+        if st is Stage.LANDING:
+            return f"PR vers {base} : le merge est au Directeur", "director", None
+        if st is Stage.REJECTED:
+            return f"PR vers {base} fermée sans fusion", "director", None
         if st is Stage.DROPPED:
             if f.awaiting:
                 return "question posée", "director", None
@@ -801,7 +812,7 @@ class ProposalFlow:
                 return "question posée", "director", None
             return "construction : " + j.phase if j.phase else "construction", "guildery", None
         if f.ready:
-            return "prête : le tick la lande (bin/land)", "guildery", None
+            return (f"prête : PR vers {base} à ouvrir" if f.context else "prête : le tick la lande (bin/land)"), "guildery", None
         if f.awaiting:
             return "question posée", "director", None
         if j.validated and not j.blocked:

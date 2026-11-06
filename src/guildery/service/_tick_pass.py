@@ -204,7 +204,7 @@ def frontmatter(path: Path) -> Mapping[str, str]:
 @dataclass
 class Ports:
     """What the steps call, each one a service already ported or the door to a script that is not (see `Heartbeat.open`).
-    `run(argv, env)`: (exit code, stdout + stderr) of a command; `background(argv, log)`: start one detached, its stderr
+    `run(argv, env, cwd, timeout)`: (exit code, stdout + stderr) of a command (124 past its `timeout` seconds); `background(argv, log)`: start one detached, its stderr
     appended to `log`; `verify(task)`: bin/verify's `work`; `notify(text)`: bin/notify; `usage()`: bin/usage's report;
     `wake(department, thread, session, text)`: `guildery send <department> --thread <thread> <text>` from that session
     (a refusal raises SessionError); `drain(**kw)`: bin/spawn-drain."""

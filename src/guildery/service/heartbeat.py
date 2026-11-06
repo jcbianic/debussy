@@ -15,7 +15,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
 
 The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, verify 1c, route 2, flush 2b),
 `_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_supervise` (supervise 3''': their classes, episodes and
-incidents), `_tick_land` (land 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
+incidents), `_tick_land` (land 2c, pr 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
 4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
 
 A step that fails never stops the tick: the exception is one tick.log line, and the next step runs. Under `dry` (the tick's
@@ -42,7 +42,7 @@ __all__ = ["Heartbeat", "STOP", "relaunch_stalled"]
 _STEPS: dict[str, Callable] = {
     "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, "verify": _tick_messages.verify,
     "route": _tick_messages.route, "flush": _tick_messages.flush,
-    "land": _tick_land.land, "improve-queue": _tick_land.improve_queue,
+    "land": _tick_land.land, "pr": _tick_land.pr, "improve-queue": _tick_land.improve_queue,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
     "instance-prs": _tick_chores.instance_prs, "framing": _tick_chores.framing, "cards": _tick_cards.cards,
     "supervise": _tick_supervise.supervise, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
@@ -53,7 +53,7 @@ _STEPS: dict[str, Callable] = {
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "framing", "cards", "supervise",
+PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "pr", "improve-queue", "pause", "build", "instance-prs", "framing", "cards", "supervise",
         "release-merge",
         "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
         "dispatch-again", "gate")
@@ -83,10 +83,12 @@ class Heartbeat:
                  tick_at=int(time.time()) if tick_at is None else tick_at, dry=dry, followup=followup)
         warn = p.append_log
 
-        def run(argv: list, extra: Mapping[str, str] | None = None) -> "tuple[int, str]":
+        def run(argv: list, extra: Mapping[str, str] | None = None, cwd: Path | None = None, timeout: float | None = None) -> "tuple[int, str]":
             try:
                 r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   text=True, errors="replace", env={**env, **(extra or {})})
+                                   text=True, errors="replace", env={**env, **(extra or {})}, cwd=cwd, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                return 124, f"timed out after {timeout} s"
             except OSError as e:
                 return 127, str(e)
             return r.returncode, r.stdout
