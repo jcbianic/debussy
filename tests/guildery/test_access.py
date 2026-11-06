@@ -96,6 +96,16 @@ class Admission(Case):
         (self.home / "operating/REMOTE_HOLD").unlink()
         self.assertIsInstance(self.ask(VPN), Allowed)
 
+    def test_modules_off_vpn_refuses_every_device_but_not_the_lan(self):
+        self.state.write("operating/remote-devices.json", {VPN: "telephone"})
+        (self.home / "guildery.conf").write_text(CONF + 'MODULES_OFF="vpn"\n')
+        self.rules = self.build()
+        self.assertEqual(self.ask(VPN).reason, "closed")
+        self.assertIsInstance(self.ask(LAN), Allowed)
+        (self.home / "guildery.conf").write_text(CONF + 'MODULES_OFF="discord"\n')
+        self.rules = self.build()
+        self.assertIsInstance(self.ask(VPN), Allowed)
+
     def test_a_listed_device_inside_the_lan_is_still_remote(self):
         (self.home / "guildery.conf").write_text(CONF.replace("192.168.27.66", "192.168.1.77"))
         self.assertEqual(self.build().client("192.168.1.77"), ("192.168.1.77", True))

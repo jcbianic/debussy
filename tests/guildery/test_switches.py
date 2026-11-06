@@ -223,6 +223,22 @@ class TurnTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "la voix est déjà allumée")
         self.assertNotIn("voice", rules.SWITCHES)
 
+    def test_the_vpn_is_the_remote_hold_flag_but_not_one_of_the_console_switches(self):
+        self.sw.turn("vpn", False)
+        flag = self.home / "operating/REMOTE_HOLD"
+        self.assertTrue(flag.read_text().startswith("remote off by Director via console "))
+        self.assertTrue(self.sw.on("REMOTE_HOLD"))
+        self.assertIn("REMOTE_HOLD", self.sw.flags())
+        with self.assertRaises(Already) as caught:
+            self.sw.turn("vpn", False)
+        self.assertEqual(str(caught.exception), "l'accès distant est déjà coupé")
+        self.sw.turn("vpn", True)
+        self.assertFalse(flag.exists())
+        with self.assertRaises(Already) as caught:
+            self.sw.turn("vpn", True)
+        self.assertEqual(str(caught.exception), "l'accès distant est déjà ouvert")
+        self.assertNotIn("vpn", rules.SWITCHES)
+
     def test_the_flag_of_the_verify_worker_reads_like_the_others(self):
         self.sw.turn("verify", False)
         self.assertTrue(self.sw.on("NO_VERIFY"))

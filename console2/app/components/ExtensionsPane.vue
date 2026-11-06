@@ -4,14 +4,17 @@ import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
 import { rowActions, setupShown } from "~/utils/extensions";
 import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
-// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord se coupe et se rallume sur sa ligne ; la voix dit
+// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord et le VPN se coupent et se rallument sur leur ligne ; la voix dit
 // ce qui est installé, lance son installation ou la désinstalle (après confirmation), et se coupe et se rallume (rien n'est effacé).
-const { view, error, canInstall, installing, switching, removing, busy, install, setDiscord, setVoice, removeVoice } = useExtensions();
+const { view, error, canInstall, installing, switching, removing, busy, install, setSwitch, setVoice, removeVoice } = useExtensions();
 const toast = useToast();
 const actions = (e: ExtensionView) => rowActions(e, view.value?.commands ?? []);
-async function toggle(enabled: boolean) {
-  const r = await setDiscord(enabled);
-  toast.add(r.ok ? { title: enabled ? SWITCHES.discord.resume : SWITCHES.discord.cut, icon: "i-lucide-check", color: "success" } : { title: L.switches.failed, description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
+async function toggle(e: ExtensionView, enabled: boolean) {
+  confirmingCut.value = "";
+  const c = actions(e).switch!.command;
+  if (c.kind !== "switch-set") return;
+  const r = await setSwitch(c.name, enabled);
+  toast.add(r.ok ? { title: enabled ? SWITCHES[c.name].resume : SWITCHES[c.name].cut, icon: "i-lucide-check", color: "success" } : { title: L.switches.failed, description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
 }
 async function toggleVoice(enabled: boolean) {
   failure.value = await setVoice(enabled);
@@ -38,6 +41,7 @@ async function diagnose(e: ExtensionView) {
 }
 const confirming = ref(false);
 const confirmingRemove = ref(false);
+const confirmingCut = ref("");
 const failure = ref("");
 const voix = (e: ExtensionView) => e.voice;
 async function go() {
@@ -54,14 +58,21 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 
 <template>
   <section class="sec" aria-label="Extensions">
-    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se désinstalle, se coupe et se rallume ici.</p>
+    <p class="lead">Les extensions de cette instance. Discord et l'accès distant (VPN) se coupent et se rallument ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se désinstalle, se coupe et se rallume ici.</p>
     <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
     <p v-else-if="!view" class="lead">Lecture des extensions…</p>
     <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">
       <div class="row">
         <div class="fl"><b>{{ e.label }}</b><small>{{ e.owner === 'guildery' ? 'Fournie par le moteur' : `Propre à l'instance ${e.owner}` }}{{ e.switchable ? '' : ' · sans interrupteur' }}</small></div>
         <div class="gest">
-          <UButton v-if="actions(e).switch" :label="actions(e).switch!.label" :icon="actions(e).switch!.enabled ? 'i-lucide-power' : 'i-lucide-power-off'" color="neutral" variant="outline" size="sm" :loading="busy.discord" @click="toggle(actions(e).switch!.enabled)" />
+          <template v-if="actions(e).switch">
+            <UButton v-if="confirmingCut !== e.id" :label="actions(e).switch!.label" :icon="actions(e).switch!.enabled ? 'i-lucide-power' : 'i-lucide-power-off'" color="neutral" variant="outline" size="sm" :loading="busy[e.id]" @click="actions(e).switch!.confirm ? confirmingCut = e.id : toggle(e, actions(e).switch!.enabled)" />
+            <template v-else>
+              <p class="note" role="alert">{{ actions(e).switch!.confirm }}</p>
+              <UButton label="Confirmer : couper l'accès distant" icon="i-lucide-power-off" color="warning" size="sm" @click="toggle(e, false)" />
+              <UButton label="Annuler" color="neutral" variant="ghost" size="sm" @click="confirmingCut = ''" />
+            </template>
+          </template>
           <UButton v-if="actions(e).voice" :label="actions(e).voice!.label" :icon="actions(e).voice!.enabled ? 'i-lucide-mic' : 'i-lucide-mic-off'" color="neutral" variant="outline" size="sm" :loading="switching" @click="toggleVoice(actions(e).voice!.enabled)" />
           <UBadge :label="e.on ? 'active' : 'coupée'" :color="e.on ? 'success' : 'neutral'" variant="subtle" />
         </div>

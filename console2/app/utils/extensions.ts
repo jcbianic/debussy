@@ -4,8 +4,8 @@ import type { ReleaseCommand } from "../../contract-guildery/releases";
 import { SWITCHES, switchCommand } from "./switches.ts";
 
 export type RowActions = {
-  // Couper ou rallumer (`switch-set`) : `enabled` est l'état voulu, `label` le mot du bouton, `command` ce que la passerelle reçoit.
-  switch?: { enabled: boolean; label: string; command: ReleaseCommand };
+  // Couper ou rallumer (`switch-set`) : `enabled` est l'état voulu, `label` le mot du bouton, `command` ce que la passerelle reçoit, `confirm` ce que la confirmation dit (seulement pour une coupure qui en demande une).
+  switch?: { enabled: boolean; label: string; command: ReleaseCommand; confirm?: string };
   // Couper ou rallumer la voix (`voice-state`) : `enabled` est l'état voulu, `label` le mot du bouton. Pas de confirmation : rien n'est effacé.
   voice?: { enabled: boolean; label: string };
   // Désinstaller la voix (`voice-remove`) : `label` le mot du bouton, `confirm` ce que la confirmation dit (le dossier et plusieurs Go effacés).
@@ -16,14 +16,16 @@ export type RowActions = {
   note?: string;
 };
 
-// Les modules que la console coupe : Discord (l'interrupteur de domain/switches.SWITCHES, le même que Réglages › Interrupteurs) et la voix
-// (le drapeau VOICE_OFF, `voice-state`).
+// Les modules que la console coupe : Discord (l'interrupteur de domain/switches.SWITCHES, le même que Réglages › Interrupteurs), le VPN (le drapeau
+// REMOTE_HOLD, `switch-set` « vpn », sa coupure se confirme) et la voix (le drapeau VOICE_OFF, `voice-state`).
 export function rowActions(row: ExtensionView, commands: readonly ExtensionCommand[]): RowActions {
   if (row.id === "voix") return voiceActions(row, commands);
-  if (row.id !== "discord" || !commands.includes("switch-set")) return {};
+  const name = row.id === "discord" || row.id === "vpn" ? row.id : null;
+  if (!name || !commands.includes("switch-set")) return {};
   if (row.cut === "conf") return { note: "Coupée par MODULES_OFF dans guildery.conf : seul ce fichier la rallume." };
   const enabled = row.cut === "flag";
-  return { switch: { enabled, label: enabled ? SWITCHES.discord.resume : SWITCHES.discord.cut, command: switchCommand("discord", enabled) } };
+  const meta = SWITCHES[name];
+  return { switch: { enabled, label: enabled ? meta.resume : meta.cut, command: switchCommand(name, enabled), ...!enabled && meta.confirm ? { confirm: meta.confirm } : {} } };
 }
 
 function voiceActions(row: ExtensionView, commands: readonly ExtensionCommand[]): RowActions {

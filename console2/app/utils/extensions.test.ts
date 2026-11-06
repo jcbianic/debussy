@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExtensionView, VoiceExtView } from "../../contract-guildery/extensions.ts";
+import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
 import { rowActions, setupShown } from "./extensions.ts";
+import { switchCommand } from "./switches.ts";
 
 const discord = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "discord", label: "Discord", owner: "guildery", on: true, switchable: true, cut: null, ...over });
 
@@ -29,11 +31,35 @@ test("rowActions : sans switch-set dans les commandes du cœur, rien", () => {
   assert.deepEqual(rowActions(discord({ on: false, cut: "flag" }), ["voice-setup"]), {});
 });
 
-test("rowActions : une extension sans geste (vpn, gestion-horaires) n'offre rien", () => {
-  const vpn: ExtensionView = { id: "vpn", label: "VPN", owner: "guildery", on: true, switchable: true, cut: null };
+test("rowActions : gestion-horaires n'offre rien", () => {
   const horaires: ExtensionView = { id: "gestion-horaires", label: "Gestion des horaires", owner: "acme", on: true, switchable: false };
-  assert.deepEqual(rowActions(vpn, ["switch-set"]), {});
   assert.deepEqual(rowActions(horaires, ["switch-set"]), {});
+});
+
+const vpn = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "vpn", label: "VPN", owner: "guildery", on: true, switchable: true, cut: null, ...over });
+
+test("rowActions : le VPN allumé offre de couper l'accès distant, avec une confirmation", () => {
+  const a = rowActions(vpn(), ["switch-set"]);
+  assert.deepEqual(a.switch, {
+    enabled: false, label: "Couper l'accès distant", command: { kind: "switch-set", name: "vpn", enabled: false }, confirm: a.switch?.confirm,
+  });
+  assert.match(a.switch?.confirm ?? "", /tu seras coupé : rouvre sur le LAN ou par Discord/i);
+});
+
+test("rowActions : le VPN coupé par le drapeau offre de rouvrir, sans confirmation", () => {
+  assert.deepEqual(rowActions(vpn({ on: false, cut: "flag" }), ["switch-set"]), {
+    switch: { enabled: true, label: "Rouvrir", command: { kind: "switch-set", name: "vpn", enabled: true } },
+  });
+});
+
+test("rowActions : le VPN coupé par MODULES_OFF n'offre rien et dit où le lever", () => {
+  const a = rowActions(vpn({ on: false, cut: "conf" }), ["switch-set"]);
+  assert.equal(a.switch, undefined);
+  assert.match(a.note ?? "", /MODULES_OFF/);
+});
+
+test("la commande switch-set du VPN passe le contrat", () => {
+  assert.deepEqual(parseReleaseCommand(switchCommand("vpn", false)), { kind: "switch-set", name: "vpn", enabled: false });
 });
 
 const voix = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "voix", label: "Voix", owner: "guildery", on: true, switchable: true, cut: null, ...over });

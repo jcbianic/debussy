@@ -138,6 +138,13 @@ class Hold(Case):
         self.assertEqual(self.ledger.events, [("remote.cut", {"by": "discord", "renewed": False, "text": "remote off by Director via Discord"})])
         self.assertEqual(self.saved()["hold"]["by"], "discord")
 
+    def test_a_cut_made_from_the_console_is_credited_to_the_console(self):
+        text = "remote off by Director via console 2026-11-06T10:00:00+01:00"
+        self.hold(text + "\n")
+        self.audit.flush()
+        self.assertEqual(self.ledger.events, [("remote.cut", {"by": "console", "renewed": False, "text": text})])
+        self.assertEqual(self.saved()["hold"]["by"], "console")
+
     def test_a_renewal_is_recorded_as_such(self):
         self.hold()
         self.audit.flush()

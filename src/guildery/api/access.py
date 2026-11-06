@@ -13,7 +13,7 @@ in the Nuxt server).
 The order is the v1's: a write that carries an Origin (a browser: the console's server never sends one) is `csrf`; a Host
 that is not one of the console's names (DNS rebinding) is `host`; a client off loopback and LAN_NET (or a device of
 REMOTE_DEVICES) is remote and must be an authorised device (`unknown`) while the Director has not cut the access with
-operating/REMOTE_HOLD (`closed`); then the login: `ok` (exempt, or a valid session) or `required`. Admission itself writes
+operating/REMOTE_HOLD or MODULES_OFF=vpn (`closed`); then the login: `ok` (exempt, or a valid session) or `required`. Admission itself writes
 nothing: the audit and the use count of remote devices belong to whoever runs the console.
 """
 from __future__ import annotations
@@ -105,10 +105,11 @@ class Rules:
         conf = _conf_devices(get("REMOTE_DEVICES"))
         session_s = _session_hours(get("CONSOLE_SESSION_H")) * 3600
         hold = Path(home) / HOLD_FILE
+        off = "vpn" in settings.words("MODULES_OFF")
         rules = cls(names=frozenset(n.lower() for n in names if n),
                     ports=frozenset(p for p in re.split(r"[\s,]+", ports or get("CONSOLE2_PORT") or "3150") if p.isdigit()),
                     lan=lan, conf_devices=conf, loopback_exempt=loopback_exempt, session_s=session_s,
-                    file_devices=lambda: _file_devices(state, lan), cut=hold.exists)
+                    file_devices=lambda: _file_devices(state, lan), cut=(lambda: True) if off else hold.exists)
         return rules
 
     def client(self, ip: str) -> "tuple[str, bool]":

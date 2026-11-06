@@ -98,8 +98,8 @@ def _usage_refresh() -> None:
 def switch_set(raw: dict) -> dict:
     _only(raw, ("name", "enabled"))
     name, on = raw.get("name"), raw.get("enabled")
-    if name not in SWITCHES:
-        raise Refused(400, refusal("invalid", "name : pause, build, discord ou verify", "name"))
+    if name not in SWITCHES and name != "vpn":   # le VPN : le drapeau REMOTE_HOLD, sans rejoindre la page des interrupteurs
+        raise Refused(400, refusal("invalid", "name : pause, build, discord, verify ou vpn", "name"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:

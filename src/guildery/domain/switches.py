@@ -23,14 +23,15 @@ SWITCHES = ("pause", "build", "discord", "verify")
 LINES = ("improve",)
 LINE_LABELS = {"improve": "Auto-amélioration"}
 FLAG_OF = {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "verify": "NO_VERIFY", "improve": "NO_IMPROVE",
-           "voice": "VOICE_OFF"}   # the voice has a flag and a gesture, but is no console switch (not in SWITCHES): the voice routes turn it
+           "voice": "VOICE_OFF",   # the voice has a flag and a gesture, but is no console switch (not in SWITCHES): the voice routes turn it
+           "vpn": "REMOTE_HOLD"}   # same for the VPN (the remote access): no console switch, the extension row turns it
 EXTRA_FILES = {"NO_VERIFY": "operating/NO_VERIFY", "VOICE_OFF": "operating/VOICE_OFF"}   # flags `limits.FLAG_FILES` does not know
 
 # What the v1 writes when it cuts (the first line of the flag: who, from where, when).
 OFF_TEXT = {"pause": "paused by Director via console", "build": "concerts off by Director via console",
             "discord": "discord off by Director via console", "verify": "répétitions off by Director via console",
             "improve": "auto-amélioration en pause par le Director via la console",
-            "voice": "voix coupée par le Director via la console"}
+            "voice": "voix coupée par le Director via la console", "vpn": "remote off by Director via console"}
 ALREADY = {
     ("pause", True): "déjà en marche : rien n'est en pause", ("pause", False): "déjà en pause",
     ("build", True): "l'orchestre est déjà en marche", ("build", False): "l'orchestre est déjà à l'arrêt",
@@ -38,6 +39,7 @@ ALREADY = {
     ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
     ("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt",
     ("voice", True): "la voix est déjà allumée", ("voice", False): "la voix est déjà coupée",
+    ("vpn", True): "l'accès distant est déjà ouvert", ("vpn", False): "l'accès distant est déjà coupé",
 }
 DRIVE_ASK = ("The Director asked for a wake from the console: put work in flight now (governor.md § Drive), within the "
              "worker cap, and tell him in one message what you started or why nothing could start.")

@@ -9,7 +9,7 @@
     {"id": "discord", "label": "Discord", "owner": "guildery",
      "files": ["bin/responder", "bin/notify"], "switch": "discord", "contract": {"install": null, "uninstall": null, "turn": "flag:DISCORD_OFF", "configure": null, "diagnose": null, "status": null}},
     {"id": "vpn", "label": "VPN", "owner": "guildery",
-     "files": ["bin/lib/remote.py", "bin/tls", "bin/serve-demo"], "switch": null, "contract": {"install": "command:bin/tls", "uninstall": null, "turn": "flag:REMOTE_HOLD", "configure": "conf:REMOTE_DEVICES LAN_NET", "diagnose": "file:runtime/remote.json", "status": "file:runtime/remote.json"}},
+     "files": ["bin/lib/remote.py", "bin/tls", "bin/serve-demo"], "switch": "vpn", "contract": {"install": "command:bin/tls", "uninstall": null, "turn": "flag:REMOTE_HOLD", "configure": "conf:REMOTE_DEVICES LAN_NET", "diagnose": "file:runtime/remote.json", "status": "file:runtime/remote.json"}},
     {"id": "gestion-horaires", "label": "Gestion horaires", "owner": "mauricio",
      "files": [], "switch": null, "contract": {"install": null, "uninstall": null, "turn": null, "configure": null, "diagnose": null, "status": null}}
   ]

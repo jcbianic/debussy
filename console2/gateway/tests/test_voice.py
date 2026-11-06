@@ -151,6 +151,25 @@ def test_discord_is_cut_by_the_flag_or_by_the_conf_and_the_row_says_which(monkey
     assert (lambda r: (r["on"], r["cut"]))(_discord_row(monkeypatch, ["discord"])[0]) == (False, "conf")
 
 
+def test_the_vpn_row_is_cut_by_remote_hold_or_by_the_conf(monkeypatch):
+    from guildery_gateway import extensions
+    from guildery_gateway.paths import state_home
+
+    def vpn(conf_off=()):
+        monkeypatch.setattr(extensions, "settings", lambda: type("S", (), {"words": lambda self, k: list(conf_off)})())
+        return {e["id"]: e for e in extensions.view()["extensions"]}["vpn"]
+    hold = state_home() / "operating/REMOTE_HOLD"
+    row = vpn()
+    assert (row["on"], row["switchable"], row.get("cut")) == (True, True, None)
+    assert (lambda r: (r["on"], r["cut"]))(vpn(["vpn"])) == (False, "conf")
+    hold.parent.mkdir(parents=True, exist_ok=True)
+    hold.write_text("remote off by Director via console\n")
+    try:
+        assert (lambda r: (r["on"], r["cut"]))(vpn()) == (False, "flag")
+    finally:
+        hold.unlink(missing_ok=True)
+
+
 def test_the_extensions_route_shows_discord_cut_by_its_flag():
     from guildery_gateway.paths import state_home
     flag = state_home() / "operating/DISCORD_OFF"

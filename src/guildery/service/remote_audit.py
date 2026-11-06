@@ -1,4 +1,4 @@
-"""remote_audit: the accounting of the remote console's access: which device used it, who was refused, what the Director cut on Discord.
+"""remote_audit: the accounting of the remote console's access: which device used it, who was refused, what the Director cut (Discord or console).
 
     audit = RemoteAudit(store, ledger, judge, home)     # `judge()`: the access rules now (api.access.Rules): client, devices, refusal
     audit.admit(ip)      # "" when the request goes on (a remote one counts as the device's use), else why it is refused; a local client: nothing noted
@@ -44,8 +44,8 @@ class Judge(Protocol):
 class RemoteAudit:
     """Le compte de l'accès distant (nom, usage, refus), tenu par la passerelle : les verdicts sont ceux du juge d'accès (`judge`, `guildery.api.access.Rules` côté passerelle), le journal est
     `ledger`, le fichier du panneau `store`. `admit` note, `flush` (le tour de loops.py) journalise ce qui est dû et écrit le fichier s'il a changé.
-    Les événements : remote.refused (un par adresse et raison et par minute, avec `count`), remote.cut / remote.reopen quand la coupure change hors
-    de la console (`REMOTE OFF` / `REMOTE ON` sur Discord : bin/responder pose et lève REMOTE_HOLD)."""
+    Les événements : remote.refused (un par adresse et raison et par minute, avec `count`), remote.cut / remote.reopen quand la coupure change
+    (`REMOTE OFF` / `REMOTE ON` sur Discord : bin/responder pose et lève REMOTE_HOLD ; ou l'interrupteur de la console)."""
 
     def __init__(self, store: StateStore, ledger: Ledger, judge: Callable[[], Judge], home: Path | str, clock: Callable[[], float] = time.time):
         self._store, self._ledger, self._judge, self._home, self._clock = store, ledger, judge, Path(home), clock
@@ -119,12 +119,13 @@ class RemoteAudit:
             return None
 
     def _sync_hold(self) -> None:
-        """La coupure (REMOTE_HOLD) vue de l'extérieur : un `REMOTE OFF` (ou son renouvellement) ou un `REMOTE ON` de Discord, journalisé une fois (verrou tenu)."""
+        """La coupure (REMOTE_HOLD) : un `REMOTE OFF` (ou son renouvellement) de Discord, ou la coupure de la console (son texte dit « via console »), ou un `REMOTE ON`, journalisé une fois (verrou tenu)."""
         m = self._hold_mtime()
         if m and (not self.hold or self.hold.get("at") != m):
-            self._ledger.record("remote.cut", by="discord", renewed=bool(self.hold),
-                                text=self._store.read(HOLD).strip()[:200])
-            self.hold, self.dirty = {"at": m, "by": "discord"}, True
+            text = self._store.read(HOLD).strip()[:200]
+            by = "console" if "via console" in text.lower() else "discord"
+            self._ledger.record("remote.cut", by=by, renewed=bool(self.hold), text=text)
+            self.hold, self.dirty = {"at": m, "by": by}, True
         elif not m and self.hold:
             self._ledger.record("remote.reopen", by="discord", cut=paris_epoch(self.hold["at"]))
             self.hold, self.dirty = None, True

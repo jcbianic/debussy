@@ -30,7 +30,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(sw, "_gh_refresh", lambda: calls.__setitem__("gh", calls["gh"] + 1))
     yield calls
     sw._recent.clear()
-    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
+    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, OP / "REMOTE_HOLD", HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
         p.unlink(missing_ok=True)
     for p in RELEASE_OFF.glob("*") if RELEASE_OFF.exists() else []:
         p.unlink()
@@ -70,6 +70,17 @@ def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
     r = cmd("switch-set", name=name, enabled=True)
     assert r.status_code == 200 and not flag.exists() and state()[name] is True
     assert cmd("switch-set", name=name, enabled=True).status_code == 409    # déjà en marche
+
+
+def test_the_vpn_is_cut_and_reopened_by_switch_set_without_joining_the_switches_page():
+    hold = OP / "REMOTE_HOLD"
+    r = cmd("switch-set", name="vpn", enabled=False)
+    assert r.status_code == 200 and r.json()["task"] == "vpn", r.json()
+    assert hold.exists() and "via console" in hold.read_text()
+    assert cmd("switch-set", name="vpn", enabled=False).status_code == 409   # déjà coupé
+    assert [s["name"] for s in switches.view().dump()["switches"]] == ["pause", "build", "discord", "verify"]
+    assert cmd("switch-set", name="vpn", enabled=True).status_code == 200 and not hold.exists()
+    assert cmd("switch-set", name="vpn", enabled=True).status_code == 409    # déjà ouvert
 
 
 @pytest.mark.parametrize("raw,field", [
