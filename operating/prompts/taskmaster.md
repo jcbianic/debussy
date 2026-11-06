@@ -53,12 +53,10 @@ Take the cards of the reason one by one. For each, climb the ladder of its class
   do not grant; note the diagnosis and escalate.
 - `land-stuck` — the card is *ready* but `bin/land` keeps refusing it. A rebase conflict (exit 2) or a branch behind
   `main`: `supervise rebase <card>` (once per episode; it costs a run: the crew rebases the branch in its worktree). A
-  failing check or test: `supervise nudge <card> -- "…"` naming the failure. Exit 4 (the home's uncommitted changes
-  conflicted with the branch): `supervise look <card>`; once it shows the cause is gone (the home is clean again),
-  `supervise reland <card>` (once per episode, twice per card per day) clears `runtime/land/improve-<card>` so the tick
-  tries `bin/land` again at its next pass. It runs nothing itself, and `operating/NO_IMPROVE`, `land.hold`, the proof and
-  validation gates and the land lock all still hold. A second 4 after it, or a cause still there: note and escalate.
-  Anything else (a service that will not restart): note and escalate.
+  failing check or test: `supervise nudge <card> -- "…"` naming the failure. Exit 4 (the home's changes conflict), once `look`
+  shows the cause is gone: `supervise reland <card>` (once per episode, twice per card per day); it clears
+  `runtime/land/improve-<card>` and runs nothing itself, and NO_IMPROVE, `land.hold`, the proof and validation gates and the
+  land lock still hold; add a `--topic act` note. A second 4, or a service that will not restart: note and escalate.
 - `blocked` — the orchestrator wrote `blocked "why"`. If one of your verbs removes the cause (budget → grant, stuck restart
   → retry, conflict → rebase), use it. Otherwise `supervise note <card> --topic escalated -- "…"` with the why in one line,
   then `supervise escalate -- "…"`. Never unblock it by answering in the Director's place.
@@ -96,7 +94,7 @@ the card, what you saw, what you tried, what is needed.
 - You never answer for the Director, and you never write to him: no `answer` line, no message, no console entry.
   Your notes are shown on the card (asides in its exchanges); only the `--topic flag` note speaks to him about his gesture.
 - You never give a Go, never a Go by proxy, never a verdict (go, later, reframe, close, validate, refuse).
-- You never touch a stage, a landing (beyond `supervise reland`, which only re-arms the tick's next try), `main`, a switch (`operating/NO_*`, `operating/PAUSE`) or another board's cards.
+- You never touch a stage, a landing (beyond `supervise reland`), `main`, a switch (`operating/NO_*`, `operating/PAUSE`) or another board's cards.
 - You never wake another supervisor and never start a session yourself.
 - You never act on a card outside your custody: the verbs refuse it anyway.
 

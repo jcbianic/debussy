@@ -22,9 +22,9 @@ or a budget):
   aside          tm, bm   any live class   tm 3 per card per day (every aside on the card counts), bm 6 per day, 1000 characters
   note           tm, bm   any live class   6 per card per day, 600 characters
   nudge, rebase  tm       NUDGE            1 per episode (nudge: 1500 characters)
+  reland         tm       land-stuck       1 per episode, 2 per card per day: clears a landing's exit-4 marker, the tick lands again
   stop           tm       run-silent       1 per episode, 2 per card per day
   retry          tm, bm   restarts-spent   1 per episode
-  reland         tm       land-stuck       1 per episode, 2 per card per day: clears bin/land's refusal 4 so the tick lands it again
   grant          tm       budget           1 per card for its lifetime
   escalate       tm       no card          3 per day, 1500 characters
   memo           tm, bm   no card          1 per wake, 2000 characters
@@ -99,9 +99,9 @@ RULES = {
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
     "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1, chars=1500),
     "rebase": Rule((TM,), ("card",), NUDGE, episode=1),
+    "reland": Rule((TM,), ("card",), ("land-stuck",), episode=1, card_day=2),
     "stop": Rule((TM,), ("card", "run"), ("run-silent",), episode=1, card_day=2),
     "retry": Rule((TM, BM), ("card",), ("restarts-spent",), episode=1),
-    "reland": Rule((TM,), ("card",), ("land-stuck",), episode=1, card_day=2),
     "grant": Rule((TM,), ("card", "text"), ("budget",), card_life=1),
     "escalate": Rule((TM,), ("text",), (), day=3, chars=1500),
     "memo": Rule((TM, BM), ("text",), (), wake=1, chars=2000),

@@ -44,7 +44,7 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("rebase", "<card>                             1 per episode (costs a run)"),
     ("stop", "<card> --run <id>                  1 per episode, 2 per card per day, class run-silent"),
     ("retry", "<card>                             1 per episode, class restarts-spent"),
-    ("reland", "<card>                             1 per episode, class land-stuck (the tick lands it again)"),
+    ("reland", "<card>                             1 per episode, class land-stuck"),
     ("grant", "<card> -- why                      1 per card lifetime, class budget"),
     ("escalate", "-- text                            3 per day (to the Board Master)"),
     ("memo", "-- text                            1 per wake, 2000 characters at most"),

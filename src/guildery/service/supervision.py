@@ -84,7 +84,7 @@ _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
 _STUB_PROMPT = """[FALLBACK ROLE PROMPT: this supervisor's role prompt (operating/prompts/taskmaster.md or boardmaster.md) is missing.]
 You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
 what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
-never touch a verdict, a stage, a landing (beyond `supervise reland`, which only re-arms the tick's next try), `main` or a switch.
+never touch a verdict, a stage, a landing, `main` or a switch.
 """
 _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free

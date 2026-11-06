@@ -32,10 +32,9 @@ tier, cost_usd}, never through Sessions.tell nor the journal; its cost in the le
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
 resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
-zeroes the tries and resumes the run it names); reland (a land-stuck card whose bin/land refusal is 4: clears
-runtime/land/improve-<id> under the card's lock so the tick tries bin/land again, never running it nor touching land.hold, the
-proof or validation gates; another code is refused naming rebase or nudge); stop (under the card's lock, the named run still the last and running:
-Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
+zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
+Sessions.stop and a .retry naming it, the tick resumes it once); reland (clears runtime/land/improve-<id> when it holds an exit 4,
+under the card's lock: the tick lands again, nothing runs); grant (CARD_RUN_BUDGET_USD more in
 runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
 (runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
@@ -400,21 +399,13 @@ class SupervisorVerbs:
         return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", "", None
 
     def _reland(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """Re-arms the tick's landing of a card whose last bin/land refusal was 4 (the home's changes conflicted with the branch):
-        clears runtime/land/improve-<id> under the card's lock, and nothing else. It runs no bin/land and touches no land.hold,
-        land.lock, land.proof nor land.valid, so the tick's next pass lands the branch again under every gate it already has. The
-        marker is read again under the lock: any other code (2 conflict, 3 failed tests) or none is refused, with the right verb."""
-        path = self._home / LAND.format(c.card)
+        """Under the card's lock, clears runtime/land/improve-<id> when it holds an exit 4: the tick lands it again, nothing runs here."""
+        mark = self._home / LAND.format(c.card)
         with self._store.lock(self._home / CARD_LOCK.format(c.card)):
-            try:
-                code = path.read_text().split()[0]
-            except (OSError, IndexError):
-                code = ""
+            code = (mark.read_text().split() or [""])[0] if mark.exists() else ""
             if code != "4":
-                way = {"2": "`supervise rebase` (the crew rebases the branch)", "3": "`supervise nudge` (name the failure)"}
-                raise _Refused(f"reland: bin/land's last refusal of {c.card} is {code or 'not on file'}, not 4"
-                               + (f": use {way[code]}" if code in way else ""))
-            path.unlink(missing_ok=True)
+                raise _Refused(f"reland: {c.card}'s landing was not refused with exit 4 ({code or 'no marker'})")
+            mark.unlink(missing_ok=True)
         return f"reland {c.card}: the tick tries bin/land improve-{c.card} again at its next pass\n", f"was {code}", None
 
     def _stop(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:

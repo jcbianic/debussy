@@ -37,6 +37,9 @@ class GuilderyInstance(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.split("\0")[:-1]
 
+    def test_the_board_master_is_on_and_acts(self):
+        self.assertEqual(self.conf("SUP_WAKE", "SUP_BM", "SUP_BM_ACTS"), ["on", "on", "on"])
+
     def test_name_product_and_own_ports(self):
         name, product, repo, inst, roster, c2, gw = self.conf(
             "INSTANCE_NAME", "PRODUCT_NAME", "INKLYNE_REPO", "INSTANCE_DIR", "ROSTER", "CONSOLE2_PORT", "GATEWAY_PORT")
@@ -48,9 +51,6 @@ class GuilderyInstance(unittest.TestCase):
         # apart from the live Guildery's defaults (console2 3150, gateway 8910)
         self.assertNotIn(c2, ("3150",))
         self.assertNotIn(gw, ("8910",))
-
-    def test_the_supervisors_are_on_with_their_acts(self):
-        self.assertEqual(self.conf("SUP_WAKE", "SUP_BM", "SUP_BM_ACTS"), ["on", "on", "on"])
 
     def test_inklyne_context_and_sidebar(self):
         ctx = json.loads((SRC / "contexts/inklyne.json").read_text())
