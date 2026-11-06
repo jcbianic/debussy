@@ -53,6 +53,7 @@ Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -67,6 +68,8 @@ CARD_AUTO_TRIES = supervision.AUTO_TRIES   # the supervision's restarts-spent cl
 STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
+BRANCH_SLUG = re.compile(r"[a-z0-9-]+")   # what follows <card>-<tag>- in a product branch: no slash (never release/*), no dot
+MAX_BRANCH = 100
 DELIVERY = "runtime/cards/{}.pr.json"   # {"branch", "target", "pushed", "pr", "refused"}: the engine's delivery of a product card
 PROMPT = "operating/prompts/orchestrator.md"
 PRODUCT_PROMPT = "operating/prompts/orchestrator-context.md"   # appended to PROMPT for a card of a wired context (a product card)
@@ -361,8 +364,8 @@ def _deliver(p: Pass, x: Ports, cid: str, j) -> None:
         return
     builds = [e for e in x.cards.thread(cid) if e.get("kind") == "build"]
     branch = builds[-1].get("branch") if builds else None
-    if not (isinstance(branch, str) and tag and branch.startswith(f"{cid}-{tag}-") and ID.fullmatch(branch)):
-        return
+    if not (isinstance(branch, str) and tag and branch.startswith(f"{cid}-{tag}-") and len(branch) <= MAX_BRANCH and BRANCH_SLUG.fullmatch(branch[len(cid) + len(tag) + 2:])):
+        return p.log(f"cards: {cid} branch {str(branch)[:120]!r} refused: not of shape {cid}-{tag}-<slug> (a-z, 0-9, -, {MAX_BRANCH} characters at most)")
     if not doc.get("pushed"):
         if f"refs/heads/{branch}" in x.inklyne.read("ls-remote", "--heads", "origin", branch).replace("\t", " ").split():
             if doc.get("refused") != branch:

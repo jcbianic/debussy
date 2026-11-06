@@ -1070,11 +1070,11 @@ class Deliver(ProductCards):
         h.step("cards")
         return h
 
-    def card(self, validated=True, ready=True, context="inklyne"):
+    def card(self, validated=True, ready=True, context="inklyne", branch=None):
         self.armed(context=context)
         self.line("d1", "frame", file="x.json", title="Thing", questions=[])
         self.answer()
-        self.line("d1", "build", worktree=str(self.product), branch=self.BRANCH)
+        self.line("d1", "build", worktree=str(self.product), branch=branch or self.BRANCH)
         if validated:
             self.answer(verdict="validate")
         if ready:
@@ -1125,6 +1125,26 @@ class Deliver(ProductCards):
         self.assertEqual(self.remote(), [])
         self.assertEqual(len(self.creates()), 2)
         self.assertEqual(json.loads(self.pr_file.read_text())["pr"], "https://github.com/o/r/pull/8")
+
+    def test_a_long_title_branch_is_pushed_and_its_draft_pr_opened(self):
+        long = "d1-g2-" + "a-very-long-title-for-the-card-" * 2   # 68 characters: past the 40 of a card id
+        _git(self.product, "checkout", "-q", "-b", long)
+        _git(self.product, "commit", "-q", "--allow-empty", "-m", "more")
+        self.card(branch=long)
+        self.step()
+        self.assertIn(long, self.remote())
+        [argv] = self.creates()
+        self.assertEqual(argv[argv.index("--head") + 1], long)
+
+    def test_a_branch_outside_the_cards_namespace_is_refused_and_said(self):
+        for bad in ("other-g2-thing", "d1-g2-Thing", "d1-g2-a..b", "d1-g2-" + "a" * 95):
+            with self.subTest(bad=bad):
+                self.runs.clear()
+                (self.home / "memory/log/cards/d1.jsonl").unlink(missing_ok=True)
+                self.card(branch=bad)
+                self.step()
+                self.assertEqual((self.remote(), self.creates(), self.pr_file.exists()), ([], [], False))
+                self.assertTrue(any("d1" in l and bad in l and "refused" in l and "shape" in l for l in self.cards_log()), self.cards_log())
 
     def test_a_self_card_or_an_empty_product_dir_delivers_nothing(self):
         self.card(context="")
