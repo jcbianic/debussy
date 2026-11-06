@@ -50,9 +50,7 @@ class GuilderyInstance(unittest.TestCase):
         self.assertNotIn(gw, ("8910",))
 
     def test_inklyne_context_and_sidebar(self):
-        # disabled by the Director (eeffce66): kept as inklyne.json.disabled, so the instance does not load it
-        self.assertFalse((SRC / "contexts/inklyne.json").exists())
-        ctx = json.loads((SRC / "contexts/inklyne.json.disabled").read_text())
+        ctx = json.loads((SRC / "contexts/inklyne.json").read_text())
         self.assertEqual((ctx["id"], ctx["repo"]["github"]), ("inklyne", "jcbianic/inklyne"))
         ids = [s["id"] for s in ctx["workflow"]["steps"]]
         self.assertIn("framing", ids)
@@ -62,13 +60,11 @@ class GuilderyInstance(unittest.TestCase):
         self.assertEqual(json.loads((SRC / "operating/routines.json").read_text()), {"routines": []})
 
     def test_inklyne_board_is_empty_and_nothing_enters_without_the_directors_arming(self):
-        # the Director disabled the context (inklyne.json.disabled): the test loads it in its throwaway home to check its wiring
-        shutil.copy(SRC / "contexts/inklyne.json.disabled", self.home / "instances/guildery/contexts/inklyne.json")
         flow = ProposalFlow.for_tree(self.home, StateStore(self.home), Settings.load(self.home))
         (ctx,) = flow.contexts()
         self.assertEqual((ctx.id, ctx.issues, ctx.prs), ("inklyne", False, False))
         self.assertEqual((ctx.intake.project, [g.id for g in ctx.intake.groups]), ("", ["a-cadrer"]))
-        raw = json.loads((SRC / "contexts/inklyne.json.disabled").read_text())
+        raw = json.loads((SRC / "contexts/inklyne.json").read_text())
         self.assertEqual(raw["status"], "wired")
         self.assertTrue(raw["never"])
         self.assertEqual((raw["branches"]["tag"], raw["branches"]["pr_target"]), ("g2", "release/1.3.10"))
