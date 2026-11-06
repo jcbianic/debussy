@@ -146,3 +146,16 @@ sont dans `app/utils/labels.ts` (objet `L`, auto-importé). Les écrans hors pé
 - le superviseur Debussy, la page Versions et « Mettre à jour » (ADR 0013) : volontairement pas repris, et retirés de la console. Redémarrer la console ou la
   passerelle se fait dans Instance › Machine › Services (commande `services-restart`), qui montre aussi le commit sur lequel tourne chaque pièce (console : son build ; passerelle : le commit lu au démarrage ; cœur et tick : la tête du checkout) face à la pointe de `origin/main` (`GET /api/services`). Le dépôt n'en contenait pas dans `proto/console`
   (seuls `CONSOLE_OUTPUT_DIR` / `CONSOLE_BUILD_DIR` dans `nuxt.config.ts` en gardent la trace, inoffensifs).
+
+## Orchestrateur / présentateur (convention des onglets et pages)
+
+Un écran qui lit le cœur et agit se découpe en quatre modules, du plus profond au plus mince :
+
+| Module | Où | Rôle | Testé |
+|---|---|---|---|
+| Règles d'affichage | `app/utils/<x>View.ts` | `present<X>(faits) → vm` pur : ce qui existe, ce qui est permis, les libellés. Sans Vue, sans route, sans passerelle. | `node --test`, sans navigateur |
+| Orchestrateur | `app/composables/use<X>Orchestrator.ts` | Le seul qui lit la passerelle (`useCardQuestions`… de `card-detail/slices`), la route, les capacités, les toasts et le clavier. Rend `{ vm, gestes }`. | par ses règles |
+| Présentateur | `app/components/**/<X>View.vue` | Props `vm` en entrée, émissions en sortie. Ni composable de données, ni `useToast`. Garde seulement l'état d'affichage (dépliages, curseur d'un explorateur). | rendu |
+| Montage | `app/components/**/<X>Pane.vue` | Appelle l'orchestrateur et passe `vm` au présentateur. | |
+
+Faits : Questions, Tests, Pistes, Échanges, Diff, Orchestration, Écrans (démo et `ProofImages`), Post-mortem, la page d'une carte (`useCardPageOrchestrator` + `useCardPageChrome`) et la barre latérale. Mock ou cœur : `utils/cardMode.ts` dit en un endroit tout ce qui change (drapeaux nommés par leur raison, jamais un `demo` booléen dans un gabarit). Les gestes d'une carte sont des modules à deux adaptateurs (`demo`, `core`) choisis une fois : `card-detail/{questions,pistes,review,runs,screens}.ts` ; `proofs`, `conversation` et `postmortem` n'ont que l'adaptateur cœur (`can` est faux en démo). Ce que la démo fait est en fonctions pures (`utils/cardDemo.ts`, testé). Chaque onglet compose les modules qu'il lui faut dans `card-detail/slices.ts` ; `useCardDetail` ne garde que la lecture (détail, voisines, totaux, décomptes). Le lien du flux est `utils/streamLink.ts` (état par instance, testé avec une fausse source). Dans un `utils/`, nommer ses exports sans collision : Nuxt les auto-importe tous.

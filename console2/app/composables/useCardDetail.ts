@@ -1,25 +1,37 @@
 import { contexts } from "~/data/mock";
 import type { Card, Tokens } from "~/data/types";
-import { useCardActions } from "./card-detail/actions";
-import { useCardLoad } from "./card-detail/load";
-import { useCardOverlays } from "./card-detail/overlays";
+import { useCardAct } from "./card-detail/act";
+import { useCardCtx } from "./card-detail/context";
+import { useConversation } from "./card-detail/conversation";
+import { useAnnotations, usePistes } from "./card-detail/pistes";
+import { useQuestions } from "./card-detail/questions";
+import { useReview } from "./card-detail/review";
+import { useRuns } from "./card-detail/runs";
+import { useScreens } from "./card-detail/screens";
+import { useCardTrail } from "./card-detail/trail";
 import { boardOf, nextDecision } from "~/utils/nextDecision";
 
-export type { ActionResult, ProofDraft } from "./card-detail/actions";
-// Au-delà, une précision sans tour d'agent est dite en panne (l'effet du cœur est asynchrone et peut ne rien produire).
-export const CLARIFY_TIMEOUT_MIN = 1.5;
+export type { ActionResult, ProofDraft } from "./card-detail/types";
 
-// Détail d'une carte + état mutable (réponses aux questions) + navigation entre cartes proches : l'assemblage de trois morceaux
-// (card-detail/load : lecture au cœur ; overlays : surcouches locales ; actions : écritures) et ce qui ne leur appartient pas (totaux, voisines).
+// Détail d'une carte : ce que la page lit (le détail, son état de lecture, les voisines, les totaux, les décomptes). L'assemblage de la lecture au cœur
+// (card-detail/load), de la trace de la démo (trail) et de chaque module à adaptateurs (questions, pistes, review, runs, screens). Les gestes ne sont pas
+// ici : chaque onglet les prend dans sa tranche (card-detail/slices).
 // `index` est 1-based (position dans la liste complète, carte courante incluse) ; le total est `list.length + 1`.
 export function useCardDetail(task: Ref<string> | string) {
-  const { cards, card: cardOf, threadFor, steps, gw } = useConsole();
-  const id = computed(() => toValue(task));
-  const card = computed(() => cardOf(id.value));
-  const { full, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail } = useCardLoad(id, card, steps, gw);
-  const o = useCardOverlays(id, card, full, baseDetail, threadFor);
-  const { detail } = o;
-  const a = useCardActions(id, gw, full, core, reloadNow, o);
+  const ctx = useCardCtx(task);
+  const { cards, card, demo, mode, load } = ctx;
+  const act = useCardAct(ctx);
+  const trail = useCardTrail(ctx);
+  const questions = useQuestions(ctx, act, trail);
+  const pistes = usePistes(ctx, act, trail);
+  const annotations = useAnnotations(ctx, trail);
+  const review = useReview(ctx, act, trail);
+  const runs = useRuns(ctx);
+  const screens = useScreens(ctx);
+  const conversation = useConversation(ctx, act);
+
+  // La démo pose ses surcouches sur le détail de base ; un cœur le sert tel quel.
+  const detail = computed(() => (demo.value ? [questions.patch, runs.patch, pistes.patch, screens.patch, trail.patch].reduce((d, p) => p(d), ctx.baseDetail.value) : ctx.baseDetail.value));
 
   const totals = computed(() => {
     const done = detail.value.steps.filter((s) => s.status !== "planned");
@@ -47,15 +59,9 @@ export function useCardDetail(task: Ref<string> | string) {
   });
 
   return {
-    detail, full, closed, status, refreshing, reload, loadError: computed(() => entry.value?.error), siblings, totals,
-    can: a.can, recordPostmortem: a.recordPostmortem, isSending: a.isSending, answer: a.answer,
-    sendAnswers: a.sendAnswers, answerDrafts: a.answerDrafts, setAnswerDraft: a.setAnswerDraft, clearAnswerDrafts: a.clearAnswerDrafts,
-    askClarification: a.askClarification, askStatus: a.askStatus, sendMessage: a.sendMessage,
-    sendComments: a.sendComments, choosePiste: a.choosePiste, reviewProof: a.reviewProof, commentProof: a.commentProof, regenerateProof: a.regenerateProof,
-    proofDrafts: a.proofDrafts, addProofDraft: a.addProofDraft, removeProofDraft: a.removeProofDraft, sendProofDrafts: a.sendProofDrafts,
-    openQuestions: o.openQuestions, comments: o.comments, draftCount: o.draftCount, addComment: o.addComment, removeComment: o.removeComment,
-    rerun: o.rerun, runningCount: o.runningCount, artComments: o.artComments, artDraftCount: o.artDraftCount, addArtComment: o.addArtComment, removeArtComment: o.removeArtComment, sendArtComments: o.sendArtComments,
-    regenShots: o.regenShots, shotReview: o.shotReview, setShotReview: o.setShotReview,
+    detail, mode, closed: load.closed, status: load.status, refreshing: load.refreshing, reload: load.reload, loadError: computed(() => load.entry.value?.error), siblings, totals,
+    openQuestions: questions.openQuestions, draftCount: review.draftCount, artDraftCount: annotations.artDraftCount, runningCount: runs.runningCount,
+    can: computed(() => ({ message: conversation.can.value.message })),
   };
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardConversation } from "~/composables/card-detail/slices";
 import type { Card, CardDetail } from "~/data/types";
 import { reframing } from "~/utils/cards";
 const props = defineProps<{ card: Card; detail: CardDetail; siblings: { label: string; index: number; list: Card[]; prev?: Card; next?: Card } }>();
@@ -40,7 +41,7 @@ const state = computed(() => {
 });
 
 // « Où en est-on ? » : ouvre le fil de la tâche et y pose la demande de point ; la réponse de l'agent s'y affiche.
-const { can, askStatus, isSending, closed } = useCardDetail(props.card.task);
+const { can, askStatus, isSending, closed } = useCardConversation(props.card.task);
 const route = useRoute();
 const toast = useToast();
 const asking = computed(() => isSending("ask"));

@@ -1,198 +1,21 @@
 <script setup lang="ts">
-import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
-import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, designTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
-import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
+
+// Le présentateur de la page d'une carte : l'orchestrateur lit et décide, le chrome gère le DOM, la page pose des valeurs dans son gabarit.
+const o = useCardPageOrchestrator();
+const { card, detail, siblings, totals, status, loadError, reload, queueLine, closing, closeError, closeCard, showClose, focus, groups, tabs, tab, labelOf, missing, marks, manualObs, proto, deliverables, exchanges, protoVariant } = o;
 
 const route = useRoute();
-const { card: find, closable } = useConsole();
-
-const taskId = computed(() => String(route.params.id));
-const snapCard = computed(() => find(taskId.value));
-// Sans snapshot, le layout affiche l'état de liaison : « introuvable » n'a de sens que sur des données reçues.
-const { snapshot } = useCapabilities();
-if (!snapCard.value && snapshot.value) throw createError({ statusCode: 404, statusMessage: L.card.notFound, fatal: true });
-useHead({ title: computed(() => `${snapCard.value?.task} · ${brandNameOf(snapshot.value)}`) });
-
-const cd = useCardDetail(taskId);
-const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, full } = cd;
-const { has, can } = useCapabilities();
-// Le prototype (`card-proto`) : les écrans servis par le cœur avant le Go ; l'onglet n'existe que s'il y en a.
-const proto = useCardProto(taskId);
-// Les livrables (`card-deliverables`) : ce que la carte a déposé hors paires et prototype ; l'onglet n'existe que s'il y en a.
-const deliverables = useCardDeliverables(taskId);
-// Les échanges (`card-exchanges`) : le journal d'une carte orchestrée ; l'onglet n'existe que pour elle.
-const exchanges = useCardExchanges(taskId);
-// La conception (hors des lignes d'Échanges) : son onglet, son nombre, son point, et le point d'Échanges sans l'attente de la seule conception (cardTabs).
-const design = computed(() => designTabs(detail.value.core?.exchanges, taskId.value));
-// Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
-const card = computed(() => {
-  const c = snapCard.value;
-  const m = detail.value.core?.deliveryMin;
-  return c && c.deliveryMin === undefined && m !== undefined ? { ...c, deliveryMin: Math.max(1, Math.round(m)) } : c;
-});
-// La file de tests : une ligne sous l'en-tête, relue à l'heure courante de la console.
-const nowMs = useState<number>("now", () => Date.now());
-const queueLine = computed(() => (card.value?.testQueue ? testQueueLine(card.value.testQueue, nowMs.value) : undefined));
-// Ajouts du composable en cours d'extension : lus de façon défensive.
-const runningCount = computed<number>(() => unref((cd as any).runningCount) ?? 0);
-const artDraftCount = computed<number>(() => unref((cd as any).artDraftCount) ?? 0);
-
-// Fermer la carte : le cœur interrompt ce qui tourne pour elle ; la fiche passe à « Fermé » au snapshot suivant.
-const { closing, error: closeError, closeCard } = useCloseCard();
-// Arrêtée ou bloquée, la barre Verdict porte déjà « Fermer » : la ligne du bas n'est plus l'emplacement.
-const barClose = computed(() => !!card.value && (!!card.value.blocked || cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped"));
-
-// Étape mise en avant : partagée entre la bande, le résumé, le graphe et le journal. ?etape= sert aux liens de démo.
-const STEP_IDS = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered"];
-const fromQuery = String(route.query.etape ?? "");
-const focus = ref<StepId | null>(STEP_IDS.includes(fromQuery) ? (fromQuery as StepId) : null);
-watch(taskId, () => (focus.value = null));
-// L'Accueil propose de reprendre la dernière fiche ouverte.
-watch(taskId, (id) => rememberCard(id), { immediate: true });
-
-// Navigation verticale groupée ; l'actif vit dans ?vue=. Un onglet n'apparaît que si sa donnée existe vraiment :
-// sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
-type TabId = CardTabId;
-type Group = CardTabGroup;
-const hasTab = (id: TabId): boolean => {
-  const d = detail.value;
-  switch (id) {
-    // Le fil du journal : seulement pour une carte dont le journal est en mode orchestrated (le cœur ne sert `exchanges` que pour elle).
-    case "echanges": return has("card-exchanges") && !!d.core?.exchanges;
-    // Le DAG de session : seulement pour une carte orchestrée (le cœur ne sert `exchanges` que pour elle) ; lu à part, au cœur, jamais simulé.
-    case "dag": return !!d.core?.exchanges;
-    case "cadrage": return true;
-    // Vrai cœur : un onglet n'existe que si le cœur a produit sa section (un cadrage sans question ni piste n'en a pas).
-    case "pistes": return full.value ? has("card-pistes") : !!d.pistes;
-    case "questions": return full.value ? has("card-questions") : d.questions.length > 0;
-    // Le prototype n'est jamais simulé : seulement les écrans que le cœur sert (`card-proto`).
-    case "prototype": return has("card-proto") && proto.value.length > 0;
-    // La phase Conception (optionnelle) : seulement pour une carte orchestrée dont le journal porte une question de conception ; ses écrans sont ceux du prototype.
-    case "conception": return has("card-exchanges") && !!d.core?.exchanges && design.value.present;
-    // Démo mock : fiche complète simulée. Vrai cœur : l'onglet existe dès que la section est servie (le diff peut manquer pour une carte précise).
-    case "diff": return full.value ? has("card-diff") : !!d.diff;
-    case "tests": return d.runs.length > 0 || has("card-runs");
-    case "ecrans": return has("card-visual");
-    case "metriques": return full.value ? has("card-metrics") : !!d.metrics;
-    // Démo mock : toujours l'onglet. Cœur : seulement pour une carte livrée (le cœur sert alors le post-mortem, « à écrire » ou « écrit »).
-    case "postmortem": return full.value ? has("card-postmortem") : !!d.core?.postmortem;
-    case "livraison": return !!d.core?.delivery;
-    // Les livrables ne sont jamais simulés : seulement ceux que le cœur sert (`card-deliverables`).
-    case "livrables": return has("card-deliverables") && deliverables.value.length > 0;
-    case "sessions": return d.graph.nodes.length > 0;
-    // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier.
-    case "orchestration": return d.core?.exchanges ? false : full.value ? has("card-thread") : d.thread !== undefined || cd.can.value.message || can("ask");
-    case "journal": return d.journal.length > 0 || !!d.core?.journal;
-  }
-};
-// Sur un vrai cœur, « Orchestration » devient le fil de la tâche : le moteur est un orchestrateur, pas un agent à qui parler en direct.
-const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !full.value ? L.card.tabs.thread : t.label);
-const SHOWN = computed<Group[]>(() => visibleGroups(hasTab));
-const TABS = computed(() => SHOWN.value.flatMap((g) => g.tabs));
-// Ce qui manque vraiment, dit en une ligne sous le rail.
-const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.missing.diff], ["card-visual", L.card.missing.visual], ["card-metrics", L.card.missing.metrics], ["card-pistes", L.card.missing.pistes], ["card-questions", L.card.missing.questions], ["card-postmortem", L.card.missing.postmortem], ["card-comments", L.card.missing.comments], ["card-thread", L.card.missing.thread], ["card-usage", L.card.missing.usage]];
-const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
-// Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
-const stoppedNow = computed(() => !!card.value && cardDeliveryStatus(card.value, detail.value.core?.delivery).kind === "stopped");
-// Tant qu'une question de conception ou une question ordinaire est ouverte, c'est elle que le Director vient trancher : son onglet passe en premier.
-const mainTab = (step: string): TabId => defaultTabFor(step, TABS.value.map((x) => x.id), { stopped: stoppedNow.value && step === card.value?.step, design: design.value.open, questions: openQuestions.value.length > 0, proofs: keys.value.length > 0 ? "ecrans" : runs.value.length > 0 ? "tests" : undefined });
-const activeStep = computed(() => focus.value ?? card.value!.step);
-const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
-const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
-// PROTOTYPE JETABLE 2026-11-03-d3 : la variante du Journal (?variant=A|B|C), absente hors prototype.
-const protoVariant = computed(() => { const v = String(route.query.variant ?? ""); return ["A", "B", "C"].includes(v) ? v : ""; });
-const tab = computed<TabId>(() => resolveTab(String(route.query.vue ?? ""), TABS.value.map((t) => t.id), defaultTab.value));
-
-// Défilement conditionnel : seulement si le panneau n'est pas déjà bien visible (haut sous les éléments collants,
-// et au moins MIN_VISIBLE px entre son haut et la barre d'action).
-const STICKY = 52 + 44; // en-tête de l'app + en-tête compact
-const MIN_VISIBLE = 420;
 const pageEl = ref<HTMLElement | null>(null);
 const headEl = ref<HTMLElement | null>(null);
-const compact = ref(false);
 const panelEl = ref<HTMLElement | null>(null);
-function scrollToPanel(instant = false) {
-  nextTick(() => {
-    const el = panelEl.value;
-    if (!el) return;
-    const barH = (pageEl.value?.querySelector<HTMLElement>("section.bar")?.offsetHeight) ?? 76;
-    const top = el.getBoundingClientRect().top;
-    if (top >= STICKY && window.innerHeight - barH - top >= MIN_VISIBLE) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: window.scrollY + top - STICKY - 16, behavior: instant || reduce ? "auto" : "smooth" });
-  });
-}
+const { compact, scrollToPanel } = useCardPageChrome({ page: pageEl, head: headEl, panel: panelEl }, () => !!route.query.vue);
+
 function setTab(id: string, scroll = true) {
-  if (!TABS.value.some((t) => t.id === id)) return;
-  if (route.query.vue !== id) navigateTo({ path: route.path, query: { ...route.query, vue: id } }, { replace: true });
-  if (scroll) scrollToPanel();
+  if (o.setTab(id) && scroll) scrollToPanel();
 }
 // Cliquer une étape ouvre son onglet par défaut (re-clic : retire le focus, l'onglet reste).
-watch(focus, (f) => { if (f) setTab(mainTab(f)); });
-const hasPistes = computed(() => !!detail.value.pistes?.pistes.length);
-const keys = computed(() => detail.value.proofs?.keys ?? detail.value.visual?.keys ?? []);
-const metricsAlert = computed(() => (detail.value.metrics ?? []).filter((m) => m.state !== "ok").length);
-const runs = computed(() => detail.value.runs ?? []);
-const running = computed(() => runningCount.value > 0 || runs.value.some((r) => r.state === "running"));
-// Les runs vont du plus récent au plus ancien.
-const lastFail = computed(() => runs.value.length > 0 && runs.value[0]!.state === "fail");
-const staleKeys = computed(() => (detail.value.proofs ? detail.value.proofs.keys.some((k) => k.freshness === "stale") : (detail.value.visual?.keys ?? []).some((k) => k.commit !== detail.value.visual?.head)));
-const counts = computed<Partial<Record<TabId, number>>>(() => ({
-  echanges: openAsks(exchanges.value).length,
-  questions: openQuestions.value.length,
-  pistes: detail.value.pistes?.pistes.length ?? 0,
-  prototype: proto.value.length,
-  conception: design.value.conception.count,
-  tests: runs.value.length,
-  ecrans: keys.value.length,
-  metriques: metricsAlert.value,
-  diff: detail.value.diff?.files.length ?? 0,
-  sessions: nodeCount.value,
-  livraison: detail.value.core?.delivery?.iterations.length ?? 0,
-  livrables: deliverables.value.length,
-  journal: detail.value.journal.length,
-}));
-// Entrées sans contenu : visibles mais atténuées.
-const empty = (id: string) => (id === "pistes" && !hasPistes.value) || (id === "ecrans" && !keys.value.length) || (id === "metriques" && !detail.value.metrics?.length) || (id === "tests" && !runs.value.length);
-// Ce que chaque onglet signale en plus de son nombre : le rail en tire ses points, son anneau, ses brouillons et leur texte.
-const states = computed<Partial<Record<TabId, TabState>>>(() => ({
-  echanges: design.value.echanges,
-  conception: design.value.conception.state,
-  questions: { dot: openQuestions.value.length ? L.card.marks.todo : undefined },
-  pistes: { dot: detail.value.pistes && !detail.value.pistes.chosen ? L.card.marks.pickPiste : undefined },
-  ecrans: { warn: staleKeys.value ? L.card.marks.stale : undefined },
-  tests: { running: running.value, fail: lastFail.value },
-  metriques: { countWarn: true },
-  diff: { draft: draftCount.value + artDraftCount.value },
-}));
-// Observabilité est repliée ; un clic l'ouvre pour la visite de cette carte (l'onglet actif qui y est l'ouvre aussi, sans rien retenir).
-const manualObs = ref(false);
-watch(taskId, () => (manualObs.value = false));
-
-// Hauteur de la barre d'action : réserve de défilement en bas, pour ce qui prend le focus au-dessus d'elle.
-// Le focus dans la barre (sa note, ses boutons) n'a pas de réserve : la barre est collante, donc toujours visible. Avec la réserve,
-// le curseur de la note tombait dans la zone réservée et le navigateur défilait la page jusqu'en bas pour le « montrer », au focus
-// puis à chaque touche (proposition 2026-11-04-d7). La barre grandit ainsi vers le haut, par-dessus le contenu, sans défilement.
-let ro: ResizeObserver | undefined;
-let io: IntersectionObserver | undefined;
-onMounted(() => {
-  const bar = pageEl.value?.querySelector<HTMLElement>("section.bar");
-  let inBar = false;
-  const apply = () => { const h = (bar?.offsetHeight ?? 76) + 16; pageEl.value?.style.setProperty("--bar-h", `${h}px`); document.documentElement.style.scrollPaddingBottom = inBar ? "" : `${h}px`; };
-  apply();
-  // focusout : relatedTarget est ce qui reçoit le focus ; d'un contrôle de la barre à un autre, la réserve reste levée.
-  bar?.addEventListener("focusin", () => { inBar = true; apply(); });
-  bar?.addEventListener("focusout", (e) => { inBar = e.relatedTarget instanceof Node && bar.contains(e.relatedTarget); apply(); });
-  if (bar && "ResizeObserver" in window) { ro = new ResizeObserver(apply); ro.observe(bar); }
-  if (headEl.value && "IntersectionObserver" in window) {
-    io = new IntersectionObserver(([e]) => { compact.value = !!e && !e.isIntersecting && e.boundingClientRect.bottom < STICKY; }, { rootMargin: `-${52}px 0px 0px 0px` });
-    io.observe(headEl.value);
-  }
-  if (route.query.vue) scrollToPanel(true);
-});
-onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentElement.style.scrollPaddingBottom = ""; });
+watch(focus, (f) => { if (f) setTab(o.mainTab(f)); });
 </script>
 
 <template>
@@ -202,16 +25,16 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
     <p v-if="card.awaitingMerge" class="pub" :title="L.card.awaitingMergeHint"><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.card.awaitingMerge }}<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">{{ L.card.seePr }}<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
     <p v-else-if="card.unpublished" class="pub" :title="L.card.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" />{{ L.card.awaitingPublish }}<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">{{ L.card.seePr }}<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
     <p v-if="queueLine" class="queue" :data-state="card.testQueue?.state" role="status"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" aria-hidden="true" />{{ queueLine }}</p>
-    <div v-if="closable(card) && !barClose" class="close-row">
+    <div v-if="showClose" class="close-row">
       <button type="button" class="close" :disabled="closing" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-4" />{{ L.card.close }}</button>
       <span v-if="closeError" class="bad" role="alert">{{ closeError }}</span>
     </div>
     <CardStepStrip v-model:focus="focus" :card="card" :detail="detail" :totals="totals" />
-    <CardStepSummary :card="card" :detail="detail" :focus="focus" :tabs="TABS.map((t) => t.id)" @open-tab="setTab" />
+    <CardStepSummary :card="card" :detail="detail" :focus="focus" :tabs="tabs.map((t) => t.id)" @open-tab="setTab" />
 
     <CardScopeWait v-if="card.scopeWait" :scope="card.scopeWait" />
     <main class="main">
-      <CardTabRail :groups="SHOWN" :active="tab" :counts="counts" :states="states" :label-of="labelOf" :is-empty="empty" :manual-open="manualObs" @select="setTab" @move="(id) => setTab(id, false)" @toggle="(_, o) => (manualObs = o)">
+      <CardTabRail :groups="groups" :active="tab" :counts="marks.counts" :states="marks.states" :label-of="labelOf" :is-empty="marks.empty" :manual-open="manualObs" @select="setTab" @move="(id) => setTab(id, false)" @toggle="(_, o) => (manualObs = o)">
         <p v-if="status === 'loading'" class="later" role="status">{{ L.card.loading }}</p>
         <p v-else-if="status === 'error'" class="later bad" role="alert">{{ L.card.detailUnavailable }} : {{ loadError }} <button type="button" class="retry" @click="reload()">{{ L.card.retry }}</button></p>
         <p v-if="missing.length" class="later">{{ L.card.comingWhen }} : {{ missing.join(", ") }}.</p>

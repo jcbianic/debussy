@@ -8,21 +8,14 @@ import { hasFeature, providesFeature } from "../utils/features";
 import { applyPending, createOptimistic, type Pending } from "../utils/optimistic";
 import { share } from "../utils/share";
 import { createSetupOnce } from "../utils/setupOnce";
-import { createWatchdog } from "../utils/watchdog";
+import { createStreamLink, type LinkStatus } from "../utils/streamLink";
 
-export type LinkStatus = "idle" | "live" | "reconnecting";
+export type { LinkStatus };
 
-// Un onglet caché ne parse ni ne réaffiche rien. Les différences se suivent (chacune part de la précédente) : il n'en garde aucune, note
-// qu'il en a manqué, et au retour rouvre le flux, dont le premier message est le dernier état entier. Caché depuis plus de
-// HIDDEN_CLOSE_MS, il ferme aussi son flux (le cœur ne lui envoie plus rien) et le rouvre de même.
-const HIDDEN_CLOSE_MS = 60_000;
-
-let source: EventSource | undefined;
-let reopen: ReturnType<typeof setTimeout> | undefined;
-let watchdog: ReturnType<typeof createWatchdog> | undefined;
-let missed = false;
-let parkTimer: ReturnType<typeof setTimeout> | undefined;
-let wired = false;
+// Le lien du flux est un seul pour la console (un onglet, un flux) : son état est dans createStreamLink (utils/streamLink, testé avec une fausse source),
+// créé au premier `connect()`. `onSnapshot` / `onDelta` / `onSeen` sont les gestes de la dernière useGateway() qui l'a créé : ils ne tiennent que de
+// l'état partagé (`useState`), jamais du composant.
+let link: ReturnType<typeof createStreamLink> | undefined;
 let optimistic: ReturnType<typeof createOptimistic> | undefined;
 // `useToast()` appelle `inject()` : seulement dans `setup()`. useGateway() est aussi appelé par le plugin Nuxt (hors composant) : le toast naît
 // au premier appel fait dans un composant (sinon, un avertissement « inject() can only be used inside setup() » à chaque chargement de page).
@@ -63,12 +56,19 @@ export function useGateway() {
 
   // Flux en direct : le navigateur se reconnecte seul ; à chaque message on remplace l'état.
   function connect() {
-    if (import.meta.server || source) return;
-    if (!wired) {
-      wired = true;
-      document.addEventListener("visibilitychange", onVisibility);
-    }
-    open();
+    if (import.meta.server) return;
+    link ??= createStreamLink({
+      openSource: (url) => new EventSource(url) as never,
+      isHidden: () => document.hidden,
+      watchVisibility: (listener) => document.addEventListener("visibilitychange", listener),
+      onStatus: (v) => { status.value = v; },
+      onSnapshot: applyData,
+      onDelta: applyDelta,
+      onSeen: () => { lastAt.value = Date.now(); },
+      probe: () => { void $fetch("/api/health").catch(() => {}); },   // un 401 (session perdue) recharge la page, donc le login ; sinon on rouvre le flux
+      closedState: EventSource.CLOSED,
+    });
+    link.connect();
   }
   function applyData(data: string) {
     try {
@@ -86,76 +86,14 @@ export function useGateway() {
       if (!isDelta(delta)) throw new Error("différence invalide reçue du cœur");
       const current = raw.value ? toRaw(raw.value) : null;
       const outcome = reconcile(current, delta);
-      if (outcome.action === "resync") return resync();
+      if (outcome.action === "resync") return link?.resync();
       if (outcome.action === "apply") adopt(parseSnapshot(outcome.next));
       lastAt.value = Date.now();
       status.value = "live";
     } catch (e) {
       error.value = (e as Error).message;
-      resync();
+      link?.resync();
     }
-  }
-  function resync() {
-    watchdog?.stop();
-    source?.close();
-    clearTimeout(reopen);
-    open();
-  }
-  function onVisibility() {
-    clearTimeout(parkTimer);
-    if (document.hidden) {
-      parkTimer = setTimeout(() => {
-        source?.close();
-        source = undefined;
-        missed = true;
-        watchdog?.stop();
-        clearTimeout(reopen);
-      }, HIDDEN_CLOSE_MS);
-      return;
-    }
-    if (!source) open();
-    else if (missed) resync();
-    missed = false;
-  }
-  function open() {
-    const es = (source = new EventSource("/api/stream"));
-    // Flux muet (ni ping ni snapshot) : on le dit, puis on ferme et on rouvre /api/stream.
-    watchdog ??= createWatchdog(() => {
-      status.value = "reconnecting";
-      source?.close();
-      clearTimeout(reopen);
-      open();
-    });
-    watchdog.arm();
-    es.addEventListener("ping", () => watchdog?.arm());
-    for (const name of ["snapshot", "delta"] as const) {
-      es.addEventListener(name, (event) => {
-        // Les messages d'un flux que l'on a refermé (resync) n'ont plus cours.
-        if (es !== source) return;
-        watchdog?.arm();
-        if (document.hidden) {
-          // Rien à montrer : on ne parse rien, on note qu'il faudra l'état entier au retour.
-          missed = true;
-          lastAt.value = Date.now();
-          status.value = "live";
-          return;
-        }
-        const data = (event as MessageEvent).data as string;
-        if (name === "snapshot") applyData(data);
-        else applyDelta(data);
-      });
-    }
-    es.onerror = () => {
-      if (es !== source) return;
-      status.value = "reconnecting";
-      // Une réponse d'erreur ferme le flux pour de bon (pas de reconnexion native) : on le rouvre nous-mêmes.
-      if (es.readyState === EventSource.CLOSED) {
-        es.close();
-        void $fetch("/api/health").catch(() => {});   // un 401 (session perdue) recharge la page, donc le login ; sinon on rouvre le flux
-        clearTimeout(reopen);
-        reopen = setTimeout(open, 3000);
-      }
-    };
   }
 
   async function post(command: Command | ReleaseCommand): Promise<Receipt> {
