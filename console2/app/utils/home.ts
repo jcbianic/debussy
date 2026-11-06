@@ -5,7 +5,7 @@ import type { Activity, Card, Session } from "../data/types.ts";
 import { ROLE_LABEL, sinceMinutes } from "./sessions.ts";
 import { ACTIVITY_LABEL } from "./vocab.ts";
 
-export type HCard = Pick<Card, "task" | "context" | "step" | "sinceMin" | "title" | "framing" | "blocked" | "deliveryMin" | "waitingDirector">;
+export type HCard = Pick<Card, "task" | "context" | "step" | "sinceMin" | "title" | "framing" | "blocked" | "deliveryMin" | "waitingDirector" | "orchestrated">;
 export type WaitItem = {
   kind: "verdict" | "blocked" | "director"; task: string; context: string; title: string; waitedMin: number;
   version?: number; blocked?: NonNullable<Card["blocked"]>; waiting?: NonNullable<Card["waitingDirector"]>;
@@ -17,9 +17,9 @@ const MIN = 60_000;
 export const VERDICT_STEPS = ["awaiting-verdict", "validation"];
 export const toVerdict = (c: HCard) => VERDICT_STEPS.includes(c.step) && !c.blocked;
 
-// Ce qui attend l'humain : un cadrage à trancher, une carte bloquée jusqu'à une action (relançable), ou une carte orchestrée qui
-// attend le Director (une question, un Go, une validation : `waitingDirector`, SUP-5).
-export const needsHuman = (c: Pick<Card, "step" | "blocked" | "waitingDirector">): boolean => VERDICT_STEPS.includes(c.step) || !!c.blocked || !!c.waitingDirector;
+// Ce qui attend l'humain : un cadrage à trancher, une carte bloquée jusqu'à une action (relançable), une carte orchestrée qui
+// attend le Director (une question, un Go, une validation : `waitingDirector`, SUP-5), ou qui attend ta réponse (`orchestrated.awaiting`).
+export const needsHuman = (c: Pick<Card, "step" | "blocked" | "waitingDirector" | "orchestrated">): boolean => VERDICT_STEPS.includes(c.step) || !!c.blocked || !!c.waitingDirector || !!c.orchestrated?.awaiting;
 // Ni verdict ni bloquée : une carte qui n'est à toi que parce qu'elle attend le Director (sa question, en construction). Comptée une seule fois.
 const toDirector = (c: HCard) => !!c.waitingDirector && !VERDICT_STEPS.includes(c.step) && !c.blocked;
 // « all » = aucun filtre ; un contexte filtre strictement (Self n'est pas ajouté d'office).

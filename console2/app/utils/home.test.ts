@@ -12,11 +12,15 @@ const card = (task: string, o: Partial<HCard> = {}): HCard => ({ task, context: 
 const verdict = (task: string, sinceMin: number, o: Partial<HCard> = {}): HCard => card(task, { step: "awaiting-verdict", sinceMin, ...o });
 const blockedCard = (task: string, minAgo: number, o: Partial<HCard> = {}): HCard => card(task, { blocked: { kind: "delivery", reason: "main-moved", at: at(minAgo) }, ...o });
 
-test("needsHuman : un cadrage à trancher ou une carte bloquée, rien d'autre", () => {
+test("needsHuman : un cadrage à trancher, une carte bloquée ou une question orchestrée à répondre, rien d'autre", () => {
   assert.equal(needsHuman(verdict("a", 5)), true);
   assert.equal(needsHuman(blockedCard("b", 5)), true);
   assert.equal(needsHuman(card("c", { step: "framing" })), false);
   assert.equal(needsHuman(card("d", { step: "delivered" })), false);
+  const orch = (o: { awaiting?: true }) => ({ why: "x", who: "y", ...o });
+  assert.equal(needsHuman(card("e", { step: "framing", orchestrated: orch({ awaiting: true }) })), true);
+  assert.equal(needsHuman(card("f", { step: "building", orchestrated: orch({ awaiting: true }) })), true);
+  assert.equal(needsHuman(card("g", { step: "framing", orchestrated: orch({}) })), false);
 });
 
 test("inContext : « all » garde tout, un contexte filtre strictement (Self compris)", () => {
