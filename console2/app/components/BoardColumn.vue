@@ -2,13 +2,14 @@
 // Une colonne du board : une ou plusieurs étapes empilées. Avec « par sujet », chaque étape se range en groupes, les
 // cartes d'un groupe en lignes (le nom d'abord, l'identifiant dans le détail). Les colonnes restent celles du board.
 import type { Card, Step } from "~/data/types";
-import { lanesOf, NO_SUBJECT, splitRecent } from "~/utils/boardModel";
+import { lanesOf, NO_SUBJECT, phaseLanesOf, splitRecent } from "~/utils/boardModel";
 import { VERDICT_STEPS } from "~/utils/home";
 import { boardContext } from "~/utils/newTask";
 // `collapsed` : une étape vide sous le filtre d'un superviseur (SUP-16), repliée à son titre ; `dimmed` : les cartes grisées par ce filtre.
 const props = defineProps<{ sections: { step: Step; cards: Card[]; collapsed?: boolean }[]; bySubject?: boolean; dimmed?: Set<string> }>();
 const dim = (c: Card) => props.dimmed?.has(c.task) || undefined;
 const { isLive: live } = useBoardLive();
+const route = useRoute();
 
 const TERMINAL = ["delivered", "closed", "rejected"];
 // Fermé se range toujours par sujet (vingt cartes sans rangement ne se lisent pas) ; Livré a sa propre mise en page (récentes à plat, archive par sujet) ; le reste, sur demande.
@@ -22,23 +23,25 @@ function setGrouped(step: Step) {
 }
 watch(() => props.bySubject, () => { override.value = {}; try { localStorage.removeItem(SECTIONS); } catch { /* idem */ } });
 const isTerminal = (id: string) => TERMINAL.includes(id);
+// Sur le board Self, Construction se lit par phase par défaut ; « Par sujet » (ou le bouton de la section) rend les sujets, le même bouton ramène aux phases.
+const byPhase = (step: Step) => step.id === "building" && route.params.kind === "self" && !grouped(step);
 // Un groupe s'ouvre seul quand il a de quoi regarder (une carte à toi, une session qui tourne) ; les terminées restent fermées.
 // Ouvert ou fermé, par groupe : mémorisé dans ce navigateur (localStorage), lu après le montage pour ne pas fausser l'hydratation.
 const STORE = "debussy-board-groups";
 const open = ref<Record<string, boolean>>({});
 onMounted(() => { try { override.value = JSON.parse(localStorage.getItem(SECTIONS) ?? "{}"); } catch { /* idem */ } try { open.value = JSON.parse(localStorage.getItem(STORE) ?? "{}"); } catch { /* stockage absent ou illisible : les réglages par défaut */ } });
 function toggle(step: Step, g: { subject: string; cards: Card[] }) {
-  open.value = { ...open.value, [key(step.id, g.subject)]: !isOpen(step, g) };
+  open.value = { ...open.value, [key(step, g.subject)]: !isOpen(step, g) };
   try { localStorage.setItem(STORE, JSON.stringify(open.value)); } catch { /* idem */ }
 }
-const key = (step: string, subject: string) => `${step}:${subject}`;
-const groups = (s: { step: Step; cards: Card[] }) => lanesOf(s.cards, (c) => live(c.task), (c) => isTerminal(c.step));
-const isOpen = (step: Step, g: { subject: string; cards: Card[] }) => open.value[key(step.id, g.subject)] ?? (!isTerminal(step.id) || g.cards.length <= 2);
+// Les groupes de phase ont leur préfixe : une phase ne se confond jamais avec un sujet qui porterait le même nom (« Conception », « Autres »).
+const key = (step: Step, subject: string) => (byPhase(step) ? `${step.id}:phase:${subject}` : `${step.id}:${subject}`);
+const groups = (s: { step: Step; cards: Card[] }) => (byPhase(s.step) ? phaseLanesOf(s.cards) : lanesOf(s.cards, (c) => live(c.task), (c) => isTerminal(c.step)));
+const isOpen = (step: Step, g: { subject: string; cards: Card[] }) => open.value[key(step, g.subject)] ?? (!isTerminal(step.id) || g.cards.length <= 2);
 const liveIn = (g: { cards: Card[] }) => g.cards.filter((c) => live(c.task)).length;
 // Cadrage est l'entrée du flux : un « + » dans son en-tête ouvre la modale NewTask (même droit que le FAB et ⌘J), sur le contexte du board.
 const { openNewTask } = useOverlays();
 const { gw, context } = useConsole();
-const route = useRoute();
 const addHere = () => openNewTask({ from: "board", context: boardContext(String(route.params.kind), context.value) });
 const canAdd = (step: Step) => step.id === "framing" && gw.can("problem");
 // Livré : les 12 dernières à plat, le reste sous une archive repliable (fermée par défaut, mémorisée comme les groupes).
@@ -59,7 +62,7 @@ const first = computed(() => props.sections[0]!.step);
       <header class="head" :data-add="canAdd(s.step) || undefined">
         <h2 :id="`col-${s.step.id}`">{{ s.step.label }}</h2>
         <span class="count num">{{ s.cards.length }}</span>
-        <UTooltip v-if="s.cards.length > 2 && s.step.id !== 'delivered'" :text="grouped(s.step) ? L.board.ungroup : L.board.group">
+        <UTooltip v-if="s.cards.length > 2 && s.step.id !== 'delivered'" :text="grouped(s.step) ? L.board.ungroup : s.step.id === 'building' && route.params.kind === 'self' ? L.board.groupPhase : L.board.group">
           <button type="button" class="grp" :aria-pressed="grouped(s.step)" :aria-label="L.board.groupStep(s.step.label)" @click="setGrouped(s.step)"><UIcon name="i-lucide-layers" class="size-4" /></button>
         </UTooltip>
         <UTooltip v-if="canAdd(s.step)" :text="L.board.newTask" :kbds="['meta', 'J']">
@@ -93,14 +96,14 @@ const first = computed(() => props.sections[0]!.step);
         </section>
       </div>
 
-      <ul v-else-if="!grouped(s.step)" class="list" role="list">
+      <ul v-else-if="!grouped(s.step) && !byPhase(s.step)" class="list" role="list">
         <li v-for="c in s.cards" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" :dim="dim(c)" /></li>
         <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
       </ul>
 
       <div v-else class="groups">
         <section v-for="g in groups(s)" :key="g.subject" class="grpbox" :data-live="liveIn(g) || undefined">
-          <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== NO_SUBJECT ? L.board.subjectInferred : undefined" @click="toggle(s.step, g)">
+          <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== NO_SUBJECT && !byPhase(s.step) ? L.board.subjectInferred : undefined" @click="toggle(s.step, g)">
             <UIcon :name="isOpen(s.step, g) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" />
             <b>{{ g.subject }}</b><span class="n num">{{ g.cards.length }}</span>
             <span v-if="liveIn(g)" class="gl num"><span class="led" />{{ liveIn(g) }}</span>
