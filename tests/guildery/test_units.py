@@ -30,8 +30,8 @@ def units(platform, code=0, out="", quiet=False):
 class Linux(unittest.TestCase):
     def test_restart_is_one_call_and_its_exit_code(self):
         u, m = units("linux", code=5)
-        self.assertEqual(u.restart("guildery-console"), 5)
-        self.assertEqual(m.argvs, [["systemctl", "--user", "restart", "guildery-console"]])
+        self.assertEqual(u.restart("guildery-gateway"), 5)
+        self.assertEqual(m.argvs, [["systemctl", "--user", "restart", "guildery-gateway"]])
 
     def test_start_does_not_block(self):
         u, m = units("linux")
@@ -53,8 +53,8 @@ class Darwin(unittest.TestCase):
         self.assertEqual(u.start("guildery-tick.service"), 0)
         self.assertEqual(m.argvs, [["launchctl", "kickstart", "gui/501/app.guildery.tick"]])
         u, m = units("darwin", code=113)
-        self.assertEqual(u.restart("guildery-console"), 113)
-        self.assertEqual(m.argvs, [["launchctl", "kickstart", "-k", "gui/501/app.guildery.console"]])
+        self.assertEqual(u.restart("guildery-gateway"), 113)
+        self.assertEqual(m.argvs, [["launchctl", "kickstart", "-k", "gui/501/app.guildery.gateway"]])
 
     def test_state_follows_the_agent_and_a_templated_unit_is_never_started(self):
         u, _ = units("darwin", out="gui/501/app.guildery.responder = {\n\tstate = running\n}")

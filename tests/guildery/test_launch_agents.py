@@ -17,12 +17,10 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.loaded, self.calls, self.port_held, self.bootstrap_failures = set(), [], False, 0
+        self.loaded, self.calls, self.bootstrap_failures = set(), [], 0
 
     def run_(self, argv):
         self.calls.append(argv)
-        if argv[0] == "lsof":
-            return (0 if self.port_held else 1), ""
         verb, target = argv[1], argv[-1]
         if verb == "bootstrap":
             if self.bootstrap_failures > 0:
@@ -38,7 +36,7 @@ class Case(unittest.TestCase):
     def agents(self, instance="", path="/usr/bin:/opt/a&b"):
         self.sleeps = []
         return LaunchAgents(templates=ROOT / "ops/launchd", agents=self.root / "agents", logs=self.root / "home/runtime/logs",
-                            home=str(self.root / "home"), path=path, port=8905, run=self.run_, instance=instance, uid=501,
+                            home=str(self.root / "home"), path=path, run=self.run_, instance=instance, uid=501,
                             sleep=self.sleeps.append)
 
     def plist(self, name):
@@ -46,9 +44,9 @@ class Case(unittest.TestCase):
 
 
 class Install(Case):
-    def test_default_is_tick_and_console_rendered_and_loaded(self):
+    def test_default_is_tick_gateway_and_console2_rendered_and_loaded(self):
         lines = self.agents().install()
-        self.assertEqual([l.text for l in lines], ["tick: loaded (app.guildery.tick)", "console: loaded (app.guildery.console)"])
+        self.assertEqual([l.text for l in lines], [f"{s}: loaded (app.guildery.{s})" for s in ("tick", "gateway", "console2")])
         tick = self.plist("tick")
         self.assertEqual(tick["ProgramArguments"], [f"{self.root}/home/bin/tick"])
         self.assertEqual(tick["EnvironmentVariables"]["PATH"], "/usr/bin:/opt/a&b")   # XML-escaped in the file, plain once read
@@ -74,15 +72,6 @@ class Install(Case):
         self.assertIn("tick: launchctl bootstrap failed (", line.text)
         self.assertIn("Input/output error", line.text)
         self.assertEqual(len(self.sleeps), 10)
-
-    def test_the_console_is_skipped_when_a_hand_started_one_holds_the_port(self):
-        self.port_held = True
-        lines = self.agents().install()
-        self.assertTrue(lines[1].text.startswith("console: skipped, a console started by hand holds port 8905"))
-        self.assertTrue(lines[1].ok)
-        self.assertFalse((self.root / "agents/app.guildery.console.plist").exists())
-        self.loaded.add("app.guildery.console")   # its own agent holds the port: not skipped
-        self.assertEqual(self.agents().install(["console"])[0].text, "console: loaded (app.guildery.console)")
 
     def test_the_instance_is_written_to_every_agent_when_given_and_never_otherwise(self):
         every = list(plist.SERVICES)
@@ -110,6 +99,7 @@ class UninstallAndStatus(Case):
     def test_only_the_engines_services_are_known(self):
         self.assertTrue(all(LaunchAgents.known(s) for s in plist.SERVICES))
         self.assertFalse(LaunchAgents.known("compact"))
+        self.assertFalse(LaunchAgents.known("console"))   # the v1 is unplugged: no agent
 
 
 if __name__ == "__main__":

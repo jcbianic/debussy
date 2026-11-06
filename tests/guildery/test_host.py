@@ -108,9 +108,9 @@ class LaunchdTest(unittest.TestCase):
         h = Launchd(run=c, uid=501)
         self.assertTrue(h.start("guildery-tick.service"))
         self.assertEqual(c.argvs[-1], ["launchctl", "kickstart", "gui/501/app.guildery.tick"])
-        h.restart("guildery-console.service")
-        self.assertEqual(c.argvs[-2], ["launchctl", "kickstart", "-k", "gui/501/app.guildery.console"])
-        self.assertEqual(c.argvs[-1], ["launchctl", "print", "gui/501/app.guildery.console"])
+        h.restart("guildery-gateway.service")
+        self.assertEqual(c.argvs[-2], ["launchctl", "kickstart", "-k", "gui/501/app.guildery.gateway"])
+        self.assertEqual(c.argvs[-1], ["launchctl", "print", "gui/501/app.guildery.gateway"])
 
     def test_running_means_active(self):
         c = Cmds({"launchctl print gui/1/app.guildery.gateway": (0, "x = 1\n\tstate = running\n"),
@@ -148,8 +148,8 @@ class FakeHostTest(unittest.TestCase):
         self.assertIsInstance(for_platform(platform="linux"), Systemd)
 
     def test_the_fake_follows_the_port(self):
-        f = FakeHost(up=["guildery-console.service"], broken=["guildery-gateway.service"])
-        self.assertEqual(f.restart("guildery-console.service", "guildery-gateway.service", settle=3), ["guildery-gateway.service"])
+        f = FakeHost(up=["guildery-responder.service"], broken=["guildery-gateway.service"])
+        self.assertEqual(f.restart("guildery-responder.service", "guildery-gateway.service", settle=3), ["guildery-gateway.service"])
         self.assertTrue(f.start("guildery-tick.service") and f.is_active("guildery-tick.service"))
         f.up.add("guildery-stack@1-2.service")
         self.assertTrue(f.stack_up("1.2"))

@@ -42,9 +42,9 @@ class Svc(unittest.TestCase):
 
     # Linux: exactly the systemctl calls bin/land, bin/console and bin/responder made before.
     def test_linux_restart_is_todays_call_and_its_exit_code(self):
-        r, calls = self.svc("Linux", "restart", "guildery-console")
-        self.assertEqual((r.returncode, calls), (0, [["systemctl", "--user", "restart", "guildery-console"]]))
-        r, _ = self.svc("Linux", "restart", "guildery-console", rc=5)
+        r, calls = self.svc("Linux", "restart", "guildery-gateway")
+        self.assertEqual((r.returncode, calls), (0, [["systemctl", "--user", "restart", "guildery-gateway"]]))
+        r, _ = self.svc("Linux", "restart", "guildery-gateway", rc=5)
         self.assertEqual(r.returncode, 5)
 
     def test_linux_start_does_not_block(self):
@@ -67,9 +67,9 @@ class Svc(unittest.TestCase):
     def test_darwin_start_and_restart_kickstart_the_agent(self):
         r, calls = self.svc("Darwin", "start", "guildery-tick.service")
         self.assertEqual((r.returncode, calls), (0, [["launchctl", "kickstart", f"gui/{UID}/app.guildery.tick"]]))
-        r, calls = self.svc("Darwin", "restart", "guildery-console", rc=113)
+        r, calls = self.svc("Darwin", "restart", "guildery-gateway", rc=113)
         self.assertEqual((r.returncode, calls),
-                         (113, [["launchctl", "kickstart", "-k", f"gui/{UID}/app.guildery.console"]]))
+                         (113, [["launchctl", "kickstart", "-k", f"gui/{UID}/app.guildery.gateway"]]))
 
     def test_darwin_is_active_follows_the_agents_state(self):
         target = f"gui/{UID}/app.guildery.responder"
@@ -83,7 +83,7 @@ class Svc(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout), (want, ""))
 
     def test_a_bad_command_or_an_unknown_system_calls_nothing(self):
-        for os_name, args, want in (("Linux", ("stop", "guildery-console"), 2), ("Darwin", ("restart",), 2),
+        for os_name, args, want in (("Linux", ("stop", "guildery-gateway"), 2), ("Darwin", ("restart",), 2),
                                     ("Linux", ("start", "a", "b"), 2), ("FreeBSD", ("start", "guildery-tick"), 1)):
             r, calls = self.svc(os_name, *args)
             self.assertEqual((r.returncode, calls), (want, []), args)

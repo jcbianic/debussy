@@ -1,7 +1,7 @@
 """bin/launchd's entry point: the engine's services as launchd user agents on macOS (the work is
 `guildery.service.launch_agents.LaunchAgents`; the arguments, lines and exit codes are the bash script's).
 
-  bin/launchd install [tick|console|responder|sync|gateway|console2…]   render the agents (default: tick and console) to
+  bin/launchd install [tick|responder|sync|gateway|console2…]   render the agents (default: tick, gateway, console2) to
                      ~/Library/LaunchAgents and (re)load them
   bin/launchd uninstall [<service>…]   unload and remove them
   bin/launchd status [<service>…]      one line each: loaded / not loaded
@@ -17,7 +17,7 @@ from typing import Optional, Sequence
 
 from guildery.service.launch_agents import LaunchAgents
 
-USAGE = "usage: bin/launchd install|uninstall|status [tick|console|responder|sync|gateway|console2…]"
+USAGE = "usage: bin/launchd install|uninstall|status [tick|responder|sync|gateway|console2…]"
 
 
 def main(argv: Sequence[str], *, home: Path | str, agents: Optional[LaunchAgents] = None) -> int:

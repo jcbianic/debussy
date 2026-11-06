@@ -1,15 +1,14 @@
 """launch_agents: the engine's services on macOS, as launchd user agents (systemd's ops/systemd/ on Linux;
 operating/instances.md § 4). Without them nothing runs by itself on a Mac: no tick, so no conversation, no landing, no drive.
 
-  install(services)     render each agent (default: tick and console) to the agents folder and (re)load it. The console is
-                        skipped when a console started by hand already holds its port and the agent is not loaded (stop it,
-                        then install the console).
+  install(services)     render each agent (default: tick, gateway and console2) to the agents folder
+                        and (re)load it.
   uninstall(services)   unload and remove them
   status(services)      one line each: loaded / not loaded
 
 Each reports a `Line` per service (the text, and whether it went well); the caller prints and exits 1 when one did not.
 The agents are the services `repository.host.LAUNCHD_SERVICES` names; their plists are ops/launchd/ templates rendered by
-`repository/_launchd_render`. Nothing here is real until a `run` is: `run(argv) -> (exit code, output)` runs launchctl and lsof,
+`repository/_launchd_render`. Nothing here is real until a `run` is: `run(argv) -> (exit code, output)` runs launchctl,
 a test gives its own and a folder of its own for the agents.
 """
 from __future__ import annotations
@@ -26,7 +25,7 @@ from guildery.repository.host import LAUNCHD_SERVICES
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 
-DEFAULT = ("tick", "console")
+DEFAULT = ("tick", "gateway", "console2")
 BOOTSTRAP_TRIES = 10   # bootout returns before the old job is gone: bootstrap fails (5) until it is
 Run = Callable[[list], "tuple[int, str]"]   # argv -> (exit code, stdout and stderr)
 
@@ -54,13 +53,13 @@ class LaunchAgents:
         state = settings.get("GUILDERY_HOME") or str(home)
         return cls(templates=Path(home) / "ops/launchd", agents=env.get("LAUNCH_AGENTS_DIR") or Path.home() / "Library/LaunchAgents",
                    logs=settings.get("LOGS") or Path(state) / "runtime/logs", home=state, path=env.get("PATH", ""),
-                   port=int(settings.number("CONSOLE_PORT", 8905)), run=_launchctl, instance=env.get("GUILDERY_INSTANCE", ""))
+                   run=_launchctl, instance=env.get("GUILDERY_INSTANCE", ""))
 
-    def __init__(self, *, templates: Path | str, agents: Path | str, logs: Path | str, home: str, path: str, port: int,
+    def __init__(self, *, templates: Path | str, agents: Path | str, logs: Path | str, home: str, path: str,
                  run: Run, instance: str = "", uid: int | None = None,
                  sleep: Callable[[float], None] = time.sleep):
         self._templates, self._agents, self._logs = Path(templates), Path(agents), Path(logs)
-        self._home, self._path, self._port, self._run, self._instance = home, path, port, run, instance
+        self._home, self._path, self._run, self._instance = home, path, run, instance
         self._domain = f"gui/{os.getuid() if uid is None else uid}"
         self._sleep = sleep
 
@@ -88,9 +87,6 @@ class LaunchAgents:
 
     def _install(self, s: str) -> Line:
         label, file = plist.label(s), self._agents / f"{plist.label(s)}.plist"
-        if s == "console" and not self._loaded("console") and self._run(
-                ["lsof", "-nP", f"-iTCP:{self._port}", "-sTCP:LISTEN"])[0] == 0:
-            return Line(f"console: skipped, a console started by hand holds port {self._port}: stop it, then bin/launchd install console")
         self._agents.mkdir(parents=True, exist_ok=True)
         self._logs.mkdir(parents=True, exist_ok=True)
         text = plist.render(plist.template(self._templates, s), home=self._home, path=self._path, instance=self._instance)
