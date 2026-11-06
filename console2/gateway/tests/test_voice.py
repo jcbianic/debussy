@@ -209,6 +209,14 @@ def test_the_voice_is_cut_by_its_state_route_and_comes_back():
     assert gw().post("/api/voice/state", json={"enabled": True}).status_code == 409
 
 
+def test_a_disk_that_refuses_the_flag_is_a_503_with_the_voice_untouched(monkeypatch):
+    def refuse(self, name, on):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(Switches, "turn", refuse)
+    r = gw().post("/api/voice/state", json={"enabled": False})
+    assert r.status_code == 503 and "No space left" in r.json()["error"] and not voice_flag().exists()
+
+
 @pytest.mark.parametrize("body", [{"enabled": "off"}, {"enabled": 0}, {}, []])
 def test_the_state_route_wants_a_boolean(body):
     r = gw().post("/api/voice/state", json=body)

@@ -569,7 +569,7 @@ async def voice_speak(request: Request) -> Response:
 @app.post("/api/voice/state")
 async def voice_state(request: Request) -> Response:
     """{enabled: bool} : coupe la voix (faux) ou la rallume (vrai). Le drapeau VOICE_OFF (rien n'est désinstallé), les workers fermés ; 409 si elle
-    l'est déjà ; 400 si `enabled` n'est pas un booléen. L'état se lit sur GET /api/extensions et dans `features` (« voice »)."""
+    l'est déjà ; 400 si `enabled` n'est pas un booléen ; 503 si le disque refuse le drapeau. L'état se lit sur GET /api/extensions et dans `features` (« voice »)."""
     try:
         d = await voice_json(request)
         if not isinstance(d, dict) or not isinstance(d.get("enabled"), bool):
@@ -581,6 +581,8 @@ async def voice_state(request: Request) -> Response:
         return voice_error(r.status, r.receipt["error"]["message"])
     except voice_mod.Refused as r:
         return voice_error(r.status, r.msg)
+    except OSError as e:   # le disque refuse le drapeau : rien n'a changé
+        return voice_error(503, f"écriture impossible dans l'état de Guildery : {e.strerror or e}")
 
 
 @app.post("/api/voice/setup")
