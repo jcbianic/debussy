@@ -205,10 +205,14 @@ class Change:
     what: str           # started | delivered | relieved | held | closed | stopped
     run: str = ""
     cause: str = ""
+    reason: str = ""    # held : la phrase de la garde (ajout de la tranche 1 : le tick la dit dans le journal de la carte)
 
 class Identities:
     def __init__(self, sessions: Sessions, store: StateStore, settings: Settings, *, home: Path | str,
-                 clock: Callable[[], datetime], rules: session_life.Rules | None = None) -> None: ...
+                 clock: Callable[[], datetime], rules: session_life.Rules | None = None,
+                 environ: Mapping[str, str] | None = None) -> None: ...
+    # environ (ajout de la tranche 1) : l'environnement de l'appelant, que 4.1 (un superviseur qui parle comme le Directeur) et
+    # 4.5.3 (fermé depuis un de ses runs) lisent ; Sessions le reçoit déjà de la même façon
     @classmethod
     def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None,
                  warn: Callable[[str], None] = lambda text: None, *, supervised: bool = True) -> "Identities": ...
@@ -395,7 +399,8 @@ class RunFacts:                                            # ce qu'un run dit, l
     cost_usd: float; context_tokens: int; transcript_bytes: int
 
 def next_move(identity: Identity | None, runs: Sequence[RunFacts], pending: int, rule: Rule, now: str, *,
-              fresh: bool = False) -> Move
+              fresh: bool = False, unreadable: bool = False) -> Move
+#   unreadable (tranche 1) : un fichier présent mais illisible, que `None` (pas de fichier) ne dit pas ; traité comme closed
 #   Move(kind, session="", why="") ; kind :
 #   "start"      aucun run, ou la continuité dit neuf (fresh/ephemeral), ou fresh=True
 #   "resume"     inactive, continuité resume, règle respectée : session = la session Claude du dernier run
@@ -600,7 +605,7 @@ un appelant (le tick) sans savoir comment une reprise se fait : il vérifie un `
 | C1 | carte armée, Go, aucun run : un pas `cards` | un run `card-d1` démarré **par `Identities.send`** (identité `open`, `key` « start »), ligne `run start` du journal comme avant |
 | C2 | réponse du Directeur après le curseur, dernier run fini | `send(awaited=True, key="answers-<n>")` → `resumed` ; curseur avancé ; ligne `told` puis `resume` |
 | C3 | réponse rejouée après un plantage (curseur non écrit) | `duplicate=True`, aucun second relais |
-| C4 | dernier run `failed` sous PAUSE | relance acceptée (`held`), `respawns` +1 **une** fois (clé `nudge-<run>`) ; PAUSE levée, pas suivant : livrée par `tend`, ligne `resume` |
+| C4 | dernier run `failed` sous PAUSE | relance acceptée (`held`), une seule en file (clé `nudge-<run>`), `respawns` inchangé ; PAUSE levée, pas suivant : livrée par `tend`, `respawns` +1 **une** fois, ligne `resume` (§ 15.1.5) |
 | C5 | `bin/land` code 0 d'une carte orchestrée (`_tick_land`) | message « landed » envoyé (`awaited=True`), puis `close("card-d1", "delivered", drain=True)` → `closing` ; fin du run qui le porte, pas `cards` suivant → `closed` |
 | C6 | événement `land.ok` d'une carte déjà livrée avant la tranche (rattrapage), identité inactive | `closed` (`delivered`) au pas `cards`, une ligne de `tick.log` |
 | C7 | verdict `close` du Directeur pendant un run | `close(drain=False)` : run arrêté, raison `abandoned` |
@@ -702,7 +707,10 @@ de garde ne le réveille déjà plus).
    Interne : `_load(name)` (fichier, `closed/`, adoption), `_runs(name)` (`Sessions.list(settle=False)` filtré par `identity`, ou rôle
    et fil égaux), `_pending(view)` (boîte + `runtime/tell/<s>/*.md` hors `sent/`), `_deliver(identity, …)` (selon `next_move` :
    `Sessions.open` pour un premier run avec la boîte, `Sessions.control.deliver(last.id)` pour une file), `_unsent(identity)`.
-   Précisions : un premier run porte la boîte entière, la première invite telle quelle puis chaque message suivant en section
+   Précisions (tranche 1, telles qu'implémentées) : une `key` n'est un doublon que si l'identité en garde une trace (un run ou un
+   message en boîte) : après la perte de `runtime/`, la clé « start » d'un fichier d'identité ne bloque pas un nouveau départ ;
+   une identité `fresh` qui a des runs écrit le message dans sa boîte et démarre un run neuf qui la porte (sans note de relève :
+   tranche 3) ; le dernier run, à la seconde près, est celui qui tourne (`session_life.last_run`). Un premier run porte la boîte entière, la première invite telle quelle puis chaque message suivant en section
    `## <at> · <expéditeur>` (en pratique une seule, la clé « start ») ; la boîte livrée est vidée vers `<nom>.inbox/sent/`. Un
    `send` à une identité qui a un run passe toujours par `Sessions.tell(last.id, text, sender, awaited=…, hold=True)` (file, puis
    reprise si aucun run ne tourne). Une `SessionError` de `Sessions.open` ou de `control.deliver` dont la `cause` est non vide est un
@@ -736,10 +744,16 @@ de garde ne le réveille déjà plus).
      comme les `Told` d'avant ; `held` : la ligne `told`, le curseur avance, `_held` ; `SessionError` 2 : comme avant ;
    - la file servie : `if not last.running and view.pending: x.identities.tend(role)` (au lieu de `control.deliver`) ;
    - relance : `x.identities.send(role, _nudge(cid, last), sender="engine", awaited=False, key=f"nudge-{last.id}")` ;
-     `respawns += 1` dès que la relance est **acceptée** (`resumed` ou `held`, pas `duplicate`), la ligne `resume` et la ligne du
-     ledger d'actions seulement quand `resumed` ; une relance `held` est livrée par la branche « file servie » d'un pas suivant.
+     `resumed` : `respawns += 1`, la ligne `resume` et la ligne du ledger d'actions comme avant ; `held` : le run relancé est noté
+     (`nudged` dans `runtime/cards/<id>.engine.json`) et rien ne compte encore : la branche « file servie » d'un pas suivant livre
+     la relance et c'est **cette livraison** qui compte l'essai (`respawns += 1`, `resume`, ledger). Corrigé à l'implémentation :
+     compter à l'acceptation changeait l'attente de trois tests existants (une relance retenue n'est pas un essai,
+     `test_a_held_resume_*`, `test_a_refused_resume_*`) ; compter à la livraison garde la parité et ne compte qu'une fois ;
+   - l'état du curseur gagne `closed` (la raison) : une carte dont la session est fermée n'est plus relue ; une identité `closing`
+     rencontrée par `_drive` (la vidange d'un atterrissage) est finie par `x.identities.tend(role)`.
 6. **`src/guildery/service/_tick_land.py`** : `_say` avec un `owner` → `x.identities.send(f"card-{cid}", …, sender="engine",
-   awaited=True)` pour une carte orchestrée (le `tell` reste pour un `improve-*` classique jusqu'à la tranche 2) ; `SessionError` 3
+   awaited=True)` pour une carte orchestrée (vérifié à l'implémentation : `_say` n'avait d'`owner` que pour une carte orchestrée,
+   aucun `tell` d'un `improve-*` classique n'existe ; le `tell` de `_tick_land` disparaît donc entièrement) ; `SessionError` 3
    `CLOSED` → l'escalade comme sans owner ; après le code 0 d'une carte orchestrée, le message « landed » puis
    `x.identities.close(f"card-{cid}", "delivered", by="tick", note=f"bin/land {slug} ok", drain=True)`.
 7. **`src/guildery/service/supervise_verbs.py`** `_nudge` : `SessionError` de cause `CLOSED` → `_Refused(f"{c.verb}: {e.reason}")`
@@ -761,8 +775,8 @@ Rien d'autre ne change : ni la console, ni la passerelle, ni `bin/console` (sur 
    sans retouche** (parité).
 3. `test_identities.py` I1-I8, I10-I20 rouges → `identities.py` → verts.
 4. `test_tick_cards.py` C1-C4, C6-C8, C11-C12 rouges → `_tick_cards.py` → verts, les 70 tests existants verts sans retouche (si un
-   test existant échoue, c'est une régression de parité : corriger le code, pas le test, sauf l'attente de `respawns` sous PAUSE de C4,
-   seul changement voulu, à expliquer dans le commit).
+   test existant échoue, c'est une régression de parité : corriger le code, pas le test ; tranche 1 : aucun test existant retouché,
+   C4 compte l'essai à la livraison, § 15.1.5).
 5. `test_tick_land_orchestrated.py` C5 rouge → `_tick_land.py` → vert. `test_supervise_verbs.py` C9, `tests/bin/` C10 → verts.
 6. `tests/impact.json`, docs ; `bin/test` complet une fois ; puis `bin/land`.
 
