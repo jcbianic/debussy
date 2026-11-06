@@ -14,7 +14,7 @@ lines of the action ledger runtime/supervision/actions.jsonl within the episode.
                                         written again: a tick killed between the write and the state replays into nothing
 
 SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
-  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released; an
+  custody     Custody.settle: the cards from their arming assigned to a task-master instance, the ended ones released; an
               unreadable instance file set aside (its possible cards wait), said once in tick.log with its incident.board
   hung        a supervisor run (tm-*, boardmaster, dispatch-*) running for more than SUP_WAKE_MAX_MIN (default 15) is
               stopped, said once in tick.log, and its wake counted as failed (timed-out) by the liveness below (hung)

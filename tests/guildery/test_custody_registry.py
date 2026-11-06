@@ -32,8 +32,8 @@ def paris(n: float) -> str:
     return (T0 + timedelta(minutes=n + 60)).replace(tzinfo=None).isoformat(timespec="seconds") + "+01:00"
 
 
-def journal(go_min: int | None, *more: str) -> card_log.Journal:
-    entries = [{"at": t(0).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": ""}]
+def journal(go_min: int | None, *more: str, armed: int = 0) -> card_log.Journal:
+    entries = [{"at": t(armed).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "x", "context": ""}]
     if go_min is not None:
         entries.append({"at": t(go_min).isoformat(), "from": "director", "kind": "answer", "verdict": "go"})
     entries += [{"at": t(go_min or 0).isoformat(), "from": "director", "kind": "answer", "verdict": v} for v in more]
@@ -150,13 +150,13 @@ class Settle(Case):
 
     def test_an_unreadable_instance_is_set_aside_said_once_and_the_others_go_on_until_it_is_repaired(self):
         # review 3 S3.2: one corrupt tm file froze the whole registry (29 h with no card taken into custody), said by one
-        # custody.refused and nothing else; now the readable instances go on, a card that cannot be in the file is assigned,
+        # custody.refused and nothing else; now the readable instances go on, a card armed after the file's last write (it cannot be in it) is assigned,
         # the others wait, and one incident.board custody-orphan says it
         self.c.settle(self.six, [])
         good = (self.home / TM / "tm-self-1.json").read_text()
         self.put("tm-self-1", "{garbage")
         os.utime(self.home / TM / "tm-self-1.json", (t(15).timestamp(),) * 2)   # its last write
-        cards = self.six | {"c6": journal(6, "close"), "c7": journal(16), "c9": journal(12)}
+        cards = self.six | {"c6": journal(6, "close"), "c7": journal(16, armed=16), "c9": journal(12, armed=12)}
         for k in range(3):
             self.now = t(20 + k)
             p = self.c.settle(cards, [])

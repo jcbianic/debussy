@@ -1,6 +1,6 @@
 """domain/custody.py: which task-master instance holds which card (SUP-8, design § 7), through its interface.
 
-plan(registry, cards, now) assigns the cards from their Go on to the newest instance with a free slot (5 for its lifetime),
+plan(registry, cards, now) assigns the cards from their arming on to the newest instance with a free slot (5 for its lifetime),
 spawns a new one when there is none, releases a slot when its card ends and retires an instance whose cards all ended."""
 import random
 import sys
@@ -66,7 +66,7 @@ class Assign(unittest.TestCase):
         facts = custody.facts({"c1": journal("go")}, [])
         p = custody.plan(EMPTY, facts, t(10))
         later = custody.facts({"c1": journal("go", "later")}, [])
-        self.assertEqual(later["c1"], Card(since=t(1), outcome=None))
+        self.assertEqual(later["c1"], Card(since=t(0), outcome=None))   # the arming, not the Go
         q = custody.plan(p.registry, later, t(20))
         self.assertEqual((custody.holder(q.registry, "c1"), q.registry), ("tm-self-1", p.registry))
 
@@ -130,7 +130,7 @@ class Release(unittest.TestCase):
 
 class Hidden(unittest.TestCase):
     """Review 3 S3.2: an instance file that cannot be read is set aside, not the registry: the readable instances go on; a card
-    is assigned only when it cannot be in the unreadable file (its Go later than that file's last write), else it waits
+    is assigned only when it cannot be in the unreadable file (its arming later than that file's last write), else it waits
     unassigned (an orphan) until the file is repaired; the unreadable ids keep their numbers."""
 
     def setUp(self):
@@ -138,7 +138,7 @@ class Hidden(unittest.TestCase):
         self.reg = custody.plan(EMPTY, self.cards, t(10)).registry
         self.tm2 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-2"))   # tm-self-1 unreadable
 
-    def test_a_card_given_its_go_after_the_unreadable_file_s_last_write_is_assigned_the_others_wait(self):
+    def test_a_card_armed_after_the_unreadable_file_s_last_write_is_assigned_the_others_wait(self):
         cards = ended(self.cards, "c6") | going("c7", at=16) | going("c9", at=12)
         p = custody.plan(self.tm2, cards, t(20), hidden={"tm-self-1": t(15)})
         self.assertEqual(held(p.registry), {"tm-self-2": ["c7"]})
@@ -149,6 +149,11 @@ class Hidden(unittest.TestCase):
         tm1 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-1"))   # tm-self-2 unreadable
         p = custody.plan(tm1, self.cards | going("c7", at=16), t(20), hidden={"tm-self-2": t(15)})
         self.assertEqual((p.spawned, p.assigned, p.orphans), (("tm-self-3",), (("c7", "tm-self-3"),), ("c6",)))
+
+    def test_a_card_armed_before_the_unreadable_file_s_last_write_stays_an_orphan_whatever_its_go(self):
+        facts = custody.facts({"c1": journal("go")}, [])   # armed t(0), Go t(1), the file last written t(0.5)
+        p = custody.plan(EMPTY, facts, t(20), hidden={"tm-self-1": t(0.5)})
+        self.assertEqual((p.assigned, p.spawned, p.orphans), ((), (), ("c1",)))
 
 
 class Reassign(unittest.TestCase):
@@ -316,7 +321,7 @@ class Facts(unittest.TestCase):
                                     "context": ""}, {"at": t(1).isoformat(), "from": "director", "kind": "answer", "verdict": "go"}])}
         classes = [CardClass("c3", "closed", "landed", None, False), CardClass("c1", "moving", "", None, False)]
         self.assertEqual(custody.facts(js, classes), {
-            "c1": Card(t(1), None), "c2": Card(t(1), "close"), "c3": Card(t(1), "landed"), "c4": Card(t(0), None)})
+            "c1": Card(t(0), None), "c2": Card(t(0), "close"), "c3": Card(t(0), "landed"), "c4": Card(t(0), None)})   # the arming, never the Go
 
 
 class Docs(unittest.TestCase):
