@@ -4,9 +4,10 @@ way back); the work is `guildery.service.sessions.Sessions`.
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
-  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
+  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|help|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
-  supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
+  supervise wake <instance> --reason R --brief-file F   one capped turn of a supervisor (Supervision.wake)
+  supervise deliver <tm>   the messages in a task-master's inbox shown to it now (Supervision.wake(deliver=True))
   incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
                             listed, read-only (guildery.api.cli._incidents)
   supervise <verb> [<card>] [opts] [-- text]   a supervisor's verb from its session (SupervisorVerbs.call, SUP-9)
@@ -177,6 +178,8 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
     proof FILE [--note] [--caption "…"]   deposit a proof in bridge/review/ (--note: the .md improve-<id>.md that bin/land reads); prints it
     ready                              the change is ready: the tick lands it (needs a build, and the proof its framing asks)
     blocked "why"                      the orchestrator is stuck
+    help "text"                        a call for help to the task-master that holds the card (1000 characters, 2 a card and a day): it
+                                       reads it in its session at once and acts on the card with its verbs; it never answers in writing
     split --file F.json                cut a card too large before its Go: F is a JSON list of 2 to 5 idea texts, each armed as a child
                                        card (waits for its own Go); prints their ids; the card then asks the Director to validate
                                        once they are delivered
@@ -309,7 +312,8 @@ def _card(journal: CardJournal | None, args: list, out: TextIO, err: TextIO, hom
         if len(args) < 2:
             raise _Usage("card: <id> <verb> …")
         cid, verb, rest = args[0], args[1], args[2:]
-        verbs = _CARD_VERBS | {"split": lambda *a: _card_split(*a, home=home, environ=environ)}
+        verbs = _CARD_VERBS | {"split": lambda *a: _card_split(*a, home=home, environ=environ),
+                               "help": lambda *a: _card_help(*a, home=home, environ=environ)}
         if verb not in verbs:
             raise _Usage(f"card: unknown verb: {verb}")
         svc = journal or CardJournal.for_tree(home, environ)
@@ -465,6 +469,14 @@ def _card_split(svc: CardJournal, cid: str, args: list, out: TextIO, *, home, en
     svc.record(cid, "ask", text=f"Cette carte est découpée en {len(ids)} sous-cartes : valide-la quand elles seront toutes livrées ou fermées (rien à faire avant).", validate=True,
                options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}], recommendation={"option": "a", "why": "à valider une fois les sous-cartes livrées ou fermées"})
     return "\n".join(ids)
+
+
+def _card_help(svc: CardJournal, cid: str, args: list, out: TextIO, *, home, environ) -> str:
+    words, fl = _flags(args, ())
+    if len(words) != 1:
+        raise _Usage('card: help "text"')
+    from guildery.service.card_help import CardHelp
+    return CardHelp.for_tree(home, environ).ask(cid, words[0])
 
 
 def _card_thread(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:

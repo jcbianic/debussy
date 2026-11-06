@@ -315,6 +315,41 @@ class Wakes(WakeCase):
         self.assertEqual(len(self.launches()), 2)
         self.assertIn("- d1 · moving → run-silent", self.launches()[1].prompt_file.read_text())
 
+    def second_silence(self):
+        """Wake 1 at t+21 ends done with its transcript known; the card is resumed (a new run) and goes silent again at t+56."""
+        self.tick(0)
+        self.tick(21)
+        first = self.launches()[0].id
+        self.agent.progress(first, cost_est=0.05, transcript="/t/tm-self-1.jsonl")
+        self.finish(cost=0.05)
+        self.now = self.t0 + timedelta(minutes=34)
+        self.agent.finish(self.r1, rc=1, error=True)
+        self.going()
+        self.tick(34)
+        self.tick(56)
+        return first
+
+    def test_the_second_wake_resumes_the_session_of_the_first_and_shows_only_the_news(self):
+        first = self.second_silence()
+        second = self.launches()[1]
+        self.assertEqual(self.record(second.id)["resumed_from"], first)
+        self.assertEqual(self.agent.launches[-1][1], self.record(first)["session"])
+        text = second.prompt_file.read_text()
+        self.assertTrue(text.startswith("## Wake tm-self-1 · "), text[:60])
+        self.assertIn("## Cards in custody\n- d1 · moving → run-silent", text)
+        self.assertNotIn("## Your verbs and caps", text)
+
+    def test_a_resumed_turn_is_timed_from_its_own_start_not_from_the_sessions(self):
+        """SUP_WAKE_MAX_MIN limits a turn: the session is 51 min old at its 2nd wake and is not stopped for it."""
+        self.second_silence()
+        second = self.launches()[1]
+        self.tick(66)                    # the turn is 10 min old, the session 66
+        self.assertEqual((self.record(second.id)["status"], self.tm()["failures"]), ("running", 0))
+        self.tick(72)                    # the turn is 16 min old: stopped as hung, counted once
+        self.assertEqual(self.record(second.id)["status"], "stopped")
+        self.assertEqual([l for l in self.log() if "SUP_WAKE_MAX_MIN" in l],
+                         [f"supervise: wake {second.id} of tm-self-1 stopped after 16 min (SUP_WAKE_MAX_MIN 15)"])
+
     def test_the_step_line_counts_the_wakes_and_an_opened_wake_is_marked_running(self):
         self.tick(0)
         self.tick(25)

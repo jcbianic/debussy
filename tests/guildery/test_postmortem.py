@@ -98,7 +98,7 @@ class Facts(unittest.TestCase):
             "by_cause": {"director-wait": 1, "run-silent": 3}, "repeat_causes": [["run-silent", "d2", 2]], "remedied_pct": 75,
             "outcomes": {"cleared": 1, "director-acted": 1, "moved": 1, "superseded": 1}, "acts": {"note": 1, "stop": 2},
             "refused": {"n": 3, "top": ["nudge", 2]}, "asides": {"n": 1, "usd": 0.3}, "wakes": {"n": 3, "failed": 1, "usd": 0.27},
-            "director_wait_min": {"n": 1, "p50": 90, "max": 90}, "grants": 0, "retries": 1})
+            "director_wait_min": {"n": 1, "p50": 90, "max": 90}, "grants": 0, "retries": 1, "context": None})
 
     def test_the_findings_by_rule(self):
         self.assertEqual(facts()["findings"], [
@@ -123,6 +123,94 @@ class Facts(unittest.TestCase):
         self.assertEqual((d["findings"], d["capacity"], d["metrics"]["remedied_pct"], d["metrics"]["refused"],
                           d["metrics"]["director_wait_min"], d["metrics"]["lead_h_p50"]),
                          ([], 1, None, {"n": 0, "top": None}, {"n": 0, "p50": None, "max": None}, 24.0))
+
+
+def wake(run, minute, pct=None, resumed=True, window=1_000_000, status="done"):
+    """A wake of the instance at 10:`minute` on the 7th, its session `pct` % full when it ended (None: not measured)."""
+    return {"run": run, "status": status, "cost_usd": 0.1, "at": iso(7, f"10:{minute:02d}"), "resumed": resumed,
+            "context_tokens": None if pct is None else window * pct // 100, "context_window": None if pct is None else window}
+
+
+class Reported(unittest.TestCase):
+    """An incident a task-master wrote itself (cause tm-reported, SUP-18) counts in its report like the tick's."""
+
+    def test_it_counts_in_the_slot_of_its_card_by_cause_with_no_remedy_and_is_citable(self):
+        ep = "d1:tm-reported:20261106T130000"
+        found = [incident(ep, "d1", "tm-reported", iso(6, "13:00"), iso(6, "13:00"), 0, [], None) | {"detected_by": "tm-self-1", "detail": "x"}]
+        d = postmortem.facts(TM1, JOURNALS, found, [], [], [], at(9, "09:05"))
+        self.assertEqual(d["slots"][0]["episodes"], [ep])
+        self.assertEqual((d["metrics"]["episodes"], d["metrics"]["by_cause"], d["metrics"]["remedied_pct"], d["index"]["causes"]),
+                         (1, {"tm-reported": 1}, 0, ["tm-reported"]))
+        self.assertIn(ep, postmortem.evidence_ids(d))
+        clean, faults = postmortem.judgment_clean({"suggestions": [{"text": "read land messages", "cause": "tm-reported", "evidence": [ep],
+                                                                    "expected_effect": "fewer"}]}, d)
+        self.assertEqual((faults, clean["suggestions"][0]["cause"]), ([], "tm-reported"))
+
+
+class Context(unittest.TestCase):
+    """How full the context of a task-master's session got: `context_of` and what the report makes of it (SUP-18)."""
+
+    def test_the_fill_at_the_end_the_max_and_the_growth_per_wake(self):
+        c = postmortem.context_of([wake("R1", 0, 10, resumed=False), wake("R2", 10, 25), wake("R3", 20, 40), wake("R4", 30, 52)])
+        self.assertEqual(c, {"wakes": 4, "first_pct": 10.0, "last_pct": 52.0, "max_pct": 52.0, "last_tokens": 520000,
+                             "window": 1000000, "growth_pct_per_wake": 14.0, "rotations": 0, "last_run": "R4"})
+
+    def test_the_wakes_are_read_in_time_order_whatever_the_order_given(self):
+        c = postmortem.context_of([wake("R3", 20, 40), wake("R1", 0, 10, resumed=False), wake("R2", 10, 25)])
+        self.assertEqual((c["first_pct"], c["last_pct"], c["last_run"]), (10.0, 40.0, "R3"))
+
+    def test_a_fresh_session_is_a_rotation_and_its_drop_is_not_growth(self):
+        c = postmortem.context_of([wake("R1", 0, 40, resumed=False), wake("R2", 10, 88), wake("R3", 20, 6, resumed=False),
+                                   wake("R4", 30, 16)])
+        self.assertEqual((c["rotations"], c["max_pct"], c["last_pct"], c["growth_pct_per_wake"]), (1, 88.0, 16.0, 29.0))
+
+    def test_a_compaction_counts_as_it_fell(self):
+        c = postmortem.context_of([wake("R1", 0, 50, resumed=False), wake("R2", 10, 30)])
+        self.assertEqual(c["growth_pct_per_wake"], -20.0)
+
+    def test_a_single_wake_has_no_growth(self):
+        c = postmortem.context_of([wake("R1", 0, 12, resumed=False)])
+        self.assertEqual((c["wakes"], c["last_pct"], c["growth_pct_per_wake"], c["rotations"]), (1, 12.0, None, 0))
+
+    def test_unmeasured_wakes_are_left_out_and_none_measured_is_none(self):
+        c = postmortem.context_of([wake("R1", 0, resumed=False), wake("R2", 10, 30), wake("R3", 20)])
+        self.assertEqual((c["wakes"], c["last_pct"], c["last_run"]), (1, 30.0, "R2"))
+        self.assertIsNone(postmortem.context_of([wake("R1", 0, resumed=False)]))
+        self.assertIsNone(postmortem.context_of([]))
+        self.assertIsNone(postmortem.context_of([{"run": "R1", "context_tokens": 5, "context_window": 0}]))
+        self.assertIsNone(postmortem.context_of([{"run": "R1", "context_tokens": True, "context_window": 10}]))
+
+    def report(self, *wakes):
+        return postmortem.facts(TM1, JOURNALS, INCIDENTS, ACTIONS, ASIDES, list(wakes), at(9, "09:05"))
+
+    def test_the_report_carries_it_in_its_metrics(self):
+        d = self.report(wake("R1", 0, 10, resumed=False), wake("R2", 10, 30))
+        self.assertEqual(d["metrics"]["context"]["last_pct"], 30.0)
+        self.assertEqual(d["metrics"]["wakes"]["n"], 2)
+
+    def test_a_context_that_stayed_low_is_no_finding(self):
+        d = self.report(wake("R1", 0, 10, resumed=False), wake("R2", 10, 69))
+        self.assertNotIn("context-fill", [f["rule"] for f in d["findings"]])
+
+    def test_a_context_that_filled_up_is_a_finding_citing_its_last_run(self):
+        d = self.report(wake("R1", 0, 10, resumed=False), wake("R2", 10, 40), wake("R3", 20, 70))
+        [f] = [f for f in d["findings"] if f["rule"] == "context-fill"]
+        self.assertEqual((f["kind"], f["text"], f["evidence"]),
+                         ("worked_less", "context 70 % full when it went out (max 70 %, +30 % a wake, 0 rotation(s))", ["R3"]))
+        self.assertIn(f["id"], postmortem.evidence_ids(d))
+        clean, faults = postmortem.judgment_clean({"lessons": [{"text": "rotate earlier", "evidence": [f["id"], "R3"]}]}, d)
+        self.assertEqual((faults, clean["lessons"][0]["evidence"]), ([], [f["id"], "R3"]))
+
+    def test_a_rotation_is_a_finding_even_when_the_end_is_low(self):
+        d = self.report(wake("R1", 0, 90, resumed=False), wake("R2", 10, 5, resumed=False))
+        [f] = [f for f in d["findings"] if f["rule"] == "context-fill"]
+        self.assertEqual(f["text"], "context 5 % full when it went out (max 90 %, 1 rotation(s))")
+
+    def test_the_markdown_says_it(self):
+        lines = postmortem.render(self.report(wake("R1", 0, 10, resumed=False), wake("R2", 10, 30))).splitlines()
+        self.assertIn("- context 30 % full at the end (300k of 1000k) · max 30 % · +20 % a wake · 0 rotation(s) · 2 wakes measured", lines)
+        none = postmortem.render(facts()).splitlines()
+        self.assertFalse(any(l.startswith("- context ") for l in none))
 
 
 class Render(unittest.TestCase):

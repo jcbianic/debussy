@@ -90,6 +90,20 @@ class RecordFacts(Case):
         self.assertEqual([(e["id"], e["report"], e["stage"]) for e in self.events()], [("tm-self-1", "tm", "facts")])
         self.assertEqual(a["metrics"]["wakes"], {"n": 1, "failed": 0, "usd": 0.1})
 
+    def test_the_context_fill_is_read_from_the_instance_s_runs(self):
+        """SUP-18: the report says how full the session was when the instance went out, from the records of its runs."""
+        def run(id, role, minute, pct, resumed_from=""):
+            return SimpleNamespace(id=id, role=role, status="done", cost_usd=0.1, started_at=iso(T0 - timedelta(hours=3, minutes=-minute)),
+                                   resumed_from=resumed_from, raw={"context_tokens": pct * 10_000, "context_window": 1_000_000})
+        self.runs = [run("R9", "tm-self-1", 30, 45, "R8"), run("R8", "tm-self-1", 20, 30, "R7"), run("R7", "tm-self-1", 10, 15),
+                     run("B1", "boardmaster", 15, 99)]
+        c = self.pm().record_facts("tm-self-1")["metrics"]["context"]
+        self.assertEqual((c["wakes"], c["first_pct"], c["last_pct"], c["max_pct"], c["growth_pct_per_wake"], c["rotations"], c["last_run"]),
+                         (3, 15.0, 45.0, 45.0, 15.0, 0, "R9"))
+
+    def test_runs_that_carry_no_context_leave_it_none(self):
+        self.assertIsNone(self.pm().record_facts("tm-self-1")["metrics"]["context"])
+
     def test_a_kill_between_the_file_and_its_event_is_completed_by_the_next_call_once(self):
         log = self.store.log
         calls = []

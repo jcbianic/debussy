@@ -52,7 +52,7 @@ class Normalize(unittest.TestCase):
     def test_the_taxonomy_is_fixed(self):
         self.assertEqual(incidents.KINDS, ("incident.card", "incident.board", "incident.core"))
         for c in ("run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held",
-                  "land-stuck", "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart"):
+                  "land-stuck", "director-wait", "tm-reported", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart"):
             self.assertIn(c, incidents.CAUSES)
         self.assertNotIn("stopped", incidents.CAUSES)   # a deliberate stop is a gesture, not an incident
 

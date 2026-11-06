@@ -42,7 +42,8 @@ class TaskmasterPrompt(unittest.TestCase):
         """Review 1, Y7 and Y8: with the Board Master off nobody reads an escalation, the `--topic escalated` note is the signal;
         every note shows on the card, only the flag note speaks to the Director about his gesture."""
         for needle in ("With the Board Master off (SUP_BM, its default)", "the `--topic escalated` note on the card is the only signal",
-                       "Your notes are shown on the card", "only the `--topic flag` note speaks to him about his gesture"):
+                       "Your notes are shown on the card", "You speak to him in three ways only",
+                       "`supervise tell-director --"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
         self.assertNotIn("who alone speaks to\nthe Director", self.text)
@@ -79,7 +80,7 @@ class TaskmasterPrompt(unittest.TestCase):
                 self.assertIn(needle, self.text)
 
     def test_no_board_master_verb_and_no_template_token(self):
-        for verb in ("reassign", "report", "tell-director", "propose"):
+        for verb in ("reassign", "report", "propose"):
             self.assertNotIn(f"supervise {verb}", self.text)
         self.assertNotIn("{{", self.text)
 

@@ -12,6 +12,9 @@ machine. The Board Master and the weekly retro read them later. Three generation
            read as v2 on this board ("self"), the instance or family as its detail
   core     incident.core of the gateway (a slow request): {method, path, ms, count} -> cause `core-slow`, duration = ms / 1000
 
+  A `tm-reported` incident is written by a task-master's verb (`supervise incident`): a blockage it saw that no rule of the tick
+  names; v2, its text the `detail`, `detected_by` the instance, no remedies, no outcome, since = until = the instant it was said.
+
   normalize(event) -> Incident | None   None for any other kind, or a cause outside CAUSES
   dedup(incidents)                      one per `episode` (a tick that crashed between its write and its state replays it)
   aggregate(events, since, until, board=None)
@@ -31,7 +34,7 @@ from . import moment
 
 KINDS = ("incident.card", "incident.board", "incident.core")
 CARD_CAUSES = ("run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held",
-               "land-stuck", "director-wait")
+               "land-stuck", "director-wait", "tm-reported")
 BOARD_CAUSES = ("supervisor-failed", "supervisor-capped", "custody-orphan")
 CORE_CAUSES = ("core-slow",)
 LEGACY_CAUSES = ("stall-restart",)   # a v1 incident.card: a stalled card restarted by the tick or the Director

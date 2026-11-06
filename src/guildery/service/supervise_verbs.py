@@ -32,7 +32,7 @@ SUP_ASIDE_USD through SideAsk, or, SUP_ASIDE_FORK idle or live, a fork of the ru
 tier, cost_usd}, never through Sessions.tell nor the journal; its cost in the ledger's line, a failed turn's too); note (a journal line `note` from
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
-resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
+resume, it costs a run) and rebase (the tick's own short session card-rebase-<card>, opened by the verb on the card's worktree with _tick_land's text and budget, refused while a run of the card goes); retry (runtime/cards/<id>.retry {at, by, run}: the tick
 zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
 Sessions.stop and a .retry naming it, the tick resumes it once); reland (clears runtime/land/improve-<id> when it holds an exit 4,
 under the card's lock: the tick lands again, nothing runs); grant (CARD_RUN_BUDGET_USD more in
@@ -57,11 +57,11 @@ import tempfile
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain import supervise_caps
+from guildery.domain import episodes, supervise_caps
 from guildery.domain.card_log import NOTE_TOPICS
 from guildery.domain.custody import CustodyRefused
 from guildery.domain.moment import PARIS
@@ -69,6 +69,7 @@ from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.side_ask import Answer, Ask, ClaudeAsk, SideAsk
 from guildery.repository.state_store import StateStore
+from guildery.service import _tick_land
 from guildery.service._tick_cards import GRANT, RETRY, VERBS_LOCK
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody, slots_of
@@ -83,7 +84,6 @@ LOCK = VERBS_LOCK   # runtime/supervision/verbs.lock: the tick reads a .retry un
 BOARD = "runtime/supervision/board.json"
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
-REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
 IDEA = """{idea}
@@ -393,7 +393,28 @@ class SupervisorVerbs:
         return f"{c.verb} {c.card}: {told.outcome}{' as ' + told.run if told.run else ''}\n", told.outcome, None
 
     def _rebase(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        return self._nudge(c, who, scan, REBASE.format(card=c.card))
+        """The tick's own short session card-rebase-<card> (guildery.service._tick_land: its text, its budget, `ops`), opened on the
+        card's worktree (.worktrees/improve-<card>) for a card the tick does not open one for: a card that is blocked, out of resumes
+        or stopped, or whose automatic tries are spent. It rebases the branch on main, settles the conflicts, runs the fast tests
+        and commits; the tick lands the branch once its head changed, and leaves card-<card> alone while it runs. Refused while a
+        run of the card goes (two sessions would write the branch), while a card-rebase-<card> does, and when the card has no
+        worktree; a start the limits hold is refused (the cap is not spent)."""
+        sig, role = scan.signals, f"card-rebase-{c.card}"
+        tree = self._home / ".worktrees" / f"improve-{c.card}"
+        if sig.run_status == "running":
+            raise _Refused(f"rebase: card-{c.card} has a run going ({sig.run_id}): two sessions would write improve-{c.card}; "
+                           "`nudge` it, or wait for its end")
+        if any(s.running and s.role == role for s in self._sessions.list(settle=False)):
+            raise _Refused(f"rebase: {role} is already running")
+        if not tree.is_dir():
+            raise _Refused(f"rebase: {c.card} has no worktree (.worktrees/improve-{c.card}) to rebase")
+        try:
+            run = self._sessions.open(role, _tick_land.REBASE, cwd=str(tree), dept="ops", budget_usd=_tick_land.REBASE_USD)
+        except SessionError as e:
+            if e.code == 3:
+                raise _Refused(f"rebase: {e.reason}") from e
+            raise _Failed(f"rebase: {e.reason}") from e
+        return f"rebase {c.card}: {role} started as {run.id} on .worktrees/improve-{c.card}\n", run.id, None
 
     def _retry(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
         """runtime/cards/<id>.retry {at, by, run}, under the card's lock like `stop`: the tick zeroes the card's tries and resumes
@@ -439,6 +460,18 @@ class SupervisorVerbs:
             self._store.write(path, {"grants": [*grants, {"usd": usd, "by": who, "at": at, "why": c.text.strip()}]})
         return f"grant {c.card}: {usd:g} $ more, the tick lifts its budget at its next pass\n", f"{usd:g} $", None
 
+    def _incident(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
+        """An incident.card v2 of cause `tm-reported` in the event log (domain/incidents): the text its detail, the card's step, the
+        instance its `detected_by`, no remedy, no outcome, an instant and not a span. Its episode `<card>:tm-reported:<UTC stamp>`."""
+        now = self._clock()
+        at = now.astimezone(PARIS).isoformat(timespec="seconds")
+        episode = f"{c.card}:tm-reported:{now.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
+        board = who.split("-")[1] if who.startswith("tm-") else "self"
+        self._store.log("incident.card", when=now, v=2, episode=episode, board=board, card=c.card, cause="tm-reported",
+                        detail=c.text.strip(), step=episodes.step_id(scan.signals, now), since=at, until=at, duration_s=0,
+                        detected_by=who, remedies=[], outcome=None)
+        return f"incident {c.card} ({episode})\n", episode, None
+
     def _reassign(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
         try:
             dst = self._custody.reassign(c.card, c.to, by=who)
@@ -464,7 +497,7 @@ class SupervisorVerbs:
 
     def _tell_director(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         self._sup.reply(who, c.text.strip())
-        return "told the Director (runtime/supervision/outbox/boardmaster.jsonl)\n", "", None
+        return f"told the Director (runtime/supervision/outbox/{who}.jsonl)\n", "", None
 
     def _propose(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         """An idea for the self board (design § 11): refused under PAUSE, when its evidence does not hold

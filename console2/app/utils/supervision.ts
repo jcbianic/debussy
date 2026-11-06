@@ -105,7 +105,7 @@ export const classLabel = (cls: string | undefined): string => (cls ? CLASS[cls]
 const CAUSE: Record<string, string> = {
   "run-silent": "run silencieux", "run-crashed": "run tombé", "run-ended-early": "run fini trop tôt", "restarts-spent": "relances épuisées",
   blocked: "bloquée", "budget-run": "budget du run", "budget-card": "budget de la carte", held: "retenue", "land-stuck": "atterrissage coincé",
-  "director-wait": "attente du Directeur", "supervisor-failed": "superviseur en échec", "supervisor-capped": "superviseur plafonné",
+  "director-wait": "attente du Directeur", "tm-reported": "signalé par le task-master", "supervisor-failed": "superviseur en échec", "supervisor-capped": "superviseur plafonné",
   "custody-orphan": "carte sans garde", "core-slow": "cœur lent", "stall-restart": "relance d'une carte figée",
 };
 export const causeLabel = (cause: string): string => CAUSE[cause] ?? cause;

@@ -107,6 +107,10 @@ class SuperviseWake(Sup):
         code = cli.main(["supervise", *args], home=self.home, environ=env, out=out, err=err, supervision=self.sup(environ=env))
         return code, out.getvalue(), err.getvalue()
 
+    def conf_with_wake_on(self):
+        from tests.guildery.test_supervisor_runtime import SUP_CONF
+        return SUP_CONF + 'SUP_WAKE="on"\n'
+
     def brief(self, text="- c1 · class run-silent · run R1 running"):
         self.put("brief.md", text)
         return str(self.home / "brief.md")
@@ -131,6 +135,27 @@ class SuperviseWake(Sup):
         self.assertEqual((code, code2, err), (0, 0, ""))
         self.assertEqual(out, first)   # the same run: the resident
         self.assertEqual(len(self.agent.launches), 1)
+
+    def test_deliver_shows_the_inbox_now_and_says_its_run(self):
+        self.build(self.conf_with_wake_on())
+        self.put("runtime/supervision/tm/tm-self-1.json", {"id": "tm-self-1", "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [], "failures": 0})
+        self.sup().post("tm-self-1", "look at c2", sender="director")
+        code, out, err = self.cli("deliver", "tm-self-1")
+        self.assertEqual((code, err), (0, ""))
+        [(launch, _)] = self.agent.launches
+        self.assertEqual(out, f"{launch.id}\n")
+        self.assertIn("reason: inbox (1)", launch.prompt_file.read_text())
+        self.assertEqual([(l["by"], l["verb"], l["reason"]) for l in self.ledger()], [("director", "wake", "inbox (1)")])
+
+    def test_a_held_delivery_is_3_with_its_cause_and_a_bad_call_is_usage(self):
+        code, out, err = self.cli("deliver", "tm-self-1")      # SUP_WAKE is not on here: the tick is the only waker
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("SUP_WAKE", err)
+        self.assertEqual(self.agent.launches, [])
+        for bad in ((), ("boardmaster",), ("tm-self-1", "x"), ("--x",)):
+            with self.subTest(bad=bad), self.assertRaises(cli_supervise.Usage):
+                cli_supervise.main(["deliver", *bad], io.StringIO(), lambda supervised: self.sup())
 
     def test_a_held_wake_is_3_with_its_cause(self):
         self.put("operating/NO_IMPROVE", "pause\n")

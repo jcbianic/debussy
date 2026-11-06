@@ -92,6 +92,15 @@ H/bin/guildery card ID ready
 H/bin/guildery card ID blocked "Les tests du noyau sont rouges et ne viennent pas de la carte (test_layers)."
 ```
 
+`help "text"` : a call to the task-master that holds your card, when you are stuck on something it can act on but you cannot
+(a `bin/land` message you do not understand, a worktree you fear is broken). ≤ 1000 characters, 2 a card and a day, from your own
+session only. It reads it in its session at once and acts on the card with its verbs (a rebase, a nudge, a grant…); it does not
+answer in writing and it never answers for the Director. It is not a question to the Director (that is `ask`) and it does not
+replace `blocked`: if you cannot go on, `blocked` still ends your run.
+```
+H/bin/guildery card ID help "bin/land refuse avec le code 4 et je ne vois pas quel fichier du home est en cause."
+```
+
 `thread` : the journal, one line per word, oldest first: `<time> <from> <kind> <gist>`. Read only: allowed even
 under `NO_IMPROVE`. Start every run with it. Each line is cut at 200 characters: the full text of a long note is in
 `H/memory/log/cards/ID.jsonl` (read it, never edit it).

@@ -29,6 +29,7 @@ worktree, a relative `bin/guildery` would resolve the home to that worktree and 
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--note] [--caption "…"]
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} blocked "why"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} help "text"
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json
 ```
 
@@ -261,6 +262,10 @@ ice, and the exact format of the reply you expect.
 - A **blockage that is not a question**: red tests that do not come from the card, 3 rounds of review without outcome, a
   missing right, a tool absent (`node` not on the PATH): `card blocked "pourquoi, en une ligne"` then end the run. The
   maestro is warned. Do not work around a missing right or a failing guard.
+- **Something the task-master can act on and you cannot** (a `bin/land` message you do not read, a worktree you fear is broken):
+  `card help "ce qui bloque, en deux lignes"` (≤ 1000 characters, 2 a card and a day). The task-master that watches your card
+  reads it at once and answers by acting (a rebase, a nudge…), never in writing. It is not a question to the Director and it does
+  not stop you: go on with what you can, or end the run.
 
 ## 8. Ready
 

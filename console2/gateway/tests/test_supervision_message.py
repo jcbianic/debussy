@@ -1,5 +1,6 @@
 """POST /api/supervision/message {to, text} (SUP-12) : un message du Directeur à un task-master ou au Board Master, déposé dans
-runtime/supervision/inbox/<to>/ (`from: director`) pour son prochain réveil. Rien n'est réveillé ; ce n'est pas une ligne du ledger.
+runtime/supervision/inbox/<to>/ (`from: director`). Pour un task-master, la passerelle demande ensuite `bin/guildery supervise deliver <to>`
+(au mieux : un échec ne change pas la réponse, le tick montrera le message) ; pour le Board Master, rien. Ce n'est pas une ligne du ledger.
 Mêmes gardes que /api/command ; refusé sous NO_IMPROVE, comme le message à une carte."""
 import json
 from datetime import datetime, timezone
@@ -33,7 +34,7 @@ def pending(role: str) -> list:
     return sorted((INBOX / role).glob("*.md")) if (INBOX / role).is_dir() else []
 
 
-def test_a_message_to_a_task_master_is_one_inbox_file_from_the_director_and_wakes_nothing(wakes):   # noqa: F811
+def test_a_message_to_a_task_master_is_one_inbox_file_from_the_director_and_wakes_nothing_itself(wakes):   # noqa: F811
     before = pending("tm-self-1")
     ledger = ACTIONS.read_text() if ACTIONS.exists() else ""   # un test d'avant (« Relancer ») a pu y écrire : seul ce que CE message ajoute compte
     r = send({"to": "tm-self-1", "text": "Laisse s1 tranquille jusqu'à demain."})
@@ -101,3 +102,39 @@ def test_the_guards_of_every_write_apply():
     assert send({"to": "tm-self-1", "text": "x"}, c=gw(session=False)).status_code == 401
     assert send({"to": "tm-self-1", "text": "x"}, headers={"content-type": "text/plain"}).status_code == 415
     assert tree() == before
+
+
+def spy(monkeypatch, fail=None):
+    calls = []
+
+    def run(argv, **kw):
+        calls.append((list(argv), kw.get("cwd")))
+        if fail:
+            raise fail
+        return None
+    monkeypatch.setattr(sup.subprocess, "run", run)
+    return calls
+
+
+def test_a_message_to_a_task_master_is_then_delivered_into_its_session_now(monkeypatch):
+    calls = spy(monkeypatch)
+    r = send({"to": "tm-self-1", "text": "Où en est s1 ?"})
+    assert r.status_code == 200, r.text
+    assert calls == [([str(HOME / "bin/guildery"), "supervise", "deliver", "tm-self-1"], str(HOME))]
+
+
+def test_a_failed_delivery_changes_nothing_for_the_director_the_tick_will_show_it(monkeypatch):
+    for fail in (OSError("no bin/guildery"), sup.subprocess.TimeoutExpired("x", 20)):
+        before = pending("tm-self-1")
+        spy(monkeypatch, fail)
+        r = send({"to": "tm-self-1", "text": "Encore ?"})
+        assert r.status_code == 200, r.text
+        assert len([p for p in pending("tm-self-1") if p not in before]) == 1
+
+
+def test_nothing_is_delivered_for_the_board_master_nor_for_a_refused_message(monkeypatch):
+    calls = spy(monkeypatch)
+    assert send({"to": "boardmaster", "text": "Bonjour"}).status_code == 200
+    assert send({"to": "tm-self-9", "text": "?"}).status_code == 400
+    assert send({"to": "tm-self-1", "text": " "}).status_code == 400
+    assert calls == []

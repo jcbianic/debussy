@@ -21,17 +21,22 @@ or a budget):
   look           tm, bm   any live class   free
   aside          tm, bm   any live class   tm 3 per card per day (every aside on the card counts), bm 6 per day, 1000 characters
   note           tm, bm   any live class   6 per card per day, 600 characters
-  nudge, rebase  tm       NUDGE            1 per episode (nudge: 1500 characters)
+  nudge          tm       NUDGE            1 per episode, 1500 characters
+  rebase         tm       REBASE           1 per episode: the tick's short session card-rebase-<card> rebases improve-<card> on main in
+                                           its worktree (for a card the tick opens none for); refused while a run of the card goes (two sessions would write the branch)
   reland         tm       land-stuck       1 per episode, 2 per card per day: clears a landing's exit-4 marker, the tick lands again
   stop           tm       run-silent       1 per episode, 2 per card per day
   retry          tm, bm   restarts-spent   1 per episode
   grant          tm       budget           1 per card for its lifetime
+  incident       tm       any live class   2 per card per day, 500 characters: an incident.card `tm-reported` in the event log, for a blockage
+                                           the tick's rules do not name; the retro, the post-mortem and the Board Master's proposals read it
   escalate       tm       no card          3 per day, 1500 characters
   reply          tm       no card          6 per day, 1500 characters: an answer to the Director, only after a message of his (the service checks)
   memo           tm, bm   no card          1 per wake, 2000 characters
   reassign       bm       any live class   3 per day
   report         bm       no card          1 per wake, 1500 characters
-  tell-director  bm       no card          3 per day, 1500 characters
+  tell-director  tm, bm   no card          3 per day (each caller), 1500 characters: a line of the caller's outbox the console shows in its
+                                           thread; a task-master's is never an answer for the Director nor a Go
   message        bm       no card          4 per day, 1500 characters: a message in a task-master's inbox (it answers by escalate)
   propose        bm       no card          2 per day, 3000 characters: an idea JSON for the self board (design § 11)
   postmortem     tm, bm   no card          1 per wake, 6000 characters: the judgment JSON of the caller's own post-mortem (SUP-17);
@@ -66,6 +71,7 @@ from .supervision import CardClass
 TM, BM = "tm", "boardmaster"
 PENDING = "pending"   # a ledger line's result while its verb's turn runs (an aside), until its final line (same `hold`) follows
 NUDGE = ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving")
+REBASE = ("blocked", "restarts-spent", "land-stuck", "stopped")   # the classes with no run to wait for: the card's branch is free to rebase
 _WHO = {TM: "a task-master", BM: "the Board Master"}
 
 
@@ -99,17 +105,18 @@ RULES = {
     "aside": Rule((TM, BM), ("card", "text"), chars=1000, by_kind={TM: {"card_day": 3}, BM: {"day": 6}}),
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
     "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1, chars=1500),
-    "rebase": Rule((TM,), ("card",), NUDGE, episode=1),
+    "rebase": Rule((TM,), ("card",), REBASE, episode=1),
     "reland": Rule((TM,), ("card",), ("land-stuck",), episode=1, card_day=2),
     "stop": Rule((TM,), ("card", "run"), ("run-silent",), episode=1, card_day=2),
     "retry": Rule((TM, BM), ("card",), ("restarts-spent",), episode=1),
     "grant": Rule((TM,), ("card", "text"), ("budget",), card_life=1),
+    "incident": Rule((TM,), ("card", "text"), card_day=2, chars=500),
     "escalate": Rule((TM,), ("text",), (), day=3, chars=1500),
     "reply": Rule((TM,), ("text",), (), day=6, chars=1500),
     "memo": Rule((TM, BM), ("text",), (), wake=1, chars=2000),
     "reassign": Rule((BM,), ("card", "to"), day=3),
     "report": Rule((BM,), ("text",), (), wake=1, chars=1500),
-    "tell-director": Rule((BM,), ("text",), (), day=3, chars=1500),
+    "tell-director": Rule((TM, BM), ("text",), (), day=3, chars=1500),
     "message": Rule((BM,), ("to", "text"), (), day=4, chars=1500),
     "propose": Rule((BM,), ("text",), (), day=2, chars=3000),
     "postmortem": Rule((TM, BM), ("text",), (), wake=1, chars=6000),
