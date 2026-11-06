@@ -92,6 +92,17 @@ H/bin/guildery card ID ready
 H/bin/guildery card ID blocked "Les tests du noyau sont rouges et ne viennent pas de la carte (test_layers)."
 ```
 
+`split --file F.json` : cut a card too large for one into **child cards**; the card becomes a **méta** card. `F` is
+`{"cards":[{"idea":"…"},{"idea":"…"}]}` : 2 to 5 children, one `idea` each (self-sufficient, French, all different; the
+children already cut count in the 5). Each child is an ordinary card that waits for its own Go. Prints one child id per
+line. **Only before the Go** (and never on a child): after it, refused (3). A méta card refuses `frame`, `build`, `proof`
+and `ready` (3). It does nothing until the tick tells it « filles livrées ou fermées : ask --validate »: then
+`ask --validate "…"` once (no Go and no proof needed; refused (3) while a child is open), and its Director's validation closes
+the card (no `ready`, no landing). Invalid (2): fewer than 2 or more than 5 cards, a missing or repeated `idea`; nothing is armed.
+```
+H/bin/guildery card ID split --file H/runtime/cards/ID/split.json
+```
+
 `thread` : the journal, one line per word, oldest first: `<time> <from> <kind> <gist>`. Read only: allowed even
 under `NO_IMPROVE`. Start every run with it. Each line is cut at 200 characters: the full text of a long note is in
 `H/memory/log/cards/ID.jsonl` (read it, never edit it).
@@ -114,6 +125,9 @@ H/bin/guildery card ID thread
   - `pas de build depuis le Go` (`ready`) : run `build`, do the work, then `ready`.
   - `preuve manquante` (`ready`) : deposit the note with `proof --note`, then `ready`.
   - `pas de preuve déposée depuis le Go` (`ask --validate`) : deposit a proof first.
+  - `carte méta : découpée en cartes filles…` (`frame`, `build`, `proof`, `ready`) : the card was split; wait for the tick's « filles livrées ou fermées », then `ask --validate`.
+  - `déjà tranchée : le Go est donné, la carte ne se découpe plus` (`split`) : build the card as it is.
+  - `carte(s) fille(s) encore ouverte(s)` (`ask --validate` on a méta card) : wait; finish the run.
   - `carte en mode classic` : this card has no orchestrator; you should not be running. Finish the run.
 - **4** unavailable (the disk or git failed). Retry **once**; if it fails again, `card blocked` (if even that fails, finish
   the run saying why).

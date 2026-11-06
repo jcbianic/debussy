@@ -26,7 +26,7 @@ FORBIDDEN_SKILLS = {"grilling", "code-review"}   # they ask the user, or start s
 
 def verbs() -> list[str]:
     """The verbs CARD_USAGE documents: the words after `guildery card <id> <verb>` and the indented lines that open with one."""
-    words = [m.group(1) for m in re.finditer(r"^    (frame|ask|say|build|phase|agent|check|proof|ready|blocked|thread)\b", CARD_USAGE, re.M)]
+    words = [m.group(1) for m in re.finditer(r"^    (frame|ask|say|build|phase|agent|check|proof|ready|blocked|split|thread)\b", CARD_USAGE, re.M)]
     return words
 
 
@@ -132,8 +132,15 @@ class Planner(unittest.TestCase):
 class Orchestrator(unittest.TestCase):
     text = read(ROOT / "operating/prompts/orchestrator.md")
 
-    def test_the_cli_documents_its_eleven_verbs(self):
-        self.assertEqual(sorted(verbs()), sorted(["frame", "ask", "say", "build", "phase", "agent", "check", "proof", "ready", "blocked", "thread"]))
+    def test_the_cli_documents_its_twelve_verbs(self):
+        self.assertEqual(sorted(verbs()), sorted(["frame", "ask", "say", "build", "phase", "agent", "check", "proof", "ready", "blocked", "split", "thread"]))
+
+
+    def test_it_teaches_the_split_of_a_too_large_card_into_a_meta_card(self):
+        for needle in ("{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file", '{"cards":[{"idea":"', "2 to 5", "before the Go",
+                       "each child waits for its own Go", "méta", "« filles livrées ou fermées : ask --validate »", "ask --validate",
+                       "once", "split again", "no `ready`", "bin/land"):
+            self.assertIn(needle, self.text, needle)
 
     def test_every_verb_is_written_with_the_absolute_home(self):
         for v in verbs():

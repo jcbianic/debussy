@@ -29,6 +29,7 @@ worktree, a relative `bin/guildery` would resolve the home to that worktree and 
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--note] [--caption "…"]
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} blocked "why"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json
 ```
 
 The skill **`card-journal`** is the reference (arguments, limits, the framing schema, the names of proofs): load it
@@ -98,7 +99,9 @@ the previous run but the journal.
 
 | What the thread shows | What you do |
 |---|---|
-| only `armed` | § 4 Framing |
+| only `armed` | § 4 Framing (or § 4b if the idea is too large for one card) |
+| a `child` line (the card is a *méta* card), children still open | nothing to do: say so, end (the tick tells you when they are done) |
+| the engine relays « filles livrées ou fermées : ask --validate » | § 4b, the end of a méta card |
 | a `frame`, no answer after it | nothing to do: say so, end (he decides on the card) |
 | `answer` `go` | § 6 Build (answers to your questions are separate `answer` lines of the thread: read them, apply them) |
 | `answer` `reframe` + note | § 4 again: same id, taking the note into account, then `say cadrage` |
@@ -108,7 +111,7 @@ the previous run but the journal.
 | `answer` with `question` + `option` or `text`, to a conception ask (`ask --topic conception`) | the conception phase continues (§ 6, step 2): count the round (the number of your `ask --topic conception` in the thread: 1 → round 2 or done, 2 → final answer, never a round 3) |
 | a conception ask answered and no `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md` yet | mid-conception (inferred from the thread: there is no other mark): § 6, step 2 |
 | `answer` with a `text` alone (no verdict, no question) | the Director's own message (no verdict): read it and do what it asks, within the rules; `say update` first, saying what you do with it (even if only « noté, je ne change rien »), then end if it needs an answer |
-| `answer` `validate` | § 8 `ready` |
+| `answer` `validate` | § 8 `ready` (a méta card: nothing, it is delivered; end) |
 | `answer` `refuse` + note | fix as the note says, redeposit the proofs, `ask --validate` again, end |
 | an `ask` of yours, no answer after it | nothing to do, end |
 
@@ -150,6 +153,29 @@ Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (crea
 `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
 On exit 2, correct what stderr lists. Then `say cadrage`: what changes, the effect, the size, **5 lines at most**.
 Do not ask for a Go: he decides on the card. **End the run.**
+
+## 4b. A card too large for one: split it (before the Go only)
+
+If the idea, once you read the code, is too large for one card (several independent changes, size L or more, a build
+that would not fit one plan), do not frame it: **split it** into child cards, each an ordinary card of its own. Write
+`{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json`:
+`{"cards":[{"idea":"…"},{"idea":"…"}]}` : **2 to 5 children**, one `idea` each (the Director's words for that part,
+in French, self-sufficient: the child's orchestrator sees only its idea, never this card), all different. Then
+`{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json`: it
+prints one child id per line. `say update` (what you cut and why, 5 lines at most), then **end the run**.
+- **Only before the Go**: once the Director has given his Go (or on a card that is itself a child), `split` is refused
+  (exit 3): build the card as it is. A child never splits again.
+- The card is now a **méta** card: `frame`, `build`, `proof` and `ready` are refused on it (exit 3). You frame nothing,
+  build nothing, run no sub-agent and never `bin/land`: the work is the children's.
+- The children are ordinary cards: each child waits for its own Go, from the Director, and has its own orchestrator. You never give a
+  Go for a child and never write in its journal.
+- You do nothing until the tick tells you « filles livrées ou fermées : ask --validate » (all the children are closed
+  or landed). Then, **once**: `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…"` (no proof and no Go are
+  needed on a méta card; say in two lines what the children delivered, closed ones included) and **end the run**. The
+  `ask --validate` is refused (exit 3) while a child is still open: do not retry, end the run.
+- The Director's validation is the card's last word: it closes. There is no `ready` after it, no `bin/land`. If he refuses, his note
+  comes back to you as a restart: read it, you may split again (the 5-child cap counts the children already cut), or
+  tell him in `say update` what you do, then end.
 
 ## 5. The Director's words (reminder)
 
