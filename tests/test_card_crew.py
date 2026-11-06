@@ -219,6 +219,16 @@ class Orchestrator(unittest.TestCase):
                        "minimal: false", "PICK", "git restore --source", "branch -D improve-{{CARD_ID}}-min", "per candidate"):
             self.assertIn(needle, self.text, needle)
 
+    def test_the_duel_runs_only_for_size_l(self):
+        self.assertIn('only when the framing has `size: "L"` and not `minimal: false`', self.text)
+        self.assertNotIn("unless the framing has `minimal: false`", self.text)
+        self.assertIn("A size M card also has a single candidate", self.text)
+
+    def test_a_tests_only_process_card_gets_its_note_from_the_orchestrator(self):
+        for needle in ('`["tests-guildery"]`', "`proof.screens` is empty", "`kind` is `process`", "do not call `card-prover`",
+                       "from the reviewer's reply", "`proof … --note`", "never claim what was not run"):
+            self.assertIn(needle, self.text, needle)
+
     def test_a_size_s_card_takes_the_simplified_path(self):
         for needle in ('size: "S"', "simplified", "no `card-planner`", "ONE `card-implementer`", "bigger than S"):
             self.assertIn(needle, self.text, needle)

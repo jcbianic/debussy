@@ -176,11 +176,13 @@ step 3 is skipped: no `card-planner`; `say plan` gives the one slice (from the f
 Step 4 sends that slice to ONE `card-implementer` with « smallest diff possible, no new abstraction, no new file, layer or
 option unless the framing requires it ». Steps 5 (review, single candidate, no PICK), 6, 7 and 8 are unchanged. If the work
 proves bigger than S (reviewer or implementer says so), call `card-planner` once and follow the full path.
+A size M card also has a single candidate (no duel, no `-min` worktree, no second planner) but otherwise follows the full
+path (planner, review without PICK).
 
 Then, in this order, with a `phase` before each step (§ 1's list):
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
-   **Smallest-diff duel**: unless the framing has `minimal: false` or `size: "S"`, also run
+   **Smallest-diff duel**: only when the framing has `size: "L"` and not `minimal: false`, also run
    `git -C {{GUILDERY_HOME}} worktree add -b improve-{{CARD_ID}}-min {{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}-min main`
    (you create and remove this worktree: the implementer cannot run `git worktree`), only if `git -C {{GUILDERY_HOME}} worktree list`
    does not already show it (after a restart it does: reuse it). Steps 3 to 5 then hold for two candidates.
@@ -236,6 +238,10 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    the framing has `proof.types` or `kind: ux`). A `ux` card: at least one pair `<screen>-avant.png` / `<screen>-apres.png`
    with its `<screen>.txt`. Names: see the skill. Read the note before depositing it: it must say what was run and which test
    covers the change; if it claims what was not run, have it redone.
+   **No prover for a tests-only process card**: when `proof.types` is only `["tests-guildery"]`, `proof.screens` is empty and
+   `kind` is `process`, do not call `card-prover`: write `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/proofs/note.md` yourself
+   (what was run: the `bin/test --fast` count from the reviewer's reply, and which test covers the change;
+   never claim what was not run) and deposit it with `proof … --note`. Any other proof type, or a `ux` card, still goes through `card-prover`.
 7. The tests are green: `bin/test --fast` in the worktree, run by the reviewer or the prover (their reply says so). Never
    deposit a note that hides a red test.
 8. `phase "validation"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
