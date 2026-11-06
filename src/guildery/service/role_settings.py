@@ -75,7 +75,7 @@ class RoleSettings:
         return cls(settings, code_root, settings.get("INSTANCE_DIR") or settings.get("GUILDERY_HOME") or code_root)
 
     def table(self) -> Table:
-        """The 14 roles' template and every board's view of them. ValueError: model-policy.json is absent or malformed."""
+        """The roles' template and every board's view of them. ValueError: model-policy.json is absent or malformed."""
         doc = self._settings.operating("model-policy")
         if not isinstance(doc, dict):
             raise ValueError("operating/model-policy.json: absent or not an object")

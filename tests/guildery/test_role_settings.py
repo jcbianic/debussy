@@ -33,12 +33,12 @@ def by_key(policy=POLICY, conf=CONF, workers=None):
 
 
 class Listing(unittest.TestCase):
-    def test_the_template_lists_the_14_model_policy_keys_in_file_order(self):
+    def test_the_template_lists_the_17_model_policy_keys_in_file_order(self):
         real = json.loads((ROOT / "operating" / "model-policy.json").read_text())
         roles = rs.template(real, CONF).roles
         self.assertEqual([r.key for r in roles],
                          ["grill", "grill-judge", "shaper", "release-review", "postmortem", "improve", "card",
-                          "committee", "governor-ops", "build", "review", "straighten", "compact", "demo"])
+                          "committee", "governor-ops", "build", "review", "straighten", "compact", "demo", "tm", "boardmaster", "dispatch"])
 
     def test_a_role_carries_its_department_and_the_id_of_its_model(self):
         r = by_key()
@@ -121,6 +121,14 @@ class Budget(unittest.TestCase):
         self.assertEqual((c.budget.value, c.budget.source), (20, "guildery.conf CARD_RUN_BUDGET_USD"))
         self.assertEqual((c.total.value, c.total.source), (60, "guildery.conf CARD_BUDGET_USD"))
         self.assertIsNone(by_key()["grill"].total)
+
+    def test_a_supervisor_wake_is_capped_at_sup_wake_usd(self):
+        policy = {**POLICY, "tm": {"model": "default", "effort": "low"}, "boardmaster": {"model": "default"}}
+        r = by_key(policy, {**CONF, "SUP_WAKE_USD": "2"})
+        for key in ("tm", "boardmaster"):
+            self.assertEqual((r[key].budget.value, r[key].budget.source), (2, "guildery.conf SUP_WAKE_USD (un réveil)"))
+        r = by_key(policy, CONF)
+        self.assertEqual((r["tm"].budget.value, r["tm"].budget.source), (1, "défaut de Supervision.wake (SUP_WAKE_USD absent)"))
 
     def test_governor_ops_is_no_session_and_has_no_budget(self):
         r = by_key()["governor-ops"]

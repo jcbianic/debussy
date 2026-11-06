@@ -10,7 +10,8 @@ A role's settings, the TEMPLATE (the whole instance), are six fields, each a `Fi
   effort   the policy's, builders: workers.json `build.effort`, else BUILD_EFFORT; absent, the model's own default
            (value None: that is a state, not a value).
   budget   the run's cap in USD: builders BUILD_HARD_USD, a role a launcher starts with `--budget` the launcher's
-           (`LAUNCHERS`), `card` CARD_RUN_BUDGET_USD, the others SESSION_BUDGET_USD; `governor-ops` is no session.
+           (`LAUNCHERS`), `card` CARD_RUN_BUDGET_USD, a supervisor (`tm`, `boardmaster`) SUP_WAKE_USD (Supervision.wake),
+           the others SESSION_BUDGET_USD; `governor-ops` is no session.
            A flag on the command line wins over all of them (Sessions.open), the launcher's number is what runs by
            default. `alert` (builders: BUILD_ALERT_USD) and `total` (`card`: CARD_BUDGET_USD, the runs together).
   skill    a folder name of .claude/skills/: validated, applied by no launch (`applied` False).
@@ -32,7 +33,7 @@ from guildery.domain.policy import Model, Policy
 MODELS = ("scout", "default", "slow")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CONF_KEYS = ("MODEL_scout", "MODEL_default", "MODEL_slow", "SESSION_BUDGET_USD", "BUILD_MODEL", "BUILD_EFFORT",
-             "BUILD_ALERT_USD", "BUILD_HARD_USD", "CARD_RUN_BUDGET_USD", "CARD_BUDGET_USD")
+             "BUILD_ALERT_USD", "BUILD_HARD_USD", "CARD_RUN_BUDGET_USD", "CARD_BUDGET_USD", "SUP_WAKE_USD")
 
 # The launchers that start a role with their own `--budget`: role key -> (script, USD). A test reads each script
 # and checks the number is still there; bin/compact.bash's budget depends on the mode (COMPACT_MODES).
@@ -40,6 +41,7 @@ LAUNCHERS = {"committee": ("bin/committee.bash", 8), "grill": ("bin/grill", 6), 
              "straighten": ("bin/straighten", 2), "postmortem": ("bin/postmortem", 8)}
 COMPACT_MODES = (("daily", 2), ("weekly", 5), ("production", 3))
 
+_WAKES = {"tm", "boardmaster"}       # Supervision.wake opens them at SUP_WAKE_USD (Settings.number, default 1)
 _NOT_A_SESSION = {"governor-ops"}   # bin/tick reads its model; no session of that role
 _NO_WORKFLOWS = {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}
 _DECIMAL = re.compile(r"\d+(\.\d+)?")
@@ -174,6 +176,10 @@ def _budget(key: str, conf, w, build: bool) -> Field:
             if (n := _number(w["hard_usd"])) is not None:
                 return Field(n, f"{_WORKERS} build.hard_usd")
         return Field(_conf_number(conf.get("BUILD_HARD_USD")), "guildery.conf BUILD_HARD_USD")
+    if key in _WAKES or key.startswith("tm-"):
+        if (n := _number(conf.get("SUP_WAKE_USD"))) is not None:
+            return Field(n, "guildery.conf SUP_WAKE_USD (un réveil)")
+        return Field(1, "défaut de Supervision.wake (SUP_WAKE_USD absent)")
     if key in LAUNCHERS:
         script, usd = LAUNCHERS[key]
         return Field(usd, f"lanceur {script} (--budget {usd})")

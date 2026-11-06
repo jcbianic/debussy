@@ -56,7 +56,7 @@ class Table(unittest.TestCase):
         self.put("data.json", context("Data", "declared-not-wired", {
             "review": {"model": "scout", "skill": "code-review"}, "build": {"enabled": False}}))
         t = self.table()
-        self.assertEqual(len(t.roles), 14)
+        self.assertEqual(len(t.roles), 17)
         self.assertEqual([b.id for b in t.boards], ["self", "data", "tempo"])
         self.assertEqual([b.wired for b in t.boards], [True, False, False])
         self.assertEqual(t.skills, ("code-review", "tdd"))
