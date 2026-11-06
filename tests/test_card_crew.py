@@ -95,7 +95,6 @@ class Agents(unittest.TestCase):
             self.assertIn("never call `Agent`", body, n)
             self.assertIn("journal", body, n)
             self.assertIn("AGENTS.md", body, n)
-            self.assertIn("bin/console", body, n)   # the v1 on ice
 
     def test_the_implementer_stays_in_the_worktree(self):
         body = read(AGENTS / "card-implementer.md")
@@ -146,7 +145,7 @@ class Orchestrator(unittest.TestCase):
 
     def test_the_rules_are_there(self):
         for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/guildery spawn", "card-po", "card-architect", "card-planner",
-                       "card-implementer", "card-reviewer", "card-prover", "bin/console", "improve-{{CARD_ID}}", "end the run",
+                       "card-implementer", "card-reviewer", "card-prover", "console2/", "improve-{{CARD_ID}}", "end the run",
                        "departments/ops/charter.md", "operating/proofs.json", "operating/improvement-themes.json", "AGENTS.md",
                        "every `answer` entry after your last entry", "act on them together, once", "ONE reframe",
                        "copied verbatim into the brief", "the orchestrator is the only relay", "never repeats an answered id"):

@@ -23,8 +23,7 @@ The brief gives the card id, the Director's idea (verbatim), perhaps the product
 2. Respect the layers and the ratchets: `tests/test_architecture.py` pins the layer rules and the number of verbs of the
    public classes. A change that adds a verb to a class at its ceiling moves the rule elsewhere (a property, a domain
    function): say where.
-3. The console **v1** (`bin/console`, `bridge/console/`) is on ice: never in `files`. `kind: ux` means the console v2
-   (`console2/`, `console2/gateway/`), else `process`.
+3. `kind: ux` means the console (`console2/`, `console2/gateway/`), else `process`.
 4. Size: `S` (one file or two, one test), `M` (a layer boundary, a few files), `L` (several layers). A big idea: frame
    its first small slice and say what is left.
 5. Scope: `core` if it touches `core/**` or a piece AGENTS.md or the instance docs place in the core (PAUSE, the lock,

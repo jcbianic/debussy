@@ -90,16 +90,10 @@ def question_faults(qs) -> list[str]:
     return [x for x in out if x]
 
 
-ON_ICE = ("bin/console", "bridge/console/")   # the console v1, on ice (AGENTS.md): no card changes it
 KINDS = ("process", "ux")
 SIZES = ("S", "M", "L")
 TITLE_MAX = 80
 SCOPE = re.compile(r"instance|core|module:[A-Za-z0-9][A-Za-z0-9_-]*")
-
-
-def on_ice(path: str) -> bool:
-    """True for a file of the console v1 (bin/console, bridge/console/...); bin/console2 is the live console, not on ice."""
-    return path == "bin/console" or path.startswith("bridge/console/")
 
 
 def _str_list(v) -> bool:
@@ -122,8 +116,6 @@ def card_faults(doc, card_id: str, theme_ids: set[str]) -> list[str]:
     files = p.get("files")
     if not _str_list(files) or not files:
         out.append("files: a non-empty list of paths")
-    else:
-        out += [f"files[{i}]: {f} is on ice (console v1)" for i, f in enumerate(files, 1) if on_ice(f)]
     if p.get("size") not in SIZES:
         out.append(f"size: one of {'|'.join(SIZES)}")
     if p.get("theme") not in theme_ids:

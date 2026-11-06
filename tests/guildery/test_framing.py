@@ -50,11 +50,8 @@ class CardFaults(unittest.TestCase):
         self.assertEqual(self.faults(doc(proposal(theme="nope"))), ["theme: not a known theme"])
         self.assertEqual(self.faults(doc(proposal(theme=None))), ["theme: not a known theme"])
 
-    def test_files_on_ice_refused_console2_allowed(self):
-        self.assertEqual(len(self.faults(doc(proposal(files=["bin/console"])))), 1)
-        self.assertEqual(len(self.faults(doc(proposal(files=["bridge/console/app.js"])))), 1)
+    def test_files_a_non_empty_list_of_paths(self):
         self.assertEqual(self.faults(doc(proposal(files=["bin/console2", "console2/app/pages/index.vue"]))), [])
-        self.assertTrue(F.on_ice("bin/console") and F.on_ice("bridge/console/x") and not F.on_ice("bin/console2"))
         self.assertIn("files: a non-empty list of paths", self.faults(doc(proposal(files=[]))))
         self.assertIn("files: a non-empty list of paths", self.faults(doc(proposal(files=[3]))))
 

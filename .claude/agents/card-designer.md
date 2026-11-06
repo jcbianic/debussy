@@ -18,7 +18,7 @@ make **one** new variant that mixes what he said, and keep the ones he liked.
 
 ## Where you write
 Only in `<home>/runtime/cards/<id>/conception/` (`mkdir -p`): the static HTML pages of the variants, then the captures.
-Nowhere else: never the console's code (`console2/`), never the v1 (`bin/console`, `bridge/console/`, on ice), never the
+Nowhere else: never the console's code (`console2/`), never the
 worktree's files, never the journal.
 
 ## What you do

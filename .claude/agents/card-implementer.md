@@ -28,8 +28,7 @@ commit "adopt the minimal candidate".
    your reply, do not work around it.
 4. Commit in the worktree, **one line per commit**: what changed and why, like the log (`git -C <worktree> log
    --oneline -5` shows the style). One commit per slice, unless the brief says otherwise.
-5. Touch only the files of the slice and their tests. The console **v1** (`bin/console`, `bridge/console/`) is on ice:
-   never edit it. Do not create `operating/NO_IMPROVE`, `operating/NO_*`, `operating/PAUSE` or any flag file.
+5. Touch only the files of the slice and their tests. Do not create `operating/NO_IMPROVE`, `operating/NO_*`, `operating/PAUSE` or any flag file.
 
 ## Forbidden, without exception
 `bin/land`, `git merge`, `git push`, `git reset --hard`, `--force` in any form, `git checkout main` or any change of
