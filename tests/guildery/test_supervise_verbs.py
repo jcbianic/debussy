@@ -5,6 +5,7 @@ its kind allowed the verb, operating/NO_IMPROVE, a live orchestrated card, a tas
 (3); then the effect and one `ok` line of the ledger. A refusal is one `refused: <why>` line of the ledger and nothing else.
 Hermetic: a throwaway home, Sessions on a FakeAgent (test_sessions' Case), the clock NOW (Paris day 2026-11-03)."""
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -16,6 +17,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from guildery.domain import supervise_caps  # noqa: E402
 from guildery.repository.settings import Settings as Conf  # noqa: E402
 from guildery.repository.side_ask import Answer  # noqa: E402
 from guildery.repository.side_ask_fake import FakeAsk  # noqa: E402
@@ -354,6 +356,99 @@ class Nudge(Verbs):
         self.refused("nudge", self.bm, card="c2", text="x")
         self.refused("nudge", card="c2", text="x")
         self.refused("rebase", card="c2")
+
+
+class Reland(Verbs):
+    """reland <card>: clears runtime/land/improve-<card> when bin/land's last refusal was 4, so the tick tries bin/land again;
+    it runs nothing and touches no other land file."""
+    MARKER = "runtime/land/improve-c1"
+    HEAD = "a" * 40
+
+    def stuck(self, code="4", age_min=5):
+        """c1 ready (armed, go, build, ready), its run done, bin/land's refusal `code` at HEAD written `age_min` ago."""
+        self.card(run=False)
+        self.line("c1", "build", worktree="w", branch="improve-c1")
+        self.line("c1", "ready")
+        run = self.svc.open("card-c1", "run the card")
+        self.end(run, cost=0.1)
+        self.mark(code, age_min)
+        return run
+
+    def mark(self, code="4", age_min=5):
+        self.put(self.MARKER, f"{code} {self.HEAD} 0\n")
+        t = (self.now - timedelta(minutes=age_min)).timestamp()
+        os.utime(self.home / self.MARKER, (t, t))
+
+    def test_a_land_stuck_card_refused_with_4_is_re_armed_and_nothing_else_changes(self):
+        self.stuck()
+        self.assertEqual(self.sup().scan()[0].card_class.cls, "land-stuck")
+        others = {k: v for k, v in self.snapshot().items() if not k.endswith(self.MARKER)}
+        sessions = len(self.svc.list(settle=False))
+        done = self.call("reland", card="c1")
+        self.assertEqual((done.code, done.reason), (0, ""))
+        self.assertIn("reland c1", done.out)
+        self.assertIn("improve-c1", done.out)
+        self.assertFalse((self.home / self.MARKER).exists())
+        self.assertEqual({k: v for k, v in self.snapshot().items()}, others)
+        self.assertEqual(len(self.svc.list(settle=False)), sessions)   # no session opened, no resume
+        self.assertEqual(self.agent.stopped, [])
+        last = self.ledger()[-1]
+        self.assertEqual((last["verb"], last["card"], last["result"]), ("reland", "c1", "ok was 4"))
+
+    def test_a_moving_card_is_refused_with_its_class_and_keeps_its_marker(self):
+        self.card()
+        self.mark()
+        self.assertIn("moving", self.refused("reland", card="c1").reason)
+        self.assertTrue((self.home / self.MARKER).exists())
+
+    def test_the_board_master_does_not_reland_even_with_its_acts_on(self):
+        self.stuck()
+        self.assertEqual(self.acts, "on")
+        self.refused("reland", self.bm, card="c1")
+        self.assertTrue((self.home / self.MARKER).exists())
+
+    def test_no_improve_refuses_it_and_the_marker_stays(self):
+        self.stuck()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("NO_IMPROVE", self.refused("reland", card="c1").reason)
+        self.assertTrue((self.home / self.MARKER).exists())
+
+    def test_a_rebase_conflict_refusal_points_to_rebase_and_keeps_its_marker(self):
+        self.stuck("2", 40)
+        self.assertEqual(self.sup().scan()[0].card_class.cls, "land-stuck")
+        self.assertIn("supervise rebase", self.refused("reland", card="c1").reason)
+        self.assertTrue((self.home / self.MARKER).exists())
+
+    def test_a_failed_tests_refusal_points_to_nudge_and_keeps_its_marker(self):
+        self.stuck("3", 40)
+        self.put(self.MARKER, f"3 {self.HEAD} 2\n")      # its retries spent: the tick is done with it
+        t = (self.now - timedelta(minutes=40)).timestamp()
+        os.utime(self.home / self.MARKER, (t, t))
+        self.assertEqual(self.sup().scan()[0].card_class.cls, "land-stuck")
+        self.assertIn("supervise nudge", self.refused("reland", card="c1").reason)
+        self.assertTrue((self.home / self.MARKER).exists())
+
+    def test_the_hold_file_is_left_alone(self):
+        self.stuck()
+        self.put("runtime/land.hold/improve-c1", "held\n")
+        self.put("runtime/land.proof/improve-c1", "proof\n")
+        self.assertEqual(self.call("reland", card="c1").code, 0)
+        self.assertEqual((self.home / "runtime/land.hold/improve-c1").read_text(), "held\n")
+        self.assertEqual((self.home / "runtime/land.proof/improve-c1").read_text(), "proof\n")
+
+    def test_the_episode_is_the_scan_s_and_a_later_refusal_opens_another(self):
+        self.stuck()
+        scan = self.sup().scan()[0]
+        self.assertEqual(scan.card_class.cls, "land-stuck")
+        self.assertRegex(scan.card_class.key, r"^4@")
+        episode = supervise_caps.default_episode(scan.card_class)
+        self.assertEqual(self.call("reland", card="c1").code, 0)
+        self.assertEqual(self.ledger()[-1]["episode"], episode)
+        self.mark("4", 2)                                   # bin/land refused again later: a new marker, a new episode
+        self.assertNotEqual(supervise_caps.default_episode(self.sup().scan()[0].card_class), episode)
+        self.assertEqual(self.call("reland", card="c1").code, 0)
+        self.mark("4", 1)                                   # a third in the same day: the card's cap
+        self.assertIn("2 per card per day", self.refused("reland", card="c1").reason)
 
 
 class Retry(Verbs):

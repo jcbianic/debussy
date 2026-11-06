@@ -112,6 +112,21 @@ class Caps(unittest.TestCase):
         old = [line("stop", card="c1", episode=f"c1:run-silent:R{n}", at="2026-11-04T12:00:00+01:00") for n in (1, 2)]
         self.assertEqual(refusal("stop", old, cls="run-silent", episode="c1:run-silent:R3"), "")
 
+    def test_reland_is_the_task_master_s_on_a_land_stuck_card_only(self):
+        R = supervise_caps.RULES["reland"]
+        self.assertEqual((R.who, set(R.needs), R.classes, R.episode, R.card_day), (("tm",), {"card"}, ("land-stuck",), 1, 2))
+        self.assertEqual(refusal("reland", cls="land-stuck"), "")
+        self.assertIn("land-stuck", refusal("reland", cls="moving"))
+        self.assertNotEqual(refusal("reland", kind="boardmaster", by="boardmaster", cls="land-stuck"), "")
+
+    def test_reland_once_per_episode_and_twice_per_card_per_day(self):
+        one = [line("reland", card="c1", episode="c1:land-stuck:4@A")]
+        self.assertIn("1 per episode", refusal("reland", one, cls="land-stuck", episode="c1:land-stuck:4@A"))
+        two = one + [line("reland", card="c1", episode="c1:land-stuck:4@B")]
+        self.assertIn("2 per card per day", refusal("reland", two, cls="land-stuck", episode="c1:land-stuck:4@C"))
+        old = [line("reland", card="c1", episode=f"c1:land-stuck:4@{n}", at="2026-11-04T12:00:00+01:00") for n in (1, 2)]
+        self.assertEqual(refusal("reland", old, cls="land-stuck", episode="c1:land-stuck:4@C"), "")
+
     def test_one_grant_per_card_for_its_lifetime(self):
         long_ago = [line("grant", card="c1", episode="c1:budget:R1", at="2026-10-01T12:00:00+02:00")]
         self.assertIn("1 per card", refusal("grant", long_ago, cls="budget", episode="c1:budget:R9"))

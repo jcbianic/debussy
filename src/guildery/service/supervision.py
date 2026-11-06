@@ -84,7 +84,7 @@ _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
 _STUB_PROMPT = """[FALLBACK ROLE PROMPT: this supervisor's role prompt (operating/prompts/taskmaster.md or boardmaster.md) is missing.]
 You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
 what it names, judge, and say what you see. You never answer for the Director, never give a Go, never write an `answer` line,
-never touch a verdict, a stage, a landing, `main` or a switch.
+never touch a verdict, a stage, a landing (beyond `supervise reland`, which only re-arms the tick's next try), `main` or a switch.
 """
 _VERBS = {
     "tm": """bin/guildery supervise look <card>                               free
@@ -94,6 +94,7 @@ bin/guildery supervise nudge <card> -- "text"                    1 per episode (
 bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
+bin/guildery supervise reland <card>                              1 per episode, 2 per card per day, class land-stuck: the tick lands it again
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
 bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most (not once retired)

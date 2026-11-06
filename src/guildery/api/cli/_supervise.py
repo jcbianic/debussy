@@ -11,7 +11,7 @@
       else director. Exit 0 opened (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
       not start, 2 invalid.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
-      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, grant, escalate, memo, reassign, report, tell-director,
+      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, escalate, memo, reassign, report, tell-director,
       message, propose, postmortem; the Board Master's held by SUP_BM_ACTS, but postmortem),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
@@ -44,6 +44,7 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("rebase", "<card>                             1 per episode (costs a run)"),
     ("stop", "<card> --run <id>                  1 per episode, 2 per card per day, class run-silent"),
     ("retry", "<card>                             1 per episode, class restarts-spent"),
+    ("reland", "<card>                             1 per episode, class land-stuck (the tick lands it again)"),
     ("grant", "<card> -- why                      1 per card lifetime, class budget"),
     ("escalate", "-- text                            3 per day (to the Board Master)"),
     ("memo", "-- text                            1 per wake, 2000 characters at most"),
