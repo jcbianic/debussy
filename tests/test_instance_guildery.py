@@ -3,11 +3,17 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from tests.support import ROOT, tmp_home
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.proposal_flow import ProposalFlow  # noqa: E402
 
 SRC = ROOT / "instances/guildery"
 
@@ -54,6 +60,21 @@ class GuilderyInstance(unittest.TestCase):
         links = json.loads((SRC / "operating/sidebar.json").read_text())["links"]
         self.assertEqual([lk["context"] for lk in links], ["inklyne"])
         self.assertEqual(json.loads((SRC / "operating/routines.json").read_text()), {"routines": []})
+
+    def test_inklyne_board_is_empty_and_has_an_intake(self):
+        """Nothing reaches the board unless the Director armed it: no issue, no PR, only the « Entrées » intake (no project) to Go from."""
+        said = []
+        settings = Settings.load(self.home, {**os.environ, "GUILDERY_HOME": str(self.home)})   # guildery.conf resolves INSTANCE_DIR
+        flow = ProposalFlow.for_tree(self.home, StateStore(self.home), settings, warn=lambda what, **f: said.append(what))
+        (ctx,) = flow.contexts()
+        self.assertEqual(said, [])
+        self.assertEqual((ctx.id, ctx.issues, ctx.prs), ("inklyne", False, False))
+        self.assertEqual((ctx.intake.project, ctx.intake.assignee, [g.id for g in ctx.intake.groups]), ("", None, ["a-cadrer"]))
+        self.assertEqual(ctx.intake.groups[0].go, "Cadrer")
+        raw = json.loads((SRC / "contexts/inklyne.json").read_text())
+        self.assertEqual(raw["status"], "declared-not-wired")   # Context does not expose status nor the branch tag yet
+        self.assertEqual(raw["branches"]["tag"], "g2")
+        self.assertNotIn("board.issues true", raw["_doc"])
 
     def test_systemd_units_run_this_home_as_the_instance(self):
         sd = SRC / "systemd"

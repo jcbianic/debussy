@@ -1,5 +1,5 @@
 {
-  "_doc": "The Inklyne production context of the Guildery instance, as DATA, read-only by the console v2 gateway (console2/MAPPING.md § 25). Declared, not wired: no session touches the product's repository until the instance is activated. Release train as in the live Guildery: work branches are cut from main, PRs go to the current release/* branch, promotion to main is the Director's. board.issues true: every open issue is a card at framing.",
+  "_doc": "The Inklyne production context of the Guildery instance, as DATA, read-only by the console v2 gateway (console2/MAPPING.md § 25). Declared, not wired: no session touches the product's repository until the instance is activated. Release train as in the live Guildery: work branches are cut from main, PRs go to the current release/* branch, promotion to main is the Director's. The board starts empty (board.issues false, board.prs false): no issue and no PR is a card by itself, only what the Director armed or took in through the « Entrées » intake (every open issue of the repository, offered, entered only by his Go). Branches carry the instance tag g2 (<card>-g2-<slug>).",
   "id": "inklyne",
   "label": "Inklyne",
   "status": "declared-not-wired",
@@ -8,10 +8,12 @@
     "from": "main",
     "pr_target": "release/1.3.10",
     "production": "main",
+    "tag": "g2",
     "pr_style": "a branch from the release branch, a PR to it"
   },
   "merge": "manual",
-  "board": { "issues": true },
+  "board": { "issues": false, "prs": false },
+  "intake": { "groups": [{ "id": "a-cadrer", "label": "À cadrer", "go": "Cadrer" }] },
   "workflow": {
     "steps": [
       { "id": "framing", "label": "Cadrage" },
