@@ -705,6 +705,18 @@ class Contexts(Case):
         self.assertEqual((c.id, c.label, c.repo, c.pr_target, [s.id for s in c.steps], c.wait_causes), ("tempo", "Tempo", "acme/shop", "staging", [s["id"] for s in TEMPO["workflow"]["steps"]], {"awaiting-verdict": "verdict"}))
         self.assertEqual([t["kind"] for t in c.train], ["work", "pr", "base"])
 
+    def test_context_reads_status_never_and_tag(self):
+        self.declare({**TEMPO, "status": "wired", "never": ["git push", "gh pr merge", "", 3], "branches": {**TEMPO["branches"], "tag": "g2"}})
+        (c,) = self.flow.contexts()
+        self.assertEqual((c.wired, c.never, c.tag), (True, ("git push", "gh pr merge"), "g2"))
+        self.declare({**TEMPO, "status": "declared-not-wired"})
+        (c,) = self.flow.contexts()
+        self.assertEqual((c.wired, c.never, c.tag), (False, (), ""))
+        for bad in ("G2", "g-2", "", "abcdefghi", 7):
+            self.declare({**TEMPO, "branches": {**TEMPO["branches"], "tag": bad}})
+            (c,) = self.flow.contexts()
+            self.assertEqual(c.tag, "", bad)
+
     def test_an_unusable_file_is_ignored_and_said_once(self):
         self.declare("{nope", "a.json")
         self.declare({**TEMPO, "id": "self"}, "b.json")

@@ -64,6 +64,7 @@ MAX_CARDS = 60         # per context
 CONTEXT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
+TAG = re.compile(r"^[a-z0-9]{1,8}\Z")
 LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 INTAKE_REF = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d{1,7})$")   # an intake item: <owner>/<repo>#<n>, the repository in the id
 INTAKE_MARK = "Entrée du contexte"   # the idea's line that ties its card to the intake item it came from
@@ -135,6 +136,9 @@ class Context:
     mine: str | None = None       # `board.prs_of`: only the PRs this login authored or is assigned
     prs: bool = True              # its PRs are cards by themselves; False (`board.prs: false`): one is a card only through a native card (its branch)
     intake: "Intake | None" = None
+    wired: bool = False           # `status: "wired"`: a session may work in its repository; any other status, the context is declared only
+    never: tuple[str, ...] = ()   # `never`: the commands no session of the context may run (git push, gh pr merge...)
+    tag: str = ""                 # `branches.tag`: the instance tag of its work branches (<card>-<tag>-<slug>), [a-z0-9]{1,8}, else empty
 
 
 @dataclass(frozen=True)
@@ -1168,7 +1172,9 @@ class ProposalFlow:
         mine = board.get("prs_of") if isinstance(board.get("prs_of"), str) and LOGIN.match(board["prs_of"]) else None
         return Context(cid, label.strip(), repos[0] if repos else None, target, tuple(steps), waits, self._train(path, target, doc.get("train")),
                        doc["merge"] if isinstance(doc.get("merge"), str) else None, repos, board.get("issues") is not False, mine,
-                       board.get("prs") is not False, self._intake(path, doc.get("intake")))
+                       board.get("prs") is not False, self._intake(path, doc.get("intake")), doc.get("status") == "wired",
+                       tuple(x for x in doc["never"] if isinstance(x, str) and x.strip()) if isinstance(doc.get("never"), list) else (),
+                       tag if isinstance(tag := (doc.get("branches") or {}).get("tag") if isinstance(doc.get("branches"), dict) else None, str) and TAG.match(tag) else "")
 
     def _intake(self, path: Path, raw) -> Intake | None:
         """`intake` of a context file: {project: "<owner>/<number>", assignee, groups: [{id, label, go, statuses: [..], resume?}]} (1 to 4 groups,
