@@ -39,6 +39,10 @@ that follow and cleared by a start or a resume (the supervision's `held` class, 
 ledger runtime/supervision/actions.jsonl {at, by: tick, verb: resume, card, run: <the new run>}, an incident's remedy.
 First, _tick_escalate.sweep: the escalations left unread in the Board Master's inbox, or whose route went back to the
 governor, forwarded to him (SUP-14).
+The engine also says what it does in the card's journal, `run` lines from `engine` (start, resume, held, told): a `held` once
+per hold (`held_said` in the state file, cleared by the next start or resume), never one per tick. A refused or failed write is
+a line of tick.log, nothing more. The `delivered` line is not written here: the landing is `_tick_land`'s, and card_time closes
+« atterrissage » on the land.* events.
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
@@ -62,7 +66,7 @@ MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is 
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
-               "retry_day": "", "retries": 0, "retry_backed": ""}
+               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -212,11 +216,18 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         try:
             r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:upto], str(p.home)), sender="engine")
             p.log(f"cards: {cid} {upto - st['told']} answer(s) told to {last.id} ({r.outcome})")
+            _say(p, x, cid, "told", run=last.id, why=_gist(answers[st["told"]:upto]))
+            if r.outcome == "resumed":
+                _say(p, x, cid, "resume", run=r.run, why="réponse du Directeur")
+                st["held_said"] = False
             st["told"] = upto
             done["told"] = done.get("told", 0) + 1
         except SessionError as e:   # Sessions.tell writes the message before any resume: unless it was invalid (2), it waits
             if e.code != 2:
+                _say(p, x, cid, "told", run=last.id, why=_gist(answers[st["told"]:upto]))
                 st["told"] = upto
+            if e.code == 3:
+                _held(p, x, cid, st, e)
             p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
     if acted:
         return
@@ -226,6 +237,8 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             done["delivered"] = done.get("delivered", 0) + 1
             return
         except SessionError as e:
+            if e.code == 3:
+                _held(p, x, cid, st, e)
             return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
     if last.running or (last.status == "stopped" and named != last.id):
         return
@@ -247,7 +260,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         s = x.sessions.open(role, _nudge(cid, last), resume=last.id)
     except SessionError as e:
         if e.code == 3:
-            _held(p, st, e)
+            _held(p, x, cid, st, e)
             return p.log(f"cards: {cid} resume held: {e.reason}")
         st["respawns"] += 1
         return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
@@ -257,6 +270,8 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
     except OSError as e:
         p.log(f"cards: {cid} resume not in the action ledger ({e})")
+    st["held_said"] = False
+    _say(p, x, cid, "resume", run=s.id, why=f"reprise {st['respawns']}/{CARD_AUTO_TRIES}")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 
@@ -267,18 +282,34 @@ def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -
                             budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
     except SessionError as e:
         if e.code == 3:
-            _held(p, st, e)
+            _held(p, x, cid, st, e)
         p.log(f"cards: {cid} {'held' if e.code == 3 else 'not started'} ({e.code}): {e.reason}")
         return False
     st["held_since"], st["held_why"] = "", ""
     p.log(f"cards: {cid} session {role} started ({s.id})")
+    st["held_said"] = False
+    _say(p, x, cid, "start", run=s.id)
     return True
 
 
-def _held(p: Pass, st: dict, e: SessionError) -> None:
-    """A refusal of the limits: held since the first one (kept), its cause."""
+def _say(p: Pass, x: Ports, cid: str, event: str, **fields) -> bool:
+    """One `run` line from the engine in the card's journal; a refusal or any failure of the write is a line of tick.log."""
+    fields = {k: str(v).strip()[:300] for k, v in fields.items() if v}
+    try:
+        x.cards.record(cid, "run", "engine", event=event, **fields)
+        return True
+    except Exception as e:   # the journal never stops the drive nor the other cards
+        p.log(f"cards: {cid} run line {event} not written ({type(e).__name__}: {e})")
+        return False
+
+
+def _held(p: Pass, x: Ports, cid: str, st: dict, e: SessionError) -> None:
+    """A refusal of the limits: held since the first one (kept), its cause; said in the card's journal once, on the transition
+    (`held_said` is cleared by the next start or resume)."""
     if not st["held_since"]:
         st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
+    if not st["held_said"]:
+        st["held_said"] = _say(p, x, cid, "held", why=e.reason)
 
 
 def _grants(p: Pass, cid: str) -> list[tuple[float, datetime | None]]:
@@ -300,6 +331,15 @@ def _granted_since(grants: list[tuple[float, datetime | None]], run) -> bool:
     """Whether a grant is dated after `run` started: it lifts that run's budget_exceeded."""
     start = moment.parse(run.started_at) if run.started_at else None
     return start is not None and any(at is not None and at > start for _, at in grants)
+
+
+def _gist(answers: list[dict]) -> str:
+    """What was relayed, in a few words: the verdict, question and option, or the text of each answer."""
+    out = []
+    for a in answers:
+        a = a if isinstance(a, dict) else {}
+        out.append(" ".join(str(a[k]) for k in ("verdict", "question", "option") if a.get(k)) + (f" « {a['text']} »" if a.get("text") else ""))
+    return " ; ".join(w.strip() for w in out if w.strip()) or "réponse vide"
 
 
 def _answers(x: Ports, cid: str) -> list[dict]:

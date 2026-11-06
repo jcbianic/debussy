@@ -70,6 +70,13 @@ class Cards(hb.Beat):
     def cards_log(self):
         return [l for l in self.log() if l.startswith("cards:")]
 
+    def runs_said(self, cid="d1"):
+        """The `run` lines of the card's journal (what the engine wrote), oldest first."""
+        return [e for e in self.beat()._ports.cards.thread(cid) if e["kind"] == "run"]
+
+    def hold(self, h, code=3, reason="pool plein"):
+        h._ports.sessions.open = lambda *a, **k: (_ for _ in ()).throw(SessionError(reason, code, "POOL"))
+
 
 class Spawn(Cards):
     def test_an_armed_orchestrated_card_without_a_run_starts_card_id_in_the_home(self):
@@ -142,6 +149,109 @@ class Spawn(Cards):
         h = self.beat()
         h._ports.cards = None
         h.step("cards")
+
+
+class RunLines(Cards):
+    """The engine says what it does to the card in the card's journal (`run` lines, from engine), and a failed write stops nothing."""
+
+    def test_a_start_writes_one_run_start_line_with_the_session_id(self):
+        self.armed()
+        self.step()
+        [(launch, _)] = self.opens()
+        [e] = self.runs_said()
+        self.assertEqual((e["from"], e["event"], e["run"]), ("engine", "start", launch.id))
+
+    def test_a_held_start_writes_one_held_line_over_two_passes_and_the_start_clears_it(self):
+        self.armed()
+        for _ in range(2):
+            h = self.beat()
+            self.hold(h)
+            h.step("cards")
+        [e] = self.runs_said()
+        self.assertEqual((e["event"], e["why"], e["from"]), ("held", "pool plein", "engine"))
+        self.assertTrue(self.state()["held_said"])
+        self.step()
+        self.assertEqual([e["event"] for e in self.runs_said()], ["held", "start"])
+        self.assertFalse(self.state()["held_said"])
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_held_card_that_starts_then_is_held_again_says_it_again(self):
+        self.armed()
+        h = self.beat()
+        self.hold(h)
+        h.step("cards")
+        self.step()
+        [(started, _)] = self.opens()
+        self.put(f"runtime/sessions/{started.id}.json", {**self.record(started.id), "status": "lost"})
+        h = self.beat()
+        self.hold(h)
+        h.step("cards")
+        self.assertEqual([e["event"] for e in self.runs_said()], ["held", "start", "held"])
+
+    def test_a_resume_writes_a_resume_line_with_the_try_and_the_run(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.step()
+        [(launch, _)] = self.opens()
+        [e] = self.runs_said()
+        self.assertEqual((e["event"], e["run"], e["why"]), ("resume", launch.id, "reprise 1/2"))
+
+    def test_a_held_resume_writes_held_once_and_the_later_resume_clears_it(self):
+        self.armed()
+        self.put_run(status="lost")
+        for _ in range(2):
+            h = self.beat()
+            self.hold(h)
+            h.step("cards")
+        self.assertEqual([e["event"] for e in self.runs_said()], ["held"])
+        self.assertEqual(self.state()["respawns"], 0)
+        self.step()
+        self.assertEqual([e["event"] for e in self.runs_said()], ["held", "resume"])
+        self.assertFalse(self.state()["held_said"])
+
+    def test_a_relay_writes_a_told_line_with_what_was_relayed(self):
+        self.armed()
+        self.put_run(status="running")
+        self.answer(verdict="go", text="vas-y")
+        self.step()
+        [e] = self.runs_said()
+        self.assertEqual((e["event"], e["from"], e["run"]), ("told", "engine", "r1"))
+        self.assertIn("go", e["why"])
+        self.step()
+        self.assertEqual(len(self.runs_said()), 1)
+
+    def test_a_relay_that_resumes_the_run_writes_told_and_the_resume(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual([(e["event"], e.get("run")) for e in self.runs_said()], [("told", "r1"), ("resume", launch.id)])
+
+    def test_a_classic_card_journal_is_never_written(self):
+        self.armed("c1", mode="classic")
+        self.put_run("c1", status="lost")
+        before = (self.home / "memory/log/cards/c1.jsonl").read_text()
+        self.step()
+        self.assertEqual((self.home / "memory/log/cards/c1.jsonl").read_text(), before)
+
+    def test_a_refused_write_is_logged_and_neither_the_drive_nor_the_other_cards_stop(self):
+        from guildery.service.card_journal import CardRefused
+        self.armed("d1")
+        self.armed("d2")
+        h = self.beat()
+        real = h._ports.cards.record
+
+        def record(cid, *a, **k):
+            if cid == "d1":
+                raise CardRefused(4, "unavailable: disk")
+            return real(cid, *a, **k)
+        h._ports.cards.record = record
+        h.step("cards")
+        self.assertEqual(sorted(self.record(l.id)["role"] for l, _ in self.opens()), ["card-d1", "card-d2"])
+        self.assertEqual([e["event"] for e in self.runs_said("d2")], ["start"])
+        self.assertTrue(any("d1" in l and "unavailable: disk" in l for l in self.cards_log()))
 
 
 class Told(Cards):
