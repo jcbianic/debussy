@@ -146,3 +146,16 @@ sont dans `app/utils/labels.ts` (objet `L`, auto-importé). Les écrans hors pé
 - le superviseur Debussy, la page Versions et « Mettre à jour » (ADR 0013) : volontairement pas repris, et retirés de la console. Redémarrer la console ou la
   passerelle se fait dans Instance › Machine › Services (commande `services-restart`), qui montre aussi le commit sur lequel tourne chaque pièce (console : son build ; passerelle : le commit lu au démarrage ; cœur et tick : la tête du checkout) face à la pointe de `origin/main` (`GET /api/services`). Le dépôt n'en contenait pas dans `proto/console`
   (seuls `CONSOLE_OUTPUT_DIR` / `CONSOLE_BUILD_DIR` dans `nuxt.config.ts` en gardent la trace, inoffensifs).
+
+## Orchestrateur / présentateur (convention des onglets et pages)
+
+Un écran qui lit le cœur et agit se découpe en quatre modules, du plus profond au plus mince :
+
+| Module | Où | Rôle | Testé |
+|---|---|---|---|
+| Règles d'affichage | `app/utils/<x>View.ts` | `present<X>(faits) → vm` pur : ce qui existe, ce qui est permis, les libellés. Sans Vue, sans route, sans passerelle. | `node --test`, sans navigateur |
+| Orchestrateur | `app/composables/use<X>Orchestrator.ts` | Le seul qui lit la passerelle (`useCardQuestions`… de `card-detail/slices`), la route, les capacités, les toasts et le clavier. Rend `{ vm, gestes }`. | par ses règles |
+| Présentateur | `app/components/**/<X>View.vue` | Props `vm` en entrée, émissions en sortie. Ni composable de données, ni `useToast`. Garde seulement l'état d'affichage (dépliages, curseur d'un explorateur). | rendu |
+| Montage | `app/components/**/<X>Pane.vue` | Appelle l'orchestrateur et passe `vm` au présentateur. | |
+
+Faits : Questions, Tests, Pistes, Échanges, Écrans (`ProofImages`), la page d'une carte (`useCardPageOrchestrator` + `useCardPageChrome`) et la barre latérale. Les onglets lisent une tranche étroite (`card-detail/slices.ts`) et non les ~50 membres de `useCardDetail`. Le lien du flux est `utils/streamLink.ts` (état par instance, testé avec une fausse source). Dans un `utils/`, nommer ses exports sans collision : Nuxt les auto-importe tous.
