@@ -1,6 +1,6 @@
 """Le login de la console v2 (côté passerelle) : les règles sont celles de `guildery.api.access` (hôtes, appareils, coupure, session, essais), construites
 sur guildery.conf et l'état ; les règles ne sont copiées de personne. Le cookie `guildery_console2` porte la valeur signée de l'ancienne console
-(`<user>.<expiry>.<hmac>`, secret de runtime/console.auth) : `bin/console passwd` le fait tourner, donc un mot de passe changé déconnecte tous les
+(`<user>.<expiry>.<hmac>`, secret de runtime/console.auth) : `bin/passwd` le fait tourner, donc un mot de passe changé déconnecte tous les
 appareils. La session dure CONSOLE_SESSION_H heures (6 par défaut) ; un cookie signé pour plus longtemps est refusé.
 
 Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pair loopback exigé) ; le navigateur ne voit que le cookie.
@@ -132,7 +132,7 @@ def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
     Un login.ok distant et chaque blocage, une fois, préviennent le Directeur (`login_notice`)."""
     s = session()
     if s.credentials() is None:
-        raise Refused(409, "Aucun identifiant enregistré : lance bin/console passwd.")
+        raise Refused(409, "Aucun identifiant enregistré : lance bin/passwd.")
     ip = (ip or "").strip()
     outcome, wait = s.login((user or "").strip(), password or "", ip)
     if outcome == "wait":
