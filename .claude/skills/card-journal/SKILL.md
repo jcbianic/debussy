@@ -134,8 +134,7 @@ the rules of each field are in **`H/departments/ops/charter.md` § *Frame an ide
 `title` (≤ 80), `problem` (≤ 300), `evidence` (2 to 4 lines ≤ 220), `change` (≤ 400), `files`, `expected_effect` (≤ 200),
 `size`, `risk` (≤ 250), `theme` (an id of `operating/improvement-themes.json`), `scope` (`instance|core|module:<id>`),
 `proof` (`{"types": […], "screens": […]}`, types from `operating/proofs.json`), optional `series`, `questions`.
-`framed_at` and `source` are filled in for you. The CLI refuses (2) an `files` path under `bin/console` or `bridge/console/`
-(console v1, on ice), an unknown theme, a text over its limit, a malformed question. A `kind: ux` card always carries
+`framed_at` and `source` are filled in for you. The CLI refuses (2) an unknown theme, a text over its limit, a malformed question. A `kind: ux` card always carries
 `capture-console` in `proof.types` and its screens in `proof.screens`. `questions`: 0 to 3; each has `id`
 (`[a-z0-9][a-z0-9_-]{0,31}`, never reused on the card), `text` (≤ 300), 2 to 4 `options` (`id` a to d, `label` ≤ 120),
 a `recommendation` (`option`, `why` ≤ 220). The rest of the framing applies the recommendation.

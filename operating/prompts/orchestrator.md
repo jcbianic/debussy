@@ -64,9 +64,8 @@ The sub-agents never write the journal (`card-designer` included). You are its o
   `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (`card build` creates it, branch `improve-{{CARD_ID}}`) and, during the duel, its -min sibling, created by you, not by `card build`.
   What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs, the
   conception's `brief.md`; `card-designer` writes only in its `conception/` folder).
-- Never target the console **v1** (`bin/console`, `bridge/console/`): it is on ice (`operating/ice.md`). A card, an
-  idea or a file under them is framed on the console v2 (`console2/`, `console2/gateway/`) or refused, said in the
-  framing's `problem`. `theme: console` and `kind: ux` mean the v2.
+- The console is `console2/` and its gateway `console2/gateway/` (the v1, `bin/console`, is retired): `theme: console`
+  and `kind: ux` mean it.
 - Never use `--force`, `git reset --hard`, `pkill -f` on a pattern. Never create or remove an `operating/NO_*` file.
   The one exception to the no-force rule: `git branch -D improve-{{CARD_ID}}-min` (§ 6, step 5), for that branch only.
 - Never ask a design question without `--topic conception`, and never ask a conception question twice for the same round.

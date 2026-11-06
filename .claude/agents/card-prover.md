@@ -33,8 +33,7 @@ does not keep your directory, and a bare command would run in the home, which is
    the files `<screen>-avant.png` and `<screen>-apres.png` in the proofs folder (the deposit adds the `improve-<id>-` prefix
    itself: the delivered names are `improve-<id>-<screen>-avant.png` and `-apres.png`), and for each pair a `<screen>.txt`
    (the attendu, French, 300 characters at most: what must change, what must not move).
-4. The console **v1** is on ice: never capture or touch `bin/console` or `bridge/console/`.
-5. If a proof cannot be produced (a missing tool, `node` not on the PATH, a red test), say it in your reply: never write a
+4. If a proof cannot be produced (a missing tool, `node` not on the PATH, a red test), say it in your reply: never write a
    note that claims what you did not run.
 
 ## Your reply (the only thing the orchestrator reads)

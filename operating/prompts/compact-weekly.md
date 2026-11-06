@@ -40,9 +40,7 @@ causes it>
 ## 2. The proposals — `memory/log/proposals/<day>.json`
 Valid JSON, exactly this shape, 1 to 4 proposals (plus at most one `kind: "ux"`,
 see the rules), most valuable first. `kind` is optional (`"process"` by
-default; `"ux"` = a change to the console v2, `console2/` and its gateway; the
-v1, `bin/console` / `bridge/console/*`, is on ice, `operating/ice.md`: never in
-`files`, no proposal targets it):
+default; `"ux"` = a change to the console, `console2/` and its gateway):
 ```json
 {"week_ending": "<YYYY-MM-DD>",
  "proposals": [{
