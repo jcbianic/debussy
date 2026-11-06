@@ -279,7 +279,9 @@ class Move:
 
 
 def last_run(runs: Sequence[RunFacts]) -> Optional[RunFacts]:
-    return max(runs, key=lambda r: (r.started_at, r.id)) if runs else None
+    """The latest run; within the same second (instants are written to the second) a running one is the later: a resume starts
+    as its run ends."""
+    return max(runs, key=lambda r: (r.started_at, r.status == "running", r.id)) if runs else None
 
 
 def next_move(identity: Optional[Identity], runs: Sequence[RunFacts], pending: int, rule: Rule, now: str, *,
