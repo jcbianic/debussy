@@ -368,8 +368,8 @@ On `main` the engine runs on Linux, under the systemd user units of
    10 min. Services are then started and checked with `bin/lib/svc
    start|restart|is-active <unit>` (systemctl on Linux, launchctl on macOS); a
    templated unit (`guildery-compact@…`, `guildery-stack@…`) has no plist.
-   Console v2 only (instance mauricio): `bin/console2 build` once, `bin/console
-   passwd` for the login, then `GUILDERY_INSTANCE=mauricio bin/launchd install
+   Console v2 only (instance mauricio): `bin/console2 build` once, `bin/passwd`
+   for the login, then `GUILDERY_INSTANCE=mauricio bin/launchd install
    tick gateway console2`: `install` writes the `GUILDERY_INSTANCE` it runs with
    into every agent it renders (launchd reads no profile; without it an agent
    starts the legacy instance), and `console2` never builds at start.

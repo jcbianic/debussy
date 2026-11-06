@@ -10,7 +10,7 @@
 #                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
 #                         .output.new en place avant le restart.
 # Chaque requête est admise par la passerelle (règles de la v1, voir
-# guildery.conf), puis soumise au login (formulaire /login, cookie guildery_console2 ; bin/console passwd).
+# guildery.conf), puis soumise au login (formulaire /login, cookie guildery_console2 ; bin/passwd).
 # Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
 # Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
 # bin/land, qui reverterait l'atterrissage.

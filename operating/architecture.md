@@ -90,6 +90,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `release_summary.py` | l'empreinte d'un jalon, quand régénérer, mode frugal, la trace L2, le prompt, ce qu'on garde ou note d'un échec | `fingerprint`, `wanted`, `frugal`, `trace`, `prompt`, `kept`, `failed` | la règle de `release_summaries.py` de la passerelle |
 | `switches.py` | les noms des interrupteurs et des lignes, la carte des fichiers-drapeaux, le texte de la ligne coupée et son heure, les phrases « déjà fait », la transition | `transition` et les constantes | les règles de `switches.py` et `release_cmd_switch.py` de la passerelle |
 | `budget_order.py` | une consigne de budget : modes, échéances (jusqu'à 8 jours), plafond, workers, note, refus ; son document, son message, ses étiquettes ; les niveaux actif ou expiré | `parse`, `Order`, `read` | les règles de budget de `release_cmd_switch.py` de la passerelle |
+| `password.py` | le login de la console : le document `runtime/console.auth` {user, salt, hash, secret} (octet pour octet celui de `bin/console passwd`), le hash PBKDF2-SHA256 à 300 000 tours, les règles de l'identifiant et du mot de passe ; sel et secret en paramètres | `digest`, `credentials`, `document`, `parse`, `user_refusal`, `password_refusal` | `pw_hash`, `passwd` de `bin/console`, `_pw_hash` et la lecture des identifiants de `api/access.py` |
 | `instance.py` | validité d'une nouvelle instance, son `instance.conf`, la découpe du roster (modèle « fork », déclaré remplacé par Roots, gardé tant qu'il sert) | `check_repo`, `keep_departments`, `instance_conf`, `cut_roster`, `cut_workflows`, `layout`, `plain` | la logique pure de `bin/instance-new` |
 
 ### 3.2 `repository` : ports et adaptateurs
@@ -140,6 +141,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `units.py` | démarrer, redémarrer, interroger un service Guildery quel que soit le gestionnaire | `Units`: `open`, `start`, `restart`, `state` | `bin/lib/svc` |
 | `launch_agents.py` | les services de la Guildery comme agents launchd (macOS) | `LaunchAgents`: `open`, `known`, `install`, `uninstall`, `status` | `bin/launchd` |
 | `doctor.py` | ce dont le moteur a besoin sur cette machine, vérifié | `Doctor`: `check` | `bin/doctor` |
+| `console_login.py` | le login de la console (v2) : lire l'identifiant enregistré, poser un nouveau mot de passe (nouveau sel, nouveau secret : tous les appareils se reconnectent ; écriture atomique 0600 par `StateStore`) ; la vérification d'un login reste `api.access.Session` | `ConsoleLogin`: `open`, `user`, `set` | `bin/console passwd` |
 | `instance_new.py`, `instance_link.py` | nouvelle instance en une commande ; l'instance et le moteur se parlent sur GitHub (modèle « fork », remplacé par Roots, gardé) | `InstanceNew`: `create`, `adopt`, `check` ; `InstanceLink`: `open`, `request`, `review_prs` | `bin/instance-new`, `bin/instance-request`, `bin/instance-prs` |
 
 Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`api`) :
@@ -180,6 +182,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 | `compact`, `sync`, `doctor`, `tls`, `launchd` | idem | `svc` | `lib/svc` |
 | `verify`, `testrun`, `ci_prep`, `auto_merge` | `verify`, `testrun`, `ci-prep`, `auto-merge` | `instance_new`, `instance_prs`, `instance_request` | `instance-new`, `instance-prs`, `instance-request` |
 | `land` | `land` | `tick` | `tick` (étapes 1 à 4b seulement) |
+| `passwd` | `passwd` (porté hors de `bin/console passwd`, pas de `.bash`) | | |
 
 ### 3.5 Le tick : « en cours de finalisation »
 

@@ -34,6 +34,7 @@ modules and the ports are in `operating/architecture.md`.
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments **→ Python: `src/guildery/service/demo.py`; `bin/serve-demo.legacy` = way back.** |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the console v1, **on ice** (`operating/ice.md`: not served, don't modify or target it unless the Director asks; improvements go to the v2, `console2/`). It was the Director's management page (see *Console*): `bin/console url` printed the link, `bin/console passwd` set its login |
+| `bin/passwd` | the console's login (the v2's; the v1 read the same file): asks the identifier (default `director`) and the password twice, hidden (never on the command line), then writes `runtime/console.auth` {user, salt, hash (PBKDF2-SHA256, 300 000 rounds), secret} at once, 0600; a new salt and secret each time, so every device logs in again; the same bytes `bin/console passwd` wrote, either reads the other's. Exit 0 set, 1 refused or given up (nothing written), 2 an argument **→ Python: `src/guildery/service/console_login.py`, rule `domain/password.py`; no `.bash` (ported out of `bin/console`).** |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one **→ Python: `src/guildery/service/tls.py`; `bin/tls.bash` = way back.** |
 | `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence; `bin/voice speak-serve` is the console's resident read-aloud worker (JSON lines and PCM frames on stdin/stdout, no port) |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
@@ -386,7 +387,7 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
 asks for the login set with `bin/console passwd` (identifier + password,
-PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
+PBKDF2 in `runtime/console.auth`; now `bin/passwd`, the same file, the v2's login); a signed cookie then keeps the device in for
 `CONSOLE_SESSION_H` hours (6 by default, on the LAN and through the VPN alike,
 the console v2's too; a cookie signed for longer is refused), and a new
 password logs every device out. Each login is an event, `login.ok` or

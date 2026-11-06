@@ -18,10 +18,8 @@ nothing: the audit and the use count of remote devices belong to whoever runs th
 """
 from __future__ import annotations
 
-import hashlib
 import hmac
 import ipaddress
-import json
 import math
 import re
 import threading
@@ -29,14 +27,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Union
 
+from guildery.domain import password as pw_rule
+
 SESSION_H = 6          # hours: CONSOLE_SESSION_H's default
 LOGIN_FAILS = 5        # failed logins per address…
 LOGIN_WINDOW_S = 900   # …within these seconds (sliding) lock it
-PBKDF2_ROUNDS = 300_000
+PBKDF2_ROUNDS = pw_rule.ROUNDS
 
 HOLD_FILE = "operating/REMOTE_HOLD"
 DEVICES_FILE = "operating/remote-devices.json"
-AUTH_FILE = "runtime/console.auth"
+AUTH_FILE = pw_rule.FILE
 
 REFUSALS = {
     "host": "Nom d'hôte non admis par la console : l'ajouter à CONSOLE_HOSTS, puis redémarrer la console.",
@@ -190,11 +190,11 @@ def login_refusal(wait: int) -> str:
 
 
 def _pw_hash(password: str, salt: str) -> str:
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), PBKDF2_ROUNDS).hex()
+    return pw_rule.digest(password, salt, PBKDF2_ROUNDS)
 
 
 class Session:
-    """The login: `<user>.<expiry>.<hmac>` cookies signed with the secret `bin/console passwd` rotates (a new password logs
+    """The login: `<user>.<expiry>.<hmac>` cookies signed with the secret `bin/passwd` rotates (a new password logs
     every device out; nothing is stored server-side), and the failed tries per address, in memory (a restart forgets them).
     The credentials are runtime/console.auth {user, salt, hash, secret}, read at each use."""
 
@@ -205,12 +205,8 @@ class Session:
         self._lock, self._gate = threading.Lock(), threading.Lock()
 
     def credentials(self) -> Optional[dict]:
-        """The login registered by `bin/console passwd`, None when there is none (or it is unreadable)."""
-        try:
-            a = json.loads(self._state.read(AUTH_FILE) or "")
-        except ValueError:
-            return None
-        return a if isinstance(a, dict) and {"user", "salt", "hash", "secret"} <= set(a) else None
+        """The login registered by `bin/passwd` (`domain/password.py`'s document), None when there is none (or it is unreadable)."""
+        return pw_rule.parse(self._state.read(AUTH_FILE))
 
     def cookie(self) -> Optional[str]:
         """A new session cookie for the registered user, None without credentials; it expires `session_s` from now."""

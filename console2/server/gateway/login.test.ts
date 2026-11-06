@@ -61,9 +61,9 @@ test("relais : mauvais mot de passe -> 401 avec la page de login et le message d
 });
 
 test("relais : aucun identifiant enregistré -> 409 et le message de la passerelle", async () => {
-  const r = await relayLogin({ coreUrl: "http://x", body: form, secure: false, fetch: core(409, { ok: false, error: { code: "conflict", message: "Aucun identifiant enregistré : lance bin/console passwd." } }).fetch });
+  const r = await relayLogin({ coreUrl: "http://x", body: form, secure: false, fetch: core(409, { ok: false, error: { code: "conflict", message: "Aucun identifiant enregistré : lance bin/passwd." } }).fetch });
   assert.equal(r.status, 409);
-  assert.match((r as { page: string }).page, /bin\/console passwd/);
+  assert.match((r as { page: string }).page, /bin\/passwd/);
 });
 
 test("relais : adresse bloquée (5 logins ratés en 15 min) -> 429 et le message de la passerelle, ni cookie ni « le cœur ne répond pas »", async () => {
