@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { healthProbe, landingBlock, servicesCommand, waitBack } from "./services.ts";
+import { consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
@@ -63,4 +63,48 @@ test("waitBack avec healthProbe : la passerelle seule redémarre, /api/health r�
   let i = 0;
   assert.equal(await waitBack(healthProbe(async () => answers[Math.min(i++, answers.length - 1)]), async () => {}, 10), true);
   assert.equal(i, 4);
+});
+
+// ── ce sur quoi chaque pièce tourne, face à la pointe de origin/main ──
+const same = { kind: "same" } as const;
+const view = {
+  remote: { sha: "aaaaaaa", source: "live" },
+  gateway: { sha: "bbbbbbb", relation: { kind: "behind", count: 2 } },
+  core: { sha: "ccccccc", relation: { kind: "ahead", count: 9 } },
+  console: { sha: "aaaaaaa", relation: same },
+} as const;
+
+test("la relation avec la pointe se dit en français simple", () => {
+  assert.equal(relationText({ kind: "same" }), "à jour");
+  assert.equal(relationText({ kind: "ahead", count: 9 }), "en avance de 9");
+  assert.equal(relationText({ kind: "behind", count: 2 }), "en retard de 2");
+  assert.equal(relationText({ kind: "unknown" }), "écart inconnu");
+});
+
+test("la pointe distante : le SHA, marquée « dernier fetch » quand ce n'est pas le direct, « inconnu » sans rien", () => {
+  assert.equal(remoteText({ sha: "aaaaaaa", source: "live" }), "aaaaaaa");
+  assert.equal(remoteText({ sha: "aaaaaaa", source: "fetched" }), "aaaaaaa (dernier fetch)");
+  assert.equal(remoteText({ source: "none" }), "inconnu");
+  assert.equal(remoteText(null), "inconnu");
+});
+
+test("trois lignes : console, passerelle, cœur et tick ; seules les deux premières se redémarrent", () => {
+  const rows = serviceRows(view, "aaaaaaa");
+  assert.deepEqual(rows.map((r) => r.key), ["console2", "gateway", "core"]);
+  assert.deepEqual(rows.map((r) => r.unit), ["console2", "gateway", undefined]);
+  assert.deepEqual(rows.map((r) => [r.commit, r.relation]), [["aaaaaaa", "à jour"], ["bbbbbbb", "en retard de 2"], ["ccccccc", "en avance de 9"]]);
+});
+
+test("la console non construite se dit « dev », sans relation ; sans vue, la console garde son commit et les autres le disent", () => {
+  assert.deepEqual(serviceRows({ ...view, console: undefined }, "dev")[0], { key: "console2", unit: "console2", commit: "dev", relation: null });
+  const rows = serviceRows(null, "abc1234def");
+  assert.deepEqual(rows[0], { key: "console2", unit: "console2", commit: "abc1234", relation: null });
+  assert.deepEqual(rows.slice(1).map((r) => [r.commit, r.relation]), [[null, null], [null, null]]);
+  assert.equal(serviceRows(null, "")[0]!.commit, "inconnu");
+});
+
+test("le commit de la console envoyé à la passerelle : un SHA seulement", () => {
+  assert.equal(consoleBuild("abc1234def"), "abc1234def");
+  assert.equal(consoleBuild("dev"), undefined);
+  assert.equal(consoleBuild(undefined), undefined);
 });

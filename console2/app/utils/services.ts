@@ -3,6 +3,35 @@
 import type { ReleaseCommand, ServiceUnit } from "../../contract-guildery/releases.ts";
 import { L } from "./labels.ts";
 
+// ── ce sur quoi chaque pièce tourne, face à la pointe de origin/main (GET /api/services, passerelle versions_view.py) ──
+export type Relation = { kind: "same" | "ahead" | "behind" | "unknown"; count?: number };
+export type Commit = { sha?: string; relation: Relation };
+export type ServicesVersions = { remote: { sha?: string; source: "live" | "fetched" | "none" }; gateway: Commit; core: Commit; console?: Commit };
+export type ServiceRow = { key: "console2" | "gateway" | "core"; unit: ServiceUnit | undefined; commit: string | null; relation: string | null };
+
+const SHA = /^[0-9a-f]{7,40}$/;
+
+// Le commit du build de la console (public.buildId) envoyé à la passerelle : un SHA seulement (« dev » : une console non construite).
+export const consoleBuild = (buildId: string | undefined): string | undefined => (buildId && SHA.test(buildId) ? buildId : undefined);
+
+export const relationText = (r: Relation): string =>
+  r.kind === "same" ? L.services.same : r.kind === "ahead" ? L.services.ahead(r.count ?? 0) : r.kind === "behind" ? L.services.behind(r.count ?? 0) : L.services.gap;
+
+// La pointe de origin/main : le SHA ; « dernier fetch » quand ce n'est pas la lecture en direct ; « inconnu » sans rien.
+export const remoteText = (remote: ServicesVersions["remote"] | null | undefined): string =>
+  !remote || !remote.sha ? L.services.unknown : remote.source === "fetched" ? `${remote.sha} ${L.services.lastFetch}` : remote.sha;
+
+// Les trois lignes du bloc. Le commit de la console est son build (« dev » dit tel quel, sans relation) : il se montre même quand la passerelle ne répond pas ;
+// celui de la passerelle et du cœur vient de la vue (null sans elle).
+export function serviceRows(view: ServicesVersions | null, buildId: string | undefined): ServiceRow[] {
+  const build = consoleBuild(buildId);
+  return [
+    { key: "console2", unit: "console2", commit: build ? build.slice(0, 7) : buildId || L.services.unknown, relation: build && view?.console ? relationText(view.console.relation) : null },
+    { key: "gateway", unit: "gateway", commit: view?.gateway.sha ?? null, relation: view ? relationText(view.gateway.relation) : null },
+    { key: "core", unit: undefined, commit: view?.core.sha ?? null, relation: view ? relationText(view.core.relation) : null },
+  ];
+}
+
 export const servicesCommand = (unit: ServiceUnit): ReleaseCommand => ({ kind: "services-restart", units: [unit] });
 
 type Landing = { task: string; title?: string; landing?: { phase: "queued" | "running" } };
