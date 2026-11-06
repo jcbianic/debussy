@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ExtensionView } from "../../contract-guildery/extensions";
 import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
-import { rowActions } from "~/utils/extensions";
+import { rowActions, setupShown } from "~/utils/extensions";
 import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
 // Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord se coupe et se rallume sur sa ligne ; la voix dit
@@ -95,7 +95,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
         </div>
         <p v-if="failure" class="err" role="alert">{{ failure }}</p>
 
-        <div v-if="voix(e)!.setup.state !== 'idle'" class="run" role="status">
+        <div v-if="setupShown(voix(e)!)" class="run" role="status">
           <p class="st"><UIcon :name="voix(e)!.setup.state === 'running' ? 'i-lucide-loader' : voix(e)!.setup.state === 'done' ? 'i-lucide-check' : 'i-lucide-triangle-alert'" class="size-4" />
             {{ SETUP_LABEL[voix(e)!.setup.state] }}</p>
           <pre class="mono">{{ voix(e)!.setup.tail.join('\n') }}</pre>

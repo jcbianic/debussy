@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExtensionView, VoiceExtView } from "../../contract-guildery/extensions.ts";
-import { rowActions } from "./extensions.ts";
+import { rowActions, setupShown } from "./extensions.ts";
 
 const discord = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "discord", label: "Discord", owner: "guildery", on: true, switchable: true, cut: null, ...over });
 
@@ -80,4 +80,16 @@ test("rowActions : rien d'installé, installation en cours, ou pas de voice-remo
   assert.equal(rowActions(voix({ voice: installed() }), ["voice-setup", "voice-state"]).remove, undefined);
   assert.equal(rowActions(voix(), CMDS).remove, undefined);   // la passerelle n'a rien dit de l'installation
   assert.equal(rowActions(discord(), CMDS).remove, undefined);
+});
+
+const voice = (setup: VoiceExtView["setup"], dictation = false, reading = false): VoiceExtView => ({ dir: "/v", dictation, reading, gpu: "", setup });
+
+test("setupShown : l'encart de l'installation suit l'état, sauf « terminée » quand plus rien n'est installé (après une désinstallation)", () => {
+  assert.equal(setupShown(voice({ state: "idle", tail: [] })), false);
+  assert.equal(setupShown(voice({ state: "running", tail: ["x"] })), true);
+  assert.equal(setupShown(voice({ state: "failed", tail: ["x"] })), true);
+  assert.equal(setupShown(voice({ state: "done", tail: ["x"] }, true, true)), true);
+  assert.equal(setupShown(voice({ state: "done", tail: ["x"] }, false, true)), true);
+  assert.equal(setupShown(voice({ state: "done", tail: ["x"] }, true, false)), true);
+  assert.equal(setupShown(voice({ state: "done", tail: ["x"] })), false);
 });

@@ -1,5 +1,5 @@
 // Réglages › Extensions : les gestes qu'une ligne offre. Pur (aucun navigateur), testé ; le panneau n'en décide rien, il affiche.
-import type { ExtensionCommand, ExtensionView } from "../../contract-guildery/extensions";
+import type { ExtensionCommand, ExtensionView, VoiceExtView } from "../../contract-guildery/extensions";
 import type { ReleaseCommand } from "../../contract-guildery/releases";
 import { SWITCHES, switchCommand } from "./switches.ts";
 
@@ -37,4 +37,11 @@ function removeAction(row: ExtensionView, commands: readonly ExtensionCommand[])
   const v = row.voice;
   if (!v || !commands.includes("voice-remove") || !(v.dictation || v.reading) || v.setup.state === "running") return {};
   return { remove: { label: "Désinstaller la voix", confirm: `Supprimer ce que la voix a installé dans ${v.dir || "VOICE_DIR"} : environnement Python, modèle Whisper et voix Piper, plusieurs Go. Il faudra réinstaller la voix pour dicter ou écouter de nouveau.` } };
+}
+
+// L'encart de la sortie de l'installation : en cours ou en échec, toujours ; « terminée » seulement tant que quelque chose est installé (après une
+// désinstallation dans le même processus, la passerelle garde l'état done : l'encart ne doit pas contredire la ligne « non installée »).
+export function setupShown(voice: VoiceExtView): boolean {
+  const s = voice.setup.state;
+  return s === "running" || s === "failed" || (s === "done" && (voice.dictation || voice.reading));
 }
