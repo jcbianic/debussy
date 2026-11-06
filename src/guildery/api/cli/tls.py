@@ -44,7 +44,7 @@ def main(argv: Sequence[str], *, home: Path | str, tls: Optional[Tls] = None) ->
         print(f"Autorité créée : {report.ca_dir}/ca.crt")
     if report.issued:
         print(f"Certificat serveur signé : {report.cert} ({report.san})")
-        print("La console le prend à son prochain démarrage : systemctl --user restart guildery-console guildery-console2")
+        print("La console le prend à son prochain démarrage : systemctl --user restart guildery-console2")
     print(f"Valable jusqu'au {report.expires} ; renouveler : bin/tls renew")
     print(_instructions(report.url, report.ca_dir))
     return 0

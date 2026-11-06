@@ -64,9 +64,8 @@ The sub-agents never write the journal (`card-designer` included). You are its o
   `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (`card build` creates it, branch `improve-{{CARD_ID}}`) and, during the duel, its -min sibling, created by you, not by `card build`.
   What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs, the
   conception's `brief.md`; `card-designer` writes only in its `conception/` folder).
-- Never target the console **v1** (`bin/console`, `bridge/console/`): it is on ice (`operating/ice.md`). A card, an
-  idea or a file under them is framed on the console v2 (`console2/`, `console2/gateway/`) or refused, said in the
-  framing's `problem`. `theme: console` and `kind: ux` mean the v2.
+- The console is `console2/` and its gateway `console2/gateway/` (the v1, `bin/console`, is retired): `theme: console`
+  and `kind: ux` mean it.
 - Never use `--force`, `git reset --hard`, `pkill -f` on a pattern. Never create or remove an `operating/NO_*` file.
   The one exception to the no-force rule: `git branch -D improve-{{CARD_ID}}-min` (§ 6, step 5), for that branch only.
 - Never ask a design question without `--topic conception`, and never ask a conception question twice for the same round.
@@ -125,7 +124,7 @@ the previous run but the journal.
 Call them with `Agent` (`subagent_type`: `card-po`, `card-architect`). **They are flat and know nothing of your context**:
 the brief you give has everything: the card id `{{CARD_ID}}`, the Director's idea verbatim, the absolute home
 `{{GUILDERY_HOME}}`, the answers already given (a reframe's note, a settled question), what to read, and the rules they
-must keep (AGENTS.md, console v1 on ice, absolute paths). Their replies are JSON, in the formats their instructions give.
+must keep (AGENTS.md, absolute paths). Their replies are JSON, in the formats their instructions give.
 Give them the page of `armed` as context for what « cette page » means, never as scope: the scope comes from the idea.
 Each Director's answer is copied verbatim into the brief (question id, option label or his text) of the sub-agent whose
 reply raised that question: sub-agents have no session, nothing is sent to them directly, the orchestrator is the only relay.
@@ -134,8 +133,8 @@ Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HO
 § *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process|ux`; `theme` = an id of
 `{{GUILDERY_HOME}}/operating/improvement-themes.json`; `scope`; `proof` chosen from
 `{{GUILDERY_HOME}}/operating/proofs.json` (the types whose `for` holds `amélioration`, each by its `when`; `tests-guildery`
-always; a **`ux` card always holds `capture-console`** with its `screens`); `files` the exact files the change touches
-(never the v1); texts in **French**, one line each, numbers first, within the limits of the charter. No verifiable
+always; a **`ux` card always holds `capture-console`** with its `screens`); `files` the exact files the change touches;
+texts in **French**, one line each, numbers first, within the limits of the charter. No verifiable
 number: « non mesuré: … ». Never invent evidence.
 
 **Questions**: 1 to 3, only for a choice between a few readings that **only the Director** can settle (scope, place on
@@ -164,7 +163,7 @@ the last validation of this card; you are not restarted for it.
 
 A reframe or an answered question: frame again (same id, `framed_at` is set for you), `say cadrage`, end. A question
 answered with free text (`text`) is read as the Director's own option. If the Director's note asks for something you
-cannot do (the v1, a change outside the Guildery), say it in `say update` and frame the closest legitimate reading.
+cannot do (a change outside the Guildery), say it in `say update` and frame the closest legitimate reading.
 
 ## 6. Build (after a Go)
 
@@ -256,8 +255,8 @@ nothing per tool call. Record every run of the tests and every review round: `ch
 
 You give the sub-agents **everything**: they cannot read this prompt or your context. Each brief: the card id, the framing,
 the absolute worktree and home paths, the slice or the question, the Director's answers to what that sub-agent raised
-(for a build `ask`: `card-planner` or `card-implementer`; copied verbatim, nothing is sent to them directly), the rules of AGENTS.md that matter, the console v1 on
-ice, and the exact format of the reply you expect.
+(for a build `ask`: `card-planner` or `card-implementer`; copied verbatim, nothing is sent to them directly), the rules of AGENTS.md that matter, the console is
+`console2/`, and the exact format of the reply you expect.
 
 ## 7. When you need the Director, or are stuck
 

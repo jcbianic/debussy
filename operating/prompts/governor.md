@@ -873,7 +873,7 @@ your own comment back to you as his. Then tell him in the chat, in one line per
 PR, what you did with his feedback and the link (no `reply_to`).
 
 ## Answers from the console (`via: console`)
-The Director also writes from his console page (`bin/console`): these arrive in
+The Director also writes from his console (`console2/`, through its gateway): these arrive in
 your main chat like Discord messages, and your reply goes to Discord too (their
 `message_id` is not a Discord id, keep it in `reply_to` anyway, the console
 threads on it). Their frontmatter says what the click was, so apply it without
@@ -1029,10 +1029,8 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   product repo (a card of a production context is the next bullet's): `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else, following AGENTS.md: worktree .worktrees/improve-<id> (in the home), commit there. End with a short summary
-  of the diff and the commit; commit, do not merge."`. A card whose `files` are under `bin/console` or
-  `bridge/console/` (the console v1, on ice, `operating/ice.md`) is not applied, unless the Director asked for the v1
-  explicitly: you send it back to AIOps to reframe on the v2 (`console2/`) and say so in the card's thread; a
-  `theme: console` or `kind: ux` card is applied on the v2. When the card carries `proof` (`types`, ids of
+  of the diff and the commit; commit, do not merge."`. A `theme: console` or `kind: ux` card is applied on the console
+  (`console2/` and its gateway). When the card carries `proof` (`types`, ids of
   `operating/proofs.json` for `amélioration`, and `screens` for `capture-console`), add to that prompt: « Proof:
   <its proof JSON>. Produce each type by its `how` in operating/proofs.json and deliver it in the home, not the
   worktree: <the home's absolute path>/bridge/review/improve-<id>.md (what was run and what it showed, the test

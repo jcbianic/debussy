@@ -7,7 +7,7 @@ field). scan(text) gives every hit as (line, matched word), a pattern only
 counting between letter boundaries: no letter right before nor after, so a
 hyphen is a boundary (« text-authenticity » hits) and « vérifié » never
 matches « vérifie » nor « vérifier ». in_scope(path) is the part of the
-product's tree the Livraison check reads (bin/console, notes_facts).
+product's tree the Livraison check reads (guildery.service._gh_facts).
 
     python3 bin/lib/copy_lexicon.py <file>…
 prints file:line:word for each hit, for drafts no repository holds (ads).

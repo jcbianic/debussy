@@ -15,7 +15,7 @@
     "operating/routines.json", "operating/workflows.json", "operating/pipeline.json",
     "operating/improvement-themes.json", "operating/modules.json",
     "operating/auto-mode.json", "operating/grill-calibration.md", "operating/release-moves.json",
-    "operating/release-priorities.json", "operating/release-summaries.json", "operating/skins/"]},
+    "operating/release-priorities.json", "operating/release-summaries.json"]},
   {"layer": "instance", "paths": [".gitattributes"],
    "note": "the fork's own: bin/instance-new writes its merge=ours lines (operating/instances.md § 3); this repository has none, and slice 4 retires it"},
   {"layer": "instance", "paths": ["README.md", "memory/decisions/"],

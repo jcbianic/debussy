@@ -2,7 +2,7 @@
 # gateway — la passerelle de la console v2 (console2/gateway/, FastAPI + uvicorn sous uv, Python 3.14).
 #   bin/gateway              sert sur 127.0.0.1:8910
 #   bin/gateway --reload     idem, relance à chaque modification (développement)
-# Écrit (POST /api/command) et, avec GATEWAY_LOOPS=auto et la v1 arrêtée, tient les boucles de fond de la v1 (loops.py). L'état lu est celui de GUILDERY_STATE_HOME (le checkout vivant), à défaut
+# Écrit (POST /api/command) et, avec GATEWAY_LOOPS=auto, tient les boucles de fond de la console (loops.py). L'état lu est celui de GUILDERY_STATE_HOME (le checkout vivant), à défaut
 # GUILDERY_HOME (celui de l'arbre d'où part ce script : un worktree a un runtime vide).
 # GATEWAY_HOST / GATEWAY_PORT changent l'écoute (127.0.0.1:8910 par défaut).
 set -euo pipefail

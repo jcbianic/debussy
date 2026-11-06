@@ -25,10 +25,9 @@ in the home checkout (`<home>` itself is the live Guildery: nothing of this card
    (red for the right reason), then the code, then the refactor. A slice touches only the framing's `files` (plus its
    tests and `tests/impact.json` when a new test needs a line). Order them so the first one is the walking skeleton.
 3. Respect the layers and the verb ratchet of `tests/test_architecture.py`; a hermetic test never touches the live home.
-4. The console **v1** (`bin/console`, `bridge/console/`) is on ice: no slice touches it.
-5. Say which proofs the card needs (`proof.types` of the framing, `<worktree>/operating/proofs.json` for their `how`) and
+4. Say which proofs the card needs (`proof.types` of the framing, `<worktree>/operating/proofs.json` for their `how`) and
    which test covers the change, so the prover and the note can name it.
-6. No slice is « refactor everything »: when the framing is too wide, plan its first part and say what is left.
+5. No slice is « refactor everything »: when the framing is too wide, plan its first part and say what is left.
 
 ## Product context
 When the brief says the card belongs to a product context (a repository other than the Guildery's, e.g. Tempo), the

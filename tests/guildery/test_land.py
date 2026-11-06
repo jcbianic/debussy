@@ -315,12 +315,6 @@ class ExitCodes(LandCase):
         self.assertIn("guildery-gateway not running before the merge", self.out.getvalue())
         self.assertEqual(self.events()[-1]["restarted"], ["guildery-responder", "guildery-console2"])
 
-    def test_the_console_v1_runs_nowhere_so_touching_it_restarts_nothing(self):
-        self.branch("v1", {"bin/console": "#!/usr/bin/env python3\nprint(1)\n", "bridge/console/a.js": "1\n"})
-        self.assertEqual(self.land_obj().land("v1"), 0, self.err.getvalue())
-        self.assertEqual(self.services.restarted, [])
-        self.assertEqual(self.events()[-1]["restarted"], [])
-
 
 class Restamp(LandCase):
     def run_cli(self, *args):

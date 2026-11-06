@@ -47,5 +47,5 @@ operating/ledger/
 bridge/conversations/
 # Demos (screenshots, videos, notes) produced for the Director.
 bridge/review/*
-# Source images the console assets were cut from.
+# Source images the console's logo (bridge/console/logo.png, read by the gateway) was cut from.
 bridge/console/*-source.*

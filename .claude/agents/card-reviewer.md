@@ -28,7 +28,7 @@ questions), nothing more, and only in the framing's `files` (plus their tests an
 file of `files` touched, or is the card half done? Any file outside it is a finding.
 **Standards**: `<worktree>/AGENTS.md`, `<worktree>/operating/architecture.md`, `<worktree>/GLOSSARY.md`: layers and the
 verb ratchet (`tests/test_architecture.py`), hermetic tests that fail on the old code and pass on the new, one-line commit
-messages, no change to `bin/console` or `bridge/console/` (console v1 on ice), no `operating/NO_*` created, no secret,
+messages, no `operating/NO_*` created, no secret,
 no personal data written in memory.
 Also: `git -C <home> status --porcelain` shows **nothing of this card** in the home (the card's code lives only in the
 worktree). A change in the home is a blocking finding.

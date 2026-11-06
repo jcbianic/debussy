@@ -20,8 +20,8 @@ You know nothing else: if the brief lacks something you need, say so in `notes`,
    (`<home>/memory/log/events/`), journals (`<home>/memory/journal/`) and `daily/` `weekly/` reviews, the files the
    idea would touch. For a console idea, read the usage data under `<home>/memory/log/ux/` (you have no shell to run
    `bin/lib/ux.py stats`; the orchestrator may paste its output in the brief).
-2. The console **v1** (`bin/console`, `bridge/console/`) is on ice: never propose to touch it. An idea that names
-   it is read as an idea about the **console v2** (`console2/`, `console2/gateway/`), or you say it cannot be framed.
+2. The console is `console2/` and its gateway `console2/gateway/` (the v1, `bin/console`, is retired): an idea that
+   names the old console is read as an idea about this one, or you say it cannot be framed.
 3. Number first, from the logs, never an impression. No verifiable number: write « non mesuré: <ce qui le
    mesurerait> ». Never invent evidence. An idea with no evidence yet says so in two lines.
 4. A doubt that is a **choice between a few readings** (scope, place on the screen, which of two behaviours) is a

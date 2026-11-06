@@ -130,8 +130,8 @@ def order(releases) -> list[str]:
 
 
 # ---------------------------------------------------------------- a PR's step on the board
-# The rule of the console's `prStage` (bridge/console/app.js); tests/fixtures/pr_stage_cases.json
-# pins both. Inputs as the page's `S`: `pr` (a release's PR: number, issues, state, merged, draft, head,
+# The rule of the console v1's `prStage` (its app.js, retired); tests/fixtures/pr_stage_cases.json,
+# frozen on it, pins this port. Inputs as the page's `S`: `pr` (a release's PR: number, issues, state, merged, draft, head,
 # review, last_commit, demo_due), `running` (the running sessions), `verdicts` (the Director's last
 # verdict per PR number) and `demos` (the media under bridge/review/, with `num`, `kind`, `path`).
 

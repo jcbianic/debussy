@@ -1,25 +1,22 @@
 """operating/NO_IMPROVE (Director, 2026-10-08): while it exists, no self-improvement
 job runs. bin/guildery refuses every improve-* (and leaves no Go in
-runtime/improve-queue/), the console refuses a Go, a Recadrer and a new idea (a
-« Pas maintenant » and a « Fermer » stay), bin/compact weekly and production run
-no session; each says the file's first line as the motif. The console's
-« Auto-amélioration » switch (/api/improve) writes and removes the file. The
-tick's skipped steps are in tests/test_tick_dry.py."""
+runtime/improve-queue/), bin/compact weekly and production run no session; each
+says the file's first line as the motif. The console's side (a Go, a Recadrer and
+a new idea refused, a « Pas maintenant » and a « Fermer » kept; the
+« Auto-amélioration » switch writing and removing the file) is
+tests/guildery/test_stage.py, test_switches.py and the gateway's test_commands.py
+and test_release_cmd_switch.py. The tick's skipped steps are in tests/test_tick_dry.py."""
 import json
 import os
 import shutil
 import subprocess
 import time
 import unittest
-from datetime import date
 from pathlib import Path
-from unittest import mock
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT, tmp_home
 from tests.test_doctor import farm, stub
 
-CONSOLE = load_script("console")
-PID = "2026-10-08-d98"
 MOTIF = "réécriture en cours"
 FLAG = f"  {MOTIF}  \nposé à la main, cette ligne n'est pas le motif\n"   # the motif is the first line, trimmed
 WORDING = f"auto-amélioration en pause (operating/NO_IMPROVE) : {MOTIF}"
@@ -82,83 +79,6 @@ class Spawn(unittest.TestCase):
         r = self.spawn("improve-x", "--force", "--force-unknown", "--", "apply")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("NO_IMPROVE", r.stderr)
-
-
-class ConsoleBoard(unittest.TestCase):
-    """bin/console act(): the board's gestures while the directive holds."""
-
-    def setUp(self):
-        self.home = home = tmp_home(self)
-        for g, v in (("HOME", home), ("INBOX", home / "bridge/inbox"), ("OUTBOX", home / "bridge/outbox"),
-                     ("LOG", home / "memory/log"), ("RUNTIME", home / "runtime"),
-                     ("NO_IMPROVE", home / "operating/NO_IMPROVE"),
-                     ("THEMES", home / "operating/improvement-themes.json"), ("wake", lambda: None)):
-            p = mock.patch.object(CONSOLE, g, v)
-            p.start()
-            self.addCleanup(p.stop)
-        p = mock.patch.object(CONSOLE.STATE, "bump", lambda: None)
-        p.start()
-        self.addCleanup(p.stop)
-        (home / "memory/log/proposals").mkdir(parents=True)
-        (home / f"memory/log/proposals/{PID}.json").write_text(json.dumps(
-            {"framed_at": date.today().isoformat(), "source": "director",
-             "proposals": [{"id": PID, "title": "Une carte", "files": ["bin/console"]}]}))
-        self.flag = home / "operating/NO_IMPROVE"
-
-    def inbox(self) -> list:
-        return sorted((self.home / "bridge/inbox").glob("*.md"))
-
-    def answer(self, answer: str):
-        return CONSOLE.act("/api/proposal", {"id": PID, "answer": answer, "note": "n"})
-
-    def test_go_and_reframe_refused(self):
-        self.flag.write_text(FLAG)
-        for answer in ("go", "reframe"):
-            with self.subTest(answer=answer):
-                with self.assertRaises(ValueError) as e:
-                    self.answer(answer)
-                self.assertEqual(str(e.exception), WORDING)
-        self.assertEqual(self.inbox(), [])
-
-    def test_later_and_close_still_accepted(self):
-        self.flag.write_text(FLAG)
-        for answer in ("later", "close"):
-            with self.subTest(answer=answer):
-                self.assertIn("id", self.answer(answer))
-        self.assertEqual(len(self.inbox()), 2)
-
-    def test_go_accepted_without_the_file(self):
-        self.assertIn("id", self.answer("go"))
-        self.assertEqual(len(self.inbox()), 1)
-
-    def test_idea_refused(self):
-        self.flag.write_text(FLAG)
-        with self.assertRaises(ValueError) as e:
-            CONSOLE.act("/api/idea", {"text": "Une idée de plus"})
-        self.assertEqual(str(e.exception), WORDING)
-        self.assertEqual(self.inbox(), [])
-        self.flag.unlink()
-        self.assertIn("id", CONSOLE.act("/api/idea", {"text": "Une idée de plus"}))
-        self.assertEqual(len(self.inbox()), 1)
-
-    def test_switch_pauses_then_resumes_the_board(self):
-        self.assertEqual(CONSOLE.act("/api/improve", {"off": True}), {"improve_off": True})
-        motif = self.flag.read_text().splitlines()[0]
-        self.assertTrue(motif.startswith("auto-amélioration en pause par le Director via la console "), motif)
-        with self.assertRaises(ValueError) as e:
-            self.answer("go")
-        self.assertEqual(str(e.exception), f"auto-amélioration en pause (operating/NO_IMPROVE) : {motif}")
-        self.assertEqual(self.inbox(), [])
-        self.assertEqual(CONSOLE.act("/api/improve", {"off": False}), {"improve_off": False})
-        self.assertFalse(self.flag.exists())
-        self.assertIn("id", self.answer("go"))
-        self.assertEqual(len(self.inbox()), 1)
-
-    def test_empty_file_refuses_without_a_motif(self):
-        self.flag.write_text("\n")
-        with self.assertRaises(ValueError) as e:
-            self.answer("go")
-        self.assertEqual(str(e.exception), "auto-amélioration en pause (operating/NO_IMPROVE)")
 
 
 class Compact(unittest.TestCase):
