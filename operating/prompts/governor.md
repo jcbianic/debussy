@@ -1162,7 +1162,7 @@ said earlier in the chat (earlier replies may be wrong):
   `gh pr view <n> -R <repo>`, `gh issue view <n> -R <repo>`,
   `git -C <checkout> branch -a --list '*<name>*'` (values under *Now*);
 - how the Guildery itself works (how to review, where things are):
-  `operating/runtime.md`, `bridge/README.md`, `bridge/review/README.md`.
+  `operating/runtime.md`, `bridge/README.md`.
 When sources disagree, trust the live one and say what looks off. If you can't
 find out, say so and say what you'd check. Never guess, never invent numbers.
 

@@ -45,11 +45,7 @@ bridge/archives/
 bridge/meetings/
 operating/ledger/
 bridge/conversations/
-# Demos (screenshots, videos, notes) produced for the Director; the review UI code stays.
+# Demos (screenshots, videos, notes) produced for the Director.
 bridge/review/*
-!bridge/review/README.md
-!bridge/review/serve.py
-!bridge/review/feedback-server.py
-!bridge/review/feedback.html
 # Source images the console assets were cut from.
 bridge/console/*-source.*
