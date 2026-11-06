@@ -462,8 +462,8 @@ def _card_split(svc: CardJournal, cid: str, args: list, out: TextIO, *, home, en
         ids = [flow.idea(x, parent=cid) for x in ideas]
     except FlowRefused as e:
         raise CardRefused({"conflict": 3, "unavailable": 4}.get(e.kind, 2), str(e)) from e
-    svc.record(cid, "ask", text="Toutes les sous-cartes sont livrées ou fermées : valides-tu ?", validate=True,
-               options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}], recommendation={"option": "a", "why": "les sous-cartes sont livrées"})
+    svc.record(cid, "ask", text=f"Cette carte est découpée en {len(ids)} sous-cartes : valide-la quand elles seront toutes livrées ou fermées (rien à faire avant).", validate=True,
+               options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}], recommendation={"option": "a", "why": "à valider une fois les sous-cartes livrées ou fermées"})
     return "\n".join(ids)
 
 

@@ -220,6 +220,9 @@ class Split(Card):
         self.assertEqual((j[first].parent, j[second].idea), (ID, "seconde"))
         self.assertTrue(j[ID].validating)
         self.assertIn("validation", self.run_card(ID, "thread")[1])
+        ask = [e for e in self.journal.thread(ID) if e["kind"] == "ask"][-1]   # shown to the Director at once: true at split time
+        self.assertEqual(ask["text"], "Cette carte est découpée en 2 sous-cartes : valide-la quand elles seront toutes livrées ou fermées (rien à faire avant).")
+        self.assertNotIn("sont livrées", ask["recommendation"]["why"])
 
     def test_split_takes_two_to_five_ideas_in_a_json_list(self):
         self.arm()
