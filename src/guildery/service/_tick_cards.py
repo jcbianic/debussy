@@ -51,10 +51,11 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes, moment, supervise_caps, supervision
+from guildery.domain import card_log, episodes, moment, supervise_caps, supervision
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
 from guildery.service.sessions import SessionError
+from guildery.service.supervision import landed_cards
 
 STEP = "3'' cards"
 CARD_AUTO_TRIES = supervision.AUTO_TRIES   # the supervision's restarts-spent class reads the same
@@ -62,11 +63,14 @@ STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
+CHILDREN_DONE = ("Read from the journal of card {cid} (not typed in this session): every child card is closed or landed. "
+                 "filles livrées ou fermées : ask --validate. Ask the Director to validate this meta card once, with "
+                 "`{home}/bin/guildery card {cid} ask --validate`.")
 MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
-               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False}
+               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False, "children_said": ""}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -82,7 +86,7 @@ def cards(p: Pass, x: Ports) -> None:
         p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
-    live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
+    live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close" and not j.delivered}
     if not live:
         return p.step(f"{STEP}: no orchestrated card")
     template = _template(p)
@@ -229,6 +233,18 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             if e.code == 3:
                 _held(p, x, cid, st, e)
             p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
+    kids = _open_children(p, x, j) if j.children else ()
+    if j.children and not kids and not acted and not j.validating and st["children_said"] != ",".join(j.children):
+        acted = True   # a mother: once every child is closed or landed, its run is told to ask the Director's validation, once
+        try:
+            r = x.sessions.tell(last.id, CHILDREN_DONE.format(cid=cid, home=p.home), sender="engine")
+            p.log(f"cards: {cid} children done, told to {last.id} ({r.outcome})")
+            st["children_said"] = ",".join(j.children)
+            done["told"] = done.get("told", 0) + 1
+        except SessionError as e:
+            if e.code != 2:
+                st["children_said"] = ",".join(j.children)
+            p.log(f"cards: {cid} children-done tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
     if acted:
         return
     if not last.running and any((p.runtime / "tell" / (last.session or last.id)).glob("*.md")):
@@ -242,7 +258,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
     if last.running or (last.status == "stopped" and named != last.id):
         return
-    waits = j.awaiting or j.ready or j.blocked or j.verdict == "later"
+    waits = j.awaiting or j.ready or j.blocked or j.verdict == "later" or kids
     if last.status == "done" and waits:
         return
     if held:
@@ -274,6 +290,11 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     _say(p, x, cid, "resume", run=s.id, why=f"reprise {st['respawns']}/{CARD_AUTO_TRIES}")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
+
+
+def _open_children(p: Pass, x: Ports, j) -> tuple[str, ...]:
+    """The children of mother `j` that are neither closed nor landed (a land.ok of improve-<child> in the event log)."""
+    return card_log.open_children(j, x.cards.journals(), landed_cards(p.home, set(j.children)))
 
 
 def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
