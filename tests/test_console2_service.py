@@ -1,5 +1,5 @@
 """J4: the console v2 as a service. The two units (guildery-gateway, guildery-console2) are
-well formed and in the spirit of guildery-console.service; bin/console2 serves the production
+well formed and in the spirit of guildery-tick.service; bin/console2 serves the production
 build, loopback unless the Director opens it, and never builds at start. node and pnpm are
 stand-ins that record their environment: nothing is started, nothing installed."""
 import configparser
@@ -33,7 +33,7 @@ class Units(unittest.TestCase):
                 exe = u["Service"]["ExecStart"]
                 self.assertNotIn(" ", exe, "no argument: bin/ holds the options")
                 self.assertTrue((ROOT / "bin" / os.path.basename(exe)).is_file())
-                self.assertEqual(os.path.dirname(exe), os.path.dirname(unit("guildery-console.service")["Service"]["ExecStart"]))
+                self.assertEqual(os.path.dirname(exe), os.path.dirname(unit("guildery-tick.service")["Service"]["ExecStart"]))
                 self.assertNotIn("Type", u["Service"], "a simple service: bin/land judges is-active")
                 for bad in ("ExecStartPre", "TimeoutStartSec"):
                     self.assertNotIn(bad, u["Service"], "no slow start: a long « activating » reverts the landing")
