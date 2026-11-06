@@ -10,7 +10,7 @@
 
 The steps of `land(slug)`:
   1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (300; 0: not at all) at most
-  2. rebase the branch on main in its worktree; a conflict: aborted, the files listed (2). The branch then becomes ONE commit
+  2. rebase the branch on main in its worktree (--reapply-cherry-picks: a landing reverted comes back); a conflict: aborted, the files listed (2). The branch then becomes ONE commit
      (`git commit-tree` of its tip's tree on main: the first subject, "(+N commits)", every subject in the body)
   3. syntax checks of the touched files (bash -n, compile, node --check, JSON); 3b. `bin/test --fast <touched files>` in the
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
@@ -180,7 +180,7 @@ class Land:
             raise ld.refuse(1, "nothing", f"no commit of {slug} is missing from main")
 
         # 2. Rebase on main, in the worktree.
-        a = w.run("rebase", "main")
+        a = w.run("rebase", "--reapply-cherry-picks", "main")   # a patch landed, then reverted, comes back; the plain rebase drops it
         if a.code:
             conflicted = w.out("diff", "--name-only", "--diff-filter=U")
             if busy(w):
@@ -188,7 +188,7 @@ class Land:
             conflicted = conflicted or (a.out + a.err).rstrip("\n")
             ld.raw_err(conflicted)
             raise ld.refuse(2, "conflict", f"rebase on main conflicts in: {flat(conflicted)}; resolve in {wt} "
-                                           f"(git rebase main), commit, rerun bin/land {slug}")
+                                           f"(git rebase --reapply-cherry-picks main), commit, rerun bin/land {slug}")
         if g.ok("diff", "--quiet", "main", slug):
             raise ld.refuse(1, "nothing", f"{slug} changes nothing against main once rebased (its commits cancel out)")
         tip = g.out("rev-parse", f"refs/heads/{slug}")
@@ -281,7 +281,7 @@ class Land:
                                                         f"stash {stash.sha} left")
                     raise ld.refuse(5, "inactive", f"{why}; reverted by {revert}, restarted again"
                                                    + (f", still inactive: {flat(chr(10).join(still))}" if still else "")
-                                                   + f". To land again: in {wt}, git rebase main, git revert {revert}, fix, "
+                                                   + f". To land again: in {wt}, git rebase --reapply-cherry-picks main, fix, "
                                                      f"commit, rerun bin/land {slug}")
                 raise ld.refuse(5, "inactive", f"{why}; the revert of {old}..{new} FAILED, main still holds it: the home "
                                                f"(git status) and the stash {stash.sha or '(none)'} need the Director")

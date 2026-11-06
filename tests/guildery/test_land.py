@@ -289,6 +289,18 @@ class ExitCodes(LandCase):
         self.assertEqual((ev["reason"], ev["landed"], ev["restarted"]), ("inactive", False, ["guildery-responder"]))
         self.assertIn("guildery-responder inactive after restart", ev["detail"])
         self.assertTrue(wt.exists())   # worktree and branch stay
+        self.assertIn("rebase --reapply-cherry-picks main", ev["detail"])
+        self.assertNotIn("git revert", ev["detail"])
+        # The hint works as written: no manual rebase, the squashed patch is reapplied over its own revert.
+        main = self.git("rev-list", "--reverse", "main")
+        self.services = FakeServices()
+        self.assertEqual(self.land_obj().land("r"), 0, self.err.getvalue())
+        self.assertTrue((self.home / "bin/responder").exists())
+        subjects = self.git("log", "--reverse", "--format=%s", f"{main.splitlines()[0]}..main").splitlines()
+        self.assertEqual(len(subjects), 3, subjects)
+        self.assertEqual(subjects[0], "change")
+        self.assertIn("Revert r landing", subjects[1])
+        self.assertEqual(subjects[2], "change")
 
     def test_units_follow_the_files_and_a_unit_not_running_is_named_not_restarted(self):
         self.services = FakeServices(down=["guildery-gateway"])
