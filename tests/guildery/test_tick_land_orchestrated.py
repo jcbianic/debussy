@@ -158,6 +158,43 @@ class Said(Orchestrated):
         self.assertEqual(list(self.mails()), [f"held-{SLUG}.md"])
 
 
+class Closure(Orchestrated):
+    """Slice 1 of operating/session-module.md (C5): the landing is told to card-<id> through Identities, then its session closes
+    as a drain: the run that carries « landed » ends, and the next cards step finds it closed for good."""
+
+    def closed(self):
+        p = self.home / f"memory/log/identities/closed/card-{CID}.json"
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def test_c5_a_landing_closes_the_session_once_its_last_turn_is_over(self):
+        self.ready()
+        self.run_of_card()
+        self.land()
+        [(resume, _)] = self.agent.launches
+        self.assertIn("landed (exit 0)", resume.prompt_file.read_text())
+        doc = json.loads((self.home / f"memory/log/identities/card-{CID}.json").read_text())
+        self.assertEqual((doc["state"], doc["closing"]["reason"], doc["closing"]["note"]), ("closing", "delivered", f"bin/land {SLUG} ok"))
+        self.agent.finish(resume.id, result="updated")
+        self.svc.wait(resume.id)
+        self.put("operating/prompts/orchestrator.md", "You run card {{CARD_ID}}.\n")
+        self.beat().step("cards")
+        self.assertEqual(self.closed()["closed"]["reason"], "delivered")
+        self.assertIn(f"cards: {CID} closed (delivered)", self.log())
+        self.assertEqual(len(self.agent.launches), 1)
+
+    def test_what_land_says_to_a_closed_session_is_escalated_not_told(self):
+        self.ready()
+        self.run_of_card()
+        self.put(f"memory/log/identities/closed/card-{CID}.json",
+                 {"v": 1, "name": f"card-{CID}", "role": f"card-{CID}", "thread": "", "state": "closed", "created_at": "x", "created_by": "tick",
+                  "charter": {}, "keys": [], "lineage": [], "closing": None,
+                  "closed": {"at": "2026-11-03T12:00:00+01:00", "by": "tick", "reason": "abandoned", "note": ""}})
+        self.run_answer = (2, "bin/land: refused (conflict)\n")
+        self.land()
+        self.assertEqual(self.told(), [])
+        self.assertEqual(list(self.mails()), [f"land-{SLUG}.md"])
+
+
 class Routed(Orchestrated):
     """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
     card-<id> is one message in the Board Master's inbox, no governor mail; a classic card and the hold keep their path."""

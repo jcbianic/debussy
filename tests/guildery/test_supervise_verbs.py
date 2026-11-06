@@ -349,6 +349,18 @@ class Nudge(Verbs):
         self.refused("rebase", card="c1")
         self.assertEqual(len(self.told(run)), 1)
 
+    def test_c9_a_nudge_to_a_closed_session_is_refused_not_queued(self):
+        # operating/session-module.md slice 1: the card landed, its session card-c1 is closed; the verb says so
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.put("memory/log/identities/closed/card-c1.json",
+                 {"v": 1, "name": "card-c1", "role": "card-c1", "thread": "", "state": "closed", "created_at": "x", "created_by": "tick",
+                  "charter": {}, "keys": [], "lineage": [], "closing": None,
+                  "closed": {"at": "2026-11-03T12:00:00+01:00", "by": "tick", "reason": "delivered", "note": ""}})
+        done = self.refused("nudge", card="c1", text="x")
+        self.assertIn("session fermée (delivered", done.reason)
+        self.assertEqual((self.resumes(), self.told(run)), ([], []))
+
     def test_the_board_master_does_not_nudge_and_custody_holds(self):
         self.card("c2")
         self.refused("nudge", self.bm, card="c2", text="x")
