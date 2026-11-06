@@ -34,8 +34,12 @@ mails say goes to its session by Sessions.tell (the last run of card-<id>), to t
 (exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path. A refusal by exit 2
 (the rebase conflicts) does not wake the session first: the tick opens a short session `card-rebase-<id>` in the card's worktree
 (operating/prompts/card-rebase.md: git rebase main, resolve, bin/test --fast, commit; no journal, never bin/land), budget
-CARD_REBASE_BUDGET_USD, its state in runtime/land.rebase/<slug>.json. It is told as above when the card has no worktree, no
-session or no prompt.
+CARD_REBASE_BUDGET_USD, its state in runtime/land.rebase/<slug>.json (tries, head, run, err). Each pass reads its outcome: a
+run still going is left alone; a held spawn (run "") is retried, no tell; a moved head is landed again by the usual re-arm
+(the state goes with the landing, exit 0); an unmoved head, a run that did not end `done`, or a rebase left in progress (aborted
+first, `git rebase --abort`) is told to the session once, as the old exit-2 tell with the short session's failure. REBASE_TRIES
+(2) short sessions per card, then the old tell with « 2 tries spent ». It is told as before when the card has no worktree,
+no session or no prompt.
 
 Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
 runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and w + m < POOL_MAX) the oldest becomes one `from:
@@ -55,6 +59,7 @@ from guildery.service.sessions import SessionError
 
 
 REBASE_PROMPT = "operating/prompts/card-rebase.md"
+REBASE_TRIES = 2   # short sessions card-rebase-<id> per card, the Director's choice (2026-11-06), then the orchestrator is told
 LAND_RETRIES = supervision.LAND_RETRIES   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
 
 
@@ -125,14 +130,15 @@ def _read(path: Path) -> str:
 
 
 def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
-    """improve-<id> -> (the journal, the id of the latest run of card-<id> or None, whether a run of it goes), for each orchestrated card."""
+    """improve-<id> -> (the journal, the id of the latest run of card-<id> or None, whether a run of it or of its card-rebase-<id> goes), for each orchestrated card."""
     journals = x.cards.journals() if x.cards is not None else {}
     rows = sorted((str(r.raw.get("started_at") or ""), r.role, r.id, str(r.raw.get("status") or ""))
                   for r in x.sessions.list(settle=False) if str(r.raw.get("role") or "").startswith("card-"))
     last: dict[str, tuple[str, str]] = {}
     for _, role, rid, status in rows:
         last[role] = (rid, status)
-    return {f"improve-{k}": (j, last.get(f"card-{k}", (None, ""))[0], last.get(f"card-{k}", (None, ""))[1] == "running")
+    return {f"improve-{k}": (j, last.get(f"card-{k}", (None, ""))[0],
+                             "running" in (last.get(f"card-{k}", (None, ""))[1], last.get(f"card-rebase-{k}", (None, ""))[1]))
             for k, j in journals.items() if j.mode == "orchestrated"}
 
 
@@ -155,29 +161,109 @@ def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, o
         p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
 
 
-def _rebase_open(p: Pass, x: Ports, slug: str, head: str, err: str) -> bool:
-    """A short session `card-rebase-<id>` in the card's worktree for a branch bin/land refused on a conflict (exit 2): its prompt
-    is operating/prompts/card-rebase.md with the worktree, the branch and bin/land's refusal; its state, runtime/land.rebase/<slug>.json
-    (tries, head, run, err). False, nothing written, when it cannot be opened (no worktree, no prompt, a held or refused spawn):
-    the caller tells the orchestrator."""
-    worktree = p.home / ".worktrees" / slug
+def _rebase_state(p: Pass, slug: str) -> dict:
     try:
-        template = (p.home / REBASE_PROMPT).read_text()
-    except OSError:
-        return False
-    if not worktree.is_dir():
-        return False
-    prompt = template.replace("{{WORKTREE}}", str(worktree)).replace("{{BRANCH}}", slug).replace("{{REFUSAL}}", err)
-    try:
-        s = x.sessions.open(f"card-rebase-{slug.removeprefix('improve-')}", prompt, cwd=str(worktree),
-                            budget_usd=p.settings.number("CARD_REBASE_BUDGET_USD", 3))
-    except SessionError as e:
-        p.log(f"land: card-rebase-{slug.removeprefix('improve-')} not opened ({e.code}): {e.reason}")
-        return False
+        doc = json.loads((p.runtime / "land.rebase" / f"{slug}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _rebase_write(p: Pass, slug: str, state: dict) -> None:
     p.mkdir(p.runtime / "land.rebase")
-    p.write(p.runtime / "land.rebase" / f"{slug}.json", json.dumps({"tries": 1, "head": head, "run": s.id, "err": err}) + "\n")
-    p.log(f"land: {slug} refused at {head[:12]} (exit 2), card-rebase-{slug.removeprefix('improve-')} opened ({s.id})")
-    return True
+    p.write(p.runtime / "land.rebase" / f"{slug}.json", json.dumps(state) + "\n")
+
+
+def _rebase_session(p: Pass, x: Ports, slug: str, err: str):
+    """Start `card-rebase-<id>` in the card's worktree on its prompt (operating/prompts/card-rebase.md: the worktree, the branch and
+    bin/land's refusal filled in). Raises SessionError (3: held, the caller retries) or OSError (no prompt)."""
+    worktree = p.home / ".worktrees" / slug
+    template = (p.home / REBASE_PROMPT).read_text()
+    prompt = template.replace("{{WORKTREE}}", str(worktree)).replace("{{BRANCH}}", slug).replace("{{REFUSAL}}", err)
+    return x.sessions.open(f"card-rebase-{slug.removeprefix('improve-')}", prompt, cwd=str(worktree),
+                           budget_usd=p.settings.number("CARD_REBASE_BUDGET_USD", 3))
+
+
+def _rebase_open(p: Pass, x: Ports, slug: str, head: str, err: str) -> str | None:
+    """A branch bin/land refused on a conflict (exit 2): a short session `card-rebase-<id>` instead of waking the orchestrator,
+    its state in runtime/land.rebase/<slug>.json. None: handled, nothing to tell (opened, or held for the next pass: state with
+    run ""). A text, "" or not: the orchestrator is told as before, with the text after the refusal (no worktree or prompt, a
+    spawn refused for another reason than a hold, the tries spent)."""
+    if not (p.home / ".worktrees" / slug).is_dir() or not (p.home / REBASE_PROMPT).is_file():
+        return ""
+    tries = int(_rebase_state(p, slug).get("tries") or 0)
+    cid = slug.removeprefix("improve-")
+    if tries >= REBASE_TRIES:
+        return f"The short session card-rebase-{cid} already had its {REBASE_TRIES} tries on this card ({REBASE_TRIES} tries spent): it is yours."
+    state = {"tries": tries + 1, "head": head, "run": "", "err": err}
+    try:
+        state["run"] = _rebase_session(p, x, slug, err).id
+    except OSError:
+        return ""
+    except SessionError as e:
+        if e.code != 3:
+            p.log(f"land: card-rebase-{cid} not opened ({e.code}): {e.reason}")
+            return f"The short session card-rebase-{cid} could not be opened ({e.reason}): it is yours."
+        p.log(f"land: card-rebase-{cid} held ({e.reason}), next pass")
+    else:
+        p.log(f"land: {slug} refused at {head[:12]} (exit 2), card-rebase-{cid} opened ({state['run']})")
+    _rebase_write(p, slug, state)
+    return None
+
+
+def _rebase_pending(worktree: Path) -> bool:
+    """Whether the worktree's git directory holds a rebase in progress (a `.git` file `gitdir: <path>`)."""
+    marker = _read(worktree / ".git")
+    gitdir = Path(marker.removeprefix("gitdir:").strip()) if marker.startswith("gitdir:") else worktree / ".git"
+    return (gitdir / "rebase-merge").is_dir() or (gitdir / "rebase-apply").is_dir()
+
+
+def _rebases(p: Pass, x: Ports, orch: dict, heads: dict[str, str]) -> None:
+    """Read each short session's outcome (runtime/land.rebase/*.json), before the landings. A held spawn (run "") is retried; a
+    run that goes is left alone; once it ended, a moved head is left to the usual re-arm, and an unmoved head, a run that is
+    not `done` or a rebase left in progress (aborted first) is told once to the card's orchestrator, who owns the branch from there."""
+    files = sorted((p.runtime / "land.rebase").glob("*.json"))   # glob on a missing folder: empty
+    if not files:
+        return
+    runs = {r.id: str(r.raw.get("status") or "") for r in x.sessions.list(settle=False)}
+    for f in files:
+        slug = f.stem
+        state = _rebase_state(p, slug)
+        if slug not in heads or slug not in orch or not state:   # landed or dropped elsewhere: nothing to follow
+            p.remove(f)
+            continue
+        journal, owner, _ = orch[slug]
+        cid, head, run, err = slug.removeprefix("improve-"), heads[slug], str(state.get("run") or ""), str(state.get("err") or "")
+        if state.get("said"):
+            continue
+        if not run:   # a spawn that was held: the same try again (the tries count it once)
+            if state.get("head") != head:
+                continue
+            try:
+                state["run"] = _rebase_session(p, x, slug, err).id
+            except (OSError, SessionError) as e:
+                p.log(f"land: card-rebase-{cid} still held: {getattr(e, 'reason', e)}")
+                continue
+            _rebase_write(p, slug, state)
+            p.log(f"land: {slug} card-rebase-{cid} opened ({state['run']}), was held")
+            continue
+        status = runs.get(run, "")
+        if status == "running":
+            continue
+        worktree = p.home / ".worktrees" / slug
+        aborted = _rebase_pending(worktree)
+        if aborted:
+            x.run(["git", "-C", str(worktree), "rebase", "--abort"], {})
+            p.log(f"land: {slug} left mid-rebase by card-rebase-{cid}, aborted")
+        if not aborted and state.get("head") != head:
+            continue   # the branch moved: the re-arm lands it
+        why = "its run did not end done" if status != "done" else "the branch is where it was"
+        _say(p, x, slug, f"land-{slug}",
+             f"`bin/land {slug}` refused, exit 2, at {str(state.get('head'))[:12]}: {err}\n\n"
+             f"The short session card-rebase-{cid} (run {run}) did not resolve it ({why}"
+             f"{', its rebase was left in progress and aborted' if aborted else ''}). Rebase or fix the branch in its worktree and commit: "
+             "the tick leaves this head alone until the branch moves, then lands the new one.", owner, journal is not None)
+        _rebase_write(p, slug, {**state, "said": True})
 
 
 def _land_improvements(p: Pass, x: Ports) -> None:
@@ -195,6 +281,8 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     orch = _orchestrated(x)
     ready: list[tuple[int, str]] = []
     refs = _git(x, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads/improve-*")
+    if not p.dry:
+        _rebases(p, x, orch, {line.partition(" ")[0]: line.partition(" ")[2] for line in refs.splitlines()})
     for line in refs.splitlines():
         slug, _, head = line.partition(" ")
         if not slug or "/" in slug:
@@ -261,7 +349,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     # The state first: whatever happens next, this head is not tried again.
     journal, owner, _ = orch.get(slug, (None, None, False))
     if code == 0:
-        p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug)
+        p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug, p.runtime / "land.rebase" / f"{slug}.json")
         if journal is not None:
             _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner, True)
     else:
@@ -275,13 +363,14 @@ def _land_improvements(p: Pass, x: Ports) -> None:
                 f"Nettoie la home, puis bin/land {slug} : le tick ne le retente pas tant que la branche n'a pas bougé.")
         if not x.notify(text):
             p.log(f"land: notify failed for {slug}")
-    elif code == 2 and journal is not None and owner is not None and _rebase_open(p, x, slug, head, err):
-        pass
     elif code not in (0, 1):
-        _say(p, x, slug, f"land-{slug}",
-             f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
-             + ("Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one."
-                if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner, journal is not None)
+        note = _rebase_open(p, x, slug, head, err) if code == 2 and journal is not None and owner is not None else ""
+        if note is not None:
+            _say(p, x, slug, f"land-{slug}",
+                 f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
+                 + (f"{note}\n\n" if note else "")
+                 + ("Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one."
+                    if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner, journal is not None)
     p.log(f"land: {1 if code == 0 else 0} landed ({slug} exit {code}), {more} more ready")
 
 

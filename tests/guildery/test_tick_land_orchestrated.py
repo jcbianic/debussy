@@ -211,6 +211,108 @@ class Rebase(Orchestrated):
         self.assertEqual(self.rebase_runs(), [])
         self.assertIn("refused, exit 5", self.told()[0])
 
+    # -- the passes after the short session was opened
+
+    def end_rebase(self, status="done"):
+        [run] = self.rebase_runs()
+        self.put(f"runtime/sessions/{run.id}.json", {**self.record(run.id), "status": status})
+        return run
+
+    def move_head(self, head="b" * 40):
+        self.git_.heads[SLUG], self.git_.ahead[head] = head, 1
+
+    def state(self):
+        return json.loads((self.home / f"runtime/land.rebase/{SLUG}.json").read_text())
+
+    def lands(self):
+        return [argv for argv, _ in self.runs if argv[-1] == SLUG]
+
+    def test_a_running_rebase_keeps_the_branch_and_tells_nothing(self):
+        self.land()
+        self.land()
+        self.assertEqual((len(self.lands()), len(self.rebase_runs()), self.mails()), (1, 1, {}))
+        self.assertEqual(len(self.told()), 1)   # the short session's own prompt, no tell
+
+    def test_a_rebase_that_moved_the_head_is_landed_by_the_existing_rearm(self):
+        self.land()
+        self.end_rebase()
+        self.move_head()
+        self.run_answer = (0, "landed\n")
+        self.land()
+        self.assertEqual(len(self.lands()), 2)
+        self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}.json").exists())
+
+    def test_a_rebase_that_left_the_head_is_told_with_the_short_session_failure(self):
+        self.land()
+        run = self.end_rebase()
+        self.land()
+        self.land()   # said once
+        [_, text] = self.told()
+        self.assertIn(f"card-rebase-{CID}", text)
+        self.assertIn(run.id, text)
+        self.assertIn("did not resolve", text)
+        self.assertIn("bin/land: refused (conflict)", text)
+        self.assertEqual(len(self.lands()), 1)
+
+    def test_a_failed_short_session_at_the_same_head_is_told_too(self):
+        self.land()
+        self.end_rebase("failed")
+        self.land()
+        self.assertIn("did not resolve", self.told()[-1])
+
+    def test_a_worktree_left_mid_rebase_is_aborted_then_told(self):
+        self.land()
+        self.end_rebase()
+        gitdir = self.home / "gitdir-of-wt"
+        (gitdir / "rebase-merge").mkdir(parents=True)
+        (self.worktree / ".git").write_text(f"gitdir: {gitdir}\n")
+        self.land()
+        aborts = [argv for argv, _ in self.runs if "rebase" in argv]
+        self.assertEqual(aborts, [["git", "-C", str(self.worktree), "rebase", "--abort"]])
+        self.assertIn("did not resolve", self.told()[-1])
+
+    def test_a_clean_worktree_is_not_aborted(self):
+        self.land()
+        self.end_rebase()
+        (self.worktree / ".git").write_text(f"gitdir: {self.home / 'nowhere'}\n")
+        self.land()
+        self.assertEqual([argv for argv, _ in self.runs if "rebase" in argv], [])
+
+    def test_two_tries_spent_go_straight_to_the_orchestrator(self):
+        self.put(f"runtime/land.rebase/{SLUG}.json", {"tries": 2, "head": "c" * 40, "run": "old", "err": "x", "said": True})
+        self.land()
+        self.assertEqual(self.rebase_runs(), [])
+        [text] = self.told()
+        self.assertIn("2 tries spent", text)
+        self.assertIn(f"`bin/land {SLUG}` refused, exit 2", text)
+
+    def test_the_second_try_is_the_last_one(self):
+        self.land()
+        self.end_rebase()
+        self.move_head()
+        self.land()   # the refusal at the new head: the second short session
+        self.assertEqual((len(self.rebase_runs()), self.state()["tries"], self.state()["head"]), (2, 2, "b" * 40))
+        self.assertEqual(self.mails(), {})
+
+    def test_a_held_spawn_opens_on_the_next_pass(self):
+        self.put("operating/PAUSE", "")
+        self.land()
+        self.assertEqual((self.rebase_runs(), self.mails()), ([], {}))
+        self.assertEqual(len(self.told()), 0)
+        self.assertEqual(self.state(), {"tries": 1, "head": HEAD, "run": "", "err": "bin/land: refused (conflict)"})
+        (self.home / "operating/PAUSE").unlink()
+        self.land()
+        [run] = self.rebase_runs()
+        self.assertEqual(self.state(), {"tries": 1, "head": HEAD, "run": run.id, "err": "bin/land: refused (conflict)"})
+        self.assertEqual(len(self.lands()), 1)
+        self.assertEqual(len(self.told()), 1)   # the short session's prompt
+
+    def test_a_branch_that_is_gone_drops_its_state(self):
+        self.land()
+        del self.git_.heads[SLUG]
+        self.land()
+        self.assertFalse((self.home / f"runtime/land.rebase/{SLUG}.json").exists())
+
 
 class Routed(Orchestrated):
     """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
