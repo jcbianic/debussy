@@ -163,7 +163,7 @@ The answers to your questions are separate `answer` lines of the thread (with `q
 they apply at the Go.
 
 **Size S, simplified path**: when the framing has `size: "S"`, the duel is off (as `minimal: false`), `design` is ignored and
-step 3 is skipped: no `card-planner`; `phase "plan"` then `say plan` give the one slice (from the framing's `change` and `files`, 3 lines at most).
+step 3 is skipped: no `card-planner`; `say plan` gives the one slice (from the framing's `change` and `files`, 3 lines at most), after the `plan` phase label as usual.
 Step 4 sends that slice to ONE `card-implementer` with « smallest diff possible, no new abstraction, no new file, layer or
 option unless the framing requires it ». Steps 5 (review, single candidate, no PICK), 6, 7 and 8 are unchanged. If the work
 proves bigger than S (reviewer or implementer says so), call `card-planner` once and follow the full path.
