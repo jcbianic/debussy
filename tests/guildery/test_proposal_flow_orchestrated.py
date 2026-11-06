@@ -81,8 +81,8 @@ class Reading(Case):
         c = self.card()
         self.assertEqual((c["stage"], c["why"], c.step, c["who"]), ("building", "construction", "building", "guildery"))
         self.assertEqual(c.verdicts, {"close"})
-        self.write("phase", label="les tests")
-        self.assertEqual(self.card()["why"], "construction : les tests")
+        self.write("phase", label="revue")
+        self.assertEqual(self.card()["why"], "construction : revue")
         self.assertEqual(self.card()["reply"]["answer"], "go")
 
     def test_a_dead_orchestrator_after_a_go_stalls_the_card(self):

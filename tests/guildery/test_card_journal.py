@@ -67,6 +67,8 @@ class Case(unittest.TestCase):
 
 
 class Recording(Case):
+    PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")
+
     def test_armed_creates_the_journal_one_line_and_an_event(self):
         e = self.arm()
         self.assertEqual(self.lines(), [e])
@@ -117,6 +119,59 @@ class Recording(Case):
         self.j.record(ID, "answer", sender="director", verdict="close")
         self.assertEqual(self.refused(self.j.record, ID, "ask", **q).code, 3)
         self.j.record(ID, "say", type="update", text="still free")   # say stays open on a closed card
+
+    def test_a_run_line_is_the_engines_and_logged(self):
+        self.arm()
+        e = self.j.record(ID, "run", sender="engine", event="held", run="r2", why="pool plein")
+        self.assertEqual((e["from"], e["kind"], e["event"], e["run"], e["why"]), ("engine", "run", "held", "r2", "pool plein"))
+        self.assertEqual(self.lines()[-1], e)
+        self.assertEqual(self.events()[-1], {"ts": "2026-11-04T23:30:00+01:00", "kind": "card.run", "card": ID, "from": "engine", "event": "held", "run": "r2"})
+        self.assertEqual(self.refused(self.j.record, ID, "run", event="start").code, 2)   # the orchestrator may not write a run
+        self.assertEqual(self.refused(self.j.record, ID, "run", sender="engine", event="stop").code, 2)
+        self.assertEqual(len(self.lines()), 2)
+        self.assertEqual([x["kind"] for x in self.j.thread(ID)], ["armed", "run"])   # and the thread carries it
+
+    def test_run_needs_an_orchestrated_card_and_no_switch_holds_the_engine(self):
+        self.assertEqual(self.refused(self.j.record, ID, "run", sender="engine", event="start").code, 1)
+        self.arm(mode="classic")
+        self.assertEqual(self.refused(self.j.record, ID, "run", sender="engine", event="start").code, 3)
+        self.arm("d2")
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        self.j.record("d2", "run", sender="engine", event="start")   # NO_IMPROVE holds the orchestrator, not the engine
+        self.assertEqual(self.refused(self.j.record, "d2", "agent", role="po", state="start").code, 3)
+
+    def test_agent_and_check_lines_are_the_orchestrators_and_logged(self):
+        self.arm()
+        a = self.j.record(ID, "agent", role="implementer", state="end", cost_usd=1.25, note=" slice 1 ")
+        self.assertEqual((a["role"], a["state"], a["cost_usd"], a["note"]), ("implementer", "end", 1.25, "slice 1"))
+        c = self.j.record(ID, "check", what="tests", ok=False, text="2 failed")
+        self.assertEqual(self.events()[-2:], [
+            {"ts": "2026-11-04T23:30:00+01:00", "kind": "card.agent", "card": ID, "from": "orchestrator", "role": "implementer", "state": "end"},
+            {"ts": "2026-11-04T23:30:00+01:00", "kind": "card.check", "card": ID, "from": "orchestrator", "what": "tests", "ok": False}])
+        self.assertEqual(self.lines()[1:], [a, c])
+        self.assertEqual(self.refused(self.j.record, ID, "agent", sender="engine", role="po", state="start").code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "agent", role="boss", state="start").code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "check", what="tests", ok="yes", text="x").code, 2)
+        self.assertEqual(len(self.lines()), 3)
+
+    def test_a_new_phase_must_be_in_the_closed_list(self):
+        self.arm()
+        for label in ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage"):
+            self.assertEqual(self.j.record(ID, "phase", label=f" {label} ")["label"], label)
+        e = self.refused(self.j.record, ID, "phase", label="truc")
+        self.assertEqual(e.code, 2)
+        self.assertEqual(e.lines, (f"label: one of {'|'.join(self.PHASES)}",))
+        self.assertEqual(self.refused(self.j.record, ID, "phase", label="Plan").code, 2)
+        self.assertEqual(self.refused(self.j.record, ID, "phase", label="").code, 2)
+        self.assertEqual(len(self.lines()), 9)
+        self.assertEqual(self.j.journals()[ID].phase, "atterrissage")
+
+    def test_an_old_journal_with_a_free_phase_still_reads(self):
+        self.arm()
+        with open(self.home / f"memory/log/cards/{ID}.jsonl", "a") as f:
+            f.write(json.dumps({"at": "2026-11-04T23:31:00+01:00", "from": "orchestrator", "kind": "phase", "label": "truc"}) + "\n")
+        self.assertEqual(self.j.journals()[ID].phase, "truc")
+        self.assertEqual(self.j.thread(ID)[-1]["label"], "truc")
 
     def test_a_design_question_carries_its_topic_in_the_line_and_the_event(self):
         self.arm()

@@ -360,6 +360,81 @@ class QuestionId(unittest.TestCase):
         self.assertEqual(L.question_id(Lines().ask("q2").rows), "q1")
 
 
+class TimingKinds(unittest.TestCase):
+    """`run`, `agent` and `check`: the lines that time the card (the engine's runs, the sub-agents, the checks); the fold ignores them."""
+    def test_the_closed_lists(self):
+        self.assertEqual(L.PHASES, ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage"))
+        self.assertEqual(L.RUN_EVENTS, ("start", "resume", "held", "told", "delivered"))
+        self.assertEqual(L.AGENT_ROLES, ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other"))
+        self.assertEqual((L.AGENT_STATES, L.CHECKS), (("start", "end"), ("tests", "review")))
+        self.assertTrue({"run", "agent", "check"} <= set(L.KINDS))
+
+    def test_valid_lines(self):
+        r = Lines().armed().add("run", "engine", event="start").add("run", "engine", event="held", why="pool plein", run="r1").add(
+            "agent", role="implementer", state="start").add("agent", role="other", state="end", cost_usd=0.42, note="slice 1").add(
+            "agent", role="po", state="end", cost_usd=0).add("check", what="tests", ok=True, text="12 passed").add(
+            "check", what="review", ok=False, text="deux remarques")
+        for row in r.rows:
+            self.assertEqual(L.entry_faults(row), [], row)
+
+    def test_run_faults(self):
+        base = Lines().add("run", "engine", event="resume").rows[0]
+        self.assertEqual(L.entry_faults(base | {"event": "nope"}), [f"event: one of {'|'.join(L.RUN_EVENTS)}"])
+        self.assertEqual(L.entry_faults({k: v for k, v in base.items() if k != "event"}), [f"event: one of {'|'.join(L.RUN_EVENTS)}"])
+        self.assertEqual(L.entry_faults(base | {"run": ""}), ["run: empty"])
+        self.assertEqual(L.entry_faults(base | {"run": 3}), ["run: not text"])
+        self.assertEqual(L.entry_faults(base | {"why": ""}), ["why: empty"])
+        self.assertEqual(L.entry_faults(base | {"why": "w" * 301}), ["why: 301 > 300"])
+        self.assertEqual(L.entry_faults(base | {"from": "bot"}), [f"from: one of {'|'.join(L.SENDERS)}"])
+
+    def test_agent_faults(self):
+        base = Lines().add("agent", role="reviewer", state="end", cost_usd=1.5).rows[0]
+        self.assertEqual(L.entry_faults(base | {"role": "boss"}), [f"role: one of {'|'.join(L.AGENT_ROLES)}"])
+        self.assertEqual(L.entry_faults({k: v for k, v in base.items() if k != "role"}), [f"role: one of {'|'.join(L.AGENT_ROLES)}"])
+        self.assertEqual(L.entry_faults(base | {"state": "mid"}), [f"state: one of {'|'.join(L.AGENT_STATES)}"])
+        for bad in ("1", True, -0.1, None):
+            self.assertEqual(L.entry_faults(base | {"cost_usd": bad}), ["cost_usd: not a number >= 0"], bad)
+        self.assertEqual(L.entry_faults(base | {"note": "n" * 301}), ["note: 301 > 300"])
+        self.assertEqual(L.entry_faults(base | {"note": " "}), ["note: empty"])
+
+    def test_check_faults(self):
+        base = Lines().add("check", what="tests", ok=True, text="ok").rows[0]
+        self.assertEqual(L.entry_faults(base | {"what": "lint"}), [f"what: one of {'|'.join(L.CHECKS)}"])
+        self.assertEqual(L.entry_faults(base | {"ok": "yes"}), ["ok: not a boolean"])
+        self.assertEqual(L.entry_faults({k: v for k, v in base.items() if k != "ok"}), ["ok: not a boolean"])
+        self.assertEqual(L.entry_faults(base | {"text": ""}), ["text: empty"])
+        self.assertEqual(L.entry_faults(base | {"text": "t" * 301}), ["text: 301 > 300"])
+
+    def test_an_old_free_label_phase_still_folds(self):
+        self.assertEqual(L.entry_faults(Lines().add("phase", label="truc").rows[0]), [])   # the closed list is checked when writing, not here
+        self.assertEqual(Lines().armed().add("phase", label="truc").fold().phase, "truc")
+
+    def test_the_fold_is_the_same_with_them_in_the_journal(self):
+        def journey(timing):
+            r = Lines().armed().frame("q1")
+            if timing:
+                r.add("run", "engine", event="start")
+            r.ask("q2").answer(question="q1", option="a")
+            if timing:
+                r.add("run", "engine", event="told").add("agent", role="planner", state="start")
+            r.answer(verdict="go").add("phase", label="implémentation").build()
+            if timing:
+                r.add("agent", role="implementer", state="end", cost_usd=2).add("check", what="tests", ok=True, text="vert")
+            r.proof().add("ask", id="q9", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                          recommendation={"option": "a", "why": "w"}, validate=True)
+            r.answer(verdict="validate").add("ready")
+            if timing:
+                r.add("run", "engine", event="delivered")
+            return r.fold()
+
+        with_, without = journey(True), journey(False)
+        for f in ("mode", "awaiting", "validating", "validated", "ready", "proofs", "blocked", "phase", "open_questions", "reframing",
+                  "verdict"):
+            self.assertEqual(getattr(with_, f), getattr(without, f), f)
+        self.assertEqual((with_.phase, with_.awaiting, with_.validated, with_.open_questions), ("implémentation", "director", True, ("q2",)))
+        self.assertGreater(with_.last_at, without.last_at)   # a timing line is a line: it moves last_at only
+
+
 class BoardMode(unittest.TestCase):
     def test_board_mode_is_orchestrated_unless_classic_or_the_prompt_is_missing(self):
         self.assertEqual(L.ORCHESTRATOR, "operating/prompts/orchestrator.md")

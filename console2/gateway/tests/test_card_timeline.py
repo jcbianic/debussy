@@ -9,7 +9,6 @@ from test_card_dag import SESSION, TRANSCRIPT, tline, uline
 from test_card_exchanges import CLASSIC, ID, JOURNAL, QUESTIONS, ask, write   # noqa: F401 (fixtures)
 from test_commands import gw, restore, signed_in, tree, wakes   # noqa: F401 (fixtures)
 
-from guildery.domain import card_log
 from guildery_gateway import dag as dag_mod
 
 
@@ -100,19 +99,18 @@ def test_a_classic_card_has_no_timeline_and_keeps_its_journal(client):
     assert "timeline" not in d and "exchanges" not in d and isinstance(d["journal"], list)
 
 
-@pytest.mark.parametrize("accepted", [False, True])
-def test_a_run_agent_or_check_line_of_the_journal_is_not_an_exchange(client, monkeypatch, accepted):
-    """Tant que `card_log` ne connaît pas ces lignes, `thread` les écarte ; dès qu'il les accepte, Échanges les saute au lieu de lever (`kind` est un Literal)."""
-    if accepted:
-        monkeypatch.setattr(card_log, "KINDS", card_log.KINDS + ("run", "agent", "check"))
-    card(jl("10:20", "run", started_at=at("10:00"), ended_at=at("10:10"), cost_usd=1.0, session=SESSION),
-         jl("10:30", "agent", agent="card-planner", title="planifier", started_at=at("10:10"), ended_at=at("10:20"), cost_usd=0.1, id="p1"),
-         jl("10:35", "check", name="tests", ok=True, duration_s=60.0))
+def test_a_run_agent_or_check_line_of_the_journal_is_not_an_exchange(client):
+    """`card_log` accepte ces lignes (`thread` les garde, avec leurs champs obligatoires `event`, `role`/`state`, `what`/`text`) : Échanges les saute au lieu de
+    lever (`kind` est un Literal) et card_time les lit (ici avec les champs de durée qu'il attend encore)."""
+    card(jl("10:20", "run", event="start", started_at=at("10:00"), ended_at=at("10:10"), cost_usd=1.0, session=SESSION),
+         jl("10:30", "agent", role="planner", state="end", agent="card-planner", title="planifier", started_at=at("10:10"), ended_at=at("10:20"),
+            cost_usd=0.1, id="p1"),
+         jl("10:35", "check", what="tests", ok=True, text="vert", name="tests", duration_s=60.0))
     runs()
     r = client.get(f"/api/card/{ID}")
     assert r.status_code == 200, r.text
     d = r.json()
     assert [e["kind"] for e in d["exchanges"]["entries"]] == ["armed", "frame", "answer", "phase", "ask", "answer", "ready"]
     assert d["timeline"]["totalSec"] == 130 * 60
-    if accepted:   # l'agent écrit au journal remplace les sous-agents du transcript
-        assert [(g["type"], g["source"]) for ph in d["timeline"]["phases"] for g in ph["agents"]] == [("planner", "journal")]
+    # l'agent écrit au journal remplace les sous-agents du transcript
+    assert [(g["type"], g["source"]) for ph in d["timeline"]["phases"] for g in ph["agents"]] == [("planner", "journal")]

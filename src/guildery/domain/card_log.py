@@ -21,6 +21,14 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
+  A new phase's label is one of PHASES (closed list, checked when the line is written, not here: an old journal's free label
+  still reads and folds).
+- run (engine): event start|resume|held|told|delivered (the run's life: it starts, resumes on the Director's word, waits for a
+  free pool slot, is told something, delivers), run (optional, the run's id, <= 80), why (optional, <= 300).
+- agent (orchestrator): role (one of AGENT_ROLES), state start|end, cost_usd (optional, >= 0), note (optional, <= 300): a sub-agent
+  begins or ends.
+- check (orchestrator): what tests|review, ok (true or false), text (1 to 300): the outcome of a run of the tests or of the review.
+  The three timing lines (run, agent, check) change no fold result but `last_at`; guildery.domain.card_time reads them.
 
 `Journal.validated` is the fact that the Director validated the change: raised by an answer `validate`, cleared by a `refuse`,
 a `reframe`, a `go` or a new `ask` with validate=true; it stays up after `ready` (the board places the card before the orchestrator's `ready`).
@@ -43,7 +51,7 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note")
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "run", "agent", "check")
 SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
@@ -53,6 +61,11 @@ OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
 SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
+PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")   # a new `phase` label: checked by the writer
+RUN_EVENTS = ("start", "resume", "held", "told", "delivered")
+AGENT_ROLES = ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other")
+AGENT_STATES = ("start", "end")
+CHECKS = ("tests", "review")
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
@@ -145,6 +158,33 @@ def _answer_faults(e: dict) -> list[str]:
     return out
 
 
+def _timing_faults(kind: str, e: dict) -> list[str]:
+    """The faults of a `run`, `agent` or `check` line."""
+    out = []
+    if kind == "run":
+        if e.get("event") not in RUN_EVENTS:
+            out.append(f"event: one of {'|'.join(RUN_EVENTS)}")
+        for field, limit in (("run", 80), ("why", 300)):
+            if e.get(field) is not None:
+                out.append(_text(e[field], limit, field))
+    elif kind == "agent":
+        if e.get("role") not in AGENT_ROLES:
+            out.append(f"role: one of {'|'.join(AGENT_ROLES)}")
+        if e.get("state") not in AGENT_STATES:
+            out.append(f"state: one of {'|'.join(AGENT_STATES)}")
+        if "cost_usd" in e and (isinstance(e["cost_usd"], bool) or not isinstance(e["cost_usd"], (int, float)) or not e["cost_usd"] >= 0):
+            out.append("cost_usd: not a number >= 0")
+        if e.get("note") is not None:
+            out.append(_text(e["note"], 300, "note"))
+    else:
+        if e.get("what") not in CHECKS:
+            out.append(f"what: one of {'|'.join(CHECKS)}")
+        if not isinstance(e.get("ok"), bool):
+            out.append("ok: not a boolean")
+        out.append(_text(e.get("text"), 300, "text"))
+    return out
+
+
 def entry_faults(entry: dict) -> list[str]:
     """The faults of one journal line, `<field>: <what>`; [] when it is well formed."""
     if not isinstance(entry, dict):
@@ -200,6 +240,8 @@ def entry_faults(entry: dict) -> list[str]:
         out.append(_text(entry.get("by"), 80, "by"))
         if entry.get("episode") is not None:
             out.append(_text(entry["episode"], 80, "episode"))
+    elif kind in ("run", "agent", "check"):
+        out += _timing_faults(kind, entry)
     return [f for f in out if f]
 
 

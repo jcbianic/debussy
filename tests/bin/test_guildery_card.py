@@ -52,13 +52,13 @@ class Verbs(Card):
         self.arm()
         self.assertEqual(self.run_card(ID, "say", "update", "x", "y")[0], 0)
         self.assertEqual(self.run_card(ID, "say", "plan", "--file", self.file("t.txt", "le plan\n"))[0], 0)
-        self.assertEqual(self.run_card(ID, "phase", "les", "tests")[0], 0)
+        self.assertEqual(self.run_card(ID, "phase", "revue")[0], 0)
         self.assertEqual(self.run_card(ID, "blocked", "pas de réseau")[0], 0)
         code, out, _ = self.run_card(ID, "thread")
         self.assertEqual(code, 0)
         rows = out.splitlines()
         self.assertEqual([r.split(" ", 3)[1:] for r in rows], [["engine", "armed", "orchestrated une idée"], ["orchestrator", "say", "[update] x y"],
-                                                              ["orchestrator", "say", "[plan] le plan"], ["orchestrator", "phase", "les tests"],
+                                                              ["orchestrator", "say", "[plan] le plan"], ["orchestrator", "phase", "revue"],
                                                               ["orchestrator", "blocked", "pas de réseau"]])
         self.assertTrue(rows[0].startswith("2026-11-04T12:00:00+01:00 "))
 
@@ -80,7 +80,7 @@ class Verbs(Card):
     def test_invalid_arguments_are_2_with_the_help(self):
         self.arm()
         for args in ((ID, "nope"), (ID,), ("bad id", "say", "update", "x"), (ID, "say", "chat", "x"), (ID, "say", "update", " "), (ID, "phase"), (ID, "blocked"),
-                     (ID, "phase", "x" * 81), (ID, "ready", "now"), (ID, "proof"), (ID, "frame"), (ID, "say", "update", "--file", "/absent/f")):
+                     (ID, "phase", "x" * 81), (ID, "phase", "les tests"), (ID, "ready", "now"), (ID, "proof"), (ID, "frame"), (ID, "say", "update", "--file", "/absent/f")):
             code, out, err = self.run_card(*args)
             self.assertEqual(code, 2, args)
             self.assertTrue(err.strip(), args)

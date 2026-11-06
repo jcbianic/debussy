@@ -51,9 +51,10 @@ SESSIONS_DIR = "runtime/sessions"
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready",
             "frame": "frame", "note": "note"}
-_SENDER = {"armed": "engine", "answer": "director", "note": "taskmaster"}   # who writes these lines; every other line is the orchestrator's
+_SENDER = {"armed": "engine", "run": "engine", "answer": "director", "note": "taskmaster"}   # who writes these lines; every other line is the orchestrator's
 _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id", "topic"),
-                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by")}
+                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by"),
+                 "run": ("event", "run"), "agent": ("role", "state"), "check": ("what", "ok")}
 
 
 def _in_custody(home: Path, store: StateStore, instance: str, cid: str) -> bool:
@@ -147,10 +148,11 @@ class CardJournal:
     def record(self, card_id: str, kind: str, sender: str = "orchestrator", **fields) -> dict:
         """Add one line of `kind` from `sender` and return it. `armed` (the engine's) is the only line a new journal takes; the
         others need an armed orchestrated card and obey `card_log.refusal` (an `ask` with `validate` is a `validate`).
-        An `armed` line is the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
+        An `armed` and a `run` line are the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
         CardRefused 2); the orchestrator's and the taskmaster's are refused while operating/NO_IMPROVE holds. An `ask` without an `id`
         gets the first free `q<n>`. A `note` is signed by the journal (`by`, from the signer; a caller's `by` is 2), and refused (3)
-        when the signer gives no name: no supervisor session, or a card outside its custody."""
+        when the signer gives no name: no supervisor session, or a card outside its custody.
+        A new `phase` line whose label is not in `card_log.PHASES` is refused (2): the old free labels only read."""
         return self._commit(card_id, kind, sender, fields)
 
     def frame(self, card_id: str, doc: dict) -> Path:
@@ -238,6 +240,9 @@ class CardJournal:
                     if not by:
                         raise CardRefused(3, "note: no supervisor session holds this card (task-master in custody, or the Board Master)")
                     fields["by"] = by
+                if kind == "phase" and isinstance(fields.get("label"), str) and fields["label"] not in card_log.PHASES:
+                    msg = f"label: one of {'|'.join(card_log.PHASES)}"
+                    raise CardRefused(2, msg, (msg,))
                 if kind == "ask" and not fields.get("id"):
                     fields["id"] = card_log.question_id(entries)
                 if precheck:
