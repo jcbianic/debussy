@@ -463,6 +463,28 @@ def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes,
         production.forget()
 
 
+def test_problem_orchestrated_in_a_wired_context_arms_a_card_of_that_context_and_an_unwired_one_is_refused(client, wakes):
+    from guildery_gateway import production
+    events = HOME / f"memory/log/events/{DAY}.jsonl"
+    before = events.read_bytes() if events.exists() else None
+    declare_context("tempo", status="wired")
+    declare_context("dormant")
+    production.forget()
+    try:
+        r = problem(client, "Une idée de produit à cadrer", extra={"context": "tempo", "cardMode": "orchestrated"})
+        assert r.status_code == 200 and written() == []
+        first = json.loads((HOME / f"memory/log/cards/{r.json()['task']}.jsonl").read_text().splitlines()[0])
+        assert first["kind"] == "armed" and first["mode"] == "orchestrated" and first["context"] == "tempo"
+        r = problem(client, "Une idée d'un contexte dormant", extra={"context": "dormant", "cardMode": "orchestrated"})
+        assert (r.status_code, r.json()["error"]["field"]) == (400, "mode") and "contexte câblé" in r.json()["error"]["message"]
+        r = problem(client, "Une idée de produit avec une page", extra={"context": "tempo", "cardMode": "orchestrated", "screen": "/board/tempo"})
+        assert (r.status_code, r.json()["error"]["field"]) == (400, "screen")   # `screen` : Auto-amélioration seulement
+    finally:
+        shutil.rmtree(HOME / "contexts", ignore_errors=True)
+        production.forget()
+        events.write_bytes(before) if before is not None else events.unlink(missing_ok=True)
+
+
 DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/analysis"]}, "branches": {"pr_target": "master"},
         "board": {"issues": False, "prs_of": "me"},
         "intake": {"project": "acme/48", "assignee": "me", "groups": [

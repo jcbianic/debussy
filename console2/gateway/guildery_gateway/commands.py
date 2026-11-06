@@ -237,7 +237,7 @@ def parse_retry(raw: dict) -> str:
 
 def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
     """La description, le contexte, le mode (`cardMode`, None : le défaut du board) et la page (`screen`, "" : aucune, Self seulement) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
-    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
+    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json) ; `orchestrated` y est accepté ici, le service seul juge s'il est câblé."""
     extra = sorted(set(raw) - {"kind", "description", "context", "cardMode", "screen"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
@@ -257,8 +257,6 @@ def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
         return text.strip(), "", mode, screen or ""
     if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
         raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
-    if mode == "orchestrated":
-        raise Refused(400, refusal("invalid", "orchestrée : Auto-amélioration seulement", "cardMode"))
     if screen is not None:
         raise Refused(400, refusal("invalid", "screen : Auto-amélioration seulement", "screen"))
     return text.strip(), ctx, mode, ""
