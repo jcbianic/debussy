@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from guildery.domain.switches import FLAG_OF
 from guildery.service.switches import Switches
 
 from . import sidebar, voice
@@ -15,7 +16,7 @@ from .clock import now_iso
 from .conf import settings
 from .paths import CODE_ROOT, state_home
 
-FLAG_OF = {"discord": "DISCORD_OFF", "voix": "VOICE_OFF"}   # l'interrupteur d'un module (à défaut son id) -> le drapeau de operating/ que la console pose (domain/switches.FLAG_OF)
+SWITCH_OF_ID = {"voix": "voice"}   # un module sans interrupteur déclaré : le nom que domain/switches.FLAG_OF (la seule table des drapeaux) lui donne ; à défaut son id
 
 
 def _modules() -> list[dict]:
@@ -38,7 +39,7 @@ def view() -> dict:
     rows = []
     for m in _modules():
         sw = m.get("switch") if isinstance(m.get("switch"), str) else None
-        flag = FLAG_OF.get(sw or m["id"])
+        flag = FLAG_OF.get(sw or SWITCH_OF_ID.get(m["id"], m["id"]))
         cut = "conf" if sw in off else "flag" if flag and flags.on(flag) else None
         row = {"id": m["id"], "label": str(m.get("label") or m["id"]), "owner": str(m.get("owner") or ""),
                "on": cut is None, "switchable": bool(sw or flag)}
