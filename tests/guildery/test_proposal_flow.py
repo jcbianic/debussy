@@ -606,13 +606,13 @@ class IntakeWithoutProject(Case):
 
 class InstanceContexts(Case):
     """The Mauricio instance's own context files, as the repository ships them (never the live home's)."""
-    def test_tempo_follows_selfs_steps_and_is_not_wired_yet(self):
+    def test_tempo_follows_selfs_steps_and_is_wired(self):
         from guildery.domain.stage import SELF_WORKFLOW
         tempo_file = Path(__file__).resolve().parents[2] / "instances/mauricio/contexts/tempo.json"
         shutil.copy(tempo_file, self.put("contexts/tempo.json", ""))
         tempo = {c.id: c for c in self.flow.contexts()}["tempo"]
         self.assertNotIn("cards", json.loads(tempo_file.read_text())["board"])   # no card mode: every card is orchestrated
-        self.assertFalse(tempo.wired)   # declared, not wired: no card path yet
+        self.assertTrue(tempo.wired)   # wired by the Director, 2026-11-06
         self.assertEqual([s.id for s in tempo.steps], ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed", "rejected"])
         labels = {s.id: s.label for s in tempo.steps}
         self.assertEqual({k: labels[k] for k in ("landing", "delivered", "closed")}, {"landing": "PR vers staging", "delivered": "Livré sur staging", "closed": "Fermée"})

@@ -78,3 +78,17 @@ v2** (`console2/` and its gateway, `console2/gateway/`, `bin/console2`,
    the home are left as found.
 
 One commit message line per change, like the log: what changed and why.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues of `jcbianic/guildery`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
