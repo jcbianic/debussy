@@ -62,6 +62,13 @@ class Mauricio(unittest.TestCase):
                 with self.subTest(context=lk["context"]):
                     self.assertTrue((SRC / f"contexts/{lk['context']}.json").is_file())
 
+    def test_tempo_context_is_wired(self):
+        # The Director wired Tempo (2026-11-06): an idea or a Go arms an orchestrated card, PR to staging.
+        ctx = json.loads((SRC / "contexts/tempo.json").read_text())
+        self.assertEqual(ctx["status"], "wired")
+        self.assertEqual(ctx["branches"]["tag"], "t1")
+        self.assertEqual(ctx["branches"]["pr_target"], "staging")
+
     def test_json_valid(self):
         files = list(SRC.rglob("*.json"))
         self.assertTrue(files)
