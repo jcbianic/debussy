@@ -10,6 +10,9 @@ export type TimeSplit = Record<TimeKind, number>;
 const pad = (n: number) => String(n).padStart(2, "0");
 const finite = (n: number | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 
+// 1 → « 1 ligne », 7 → « 7 lignes » (le français met le singulier à 1).
+export const fmtLines = (n: number): string => `${n} ${n === 1 ? "ligne" : "lignes"}`;
+
 // 8 → « 8 s », 155 → « 2 min 35 s », 2940 → « 49 min », 4320 → « 1 h 12 », 11880 → « 3 h 18 ».
 export function fmtSec(sec: number | undefined): string {
   if (typeof sec !== "number" || !Number.isFinite(sec) || sec < 0) return "";

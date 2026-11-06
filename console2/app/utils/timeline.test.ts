@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TimelinePhaseView, TimelineView } from "@contract";
 import { toCardDetail } from "./cardView.ts";
-import { barSplit, fmtSec, frictionChips, phaseWidth, summaryText, summaryOf, timelineModel } from "./timeline.ts";
+import { barSplit, fmtLines, fmtSec, frictionChips, phaseWidth, summaryText, summaryOf, timelineModel } from "./timeline.ts";
 
 const phase = (label: string, rest: Partial<TimelinePhaseView> = {}): TimelinePhaseView => ({
   label, start: "2026-11-05T10:00:00Z", end: "2026-11-05T10:10:00Z", open: false, durationSec: 600, workSec: 600, waitSec: 0, systemSec: 0,
@@ -23,6 +23,11 @@ test("les durées se disent en français : secondes, minutes, heures", () => {
   assert.equal(fmtSec(11880), "3 h 18");
   assert.equal(fmtSec(0), "0 s");
   assert.equal(fmtSec(undefined), "");
+});
+
+test("le bouton d'une phase repliée accorde « ligne » au singulier", () => {
+  assert.equal(fmtLines(1), "1 ligne");
+  assert.equal(fmtLines(7), "7 lignes");
 });
 
 test("la répartition d'une phase fait toujours 100, jamais NaN quand le total est nul", () => {

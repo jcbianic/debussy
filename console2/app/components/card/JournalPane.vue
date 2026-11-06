@@ -70,8 +70,8 @@ const ROW_ICON_CLASS = (r: TimelineRow) => (r.refusal ? "ic-bad" : r.tone === "w
               <span class="co num">{{ r.cost }}</span>
             </li>
           </ol>
-          <p v-else-if="p.compact" class="compact"><UIcon name="i-lucide-bot" class="size-4" /><span>{{ p.compact }}</span><button v-if="p.rows.length" type="button" class="more" @click="toggle(p)">{{ p.rows.length }} lignes<UIcon name="i-lucide-chevron-right" class="size-3.5" /></button></p>
-          <button v-else-if="p.rows.length" type="button" class="more solo" @click="toggle(p)">{{ p.rows.length }} lignes<UIcon name="i-lucide-chevron-right" class="size-3.5" /></button>
+          <p v-else-if="p.compact" class="compact"><UIcon name="i-lucide-bot" class="size-4" /><span>{{ p.compact }}</span><button v-if="p.rows.length" type="button" class="more" @click="toggle(p)">{{ fmtLines(p.rows.length) }}<UIcon name="i-lucide-chevron-right" class="size-3.5" /></button></p>
+          <button v-else-if="p.rows.length" type="button" class="more solo" @click="toggle(p)">{{ fmtLines(p.rows.length) }}<UIcon name="i-lucide-chevron-right" class="size-3.5" /></button>
         </li>
       </ol>
     </section>
