@@ -23,6 +23,8 @@ from tests.guildery import test_heartbeat as hb  # noqa: E402
 from tests.guildery.test_sessions import NOW  # noqa: E402
 
 PROMPT = "You run card {{CARD_ID}}.\nUse {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n"
+CONTEXT_PROMPT = ("Product card {{CARD_ID}} of {{CONTEXT}} in {{PRODUCT_DIR}} for {{PR_TARGET}}, worktree {{WORKTREE_HINT}}.\n"
+                  "Use {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n")
 
 
 class Cards(hb.Beat):
@@ -44,8 +46,8 @@ class Cards(hb.Beat):
         with open(p, "a") as fh:
             fh.write(json.dumps({"at": at, "from": sender, "kind": kind, **f}) + "\n")
 
-    def armed(self, cid="d1", mode="orchestrated", idea="Make the thing\nbetter"):
-        self.line(cid, "armed", "engine", mode=mode, idea=idea, context="")
+    def armed(self, cid="d1", mode="orchestrated", idea="Make the thing\nbetter", context=""):
+        self.line(cid, "armed", "engine", mode=mode, idea=idea, context=context)
 
     def answer(self, cid="d1", **f):
         self.line(cid, "answer", "director", **({"verdict": "go"} | f))
@@ -252,6 +254,108 @@ class RunLines(Cards):
         self.assertEqual(sorted(self.record(l.id)["role"] for l, _ in self.opens()), ["card-d1", "card-d2"])
         self.assertEqual([e["event"] for e in self.runs_said("d2")], ["start"])
         self.assertTrue(any("d1" in l and "unavailable: disk" in l for l in self.cards_log()))
+
+
+class Product(Cards):
+    """A card of a context (Inklyne): its session follows the product's rules, in the product's checkout, with the context's `never`
+    commands refused as deny rules; a context not wired starts nothing."""
+
+    DENY = ("Bash(git push:*)", "Bash(git -C * push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)")
+
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator-context.md", CONTEXT_PROMPT)
+        self.ink = self.home / "inklyne"
+        self.context()
+
+    def context(self, status="wired", **kw):
+        self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "repo": {"github": "o/inklyne"},
+                                          "branches": {"pr_target": "release/1.3.10", "tag": "g2"},
+                                          "never": ["git push", "gh pr merge", "gh pr merge --admin"], **kw})
+
+    def conf(self, extra=""):
+        return f'INSTANCE_DIR="{self.home}"\nINKLYNE_DIR="{self.ink}"\n{extra}'
+
+    def beat(self, **kw):
+        return super().beat(conf=self.conf(), **kw)
+
+    def test_a_wired_context_card_starts_with_the_product_prompt_the_deny_list_and_the_product_dir(self):
+        self.armed(context="inklyne")
+        self.step()
+        [(launch, _)] = self.opens()
+        prompt = launch.prompt_file.read_text()
+        self.assertNotIn("{{", prompt)
+        self.assertIn(f"Product card d1 of inklyne in {self.ink} for release/1.3.10, worktree {self.ink}/.worktrees/d1-g2-<slug>.", prompt)
+        self.assertIn(f"{self.home}/bin/guildery card d1 thread", prompt)
+        self.assertEqual((launch.deny, launch.dirs, launch.cwd), (self.DENY, (str(self.ink),), str(self.home)))
+        self.assertEqual((self.record(launch.id)["deny"], self.record(launch.id)["add_dirs"]), (list(self.DENY), [str(self.ink)]))
+
+    def test_a_context_not_wired_starts_nothing_and_says_so(self):
+        self.armed(context="inklyne")
+        for n, status in enumerate(("declared-not-wired", None), 1):
+            with self.subTest(status=status):
+                self.context(status=status) if status else (self.home / "contexts/inklyne.json").unlink()
+                self.step()
+                self.assertEqual(self.opens(), [])
+                self.assertEqual(len([l for l in self.cards_log() if "d1 context inklyne is not wired, no session" in l]), n)
+
+    def test_a_context_card_without_the_product_checkout_starts_nothing(self):
+        self.armed(context="inklyne")
+        h = super(Product, self).beat(conf=f'INSTANCE_DIR="{self.home}"\n')
+        h.step("cards")
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(any("INKLYNE_DIR" in l for l in self.cards_log()))
+
+    def test_the_real_context_prompt_fills_every_placeholder_and_forbids_the_delivery_to_the_session(self):
+        self.put("operating/prompts/orchestrator-context.md", (ROOT / "operating/prompts/orchestrator-context.md").read_text())
+        self.armed(context="inklyne")
+        self.step()
+        [(launch, _)] = self.opens()
+        prompt = launch.prompt_file.read_text()
+        self.assertNotIn("{{", prompt)
+        self.assertIn("release/1.3.10", prompt)
+        self.assertIn(f"{self.ink}/.worktrees/d1-g2-<slug>", prompt)
+        self.assertIn("Never push", prompt)
+
+    def test_a_missing_context_prompt_launches_nothing(self):
+        self.armed(context="inklyne")
+        (self.home / "operating/prompts/orchestrator-context.md").unlink()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(any("orchestrator-context.md missing" in l for l in self.cards_log()))
+
+    def test_a_self_card_keeps_the_self_prompt_and_has_no_deny_nor_extra_dir(self):
+        self.armed("d1")
+        self.armed("d2", context="inklyne")
+        self.step()
+        launches = {l.prompt_file.read_text().split(" ", 1)[0]: l for l, _ in self.opens()}
+        self.assertEqual(sorted(launches), ["card-d1", "card-d2"])
+        self.assertIn("Product card d2 of inklyne", launches["card-d2"].prompt_file.read_text())
+        self.assertEqual((launches["card-d1"].deny, launches["card-d1"].dirs), ((), ()))
+        self.assertTrue(launches["card-d1"].prompt_file.read_text().endswith("\n\n" + PROMPT.replace("{{CARD_ID}}", "d1").replace("{{GUILDERY_HOME}}", str(self.home))))
+
+    def test_a_resume_of_a_context_card_keeps_the_deny_list_and_the_product_dir(self):
+        self.armed(context="inklyne")
+        self.step()
+        [(first, _)] = self.opens()
+        self.session(first.id, "card-d1", "", self.now - timedelta(seconds=600), status="lost", deny=list(self.DENY), add_dirs=[str(self.ink)])
+        self.step()
+        (_, (second, _)) = self.opens()
+        self.assertEqual(self.record(second.id)["resumed_from"], first.id)
+        self.assertEqual((second.deny, second.dirs), (self.DENY, (str(self.ink),)))
+
+    def test_a_context_start_refused_by_the_limits_is_held_never_queued_and_the_next_pass_starts_it(self):
+        # Sessions.open's spawn queue replays a start without its deny list; a card-* is never in it (upkeep), a refusal is a held
+        self.armed(context="inklyne")
+        self.put("operating/PAUSE", "pause\n")
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.state()["held_why"], "PAUSE")
+        self.assertEqual(list((self.home / "runtime/spawn-queue").glob("*")), [])
+        (self.home / "operating/PAUSE").unlink()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(launch.deny, self.DENY)
 
 
 class Told(Cards):

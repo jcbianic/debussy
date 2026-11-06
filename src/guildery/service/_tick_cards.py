@@ -43,17 +43,23 @@ The engine also says what it does in the card's journal, `run` lines from `engin
 per hold (`held_said` in the state file, cleared by the next start or resume), never one per tick. A refused or failed write is
 a line of tick.log, nothing more. The `delivered` line is not written here: the landing is `_tick_land`'s, and card_time closes
 « atterrissage » on the land.* events.
+A card of a context (`armed.context`, the Inklyne production board) is run the same way with operating/prompts/orchestrator-context.md,
+the context's `never` commands as the session's deny rules and the product's checkout as an added dir (Mode); a context not wired, with no
+checkout or no PR target has no session (one line a pass). Its start is never queued by the limits (the queue replays without the deny
+list): a refusal is a `held`, the next pass tries again.
 Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
 """
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from guildery.domain import episodes, moment, supervise_caps, supervision
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
+from guildery.service.card_journal import product
 from guildery.service.sessions import SessionError
 
 STEP = "3'' cards"
@@ -62,6 +68,7 @@ STATE = "runtime/cards/{}.engine.json"
 RETRY = "runtime/cards/{}.retry"
 GRANT = "runtime/cards/{}.grant.json"
 PROMPT = "operating/prompts/orchestrator.md"
+PROMPT_CONTEXT = "operating/prompts/orchestrator-context.md"
 MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
@@ -93,7 +100,9 @@ def cards(p: Pass, x: Ports) -> None:
     done: dict[str, int] = {}
     for cid, j in live.items():
         try:
-            _card(p, x, cid, j, template, runs.get(f"card-{cid}", []), done)
+            mode = _mode(p, cid, j, template)
+            if mode is not None:
+                _card(p, x, cid, j, mode, runs.get(f"card-{cid}", []), done)
         except Exception as e:   # one card never stops the others
             p.log(f"cards: {cid} failed ({type(e).__name__}: {e})")
     p.step(f"{STEP}: {len(live)} orchestrated card(s)" + "".join(f", {n} {what}" for what, n in done.items()))
@@ -104,6 +113,46 @@ def _template(p: Pass) -> str | None:
         return (p.home / PROMPT).read_text()
     except OSError:
         return None
+
+
+@dataclass(frozen=True)
+class Mode:
+    """How a card's session is run: its prompt, the permission rules refused to it, the dirs added to it and the words its prompt fills."""
+    template: str
+    deny: tuple[str, ...] = ()
+    dirs: tuple[str, ...] = ()
+    words: tuple[tuple[str, str], ...] = ()
+
+
+def _mode(p: Pass, cid: str, j, template: str) -> Mode | None:
+    """The Mode of the card, None (one line) when it has no session: a context card whose context is not wired, or lacks the product's
+    checkout or the branch its PRs go to; or whose prompt is missing."""
+    if not j.context:
+        return Mode(template)
+    prod = product(p.settings, j.context)
+    why = ("is not wired" if prod is None or not prod.wired else "has no INKLYNE_DIR" if not prod.dir
+           else "has no branches.pr_target" if not prod.pr_target else "")
+    if why:
+        p.log(f"cards: {cid} context {j.context} {why}, no session")
+        return None
+    try:
+        text = (p.home / PROMPT_CONTEXT).read_text()
+    except OSError:
+        p.log(f"cards: {cid} orchestrator-context.md missing, no session")
+        return None
+    words = (("{{PRODUCT_DIR}}", prod.dir), ("{{PR_TARGET}}", prod.pr_target), ("{{CONTEXT}}", j.context),
+             ("{{WORKTREE_HINT}}", f"{prod.dir}/.worktrees/{cid}-{prod.tag}-<slug>"))
+    return Mode(text, _deny(prod.never), (prod.dir,), words)
+
+
+def _deny(never: tuple[str, ...]) -> tuple[str, ...]:
+    """The context's `never` commands as Claude deny rules: « git push » refuses `Bash(git push:*)` and `git -C <dir> push`."""
+    out: list[str] = []
+    for c in never:
+        out.append(f"Bash({c}:*)")
+        if c.startswith("git "):
+            out.append(f"Bash(git -C * {c[4:]}:*)")
+    return tuple(out)
 
 
 def _runs(x: Ports) -> dict[str, list]:
@@ -121,7 +170,7 @@ def _state(p: Pass, cid: str) -> dict:
     return {k: doc.get(k, v) if isinstance(doc.get(k, v), type(v)) else v for k, v in _STATE_KEYS.items()}
 
 
-def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[str, int]) -> None:
+def _card(p: Pass, x: Ports, cid: str, j, mode: Mode, runs: list, done: dict[str, int]) -> None:
     role = f"card-{cid}"
     st = _state(p, cid)
     before = json.dumps(st, sort_keys=True)
@@ -144,7 +193,7 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
             st["respawns"], st["capped_said"] = 0, False
             named = str(doc["run"]) if doc.get("run") else None
     try:
-        _drive(p, x, cid, j, template, runs, st, role, done, named)
+        _drive(p, x, cid, j, mode, runs, st, role, done, named)
     finally:
         if json.dumps(st, sort_keys=True) != before:
             p.write(p.home / STATE.format(cid), st)
@@ -180,7 +229,7 @@ def _retry_refusal(p: Pass, cid: str, doc: dict, st: dict) -> str:
     return ""
 
 
-def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int],
+def _drive(p: Pass, x: Ports, cid: str, j, mode: Mode, runs: list, st: dict, role: str, done: dict[str, int],
            named: str | None = None) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
@@ -205,7 +254,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         if held:
             done["held"] = done.get("held", 0) + 1
             return
-        n = _spawn(p, x, cid, j, template, role, st)
+        n = _spawn(p, x, cid, j, mode, role, st)
         if n:
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
@@ -257,7 +306,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["capped_said"] = True
         return
     try:
-        s = x.sessions.open(role, _nudge(cid, last), resume=last.id)
+        s = x.sessions.open(role, _nudge(cid, last), resume=last.id, deny=mode.deny, add_dirs=mode.dirs)
     except SessionError as e:
         if e.code == 3:
             _held(p, x, cid, st, e)
@@ -276,10 +325,10 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 
 
-def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
+def _spawn(p: Pass, x: Ports, cid: str, j, mode: Mode, role: str, st: dict) -> bool:
     try:
-        s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
-                            budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
+        s = x.sessions.open(role, _prompt(p, cid, j, mode), items=(f"proposal-{cid}",), dept="ops",
+                            budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20), deny=mode.deny, add_dirs=mode.dirs)
     except SessionError as e:
         if e.code == 3:
             _held(p, x, cid, st, e)
@@ -368,9 +417,11 @@ def _mail(p: Pass, x: Ports, cid: str, slug: str, text: str) -> None:
     p.log(f"cards: {cid} {slug}, told to the {to}")
 
 
-def _prompt(p: Pass, cid: str, j, template: str) -> str:
+def _prompt(p: Pass, cid: str, j, mode: Mode) -> str:
     head = next((l.strip() for l in (j.idea or "").splitlines() if l.strip()), "")
-    body = template.replace("{{GUILDERY_HOME}}", str(p.home)).replace("{{CARD_ID}}", cid)
+    body = mode.template.replace("{{GUILDERY_HOME}}", str(p.home)).replace("{{CARD_ID}}", cid)
+    for key, value in mode.words:
+        body = body.replace(key, value)
     return f"card-{cid} · orchestrateur de la carte {cid} : {head}\n\n{body}"
 
 
