@@ -786,6 +786,13 @@ in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
 proposal; a proposal's thread `proposal-<id>` is AIOps's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
+- **Card sessions are identities.** An orchestrated card's session `card-<id>` goes through `service/identities.py`
+  (`operating/session-module.md`, slice 1): its state is `memory/log/identities/<name>.json` (open, closing), then
+  `closed/<name>.json`. A card delivered (a `land.ok` of `improve-<id>`, or a validated mother card) or closed (the Director's
+  `close`) closes its session `card-<id>`: one `cards: <id> closed (<reason>)` line of tick.log, a `session.closed` event; what
+  waited is given back (`closed/<name>.unsent/`, one `card-unsent-<id>` escalation). A message after the closure is refused
+  (code 3, « session fermée (raison, date par qui) ») whatever the path (`bin/guildery tell`, `supervise nudge`, the end of a
+  run); a Director's answer written in the journal of a closed card is one `card-closed-<id>` escalation, never a resume.
 - **Resumed sessions.** `bin/converse` resumes the thread's previous Claude Code session
   (`guildery spawn --resume`, in place) when its transcript still exists
   (`~/.claude/projects/*/<session>.jsonl`; an omp turn is not resumed: the
