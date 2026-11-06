@@ -385,7 +385,7 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
-asks for the login set with `bin/console passwd` (identifier + password,
+asks for the login set with `bin/passwd` (identifier + password,
 PBKDF2 in `runtime/console.auth`; now `bin/passwd`, the same file, the v2's login); a signed cookie then keeps the device in for
 `CONSOLE_SESSION_H` hours (6 by default, on the LAN and through the VPN alike,
 the console v2's too; a cookie signed for longer is refused), and a new
