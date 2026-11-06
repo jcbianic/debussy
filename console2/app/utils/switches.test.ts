@@ -105,20 +105,16 @@ test("les segments ne sont pas le déclencheur de la confirmation : elle est anc
 });
 
 test("les places d'auto-amélioration : un pas borné de 0 à pool - 1, sinon rien à envoyer", () => {
-  const pool = (improve: number, max = 13) => ({ max, improve, running: 0, queued: 0, workers: 0, full: false });
+  const pool = (improve: number, max = 13, running = 0) => ({ max, improve, running, queued: 0, workers: 0, full: false });
   assert.equal(poolStep(pool(3), +1), 4);
   assert.equal(poolStep(pool(3), -1), 2);
   assert.equal(poolStep(pool(0), -1), null);          // pas sous 0
   assert.equal(poolStep(pool(12), +1), null);         // pas au pool entier : au moins une place reste aux chantiers
   assert.equal(poolStep(pool(1, 2), +1), null);
   assert.equal(poolStep(pool(0, 2), +1), 1);
-});
-
-test("la jauge des places : improve segments, running pris, la file hors des segments", () => {
-  const pool = (improve: number, running: number, queued: number, full = false) => ({ max: 13, improve, running, queued, workers: 0, full });
-  assert.deepEqual(poolGauge(pool(6, 5, 3)), { segments: ["taken", "taken", "taken", "taken", "taken", "free"] });   // la file reste hors des segments
-  assert.deepEqual(poolGauge(pool(6, 7, 0)).segments, ["taken", "taken", "taken", "taken", "taken", "taken"]);   // running au-delà de improve : pas de segment de trop
-  assert.deepEqual(poolGauge(pool(0, 0, 0)).segments, []);
+  assert.deepEqual(poolGauge(pool(6, 13, 5)), [true, true, true, true, true, false]);   // la jauge : une case par place, prises en tête
+  assert.deepEqual(poolGauge(pool(6, 13, 8)), [true, true, true, true, true, true]);    // des Go en trop n'ajoutent pas de case
+  assert.deepEqual(poolGauge(pool(0)), []);
 });
 
 test("la commande des places est valide pour le contrat", () => {

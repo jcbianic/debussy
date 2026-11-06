@@ -133,8 +133,4 @@ export const poolStep = (pool: Pick<PoolView, "max" | "improve">, delta: 1 | -1)
   return next < 0 || next > pool.max - 1 ? null : next;
 };
 export const poolCommand = (improve: number): ReleaseCommand => ({ kind: "pool-set", improve });
-// La jauge des places d'auto-amélioration : un segment par place (`improve`), pris tant que `running` le couvre, libre sinon ; les Go en attente (`queued`) se disent à part, pas en segments en plus.
-export type PoolSegment = "taken" | "free";
-export const poolGauge = (pool: Pick<PoolView, "improve" | "running">): { segments: PoolSegment[] } => ({
-  segments: Array.from({ length: Math.max(0, pool.improve) }, (_, i): PoolSegment => (i < pool.running ? "taken" : "free")),
-});
+export const poolGauge = (pool: Pick<PoolView, "improve" | "running">): boolean[] => Array.from({ length: pool.improve }, (_, i) => i < pool.running);
