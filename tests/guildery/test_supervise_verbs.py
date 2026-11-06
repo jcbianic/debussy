@@ -356,25 +356,135 @@ class Nudge(Verbs):
         self.assertIn("director-overdue", self.refused("nudge", card="c1", text="x").reason)
         self.assertEqual(self.call("note", card="c1", topic="flag", text="Le Director doit choisir A ou B.").code, 0)
 
-    def test_a_rebase_is_a_nudge_with_the_fixed_text(self):
-        run = self.card()
+    def stuck(self, cid="c1", worktree=True):
+        """c1's run ended and the orchestrator wrote `blocked`: a class with no run to wait for; its worktree exists."""
+        run = self.card(cid)
         self.end(run, cost=0.1)
-        self.assertEqual(self.call("rebase", card="c1").code, 0)
-        [msg] = self.told(run)
-        self.assertIn("card-implementer: rebase improve-c1 on main in the worktree, resolve, commit, then go on", msg)
-        self.assertEqual(len(self.resumes()), 1)
+        self.line(cid, "blocked", why="rebase conflict")
+        if worktree:
+            self.put(f".worktrees/improve-{cid}/README", "x")
+        return run
+
+    def rebases(self):
+        return [s for s in self.svc.list(settle=False) if s.role.startswith("card-rebase-")]
+
+    def test_a_rebase_is_the_ticks_short_session_on_the_cards_worktree(self):
+        run = self.stuck()
+        self.put("runtime/land/improve-c1", "2 abc 1")
+        done = self.call("rebase", card="c1")
+        self.assertEqual(done.code, 0, done)
+        [r] = self.rebases()
+        self.assertEqual((r.role, r.cwd, r.running), ("card-rebase-c1", str(self.home / ".worktrees/improve-c1"), True))
+        text = self.agent.launches[-1][0].prompt_file.read_text()
+        from guildery.service import _tick_land
+        self.assertEqual(text.rstrip(), _tick_land.REBASE)                 # the tick's own text, not a copy
+        self.assertEqual((self.record(r.id)["budget_usd"], self.record(r.id)["scope"].get("dept")), (_tick_land.REBASE_USD, "ops"))
+        self.assertEqual(self.resumes(), [])                   # the card's own session is not touched
+        self.assertEqual(self.told(run), [])
+        last = self.ledger()[-1]
+        self.assertEqual((last["verb"], last["result"].split()[0], last["result"].split()[-1] == r.id), ("rebase", "ok", True))
+
+    def test_a_rebase_waits_while_a_run_of_the_card_goes(self):
+        self.card()
+        self.line("c1", "blocked", why="x")                    # blocked, but its run still goes
+        self.put(".worktrees/improve-c1/README", "x")
+        self.assertIn("has a run going", self.refused("rebase", card="c1").reason)
+        self.assertEqual(self.rebases(), [])
+
+    def test_a_rebase_needs_a_worktree_and_runs_once_at_a_time(self):
+        self.stuck(worktree=False)
+        self.assertIn("no worktree", self.refused("rebase", card="c1").reason)
+        self.put(".worktrees/improve-c1/README", "x")
+        self.svc.open("card-rebase-c1", "by hand")
+        self.assertIn("already running", self.refused("rebase", card="c1").reason)
 
     def test_a_second_rebase_in_the_same_episode_is_refused(self):
-        run = self.card()                        # running: the message waits, the episode stays
+        self.stuck()
         self.assertEqual(self.call("rebase", card="c1").code, 0)
         self.refused("rebase", card="c1")
-        self.assertEqual(len(self.told(run)), 1)
+        self.assertEqual(len(self.rebases()), 1)
+
+    def test_a_rebase_held_by_the_limits_is_refused_and_does_not_spend_the_cap(self):
+        self.stuck()
+        self.put("operating/PAUSE", "x\n")
+        self.refused("rebase", card="c1")
+        (self.home / "operating/PAUSE").unlink()
+        self.assertEqual(self.call("rebase", card="c1").code, 0)
+
+    def test_a_card_that_moves_takes_no_rebase_only_a_nudge(self):
+        self.card()
+        self.assertIn("moving", self.refused("rebase", card="c1").reason)
 
     def test_the_board_master_does_not_nudge_and_custody_holds(self):
         self.card("c2")
         self.refused("nudge", self.bm, card="c2", text="x")
         self.refused("nudge", card="c2", text="x")
         self.refused("rebase", card="c2")
+
+
+class Incident(Verbs):
+    """`incident <card> -- text` (SUP-18): an incident.card v2 of cause tm-reported in the event log."""
+
+    def logged(self):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind", "").startswith("incident.")]
+        return out
+
+    def test_it_writes_one_v2_incident_of_the_task_master_with_the_text_as_detail(self):
+        self.card()
+        done = self.call("incident", card="c1", text="L'orchestrateur ne lit pas le message de bin/land (code 4).")
+        self.assertEqual(done.code, 0, done)
+        [e] = self.logged()
+        self.assertEqual((e["kind"], e["v"], e["cause"], e["card"], e["board"], e["detected_by"], e["remedies"], e["outcome"]),
+                         ("incident.card", 2, "tm-reported", "c1", "self", "tm-self-1", [], None))
+        self.assertEqual((e["detail"], e["duration_s"], e["since"] == e["until"]), ("L'orchestrateur ne lit pas le message de bin/land (code 4).", 0, True))
+        self.assertRegex(e["episode"], r"^c1:tm-reported:\d{8}T\d{6}$")
+        self.assertIn(e["episode"], done.out)
+        self.assertEqual(self.results(), [("incident", "ok")])
+
+    def test_the_readers_of_the_log_see_it(self):
+        from guildery.domain import incidents
+        self.card()
+        self.call("incident", card="c1", text="worktree cassé")
+        [i] = [i for i in (incidents.normalize(e) for e in self.logged()) if i is not None]
+        self.assertEqual((i.cause, i.card, i.detail, i.detected_by, i.duration_s, i.episode.startswith("c1:tm-reported:")),
+                         ("tm-reported", "c1", "worktree cassé", "tm-self-1", 0, True))
+        [seen] = self.sup().incidents(1)
+        self.assertEqual(seen.episode, i.episode)
+
+    def test_two_a_card_and_a_day_then_another_day(self):
+        self.card()
+        for k in range(2):
+            self.now += timedelta(seconds=5)
+            self.assertEqual(self.call("incident", card="c1", text=f"i{k}").code, 0)
+        self.now += timedelta(seconds=5)
+        self.assertIn("2 per card per day", self.refused("incident", card="c1", text="i2").reason)
+        self.assertEqual(len(self.logged()), 2)
+        self.now += timedelta(days=1)
+        self.assertEqual(self.call("incident", card="c1", text="i3").code, 0)
+
+    def test_any_live_class_is_allowed_a_card_of_another_instance_and_the_board_master_are_not(self):
+        run = self.card()
+        self.end(run, cost=0.1)
+        self.line("c1", "blocked", why="x")                      # blocked
+        self.assertEqual(self.call("incident", card="c1", text="a").code, 0)
+        self.card("c2")
+        self.refused("incident", card="c2", text="b")            # tm-self-2's
+        self.refused("incident", self.bm, card="c1", text="c")   # the Board Master has no such verb
+        self.assertEqual(len(self.logged()), 1)
+
+    def test_it_takes_a_text_of_500_characters_at_most(self):
+        self.card()
+        self.assertEqual(self.call("incident", card="c1", text="x" * 501).code, 2)
+        self.assertEqual(self.call("incident", card="c1").code, 2)
+        self.assertEqual(self.call("incident", card="c1", text="x" * 500).code, 0)
+
+    def test_no_improve_refuses_and_writes_nothing(self):
+        self.card()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.refused("incident", card="c1", text="x")
+        self.assertEqual(self.logged(), [])
 
 
 class Retry(Verbs):
@@ -645,11 +755,21 @@ class BoardMaster(Verbs):
         self.assertEqual(self.call("reply", text="x" * 1501).code, 2)
         self.refused("reply", self.bm, text="the Board Master has tell-director")
 
+    def test_a_task_master_tells_the_director_three_a_day_in_its_own_outbox(self):
+        self.card()
+        for n in range(3):
+            done = self.call("tell-director", text=f"s{n}")
+            self.assertEqual(done.code, 0, done)
+        self.assertIn("outbox/tm-self-1.jsonl", done.out)
+        self.assertIn("3 per day", self.refused("tell-director", text="s3").reason)
+        rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/tm-self-1.jsonl").read_text().splitlines()]
+        self.assertEqual(([r["role"] for r in rows], [r["text"] for r in rows]), (["tm-self-1"] * 3, ["s0", "s1", "s2"]))
+        self.assertEqual(self.call("tell-director", self.bm, text="b0").code, 0)          # the Board Master's three are its own
+
     def test_a_task_master_has_none_of_them(self):
         self.card()
         self.refused("reassign", card="c1", to="new")
         self.refused("report", text="x")
-        self.refused("tell-director", text="x")
 
 
 class AsideResident(Verbs):

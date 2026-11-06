@@ -371,7 +371,18 @@
       "max": null
      },
      "grants": 0,
-     "retries": 0
+     "retries": 0,
+     "context": {
+      "wakes": 2,
+      "first_pct": 18.0,
+      "last_pct": 42.0,
+      "max_pct": 42.0,
+      "last_tokens": 420000,
+      "window": 1000000,
+      "growth_pct_per_wake": 24.0,
+      "rotations": 0,
+      "last_run": "R-tm4-2"
+     }
     },
     "findings": [
      {
@@ -467,7 +478,7 @@
     },
     "dropped": []
    },
-   "md": "# Post-mortem tm-self-4 · 2026-11-02 → 2026-11-02 · judged\n\n| card | outcome | Go → end | lead | episodes |\n| --- | --- | --- | --- | --- |\n| 2026-11-02-pm-a | landed | 11-02 08:00 → 11-02 13:00 | 5.0 h | 1 |\n| 2026-11-02-pm-b | landed | 11-02 07:00 → 11-02 16:00 | 9.0 h | 0 |\n| 2026-11-02-pm-c | close | 11-02 09:00 → 11-02 18:00 | – | 2 |\n\n## Metrics\n- cards 3 · landed 2 · closed 1 · reassigned 0 · lead p50 5.0 h · max 9.0 h\n- episodes 3 (blocked 2, run-silent 1) · remedied 33 % · outcomes cleared 1, closed 1, moved 1\n- acts look 1, note 1, nudge 1 · refused 0 · asides 0 (0 $) · wakes 2 (1 failed, 0.38 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n\n## What worked\n- f1 2026-11-02-pm-a run-silent moved after nudge [2026-11-02-pm-a:run-silent:20261102T1000]\n- The nudge moved the silent run on 2026-11-02-pm-a within the hour [f1]\n\n## What worked less\n- f2 blocked 2 times on 2026-11-02-pm-c [2026-11-02-pm-c:blocked:20261102T1100, 2026-11-02-pm-c:blocked:20261102T1400]\n- f3 2026-11-02-pm-c closed without landing [2026-11-02-pm-c]\n- f4 1 of 2 wakes failed [R-tm4-2]\n- 2026-11-02-pm-c stayed blocked twice and was closed without landing [f2, f3]\n\n## Lessons / Suggestions\n- Lesson: A second block on one card calls for the Director, not a third wait [2026-11-02-pm-c]\n- Suggestion (blocked): Escalate a card at its second blocked episode → one closed card fewer a week [f2]\n"
+   "md": "# Post-mortem tm-self-4 · 2026-11-02 → 2026-11-02 · judged\n\n| card | outcome | Go → end | lead | episodes |\n| --- | --- | --- | --- | --- |\n| 2026-11-02-pm-a | landed | 11-02 08:00 → 11-02 13:00 | 5.0 h | 1 |\n| 2026-11-02-pm-b | landed | 11-02 07:00 → 11-02 16:00 | 9.0 h | 0 |\n| 2026-11-02-pm-c | close | 11-02 09:00 → 11-02 18:00 | – | 2 |\n\n## Metrics\n- cards 3 · landed 2 · closed 1 · reassigned 0 · lead p50 5.0 h · max 9.0 h\n- episodes 3 (blocked 2, run-silent 1) · remedied 33 % · outcomes cleared 1, closed 1, moved 1\n- acts look 1, note 1, nudge 1 · refused 0 · asides 0 (0 $) · wakes 2 (1 failed, 0.38 $)\n- overdue Director waits 0 (p50 – min, max – min) · grants 0 · retries 0\n- context 42 % full at the end (420k of 1000k) · max 42 % · +24 % a wake · 0 rotation(s) · 2 wakes measured\n\n## What worked\n- f1 2026-11-02-pm-a run-silent moved after nudge [2026-11-02-pm-a:run-silent:20261102T1000]\n- The nudge moved the silent run on 2026-11-02-pm-a within the hour [f1]\n\n## What worked less\n- f2 blocked 2 times on 2026-11-02-pm-c [2026-11-02-pm-c:blocked:20261102T1100, 2026-11-02-pm-c:blocked:20261102T1400]\n- f3 2026-11-02-pm-c closed without landing [2026-11-02-pm-c]\n- f4 1 of 2 wakes failed [R-tm4-2]\n- 2026-11-02-pm-c stayed blocked twice and was closed without landing [f2, f3]\n\n## Lessons / Suggestions\n- Lesson: A second block on one card calls for the Director, not a third wait [2026-11-02-pm-c]\n- Suggestion (blocked): Escalate a card at its second blocked episode → one closed card fewer a week [f2]\n"
   },
   "tm-self-5": {
    "summary": {
@@ -546,7 +557,8 @@
       "max": null
      },
      "grants": 0,
-     "retries": 0
+     "retries": 0,
+     "context": null
     },
     "findings": [
      {
@@ -650,7 +662,8 @@
       "max": null
      },
      "grants": 0,
-     "retries": 0
+     "retries": 0,
+     "context": null
     },
     "findings": [],
     "judgment": null,

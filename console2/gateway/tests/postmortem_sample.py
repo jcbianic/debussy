@@ -86,8 +86,10 @@ def seed(home: Path | str) -> list[str]:
     ledger += [{"at": _iso(start + timedelta(hours=1, minutes=10)), "by": "tm-self-4", "verb": "nudge", "card": a, "result": "ok"},
                {"at": _iso(start + timedelta(hours=3)), "by": "tm-self-4", "verb": "look", "card": b, "result": "ok"},
                {"at": _iso(start + timedelta(hours=6)), "by": "tm-self-4", "verb": "note", "card": c, "result": "ok"}]
-    runs += [SimpleNamespace(id="R-tm4-1", role="tm-self-4", status="done", cost_usd=0.31, started_at=_iso(start + timedelta(hours=1))),
-             SimpleNamespace(id="R-tm4-2", role="tm-self-4", status="failed", cost_usd=0.07, started_at=_iso(start + timedelta(hours=5)))]
+    runs += [SimpleNamespace(id="R-tm4-1", role="tm-self-4", status="done", cost_usd=0.31, started_at=_iso(start + timedelta(hours=1)),
+                             resumed_from="", raw={"context_tokens": 180_000, "context_window": 1_000_000}),
+             SimpleNamespace(id="R-tm4-2", role="tm-self-4", status="failed", cost_usd=0.07, started_at=_iso(start + timedelta(hours=5)),
+                             resumed_from="R-tm4-1", raw={"context_tokens": 420_000, "context_window": 1_000_000})]
     # tm-self-5 … tm-self-9: one card each, retired an hour apart; tm-self-5's closed (a theme the roll-up finds twice), the others landed
     for n in range(5, 10):
         born, gone = T0 + timedelta(hours=n - 9), T0 + timedelta(hours=n - 4)

@@ -10,9 +10,11 @@ console le calcule de `at` : la réponse ne change pas d'une minute à l'autre).
 `detail(id)` : GET /api/supervision/instances/{id} (SUP-16), le détail d'un superviseur (SupervisionBoard.instance) sur le fil.
 
 `send(to, text)` : POST /api/supervision/message (SUP-12), un message du Director à un task-master vivant ou au Board Master, un fichier
-`from: director` de runtime/supervision/inbox/<to>/ (Supervision.post). Il ne réveille personne : le tick lit la boîte à son prochain passage
-(guildery.domain.taskmaster_wake.decide : une boîte non vide réveille l'instance) ; tant que SUP_WAKE=off, rien ne se passe et le message
-attend. Un message au Board Master attend dans sa boîte, non lu, tant que SUP_BM=off (son état `off`) ou que son prompt manque (`absent`) : il
+`from: director` de runtime/supervision/inbox/<to>/ (Supervision.post). Pour un task-master, la passerelle demande ensuite à
+`bin/guildery supervise deliver <to>` de le lui montrer tout de suite, dans sa session (Supervision.wake(deliver=True) : tous les garde-fous du réveil
+tiennent ; une reprise de sa session, pas un tour de plus au tick) ; si cela échoue ou est retenu, rien n'est perdu : le tick lit la boîte à
+son prochain passage (guildery.domain.taskmaster_wake.decide : une boîte non vide réveille l'instance) ; tant que SUP_WAKE=off, rien ne se
+passe et le message attend. Un message au Board Master attend dans sa boîte, non lu, tant que SUP_BM=off (son état `off`) ou que son prompt manque (`absent`) : il
 est accepté quand même. Ce n'est pas une ligne du ledger (actions.jsonl ne compte que les
 gestes des superviseurs). Refusé avant toute écriture : corps invalide ou destinataire inconnu (400), instance retirée ou
 operating/NO_IMPROVE (409)."""
@@ -21,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 from datetime import datetime, timezone
 
 from guildery.repository.state_store import StateStore
@@ -113,7 +116,23 @@ def send(to: str, text: str) -> dict:
         if inst.retired_at is not None:
             raise Refused(409, refusal("conflict", f"{to} est retiré : écris au Board Master, ou au task-master vivant de la carte"))
     path = Supervision.for_tree(CODE_ROOT, _env(), clock=_now).post(to, text, sender="director")
+    if to != "boardmaster":
+        _deliver(home, to)
     return {"ok": True, "to": to, "file": str(path.relative_to(home)), "at": iso(_now())}
+
+
+DELIVER_TIMEOUT_S = 20
+
+
+def _deliver(home, to: str) -> None:
+    """`bin/guildery supervise deliver <to>` du dépôt de l'état : le message qui vient d'être déposé montré au task-master dans sa session
+    sans attendre le tick. Au mieux : une sortie 3 (SUP_WAKE pas `on`, un plafond, un réveil en cours) ou un échec ne change pas la réponse,
+    le message est dans la boîte et le tick le montrera. La passerelle ne lance rien elle-même : la reprise est réglée par le superviseur."""
+    try:
+        subprocess.run([str(home / "bin/guildery"), "supervise", "deliver", to], capture_output=True, text=True, timeout=DELIVER_TIMEOUT_S,
+                       stdin=subprocess.DEVNULL, env={**os.environ, "GUILDERY_HOME": str(home)}, cwd=str(home))
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def scan(cards=None) -> list:

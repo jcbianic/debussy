@@ -10,7 +10,8 @@ retiring task-master may then add its judgment (`supervise postmortem`); a repor
                   window), director_wait_min (their director-wait minutes)}
         metrics   {cards, landed, closed, reassigned, lead_h_p50, lead_h_max, episodes, by_cause, repeat_causes [[cause, card, n]],
                   remedied_pct, outcomes, acts {verb: n} (its ledger lines `ok`), refused {n, top [verb, n]}, asides {n, usd},
-                  wakes {n, failed, usd}, director_wait_min {n, p50, max}, grants, retries (the tick's resumes in its episodes)}
+                  wakes {n, failed, usd}, director_wait_min {n, p50, max}, grants, retries (the tick's resumes in its episodes),
+                  context (context_of: how full its session's context got, None when no wake measured it)}
         findings  [{id fN, kind worked|worked_less, rule, text, evidence[]}] by RULES, in that order
         index     {causes, outcomes (the slots'), period [created_at, retired_at]}
   judgment_clean(judgment, report) -> (clean | None, faults): a judgment kept where it holds: lists LISTS (proposals_review
@@ -33,7 +34,7 @@ retiring task-master may then add its judgment (`supervise postmortem`); a repor
 
 `incidents`: raw incident events or incidents.Incident (deduplicated on their episode); `actions`: the lines of
 runtime/supervision/actions.jsonl; `asides`: memory/log/supervision/asides.jsonl; `wakes`: the instance's wakes {run, status,
-cost_usd}. Only the lines of `inst` (`by` its id) count.
+cost_usd, and, to measure its context, at, resumed (the turn continued its session), context_tokens, context_window}. Only the lines of `inst` (`by` its id) count.
 """
 from __future__ import annotations
 
@@ -47,8 +48,10 @@ from . import moment
 from .custody import FAIL_STATUSES, Instance
 
 V = 1
-RULES = ("moved-after-remedy", "repeat-cause", "remedy-did-not-move", "closed-or-reassigned", "refused", "wake-failed")
+RULES = ("moved-after-remedy", "repeat-cause", "remedy-did-not-move", "closed-or-reassigned", "refused", "wake-failed",
+         "context-fill")
 REFUSED_MIN = 3          # refused verbs from which the instance's refusals are a finding
+CONTEXT_HIGH_PCT = 70    # the context fill (%) of its last wake from which the instance's context is a finding
 STATUSES = ("facts", "judged", "facts-only")
 LISTS = ("worked", "worked_less", "lessons", "suggestions")
 ITEMS = 5                # items per list of a judgment
@@ -87,6 +90,28 @@ def _mine(lines: Iterable, who: str, start: datetime, end: datetime) -> list[Map
         if t is None or start <= t <= end:
             out.append(a)
     return out
+
+
+def context_of(wakes: Iterable) -> dict | None:
+    """How full the context of a task-master's session got, from its wakes' records (the module's doc): {wakes (measured),
+    first_pct, last_pct (at its last wake: the fill when it went out), max_pct, last_tokens, window, growth_pct_per_wake (the mean
+    change from one turn to the next of a session, a compaction counting as it fell), rotations (turns after the first that
+    started a fresh session: the context was full, or the last turn had failed), last_run}; None when no wake carries both
+    numbers. A wake with a `context_window` of 0 or an unreadable number is not measured."""
+    pts = []
+    for w in sorted((w for w in wakes if isinstance(w, Mapping)), key=lambda w: str(w.get("at") or "")):
+        t, win = w.get("context_tokens"), w.get("context_window")
+        ok = all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (t, win)) and win > 0
+        pts.append((round(100 * t / win, 1) if ok else None, bool(w.get("resumed")), t if ok else None, win if ok else None, w.get("run")))
+    measured = [p for p in pts if p[0] is not None]
+    if not measured:
+        return None
+    deltas = [b[0] - a[0] for a, b in zip(measured, measured[1:]) if b[1]]
+    last = measured[-1]
+    return {"wakes": len(measured), "first_pct": measured[0][0], "last_pct": last[0], "max_pct": max(p[0] for p in measured),
+            "last_tokens": int(last[2]), "window": int(last[3]),
+            "growth_pct_per_wake": round(sum(deltas) / len(deltas), 1) if deltas else None,
+            "rotations": sum(1 for p in pts[1:] if not p[1]), "last_run": last[4]}
 
 
 def facts(inst: Instance, journals: Mapping, incidents: Iterable, actions: Iterable, asides: Iterable, wakes: Iterable,
@@ -129,16 +154,17 @@ def facts(inst: Instance, journals: Mapping, incidents: Iterable, actions: Itera
         "wakes": {"n": len(woke), "failed": len(failed), "usd": round(sum(_num(w.get("cost_usd")) for w in woke), 2)},
         "director_wait_min": {"n": len(waits), "p50": rank(waits, 0.5), "max": max(waits, default=None)},
         "grants": ok["grant"], "retries": sum(1 for _, i in eps for r in i.remedies if r.get("by") == "tick"),
+        "context": context_of(woke),
     }
     return {"v": V, "kind": "tm", "id": inst.id, "instance": inst.id, "board": inst.board, "capacity": inst.capacity,
             "created_at": _iso(inst.created_at), "retired_at": _iso(inst.retired_at), "status": "facts", "facts_at": _iso(now),
             "judged_at": None, "sealed_at": None, "slots": slots, "metrics": metrics,
-            "findings": _findings(inst, eps, repeat, refused, top, woke, failed), "judgment": None,
+            "findings": _findings(inst, eps, repeat, refused, top, woke, failed, metrics["context"]), "judgment": None,
             "index": {"causes": sorted({i.cause for _, i in eps}), "outcomes": sorted(outs),
                       "period": [_iso(inst.created_at), _iso(inst.retired_at)]}}
 
 
-def _findings(inst: Instance, eps, repeat, refused, top, woke, failed) -> list[dict]:
+def _findings(inst: Instance, eps, repeat, refused, top, woke, failed, context=None) -> list[dict]:
     out: list[tuple[str, str, str, list[str]]] = []
     for card, i in eps:
         by_me = [str(r.get("act")) for r in i.remedies if r.get("by") == inst.id]
@@ -163,6 +189,12 @@ def _findings(inst: Instance, eps, repeat, refused, top, woke, failed) -> list[d
     if failed:
         out.append(("worked_less", "wake-failed", f"{len(failed)} of {len(woke)} wakes failed",
                     [str(w.get("run")) for w in failed if w.get("run")]))
+    if context and (context["last_pct"] >= CONTEXT_HIGH_PCT or context["rotations"]):
+        grow = context["growth_pct_per_wake"]
+        out.append(("worked_less", "context-fill",
+                    f"context {context['last_pct']:g} % full when it went out (max {context['max_pct']:g} %"
+                    + (f", {grow:+g} % a wake" if grow is not None else "") + f", {context['rotations']} rotation(s))",
+                    [str(context["last_run"])] if context.get("last_run") else []))
     order = {"worked": 0, "worked_less": 1}
     out.sort(key=lambda f: order[f[0]])
     return [{"id": f"f{n}", "kind": k, "rule": r, "text": t, "evidence": ev} for n, (k, r, t, ev) in enumerate(out, 1)]
@@ -454,6 +486,7 @@ def _metrics(m: Mapping) -> list[str]:
     ref = m.get("refused") or {}
     top = ref.get("top")
     aside, wake, wait = m.get("asides") or {}, m.get("wakes") or {}, m.get("director_wait_min") or {}
+    ctx = m.get("context") if isinstance(m.get("context"), Mapping) else None
     return [
         f"- cards {m.get('cards', 0)} · landed {m.get('landed', 0)} · closed {m.get('closed', 0)} · reassigned {m.get('reassigned', 0)}"
         f" · lead p50 {_g(m.get('lead_h_p50'))} h · max {_g(m.get('lead_h_max'))} h",
@@ -464,7 +497,14 @@ def _metrics(m: Mapping) -> list[str]:
         f"{wake.get('usd', 0):g} $)",
         f"- overdue Director waits {wait.get('n', 0)} (p50 {_g(wait.get('p50'))} min, max {_g(wait.get('max'))} min)"
         f" · grants {m.get('grants', 0)} · retries {m.get('retries', 0)}",
-    ]
+    ] + ([f"- context {_p(ctx.get('last_pct'))} % full at the end ({ctx.get('last_tokens', 0) // 1000}k of {ctx.get('window', 0) // 1000}k)"
+          f" · max {_p(ctx.get('max_pct'))} % · {_p(ctx.get('growth_pct_per_wake'), signed=True)} % a wake"
+          f" · {ctx.get('rotations', 0)} rotation(s) · {ctx.get('wakes', 0)} wakes measured"] if ctx else [])
+
+
+def _p(v, signed: bool = False) -> str:
+    """A percentage without a trailing .0 (30.0 -> 30), « – » when unknown; `signed`: +20, -5."""
+    return "–" if v is None else f"{v:+g}" if signed else f"{v:g}"
 
 
 def _judgment_lines(doc: Mapping, who: str) -> tuple[list[str], list[str], list[str]]:

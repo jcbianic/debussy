@@ -35,11 +35,11 @@ class Roles(unittest.TestCase):
             with self.subTest(verb=verb):
                 self.assertEqual(refusal(verb, kind="tm", cls="restarts-spent"), "")
                 self.assertEqual(refusal(verb, kind="boardmaster", by="boardmaster", cls="restarts-spent"), "")
-        for verb, cls in (("nudge", "moving"), ("rebase", "moving"), ("stop", "run-silent"), ("grant", "budget"), ("escalate", "")):
+        for verb, cls in (("nudge", "moving"), ("rebase", "land-stuck"), ("stop", "run-silent"), ("grant", "budget"), ("escalate", "")):
             with self.subTest(verb=verb):
                 self.assertEqual(refusal(verb, cls=cls), "")
                 self.assertIn("task-master", refusal(verb, kind="boardmaster", by="boardmaster", cls=cls))
-        for verb in ("reassign", "report", "tell-director"):
+        for verb in ("reassign", "report"):
             with self.subTest(verb=verb):
                 self.assertEqual(refusal(verb, kind="boardmaster", by="boardmaster"), "")
                 self.assertIn("Board Master", refusal(verb))
@@ -63,7 +63,6 @@ class Classes(unittest.TestCase):
         for cls in ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving"):
             with self.subTest(cls=cls):
                 self.assertEqual(refusal("nudge", cls=cls), "")
-                self.assertEqual(refusal("rebase", cls=cls), "")
         for cls in ("awaiting-director", "director-overdue", "landing", "held", "later", "budget"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, refusal("nudge", cls=cls))
@@ -73,6 +72,14 @@ class Classes(unittest.TestCase):
         self.assertEqual(refusal("reland", cls="land-stuck"), "")
         self.assertIn("task-master", refusal("reland", kind="boardmaster", by="boardmaster", cls="land-stuck"))
         self.assertIn("moving", refusal("reland", cls="moving"))
+
+    def test_a_rebase_wants_a_card_with_no_run_to_wait_for(self):
+        for cls in ("blocked", "restarts-spent", "land-stuck", "stopped"):
+            with self.subTest(cls=cls):
+                self.assertEqual(refusal("rebase", cls=cls), "")
+        for cls in ("run-silent", "restarting", "moving"):   # a run goes or the tick starts one: two sessions would write the branch
+            with self.subTest(cls=cls):
+                self.assertIn(cls, refusal("rebase", cls=cls))
 
     def test_stop_retry_and_grant_want_their_one_class(self):
         self.assertIn("moving", refusal("stop", cls="moving"))

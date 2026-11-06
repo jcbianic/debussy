@@ -221,7 +221,7 @@ export type IncidentsView = {
 
 export const INCIDENT_CAUSES = [
   "run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held", "land-stuck",
-  "director-wait", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
+  "director-wait", "tm-reported", "supervisor-failed", "supervisor-capped", "custody-orphan", "core-slow", "stall-restart",
 ] as const;
 // `instance` (SUP-16) : la garde d'un task-master, les incidents de ses cartes nés pendant leur place chez lui.
 export type IncidentFilter = { days?: number; cause?: string; card?: string; board?: string; instance?: string };

@@ -206,7 +206,9 @@ class Postmortems:
         return out
 
     def _facts(self, inst: custody.Instance) -> dict:
-        wakes = [{"run": r.id, "status": r.status, "cost_usd": r.cost_usd} for r in self._runs() if getattr(r, "role", "") == inst.id]
+        wakes = [{"run": r.id, "status": r.status, "cost_usd": r.cost_usd, "at": getattr(r, "started_at", None),
+                  "resumed": bool(getattr(r, "resumed_from", "")), **_context_of(r)}
+                 for r in self._runs() if getattr(r, "role", "") == inst.id]
         return postmortem.facts(inst, self._journals(), self._events(inst.created_at, inst.retired_at),
                                 _jsonl(self._home / ACTIONS), _jsonl(self._home / ASIDES), wakes, self._clock())
 
@@ -240,6 +242,13 @@ class Postmortems:
     def _said(self, id: str, stage: str, when: datetime) -> bool:
         day = self._home / EVENTS / f"{when.astimezone(PARIS).date().isoformat()}.jsonl"
         return any(e.get("kind") == "postmortem" and e.get("id") == id and e.get("stage") == stage for e in _jsonl(day))
+
+
+def _context_of(run) -> dict:
+    """How full the context of `run`'s session was when it ended: its record's context_tokens and context_window (absent: None)."""
+    raw = getattr(run, "raw", None)
+    raw = raw if isinstance(raw, dict) else {}
+    return {"context_tokens": raw.get("context_tokens"), "context_window": raw.get("context_window")}
 
 
 def _jsonl(p: Path) -> list[dict]:

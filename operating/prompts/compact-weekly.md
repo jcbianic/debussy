@@ -116,7 +116,7 @@ grounds the proposal; `proof` is the change's own.
     fixed list (`run-silent`, `run-crashed`, `run-ended-early`,
     `restarts-spent`, `blocked`, `budget-run`, `budget-card`, `held` with the
     limits' cause in `detail`, `land-stuck` with bin/land's code in `detail`,
-    `director-wait`; board: `supervisor-failed`, `supervisor-capped`,
+    `director-wait`, `tm-reported` (a blockage a task-master wrote itself, its text in `detail`); board: `supervisor-failed`, `supervisor-capped`,
     `custody-orphan`), `step` (the card's step when it opened), `duration_s`,
     `remedies` (who did what: tick resume, Director retry...), `outcome`
     (`moved`, `cleared`, `director-acted`, `closed`, `superseded`). Count an

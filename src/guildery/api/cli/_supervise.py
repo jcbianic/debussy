@@ -6,12 +6,17 @@
       orchestrée ». --json: [{card, class, key, since, judgment, run, status, activity_age_s, tool, tool_age_s,
       subagents_live, awaiting, wait_age_s}] (instants in UTC « Z », ages in seconds, null when unknown).
   supervise wake <instance> --reason R --brief-file F
-      one fresh session of tm-<board>-<n> or boardmaster (Supervision.wake: the guards and the caps are there, whoever calls),
+      one capped turn of tm-<board>-<n> (its one session, resumed) or boardmaster (a fresh session) (Supervision.wake: the guards and the caps are there, whoever calls),
       F being the « Cards in custody » of its brief. The ledger's `by`: the dispatcher's session that calls (dispatch-*),
       else director. Exit 0 opened or fed to a resident (the run's id on stdout), 3 held or refused (the cause and why on stderr), 1 the run did
       not start, 2 invalid.
+  supervise deliver <tm>
+      the messages in a task-master's inbox shown to it now, in its session (Supervision.wake(deliver=True): one wake of reason
+      `inbox (n)`, every gate of wake holds; the console's gateway calls it after posting the Director's message). Exit 0
+      opened (the run's id on stdout), 3 held (SUP_WAKE not on, not a live task-master, empty inbox, a cap, a wake running),
+      1 the run did not start, 2 invalid. Held is no failure: the tick wakes the instance at its next pass anyway.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
-      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, escalate, reply, memo, reassign, report, tell-director,
+      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, incident, escalate, reply, memo, reassign, report, tell-director,
       message, propose, postmortem; the Board Master's held by SUP_BM_ACTS, but postmortem),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
@@ -34,6 +39,7 @@ USAGE = """guildery supervise scan [--json]       the live orchestrated cards: c
                                        tool in flight, live sub-agents, the Director's wait; read-only
 guildery supervise wake <instance> --reason R --brief-file F
                                        one capped session of a task-master or the Board Master (0 opened, 3 held)
+guildery supervise deliver <tm>        the messages of a task-master's inbox shown to it now (0 opened, 3 held: the tick does it then)
 guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
                                        a supervisor's verb, from its session (0 done, 3 refused: a cap, the class, custody)
 """ + "\n".join(f"    {v:<14} {r}" for v, r in (
@@ -46,12 +52,13 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("retry", "<card>                             1 per episode, class restarts-spent"),
     ("reland", "<card>                             1 per episode, class land-stuck"),
     ("grant", "<card> -- why                      1 per card lifetime, class budget"),
+    ("incident", "<card> -- text                     2 per card per day, 500 characters: an incident.card tm-reported in the event log"),
     ("escalate", "-- text                            3 per day (to the Board Master)"),
     ("reply", "-- text                            6 per day, 1500 characters: your answer to a message of the Director's"),
     ("memo", "-- text                            1 per wake, 2000 characters at most"),
     ("reassign", "<card> --to new|<tm>               Board Master, 3 per day"),
     ("report", "-- text                            Board Master, 1 per wake, 1500 characters at most"),
-    ("tell-director", "-- text                            Board Master, 3 per day"),
+    ("tell-director", "-- text                            3 per day (a task-master's, the Board Master's), 1500 characters"),
     ("message", "--to <tm> -- text                  Board Master, 4 per day (to a task-master's inbox; it answers by escalate)"),
     ("propose", "-- {idea, cause, evidence, expected_effect}   Board Master, 2 per day: >= 2 incident episodes of the cause in 7 days"),
     ("postmortem", "-- {worked, worked_less, lessons, suggestions}   1 per wake: your own post-mortem's judgment (a retired task-master; "
@@ -70,10 +77,12 @@ def main(args: list, out: TextIO, make: Callable[[bool], Supervision], *, err: T
     from guildery.service.supervise_verbs import VERBS
     if args[:1] == ["wake"]:
         return _wake(args[1:], out, err, make, by)
+    if args[:1] == ["deliver"]:
+        return _deliver(args[1:], out, err, make, by)
     if verbs is not None and args[:1] and args[0] in VERBS:
         return _verb(args, out, err, verbs)
     if args[:1] != ["scan"] or any(a != "--json" for a in args[1:]):
-        raise Usage("supervise: scan [--json] | wake <instance> --reason R --brief-file F | <verb> [<card>] [options] [-- text]")
+        raise Usage("supervise: scan [--json] | wake <instance> --reason R --brief-file F | deliver <tm> | <verb> [<card>] [options] [-- text]")
     rows = [s for s in make(False).scan() if s.card_class.cls != "closed"]
     if "--json" in args:
         out.write(json.dumps([_doc(s) for s in rows], ensure_ascii=False) + "\n")
@@ -104,6 +113,21 @@ def _wake(args: list, out: TextIO, err: TextIO | None, make: Callable[[bool], Su
         return 0
     if err is not None:
         err.write(f"supervise wake {args[0]}: {w.status} ({w.cause}): {w.reason}\n")
+    return 3 if w.status in ("held", "refused") else 1
+
+
+def _deliver(args: list, out: TextIO, err: TextIO | None, make: Callable[[bool], Supervision], by: Callable[[], str]) -> int:
+    if len(args) != 1 or args[0].startswith("-"):
+        raise Usage("supervise: deliver <tm>")
+    try:
+        w = make(True).wake(args[0], by=by(), deliver=True)
+    except ValueError as e:
+        raise Usage(f"supervise deliver: {e}") from None
+    if w.status == "opened":
+        out.write(f"{w.run}\n")
+        return 0
+    if err is not None:
+        err.write(f"supervise deliver {args[0]}: {w.status} ({w.cause}): {w.reason}\n")
     return 3 if w.status in ("held", "refused") else 1
 
 

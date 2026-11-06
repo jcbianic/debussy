@@ -148,10 +148,10 @@ class WakeOpens(Sup):
         self.assertTrue(self.prompt(1).startswith("You are the Board Master.\n"))
         self.assertEqual(self.record(self.agent.launches[1][0].id)["effort"], "medium")
 
-    def test_each_wake_is_a_fresh_session_never_a_resume(self):
-        first = self.wake()
+    def test_the_board_master_is_a_fresh_session_each_wake(self):
+        first = self.wake("boardmaster")
         self.end(self.svc.list()[0], cost=0.1)
-        second = self.wake()
+        second = self.wake("boardmaster")
         self.assertNotEqual(first.run, second.run)
         self.assertEqual([r for _, r in self.agent.launches], [None, None])
         self.assertNotIn("resumed_from", self.record(second.run))
@@ -739,6 +739,283 @@ class Guards(Sup):
         w = self.sup(environ=self.caller("S-dis", "dispatch-self")).wake("tm-self-1", "r", BRIEF, by="dispatch-self")
         self.assertEqual(w.status, "opened")
         self.assertEqual(self.sup(environ={}).wake("tm-self-2", "r", BRIEF).status, "opened")
+
+
+def full(pct: int, window: int = 1_000_000):
+    """The context of a run that ended `pct` % full."""
+    from guildery.repository.agent_runner import Context
+    return Context(tokens=window * pct // 100, model="claude-sonnet-5-5", window=window)
+
+
+class OneSessionForLife(Sup):
+    """SUP-18: a task-master is one Claude session, resumed at every wake (the module's doc)."""
+
+    def turn(self, instance="tm-self-1", transcript="/t/tm.jsonl", context=None, **kw):
+        """A wake of `instance` that runs, then ends done with its transcript known (as a real run's is); its record."""
+        w = self.wake(instance, **kw)
+        self.assertEqual(w.status, "opened", w)
+        if transcript:
+            self.agent.progress(w.run, cost_est=0.1, transcript=transcript)
+        self.agent.finish(w.run, cost=0.1, context=context)
+        self.svc.wait(w.run)
+        return w
+
+    def test_the_second_wake_resumes_the_session_of_the_first(self):
+        first = self.turn()
+        second = self.wake(brief="- c2 · class moving → budget")
+        self.assertEqual(second.status, "opened")
+        [(_, none), (launch, resumes)] = self.agent.launches
+        self.assertIsNone(none)
+        self.assertEqual(resumes, self.record(first.run)["session"])
+        rec = self.record(second.run)
+        self.assertEqual((rec["resumed_from"], rec["session"], rec["role"]), (first.run, self.record(first.run)["session"], "tm-self-1"))
+        self.assertEqual((rec["budget_usd"], launch.budget_usd, launch.tools), (1.0, 1.0, "Read,Bash"))
+
+    def test_a_resumed_turn_brings_only_the_news(self):
+        self.put("operating/prompts/taskmaster.md", "You are a task-master.\n")
+        self.put("memory/log/supervision/tm-self-1.md", "the memo\n")
+        self.sup().post("tm-self-1", "look at c2", sender="director")
+        self.turn()
+        self.wake(reason="changed: c2 budget", brief="- c2 · class moving → budget")
+        text = self.prompt()
+        self.assertTrue(text.startswith("## Wake tm-self-1 · "), text[:80])
+        self.assertNotIn("You are a task-master.", text)
+        self.assertNotIn("## Memo", text)
+        self.assertNotIn("## Your verbs and caps", text)
+        self.assertIn("Your session goes on", text)
+        self.assertIn("reason: changed: c2 budget", text)
+        self.assertIn("Budget today: ", text)
+        self.assertIn("## Cards in custody\n- c2 · class moving → budget", text)
+        self.assertIn("supervise memo", text.rstrip().splitlines()[-1])
+
+    def test_a_resumed_turn_shows_a_message_that_came_after_the_last_one(self):
+        self.turn()
+        self.sup().post("tm-self-1", "what about c2?", sender="director")
+        self.wake(reason="inbox (1)")
+        text = self.prompt()
+        self.assertIn("## Inbox\n- from director · ", text)
+        self.assertIn("> what about c2?", text)
+
+    def test_the_retirement_turn_resumes_it_too_and_ends_on_the_postmortem_verb(self):
+        self.turn()
+        self.wake(reason="retire", brief="## Retirement\nYour instance tm-self-1 retired.\n")
+        self.assertIsNotNone(self.agent.launches[-1][1])
+        text = self.prompt()
+        self.assertIn("## Retirement\nYour instance tm-self-1 retired.", text)
+        self.assertNotIn("## Cards in custody", text)
+        self.assertIn("supervise postmortem", text.rstrip().splitlines()[-1])
+
+    def ends_badly(self, **how):
+        """A wake whose run is known to have a transcript and ends `how` (failed); the next wake."""
+        w = self.wake()
+        self.agent.progress(w.run, cost_est=0.1, transcript="/t/tm.jsonl")
+        self.agent.finish(w.run, cost=0.1, **how)
+        self.svc.wait(w.run)
+        self.assertEqual(self.record(w.run)["status"], "failed")
+        self.assertEqual(self.record(w.run)["transcript"], "/t/tm.jsonl")
+        return self.wake()
+
+    def test_a_session_that_failed_is_not_resumed(self):
+        again = self.ends_badly(rc=1, error=True)
+        self.assertNotIn("resumed_from", self.record(again.run))
+        self.assertIn("## Memo", self.prompt())
+
+    def test_a_session_that_went_over_its_cap_is_not_resumed(self):
+        again = self.ends_badly(capped=True)
+        self.assertNotIn("resumed_from", self.record(again.run))
+
+    def test_a_lost_session_is_not_resumed(self):
+        w = self.wake()
+        self.agent.progress(w.run, cost_est=0.1, transcript="/t/tm.jsonl")
+        self.agent.vanish(w.run)
+        self.svc.wait(w.run)
+        self.assertEqual(self.record(w.run)["status"], "lost")
+        again = self.wake()
+        self.assertNotIn("resumed_from", self.record(again.run))
+
+    def test_a_turn_the_tick_stopped_as_hung_is_not_resumed(self):
+        w = self.wake()
+        self.agent.progress(w.run, cost_est=0.1, transcript="/t/tm.jsonl")
+        self.svc.output(w.run)   # the run's supervisor learns the transcript while it goes
+        doc = json.loads((self.home / "runtime/supervision/wakes/tm-self-1.json").read_text())
+        self.put("runtime/supervision/wakes/tm-self-1.json", {**doc, "timed_out": w.run})   # what _tick_supervise.hung writes
+        self.svc.stop(w.run)
+        self.svc.wait(w.run)
+        self.assertEqual(self.record(w.run)["status"], "stopped")
+        again = self.wake()
+        self.assertNotIn("resumed_from", self.record(again.run))
+        self.assertIn("## Memo", self.prompt())
+
+    def test_a_stopped_turn_that_was_not_hung_is_resumed(self):
+        w = self.wake()
+        self.agent.progress(w.run, cost_est=0.1, transcript="/t/tm.jsonl")
+        self.svc.output(w.run)   # the run's supervisor learns the transcript while it goes
+        self.svc.stop(w.run)
+        self.svc.wait(w.run)
+        again = self.wake()
+        self.assertEqual(self.record(again.run)["resumed_from"], w.run)
+
+    def test_a_run_with_no_transcript_cannot_be_resumed(self):
+        self.turn(transcript="")
+        again = self.wake()
+        self.assertNotIn("resumed_from", self.record(again.run))
+
+    def test_a_full_context_rotates_the_session_and_the_memo_carries_it_over(self):
+        self.put("memory/log/supervision/tm-self-1.md", "c1 was stuck in bin/test.\n")
+        self.turn(context=full(85))
+        again = self.wake()
+        self.assertNotIn("resumed_from", self.record(again.run))
+        self.assertEqual(self.agent.launches[-1][1], None)
+        self.assertIn("> c1 was stuck in bin/test.", self.prompt())
+
+    def test_a_context_with_room_is_resumed(self):
+        first = self.turn(context=full(84))
+        self.assertEqual(self.record(self.wake().run)["resumed_from"], first.run)
+
+    def test_the_rotation_threshold_is_sup_tm_ctx_max_pct(self):
+        self.build(SUP_CONF + 'SUP_TM_CTX_MAX_PCT="50"\n')
+        self.turn(context=full(50))
+        self.assertNotIn("resumed_from", self.record(self.wake().run))
+
+    def test_zero_never_rotates(self):
+        self.build(SUP_CONF + 'SUP_TM_CTX_MAX_PCT="0"\n')
+        last = self.turn(context=full(99))
+        self.assertEqual(self.record(self.wake().run)["resumed_from"], last.run)
+
+    def test_an_unknown_context_is_resumed(self):
+        first = self.turn(context=None)
+        self.assertEqual(self.record(self.wake().run)["resumed_from"], first.run)
+
+    def test_a_resume_that_does_not_start_falls_back_to_a_fresh_session(self):
+        self.turn()
+        real_send = self.agent.send
+
+        def refuse(session, launch):
+            self.agent.send = real_send
+            raise RuntimeError("transcript gone")
+        self.agent.send = refuse
+        w = self.wake()
+        self.assertEqual(w.status, "opened")
+        self.assertNotIn("resumed_from", self.record(w.run))
+        self.assertIn("## Memo", self.prompt())
+
+    def test_a_refusal_of_the_limits_on_the_resume_holds_it_like_a_fresh_start(self):
+        self.turn()
+        self.put("runtime/usage.json", {"fetched_at": NOW.timestamp(),
+                                        "five_hour": {"utilization": 99.0, "resets_at": (NOW + timedelta(hours=2)).isoformat()},
+                                        "seven_day": {"utilization": 20.0, "resets_at": (NOW + timedelta(hours=100)).isoformat()}})
+        n = len(self.agent.launches)
+        w = self.wake()
+        self.assertEqual(w.status, "held")
+        self.assertEqual(len(self.agent.launches), n)
+
+    def test_the_wake_file_names_the_resumed_run_and_the_ledger_its_wake(self):
+        self.turn()
+        w = self.wake(reason="changed: c2 budget")
+        doc = json.loads((self.home / "runtime/supervision/wakes/tm-self-1.json").read_text())
+        self.assertEqual((doc["run"], doc["reason"]), (w.run, "changed: c2 budget"))
+        last = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()][-1]
+        self.assertEqual((last["verb"], last["run"], last["result"]), ("wake", w.run, "opened tm-self-1"))
+
+
+class Deliver(Sup):
+    """Supervision.wake(deliver=True): the messages just posted to a task-master shown to it now."""
+
+    def build(self, conf: str = SUP_CONF + 'SUP_WAKE="on"\n', policy=None):
+        super().build(conf, policy)
+
+    def instance(self, instance="tm-self-1", **extra):
+        self.put(f"runtime/supervision/tm/{instance}.json", {"id": instance, "board": "self", "created_at": "2026-11-01T09:00:00+01:00",
+                                                           "slots": [], "failures": 0, **extra})
+
+    def test_a_message_is_shown_now_in_a_wake_of_reason_inbox(self):
+        self.instance()
+        self.sup().post("tm-self-1", "look at c2", sender="director")
+        w = self.sup().wake("tm-self-1", by="director", deliver=True)
+        self.assertEqual(w.status, "opened")
+        text = self.prompt()
+        self.assertIn("reason: inbox (1)", text)
+        self.assertIn("> look at c2", text)
+        self.assertIn("no card changed since your last wake", text)
+        doc = json.loads((self.home / "runtime/supervision/wakes/tm-self-1.json").read_text())
+        self.assertEqual((doc["run"], doc["reason"], len(doc["inbox"])), (w.run, "inbox (1)", 1))
+        line = [json.loads(l) for l in (self.home / "runtime/supervision/actions.jsonl").read_text().splitlines()][-1]
+        self.assertEqual((line["by"], line["verb"], line["reason"]), ("director", "wake", "inbox (1)"))
+
+    def test_the_session_is_resumed_and_the_message_is_consumed_when_the_turn_ends(self):
+        self.instance()
+        first = self.wake()
+        self.agent.progress(first.run, cost_est=0.1, transcript="/t/tm.jsonl")
+        self.agent.finish(first.run, cost=0.1)
+        self.svc.wait(first.run)
+        sup = self.sup()
+        sup.post("tm-self-1", "one", sender="director")
+        sup.post("tm-self-1", "two", sender="director")
+        w = sup.wake("tm-self-1", deliver=True)
+        self.assertEqual(self.record(w.run)["resumed_from"], first.run)
+        self.assertIn("reason: inbox (2)", self.prompt())
+        self.agent.finish(w.run, cost=0.1)
+        self.svc.wait(w.run)
+        self.assertEqual(len(sup.settle("tm-self-1")), 2)
+        self.assertEqual(self.inbox_files(), [])
+
+    def inbox_files(self):
+        d = self.home / "runtime/supervision/inbox/tm-self-1"
+        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+
+    def test_a_message_that_comes_during_a_turn_waits_for_the_next(self):
+        self.instance()
+        sup = self.sup()
+        sup.post("tm-self-1", "first", sender="director")
+        w = sup.wake("tm-self-1", deliver=True)
+        self.now += timedelta(seconds=5)
+        late = sup.post("tm-self-1", "late", sender="director")
+        again = sup.wake("tm-self-1", deliver=True)
+        self.assertEqual((again.status, again.cause), ("held", "busy"))
+        self.agent.finish(w.run, cost=0.1)
+        self.svc.wait(w.run)
+        sup.settle("tm-self-1")
+        self.assertEqual(self.inbox_files(), [late.name])   # the tick shows it at its next pass
+
+    def test_nothing_starts_when_it_is_not_for_the_task_master_to_be_woken(self):
+        sup = self.sup()
+        self.assertEqual(sup.wake("tm-self-1", deliver=True).cause, "instance")           # no such instance
+        self.instance(retired_at="2026-11-02T09:00:00+01:00")
+        sup.post("tm-self-1", "x", sender="director")
+        self.assertEqual(sup.wake("tm-self-1", deliver=True).cause, "instance")           # retired
+        self.instance()
+        self.assertEqual(sup.wake("tm-self-2", deliver=True).cause, "instance")
+        self.instance("tm-self-3")
+        self.assertEqual(sup.wake("tm-self-3", deliver=True).cause, "empty")              # empty inbox
+        for conf in (SUP_CONF + 'SUP_WAKE="dry"\n', SUP_CONF):   # the tick is the only waker unless SUP_WAKE=on
+            self.build(conf)
+            self.instance()
+            self.assertEqual(self.sup().wake("tm-self-1", deliver=True).cause, "SUP_WAKE")
+        self.assertEqual(self.agent.launches, [])
+
+    def test_every_gate_of_wake_holds(self):
+        self.instance()
+        sup = self.sup()
+        sup.post("tm-self-1", "x", sender="director")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        w = sup.wake("tm-self-1", deliver=True)
+        self.assertEqual((w.status, w.cause), ("held", "NO_IMPROVE"))
+        self.assertEqual(self.agent.launches, [])
+
+    def test_a_supervisor_session_never_delivers(self):
+        self.instance()
+        self.put("runtime/sessions/S-bm.json", {"id": "S-bm", "role": "boardmaster", "status": "running",
+                                                "started_at": "2026-11-03T09:00:00+01:00"})
+        sup = self.sup(environ={"GUILDERY_SESSION_ID": "S-bm"})
+        sup.post("tm-self-1", "x", sender="boardmaster")
+        w = sup.wake("tm-self-1", by="boardmaster", deliver=True)
+        self.assertEqual((w.status, w.cause), ("refused", "caller"))
+        self.assertEqual(self.agent.launches, [])
+
+    def test_only_a_task_master_is_delivered_to(self):
+        for bad in ("boardmaster", "dispatch-self", "x"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.sup().wake(bad, deliver=True)
 
 
 if __name__ == "__main__":

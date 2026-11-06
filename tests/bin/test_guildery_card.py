@@ -211,6 +211,19 @@ class Split(Card):
     def split(self, *texts, name="split.json"):
         return self.run_card(ID, "split", "--file", self.file(name, json.dumps(list(texts))))
 
+    def test_help_takes_one_text_and_is_the_card_s_own_orchestrator_only(self):
+        """SUP-18: a call to the task-master (the service is tests/guildery/test_card_help.py); here the CLI's own exits."""
+        self.arm()
+        self.go()
+        code, out, err = self.run_card(ID, "help")
+        self.assertEqual((code, "card: help" in err), (2, True))
+        code, _, err = self.run_card(ID, "help", "a", "b")
+        self.assertEqual(code, 2)
+        code, _, err = self.run_card(ID, "help", "bloqué")           # no GUILDERY_SESSION_ID: not card-d1's session
+        self.assertEqual(code, 3)
+        self.assertIn("only the orchestrator of d1", err)
+        self.assertEqual(self.run_card("zz", "help", "x")[0], 1)
+
     def test_split_arms_the_children_and_asks_the_validation_of_the_mother(self):
         self.arm()
         code, out, _ = self.split("première", "seconde")

@@ -3,7 +3,8 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
 
     sup = Supervision.for_tree(code_root)
     sup.scan()      # [Scan(card_class, signals, at)], one per armed orchestrated card not closed, by card id
-    sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one fresh capped session of a supervisor
+    sup.wake(instance, reason, brief)   # Wake(status, run, cause, reason): one capped turn of a supervisor (a task-master resumes its session)
+    sup.wake(instance, deliver=True)    # a message just posted to a task-master: its turn now, not at the tick's next pass
     sup.post(role, text, sender=…)      # a message in runtime/supervision/inbox/<role>/, for its next wake
     sup.settle(role)                    # the inbox files its last wake showed, moved to done/ once that wake ended done or stopped
     sup.reply(role, text)               # a supervisor's reply, one line of runtime/supervision/outbox/<role>.jsonl
@@ -11,11 +12,18 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
     sup.incidents(days)                 # [Incident] of the event log's last `days` days, normalized, one per episode (SUP-2)
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
-future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is a fresh session
-(never a resume) of `tm-<board>-<n>` or `boardmaster`, capped at SUP_WAKE_USD, on Read and Bash, whose prompt is its role
-prompt (operating/prompts/taskmaster.md or boardmaster.md; a short fallback prompt if the file is missing) and the brief of
-the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the inbox, the cards in custody (the
-caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
+future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is one turn, capped at
+SUP_WAKE_USD, on Read and Bash, of `tm-<board>-<n>` or `boardmaster`.
+
+A task-master is ONE session for its whole life: each wake resumes the Claude session of its last run (`Sessions.open(resume=)`,
+a new record `resumed_from` the last, the same transcript), so the transcript is its memory and the prompt of a resumed turn is
+only the news (the wake's header, the inbox, the cards in custody, the end line). It starts a fresh session, whose prompt is the
+whole contract below, when it has none yet, when its last run did not end `done` or `stopped` (a failed, lost or over-budget
+run, or one the tick stopped as hung: its transcript is not trusted), when the context of its last run is SUP_TM_CTX_MAX_PCT %
+full or more (the memo carries it over), or when the resume itself does not start. The Board Master stays one fresh session
+per wake. A fresh prompt is the role prompt (operating/prompts/taskmaster.md or boardmaster.md; a short fallback prompt if the
+file is missing) and the brief of the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the
+inbox, the cards in custody (the caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
 The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
 (tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
@@ -81,6 +89,10 @@ ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questio
 PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
 ROLE_PROMPTS = {"tm": "operating/prompts/taskmaster.md", "boardmaster": "operating/prompts/boardmaster.md"}
 WAKE_TOOLS = "Read,Bash"
+TM_DIR = SUP + "/tm"
+CTX_MAX_PCT = 85    # SUP_TM_CTX_MAX_PCT: the context fill from which a task-master's session is rotated (0: never)
+NEWS = ("(no card changed since your last wake: the message in your inbox is the news; "
+        "`bin/guildery supervise look <card>` shows any card of yours)")   # the brief of a wake that only delivers a message
 BOARD_HEADER = "## The board"   # the Board Master's brief opens with it (SUP-13), where a task-master's says « ## Cards in custody »
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
 _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
@@ -94,13 +106,15 @@ _VERBS = {
 bin/guildery supervise aside <card> -- "question"                 3 per card per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
 bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited, 1500 characters
-bin/guildery supervise rebase <card>                              1 per episode (costs a run): the crew rebases improve-<card> on main
+bin/guildery supervise rebase <card>                              1 per episode, classes blocked|restarts-spent|land-stuck|stopped, no run of the card going: a session of its own rebases improve-<card> on main in its worktree
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
 bin/guildery supervise reland <card>                              1 per episode, 2 per card per day, class land-stuck: the tick lands it again
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
+bin/guildery supervise incident <card> -- "text"                  2 per card per day, 500 characters: an incident of yours in the event log (cause tm-reported), for a blockage the tick's rules do not name
 bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
 bin/guildery supervise reply -- "text"                            6 per day, 1500 characters: your answer to the Director, only after a message from him newer than your last reply
+bin/guildery supervise tell-director -- "text"                    3 per day, 1500 characters: what he must know and none of your verbs settles, in your thread of the console; never an answer, a Go or a verdict
 bin/guildery supervise memo -- "text"                             1 per wake, 2000 characters at most (not once retired)
 bin/guildery supervise postmortem -- '{"worked": [{"text": "…", "evidence": ["f1"]}], "worked_less": […], "lessons": […], "suggestions": [{"text": "…", "cause": "<incident cause|other>", "evidence": […], "expected_effect": "…"}]}'
                                                                   1 per wake, once retired: your own post-mortem's judgment
@@ -121,7 +135,7 @@ bin/guildery supervise postmortem -- '{"worked": […], "worked_less": […], "l
 SUP_BM_ACTS holds your acts: off look, aside, memo, report, postmortem; talk adds note, tell-director, message; on adds retry, reassign, propose
 (exit 0 done, 3 refused with why on stderr: a cap, the card's class, SUP_BM_ACTS; every call is a line of the ledger)""",
 }
-_END = {"tm": "End with `supervise memo`. Never write to the Director; escalate to the Board Master.",
+_END = {"tm": "End with `supervise memo`. Never answer for the Director; tell him only through `supervise tell-director` and the `--topic flag` note.",
         "boardmaster": "End with `supervise memo`. Speak to the Director only through `supervise tell-director`."}
 PM_HEADERS = {"tm": "## Retirement", "boardmaster": "## Post-mortem"}   # a post-mortem wake's brief opens with it (SUP-17)
 _END_PM = {"tm": "End with `supervise postmortem` (one call); your memo is closed: you are retired.",
@@ -195,12 +209,24 @@ class Supervision:
 
     # ------------------------------------------------------------------ wake
 
-    def wake(self, instance: str, reason: str, brief: str, *, by: str = "tick") -> Wake:
-        """One fresh session of `instance` (tm-<board>-<n> or boardmaster) on its role prompt and the wake's brief, `brief`
+    def wake(self, instance: str, reason: str = "", brief: str = "", *, by: str = "tick", deliver: bool = False) -> Wake:
+        """One turn of `instance` (tm-<board>-<n>: its session resumed, or fresh when the module's doc says so; boardmaster: a fresh
+        session), on its role prompt (fresh) or the news alone (resumed) and the wake's brief, `brief`
         being the caller's « Cards in custody » body; an opened one is a `wake` line of the ledger by `by` (tick, a
-        dispatcher, director). ValueError: not a supervisor's instance."""
+        dispatcher, director). ValueError: not a supervisor's instance.
+
+        `deliver`: the messages just posted to a task-master's inbox, shown to it now rather than at the tick's next pass (a
+        minute at most): `reason` and `brief` are given here (`inbox (n)`, no card changed). Held, nothing started, with the cause:
+        SUP_WAKE is not `on`, the instance is no live task-master, its inbox is empty; then every gate of a wake holds. A wake
+        already running leaves the message for the next one (it is not among the files that wake showed, so the tick wakes the
+        instance again once it ended)."""
         if not _INSTANCE.fullmatch(instance or ""):
             raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
+        if deliver:
+            held = self._undeliverable(instance)
+            if held is not None:
+                return held
+            reason, brief = f"inbox ({len(self._inbox(instance))})", NEWS
         who = supervisor_caller(self._home, self._environ, self._settings)
         if who and not who.startswith("dispatch-"):
             return Wake("refused", cause="caller", reason=f"{who}: a supervisor never wakes a supervisor (the tick, the Director or a dispatcher does)")
@@ -238,16 +264,24 @@ class Supervision:
         if any(r.role == instance for r in running):
             return Wake("held", cause="busy", reason=f"a wake of {instance} is running")
         resident = wants and len(residents) < self._settings.number("SUP_RESIDENT_MAX", 1)
-        prompt = self._prompt(instance, reason, brief, now, inbox, f"Budget today: {_usd(spent)}/{_usd(cap)} $")
-        try:
-            run = self._sessions.open(instance, prompt, budget_usd=cap if resident else budget, tools=WAKE_TOOLS,
-                                      resident=str(self._home / RESIDENT.format(instance)) if resident else "")
-        except SessionError as e:
-            if e.code == 3:
-                return Wake("held", cause=e.cause or "refused", reason=e.reason)
-            if e.code == 2:
-                raise ValueError(e.reason) from e
-            return Wake("failed", cause="launch", reason=e.reason)
+        budget_line = f"Budget today: {_usd(spent)}/{_usd(cap)} $"
+        prev = None if resident else self._resumable(instance, runs)   # a resident is a fresh process of its own; the others resume
+        run = None
+        if prev is not None:
+            try:
+                run = self._sessions.open(instance, self._prompt(instance, reason, brief, now, inbox, budget_line, resumed=True),
+                                          budget_usd=budget, tools=WAKE_TOOLS, resume=prev.id)
+            except SessionError as e:
+                if e.code not in (1, 2):   # refused or busy: as a fresh start would be
+                    return self._refused(e)
+                # the resume did not start (its transcript is gone, its launch failed): the session is rotated, below
+        if run is None:
+            try:
+                run = self._sessions.open(instance, self._prompt(instance, reason, brief, now, inbox, budget_line),
+                                          budget_usd=cap if resident else budget, tools=WAKE_TOOLS,
+                                          resident=str(self._home / RESIDENT.format(instance)) if resident else "")
+            except SessionError as e:
+                return self._refused(e)
         self._store.write(self._home / WAKES.format(instance),
                           {"run": run.id, "at": _iso(now), "reason": reason, "inbox": [p.name for p in inbox],
                            **({"turn": 1, "resident": True} if resident else {})})
@@ -282,6 +316,46 @@ class Supervision:
                           {"run": live.id, "at": _iso(now), "reason": reason, "inbox": [], "turn": turn + 1, "resident": True})
         self.act(by, "wake", run=live.id, reason=reason, result=f"fed {instance}")
         return Wake("fed", run=live.id)
+
+    @staticmethod
+    def _refused(e: SessionError) -> Wake:
+        if e.code == 3:
+            return Wake("held", cause=e.cause or "refused", reason=e.reason)
+        if e.code == 2:
+            raise ValueError(e.reason) from e
+        return Wake("failed", cause="launch", reason=e.reason)
+
+    def _resumable(self, instance: str, runs: list[Session]) -> Session | None:
+        """The run whose Claude session this wake continues: a task-master's last run when it ended `done` or `stopped` (not as
+        hung: the wake file says `timed_out`), has a session and a transcript and left room in its context (SUP_TM_CTX_MAX_PCT). None: a fresh
+        session (the module's doc). `runs` newest first."""
+        if _kind(instance) != "tm":
+            return None
+        last = next((r for r in runs if r.role == instance), None)
+        if last is None or last.status not in ("done", "stopped") or not last.session or not last.transcript:
+            return None
+        wf = self._store.read(self._home / WAKES.format(instance))
+        if isinstance(wf, dict) and wf.get("timed_out") == last.id:
+            return None
+        limit = self._settings.number("SUP_TM_CTX_MAX_PCT", CTX_MAX_PCT)
+        fill = context_pct(last.raw)
+        if limit > 0 and fill is not None and fill >= limit:
+            return None
+        return last
+
+    def _undeliverable(self, instance: str) -> Wake | None:
+        """Why `wake(deliver=True)` starts nothing, None when it may: SUP_WAKE is not `on` (the tick is the only waker then), the
+        instance is no live task-master, or its inbox is empty. ValueError: not a task-master's id."""
+        if not _INSTANCE.fullmatch(instance or "") or _kind(instance) != "tm":
+            raise ValueError(f"not a task-master: {instance!r} (tm-<board>-<n>)")
+        if (self._settings.get("SUP_WAKE") or "off").strip() != "on":
+            return Wake("held", cause="SUP_WAKE", reason="SUP_WAKE is not on: the tick wakes it")
+        doc = self._store.read(self._home / TM_DIR / f"{instance}.json")
+        if not isinstance(doc, dict) or doc.get("retired_at"):
+            return Wake("held", cause="instance", reason=f"{instance} is no live task-master")
+        if not self._inbox(instance):
+            return Wake("held", cause="empty", reason=f"{instance}: nothing in its inbox")
+        return None
 
     # ------------------------------------------------------------------ the action ledger
 
@@ -416,9 +490,15 @@ class Supervision:
         folder = self._home / INBOX.format(role)
         return sorted(folder.glob("*.md")) if folder.is_dir() else []
 
-    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str) -> str:
-        """The opening of a session: its role prompt, its memo and its verbs, then the wake's turn."""
+    def _prompt(self, instance: str, reason: str, brief: str, now: datetime, inbox: list[Path], budget: str, *,
+                resumed: bool = False) -> str:
+        """The opening of a session: its role prompt, its memo and its verbs, then the wake's turn. `resumed`: the session goes on
+        (its role prompt, memo and verbs are in its transcript): the wake's turn alone, behind a line that says so."""
         kind = _kind(instance)
+        if resumed:
+            turn = self._turn(instance, reason, brief, now, inbox, budget)
+            return "\n".join([*turn[:2], "Your session goes on: the role prompt, your verbs and your caps above stand; this is what is new.",
+                              *turn[2:]]) + "\n"
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = quoted(_read(self._home / MEMO.format(instance))) or "(none yet)"   # quoted: never an inbox line (review 2 Q1)
         parts = [role.rstrip("\n"), "", "## Memo (your previous sessions)", memo, "## Your verbs and caps", _VERBS[kind],
@@ -642,6 +722,15 @@ def run_usd(sessions: Sessions, r: Session) -> float:
         except SessionError:
             pass
     return (r.budget_usd if r.running else r.cost_usd) or 0.0
+
+
+def context_pct(record: Mapping) -> int | None:
+    """How full the context of a session record is, in %: context_tokens over context_window, None when either is unknown."""
+    tokens, window = record.get("context_tokens"), record.get("context_window")
+    if isinstance(tokens, bool) or isinstance(window, bool) or not isinstance(tokens, (int, float)) \
+            or not isinstance(window, (int, float)) or window <= 0:
+        return None
+    return int(tokens * 100 // window)
 
 
 def _kind(instance: str) -> str:
