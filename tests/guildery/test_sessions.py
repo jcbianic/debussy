@@ -157,6 +157,24 @@ class Open(Case):
         self.assertEqual(of("other", tools="read,write")[:3], ("default", "", 5))
         self.assertEqual(self.agent.launches[-1][0].tools, "read,write")
 
+    def test_the_spawn_defaults_are_the_template_of_role_settings(self):
+        # Characterisation: written green before the defaults moved to domain/role_settings, and still green after.
+        self.build(policy={"build": {"model": "default"}, "review": {"model": "default", "effort": "high"},
+                           "compact": {"effort": "high"}})
+        for role, expected in (("build-7", ("claude-sonnet-5-5", "high", 30, 10)),     # BUILD_MODEL, BUILD_EFFORT, BUILD_HARD_USD, BUILD_ALERT_USD
+                               ("review-7", ("claude-sonnet-5-5", "high", 5, None)),   # policy; SESSION_BUDGET_USD
+                               ("compact-1", ("claude-sonnet-5-5", "high", 5, None)),  # no model: the engine's default
+                               ("other", ("claude-sonnet-5-5", None, 5, None))):       # no key: no effort
+            with self.subTest(role=role):
+                r = self.record(self.svc.open(role, "x").id)
+                self.assertEqual((r["model"], r.get("effort"), r["budget_usd"], r.get("alert_usd")), expected)
+
+    def test_a_resume_keeps_the_model_of_a_role_the_policy_gives_none(self):
+        first = self.svc.open("other", "go", model="scout")
+        self.end(first, result="ok")
+        second = self.svc.open("other", "again", resume=first.id)
+        self.assertEqual(self.record(second.id)["model_role"], "scout")   # the policy gives `other` none: the session's own stays
+
     def test_invalid_requests_raise_code_2(self):
         for kw in ({"role": "-x"}, {"role": "x", "effort": "huge"}, {"role": "x", "model": "gigantic"}, {"role": "x", "prompt": "  \n"}):
             with self.subTest(**kw):

@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from guildery.domain import limits
+from guildery.domain import role_settings
 from guildery.domain.policy import Policy
 from guildery.repository.agent_runner import AgentRunner, ClaudeCli, Events, Launch, Ref, Step
 from guildery.repository.git import Git
@@ -71,7 +72,6 @@ LOST = "lost"
 _ITEM = re.compile(r"(pr|issue)-[0-9]+")
 _TICK_SUFFIX = re.compile(r"-\d{8}-\d{6}$")
 _LANE = re.compile(r"[A-Za-z0-9._-]{1,40}")
-_NO_WORKFLOWS = {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}   # only model-policy.json matters here
 TELL_SENDERS = ("director", "engine", "taskmaster", "boardmaster")   # who may write to a session through tell
 _TELL_WHO = {"director": "the Director", "engine": "engine relay (the tick, not the Director)",
              "taskmaster": "supervisor note (advice, not the Director)", "boardmaster": "supervisor note (advice, not the Director)"}
@@ -196,6 +196,7 @@ class Sessions:
         self._home = Path(home)
         self._code = Path(code) if code else self._home   # where bin/ is (the tree), the home being the state
         self._policy = policy
+        self._role_template: Optional[role_settings.Template] = None
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._sleep = sleep
         self._host, self._github, self._git, self._shell = host, github, git, shell
@@ -287,9 +288,11 @@ class Sessions:
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
               prev, force, cloud, queued, replay, mark) -> Session:
-        policy = self._model_of(role)
-        model_role = model or policy[0] or (prev or {}).get("model_role") or "default"
-        effort = effort or policy[1]
+        template = self._template()
+        setting = template.for_role(role)
+        policy_model = "" if setting.model == template.for_role("").model else setting.model.value   # "": the engine's default, a resume keeps its own
+        model_role = model or policy_model or (prev or {}).get("model_role") or "default"
+        effort = effort or setting.effort.value or ""
         if effort and effort not in EFFORTS:
             raise SessionError(f"unknown effort in model-policy.json for {role}: {effort}", 2)
         cwd = cwd or (prev or {}).get("cwd") or str(self._home)
@@ -318,11 +321,11 @@ class Sessions:
                 raise SessionError(f"refusing to start {branch} in the cloud again: the cloud session of record {sid} may still live and write it "
                                    f"({url}). guildery tell {sid} -- … to go on with it; or archive it on claude.ai/code, then guildery archived {sid}", 4)
         if _is_build(role):
-            alert = self._settings.number("BUILD_ALERT_USD", 0) if self._settings.get("BUILD_ALERT_USD") else None
-            if budget is None and self._settings.get("BUILD_HARD_USD"):
-                budget = self._settings.number("BUILD_HARD_USD")
-        elif alert is None and budget is None and self._settings.get("SESSION_BUDGET_USD"):
-            budget = self._settings.number("SESSION_BUDGET_USD")
+            alert = setting.alert.value if setting.alert else None
+            if budget is None:
+                budget = setting.budget.value
+        elif alert is None and budget is None:   # a launcher's own number (`--budget`) comes by its flag: the session default here
+            budget = template.for_role("").budget.value
         if cloud:   # the account's own model, no cost reading here: no cap, no alert, no effort
             budget, alert, effort = None, None, ""
         model_id = self._settings.get(f"MODEL_{model_role}")
@@ -592,16 +595,17 @@ class Sessions:
         """The running record on that Claude session, if any."""
         return next((r["id"] for r in self._records() if r.get("status") == "running" and (r.get("session") or r.get("id")) == key), "")
 
-    def _model_of(self, role: str) -> tuple[str, str]:
-        """(model role, effort) the policy gives `role`; the builders' own settings (BUILD_MODEL,
-        BUILD_EFFORT) over it."""
-        if self._policy is None:
-            self._policy = Policy.from_docs(self._settings.operating("workflows") or _NO_WORKFLOWS, self._settings.operating("model-policy") or {})
-        m = self._policy.model_for(role)
-        model, effort = (m.model or "", m.effort or "") if m else ("", "")
-        if _is_build(role):
-            model, effort = self._settings.get("BUILD_MODEL") or model, self._settings.get("BUILD_EFFORT") or effort
-        return model, effort
+    def _template(self) -> role_settings.Template:
+        """The settings of every role (domain/role_settings): model, effort and budget a start takes when no flag gives them.
+        Built once; the builders' own settings are guildery.conf's BUILD_*, which the console writes from operating/workers.json."""
+        if self._role_template is None:
+            doc = self._settings.operating("model-policy") or {}
+            if self._policy is not None:   # given: its entries, back as the document they come from
+                doc = {key: {f: v for f, v in (("model", m.model), ("effort", m.effort), ("skill", m.skill), ("enabled", m.enabled)) if v is not None}
+                       for key, m in self._policy.entries().items()}
+            conf = {key: self._settings.get(key) for key in role_settings.CONF_KEYS}
+            self._role_template = role_settings.template(doc, conf, workflows=self._settings.operating("workflows"))
+        return self._role_template
 
     def _departments(self) -> frozenset:
         doc = self._store.read(self._settings.get("ROSTER")) if self._settings.get("ROSTER") else None
