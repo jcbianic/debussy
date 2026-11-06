@@ -577,6 +577,66 @@ class Splitting(Case):
         self.assertEqual([c.id for c in self.flow.board()], ["m1"])
 
 
+class Mother(Case):
+    """The board shows a split card as a « méta » card: building while its children are carried out, to validate once they are all closed or landed."""
+
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+        self.put("operating/workers.json", {"card_mode": "orchestrated"})
+        self.arm("m1", idea="Une carte trop grosse")
+        self.kids = [self.flow.idea(f"Fille {n}", parent="m1") for n in (1, 2)]
+
+    def lines(self, pid):
+        return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
+
+    def ask_validation(self):
+        self.write("ask", pid="m1", id="v1", text="clore ?", options=[{"id": "a", "label": "clore"}, {"id": "b", "label": "attendre"}],
+                   recommendation={"option": "a", "why": "w"}, validate=True)
+
+    def test_a_mother_builds_with_its_count_of_delivered_children_and_takes_a_close_only(self):
+        c = self.card("m1")
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c.verdicts), ("building", "méta : 0/2 livrées", "guildery", "building", {"close"}))
+        self.write("answer", "director", pid=self.kids[0], verdict="close")
+        self.assertEqual(self.card("m1")["why"], "méta : 1/2 livrées")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide("m1", "go")
+        self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "carte méta : chaque fille attend son Go"))
+
+    def test_a_child_with_a_land_ok_after_its_build_counts_as_delivered(self):
+        self.frame(self.kids[0])
+        self.go(self.kids[0])
+        self.journal.build(self.kids[0])
+        self.step()
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=5), "kind": "land.ok", "slug": f"improve-{self.kids[0]}", "commits": ["x"], "checks": []}) + "\n")
+        self.assertEqual(self.card(self.kids[0])["stage"], "landed")
+        self.assertEqual(self.card("m1")["why"], "méta : 1/2 livrées")
+
+    def test_a_dangling_child_line_is_not_counted(self):
+        self.write("child", "engine", pid="m1", id="o9")
+        self.assertEqual(self.card("m1")["why"], "méta : 0/2 livrées")
+
+    def test_a_question_open_on_the_mother_says_so(self):
+        self.write("ask", pid="m1", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.assertEqual((self.card("m1")["stage"], self.card("m1")["why"]), ("building", "question posée"))
+
+    def test_the_validation_of_a_mother_closes_it_as_delivered(self):
+        for k in self.kids:
+            self.write("answer", "director", pid=k, verdict="close")
+        self.ask_validation()
+        c = self.card("m1")
+        self.assertEqual((c["stage"], c["who"], c.step, c.verdicts), ("validate", "director", "validation", {"go", "later", "close"}))
+        self.flow.decide("m1", "go", "bien")
+        self.assertEqual([x["verdict"] for x in self.lines("m1") if x["kind"] == "answer"], ["validate"])
+        c = self.card("m1")
+        self.assertEqual((c["stage"], c["why"], c.step, c.verdicts), ("landed", "livrée", "delivered", set()))
+
+    def test_closing_a_mother_leaves_its_children_open(self):
+        self.flow.decide("m1", "close")
+        self.assertEqual(self.card("m1")["stage"], "closed")
+        self.assertEqual(self.card(self.kids[0])["stage"], "dropped")
+
+
 class ForTree(unittest.TestCase):
     def test_the_flow_builds_on_a_hermetic_tree_without_a_store_or_settings(self):
         with tempfile.TemporaryDirectory() as tmp:

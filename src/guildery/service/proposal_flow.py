@@ -32,7 +32,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import episodes, moment, stage as stg
-from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode
+from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode, open_children
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -667,6 +667,11 @@ class ProposalFlow:
         paused = self._paused()
         ctxs = {c.id: c for c in self.contexts()}
         journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
+        def landed_at_of(pid: str, j: Journal) -> str | None:   # bin/land's land.ok of improve-<id> after the build
+            t = moment.parse((lands.get(f"improve-{pid}") or {}).get("ts"))
+            return lands[f"improve-{pid}"]["ts"] if t and j.built_at and t >= j.built_at else None
+
+        landed_ids = {pid for pid, j in journals.items() if landed_at_of(pid, j)}
         out: list[tuple[Card, CardFacts]] = []
         for pid in framed.keys() | ideas.keys() | journals.keys():
             p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
@@ -699,20 +704,21 @@ class ProposalFlow:
             landed_at = None
             ux = UxFacts()
             if j:   # landed: bin/land's land.ok of improve-<id> after the build; « à valider » looks at the proof of a ux card
-                t = moment.parse((lands.get(f"improve-{pid}") or {}).get("ts"))
-                landed_at = lands[f"improve-{pid}"]["ts"] if t and j.built_at and t >= j.built_at else None
+                landed_at = landed_at_of(pid, j)
                 if p.get("kind") == "ux" and j.validating:
                     ux = self._ux_facts(pid)
             elif status == "done" and not ctx and ans != "close" and not queued:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
+            kids = [c for c in j.children if c in journals] if j else []   # a child line with no journal (arming failed) is ignored
             seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
                 run=None if j else seen, queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None,
-                **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen} if j else {}))
+                **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen,
+                          "children": len(kids), "children_done": len(kids) - len(open_children(j, journals, landed_ids)), "delivered": j.delivered} if j else {}))
             st = stg.stage_of(facts)
             # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
             # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
@@ -790,6 +796,8 @@ class ProposalFlow:
         if st is Stage.BUILDING:
             if f.awaiting:
                 return "question posée", "director", None
+            if f.children:
+                return f"méta : {f.children_done}/{f.children} livrées", "guildery", None
             return "construction : " + j.phase if j.phase else "construction", "guildery", None
         if f.ready:
             return "prête : le tick la lande (bin/land)", "guildery", None
