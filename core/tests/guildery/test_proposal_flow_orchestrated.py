@@ -400,6 +400,22 @@ class Gestures(Case):
         self.flow.decide(ID, "close")
         self.assertEqual([a["verdict"] for a in self.answers()], ["close"])
 
+    def test_no_improve_holds_the_guildery_card_only_an_inklyne_card_still_takes_go_and_reframe(self):
+        self.put("contexts/inklyne.json", {**TEMPO, "id": "inklyne", "status": "wired", "board": {"cards": "orchestrated"}})
+        self.write("armed", "engine", pid="i1", mode="orchestrated", idea="une idée d'Inklyne", context="inklyne")
+        self.frame("i1")
+        self.arm()
+        self.frame()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("go", self.card("i1").verdicts)
+        self.assertNotIn("go", self.card().verdicts)
+        self.flow.decide("i1", "reframe", "autrement")
+        self.flow.decide("i1", "go")
+        self.assertEqual([(a["verdict"], a.get("text")) for a in self.answers("i1")], [("reframe", "autrement"), ("go", None)])
+        with self.assertRaises(FlowRefused):
+            self.flow.decide(ID, "go")
+        self.assertEqual(self.answers(), [])
+
     def test_play_on_a_dead_orchestrator_asks_the_engine_to_resume_it(self):
         self.arm()
         self.frame()
@@ -691,6 +707,16 @@ class Arming(Case):
             self.flow.idea("x")
         self.assertEqual(e.exception.kind, "conflict")
         self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_no_improve_arms_an_idea_of_an_inklyne_board_and_refuses_the_guildery_one(self):
+        self.put("contexts/inklyne.json", {**TEMPO, "id": "inklyne", "status": "wired", "board": {"cards": "orchestrated"}})
+        self.put("operating/NO_IMPROVE", "pause\n")
+        (line,) = self.lines(self.flow.idea("x", context="inklyne"))
+        self.assertEqual((line["kind"], line["context"]), ("armed", "inklyne"))
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("y")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
 
 
 if __name__ == "__main__":

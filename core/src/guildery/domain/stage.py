@@ -17,7 +17,7 @@ workflow (step_of). Rules:
 - GO_SENT, BUILDING and LANDING are already decided: only close is taken (the v1 console's
   gateway guard, which the v1 itself lets through);
 - DROPPED (not framed yet) takes close only; LANDED, CLOSED and REJECTED take nothing;
-- with improvement paused (operating/NO_IMPROVE) go, reframe and the validation answers are refused;
+- with improvement paused (operating/NO_IMPROVE; it concerns the Guildery board's cards only) go, reframe and the validation answers are refused;
 - an orchestrated card (mode "orchestrated": one session, card-<id>, talks to the Director through the card's journal,
   guildery.domain.card_log) takes its stage from `_orchestrated_stage`, from the journal's facts (answer, awaiting,
   validating, ready) and its orchestrator's run;
@@ -112,7 +112,7 @@ class CardFacts:
     landed: bool = False              # bin/land landed its branch
     ux: UxFacts = field(default_factory=UxFacts)
     prs: tuple[PrFacts, ...] = ()     # the context's PRs
-    paused: bool = False              # operating/NO_IMPROVE exists
+    paused: bool = False              # operating/NO_IMPROVE exists and this card's board is the Guildery's (a doubtful context is)
     mode: str = "archived"            # "orchestrated": run by one session through the card's journal (the facts below apply); "archived": read-only
     awaiting: str = ""                # orchestrated: "director" while the journal holds an open question, verdict or validation
     validating: bool = False          # orchestrated: the open request is a validation of the delivered change

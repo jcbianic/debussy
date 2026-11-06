@@ -297,7 +297,7 @@ and 3' instance-prs (its pass stays due), `bin/compact weekly` and
 `production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
 and `/api/idea` (`later` and `close` stay) and shows a header pill and a frozen
-board (`state.improve_off`). Not concerned: product work on inklyne, conversations,
+board (`state.improve_off`). The pause concerns the Guildery board's cards only (journal context `''`, or any context that is not `[a-z0-9]+`; `limits.board_of`): an Inklyne card goes on (the tick's cards step, its `card-<id>` session, the orchestrator's journal lines, Go, reframe and arming, the Director's answers on the gateway); supervision, landing and the improve-queue stay held for now. Not concerned: product work on inklyne, conversations,
 governor turns, the nightly `compact daily`. The Director
 lifts it by the switch (`POST /api/improve {off: false}`) or by deleting the file
 (git-ignored, data layer).

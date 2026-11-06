@@ -21,7 +21,7 @@ Exit 0 done; 1 not found, or the run did not start; 2 invalid (arguments, a refu
 4 busy (a run of that session goes, a cloud session may still work that branch).
 
 `card` has its own codes (the work is `guildery.service.card_journal.CardJournal`; it never builds a `Sessions`): 0 done;
-1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE,
+1 no such card; 2 invalid (arguments, a schema fault, the faults printed one per line on stderr); 3 refused (operating/NO_IMPROVE for a Guildery card,
 a card that is not orchestrated, a guard of its state); 4 unavailable (the disk or git failed).
 
 `supervise` and `incidents` (the work is `guildery.service.supervision.Supervision`): 0 done, 2 invalid arguments; `scan` and
@@ -178,7 +178,7 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
                                        card (waits for its own Go); prints their ids; the card then asks the Director to validate
                                        once they are delivered
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
-Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, no Go yet, a closed card); 4 unavailable.
+Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE for a Guildery card, no Go yet, a closed card); 4 unavailable.
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")

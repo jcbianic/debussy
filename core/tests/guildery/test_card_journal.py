@@ -42,8 +42,8 @@ class Case(unittest.TestCase):
         (self.home / "operating").mkdir(); (self.home / "core/etc").mkdir(parents=True, exist_ok=True)
         (self.home / "core/etc/improvement-themes.json").write_text(json.dumps({"themes": [{"id": "console", "label": "Console"}]}))
 
-    def arm(self, cid=ID, mode="orchestrated"):
-        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context="")
+    def arm(self, cid=ID, mode="orchestrated", context=""):
+        return self.j.record(cid, "armed", sender="engine", mode=mode, idea="une idée", context=context)
 
     def go(self, cid=ID):
         return self.j.record(cid, "answer", sender="director", verdict="go")
@@ -110,6 +110,27 @@ class Recording(Case):
         self.assertEqual((e.code, str(e)), (3, Switches(self.home, Settings.load(self.home, environ={})).refusal("NO_IMPROVE")))
         self.assertEqual(len(self.lines()), 1)
         self.assertEqual(len(self.j.thread(ID)), 1)   # reading goes on
+
+    def test_no_improve_lets_an_inklyne_card_take_the_orchestrators_say_agent_and_ask_lines(self):
+        self.arm(context="inklyne")
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        self.j.record(ID, "say", type="update", text="x")
+        self.j.record(ID, "agent", role="implementer", state="start")
+        q = self.j.record(ID, "ask", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.assertEqual([x["kind"] for x in self.lines()], ["armed", "say", "agent", "ask"])
+        self.assertEqual(q["id"], "q1")
+
+    def test_no_improve_refuses_an_unknown_card_with_3_and_writes_nothing(self):
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        e = self.refused(self.j.record, "zz", "say", type="update", text="x")
+        self.assertEqual(e.code, 3)
+        self.assertFalse((self.home / "memory/log/cards/zz.jsonl").exists())
+
+    def test_no_improve_refuses_a_card_whose_context_is_doubtful_like_the_guildery_s(self):
+        self.arm(context="Inklyne!")
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        self.assertEqual(self.refused(self.j.record, ID, "say", type="update", text="x").code, 3)
+        self.assertEqual(len(self.lines()), 1)
 
     def test_ask_gets_a_free_question_id_and_a_closed_card_refuses_it(self):
         self.arm()
@@ -445,6 +466,13 @@ class SupervisorNotes(Case):
         self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)   # the default: no signer
         self.signed(None)
         self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)   # outside custody
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_no_improve_still_refuses_a_note_on_an_inklyne_card(self):
+        self.arm(context="inklyne")
+        self.signed()
+        (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
+        self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)
         self.assertEqual(len(self.lines()), 1)
 
     def test_a_closed_card_and_no_improve_refuse_a_note(self):

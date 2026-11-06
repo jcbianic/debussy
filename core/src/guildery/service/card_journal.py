@@ -30,7 +30,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from ..domain import card_log, framing
+from ..domain import card_log, framing, limits
 from ..domain.card_log import Journal
 from ..domain.moment import PARIS
 from ..repository.git import Git, GitError
@@ -151,7 +151,7 @@ class CardJournal:
         """Add one line of `kind` from `sender` and return it. `armed` (the engine's) is the only line a new journal takes; the
         others need an armed orchestrated card and obey `card_log.refusal` (an `ask` with `validate` is a `validate`).
         An `armed`, a `run` or a `child` line is the engine's, an `answer` the Director's, a `note` the taskmaster's, every other the orchestrator's (else
-        CardRefused 2); the orchestrator's and the taskmaster's are refused while operating/NO_IMPROVE holds. An `ask` without an `id`
+        CardRefused 2); the taskmaster's is refused while operating/NO_IMPROVE holds, the orchestrator's when its card's board is the Guildery's. An `ask` without an `id`
         gets the first free `q<n>`. A `note` is signed by the journal (`by`, from the signer; a caller's `by` is 2), and refused (3)
         when the signer gives no name: no supervisor session, or a card outside its custody.
         A new `phase` line whose label is not in `card_log.PHASES` is refused (2): the old free labels only read."""
@@ -256,12 +256,14 @@ class CardJournal:
             who = supervisor_caller(self._home, os.environ if self._environ is None else self._environ, self._settings)
             if who:
                 raise CardRefused(3, f"{who}: a supervisor never writes the Director's line ({kind})")
-        if sender in ("orchestrator", "taskmaster") and self._switches.on("NO_IMPROVE"):
+        if sender == "taskmaster" and self._switches.on("NO_IMPROVE"):
             raise CardRefused(3, self._switches.refusal("NO_IMPROVE"))
         try:
             with self._store.lock(f"{LOCKS_DIR}/{cid}.lock"):
                 entries = self._entries(cid)
                 j = card_log.fold(entries)
+                if sender == "orchestrator" and (held := limits.improve_held(self._switches.flags(), j.context)):
+                    raise CardRefused(3, held.reason)   # per board: an Inklyne card goes on, a doubtful context is the Guildery's
                 if kind != "armed":
                     self._guard(j, self._verb(kind, fields), kind=kind, cid=cid, fields=fields)
                 fields = {k: v.strip() if isinstance(v, str) else v for k, v in fields.items()}

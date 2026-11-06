@@ -2,7 +2,7 @@
 
 **Director, 2026-10-08.** While the file `operating/NO_IMPROVE` exists
 (« auto-amélioration en pause (operating/NO_IMPROVE) » + the file's first line,
-its motif), **no self-improvement of the Guildery runs, in any way**: no change
+its motif), **no self-improvement of the Guildery runs, in any way** (the pause concerns the Guildery's own cards; the Inklyne cards go on): no change
 to the Guildery's own code, prompts, configuration or docs is made (no
 `improve-<id>`, no fix, no proposal). Only the Director lifts it, by the
 « Auto-amélioration » switch in the console's État panel or by deleting the file.

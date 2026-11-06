@@ -384,7 +384,7 @@ class Identities:
         try:
             s = self._s.open(ident.role, "".join(parts), cwd=c.cwd, model=c.model, effort=c.effort, budget_usd=c.run_budget_usd,
                              alert_usd=c.alert_usd, tools=c.tools, thread=ident.thread, items=c.items, release=c.release, dept=c.dept,
-                             context=c.context, permissions=c.permissions, force=awaited, identity=ident.name)
+                             context=c.context, board=c.board, permissions=c.permissions, force=awaited, identity=ident.name)
         except SessionError as e:
             if not e.cause:
                 raise

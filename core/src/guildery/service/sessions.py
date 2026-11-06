@@ -245,8 +245,8 @@ class Sessions:
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
-             replay: Sequence[str] = (), context: str = "", permissions: dict | None = None, resident: str = "",
-             identity: str = "") -> Session:
+replay: Sequence[str] = (), context: str = "", permissions: dict | None = None, resident: str = "",
+             identity: str = "", board: str = "") -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
@@ -258,6 +258,8 @@ class Sessions:
         `$INSTANCE_DIR/contexts/<id>.json`) the session works for, which a resume inherits: the model, effort and budget its `roles`
         block gives the role apply (below an explicit flag, above the template), its `skill` is only validated, and a role
         disabled there (or by the template, unless the board re-enables it) does not start.
+        `board`: the product board a card-<id> works for (limits.Action.board; NO_IMPROVE holds only the Guildery's), recorded and
+        inherited by a resume; none (or a record from before) is the Guildery's. It changes nothing of the run's model, effort or budget.
         `permissions`: Claude Code's permissions (deny rules, additionalDirectories) for its runs, recorded and inherited by a resume.
         `resident`: the path of a FIFO the run stays open on (agent_runner.feed writes its next turns); not with `resume` or `cloud` (SessionError 2).
         `identity`: the identity the run belongs to (service/identities.py), written in its record (a resume inherits its run's);
@@ -281,8 +283,10 @@ class Sessions:
             raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead: guildery tell {prev['id']} -- …", 2)
         if resident and (resume or cloud):
             raise SessionError("refusing a resident session with resume or cloud: it is a new local run", 2)
-        context, board = self._board(role, context or (prev or {}).get("context") or "")
-        verdict = limits.allow(limits.Action("spawn", role=role, thread=thread, force=force, force_unknown=force_unknown),
+        context, role_board = self._board(role, context or (prev or {}).get("context") or "")
+        board = board or (prev or {}).get("board") or ""
+        verdict = limits.allow(limits.Action("spawn", role=role, thread=thread, force=force, force_unknown=force_unknown,
+                                             board=limits.board_of(board)),
                                self._snapshot())
         if isinstance(verdict, limits.Refused):
             raise SessionError(f"refusing to spawn {role}: {verdict.reason}; wait for it, don't retry", 3, verdict.cause)
@@ -299,19 +303,19 @@ class Sessions:
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-                              prev, force, cloud, queued, replay, mark, context, board, permissions, resident, identity)
+prev, force, cloud, queued, replay, mark, context, role_board, permissions, resident, identity, board)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
     def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
-              prev, force, cloud, queued, replay, mark, context, board, permissions=None, resident="", identity="") -> Session:
+prev, force, cloud, queued, replay, mark, context, role_board, permissions=None, resident="", identity="", board="") -> Session:
         permissions = permissions or (prev or {}).get("permissions")
         template = self._template()
         setting = template.for_role(role)
         policy_model = "" if setting.model == template.for_role("").model else setting.model.value   # "": the engine's default, a resume keeps its own
-        over = {name: f.value for name, f in (("model", board.model), ("effort", board.effort), ("budget_usd", board.budget)) if f.state == "over"} if board else {}
+        over = {name: f.value for name, f in (("model", role_board.model), ("effort", role_board.effort), ("budget_usd", role_board.budget)) if f.state == "over"} if role_board else {}
         model_role = model or over.get("model") or policy_model or (prev or {}).get("model_role") or "default"
         effort = effort or over.get("effort") or setting.effort.value or ""
         if effort and effort not in EFFORTS:
@@ -381,6 +385,8 @@ class Sessions:
                 record["resumed_from"] = prev["id"]
             if context:
                 record["context"] = context
+            if board:
+                record["board"] = board
             if resident:
                 record["resident"] = resident
             if identity:

@@ -64,6 +64,7 @@ class Charter:
     release: str = ""
     dept: str = ""
     context: str = ""
+    board: str = ""   # the product board the runs work for (limits.board_of): NO_IMPROVE holds only the Guildery's
     where: str = "local"
     senders: tuple[str, ...] = SENDERS
     memo: str = ""

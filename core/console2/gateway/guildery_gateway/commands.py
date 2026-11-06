@@ -36,6 +36,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
+from guildery.domain import limits
 from guildery.service.card_journal import CardRefused
 from guildery.service.proposal_flow import BOARD_MODES, INTAKE_REF, WHERE, FlowRefused
 
@@ -332,12 +333,17 @@ def _journal_answers(task: str, rows: list[dict], field: str | None, only_open: 
     return f"card-{task}@{entry['at']}"
 
 
+def _improve_paused(card: dict) -> bool:
+    """NO_IMPROVE holds the Guildery's board only: a card of a product context goes on (a doubtful context is the Guildery's)."""
+    return (state_home() / "operating/NO_IMPROVE").exists() and limits.board_of(card.get("context")) == limits.GUILDERY
+
+
 def send_message(task: str, text: str, card: dict | None) -> str:
     """Le message libre du Director à l'orchestrateur d'une carte : une ligne `answer` à texte seul de son journal (ni verdict ni question), le
     tick réveillé. Refusé avant toute écriture : carte inconnue (400), carte archivée (409), auto-amélioration en pause,
     carte fermée (409, le journal). Rend `card-<id>@<instant>`."""
     _journal_card(card)
-    if (state_home() / "operating/NO_IMPROVE").exists():
+    if _improve_paused(card):
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun message"))
     return _journal_answers(task, [{"text": text}], "text")
 
@@ -352,7 +358,7 @@ def send_answers(task: str, rows: list[tuple[str, str | None, str | None]], card
     auto-amélioration en pause (409), option inconnue de sa question (400, `answers[i].optionId`), question non ouverte (409, le journal fait foi,
     lu une fois sous le verrou). Un lot est entier ou refusé."""
     _journal_card(card)
-    if (state_home() / "operating/NO_IMPROVE").exists():
+    if _improve_paused(card):
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucune réponse"))
     for i, (qid, option, _) in enumerate(rows):
         opts = exchanges_mod.options_of(task, qid)
@@ -366,7 +372,7 @@ def send_answer(task: str, qid: str, option: str | None, text: str | None, card:
     rend `card-<id>@<instant>`. Refusée avant toute écriture : carte inconnue (400), carte archivée (409), auto-amélioration en pause (409), option
     inconnue de sa question (400), question qui n'est plus ouverte ou carte fermée (409 : le journal fait foi, lu sous le verrou)."""
     _journal_card(card)
-    if (state_home() / "operating/NO_IMPROVE").exists():
+    if _improve_paused(card):
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun recadrage"))
     opts = exchanges_mod.options_of(task, qid)   # ses options sont celles du cadrage ou de l'`ask` qui l'a posée
     if opts is not None and option is not None and option not in opts:

@@ -61,7 +61,7 @@ The engine also says what it does in the card's journal, `run` lines from `engin
 per hold (`held_said` in the state file, cleared by the next start or resume), never one per tick. A refused or failed write is
 a line of tick.log, nothing more. The `delivered` line is not written here: the landing is `_tick_land`'s, and card_time closes
 « atterrissage » on the land.* events.
-Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
+Skipped under --followup; while operating/NO_IMPROVE exists only the cards of a board other than the Guildery's (limits.board_of of the journal context) are driven and the sweep is skipped; a dry run prints the step's line alone.
 """
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ import shlex
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import episodes, moment, supervise_caps, supervision
+from guildery.domain import episodes, limits, moment, supervise_caps, supervision
 from guildery.service import _tick_escalate
 from guildery.service.card_journal import ID
 from guildery.service._tick_pass import Pass, Ports
@@ -105,12 +105,14 @@ def cards(p: Pass, x: Ports) -> None:
         return p.step(f"{STEP}: skipped (--followup)")
     if p.dry:
         return p.step(f"{STEP}: orchestrated cards' sessions started, resumed and told (not run under --dry-run)")
-    if p.switches.on("NO_IMPROVE"):
+    held = p.switches.on("NO_IMPROVE")   # the pause holds the Guildery's board only: the other boards' cards go on
+    if held and x.cards is None:
         return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
-    try:
-        _tick_escalate.sweep(p, x, p.clock())
-    except Exception as e:   # the forwarding never stops the step
-        p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
+    if not held:
+        try:
+            _tick_escalate.sweep(p, x, p.clock())
+        except Exception as e:   # the forwarding never stops the step
+            p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
     journals = x.cards.journals()
@@ -120,9 +122,10 @@ def cards(p: Pass, x: Ports) -> None:
         _close_finished(p, x, journals, rebasing)
     except Exception as e:   # the closures never stop the step
         p.log(f"cards: closing the finished cards failed ({type(e).__name__}: {e})")
-    live = {cid: j for cid, j in journals.items() if j.mode == "orchestrated" and j.verdict != "close" and not (j.children and j.validated)}
+    live = {cid: j for cid, j in journals.items() if j.mode == "orchestrated" and j.verdict != "close" and not (j.children and j.validated)
+            and not (held and limits.board_of(j.context) == limits.GUILDERY)}
     if not live:
-        return p.step(f"{STEP}: no orchestrated card")
+        return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)" if held else f"{STEP}: no orchestrated card")
     template = _template(p)
     if template is None:
         p.log("cards: orchestrator.md missing")
@@ -423,7 +426,7 @@ def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -
     if prompt is None:   # a context the prompt cannot be built for: never the Self prompt in its place (_prompt said why)
         return False
     charter = Charter(cwd=str(p.home), items=(f"proposal-{cid}",), dept="ops", run_budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20),
-                      **extra)
+                      board=limits.board_of(j.context), **extra)
     try:
         sent = x.identities.send(role, prompt, sender="engine", charter=charter, key="start")
     except SessionError as e:

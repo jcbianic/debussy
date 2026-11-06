@@ -111,12 +111,13 @@ class Spawn(Cards):
         self.step()
         self.assertEqual(self.opens(), [])
 
-    def test_no_improve_starts_nothing_and_says_so(self):
+    def test_no_improve_starts_nothing_of_the_guildery_and_says_so(self):
         self.armed()
         self.put("operating/NO_IMPROVE", "pause\n")
-        h = self.beat(dry=False)
-        h.step("cards")
+        with mock.patch.object(Pass, "step") as said:
+            self.step()
         self.assertEqual(self.opens(), [])
+        said.assert_called_with("3'' cards: skipped (operating/NO_IMPROVE)")
         h = self.beat(dry=True)
         h.step("cards")
         self.assertEqual(self.opens(), [])
@@ -1427,6 +1428,22 @@ class ProductCards(Cards):
         perms = launch.permissions
         self.assertLessEqual({"Bash(git push:*)", "Bash(gh pr merge:*)"}, set(perms["deny"]))
         self.assertEqual(perms["additionalDirectories"], [str(self.product)])
+
+    def test_no_improve_drives_only_the_cards_of_another_board(self):
+        self.armed()
+        self.armed("d2", context="inklyne")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        journal = (self.home / "memory/log/cards/d1.jsonl").read_bytes()
+        with mock.patch.object(Pass, "step") as said, mock.patch("guildery.service._tick_escalate.sweep") as sweep:
+            self.step()
+        [(launch, _)] = self.opens()
+        rec = self.record(launch.id)
+        self.assertEqual((rec["role"], rec["board"]), ("card-d2", "inklyne"))
+        said.assert_called_with("3'' cards: 1 orchestrated card(s), 1 started")
+        sweep.assert_not_called()
+        self.assertEqual((self.home / "memory/log/cards/d1.jsonl").read_bytes(), journal)
+        self.assertFalse(any("cards: d1" in l for l in self.cards_log()))
+        self.assertFalse((self.home / "runtime/cards/d1.engine.json").exists())
 
     def test_a_self_card_keeps_its_prompt_and_gets_no_permissions(self):
         self.armed()

@@ -39,7 +39,7 @@ before your first command. Exit codes:
 - **1** no such card: nothing can be written; finish the run saying so.
 - **2** invalid: the faults are on stderr, one per line. Fix exactly those and retry, **3 times at most**, then `blocked`.
 - **3** refused, with its reason: **do not retry**, read it. `operating/NO_IMPROVE` (the Director paused
-  self-improvement): write nothing more and finish the run with that reason in one line. « pas de Go » or a closed card:
+  self-improvement; it applies to a card of the Guildery's board, an Inklyne card is not refused by it): write nothing more and finish the run with that reason in one line. « pas de Go » or a closed card:
   finish the run. Any other: act on what it says (`build` first, deposit the note first…).
 - **4** unavailable: retry once; if it fails again, `card blocked` and finish the run.
 

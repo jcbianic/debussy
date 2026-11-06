@@ -29,6 +29,7 @@ Strictest wins where two copies differed: a queued start (bin/spawn-drain) never
 takes PAUSE_ALLOW nor QUOTA_UNKNOWN_ALLOW, bin/guildery's own spawn does.
 """
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Mapping, Optional, Tuple, Union
 
@@ -45,6 +46,7 @@ FLAG_FILES = {
 MODULES = ("verify", "release-watch", "stacks", "discord", "publish")
 
 WEEK_S = 7 * 24 * 3600
+GUILDERY = "self"   # the Guildery's own board: a card's journal context '' (or anything but a plain slug) is this
 # Roles that are the Guildery's own upkeep, not chantiers (bin/guildery is_worker).
 _UPKEEP_PREFIXES = ("brief-", "card-", "compact-", "improve-", "summary-")   # summary-<v>: the console's release summaries, never queued behind a chantier
 _UPKEEP_ROLES = ("governor", "committee")
@@ -119,6 +121,7 @@ class Action:
     force: bool = False
     force_unknown: bool = False
     queued: bool = False
+    board: str = GUILDERY   # a card-<id> spawn: the board of its journal context (board_of); NO_IMPROVE holds only the Guildery's
 
 
 @dataclass(frozen=True)
@@ -276,6 +279,19 @@ def _improve_off(snap: Snapshot) -> Optional[Refused]:
     return _held(snap, "NO_IMPROVE")
 
 
+def board_of(context) -> str:
+    """The board of a card's journal context: a plain [a-z0-9]+ slug is that product's board; '', None, anything else
+    (unreadable, invalid) is the Guildery's, so a doubt keeps the card held."""
+    return context if isinstance(context, str) and re.fullmatch(r"[a-z0-9]+", context) else GUILDERY
+
+
+def improve_held(flags: Mapping[str, str], context) -> Optional[Refused]:
+    """NO_IMPROVE's refusal for a card of this context, None when its board is not the Guildery's."""
+    if board_of(context) != GUILDERY:
+        return None
+    return flag_refusal("NO_IMPROVE", flags["NO_IMPROVE"]) if "NO_IMPROVE" in flags else None
+
+
 def _build_off(snap: Snapshot) -> Optional[Refused]:
     return _held(snap, "NO_BUILD")
 
@@ -329,7 +345,7 @@ def _spawn(a: Action, snap: Snapshot) -> Optional[Refused]:
         if r:
             return r
     if a.role.startswith(_SELF_PREFIXES):
-        r = _improve_off(snap)
+        r = improve_held(snap.flags, a.board) if a.role.startswith("card-") else _improve_off(snap)
         if r:
             return r
     if "PAUSE" in snap.flags and (a.queued or not _listed(snap.pause_allow, a.role, a.thread)):

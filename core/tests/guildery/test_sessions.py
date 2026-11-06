@@ -335,6 +335,35 @@ class Limits(Case):
         self.assertEqual(c.exception.cause, "NO_IMPROVE")
         self.svc.open("governor", "p")
 
+    def test_no_improve_holds_a_card_of_the_guildery_board_only_and_a_resume_keeps_its_board(self):
+        self.put("operating/NO_IMPROVE", "taking a break\n")
+        self.assertEqual(self.refused("card-d1"), "NO_IMPROVE")
+        self.assertEqual(self.refused("card-d1", force=True), "NO_IMPROVE")
+        self.assertEqual(self.refused("improve-d1", board="inklyne"), "NO_IMPROVE")
+        s = self.svc.open("card-d1", "p", board="inklyne")
+        self.assertEqual(self.record(s.id)["board"], "inklyne")
+        self.agent.progress(s.id, cost_est=0.1, transcript="/t/x.jsonl")
+        self.end(s, result="ok", cost=0.2)
+        told = self.svc.tell(s.id, "go on")   # the record's board is inherited
+        self.assertEqual((told.outcome, self.record(told.run)["board"]), ("resumed", "inklyne"))
+
+    def test_a_record_without_a_board_resumes_as_the_guildery_board_and_pause_holds_every_board(self):
+        s = self.svc.open("card-d1", "p")
+        self.assertNotIn("board", self.record(s.id))
+        self.agent.progress(s.id, cost_est=0.1, transcript="/t/x.jsonl")
+        self.end(s, result="ok", cost=0.2)
+        self.put("operating/NO_IMPROVE", "")
+        self.assertEqual(self.refused("card-d1", resume=s.id, force=True), "NO_IMPROVE")
+        self.put("operating/PAUSE", "")
+        self.assertEqual(self.refused("card-d1", board="inklyne"), "PAUSE")
+
+    def test_a_board_changes_neither_the_model_nor_the_effort_nor_the_budget_of_a_card(self):
+        plain, other = self.svc.open("card-d1", "p"), self.svc.open("card-d2", "p", board="inklyne")
+        key = lambda s: [self.record(s.id)[k] for k in ("model", "model_role", "budget_usd")] + [self.record(s.id).get("effort")]
+        self.assertEqual(key(other), key(plain))
+        self.assertEqual(self.agent.launches[1][0].effort, self.agent.launches[0][0].effort)
+        self.assertNotIn("context", self.record(other.id))
+
     def test_pause_lets_only_pause_allow_through_and_force_never_lifts_it(self):
         self.put("operating/PAUSE", "")
         self.assertEqual(self.refused("governor", force=True), "PAUSE")

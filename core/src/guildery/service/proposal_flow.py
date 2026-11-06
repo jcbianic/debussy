@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from ..domain import episodes, layout, moment, stage as stg
 from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, refusal
+from ..domain.limits import GUILDERY, board_of
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -411,7 +412,7 @@ class ProposalFlow:
             raise FlowRefused("invalid", "idée vide", "description")
         if context and (context == "self" or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", context)):
             raise FlowRefused("invalid", "contexte invalide", "context")
-        if self._paused():
+        if self._paused(context):
             raise FlowRefused("conflict", self._off_msg())
         if context and not ((c := next((x for x in self.contexts() if x.id == context), None)) and c.wired):
             raise FlowRefused("conflict", "ce board n'a pas encore de chemin orchestré")
@@ -584,7 +585,6 @@ class ProposalFlow:
         theme_ids = {t["id"] for t in themes}
         module_ids = {m["id"] for m in self._modules()}
         lands = {slug: [e for e in evs if e["kind"] == "land.ok"][-1] for slug, evs in self.landings().items() if any(e["kind"] == "land.ok" for e in evs)}
-        paused = self._paused()
         ctxs = {c.id: c for c in self.contexts()}
         journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
         def landed_ts(cid: str, j: Journal) -> str | None:   # an orchestrated card's land.ok: improve-<id>'s, after its build; a context card's is its PR's merge, never a land.ok
@@ -627,7 +627,7 @@ class ProposalFlow:
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
-                landed=bool(landed_at), ux=ux, paused=paused, prs=pr_facts,   # a context card (orchestrated or archived) is landed by its PR
+                landed=bool(landed_at), ux=ux, paused=self._paused(ctx), prs=pr_facts,   # a context card (orchestrated or archived) is landed by its PR
                 **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen, "children": len(j.children),
                       "children_done": sum(c in journals and (journals[c].verdict == "close" or bool(landed_ts(c, journals[c]))) for c in j.children)} if j else {}))
             st = stg.stage_of(facts)
@@ -916,8 +916,9 @@ class ProposalFlow:
         n = 1 + max((int(x[len(day) + 2:]) for x in taken if re.fullmatch(rf"{day}-d\d+", x)), default=0)
         return f"{day}-d{n}"
 
-    def _paused(self) -> bool:
-        return self._switches.on("NO_IMPROVE")
+    def _paused(self, context: str) -> bool:
+        """NO_IMPROVE holds the Guildery's board only: a card of a product context goes on (a doubtful context is the Guildery's)."""
+        return self._switches.on("NO_IMPROVE") and board_of(context) == GUILDERY
 
     def _off_msg(self) -> str:
         """The refusal while operating/NO_IMPROVE holds: its motif is the file's first line."""

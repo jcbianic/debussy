@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2]) / "core/src"))
-from guildery.domain.limits import (FLAG_FILES, MODULES, WEEK_S, Action, Allowed, Budget, Level, Limits, Quota,  # noqa: E402
-                                    Refused, Snapshot, allow, budget_alert, hardstop, is_worker, pace)
+from guildery.domain.limits import (FLAG_FILES, GUILDERY, MODULES, WEEK_S, Action, Allowed, Budget, Level, Limits, Quota,  # noqa: E402
+                                    Refused, Snapshot, allow, board_of, budget_alert, hardstop, improve_held, is_worker, pace)
 
 RESET = 1_800_000_000.0
 START = RESET - WEEK_S
@@ -314,6 +314,30 @@ class CardIsUpkeep(unittest.TestCase):
 
     def test_pause_stops_it_unless_pause_allow_lists_it(self):
         self.assertEqual(cause(allow(spawn(self.ID), snap(flags={"PAUSE": ""}, pause_allow=()))), "PAUSE")
+
+
+class NoImproveHoldsOnlyTheGuilderyBoard(unittest.TestCase):
+    """NO_IMPROVE stops the Guildery's cards, not a product's (Inklyne); an unreadable context is the Guildery; PAUSE stops all."""
+    HELD = {"NO_IMPROVE": "m"}
+
+    def test_board_of_a_context_is_the_guildery_unless_it_is_a_plain_slug(self):
+        for ctx in ("", "self", "foo-bar", "Inklyne", "../x", None):
+            self.assertEqual(board_of(ctx), GUILDERY, ctx)
+        self.assertEqual(GUILDERY, "self")
+        self.assertEqual(board_of("inklyne"), "inklyne")
+
+    def test_improve_held_by_board(self):
+        self.assertEqual(improve_held(self.HELD, ""), Refused("auto-amélioration en pause (operating/NO_IMPROVE) : m", "NO_IMPROVE"))
+        self.assertIsNone(improve_held(self.HELD, "inklyne"))
+        self.assertIsNone(improve_held({}, ""))
+
+    def test_a_product_card_passes_the_hold_but_not_the_pause(self):
+        self.assertEqual(allow(spawn("card-d1", board="inklyne"), snap(flags=self.HELD)), Allowed())
+        self.assertEqual(cause(allow(spawn("card-d1"), snap(flags=self.HELD))), "NO_IMPROVE")
+        self.assertEqual(cause(allow(spawn("card-d1", board="inklyne"), snap(flags={"PAUSE": ""}))), "PAUSE")
+
+    def test_improve_is_held_whatever_the_board(self):
+        self.assertEqual(cause(allow(spawn("improve-d1", board="inklyne"), snap(flags=self.HELD))), "NO_IMPROVE")
 
 
 class SupervisorIsUpkeepPausedFirst(unittest.TestCase):

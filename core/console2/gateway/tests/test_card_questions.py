@@ -126,6 +126,26 @@ def test_paused_improvement_refuses_the_answer(client):
     assert r.status_code == 409 and "NO_IMPROVE" in r.json()["error"]["message"] and written() == [] and len(journal_lines()) == 2
 
 
+def test_an_inklyne_orchestrated_card_takes_the_answer_and_the_message_under_no_improve(client, wakes, events_kept):   # noqa: F811
+    orchestrated_card("inklyne")
+    put("operating/NO_IMPROVE", "en pause\n")
+    assert orchestrated_answer(client, optionId="cadrage").status_code == 200
+    assert post(client, {"kind": "answers", "task": QO, "answers": [{"question": "ordre", "text": "en bas"}]}).status_code == 200
+    assert post(client, {"kind": "message", "task": QO, "text": "bonjour"}).status_code == 200
+    assert [x["kind"] for x in journal_lines()[-3:]] == ["answer"] * 3
+
+
+def test_a_guildery_orchestrated_card_stays_held_under_no_improve(client, wakes, events_kept):   # noqa: F811
+    orchestrated_card()
+    put("operating/NO_IMPROVE", "en pause\n")
+    before = journal_lines()
+    for body in ({"kind": "answer", "task": QO, "question": "portee", "optionId": "cadrage"}, {"kind": "message", "task": QO, "text": "bonjour"},
+                 {"kind": "answers", "task": QO, "answers": [{"question": "ordre", "text": "en bas"}]}):
+        r = post(client, body)
+        assert r.status_code == 409 and "NO_IMPROVE" in r.json()["error"]["message"], body
+    assert journal_lines() == before
+
+
 def test_malformed_questions_are_refused_by_framing_check_and_ignored_by_the_detail(client):
     bad = [{**QUESTIONS[0], "options": [{"id": "seule", "label": "Une seule option"}],
             "recommendation": {"option": "autre", "why": "w"}}]
