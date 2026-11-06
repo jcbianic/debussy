@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def seeded(monkeypatch, restore):   # noqa: F811 (après `restore` : tout ce que la graine ajoute est retiré ensuite)
     monkeypatch.setattr(sup, "_now", lambda: T0)
     monkeypatch.setenv("SUP_WAKE", "off")   # le mode de la graine, quel que soit celui de guildery.conf
-    monkeypatch.delenv("SUP_BM", raising=False)
+    monkeypatch.setenv("SUP_BM", "off")   # idem
     logs = {p: p.read_bytes() for p in (HOME / "memory/log/events").glob("*.jsonl")}   # la graine ajoute au journal du jour
     yield seed(HOME, T0)
     for p, data in logs.items():
