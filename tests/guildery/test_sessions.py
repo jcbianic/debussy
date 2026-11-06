@@ -367,6 +367,19 @@ class Resume(Case):
         launch, resumes = self.agent.launches[-1]
         self.assertEqual((launch.id, resumes), (second.id, first.id))
 
+    def test_a_deny_list_and_extra_dirs_are_recorded_handed_to_the_runner_and_kept_on_resume(self):
+        first = self.svc.open("card-x", "go", deny=("Bash(git push:*)",), add_dirs=("/p",))
+        r = self.record(first.id)
+        self.assertEqual((r["deny"], r["add_dirs"]), (["Bash(git push:*)"], ["/p"]))
+        launch = self.agent.launches[-1][0]
+        self.assertEqual((launch.deny, launch.dirs), (("Bash(git push:*)",), ("/p",)))
+        self.agent.progress(first.id, cost_est=0.1, transcript="/t/x.jsonl")
+        self.end(first, result="ok", cost=0.2)
+        second = self.svc.open("card-x", "again", resume=first.id[:8], force=True)
+        self.assertEqual((self.record(second.id)["deny"], self.record(second.id)["add_dirs"]), (["Bash(git push:*)"], ["/p"]))
+        launch = self.agent.launches[-1][0]
+        self.assertEqual((launch.deny, launch.dirs), (("Bash(git push:*)",), ("/p",)))
+
     def test_a_resume_of_a_session_that_has_no_transcript_carries_the_last_result(self):
         first = self.svc.open("x", "go")
         self.end(first, result="the answer")

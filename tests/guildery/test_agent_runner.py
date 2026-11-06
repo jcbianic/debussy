@@ -90,6 +90,15 @@ class ClaudeCliRun(Case):
             self.assertNotIn(flag, argv)
         self.assertEqual(ref.session, "aaaa")
 
+    def test_a_deny_list_joins_the_settings_and_extra_dirs_are_added(self):
+        self.stub_prints("")
+        self.run_to_end(self.cli.start(self.launch(deny=("Bash(git push:*)",), dirs=("/p",))))
+        argv = (self.tmp / "argv").read_text().split("\n")[:-1]
+        self.assertEqual(json.loads(argv[argv.index("--settings") + 1]), {
+            "autoMemoryEnabled": False, "disableAllHooks": True, "permissions": {"deny": ["Bash(git push:*)"]}})
+        self.assertEqual(argv[argv.index("/p") - 1], "--add-dir")
+        self.assertEqual(argv.count("--settings"), 1)
+
     def test_no_tools_is_an_empty_tools_option(self):
         self.stub_prints("")
         self.run_to_end(self.cli.start(self.launch(tools="")))
