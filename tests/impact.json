@@ -1506,7 +1506,10 @@
    "tests/test_instance_new.py",
    "tests/test_workflows.py"
   ],
-  "src/guildery/domain/card_time.py": ["tests/guildery/test_card_time.py"],
+  "src/guildery/domain/card_time.py": [
+   "tests/guildery/test_card_time.py",
+   "tests/test_console2_gateway.py"
+  ],
   "tests/fixtures/pr_stage_cases.json": [
    "tests/console2_prstage.test.mjs"
   ]
