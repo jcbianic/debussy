@@ -57,6 +57,21 @@ class ModelFor(unittest.TestCase):
         with self.assertRaises(ValueError):
             Policy.from_docs(doc("workflows.json"), {"build": "default"})
 
+    def test_policy_entries_accept_skill_and_enabled_and_reject_bad_types(self):
+        p = Policy.from_docs(doc("workflows.json"), {"review": {"model": "default", "skill": "tdd", "enabled": False},
+                                                     "build": {"model": "default"}})
+        self.assertEqual(p.model_for("review-3"), Model("default", None, "tdd", False))
+        self.assertEqual(p.model_for("build"), Model("default"))
+        self.assertEqual((p.model_for("build").skill, p.model_for("build").enabled), (None, None))
+        for bad in [{"enabled": "no"}, {"enabled": 0}, {"skill": "../x"}, {"skill": "a/b"}, {"skill": ""}, {"skill": 3}]:
+            with self.subTest(entry=bad):
+                with self.assertRaises(ValueError):
+                    Policy.from_docs(doc("workflows.json"), {"review": bad})
+
+    def test_entries_come_in_file_order_without_the_doc_key(self):
+        p = Policy.from_docs(doc("workflows.json"), {"_doc": "x", "grill": {"model": "slow"}, "build": {}})
+        self.assertEqual(list(p.entries()), ["grill", "build"])
+
 
 class DeptFor(unittest.TestCase):
     def test_the_lead_of_a_thread(self):   # tests/test_workflows.py THREADS, "no `to`" column

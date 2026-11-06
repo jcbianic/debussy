@@ -30,9 +30,12 @@ _TICK_SUFFIX = re.compile(r"-\d{8}-\d{6}$")   # a second conversation on the sam
 
 @dataclass(frozen=True)
 class Model:
-    """A model-policy.json entry: model (scout | default | slow) and effort, each optional."""
+    """A model-policy.json entry, every field optional: model (scout | default | slow), effort, `skill` (the name of a
+    folder of .claude/skills/: validated here, applied by no launch) and `enabled` (False: the role does not start)."""
     model: Optional[str] = None
     effort: Optional[str] = None
+    skill: Optional[str] = None
+    enabled: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,10 @@ class Policy:
     def model_for(self, role: str) -> Optional[Model]:
         keys = [k for k in self._models if role == k or role.startswith(k + "-")]
         return self._models[max(keys, key=len)] if keys else None
+
+    def entries(self) -> dict:
+        """The model-policy.json entries by key, in file order (`_doc` and the other `_` keys left out)."""
+        return dict(self._models)
 
     def dept_for(self, thread: str) -> str:
         subj = _TICK_SUFFIX.sub("", thread)
@@ -128,8 +135,23 @@ def _models(doc) -> dict:
             continue
         if not isinstance(val, dict):
             raise ValueError(f"model-policy.{key}: an object expected")
-        out[key] = Model(val.get("model"), val.get("effort"))
+        out[key] = Model(val.get("model"), val.get("effort"), _skill(key, val.get("skill")), _enabled(key, val.get("enabled")))
     return out
+
+
+_SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")   # one folder name: no slash, no leading dot
+
+
+def _skill(key: str, x) -> Optional[str]:
+    if x is not None and not (isinstance(x, str) and _SKILL_NAME.fullmatch(x) and ".." not in x):
+        raise ValueError(f"model-policy.{key}.skill: a folder name of .claude/skills/ expected")
+    return x
+
+
+def _enabled(key: str, x) -> Optional[bool]:
+    if x is not None and not isinstance(x, bool):
+        raise ValueError(f"model-policy.{key}.enabled: true or false expected")
+    return x
 
 
 def _threads(w) -> dict:

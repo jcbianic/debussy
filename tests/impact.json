@@ -153,6 +153,10 @@
    "tests/test_release_off.py",
    "tests/test_verify_prefetch.py"
   ],
+  "src/guildery/domain/role_settings.py": [
+   "tests/guildery/test_role_settings.py",
+   "tests/guildery/test_sessions.py"
+  ],
   "src/guildery/domain/pr_*.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_release_merge.py",
