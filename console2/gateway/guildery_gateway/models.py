@@ -182,6 +182,41 @@ class BoardFileView(View):
     text: str
 
 
+class BoardFlowColumnView(View):
+    id: str
+    label: str
+    steps: list[str]
+
+
+class BoardFlowEnterView(View):
+    """Ce qui fait entrer une carte dans l'étape : `from` est une étape, ou « start » (la carte naît là)."""
+    from_: str = Field(alias="from")   # `from` est un mot réservé de Python
+    when: str
+
+
+class BoardFlowExitView(View):
+    to: str
+    when: str
+    verdict: str | None = None   # le verdict du Director qui emmène la carte (go, reframe, close) ; absent : c'est le moteur
+
+
+class BoardFlowStepView(View):
+    id: str
+    label: str
+    column: str
+    optional: bool
+    enters: list[BoardFlowEnterView]
+    exits: list[BoardFlowExitView]
+
+
+class BoardFlowView(View):
+    """Le board décrit par operating/board-self.yaml (extension Guildery, hors du contrat vendu) : ses colonnes et ses étapes, pour que la console les dessine."""
+    kind: str
+    mode: Literal["orchestrated"]
+    columns: list[BoardFlowColumnView]
+    steps: list[BoardFlowStepView]
+
+
 class Context(View):
     id: str
     label: str

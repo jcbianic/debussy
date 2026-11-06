@@ -346,6 +346,13 @@ async def board_file(kind: str, path: str = "") -> JSONResponse:
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 
+@app.get("/api/board/{kind}/flow")
+async def board_flow(kind: str) -> JSONResponse:
+    """Le board décrit par operating/board-self.yaml : colonnes, étapes, entrées et sorties (board_files.flow). 404 : un board autre que « self », fichier absent ou YAML invalide."""
+    view = await run_in_threadpool(board_files_mod.flow, kind)
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
+
+
 @app.get("/api/card/{task}/dag")
 async def card_dag(task: str) -> JSONResponse:
     """Le DAG de session d'une carte orchestrée (dag.dag_view, MAPPING.md § 29). 404 : tâche mal formée, carte classique ou inconnue."""

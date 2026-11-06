@@ -1,12 +1,14 @@
 """Les fichiers qui définissent le board « self », en lecture seule : GET /api/board/{kind}/files et /file?path=. Une liste fermée (domain/board_files.py) ;
 tout le reste (traversée, absolu, hors liste, lien symbolique, trop gros, secret, autre board) répond 404, jamais un fichier hors de la liste."""
 import os
+from pathlib import Path
 
 import pytest
 from conftest import HOME
 
 PIPELINE = '{"columns": ["todo", "done"]}\n'
 YAML = "board: self\nmode: orchestrated\n"
+FLOW_YAML = (Path(__file__).resolve().parents[3] / "operating/board-self.yaml").read_text()
 FILES = {"operating/board-self.yaml": YAML, "operating/pipeline.json": PIPELINE, "operating/workflows.json": '{"flows": []}\n', "operating/proofs.json": "{}\n",
          "operating/improvement-themes.json": '{"themes": []}\n'}
 EXTRA = ("operating/budget.json", "guildery.conf", "outside.json")
@@ -123,3 +125,63 @@ def test_write_methods_are_405(client):
     for route in ("/api/board/self/files", "/api/board/self/file?path=operating/pipeline.json"):
         for method in ("post", "put", "patch", "delete"):
             assert getattr(client, method)(route).status_code == 405, (route, method)
+
+
+# ------------------------------------------------------------------ /api/board/{kind}/flow : le board décrit par operating/board-self.yaml
+
+@pytest.fixture
+def flow_file():
+    """Le vrai operating/board-self.yaml dans le HOME factice, retiré ensuite (le module écrit un YAML court pour les autres tests)."""
+    p = HOME / "operating/board-self.yaml"
+    before = p.read_text()
+    p.write_text(FLOW_YAML)
+    yield p
+    p.write_text(before)
+
+
+def test_flow_is_the_described_board(client, flow_file):
+    r = client.get("/api/board/self/flow")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert set(body) == {"kind", "mode", "columns", "steps"} and body["kind"] == "self" and body["mode"] == "orchestrated"
+    assert body["columns"][0] == {"id": "frame", "label": "Cadrage", "steps": ["framing", "awaiting-verdict"]}
+    by_id = {s["id"]: s for s in body["steps"]}
+    framing = by_id["framing"]
+    assert set(framing) == {"id", "label", "column", "optional", "enters", "exits"} and framing["column"] == "frame" and framing["optional"] is False
+    assert set(framing["enters"][0]) == {"from", "when"} and framing["enters"][0]["from"] == "start"
+    assert [set(x) for x in framing["exits"]] == [{"to", "when"}, {"to", "when", "verdict"}]
+    assert framing["exits"][0]["to"] == "awaiting-verdict" and "verdict" not in framing["exits"][0]
+    assert framing["exits"][1]["verdict"] == "close"
+    assert by_id["validation"]["optional"] is True and by_id["go-sent"]["optional"] is True and by_id["landing"]["optional"] is False
+
+
+def test_flow_steps_agree_with_the_console_steps(client, flow_file):
+    """Les étapes du board décrit sont celles de la passerelle (steps.STEPS, « En atterrissage » comprise), dans l'ordre."""
+    from guildery_gateway.steps import STEPS
+    got = [(s["id"], s["label"]) for s in client.get("/api/board/self/flow").json()["steps"]]
+    assert got == [(s.id, s.label) for s in STEPS]
+
+
+@pytest.mark.parametrize("kind", ["production", "x", "SELF", "self%2f.."])
+def test_flow_of_another_board_is_404(client, flow_file, kind):
+    assert client.get(f"/api/board/{kind}/flow").status_code == 404
+
+
+def test_flow_without_its_file_is_404(client, flow_file):
+    flow_file.rename(flow_file.with_suffix(".away"))
+    try:
+        assert client.get("/api/board/self/flow").status_code == 404
+    finally:
+        flow_file.with_suffix(".away").rename(flow_file)
+
+
+def test_flow_with_invalid_yaml_is_404(client, flow_file):
+    flow_file.write_text("board: self\nmode: orchestrated\ncolumns: [a, b\n")
+    assert client.get("/api/board/self/flow").status_code == 404
+    flow_file.write_text("board: self\nmode: orchestrated\n")   # lisible, mais pas un flux (ni colonnes ni étapes)
+    assert client.get("/api/board/self/flow").status_code == 404
+
+
+def test_flow_write_methods_are_405(client):
+    for method in ("post", "put", "patch", "delete"):
+        assert getattr(client, method)("/api/board/self/flow").status_code == 405, method
