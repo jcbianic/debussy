@@ -152,14 +152,22 @@ cannot do (the v1, a change outside the Guildery), say it in `say update` and fr
 ## 6. Build (after a Go)
 
 The answers to your questions are separate `answer` lines of the thread (with `question` and `option` or `text`): read them,
-they apply at the Go. Then, in this order, with a `phase` before each step:
+they apply at the Go.
+
+**Size S, simplified path**: when the framing has `size: "S"`, the duel is off (as `minimal: false`), `design` is ignored and
+step 3 is skipped: no `card-planner`; `say plan` gives the one slice (from the framing's `change` and `files`, 3 lines at most).
+Step 4 sends that slice to ONE `card-implementer` with « smallest diff possible, no new abstraction, no new file, layer or
+option unless the framing requires it ». Steps 5 (review, single candidate, no PICK), 6, 7 and 8 are unchanged. If the work
+proves bigger than S (reviewer or implementer says so), call `card-planner` once and follow the full path.
+
+Then, in this order, with a `phase` before each step:
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
-   **Smallest-diff duel**: unless the framing has `minimal: false`, also run
+   **Smallest-diff duel**: unless the framing has `minimal: false` or `size: "S"`, also run
    `git -C {{GUILDERY_HOME}} worktree add -b improve-{{CARD_ID}}-min {{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}-min main`
    (you create and remove this worktree: the implementer cannot run `git worktree`), only if `git -C {{GUILDERY_HOME}} worktree list`
    does not already show it (after a restart it does: reuse it). Steps 3 to 5 then hold for two candidates.
-2. **Conception**, only when the framing has `design: true` (else skip to the plan). `phase "conception"`. The designer is a
+2. **Conception**, only when the framing has `design: true` and the size is not S (else skip to the plan). `phase "conception"`. The designer is a
    flat sub-agent like the others: you deposit and ask, it never writes the journal.
    - **Round 1**: `Agent` **`card-designer`**. It knows nothing: the brief has the card id, the framing, `{{GUILDERY_HOME}}`,
      the worktree's absolute path, the screens or places to design, up to 3 variants, the round number and the answers so

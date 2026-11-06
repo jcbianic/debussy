@@ -172,7 +172,8 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    `design` (optional boolean): `true` proposes the optional Conception phase (a
    design pass between build and plan) on an orchestrated card; absent = `false`.
    `minimal` (optional boolean): absent = on; `false` turns the smallest-diff duel (a
-   second "smallest diff possible" candidate, the reviewer picks) off for the card.
+   second "smallest diff possible" candidate, the reviewer picks) off for the card;
+   a card of `size: "S"` runs without the duel whatever `minimal` says (a simplified path: no planner, one implementer).
    A `kind: "ux"` card always holds `capture-console` (its `required_kinds`
    in `operating/proofs.json`), with the screens it touches in `screens`, and
    its session delivers at least one before/after pair

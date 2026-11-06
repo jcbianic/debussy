@@ -201,6 +201,10 @@ class Orchestrator(unittest.TestCase):
                        "minimal: false", "PICK", "git restore --source", "branch -D improve-{{CARD_ID}}-min", "per candidate"):
             self.assertIn(needle, self.text, needle)
 
+    def test_a_size_s_card_takes_the_simplified_path(self):
+        for needle in ('size: "S"', "simplified", "no `card-planner`", "ONE `card-implementer`", "bigger than S"):
+            self.assertIn(needle, self.text, needle)
+
     def test_the_duel_survives_a_restart_and_orders_its_review_rounds(self):
         for needle in ("worktree list", "own implementer, in its own worktree", "ask the reviewer again", "once the PICK is applied",
                        "on `improve-{{CARD_ID}}` alone", "and, during the duel, its -min sibling"):
