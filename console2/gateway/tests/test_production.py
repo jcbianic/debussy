@@ -54,7 +54,7 @@ def state(client):
 
 def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
     s = state(client)
-    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": {"on": False, "held": 0}}]
+    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}]
     assert [x["id"] for x in s["steps"]] == SELF_STEPS
     assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "En atterrissage", "Livrée", "Fermée"]
     assert sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
@@ -66,7 +66,7 @@ def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
 def test_an_empty_contexts_folder_changes_nothing(client, gh):
     DIR.mkdir()
     s = state(client)
-    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": {"on": False, "held": 0}}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
+    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
 
 
 def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh):
@@ -77,7 +77,7 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
     declare()
     s = state(client)
     assert [{"id": c["id"], "label": c["label"]} for c in s["contexts"]] == [{"id": "self", "label": "Self"}, {"id": "tempo", "label": "Tempo"}]
-    assert s["contexts"][0] == {"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": {"on": False, "held": 0}}   # self : ni étapes propres ni lecture, son mode d'exécution (2026-11-04-d16)
+    assert s["contexts"][0] == {"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}   # self : ni étapes propres ni lecture, son mode d'exécution (2026-11-04-d16)
     tempo = s["contexts"][1]
     # les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
     assert [(x["id"], x["label"]) for x in tempo["steps"]] == [(x["id"], x["label"]) for x in CTX["workflow"]["steps"]]

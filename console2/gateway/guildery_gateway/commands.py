@@ -14,7 +14,8 @@ et UN réveil du tick (une relance de la session au lieu de N) ; tout le lot est
 `message` (le texte libre du Director à l'orchestrateur) -> une ligne `answer` à texte seul du journal d'une carte orchestrée ; 409 sur une carte classique.
 Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
 ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-cards` règle le mode des
-nouvelles cartes (classic ou orchestrated, `card_mode`) -> ProposalFlow.modes.set_cards (MAPPING.md § 29).
+nouvelles cartes (classic ou orchestrated, `card_mode`) -> ProposalFlow.modes.set_cards (MAPPING.md § 29) ; `board-focus` (Mode présence, `card_focus`)
+met en réserve les Go des cartes orchestrées -> ProposalFlow.modes.set_focus (proposition 2026-11-05-d32).
 Le Go d'une entrée d'un contexte (la modale « Entrées » du board) est un `problem` dont la description est la référence de l'entrée,
 <propriétaire>/<dépôt>#<n>, et le contexte celui qui a des entrées -> ContextIntakes.go (MAPPING.md § 28).
 Hors de ce périmètre (`clarify` compris), « unsupported » (toute autre commande).
@@ -189,26 +190,26 @@ def send_board_cards(context: str, cards: str) -> dict:
 
 
 def parse_board_focus(raw: dict) -> tuple[str, bool]:
-    """(contexte, allumé) d'une commande `board-focus` : l'interrupteur Mode présence d'un board, réglé dans son en-tête."""
-    extra = sorted(set(raw) - {"kind", "context", "on"})
+    """(contexte, Mode présence) d'une commande `board-focus` : le Go des cartes orchestrées en réserve ou non, réglé dans l'en-tête du board."""
+    extra = sorted(set(raw) - {"kind", "context", "focus"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
-    ctx, on = raw.get("context"), raw.get("on")
+    ctx, focus = raw.get("context"), raw.get("focus")
     if not isinstance(ctx, str) or not ctx:
         raise Refused(400, refusal("invalid", "contexte manquant", "context"))
-    if not isinstance(on, bool):
-        raise Refused(400, refusal("invalid", "on : vrai ou faux", "on"))
-    return ctx, on
+    if not isinstance(focus, bool):
+        raise Refused(400, refusal("invalid", "focus : vrai ou faux", "focus"))
+    return ctx, focus
 
 
-def send_board_focus(context: str, on: bool) -> dict:
-    """Le Mode présence écrit par le service ; rend l'état en vigueur, {focus: {on, held}}. Refused sinon (autre board). Pas de
-    NO_IMPROVE ici : retenir les Go n'en lance aucun, et l'éteindre ne fait que les laisser partir."""
+def send_board_focus(context: str, focus: bool) -> dict:
+    """Le Mode présence du board écrit par le service ; rend celui en vigueur, {focus}. Refused sinon (autre board). Pas de NO_IMPROVE ici :
+    mettre les Go en réserve n'en lance aucun."""
     try:
-        m = flow.get().modes.set_focus(context, on)
+        m = flow.get().modes.set_focus(context, focus)
     except FlowRefused as e:
         raise flow_refusal(e)
-    return {"focus": {"on": m.focus, "held": m.held}}
+    return {"focus": m.focus}
 
 
 def _task(raw: dict) -> str:

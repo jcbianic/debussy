@@ -31,7 +31,7 @@ from guildery.service import land
 from .clock import iso, now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BoardFocusView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
     WaitingDirectorView,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
@@ -54,14 +54,6 @@ def board_where() -> BoardWhereView:
 def board_cards() -> str:
     """Le mode des nouvelles cartes du board Auto-amélioration (`card_mode` de operating/workers.json) : classic ou orchestrated."""
     return flow.get().modes.get(SELF).cards
-
-
-def board_focus() -> BoardFocusView:
-    """Le Mode présence du board Auto-amélioration (`card_focus` de operating/workers.json) : l'interrupteur et les Go que le moteur retient."""
-    m = flow.get().modes.get(SELF)
-    return BoardFocusView(on=m.focus, held=m.held)
-
-
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -326,8 +318,10 @@ class Source:
         waits = supervision_mod.waits({k for k, j in orch.items() if j.awaiting}) if orch else {}
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
+        m = flow.get().modes.get(SELF)
+        held = sum(1 for j in orch.values() if j.verdict == "go" and j.last_at == j.go_at) if m.focus else None   # un Go est en réserve tant que rien ne le suit au journal
         body = dict(
-            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards(), focus=board_focus()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards(), focus=m.focus, held=held), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
             cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],

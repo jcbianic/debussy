@@ -319,18 +319,14 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.waiti
 +  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
 ```
 
-## 17. Le Mode présence d'un board (`board-focus`), 2026-11-05
+## 17. Le Mode présence d'un board (`board-focus`, `ProductionContextView.focus` / `held`), 2026-11-06
 
-Quand le Director est devant le board, un Go ne doit pas lancer d'un coup le travail d'une carte orchestrée : le cadrage et la validation passent d'abord. La commande
-`board-focus` allume ou éteint le Mode présence d'un board (« self » seulement) : allumé, le moteur met les Go en réserve (il ne les dit pas à l'orchestrateur) ; éteint,
-ils partent à la passe suivante. L'état se lit sur `ProductionContextView.focus` (`on`, et `held`, le nombre de Go en réserve), dans `contract-guildery/production.ts`.
-Additif : une variante de commande et un champ facultatif ; un cœur qui ne la sert pas répond `unsupported`.
-
-Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-focus` ; `parseCommand` case `board-focus`). Additif.
+Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-focus` ; `parseCommand` case `board-focus`). Additif : une variante de commande ; un cœur qui ne la sert pas répond `unsupported`.
+Raison : quand le Director est présent, il ne veut pas qu'un Go donné lance une nouvelle exécution : les Go attendent (le cadrage et les validations passent, les chantiers déjà Go finissent). Le réglage est `card_focus` de `operating/workers.json` ; le board Auto-amélioration le porte dans son en-tête (champs Guildery `focus` et `held` du contexte, `contract-guildery/production.ts`).
 
 ```diff
 @@ Command, après board-cards
-+  | { kind: "board-focus"; context: string; on: boolean }
++  | { kind: "board-focus"; context: string; focus: boolean }
 @@ parseCommand, case "board-focus" (nouveau)
-+    case "board-focus": { … contexte non vide, `on` booléen, aucun autre champ … }
++    case "board-focus": { … context non vide, focus booléen … }
 ```

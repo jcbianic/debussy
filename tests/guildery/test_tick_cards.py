@@ -6,12 +6,14 @@ import sys
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.service._tick_cards import _relay  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
+from guildery.service._tick_pass import Pass  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.custody import Custody  # noqa: E402
 from guildery.service.supervise_verbs import Call, SupervisorVerbs  # noqa: E402
@@ -57,8 +59,7 @@ class Cards(hb.Beat):
         return h
 
     def state(self, cid="d1"):
-        f = self.home / f"runtime/cards/{cid}.engine.json"
-        return json.loads(f.read_text()) if f.exists() else {"told": 0, "respawns": 0}   # the tick writes the file only when it changes
+        return json.loads((self.home / f"runtime/cards/{cid}.engine.json").read_text())
 
     def opens(self):
         return [(l, r) for l, r in self.agent.launches]
@@ -209,6 +210,84 @@ class Told(Cards):
         self.assertEqual(len(self.opens()), 1)
         self.assertEqual(self.tells(), [])
         self.assertTrue((self.home / "runtime/tell/r1/sent/20261103T120000000000000.md").exists())
+
+
+class Focus(Cards):
+    """Mode présence (operating/workers.json card_focus): a Go not yet told is held, nothing else is."""
+
+    def focus(self, on=True):
+        self.put("operating/workers.json", {"card_focus": True} if on else {"max_workers": 4})
+
+    def told(self):
+        f = self.home / "runtime/cards/d1.engine.json"
+        return json.loads(f.read_text())["told"] if f.exists() else 0
+
+    def test_a_go_is_held_and_goes_out_when_the_mode_is_off(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.focus()
+        with mock.patch.object(Pass, "step") as said:
+            self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.tells(), [])
+        self.assertEqual(self.told(), 0)
+        said.assert_called_with("3'' cards: 1 orchestrated card(s), 1 held")
+        self.focus(False)
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("verdict go", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_question_answer_is_told_and_the_go_behind_it_is_not(self):
+        self.armed()
+        self.put_run(status="running")
+        self.answer(verdict=None, question="q1", option="a")
+        self.answer()
+        self.focus()
+        self.step()
+        [m] = self.tells()
+        self.assertIn("question q1, option a", m.read_text())
+        self.assertNotIn("verdict go", m.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_refuse_after_a_ready_is_told_and_resumes_the_run(self):
+        self.armed()
+        self.line("d1", "ready", branch="b", summary="s")
+        self.put_run(status="done")
+        self.answer(verdict="refuse", text="non, ajuste")
+        self.focus()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("verdict refuse", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_pending_go_keeps_a_dead_run_unresumed(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.answer()
+        self.focus()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.told(), 0)
+
+    def test_a_go_told_before_the_switch_does_not_hold_the_resume_of_a_lost_run(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.answer()
+        self.put("runtime/cards/d1.engine.json", {"told": 1})
+        self.focus()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertEqual(self.state()["respawns"], 1)
+
+    def test_a_card_without_a_run_still_starts(self):
+        self.armed()
+        self.focus()
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
 
 
 class Supervise(Cards):
@@ -763,122 +842,6 @@ class Forwarded(RoutedCase):
         self.step()
         self.assertEqual((self.mails(), self.bm_inbox()), (before, []))
         self.assertEqual(list(before), ["card-blocked-d1.md"])
-
-
-class Focus(Cards):
-    """Mode présence: operating/workers.json card_focus holds the Go not yet told to the session; nothing else is held."""
-
-    def focus(self, on=True):
-        self.put("operating/workers.json", {"card_focus": on})
-
-    def framed_and_done(self):
-        self.armed()
-        self.line("d1", "frame", file="f", title="t", questions=["q1"])
-        self.put_run(status="done")
-
-    def test_a_go_is_not_told_while_focus_is_on_and_goes_out_the_first_pass_after_it_is_off(self):
-        self.armed()
-        self.line("d1", "frame", file="f", title="t", questions=["q1"])
-        self.put_run(status="running")
-        self.answer()
-        self.focus(True)
-        self.step()
-        self.assertEqual(self.tells(), [])
-        self.assertEqual(self.opens(), [])
-        self.assertEqual(self.state()["told"], 0)
-        self.focus(False)
-        self.step()
-        [m] = self.tells()
-        self.assertIn("verdict go", m.read_text())
-        self.assertEqual(self.state()["told"], 1)
-
-    def test_a_question_answer_is_told_while_focus_is_on(self):
-        self.framed_and_done()
-        self.focus(True)
-        self.answer(verdict=None, question="q1", option="a")
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertIn("question q1, option a", launch.prompt_file.read_text())
-        self.assertEqual(self.state()["told"], 1)
-
-    def test_a_text_only_answer_is_told_while_focus_is_on(self):
-        self.armed()
-        self.put_run(status="running")
-        self.focus(True)
-        self.answer(verdict=None, text="un mot")
-        self.step()
-        [m] = self.tells()
-        self.assertIn("un mot", m.read_text())
-        self.assertEqual(self.state()["told"], 1)
-
-    def test_only_the_go_of_a_batch_is_held(self):
-        self.framed_and_done()
-        self.focus(True)
-        self.answer(verdict=None, question="q1", option="a")
-        self.answer()
-        self.step()
-        [(launch, _)] = self.opens()
-        text = launch.prompt_file.read_text()
-        self.assertIn("question q1, option a", text)
-        self.assertNotIn("verdict go", text)
-        self.assertEqual(self.state()["told"], 1)
-
-    def test_a_held_go_is_not_leaked_by_the_resume_nudge_of_a_done_run(self):
-        self.framed_and_done()
-        self.answer()
-        self.focus(True)
-        self.step()
-        self.step()
-        self.assertEqual(self.opens(), [])
-        self.assertEqual(self.state()["respawns"], 0)
-        self.assertEqual(len([l for l in self.cards_log() if "held (mode présence)" in l]), 1)
-        self.focus(False)
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
-        self.assertIn("verdict go", launch.prompt_file.read_text())
-        self.assertEqual(self.state()["told"], 1)
-
-    def test_a_build_that_got_its_go_before_the_switch_is_resumed_when_its_run_is_lost(self):
-        self.armed()
-        self.line("d1", "frame", file="f", title="t", questions=[])
-        self.answer()
-        self.put_run(status="lost")
-        self.put("runtime/cards/d1.engine.json", {"told": 1})
-        self.focus(True)
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
-        self.assertIn("Relance du moteur", launch.prompt_file.read_text())
-        self.assertEqual(self.state()["respawns"], 1)
-
-    def test_a_refuse_after_a_told_go_is_told_and_the_run_resumes_while_focus_is_on(self):
-        self.armed()
-        self.line("d1", "frame", file="f", title="t", questions=[])
-        self.answer()
-        self.line("d1", "ask", id="v1", topic="validation")
-        self.answer(verdict="refuse", text="pas ça")
-        self.put_run(status="done")
-        self.put("runtime/cards/d1.engine.json", {"told": 1})
-        self.focus(True)
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
-        self.assertIn("verdict refuse", launch.prompt_file.read_text())
-        self.assertEqual(self.state()["told"], 2)
-
-    def test_a_held_go_starts_no_session_and_the_cursor_stays(self):
-        self.armed()
-        self.answer()
-        self.focus(True)
-        self.step()
-        self.step()
-        self.assertEqual(self.opens(), [])
-        self.assertEqual(self.state()["told"], 0)
-        self.focus(False)
-        self.step()
-        self.assertEqual(len(self.opens()), 1)
-        self.assertEqual(self.state()["told"], 1)
 
 
 if __name__ == "__main__":

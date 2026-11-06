@@ -17,11 +17,10 @@ a close:
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
   The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
   Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
-  6. operating/workers.json `card_focus` (Mode présence, the Director's switch, read each pass): while it is on, a Go the session
-     has not been told yet (the first `go` answer at or after the cursor, the journal's course still being that Go) is held: not
-     told, and neither a spawn nor a nudge is made for that card, since both lead the orchestrator to read the Go in the thread;
-     the cursor stays before it and the Go goes out the first pass after the switch is off. Question answers, validation
-     (validate, refuse), framing, and a build whose Go was already told keep running and are resumed as ever.
+
+While `card_focus` is true in operating/workers.json (Mode présence), a Go not yet told is held: the relay stops before the first
+`go` past the cursor, which stays on it, and a card with such a Go is neither started nor resumed. Every other gesture, a Go
+already told and the runs it started go on; the held Go goes out when the mode is turned off.
 
 `runtime/cards/<id>.grant.json` (a task-master's `supervise grant`): {"grants": [{usd, by, at, why}]}, a bare grant object
 also read. The card's cap is CARD_BUDGET_USD plus the grants (the first MAX_GRANTS, each CARD_RUN_BUDGET_USD at most), and a grant dated after the last run's start lifts that run's
@@ -63,7 +62,7 @@ MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is 
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
-               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False}
+               "retry_day": "", "retries": 0, "retry_backed": ""}
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -181,6 +180,10 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
            named: str | None = None) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
+    doc = p.store.read(p.home / "operating/workers.json")
+    focus = isinstance(doc, dict) and doc.get("card_focus") is True
+    upto = next((i for i in range(st["told"], len(answers)) if answers[i].get("verdict") == "go"), len(answers)) if focus else len(answers)
+    held = upto < len(answers)   # a Go is waiting for the mode to be turned off
     if j.blocked:
         _blocked(p, cid, st, last, x)
     cost = sum(r.cost_usd or 0 for r in runs)
@@ -194,29 +197,26 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["budget_said"] = True
         return
     st["budget_said"] = False
-    held = _held_go(j, answers, st["told"]) if _focus(p) else None
-    if held is None:
-        st["held_said"] = False
     if last is None:
-        if held is not None:
-            return _hold(p, cid, st, role)
+        if held:
+            done["held"] = done.get("held", 0) + 1
+            return
         n = _spawn(p, x, cid, j, template, role, st)
         if n:
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
         return
-    cut = len(answers) if held is None else held
     acted = False
-    if cut > st["told"]:
+    if upto > st["told"]:
         acted = True
         try:
-            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:cut], str(p.home)), sender="engine")
-            p.log(f"cards: {cid} {cut - st['told']} answer(s) told to {last.id} ({r.outcome})")
-            st["told"] = cut
+            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:upto], str(p.home)), sender="engine")
+            p.log(f"cards: {cid} {upto - st['told']} answer(s) told to {last.id} ({r.outcome})")
+            st["told"] = upto
             done["told"] = done.get("told", 0) + 1
         except SessionError as e:   # Sessions.tell writes the message before any resume: unless it was invalid (2), it waits
             if e.code != 2:
-                st["told"] = cut
+                st["told"] = upto
             p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
     if acted:
         return
@@ -232,10 +232,11 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     waits = j.awaiting or j.ready or j.blocked or j.verdict == "later"
     if last.status == "done" and waits:
         return
+    if held:
+        done["held"] = done.get("held", 0) + 1
+        return
     if last.status not in ("failed", "lost", "done", "stopped"):
         return
-    if held is not None:   # the nudge sends the orchestrator to the thread, where the held Go is
-        return _hold(p, cid, st, role)
     if st["respawns"] >= CARD_AUTO_TRIES:
         if not st["capped_said"]:
             _mail(p, x, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
@@ -258,27 +259,6 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         p.log(f"cards: {cid} resume not in the action ledger ({e})")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
-
-
-def _focus(p: Pass) -> bool:
-    """Mode présence: operating/workers.json `card_focus`, read on every pass (the Director's switch)."""
-    doc = p.store.read(Path(p.settings.get("WORKERS_FILE") or p.home / "operating/workers.json"))
-    return isinstance(doc, dict) and doc.get("card_focus") is True
-
-
-def _hold(p: Pass, cid: str, st: dict, role: str) -> None:
-    if not st["held_said"]:
-        st["held_said"] = True
-        p.log(f"cards: {cid} Go held (mode présence), {role} is neither started, resumed nor told until the switch is off")
-
-
-def _held_go(j, answers: list[dict], told: int) -> int | None:
-    """The index of the first `go` answer at or after the cursor, while the card's course is still that Go (`j.verdict`: a later
-    reframe, later or close supersedes it); None when no Go waits. It is what Mode présence keeps in the journal, untold.
-    BoardModes._held (service/proposal_flow.py) restates this rule to count the Go held: keep the two in step."""
-    if j.verdict != "go":
-        return None
-    return next((i for i in range(told, len(answers)) if answers[i].get("verdict") == "go"), None)
 
 
 def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:

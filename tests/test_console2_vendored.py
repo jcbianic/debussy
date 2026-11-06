@@ -27,7 +27,7 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('| { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }', text)   # n° 8
         self.assertIn('| { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }', text)   # n° 11, 15
         self.assertIn('| { kind: "answers"; task: string; answers: AnswerInput[] }', text)   # n° 13
-        self.assertIn('| { kind: "board-focus"; context: string; on: boolean }', text)   # n° 17
+        self.assertIn('| { kind: "board-focus"; context: string; focus: boolean }', text)   # n° 17
         self.assertEqual(text.count("ÉCART LOCAL Guildery"), 10)
 
     def test_a_card_waiting_for_the_director_is_an_additive_patch(self):

@@ -800,9 +800,9 @@ def test_a_malformed_board_cards_is_refused_and_writes_nothing(client, body, fie
     assert tree() == before
 
 
-# ── Mode présence : le Go que le moteur retient tant que l'interrupteur est allumé ──
-def self_focus(c):
-    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")["focus"]
+# ── le Mode présence du board : les Go des cartes orchestrées en réserve (proposition 2026-11-05-d32) ──
+def self_context(c):
+    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")
 
 
 def board_focus(c, **body):
@@ -811,36 +811,53 @@ def board_focus(c, **body):
 
 def test_board_focus_sets_card_focus_and_keeps_the_other_keys(client):
     workers = HOME / "operating/workers.json"
-    assert self_focus(client) == {"on": False, "held": 0}   # pas de workers.json : interrupteur éteint
     board_mode(client, mode="both", default="cloud")
     try:
-        r = board_focus(client, on=True)
-        assert r.status_code == 200 and r.json()["ok"] and r.json()["focus"] == {"on": True, "held": 0}
-        assert self_focus(client) == {"on": True, "held": 0}
-        assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True, "card_focus": True}   # ce que lit le tick
-        assert board_focus(client, on=False).json()["focus"] == {"on": False, "held": 0}
-        assert self_focus(client) == {"on": False, "held": 0}
-        assert json.loads(workers.read_text())["card_focus"] is False
+        assert self_context(client)["focus"] is False
+        r = board_focus(client, focus=True)
+        assert r.status_code == 200 and r.json()["ok"] and r.json()["focus"] is True
+        assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True, "card_focus": True}   # ce que lit le moteur
+        assert self_context(client)["focus"] is True and self_where(client) == {"mode": "both", "default": "cloud"}
+        assert board_focus(client, focus=False).json()["focus"] is False
+        assert self_context(client)["focus"] is False and json.loads(workers.read_text())["card_focus"] is False
     finally:
         workers.unlink()
+
+
+def test_board_focus_counts_the_go_in_reserve(client):
+    journal = HOME / "memory/log/cards/d9.jsonl"
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    lines = [{"at": "2026-11-05T10:00:00+01:00", "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "Une idée", "context": ""},
+             {"at": "2026-11-05T10:01:00+01:00", "from": "orchestrator", "kind": "frame", "file": "memory/log/proposals/d9.json", "title": "t", "questions": []},
+             {"at": "2026-11-05T10:02:00+01:00", "from": "director", "kind": "answer", "verdict": "go"}]
+    journal.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    try:
+        assert self_context(client).get("held") is None
+        board_focus(client, focus=True)
+        assert self_context(client)["held"] == 1
+        board_focus(client, focus=False)
+        assert self_context(client).get("held") is None
+    finally:
+        journal.unlink()
+        (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("body,field", [
+    ({"focus": "on"}, "focus"), ({"focus": True, "extra": 1}, "extra"), ({"focus": True, "context": ""}, "context"), ({}, "focus"),
+])
+def test_board_focus_refuses_a_bad_body(client, body, field):
+    before = tree()
+    r = board_focus(client, **body)
+    assert (r.status_code, r.json()["error"]["field"]) == (400, field)
+    assert tree() == before
 
 
 def test_board_focus_is_allowed_under_no_improve(client):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("pause\n")
     try:
-        r = board_focus(client, on=True)
-        assert r.status_code == 200 and r.json()["focus"]["on"] is True
+        r = board_focus(client, focus=True)
+        assert r.status_code == 200 and r.json()["focus"] is True
     finally:
         flag.unlink()
         (HOME / "operating/workers.json").unlink(missing_ok=True)
-
-
-@pytest.mark.parametrize("body,field", [
-    ({"on": "yes"}, "on"), ({"on": 1}, "on"), ({}, "on"), ({"on": True, "extra": 1}, "extra"), ({"on": True, "context": "tempo"}, "context"),
-])
-def test_a_malformed_board_focus_is_refused_and_writes_nothing(client, body, field):
-    before = tree()
-    r = board_focus(client, **body)
-    assert (r.status_code, r.json()["error"]["field"]) == (400, field)
-    assert tree() == before

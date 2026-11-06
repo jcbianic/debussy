@@ -183,8 +183,7 @@ class BoardMode:
     mode: str
     default: str
     cards: str = "classic"   # how a new idea is run (BoardModes.get decides): classic (AIOps frames it, a builder builds) or orchestrated (one session, its journal)
-    focus: bool = False      # Mode présence (`card_focus`): the tick holds the Go of an orchestrated card its session has not been told yet
-    held: int = 0            # how many such cards wait while focus is on (BoardModes._held); 0 when it is off
+    focus: bool = False      # Mode présence (`card_focus`): the engine holds the Go of the orchestrated cards until it is turned off
 
     @property
     def choices(self) -> tuple[str, ...]:
@@ -1203,8 +1202,7 @@ class BoardModes:
     """The boards' modes (ProposalFlow.modes): where a board's Go starts its session. A first slice: the Guildery's own board
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
     not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
-    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards),
-    and Mode présence, `card_focus` (the tick keeps the Go it has not told yet: BoardMode.focus and held). The production
+    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards). The production
     contexts have none yet (None)."""
 
     def __init__(self, flow: ProposalFlow):
@@ -1218,8 +1216,7 @@ class BoardModes:
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
         cards = board_mode(doc.get("card_mode"), (self._o._home / ORCHESTRATOR).is_file())
-        focus = doc.get("card_focus") is True
-        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, cards, focus, self._held() if focus else 0)
+        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, cards, doc.get("card_focus") is True)
 
     def set(self, context: str, mode: str, default: str | None = None) -> BoardMode:
         """Board `context`'s mode set: `mode` local or cloud (that place only) or both, with its `default` (local when None);
@@ -1261,13 +1258,12 @@ class BoardModes:
         return self.get("self")
 
     def set_focus(self, context: str, on: bool) -> BoardMode:
-        """Mode présence set on board `context`: `on` true or false (`card_focus` of the file, the key the tick reads each pass); every
-        other key kept. Turning it off wakes the tick, so the Go held go out. Returns the mode in force. FlowRefused: another board
-        or a non-boolean (invalid), the file unwritable (unavailable)."""
+        """Board `context`'s Mode présence set: `on` true or false (`card_focus` of the file); every other key kept. Returns the mode
+        in force. FlowRefused: another board or a non-boolean (invalid), the file unwritable (unavailable)."""
         if context not in ("self", ""):
             raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
         if not isinstance(on, bool):
-            raise FlowRefused("invalid", "mode présence : vrai ou faux", "on")
+            raise FlowRefused("invalid", "mode présence : vrai ou faux", "focus")
         with self._o._lock:
             doc = self._doc()
             doc["card_focus"] = on
@@ -1275,26 +1271,7 @@ class BoardModes:
                 self._o._store.write(self._o._home / WORKERS, doc)
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-        if not on:
-            self._o._wake()
         return self.get("self")
-
-    def _held(self) -> int:
-        """The orchestrated cards whose Go the engine has not told yet: the card's course is still a Go (`Journal.verdict`) and one
-        `go` answer of the director sits at or after the cursor `told` of runtime/cards/<id>.engine.json. The rule of
-        service/_tick_cards._held_go, restated here because that one is private to the tick: keep the two in step."""
-        held = 0
-        for cid, j in self._o._journal.journals().items():
-            if j.mode != "orchestrated" or j.verdict != "go":
-                continue
-            doc = self._o._store.read(self._o._home / f"runtime/cards/{cid}.engine.json")
-            told = doc.get("told") if isinstance(doc, dict) and type(doc.get("told")) is int else 0
-            try:
-                answers = [e for e in self._o._journal.thread(cid) if e.get("kind") == "answer" and e.get("from") == "director"]
-            except CardRefused:
-                continue
-            held += any(a.get("verdict") == "go" for a in answers[told:])
-        return held
 
     def _doc(self) -> dict:
         doc = self._o._store.read(self._o._home / WORKERS)
