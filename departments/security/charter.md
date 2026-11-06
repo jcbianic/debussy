@@ -22,7 +22,7 @@ Faire en sorte que ni les textes ni les jetons des auteurs d'Inklyne ne fuient, 
 Sa tranche : `norms/L5-quality.md` (§ Protected paths ; § Security follow-ups become issues ; § Norms from the 1.3.11 review, point 1 pour la vie privée) et la règle Privacy de `constitution.md`. Il repère la dérive (un chemin protégé touché sans relecture, un suivi resté dans un journal) et propose : L4–L5 en brouillon de proposition de changement de norme, L0–L2 au Directeur qui ratifie. Jamais de modification silencieuse.
 
 ## KPI
-Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`kpis` de la console v1, recalculée toutes les 10 min ; la v1 retirée le 2026-11-06, la v2 ne la calcule pas encore) ; ci-dessous, celle du 2026-10-08.
 - **Findings de sécurité ouverts** : issues ouvertes `dept:security` dans inklyne. Source : GitHub (`gh issue list --label dept:security --state open`, lu par la console). Fréquence : au plus toutes les 10 min. Au 2026-10-08 : 12 (#723, #1974, #1986, #1987, #2033, #2073, #2157, #2242, #2307, #2308, #2309, #2347).
 Le signal `security_prs` de la console compte en plus les PRs ouvertes dont le titre est sensible (secur, auth, privacy, gdpr, consent, token, secret).
 

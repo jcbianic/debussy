@@ -29,17 +29,17 @@ Test: if it is lost, the instance still runs but the work is lost.
 _Avoid_: Output, artifact (reserved for the console v2 artifact store)
 
 **Console**:
-The interface through which the Director steers an instance. There may be several implementations (the v1 and the v2); the word names the role, not a program. Ideally it holds no delivery logic and can be stopped without affecting work in progress.
+The interface through which the Director steers an instance. There may be several implementations (today the v2, `console2/`; the v1, `bin/console`, is retired); the word names the role, not a program. Ideally it holds no delivery logic and can be stopped without affecting work in progress.
 _Avoid_: Dashboard, back office
 
 **Console UI**:
-The front-end of a console. In the v1 (**frozen** since 2026-11-02: no evolution, to be unplugged; evolutions go to the v2), `bridge/console/` (27k lines).
+The front-end of a console: the v2's Nuxt app, `console2/app/` (the v1's `bridge/console/` was frozen on 2026-11-02 and removed on 2026-11-06).
 
 **Console server**:
-The back-end of the v1 console, `bin/console` (8.4k lines). It serves the UI and also holds logic that is not interface (see *Where the console server overreaches*).
+The back-end of a console: the v2's Nuxt server, `console2/server/` (login, CSRF, relays), in front of the gateway. The v1's was `bin/console`, which also held logic that was not interface (see *Where the console server overreached*).
 
 **Console gateway**:
-The module of the core through which a console reads the state of an instance and sends it commands: a snapshot, a stream of snapshots, a command. The v2 console speaks only to it. The v1 has none.
+The module of the core through which a console reads the state of an instance and sends it commands: a snapshot, a stream of snapshots, a command. The v2 console speaks only to it (the v1 had none).
 _Avoid_: API, backend
 
 **Channel**:
@@ -59,14 +59,14 @@ The map is `operating/layers.json` (`bin/lib/layers.py classify <path>`). The ri
 |---|---|---|---|
 | `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
 | `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
-| `bin/voice`, `bin/responder`, `bin/notify`, `bin/lib/remote.py`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
-| `bin/console`, `bridge/console/` | engine | **Console server**, **Console UI** (v1) | to be split, see below |
+| `bin/voice`, `bin/responder`, `bin/notify`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
+| `console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |
 | `tests/`, `ops/`, `AGENTS.md`, `GLOSSARY.md` | engine | **Core** | |
 | `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*`, the Discord channel |
 | `departments/<id>/charter.md`, `departments/roster.json`, `constitution.md`, `norms/` | instance | **Instance** | |
 | `operating/pipeline.json`, `workflows.json`, `modules.json`, `improvement-themes.json`, `grill-calibration.md` | instance | **Instance** | |
 | `operating/prompts/` shaped for the product (`builder`, `shaper`, `video`, and the engine prompts with the product written in) | mixed | **Instance** around a generic Core prompt | the engine keeps a generic one when the slice moves them |
-| `operating/release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`, `auto-mode.json` | instance / engine | **Data** | written by `bin/console` or `bin/grill` while running |
+| `operating/release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`, `auto-mode.json` | instance / engine | **Data** | written while running (the console's gateway, `bin/grill`) |
 | `operating/routines.json` | instance | **Instance** (catalogue) + **Data** (the Director's settings) | mixed, to split |
 | `departments/{data,tech,product,design}/*` reports, audits, plans, prototypes | instance | **Deliverable** | the result of a department's work |
 | `departments/product/roadmap.md` | instance | **Deliverable** (living) | Product's own document |
@@ -74,16 +74,16 @@ The map is `operating/layers.json` (`bin/lib/layers.py classify <path>`). The ri
 | `memory/decisions/registre-violations.md` | instance | **Deliverable** (to confirm) | a legal register |
 | `memory/log/`, `memory/journal/`, `runtime/`, `bridge/{inbox,outbox,asks.md,conversations,…}`, `operating/ledger/` | data | **Data** | |
 
-## Where the console server overreaches
+## Where the console server overreached
 
-`bin/console` is not only a console: besides serving the UI and reading state, it
+The v1's `bin/console` (retired 2026-11-06) was not only a console: besides serving the UI and reading state, it
 - follows a release's gates after its merge (`refresh_gates`);
 - generates release summaries with an LLM and writes them to `release-summaries.json`;
 - opens and closes Dependabot lots;
 - writes `release-priorities.json` and `routines.json`;
 - runs authentication, voice, push notifications and the installation of an instance.
 
-What is not interface leaves to the Core or to an extension when the gateway exists. The tick does not depend on the console; the console depends on files the tick writes.
+What was not interface left to the Core (the gateway's loops, `guildery.service`) or to an extension. The tick does not depend on the console; the console depends on files the tick writes.
 
 ## What this glossary changes in the repository
 

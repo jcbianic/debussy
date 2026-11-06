@@ -1,4 +1,4 @@
-"""Concordance de pr_stage avec prStage de la v1 : les mêmes cas que tests/console2_prstage.test.mjs, figés sur app.js."""
+"""Concordance de pr_stage avec prStage de la v1 : les cas de tests/fixtures/pr_stage_cases.json, figés sur son app.js avant son retrait."""
 import json
 from pathlib import Path
 

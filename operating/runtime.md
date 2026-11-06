@@ -32,7 +32,6 @@ modules and the ports are in `operating/architecture.md`.
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release **→ Python: `src/guildery/service/stack_portal.py`.** |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments **→ Python: `src/guildery/service/demo.py`.** |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
-| `bin/console` | the console v1, **on ice** (`operating/ice.md`: not served, don't modify or target it unless the Director asks; improvements go to the v2, `console2/`). It was the Director's management page (see *Console*): `bin/console url` printed the link, `bin/console passwd` set its login |
 | `bin/passwd` | the console's login (the v2's; the v1 read the same file): asks the identifier (default `director`) and the password twice, hidden (never on the command line), then writes `runtime/console.auth` {user, salt, hash (PBKDF2-SHA256, 300 000 rounds), secret} at once, 0600; a new salt and secret each time, so every device logs in again; the same bytes `bin/console passwd` wrote, either reads the other's. Exit 0 set, 1 refused or given up (nothing written), 2 an argument **→ Python: `src/guildery/service/console_login.py`, rule `domain/password.py`; no `.bash` (ported out of `bin/console`).** |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one **→ Python: `src/guildery/service/tls.py`; `bin/tls.bash` = way back.** |
 | `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence; `bin/voice speak-serve` is the console's resident read-aloud worker (JSON lines and PCM frames on stdin/stdout, no port) |
@@ -376,11 +375,10 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 
 ## Console
 > **Improvements concern the console v2** (`console2/` and its gateway: `console2/gateway/`, `bin/console2`, `bin/gateway`;
-> see `operating/architecture.md` § 4). **The console v1 (`bin/console`, `bridge/console/`) is on ice** (Director, 2026-11-03,
-> `operating/ice.md`): not served, no systemd unit nor launchd agent (removed, card 2026-11-06-d4), its tests skipped; don't modify it or target it, unless the
-> Director asks for it explicitly. `theme: console` and `kind: ux` mean the v2. `bin/land` restarts nothing for the v1
-> (only `bin/lib/` restarts the gateway and `guildery-console2`). This section describes the v1 as it was; where it says « the
-> console », read it as the v1 unless it names the v2.
+> see `operating/architecture.md` § 4). **The console v1 (`bin/console`, `bridge/console/`) is retired** (on ice from
+> 2026-11-03, removed on 2026-11-06, `operating/ice.md`); `theme: console` and `kind: ux` mean the v2. Much of this section
+> still describes the v1 as it was, the reference the v2's port was checked against: where it says « the console » or
+> `bin/console`, read it as the v1 unless it names the v2. The v2's own side is `console2/MAPPING.md`.
 
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
@@ -396,8 +394,7 @@ password logs every device out. Each login is an event, `login.ok` or
 page's message), with neither hash nor wait,
 until the oldest failure ages out, the right password included (LAN too,
 counted per address; a `login.ok` clears its address). The count is in memory
-(`bin/lib/remote.py` `LoginTries`, one per process: the v1 and the v2's
-gateway, which calls the v1's `login_check`): a restart forgets it. The
+(`guildery.api.access.Session`, one per gateway process): a restart forgets it. The
 Director gets a Discord notice (detached `bin/notify`) for each remote
 `login.ok` (`ping: false`) and for each lock, once, when it is set. **Remote
 access** (the Freebox's WireGuard VPN, proposal 2026-10-31-d11): an authorised
@@ -430,10 +427,9 @@ to `bin/voice` (setup, Whisper, Piper). The gateway only does the transport:
 `POST /api/voice/transcribe|speak|warm` (same guards as `/api/command`, the BFF relays them, `features`
 names `voice` when `bin/voice` is in the code it reads), and the page has `VoiceMic` and `VoiceSpeak`.
 The same events (`voice.transcribe`, `voice.speak`) and the same workers' rules as below; the gateway's
-process has its own resident workers, each let go of the GPU after 10 min without a request. The v1
-console keeps its own copy of this code (it is retired from the service) until it is removed. The v2 page
+process has its own resident workers, each let go of the GPU after 10 min without a request. The v2 page
 has the plain dictation (record, stop, the text added to the draft) and the reading of a mail thread's
-messages; the live passes, the three voices' choice and the voice mode are the v1's alone for now.
+messages; the live passes, the three voices' choice and the voice mode were the v1's alone and left with it.
 
 **Dictation** (proposal 2026-10-03-d52, study `departments/ops/voice-study.md`):
 a 🎙 in the corner of every draft textarea (`textarea[data-draft]`). Click =
@@ -1004,8 +1000,9 @@ Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
 
 ### Console usage log
 Director 2026-10-02: the Guildery proposes UI/UX improvements to itself from how
-the Director uses the console. The page records its own use as JSON lines in
-`memory/log/ux/<Paris day>.jsonl` (host state, git-ignored): page loads (device
+the Director uses the console. The v1 page recorded its own use as JSON lines in
+`memory/log/ux/<Paris day>.jsonl` (the v2 records none: `console2/app/composables/usePresence.ts`; the log
+stopped growing with the v1, and `bin/lib/ux.py stats` still reads what is there) (host state, git-ignored): page loads (device
 mobile/desktop), tab views with their dwell time, clicks on buttons and links
 (label ≤ 40 chars with digits masked, and the section heading it sits in),
 drawer opens (the card's kind), and API errors (endpoint and server message).

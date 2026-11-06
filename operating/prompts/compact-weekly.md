@@ -137,8 +137,7 @@ grounds the proposal; `proof` is the change's own.
   back-and-forth between tabs). When it earns it, you may add **at most one**
   extra proposal with `"kind": "ux"` on top of the 1–4: cite the numbers
   (views, bounces, rage, errors, back-and-forth), and ground the change in
-  `console2/app/` (the mechanism behind the numbers, the lines to edit; never
-  the v1, on ice). No
+  `console2/app/` (the mechanism behind the numbers, the lines to edit). No
   usage, or numbers that don't point at a fix: no `ux` proposal.
 - Never propose weakening a non-negotiable of `constitution.md` (the Director
   owns `main`, budget reserve, privacy, traceability), widening the Guildery's

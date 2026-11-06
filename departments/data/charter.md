@@ -23,7 +23,7 @@ Sa tranche : `norms/L5-quality.md` § « Norms from the 1.3.11 review », point 
 Un changement L4–L5 : il rédige une proposition de changement de norme. L0–L2 : le Directeur ratifie. Jamais d'édition silencieuse.
 
 ## KPI
-Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`kpis` de la console v1, recalculée toutes les 10 min ; la v1 retirée le 2026-11-06, la v2 ne la calcule pas encore) ; ci-dessous, celle du 2026-10-08.
 - **Intégrité des métriques** (règle, pas un chiffre) : chaque chiffre publié cite sa requête et sa date d'exécution ; effectifs bruts, jamais un pourcentage seul ; ruptures de série consignées au registre ; aucun chiffre sans source (« non mesuré : il manque X »). Data relit chaque définition de KPI des chartes. Limite connue : le signal `events` de la console compte la Guildery, pas Inklyne.
 - **KPI mesurés (couverture)** : KPI des autres chartes qui ont une valeur du jour, sur ceux qu'elles définissent, en clés distinctes (un KPI partagé, comme les minutes du Directeur par release du maestro et d'AIOps, compte une fois). Une couverture, pas l'intégrité : la console pose la source et la date par construction. Source : la console (`bin/console`, `kpis`). Fréquence : 10 min. Au 2026-10-08 : 13/25.
 

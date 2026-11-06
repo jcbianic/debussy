@@ -124,7 +124,7 @@ the previous run but the journal.
 Call them with `Agent` (`subagent_type`: `card-po`, `card-architect`). **They are flat and know nothing of your context**:
 the brief you give has everything: the card id `{{CARD_ID}}`, the Director's idea verbatim, the absolute home
 `{{GUILDERY_HOME}}`, the answers already given (a reframe's note, a settled question), what to read, and the rules they
-must keep (AGENTS.md, console v1 on ice, absolute paths). Their replies are JSON, in the formats their instructions give.
+must keep (AGENTS.md, absolute paths). Their replies are JSON, in the formats their instructions give.
 Give them the page of `armed` as context for what « cette page » means, never as scope: the scope comes from the idea.
 Each Director's answer is copied verbatim into the brief (question id, option label or his text) of the sub-agent whose
 reply raised that question: sub-agents have no session, nothing is sent to them directly, the orchestrator is the only relay.
