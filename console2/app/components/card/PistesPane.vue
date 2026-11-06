@@ -2,7 +2,7 @@
 import type { Card, CardDetail, Device, Lang, Piste, ThemeMode } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail }>();
-const { choosePiste, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount, full, can, isSending } = useCardDetail(props.card.task);
+const { choosePiste, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount, demo, can, isSending } = useCardDetail(props.card.task);
 const toast = useToast();
 
 const set = computed(() => props.detail.pistes);
@@ -43,10 +43,10 @@ async function choose(p: Piste) {
   err.value = "";
   const r = await choosePiste(p.id);
   if (!r.ok) { err.value = r.message; toast.add({ title: "Choix non pris en compte", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: `Piste choisie : ${p.title}`, description: full.value ? "Le cadrage retiendra cette direction." : "Lu à la prochaine itération de build : le choix ne relance rien.", color: "success", icon: "i-lucide-check" });
+  toast.add({ title: `Piste choisie : ${p.title}`, description: demo.value ? "Le cadrage retiendra cette direction." : "Lu à la prochaine itération de build : le choix ne relance rien.", color: "success", icon: "i-lucide-check" });
 }
 // Sur un cœur, le choix se fait une fois ; en démo mock, il se change.
-const locked = (p: Piste) => (full.value ? p.id === set.value?.chosen : !!set.value?.chosen || sending.value);
+const locked = (p: Piste) => (demo.value ? p.id === set.value?.chosen : !!set.value?.chosen || sending.value);
 
 // Commentaires par piste
 const drafts = reactive<Record<string, string>>({});
@@ -119,7 +119,7 @@ const pisteName = (id: string) => pistes.value.find((p) => p.id === id)?.title ?
               <ul><li v-for="(x, i) in p.cons" :key="i"><UIcon name="i-lucide-minus" class="ic bad" /><span>{{ x }}</span></li></ul>
             </div>
           </div>
-          <div v-if="!p.screens.length && full" class="noui">
+          <div v-if="!p.screens.length && demo" class="noui">
             <UIcon name="i-lucide-layout-template" class="ic" />
             <span>Cette piste ne change pas l'interface.</span>
           </div>
@@ -164,12 +164,12 @@ const pisteName = (id: string) => pistes.value.find((p) => p.id === id)?.title ?
             v-if="can.piste" :label="p.id === set.chosen ? 'Piste choisie' : 'Choisir cette piste'" :icon="p.id === set.chosen ? 'i-lucide-check' : 'i-lucide-flag'"
             :loading="sending" :disabled="locked(p)" @click="choose(p)"
           />
-          <p v-if="!full && !set.chosen" class="note">Un seul choix. Il est lu à la prochaine itération de build : il ne bloque ni ne relance rien.</p>
-          <form v-if="full" class="cform" @submit.prevent="submit(p.id)">
+          <p v-if="!demo && !set.chosen" class="note">Un seul choix. Il est lu à la prochaine itération de build : il ne bloque ni ne relance rien.</p>
+          <form v-if="demo" class="cform" @submit.prevent="submit(p.id)">
             <UInput v-model="drafts[p.id]" :aria-label="`Commenter la piste ${p.title}`" :placeholder="`Un retour sur « ${p.title} »… (Entrée pour l'ajouter)`" class="grow" icon="i-lucide-message-square" />
             <UButton type="submit" label="Ajouter" size="sm" color="neutral" variant="outline" :disabled="!(drafts[p.id] ?? '').trim()" />
           </form>
-          <ul v-if="full && forPiste(p.id).length" class="clist">
+          <ul v-if="demo && forPiste(p.id).length" class="clist">
             <li v-for="c in forPiste(p.id)" :key="c.id" :data-s="c.status">
               <UIcon name="i-lucide-message-square" class="ic" />
               <span class="ct">{{ c.text }}</span>
@@ -181,7 +181,7 @@ const pisteName = (id: string) => pistes.value.find((p) => p.id === id)?.title ?
       </section>
 
       <p v-if="err" class="err" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
-      <div v-if="full" class="bar" :data-on="artDraftCount > 0">
+      <div v-if="demo" class="bar" :data-on="artDraftCount > 0">
         <UIcon name="i-lucide-messages-square" class="ic" />
         <span class="num"><b>{{ artDraftCount }}</b> {{ artDraftCount > 1 ? "retours en brouillon" : "retour en brouillon" }}</span>
         <UButton label="Renvoyer à la session" icon="i-lucide-send" size="sm" :disabled="artDraftCount === 0" @click="sendAll" />

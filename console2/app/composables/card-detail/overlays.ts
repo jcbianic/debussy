@@ -15,7 +15,7 @@ const stepRun = (r: TestRun): TestRun => {
   return done >= r.total ? finish(r) : { ...r, done };
 };
 
-export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card | undefined>, full: ComputedRef<boolean>, baseDetail: ComputedRef<CardDetail>, threadFor: (ref: string) => Thread | undefined) {
+export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card | undefined>, demo: ComputedRef<boolean>, baseDetail: ComputedRef<CardDetail>, threadFor: (ref: string) => Thread | undefined) {
   const overrides = useState<Record<string, CardQuestion[]>>("card-questions", () => ({}));
   const commentsState = useState<Record<string, DiffComment[]>>("card-diff-comments", () => ({}));
   const extraJournal = useState<Record<string, JournalEvent[]>>("card-journal-extra", () => ({}));
@@ -31,7 +31,7 @@ export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card 
 
   const detail = computed<CardDetail>(() => {
     const base = baseDetail.value;
-    if (!full.value) return base;
+    if (!demo.value) return base;
     const q = overrides.value[id.value];
     const extra = extraJournal.value[id.value];
     // Un run en cours n'expose que les échecs déjà révélés ; un run terminé est rendu tel quel.
@@ -60,7 +60,7 @@ export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card 
     } else if (liveTimer) { clearInterval(liveTimer); liveTimer = undefined; }
   };
   const ensureRuns = () => {
-    if (!full.value) return;
+    if (!demo.value) return;
     if (!runsState.value[id.value]) runsState.value = { ...runsState.value, [id.value]: baseDetail.value.runs };
     syncTimer();
   };
@@ -115,7 +115,7 @@ export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card 
   // Retours sur le diff : brouillons, puis envoyés d'un coup au fil de la tâche.
   // Démo mock : tout est local. Vrai cœur : les retours journalisés viennent du détail, seuls les brouillons restent locaux.
   const local = computed(() => commentsState.value[id.value] ?? []);
-  const comments = computed<DiffComment[]>(() => (full.value ? local.value : [...(detail.value.comments ?? []), ...local.value.filter((c) => c.status === "draft")]));
+  const comments = computed<DiffComment[]>(() => (demo.value ? local.value : [...(detail.value.comments ?? []), ...local.value.filter((c) => c.status === "draft")]));
   const draftCount = computed(() => local.value.filter((c) => c.status === "draft").length);
   const setComments = (l: DiffComment[]) => { commentsState.value = { ...commentsState.value, [id.value]: l }; };
   function addComment(file: string, hunk: number, line: number, text: string) {

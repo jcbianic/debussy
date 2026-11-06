@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
+import { CARD_GROUPS, type CardTabGroup, defaultTabFor, designTabs, groupOpen, groupSummary, keyTarget, marksOf, navTabs, resolveTab, stripScrollLeft, tabAvailable, type TabFacts, tabTitle, toggleLocked, unitFor, visibleGroups } from "./cardTabs.ts";
 import { L } from "./labels.ts";
 import type { ExchangeAskView, ExchangesView, ExchangeView } from "@contract";
 import { awaitsYou, rowsOf } from "./exchanges.ts";
@@ -260,4 +260,55 @@ test("l'attente de la seule conception n'allume pas Échanges (awaitsYou), mais 
   assert.equal(awaitsYou(x, rowsOf(x, T)), false);
   const blocked: ExchangesView = { ...base, entries: [e(0, "blocked", { from: "engine", text: "bloqué" })] };
   assert.deepEqual(marksOf(designTabs(blocked, T).echanges).map((m) => m.kind), ["dot"]);
+});
+
+// ─── tabAvailable : quels onglets existent, selon ce que la démo ou le cœur sert ───
+const facts = (over: Partial<TabFacts> = {}): TabFacts => ({
+  demo: false, has: () => false, can: { message: false, ask: false }, exchanges: false, design: false,
+  pistes: false, questions: 0, diff: false, metrics: false, postmortem: false, delivery: false,
+  runs: 0, thread: false, journal: 0, coreJournal: false, graphNodes: 0, proto: 0, deliverables: 0, ...over,
+});
+const has = (...on: string[]) => (f: string) => on.includes(f);
+
+test("tabAvailable : Cadrage existe toujours", () => {
+  assert.equal(tabAvailable("cadrage", facts()), true);
+});
+
+test("tabAvailable : sur un vrai cœur, un onglet n'existe que si le cœur a produit sa section", () => {
+  const f = facts({ has: has("card-diff", "card-metrics", "card-questions", "card-pistes", "card-postmortem") });
+  for (const id of ["diff", "metriques", "questions", "pistes", "postmortem"] as const) assert.equal(tabAvailable(id, f), false, id);
+  const served = facts({ ...f, diff: true, metrics: true, questions: 1, pistes: true, postmortem: true });
+  for (const id of ["diff", "metriques", "questions", "pistes", "postmortem"] as const) assert.equal(tabAvailable(id, served), true, id);
+});
+
+test("tabAvailable : en démo, l'onglet existe dès que la fonctionnalité est servie", () => {
+  const f = facts({ demo: true, has: has("card-diff", "card-postmortem", "card-thread") });
+  assert.deepEqual([tabAvailable("diff", f), tabAvailable("postmortem", f), tabAvailable("orchestration", f)], [true, true, true]);
+  assert.equal(tabAvailable("metriques", f), false);
+});
+
+test("tabAvailable : Échanges, DAG et Conception ne sont que pour une carte orchestrée ; l'Orchestration la quitte", () => {
+  const plain = facts({ has: has("card-exchanges"), can: { message: true, ask: false } });
+  assert.deepEqual(["echanges", "dag", "conception"].map((id) => tabAvailable(id as never, plain)), [false, false, false]);
+  assert.equal(tabAvailable("orchestration", plain), true);
+  const orch = facts({ has: has("card-exchanges"), exchanges: true, design: true, can: { message: true, ask: true } });
+  assert.deepEqual(["echanges", "dag", "conception"].map((id) => tabAvailable(id as never, orch)), [true, true, true]);
+  assert.equal(tabAvailable("orchestration", orch), false);
+  assert.equal(tabAvailable("conception", { ...orch, design: false }), false);
+});
+
+test("tabAvailable : le fil de la tâche existe après un message, ou si le cœur permet d'écrire ou de demander", () => {
+  assert.equal(tabAvailable("orchestration", facts()), false);
+  assert.equal(tabAvailable("orchestration", facts({ thread: true })), true);
+  assert.equal(tabAvailable("orchestration", facts({ can: { message: false, ask: true } })), true);
+});
+
+test("tabAvailable : prototype et livrables jamais simulés ; Tests dès un run ou la fonctionnalité ; Journal, Sessions, Livraison sur leurs données", () => {
+  assert.equal(tabAvailable("prototype", facts({ demo: true, has: has("card-proto") })), false);
+  assert.equal(tabAvailable("prototype", facts({ has: has("card-proto"), proto: 2 })), true);
+  assert.equal(tabAvailable("livrables", facts({ has: has("card-deliverables"), deliverables: 1 })), true);
+  assert.equal(tabAvailable("livrables", facts({ deliverables: 1 })), false);
+  assert.deepEqual([tabAvailable("tests", facts()), tabAvailable("tests", facts({ runs: 1 })), tabAvailable("tests", facts({ has: has("card-runs") }))], [false, true, true]);
+  assert.deepEqual([tabAvailable("journal", facts()), tabAvailable("journal", facts({ journal: 1 })), tabAvailable("journal", facts({ coreJournal: true }))], [false, true, true]);
+  assert.deepEqual([tabAvailable("sessions", facts()), tabAvailable("sessions", facts({ graphNodes: 3 })), tabAvailable("livraison", facts({ delivery: true })), tabAvailable("ecrans", facts({ has: has("card-visual") }))], [false, true, true, true]);
 });

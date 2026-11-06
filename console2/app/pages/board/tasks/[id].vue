@@ -2,7 +2,7 @@
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 import { openAsks } from "~/utils/exchanges";
-import { defaultTabFor, designTabs, resolveTab, visibleGroups, type CardTabGroup, type CardTabId, type TabState } from "~/utils/cardTabs";
+import { defaultTabFor, designTabs, resolveTab, tabAvailable, visibleGroups, type CardTabGroup, type CardTabId, type TabFacts, type TabState } from "~/utils/cardTabs";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
@@ -16,7 +16,7 @@ if (!snapCard.value && snapshot.value) throw createError({ statusCode: 404, stat
 useHead({ title: computed(() => `${snapCard.value?.task} · ${brandNameOf(snapshot.value)}`) });
 
 const cd = useCardDetail(taskId);
-const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, full } = cd;
+const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, demo } = cd;
 const { has, can } = useCapabilities();
 // Le prototype (`card-proto`) : les écrans servis par le cœur avant le Go ; l'onglet n'existe que s'il y en a.
 const proto = useCardProto(taskId);
@@ -56,39 +56,20 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 // sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
 type TabId = CardTabId;
 type Group = CardTabGroup;
-const hasTab = (id: TabId): boolean => {
+// Ce que le cœur sert pour cette carte ; la règle d'existence des onglets est utils/cardTabs (tabAvailable), testée sans Vue.
+const tabFacts = computed<TabFacts>(() => {
   const d = detail.value;
-  switch (id) {
-    // Le fil du journal : seulement pour une carte dont le journal est en mode orchestrated (le cœur ne sert `exchanges` que pour elle).
-    case "echanges": return has("card-exchanges") && !!d.core?.exchanges;
-    // Le DAG de session : seulement pour une carte orchestrée (le cœur ne sert `exchanges` que pour elle) ; lu à part, au cœur, jamais simulé.
-    case "dag": return !!d.core?.exchanges;
-    case "cadrage": return true;
-    // Vrai cœur : un onglet n'existe que si le cœur a produit sa section (un cadrage sans question ni piste n'en a pas).
-    case "pistes": return full.value ? has("card-pistes") : !!d.pistes;
-    case "questions": return full.value ? has("card-questions") : d.questions.length > 0;
-    // Le prototype n'est jamais simulé : seulement les écrans que le cœur sert (`card-proto`).
-    case "prototype": return has("card-proto") && proto.value.length > 0;
-    // La phase Conception (optionnelle) : seulement pour une carte orchestrée dont le journal porte une question de conception ; ses écrans sont ceux du prototype.
-    case "conception": return has("card-exchanges") && !!d.core?.exchanges && design.value.present;
-    // Démo mock : fiche complète simulée. Vrai cœur : l'onglet existe dès que la section est servie (le diff peut manquer pour une carte précise).
-    case "diff": return full.value ? has("card-diff") : !!d.diff;
-    case "tests": return d.runs.length > 0 || has("card-runs");
-    case "ecrans": return has("card-visual");
-    case "metriques": return full.value ? has("card-metrics") : !!d.metrics;
-    // Démo mock : toujours l'onglet. Cœur : seulement pour une carte livrée (le cœur sert alors le post-mortem, « à écrire » ou « écrit »).
-    case "postmortem": return full.value ? has("card-postmortem") : !!d.core?.postmortem;
-    case "livraison": return !!d.core?.delivery;
-    // Les livrables ne sont jamais simulés : seulement ceux que le cœur sert (`card-deliverables`).
-    case "livrables": return has("card-deliverables") && deliverables.value.length > 0;
-    case "sessions": return d.graph.nodes.length > 0;
-    // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier.
-    case "orchestration": return d.core?.exchanges ? false : full.value ? has("card-thread") : d.thread !== undefined || cd.can.value.message || can("ask");
-    case "journal": return d.journal.length > 0 || !!d.core?.journal;
-  }
-};
+  return {
+    demo: demo.value, has: (f) => has(f as Parameters<typeof has>[0]), can: { message: cd.can.value.message, ask: can("ask") },
+    exchanges: !!d.core?.exchanges, design: design.value.present,
+    pistes: !!d.pistes, questions: d.questions.length, diff: !!d.diff, metrics: !!d.metrics, postmortem: !!d.core?.postmortem, delivery: !!d.core?.delivery,
+    runs: d.runs.length, thread: d.thread !== undefined, journal: d.journal.length, coreJournal: !!d.core?.journal, graphNodes: d.graph.nodes.length,
+    proto: proto.value.length, deliverables: deliverables.value.length,
+  };
+});
+const hasTab = (id: TabId): boolean => tabAvailable(id, tabFacts.value);
 // Sur un vrai cœur, « Orchestration » devient le fil de la tâche : le moteur est un orchestrateur, pas un agent à qui parler en direct.
-const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !full.value ? L.card.tabs.thread : t.label);
+const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !demo.value ? L.card.tabs.thread : t.label);
 const SHOWN = computed<Group[]>(() => visibleGroups(hasTab));
 const TABS = computed(() => SHOWN.value.flatMap((g) => g.tabs));
 // Ce qui manque vraiment, dit en une ligne sous le rail.

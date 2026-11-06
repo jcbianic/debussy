@@ -19,7 +19,7 @@ export function useQuestionsOrchestrator(card: () => Card, fallback: () => CardD
     questions: cd.detail.value.questions.length ? cd.detail.value.questions : fallback().questions,
     pos: pos.value,
     drafts: cd.answerDrafts.value,
-    demo: cd.full.value,
+    demo: cd.demo.value,
     orchestrated: !!card().orchestrated,
     canAnswers: cd.can.value.answers,
     canClarify: cd.can.value.clarify,
@@ -58,7 +58,7 @@ export function useQuestionsOrchestrator(card: () => Card, fallback: () => CardD
     }
     const r = await cd.answer(c.q.id, { optionId: o.id });
     if (!r.ok) return fail("Réponse non prise en compte", r.message);
-    sent(cd.full.value ? `Réponse envoyée à ${c.q.from}` : "Réponse enregistrée", cd.full.value ? o.label : `${o.label} · AIOps recadre la carte avec elle`);
+    sent(cd.demo.value ? `Réponse envoyée à ${c.q.from}` : "Réponse enregistrée", cd.demo.value ? o.label : `${o.label} · AIOps recadre la carte avec elle`);
   }
 
   async function sendFree() {
@@ -70,7 +70,7 @@ export function useQuestionsOrchestrator(card: () => Card, fallback: () => CardD
     const r = await cd.answer(c.q.id, { text: t });
     if (!r.ok) return fail("Réponse non prise en compte", r.message);
     free.value = "";
-    sent(cd.full.value ? `Réponse envoyée à ${c.q.from}` : "Réponse enregistrée", t);
+    sent(cd.demo.value ? `Réponse envoyée à ${c.q.from}` : "Réponse enregistrée", t);
   }
 
   async function sendBatch() {

@@ -1,4 +1,4 @@
-// Le chargement du détail d'une carte : LA décision démo / cœur (`full`), le détail lu au cœur (`/api/card/<tâche>`, ADR 0004), son état
+// Le chargement du détail d'une carte : LA décision démo / cœur (`demo`), le détail lu au cœur (`/api/card/<tâche>`, ADR 0004), son état
 // (`status`, `reload`) et le détail de base qui en découle. Aucune écriture ici.
 import type { ComputedRef, Ref } from "vue";
 import { detailFor } from "~/data/detail";
@@ -21,9 +21,9 @@ let clockTimer: ReturnType<typeof setInterval> | undefined;
 
 export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | undefined>, steps: Readonly<Ref<Step[]>>, gw: ReturnType<typeof useGateway>) {
   // LA décision : sur un vrai cœur, le détail vient de /api/card/<tâche> (ADR 0004) ; la démo mock (rien d'indisponible) garde la fiche
-  // complète simulée. `full` vrai = démo ; faux = cœur, où seules les sections que le cœur produit existent.
+  // complète simulée. `demo` vrai = démo ; faux = cœur, où seules les sections que le cœur produit existent.
   // Un cœur qui produit toutes les sections (tranche 5 : le post-mortem aussi) n'est pas pour autant la démo : seul le mock (pas de CONSOLE_CORE_URL) est simulé.
-  const full = computed(() => !gw.live.value && CARD_FEATURES.every((f) => gw.has(f)));
+  const demo = computed(() => !gw.live.value && CARD_FEATURES.every((f) => gw.has(f)));
 
   // Détail du cœur, par tâche. Une erreur du détail ne casse ni le cadrage ni le verdict (ils viennent du snapshot).
   const core = useState<Record<string, CoreEntry>>("card-core", () => ({}));
@@ -31,7 +31,7 @@ export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | un
   if (import.meta.client && !clockTimer) clockTimer = setInterval(() => { clock.value = Date.now(); }, 30_000);
   const entry = computed(() => core.value[id.value]);
   const status = computed<"mock" | "loading" | "error" | "ready">(() => {
-    if (full.value) return "mock";
+    if (demo.value) return "mock";
     const e = entry.value;
     if (e?.error && (!e.view || e.view.rev !== card.value?.rev)) return "error";
     return e?.view ? "ready" : "loading";
@@ -59,8 +59,8 @@ export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | un
   const closed = computed(() => CLOSED.includes(card.value?.step ?? ""));
   // Recharge quand la carte change (son `rev` dans le snapshot), jamais sur la seule horloge.
   if (import.meta.client) {
-    watch([id, () => card.value?.rev, full], ([task, rev, isFull]) => {
-      if (isFull || !card.value) return;
+    watch([id, () => card.value?.rev, demo], ([task, rev, isDemo]) => {
+      if (isDemo || !card.value) return;
       const have = core.value[task]?.view;
       if (have && (rev === undefined || have.rev === rev)) return;
       load(task, rev);
@@ -70,13 +70,13 @@ export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | un
   const baseDetail = computed(() => {
     const c = card.value;
     if (!c) return emptyDetail(id.value);
-    if (full.value) return detailFor(c);
+    if (demo.value) return detailFor(c);
     const e = entry.value;
     if (!e?.view) return reducedDetail(c, steps.value.map((s) => s.id));
     const d = toCardDetail(e.view, Math.max(clock.value, e.at), { closed: closed.value });
     return d.description ? d : { ...d, description: c.description ?? "" };
   });
-  return { full, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
+  return { demo, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
 }
 
 // Le prototype d'une carte (`card-proto`) : les écrans que le cœur sert avant le Go, lus du détail déjà chargé (même état que useCardLoad).

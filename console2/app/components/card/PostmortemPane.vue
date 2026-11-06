@@ -14,8 +14,8 @@ const targetAt = computed(() => (pm.value ? Math.min(100, (pm.value.targetMin / 
 
 // ─── Cœur : le post-mortem réel (ADR 0005, 0007) ────────────────────────────────────────────
 // Le déterministe vient du cœur (effet attendu du cadrage, délai contre cible, coût) ; l'issue et le constaté ne viennent que de l'humain.
-const { detail: live, full, can, recordPostmortem, isSending } = useCardDetail(props.card.task);
-const core = computed(() => (full.value ? undefined : live.value.core?.postmortem ?? props.detail.core?.postmortem));
+const { detail: live, demo, can, recordPostmortem, isSending } = useCardDetail(props.card.task);
+const core = computed(() => (demo.value ? undefined : live.value.core?.postmortem ?? props.detail.core?.postmortem));
 const draft = ref<PostmortemDraft>(draftOf(core.value));
 const editing = ref(false);
 // Le formulaire n'existe que si le cœur reçoit un post-mortem (commande `postmortem`) : sinon, l'écrire n'est offert à personne.
@@ -68,7 +68,7 @@ const recorded = computed(() => (core.value?.recordedMin === undefined ? "" : ag
           </div>
         </fieldset>
         <label class="f"><span>Ce qu'on constate <em>obligatoire</em></span>
-          <UTextarea v-model="draft.observed" :rows="4" :maxlength="LIMITS.text" placeholder="Qu'observe-t-on depuis la livraison, par rapport à l'effet attendu ?" class="w-full" />
+          <UTextarea v-model="draft.observed" :rows="4" :maxlength="LIMITS.text" placeholder="Qu'observe-t-on depuis la livraison, par rapport à l'effet attendu ?" class="w-demo" />
         </label>
         <div class="lists2">
           <div v-for="(key, k) in (['wentWell', 'toImprove'] as const)" :key="key" class="f">

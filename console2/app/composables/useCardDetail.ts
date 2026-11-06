@@ -15,10 +15,10 @@ export function useCardDetail(task: Ref<string> | string) {
   const { cards, card: cardOf, threadFor, steps, gw } = useConsole();
   const id = computed(() => toValue(task));
   const card = computed(() => cardOf(id.value));
-  const { full, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail } = useCardLoad(id, card, steps, gw);
-  const o = useCardOverlays(id, card, full, baseDetail, threadFor);
+  const { demo, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail } = useCardLoad(id, card, steps, gw);
+  const o = useCardOverlays(id, card, demo, baseDetail, threadFor);
   const { detail } = o;
-  const a = useCardActions(id, gw, full, core, reloadNow, o);
+  const a = useCardActions(id, gw, demo, core, reloadNow, o);
 
   const totals = computed(() => {
     const done = detail.value.steps.filter((s) => s.status !== "planned");
@@ -46,7 +46,7 @@ export function useCardDetail(task: Ref<string> | string) {
   });
 
   return {
-    detail, full, closed, status, refreshing, reload, loadError: computed(() => entry.value?.error), siblings, totals,
+    detail, demo, closed, status, refreshing, reload, loadError: computed(() => entry.value?.error), siblings, totals,
     can: a.can, recordPostmortem: a.recordPostmortem, isSending: a.isSending, answer: a.answer,
     sendAnswers: a.sendAnswers, answerDrafts: a.answerDrafts, setAnswerDraft: a.setAnswerDraft, clearAnswerDrafts: a.clearAnswerDrafts,
     askClarification: a.askClarification, askStatus: a.askStatus, sendMessage: a.sendMessage,

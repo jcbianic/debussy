@@ -2,7 +2,7 @@
 import type { CardDetail, Device, Lang, ShotKey, ThemeMode } from "~/data/types";
 
 const props = defineProps<{ detail: CardDetail }>();
-const { full, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardDetail(props.detail.task);
+const { demo, regenShots, shotReview, setShotReview, artComments, addArtComment, removeArtComment, sendArtComments, artDraftCount } = useCardDetail(props.detail.task);
 const toast = useToast();
 
 const visual = computed(() => props.detail.visual);
@@ -85,7 +85,7 @@ function moveKey(d: number, e: KeyboardEvent) {
 
 <template>
   <!-- Vrai cœur : de vraies images ; démo mock : fils de fer simulés. -->
-  <CardProofImages v-if="!full" :detail="detail" />
+  <CardProofImages v-if="!demo" :detail="detail" />
   <div v-else class="pane">
     <div v-if="visual && key" class="shots">
       <ul class="keys" role="listbox" aria-label="Écrans clés" aria-orientation="horizontal">

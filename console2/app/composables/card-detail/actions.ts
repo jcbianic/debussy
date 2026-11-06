@@ -18,7 +18,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Overlays = ReturnType<typeof useCardOverlays>;
 
-export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof useGateway>, full: ComputedRef<boolean>, core: Ref<Record<string, CoreEntry>>, reloadNow: () => Promise<unknown>, o: Pick<Overlays, "local" | "setComments" | "answerLocal" | "askLocal" | "chooseLocal" | "sendLocalComments">) {
+export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof useGateway>, demo: ComputedRef<boolean>, core: Ref<Record<string, CoreEntry>>, reloadNow: () => Promise<unknown>, o: Pick<Overlays, "local" | "setComments" | "answerLocal" | "askLocal" | "chooseLocal" | "sendLocalComments">) {
   const { local, setComments, answerLocal, askLocal, chooseLocal, sendLocalComments } = o;
   const proofDraftState = useState<Record<string, ProofDraft[]>>("card-proof-drafts", () => ({}));
   // Les choix de réponse d'une carte orchestrée, en brouillon local par carte (question → choix) : survit à un changement d'onglet, pas à un rechargement.
@@ -44,25 +44,25 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
   }
   const done: Promise<ActionResult> = Promise.resolve({ ok: true });
   const answer = (qid: string, a: { optionId?: string; text?: string }): Promise<ActionResult> => {
-    if (full.value) { answerLocal(qid, a); return done; }
+    if (demo.value) { answerLocal(qid, a); return done; }
     return act(`answer:${qid}`, { kind: "answer", task: id.value, question: qid, ...(a.optionId ? { optionId: a.optionId } : {}), ...(a.text?.trim() ? { text: a.text.trim() } : {}) });
   };
   // Un seul lot : une commande `answers` pour toutes les réponses (le cœur n'est relancé qu'une fois). En démo mock, une réponse locale par ligne.
   function sendAnswers(rows: AnswerInput[]): Promise<ActionResult> {
-    if (full.value) { for (const r of rows) answerLocal(r.question, { optionId: r.optionId, text: r.text }); return done; }
+    if (demo.value) { for (const r of rows) answerLocal(r.question, { optionId: r.optionId, text: r.text }); return done; }
     return act("answers", { kind: "answers", task: id.value, answers: rows });
   }
   const askClarification = (qid: string, text: string): Promise<ActionResult> => {
-    if (full.value) { askLocal(qid, text); return done; }
+    if (demo.value) { askLocal(qid, text); return done; }
     return act(`clarify:${qid}`, { kind: "clarify", task: id.value, question: qid, text });
   };
   const choosePiste = (pisteId: string): Promise<ActionResult> => {
-    if (full.value) { chooseLocal(pisteId); return done; }
+    if (demo.value) { chooseLocal(pisteId); return done; }
     return act("piste", { kind: "choose-piste", task: id.value, piste: pisteId });
   };
   // Un seul lot : les brouillons partent ensemble, puis le brouillon local est vidé (les retours reviennent du cœur).
   async function sendComments(): Promise<ActionResult> {
-    if (full.value) { sendLocalComments(); return { ok: true }; }
+    if (demo.value) { sendLocalComments(); return { ok: true }; }
     const drafts = local.value.filter((c) => c.status === "draft");
     if (!drafts.length) return { ok: false, message: "Aucun retour en brouillon" };
     if (drafts.length > MAX_COMMENTS) return { ok: false, message: `${MAX_COMMENTS} retours au plus par lot : supprime-en ${drafts.length - MAX_COMMENTS}` };
@@ -137,10 +137,10 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
   const sendMessage = (text: string): Promise<ActionResult> => act("message", { kind: "message", task: id.value, text });
   // Ce que l'interface peut offrir : tout en démo mock ; sur un cœur, seulement ce que `capabilities` annonce (`clarify` demande l'effet).
   const can = computed(() => ({
-    answer: full.value || gw.can("answer"), answers: !full.value && gw.can("answers"), clarify: full.value || gw.can("clarify"), piste: full.value || gw.can("choose-piste"),
-    comment: full.value || gw.can("comment"), message: !full.value && gw.can("message") && !!core.value[id.value]?.view?.exchanges,   // propre à la carte : l'orchestrateur d'une carte orchestrée seulement
-    ask: !full.value && gw.can("ask"), postmortem: !full.value && gw.can("postmortem"),
-    proofReview: !full.value && gw.can("proof-review"), proofComment: !full.value && gw.can("proof-comment"), proofRegenerate: !full.value && gw.can("proof-regenerate"),
+    answer: demo.value || gw.can("answer"), answers: !demo.value && gw.can("answers"), clarify: demo.value || gw.can("clarify"), piste: demo.value || gw.can("choose-piste"),
+    comment: demo.value || gw.can("comment"), message: !demo.value && gw.can("message") && !!core.value[id.value]?.view?.exchanges,   // propre à la carte : l'orchestrateur d'une carte orchestrée seulement
+    ask: !demo.value && gw.can("ask"), postmortem: !demo.value && gw.can("postmortem"),
+    proofReview: !demo.value && gw.can("proof-review"), proofComment: !demo.value && gw.can("proof-comment"), proofRegenerate: !demo.value && gw.can("proof-regenerate"),
   }));
 
   return {

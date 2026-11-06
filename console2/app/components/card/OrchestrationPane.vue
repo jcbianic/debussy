@@ -3,7 +3,7 @@ import type { Card, CardDetail } from "~/data/types";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const { threadFor } = useConsole();
 const dock = useChatDock();
-const { full, can, closed, sendMessage, askStatus, isSending } = useCardDetail(props.card.task);
+const { demo, can, closed, sendMessage, askStatus, isSending } = useCardDetail(props.card.task);
 const toast = useToast();
 
 // Démo mock : conversation simulée avec l'orchestrateur (dock). Vrai cœur : le fil de la tâche, journalisé (ADR 0005).
@@ -38,7 +38,7 @@ const pending = (m: { from: string; kind?: string; consumedIteration?: number; l
 </script>
 
 <template>
-  <section v-if="full" class="orch" aria-label="Conversation d'orchestration">
+  <section v-if="demo" class="orch" aria-label="Conversation d'orchestration">
     <template v-if="thread">
       <div class="bar">
         <p>Conversation avec l'orchestrateur de la tâche : ce que tu écris ici arrive à la session {{ thread.agent }}.</p>
@@ -71,7 +71,7 @@ const pending = (m: { from: string; kind?: string; consumedIteration?: number; l
         </template>
       </div>
       <form v-if="can.message && !closed" class="composer" @submit.prevent="submit">
-        <UTextarea v-model="text" :rows="2" autoresize :maxrows="8" class="w-full" :maxlength="MAX" placeholder="Écrire sur cette tâche : lu à la prochaine itération de build…" aria-label="Message sur la tâche" @keydown.meta.enter.prevent="submit" @keydown.ctrl.enter.prevent="submit" />
+        <UTextarea v-model="text" :rows="2" autoresize :maxrows="8" class="w-demo" :maxlength="MAX" placeholder="Écrire sur cette tâche : lu à la prochaine itération de build…" aria-label="Message sur la tâche" @keydown.meta.enter.prevent="submit" @keydown.ctrl.enter.prevent="submit" />
         <p v-if="err" class="err" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
         <div class="send">
           <span class="hint">{{ sending ? "envoi…" : "Consultatif : ne bloque ni ne relance rien" }}</span>
