@@ -6,6 +6,7 @@ import type { BoardRole, BoardRoleField, BoardRoleState, RoleFieldKey, RolesBoar
 
 export const NOT_APPLIED = "non appliqué";
 export const NO_EFFECT = "sans effet tant que le board n'est pas câblé";
+const NO_EFFECT_SHORT = "sans effet : board non câblé";   // la fin des phrases « Désactivé » / « Réactivé » d'un board que rien ne lance : elles disent un effet qui n'a pas lieu
 
 const GLYPHS: Record<BoardRoleState, string> = { inherit: "=", over: "●", off: "⌀", offInh: "⌀", re: "↺" };
 export const stateGlyph = (state: BoardRoleState): string => GLYPHS[state];
@@ -133,9 +134,9 @@ export function roleDetail(view: RolesView, key: string): RoleDetail | null {
   const meaning = view.boards.map((b) => {
     const s = atBoard(role, b).state;
     const text = b.faults.length ? "bloc roles invalide : aucune surcharge n'est lue."
-      : s === "off" ? `Désactivé : ${key} ne se lance pas dans ce board, les autres champs n'y comptent plus.`
+      : s === "off" ? `Désactivé : ${key} ne se lance pas dans ce board, les autres champs n'y comptent plus${b.wired ? "." : ` (${NO_EFFECT_SHORT}).`}`
       : s === "offInh" ? `Désactivé par le template : ${key} ne se lance dans aucun board qui ne le réactive pas.`
-      : s === "re" ? `Réactivé : ${key} se lance dans ce board, alors que le template le désactive.`
+      : s === "re" ? `Réactivé : ${key} se lance dans ce board, alors que le template le désactive${b.wired ? "." : ` (${NO_EFFECT_SHORT}).`}`
       : s === "over" ? overText(atBoard(role, b), b)
       : "Suit le template, aucun champ surchargé.";
     return { board: b.id, label: b.label, text };

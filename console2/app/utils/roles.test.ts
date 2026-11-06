@@ -153,9 +153,17 @@ test("la phrase d'un rôle par board : suit le template, surchargé (champs nomm
   const meaning = (key: string) => Object.fromEntries(roleDetail(view, key)!.meaning.map((m) => [m.board, m.text]));
   assert.equal(meaning("review").self, "Suit le template, aucun champ surchargé.");
   assert.equal(meaning("review").data, "2 champs surchargés (modèle, skill), le reste est hérité du template. Modifié dans contexts/data.json");
+  assert.equal(meaning("build").data, "Désactivé : build ne se lance pas dans ce board, les autres champs n'y comptent plus (sans effet : board non câblé).");
+  assert.equal(meaning("shaper").data, "Réactivé : shaper se lance dans ce board, alors que le template le désactive (sans effet : board non câblé).");
+  assert.equal(meaning("shaper").self, "Désactivé par le template : shaper ne se lance dans aucun board qui ne le réactive pas.");
+});
+
+test("la phrase désactivé / réactivé d'un board câblé n'ajoute rien : seul un board non câblé la dit sans effet", () => {
+  const wiredData = { ...view, boards: view.boards.map((b) => (b.id === "data" ? { ...b, wired: true, why: null, status: null } : b)) };
+  const meaning = (key: string) => Object.fromEntries(roleDetail(wiredData, key)!.meaning.map((m) => [m.board, m.text]));
   assert.equal(meaning("build").data, "Désactivé : build ne se lance pas dans ce board, les autres champs n'y comptent plus.");
   assert.equal(meaning("shaper").data, "Réactivé : shaper se lance dans ce board, alors que le template le désactive.");
-  assert.equal(meaning("shaper").self, "Désactivé par le template : shaper ne se lance dans aucun board qui ne le réactive pas.");
+  assert.equal(meaning("shaper").self, "Désactivé par le template : shaper ne se lance dans aucun board qui ne le réactive pas.");   // le template s'applique sans contexte : vrai aussi quand le board n'est pas câblé
 });
 
 test("la démo est à la forme de GET /api/roles et ses résumés disent ce que ses rôles portent", async () => {

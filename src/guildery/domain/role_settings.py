@@ -215,7 +215,9 @@ def _number(x) -> Optional[float]:
 
 def _conf_number(x) -> Optional[float]:
     """A cap of guildery.conf as `Settings.number(key, 0)` read it where the cap is set: None when unset or empty (no cap),
-    else its number, and 0 for a value that is no plain number (« abc », « -3 »)."""
+    else its number, and 0 for a value that is no plain number (« abc », « -3 »). A whitespace-only value counts as unset, so it gives
+    no cap, while a set non-numeric value gives 0: this mirrors Settings.number(key, 0), whose default 0 is what a garbled
+    value reads as, so the page shows the cap the launch really applies."""
     if x is None or not str(x).strip():
         return None
     n = _number(x)
