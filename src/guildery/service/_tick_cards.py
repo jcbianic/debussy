@@ -7,7 +7,8 @@ a close, nor a mother card (it has child cards) the Director validated (delivere
   1. no run of `card-<id>`: one is started (Sessions.open, the home as its cwd, operating/prompts/orchestrator.md as its prompt
      with {{GUILDERY_HOME}} and {{CARD_ID}} replaced, CARD_RUN_BUDGET_USD the cap of the run), once the card's cumulated cost
      is under CARD_BUDGET_USD; a card of a context (a product card) gets operating/prompts/orchestrator-context.md appended and
-     the permissions PRODUCT_DENY + the product dir, and starts only if its context is wired, INKLYNE_DIR set and the delta there;
+     the permissions PRODUCT_DENY + the product dir, is a session of that context, and starts only if its context is wired,
+     INKLYNE_DIR a folder and the delta there (else it is held, said once in the journal and tick.log);
   2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are delivered to the last run by
      Sessions.tell, as one message that says it comes from the journal. The journal is the truth: a gesture is written there
      first, the cursor moves once tell has written the message (it waits in runtime/tell/<session> if no resume is possible);
@@ -298,10 +299,12 @@ def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -
     perms = {}
     if j.context:   # a product card: the prompt grows by the delta, the session may not push nor merge and sees the product dir
         product = _product(p, j.context)
-        if isinstance(product, str):
-            p.log(f"cards: {cid} not started: {product}")
+        if isinstance(product, str):   # held, said once (journal and tick.log) until it starts
+            if not st["held_said"]:
+                p.log(f"cards: {cid} not started: {product}")
+            _held(p, x, cid, st, SessionError(product, 3, "CONTEXT"))
             return False
-        template, perms = template + "\n\n" + product[0], {"permissions": product[1]}
+        template, perms = template + "\n\n" + product[0], {"permissions": product[1], "context": j.context}
     try:
         s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
                             budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20), **perms)
@@ -338,6 +341,8 @@ def _wired(p: Pass, ctx: str) -> tuple[str, str, str] | str:
     checkout = p.settings.get("INKLYNE_DIR")
     if not checkout:
         return f"INKLYNE_DIR is empty (context {ctx})"
+    if not Path(checkout).is_dir():
+        return f"INKLYNE_DIR ({checkout}) is not a folder (context {ctx})"
     return checkout, target, tag if isinstance(tag, str) else ""
 
 

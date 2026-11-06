@@ -1025,16 +1025,33 @@ class ProductCards(Cards):
         self.assertIsNone(launch.permissions)
         self.assertEqual(launch.prompt_file.read_text().split("\n\n", 1)[1], PROMPT.replace("{{CARD_ID}}", "d1").replace("{{GUILDERY_HOME}}", str(self.home)))
 
-    def test_an_unwired_context_or_an_empty_product_dir_starts_nothing_and_says_so(self):
+    def test_an_unwired_context_starts_nothing_and_is_held_said_once(self):
         self.armed(context="inklyne")
         self.wire("declared-not-wired")
         self.step()
+        self.step()
         self.assertEqual(self.opens(), [])
         self.assertEqual(len([l for l in self.cards_log() if "d1 not started" in l and "wired" in l]), 1)
-        self.wire("wired")
-        self.step(product="")
-        self.assertEqual(self.opens(), [])
-        self.assertTrue(any("d1 not started" in l and "INKLYNE_DIR" in l for l in self.cards_log()))
+        [held] = [e for e in self.runs_said() if e["event"] == "held"]
+        self.assertIn("not wired", held["why"])
+
+    def test_an_empty_or_missing_product_dir_starts_nothing_until_the_folder_is_there(self):
+        for product in ("", self.home / "nowhere"):
+            with self.subTest(product=str(product)):
+                self.armed(cid="d2" if product == "" else "d3", context="inklyne")
+                self.step(product=product)
+                self.assertEqual(self.opens(), [])
+                self.assertTrue(any("not started" in l and "INKLYNE_DIR" in l for l in self.cards_log()))
+        missing = self.home / "nowhere"
+        missing.mkdir()
+        self.step(product=missing)
+        self.assertEqual(len(self.opens()), 2)
+
+    def test_a_context_card_is_a_session_of_its_context(self):
+        self.armed(context="inklyne")
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["context"], "inklyne")
 
     def test_a_missing_delta_is_not_started_and_the_other_cards_still_run(self):
         (self.home / "operating/prompts/orchestrator-context.md").unlink()
