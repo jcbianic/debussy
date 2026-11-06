@@ -30,6 +30,20 @@ test("board-cards : un mode inconnu, un champ en trop, un contexte vide ou absen
   refused({ kind: "board-cards", cards: "classic" }, "context");
 });
 
+// Patch local n° 17 : `board-focus` allume ou éteint le Mode présence d'un board (les Go sont mis en réserve).
+test("board-focus : on true ou false est accepté tel quel", () => {
+  assert.deepEqual(parseCommand({ kind: "board-focus", context: "self", on: true }), { kind: "board-focus", context: "self", on: true });
+  assert.deepEqual(parseCommand({ kind: "board-focus", context: "self", on: false }), { kind: "board-focus", context: "self", on: false });
+});
+
+test("board-focus : un on non booléen ou absent, un champ en trop, un contexte vide ou absent sont refusés", () => {
+  refused({ kind: "board-focus", context: "self", on: "yes" }, "on");
+  refused({ kind: "board-focus", context: "self" }, "on");
+  refused({ kind: "board-focus", context: "self", on: true, extra: 1 }, "extra");
+  refused({ kind: "board-focus", context: "", on: true }, "context");
+  refused({ kind: "board-focus", on: true }, "context");
+});
+
 // Patch local n° 13 : `answers` envoie en un lot les réponses du Director aux questions ouvertes d'une carte orchestrée.
 test("answers : un lot de réponses (option, texte, ou les deux) est accepté, les textes rognés", () => {
   assert.equal(MAX_ANSWERS, 10);

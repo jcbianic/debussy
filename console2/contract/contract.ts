@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8 ; réponses en lot `answers`, n° 13).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8 ; réponses en lot `answers`, n° 13 ; Mode présence `board-focus`, n° 17).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -83,6 +83,8 @@ export type Command =
   | { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }
   // ÉCART LOCAL Guildery : `board-cards` règle comment naissent les nouvelles cartes d'un board, classique ou orchestrée (LOCAL-PATCHES.md n° 8).
   | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
+  // ÉCART LOCAL Guildery : `board-focus` allume ou éteint le Mode présence d'un board : les Go sont mis en réserve, le cadrage et la validation passent d'abord (LOCAL-PATCHES.md n° 17).
+  | { kind: "board-focus"; context: string; on: boolean }
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
   // ÉCART LOCAL Guildery : `cardMode` choisit le mode de CETTE carte (sans `context` seulement), sinon le défaut du board (LOCAL-PATCHES.md n° 11) ;
@@ -347,6 +349,12 @@ export function parseCommand(raw: unknown): Command {
       if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
       if (c.cards !== "classic" && c.cards !== "orchestrated") throw new ContractError("cards : classic ou orchestrated", "cards");
       return { kind: "board-cards", context: c.context, cards: c.cards };
+    }
+    case "board-focus": {
+      only(["kind", "context", "on"]);
+      if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
+      if (typeof c.on !== "boolean") throw new ContractError("on : true ou false", "on");
+      return { kind: "board-focus", context: c.context, on: c.on };
     }
     case "problem": {
       only(["kind", "description", "context", "cardMode", "screen"]);

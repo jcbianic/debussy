@@ -23,6 +23,7 @@ export type ProductionContextView = {
   label: string;
   where?: BoardWhereView;    // absent : le board n'a pas de mode (un contexte de production, ou un cœur qui ne le sert pas)
   cards?: "classic" | "orchestrated";   // absent : le board n'a pas de mode de carte (self seulement) ; comment naissent ses nouvelles cartes (`card_mode`), réglé par `board-cards`
+  focus?: { on: boolean; held: number };   // absent : le board n'a pas de Mode présence (self seulement) ; `on` : les Go sont mis en réserve, `held` combien le moteur n'a pas encore dits, réglé par `board-focus`
   steps?: StepView[];        // les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
   read?: ContextReadView;    // absent : pas de dépôt déclaré, rien à lire
 };
