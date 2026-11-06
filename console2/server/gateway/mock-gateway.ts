@@ -44,6 +44,10 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
     framing: c.framing && { version: c.framing.version, status: c.framing.status, fields: { ...c.framing.fields } },
     ...blockedOf(c.task),
     ...waitingOf(c.task),
+    // Le temps et le coût cumulés (patch n° 19) : une carte livrée s'arrête à sa livraison, les autres courent jusqu'à maintenant.
+    ...(c.totalMin === undefined ? {} : { total: c.step === "delivered"
+      ? { since: ago(c.sinceMin + c.totalMin), until: ago(c.sinceMin), costUsd: c.costUsd }
+      : { since: ago(c.totalMin), costUsd: c.costUsd } }),
   }));
 
   const incidents = (): IncidentView[] => [

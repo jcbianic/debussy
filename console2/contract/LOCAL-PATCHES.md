@@ -361,3 +361,19 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `Timeline*Vie
 @@ CardDetailView, après exchanges
 +  timeline?: TimelineView;
 ```
+
+## 19. Le temps et le coût cumulés d'une carte (`CardView.total`), 2026-11-06 (proposition 2026-11-06-d12)
+
+La tuile d'une carte ne disait ni depuis quand elle vit ni ce qu'elle a coûté : il fallait ouvrir la fiche. La passerelle les tire de ce qu'elle lit déjà. `since` : le dépôt de l'idée (le `since`
+de la carte du board, pas l'entrée dans l'étape courante) ; `until` : l'atterrissage (`done_at`), pour une carte livrée seulement ; `costUsd` : la somme des coûts connus des runs de la carte
+(`improve-<id>`, `card-<id>` et les sessions du fil `proposal-<id>`), une reprise de session comptée une fois (`guildery.domain.card_time`) ; absent quand aucun run n'a de coût connu (jamais 0).
+Rien de l'horloge n'y entre : le snapshot reste stable, la console calcule la durée de `since` à `until` ou à maintenant. Additif : un champ optionnel ; absent, la tuile n'affiche rien de plus.
+
+Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.total`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 19, `total`).
+@@ CardView, après waitingDirector
++  total?: { since: string; until?: string; costUsd?: number };
+```

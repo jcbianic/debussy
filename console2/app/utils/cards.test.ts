@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardView } from "@contract";
-import { contextsOf, readBanner, reframing, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
+import { contextsOf, readBanner, reframing, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, tileActions, tileMessage, toCard } from "./cards.ts";
 
 const NOW = Date.parse("2026-10-28T10:00:00Z");
 const view: CardView = { context: "self", task: "si-0001", step: "building", since: "2026-10-28T09:30:00Z" };
@@ -16,6 +16,21 @@ test("une carte minimale : le titre est la tâche, la durée se compte depuis l'
 });
 test("une horloge en retard sur le cœur ne remonte pas dans le futur", () => {
   assert.equal(toCard({ ...view, since: "2026-10-28T10:05:00Z" }, NOW).sinceMin, 0);
+});
+test("le total d'une carte : minutes depuis le premier travail jusqu'à maintenant, ou jusqu'à `until` quand elle est finie, et le coût tel quel", () => {
+  const open = toCard({ ...view, total: { since: "2026-10-28T08:30:00Z" } }, NOW);
+  assert.equal(open.totalMin, 90);
+  assert.equal(open.costUsd, undefined);
+  const done = { ...view, total: { since: "2026-10-28T08:00:00Z", until: "2026-10-28T09:00:00Z", costUsd: 1.75 } };
+  assert.equal(toCard(done, NOW).totalMin, 60);
+  assert.equal(toCard(done, NOW + 5 * 3_600_000).totalMin, 60);
+  assert.equal(toCard(done, NOW).costUsd, 1.75);
+});
+test("sans total, ni durée ni coût ; une horloge en retard ne donne pas un total négatif", () => {
+  const c = toCard(view, NOW);
+  assert.equal(c.totalMin, undefined);
+  assert.equal(c.costUsd, undefined);
+  assert.equal(toCard({ ...view, total: { since: "2026-10-28T10:05:00Z" } }, NOW).totalMin, 0);
 });
 test("le cadrage, le titre, le délai de livraison (en minutes arrondies) et l'arrêt du cœur sont repris", () => {
   const c = toCard({
@@ -99,4 +114,42 @@ test("une carte qui attend le Director garde son attente telle que le cœur la s
   const w = { since: "2026-11-05T13:00:00Z", item: "q2", gesture: "answer" as const, cta: "Quelle forme ? · recommandé : Onglet", overdue: true as const };
   assert.deepEqual(toCard({ ...view, waitingDirector: w }, NOW).waitingDirector, w);
   assert.equal(toCard(view, NOW).waitingDirector, undefined);
+});
+
+// La tuile : le message d'état sous le titre et les cellules du pied, décidés sur des entrées déjà calculées.
+const idle = { blocked: false, retryable: false, held: false, needsYou: false, running: false, reframing: false, self: true, step: "building", closable: false };
+test("tileActions : « Ouvrir la carte » est toujours là, « Fermer » seulement sur une carte bloquée et fermable", () => {
+  assert.deepEqual(tileActions({ ...idle, step: "review" }), ["open"]);
+  assert.deepEqual(tileActions({ ...idle, running: true, closable: true }), ["open"]);
+  assert.deepEqual(tileActions({ ...idle, needsYou: true, step: "awaiting-verdict", closable: true }), ["open"]);
+  assert.deepEqual(tileActions({ ...idle, blocked: true, closable: true }), ["retry", "open", "close"]);
+  assert.deepEqual(tileActions({ ...idle, blocked: true, closable: false }), ["retry", "open"]);
+});
+test("tileActions : « Relancer » vient d'un blocage ou d'une suite de tests coincée, sans « Fermer » pour cette dernière", () => {
+  assert.deepEqual(tileActions({ ...idle, retryable: true, closable: true }), ["retry", "open"]);
+});
+test("tileActions : « Faire avancer » seulement pour une carte du Guildery sans session au cadrage ou après son Go, jamais avec « Relancer »", () => {
+  assert.deepEqual(tileActions({ ...idle, step: "framing" }), ["play", "open"]);
+  assert.deepEqual(tileActions({ ...idle, step: "go-sent" }), ["play", "open"]);
+  assert.deepEqual(tileActions({ ...idle, step: "framing", blocked: true }), ["retry", "open"]);
+  for (const off of [{ held: true }, { needsYou: true }, { running: true }, { reframing: true }, { self: false }, { step: "building" }]) {
+    assert.deepEqual(tileActions({ ...idle, step: "framing", ...off }), ["open"], JSON.stringify(off));
+  }
+});
+test("tileMessage : une carte bloquée dit sa cause, même quand une session tourne ou qu'elle attend le Director", () => {
+  const m = tileMessage({ stopCause: "tests rouges", liveText: "Construction 4 min", waitCta: "Trancher", held: "en réserve" });
+  assert.deepEqual(m, { kind: "blocked", text: "tests rouges" });
+  assert.deepEqual(tileMessage({ queueLine: "file de tests : 2e", retryable: true, liveText: "x" }), { kind: "blocked", text: "file de tests : 2e" });
+});
+test("tileMessage : ce qui attend le Director — la phrase du bouton, sinon le blocage, sinon la raison de l'orchestrateur qui demande", () => {
+  assert.deepEqual(tileMessage({ waitCta: "Répondre à la question", blocker: "b", liveText: "x" }), { kind: "waiting", text: "Répondre à la question" });
+  assert.deepEqual(tileMessage({ blocker: "Quel périmètre ?", held: "h" }), { kind: "waiting", text: "Quel périmètre ?" });
+  assert.deepEqual(tileMessage({ orchestratorAsks: true, orchestratedWhy: "Go à confirmer" }), { kind: "waiting", text: "Go à confirmer" });
+  assert.equal(tileMessage({ orchestratedWhy: "Go à confirmer" }), null);
+});
+test("tileMessage : une carte en réserve dit pourquoi, avant la ligne vivante ; sinon la ligne vivante ; sinon rien", () => {
+  assert.deepEqual(tileMessage({ held: "Mode présence", liveText: "x" }), { kind: "held", text: "Mode présence" });
+  assert.deepEqual(tileMessage({ liveText: "Construction · 4 min" }), { kind: "live", text: "Construction · 4 min" });
+  assert.equal(tileMessage({}), null);
+  assert.equal(tileMessage({ liveText: "" , held: "" }), null);
 });

@@ -51,7 +51,7 @@ export const contexts: { id: Context; label: string; hint: string; color: string
 ];
 
 const base: Omit<Card, "context">[] = [
-  { task: "si-0142", step: "awaiting-verdict", sinceMin: 38, title: "Une commande Bash par appel", trigger: "revue quotidienne", unread: 2,
+  { task: "si-0142", step: "awaiting-verdict", sinceMin: 38, totalMin: 71, costUsd: 1.76, title: "Une commande Bash par appel", trigger: "revue quotidienne", unread: 2,
     framing: { version: 2, status: "awaiting-verdict", fields: f("Une commande Bash par appel", {
       problem: "Les sessions de build enchaînent des commandes avec && ; la permission « dontAsk » refuse alors tout l'appel et la session perd 2 à 4 tours.",
       evidence: "Journal du 26-27 oct. : 11 refus sur 40 sessions de build ; 7 tours perdus en moyenne par refus.",
@@ -69,27 +69,27 @@ const base: Omit<Card, "context">[] = [
       scope: "src/framing.ts, test/framing.test.ts.", outOfScope: "Le gabarit docs/cadrage.md.",
       expectedEffect: "Chaque go s'appuie sur une preuve cliquable.", risk: "Moyen : touche au cœur, passe par une PR sur debussy.",
       notUnderstood: "Je ne sais pas si les événements d'un autre workflow comptent comme preuve." }) } },
-  { task: "si-0141", step: "building", sinceMin: 52, title: "Message de décalage v1 plus court", trigger: "revue hebdomadaire",
+  { task: "si-0141", step: "building", sinceMin: 52, totalMin: 118, costUsd: 3.42, title: "Message de décalage v1 plus court", trigger: "revue hebdomadaire",
     session: "s-8841", pr: { n: 204, state: "draft", checks: "pending" },
     framing: { version: 1, status: "validated", fields: f("Message de décalage v1 plus court") } },
   { task: "si-0139", step: "building", sinceMin: 14, title: "Alerte quota avant 90 %", trigger: "problème décrit",
     session: "s-8847", blocker: "La session pose une question", unread: 1,
     framing: { version: 1, status: "validated", fields: f("Alerte quota avant 90 %", { trigger: "problème décrit" }) } },
   // Livraison arrêtée (démo) : la branche principale a avancé pendant la construction ; le titre est long comme ceux des cartes réelles.
-  { task: "si-0140", step: "building", sinceMin: 75, title: "Les sessions de build se relancent sans fin quand la branche principale avance. Il faudrait que la livraison reprenne depuis la nouvelle base.", trigger: "problème décrit",
+  { task: "si-0140", step: "building", sinceMin: 75, totalMin: 205, costUsd: 6.1, title: "Les sessions de build se relancent sans fin quand la branche principale avance. Il faudrait que la livraison reprenne depuis la nouvelle base.", trigger: "problème décrit",
     session: "s-8839",
     framing: { version: 1, status: "validated", fields: f("Reprendre la livraison depuis la nouvelle base", { trigger: "problème décrit" }) } },
   // Cadrage en échec (démo) : la session de cadrage a rendu une réponse que le cœur n'a pas pu lire ; la carte attend une relance.
-  { task: "si-0147", step: "framing", sinceMin: 20, title: "Résumer le journal au démarrage d'une session", trigger: "problème décrit" },
-  { task: "si-0137", step: "review", sinceMin: 21, title: "Verrou d'atterrissage relâché en échec", trigger: "revue quotidienne",
+  { task: "si-0147", step: "framing", sinceMin: 20, totalMin: 34, costUsd: 0.92, title: "Résumer le journal au démarrage d'une session", trigger: "problème décrit" },
+  { task: "si-0137", step: "review", sinceMin: 21, totalMin: 86, costUsd: 2.14, title: "Verrou d'atterrissage relâché en échec", trigger: "revue quotidienne",
     session: "s-8838", pr: { n: 201, state: "open", checks: "pass" },
     framing: { version: 2, status: "validated", fields: f("Verrou d'atterrissage relâché en échec") } },
-  { task: "si-0135", step: "landing", sinceMin: 6, title: "Reprise de file après redémarrage", trigger: "revue quotidienne",
+  { task: "si-0135", step: "landing", sinceMin: 6, totalMin: 143, costUsd: 4.2, title: "Reprise de file après redémarrage", trigger: "revue quotidienne",
     pr: { n: 199, state: "open", checks: "pass" }, deliveryMin: 17,
     framing: { version: 1, status: "validated", fields: f("Reprise de file après redémarrage") } },
-  { task: "si-0133", step: "delivered", sinceMin: 190, title: "Chemins du cœur avec espace", trigger: "problème décrit", pr: { n: 196, state: "merged", checks: "pass" }, deliveryMin: 12, unpublished: true,
+  { task: "si-0133", step: "delivered", sinceMin: 190, totalMin: 96, costUsd: 2.35, title: "Chemins du cœur avec espace", trigger: "problème décrit", pr: { n: 196, state: "merged", checks: "pass" }, deliveryMin: 12, unpublished: true,
     framing: { version: 1, status: "validated", fields: f("Chemins du cœur avec espace", { trigger: "problème décrit" }) } },
-  { task: "si-0131", step: "delivered", sinceMin: 640, title: "Mise à jour du cœur en fast-forward", trigger: "revue hebdomadaire", pr: { n: 193, state: "merged", checks: "pass" }, deliveryMin: 21,
+  { task: "si-0131", step: "delivered", sinceMin: 640, totalMin: 74, costUsd: 1.8, title: "Mise à jour du cœur en fast-forward", trigger: "revue hebdomadaire", pr: { n: 193, state: "merged", checks: "pass" }, deliveryMin: 21,
     framing: { version: 2, status: "validated", fields: f("Mise à jour du cœur en fast-forward") } },
   { task: "si-0129", step: "delivered", sinceMin: 1380, title: "Mauricio construit ses issues", trigger: "revue quotidienne", pr: { n: 188, state: "merged", checks: "pass" }, deliveryMin: 14,
     framing: { version: 1, status: "validated", fields: f("Mauricio construit ses issues") } },
@@ -98,7 +98,7 @@ const base: Omit<Card, "context">[] = [
   { task: "si-0124", step: "delivered", sinceMin: 4100, title: "Charte dev : -j 3 maximum", trigger: "revue hebdomadaire", pr: { n: 172, state: "merged", checks: "pass" }, deliveryMin: 9, framing: { version: 1, status: "validated", fields: f("Charte dev : -j 3 maximum") } },
   { task: "si-0122", step: "delivered", sinceMin: 5000, title: "Charte : une commande par appel Bash", trigger: "revue quotidienne", pr: { n: 169, state: "merged", checks: "pass" }, deliveryMin: 12, framing: { version: 1, status: "validated", fields: f("Charte : une commande par appel Bash") } },
   { task: "si-0120", step: "rejected", sinceMin: 5400, title: "Remplacer launchd par cron", trigger: "problème décrit", framing: { version: 1, status: "rejected", fields: f("Remplacer launchd par cron") } },
-  { task: "si-0144", step: "framing", sinceMin: 4, title: "Revues muettes si diff vide", trigger: "problème décrit", session: "s-8849" },
+  { task: "si-0144", step: "framing", sinceMin: 4, totalMin: 9, costUsd: 0.24, title: "Revues muettes si diff vide", trigger: "problème décrit", session: "s-8849" },
   { task: "si-0138", step: "rejected", sinceMin: 460, title: "Console en Rust", trigger: "problème décrit",
     framing: { version: 1, status: "rejected", fields: f("Console en Rust", { trigger: "problème décrit", risk: "Élevé : hors budget de 15 min." }) } },
 ];

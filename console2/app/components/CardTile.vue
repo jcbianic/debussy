@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Card } from "~/data/types";
 import { liveLine, liveMinutes, shortMinutes } from "~/utils/boardModel";
-import { reframing } from "~/utils/cards";
+import { reframing, tileActions, tileMessage } from "~/utils/cards";
 import { foldedCardParts } from "~/utils/foldedCard";
 import { waitLine } from "~/utils/waiting";
 import { tileSupervision } from "~/utils/supervisionBoard";
@@ -15,7 +15,6 @@ const nowMs = useState<number>("now", () => Date.now());
 const { of: liveOf, activity: activityOf } = useBoardLive();
 const act = computed(() => activityOf(props.card));
 const live = computed(() => liveOf(props.card.task));
-const liveCost = computed(() => live.value.reduce((n, l) => n + (l.costUsd ?? 0), 0));
 const stage = computed(() => ({ step: props.card.step, phase: props.card.orchestrated?.phase, sinceMin: props.card.sinceMin }));
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
@@ -85,12 +84,33 @@ const blockedLabel = computed(() => (props.card.blocked?.pool ? L.tile.waitingSl
 const blockedTitle = computed(() => (props.card.blocked?.pool ? props.card.blocked.reason : props.card.blocked?.kind === "framing" ? `Cadrage en échec : ${props.card.blocked.reason}` : `Livraison arrêtée : ${stopCause_.value}`));
 // La file de tests du cœur : une ligne d'état, et « Relancer » quand la suite est coincée (la carte n'est pas bloquée pour autant).
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : undefined));
-const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
-// « Faire avancer » : une carte du Guildery sans session au cadrage ou après son Go (bloquée, c'est « Relancer » qui parle).
-// Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
-const canPlay = computed(() => !canRetry.value && !held.value && !needsYou.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
-const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
-const ask = computed(() => (question.value ? L.tile.answer : L.tile.decide));
+// Sous le titre : ce que la carte dit d'elle (cause de l'arrêt, ce qui attend le Director, la réserve, la ligne vivante), choisi par `tileMessage`.
+const msg = computed(() => tileMessage({
+  stopCause: stopCause_.value, queueLine: queueLine.value, retryable: props.card.testQueue?.retryable,
+  waitCta: props.card.waitingDirector?.cta, blocker: props.card.blocker, orchestratorAsks: orchestratorAsks.value, orchestratedWhy: props.card.orchestrated?.why,
+  held: held.value, liveText: liveText.value || undefined,
+}));
+// Le pied : « Relancer » ou « Faire avancer » (une carte du Guildery sans session, hors blocage, réserve, attente et recadrage), « Ouvrir la carte », « Fermer » sur une carte bloquée seulement.
+const actions = computed(() => tileActions({
+  blocked: !!props.card.blocked, retryable: !!props.card.testQueue?.retryable, held: !!held.value, needsYou: needsYou.value, running: live.value.length > 0,
+  reframing: !!rf.value, self: props.card.context === "self", step: props.card.step, closable: closable(props.card),
+}));
+// Le bandeau d'état, toujours en tête de la tuile dépliée : une seule ligne dit où en est la carte (le temps passé dans l'étape à droite).
+const band = computed(() => {
+  const c = props.card;
+  if (stopCause_.value) return { kind: c.blocked?.pool ? "pending" : "bad", icon: "i-lucide-triangle-alert", label: blockedLabel.value, title: blockedTitle.value };
+  if (rf.value) return { kind: "reframing", icon: "i-lucide-loader-circle", spin: true, label: L.tile.reframing, title: L.tile.reframingHint };
+  if (act.value === "live") return { kind: "live", led: true, label: L.tile.running };
+  if (act.value === "landing" || act.value === "landing-soon") return { kind: "landing", icon: "i-lucide-plane-landing", label: landingLabel.value, title: landingHint.value, phase: landingSoon.value ? "soon" : c.landing?.phase };
+  if (act.value === "needs-you") return { kind: "you", icon: question.value ? "i-lucide-hand" : "i-lucide-gavel", label: L.tile.toYou };
+  if (held.value) return { kind: "pending", icon: "i-lucide-clock", label: L.tile.held, title: held.value };
+  if (act.value === "pending") return { kind: "pending", icon: "i-lucide-clock", label: L.tile.pending };
+  if (act.value === "idle") return { kind: "idle", icon: "i-lucide-pause", label: L.tile.idle };
+  return { kind: "done", icon: "i-lucide-circle-check", label: stepLabel(c.step) };
+});
+// Le squelette fixe (id, phase, temps total, coût cumulé, cloud/local) : mêmes places sur toute tuile, « — » quand une valeur manque.
+const phaseText = computed(() => props.card.orchestrated?.phase ?? stepLabel(props.card.step));
+const askCta = computed(() => (question.value ? L.tile.answerCta : L.tile.decideCta));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
 const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", pending: "i-lucide-loader-circle" })[props.card.pr?.checks ?? "pending"]);
 </script>
@@ -110,6 +130,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-if="needsYou" class="pip" :title="L.tile.toYou" :aria-label="L.tile.toYou" />
         <span v-if="card.unread" class="unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
+        <span v-if="card.costUsd !== undefined" class="cost num" :title="L.tile.totalCost">{{ usd(card.costUsd) }}</span>
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(liveMinutes(live[0]!, stage)) : "" }}</span>
         <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
         <span v-else-if="act === 'pending' && !rf" class="pending" :title="held || L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
@@ -123,19 +144,17 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       </p>
     </div>
 
-    <!-- Déplié -->
+    <!-- Déplié : bandeau d'état, titre, message de l'état, squelette fixe, pied -->
     <div v-else class="body">
-      <div v-if="rf" class="state reframing" role="status" :title="L.tile.reframingHint"><UIcon name="i-lucide-loader-circle" class="size-3.5 spin" /><b>{{ L.tile.reframing }}</b></div>
-      <div v-else-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>{{ L.tile.running }}</b><span class="num">{{ liveText }}</span></div>
-      <div v-else-if="act === 'landing' || act === 'landing-soon'" class="state landing" role="status" :data-phase="landingSoon ? 'soon' : card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
-      <div v-else-if="act === 'pending'" class="state pending"><UIcon name="i-lucide-clock" class="size-3.5" /><span>{{ held ? `${L.tile.pendingShort} · ${held}` : L.tile.pending }}</span></div>
-      <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
+      <div class="band" :data-kind="band.kind" :data-phase="band.phase" :role="band.kind === 'done' ? undefined : 'status'" :title="band.title">
+        <span v-if="band.led" class="led" data-state="running" />
+        <UIcon v-else-if="band.icon" :name="band.icon" class="size-3.5" :class="band.spin && 'spin'" aria-hidden="true" />
+        <b>{{ band.label }}</b>
+        <span class="age num" :data-warn="age.warn || undefined" :title="age.title" tabindex="0">{{ age.text }}</span>
+        <button type="button" class="fold" :aria-expanded="true" :aria-label="L.tile.fold" @click="toggle"><UIcon name="i-lucide-chevron-up" class="size-4" /></button>
+      </div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
-      <p v-if="card.orchestrated" class="orch" :title="card.orchestrated.why">
-        <span class="mode" :title="L.tile.orchestratedHint"><UIcon name="i-lucide-workflow" class="size-3" aria-hidden="true" />{{ L.tile.orchestrated }}</span>
-        <span v-if="card.orchestrated.phase" class="phase">{{ L.tile.phase(card.orchestrated.phase) }}</span>
-        <span v-else class="phase why">{{ card.orchestrated.why }}</span>
-      </p>
+      <p v-if="msg" class="msg" :data-kind="msg.kind" :title="msg.text">{{ msg.text }}</p>
 
       <p v-if="supLine" class="supl" data-testid="tile-supervision">
         <span v-if="supLine.cls" class="cls" :data-cls="supLine.cls.key" :title="`Classe de supervision : ${supLine.cls.text}`"><UIcon name="i-lucide-shield-alert" class="size-3.5" aria-hidden="true" />{{ supLine.cls.text }}</span>
@@ -143,66 +162,93 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <NuxtLink v-if="supLine.incidents" class="inc" :to="incidentsTo" :title="`Ses épisodes ouverts, dans la fiche de ${supLine.holder}`">{{ supLine.incidents }} incident{{ supLine.incidents > 1 ? "s" : "" }}</NuxtLink>
       </p>
 
-      <header class="top">
+      <!-- Le squelette : toujours là, toujours dans cet ordre, en petit -->
+      <p class="sk" data-testid="tile-skeleton">
         <button type="button" class="id mono" :title="L.tile.copyId(card.task)" :aria-label="L.tile.copyIdAria(card.task)" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
-        <span class="age num" :data-warn="age.warn || undefined" :title="age.title" tabindex="0"><UIcon name="i-lucide-clock" class="size-3" />{{ age.text }}</span>
-        <button type="button" class="fold push" :aria-expanded="true" :aria-label="L.tile.fold" @click="toggle"><UIcon name="i-lucide-chevron-up" class="size-4" /></button>
-      </header>
-      <footer class="meta">
-        <span v-if="stopCause_" class="m stopped" :title="blockedTitle"><UIcon name="i-lucide-triangle-alert" class="size-3.5" aria-hidden="true" />{{ blockedLabel }}</span>
-        <span v-if="queueLine" class="m queue" :data-state="card.testQueue?.state" :title="queueLine"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" aria-hidden="true" />{{ queueLine }}</span>
+        <span class="phase" :title="L.tile.phase(phaseText)">{{ phaseText }}</span>
+        <span class="v num" :title="L.tile.totalTime"><UIcon name="i-lucide-hourglass" class="size-3" aria-hidden="true" />{{ card.totalMin === undefined ? "—" : dur(card.totalMin) }}</span>
+        <span class="v num" :title="L.tile.totalCost"><UIcon name="i-lucide-circle-dollar-sign" class="size-3" aria-hidden="true" />{{ card.costUsd === undefined ? "—" : usd(card.costUsd) }}</span>
+        <span v-if="card.where" class="where" :data-where="card.where" :title="L.tile.sessionOf(card.where)"><UIcon :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3" aria-hidden="true" />{{ card.where }}</span>
+      </p>
+      <div v-if="queueLine && msg?.text !== queueLine || s || card.publishPr || card.unpublished || prLabel || card.unread" class="meta">
+        <span v-if="queueLine && msg?.text !== queueLine" class="m queue" :data-state="card.testQueue?.state" :title="queueLine"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" aria-hidden="true" />{{ queueLine }}</span>
         <span v-if="s" class="m" :data-state="s.state" :title="L.tile.sessionOf(s.id)"><span class="led" :data-state="s.state" />{{ s.state === "running" ? L.tile.sessionActive : s.state === "waiting-human" ? L.tile.sessionWaiting : s.state }}</span>
-        <span v-if="card.where" class="m" :data-where="card.where" :title="card.where === 'cloud' ? 'La session tourne dans le cloud' : 'La session tourne sur la machine du cœur'"><UIcon :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" />{{ card.where }}</span>
         <a v-if="card.awaitingMerge && card.publishPr" class="m pub" :href="card.publishPr.url" target="_blank" rel="noopener" :title="L.card.awaitingMergeHint" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.tile.awaitingMerge }}<UIcon name="i-lucide-external-link" class="size-3" /></a>
         <span v-else-if="card.unpublished" class="m pub" :title="L.card.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" />{{ L.tile.awaitingPublish }}</span>
         <a v-if="card.publishPr && !card.awaitingMerge" class="m pr" :href="card.publishPr.url" target="_blank" rel="noopener" :title="L.tile.openPr" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.tile.pr }}<UIcon name="i-lucide-external-link" class="size-3" /></a>
         <span v-if="prLabel" class="m mono" :title="`PR ${prLabel} · checks ${card.pr?.checks}`"><UIcon :name="checkIcon" class="size-3.5" :class="card.pr?.checks === 'pending' && 'spin'" />{{ prLabel }}</span>
         <span v-if="card.unread" class="m unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
-      </footer>
+      </div>
 
-      <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" :orchestrated="!!card.orchestrated" /><UButton v-if="closable(card) && card.blocked" :label="L.tile.close" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
-      <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" :orchestrated="!!card.orchestrated" /></div>
-      <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
-
-      <div v-if="needsYou" class="ask"><UIcon :name="question ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
+      <!-- Le pied, d'un bord à l'autre : les cases de `tileActions`, puis « À toi » quand la carte attend le Directeur -->
+      <div class="foot" role="group" :aria-label="card.title">
+        <template v-for="a in actions" :key="a">
+          <CardRetryButton v-if="a === 'retry'" class="cell retry" :task="card.task" size="xs" :orchestrated="!!card.orchestrated" />
+          <CardPlayButton v-else-if="a === 'play'" class="cell play" :task="card.task" :orchestrated="!!card.orchestrated" />
+          <NuxtLink v-else-if="a === 'open'" class="cell open" :to="`/board/tasks/${card.task}`" :aria-label="L.tile.openCardAria(card.task)"><UIcon name="i-lucide-arrow-up-right" class="size-3.5" aria-hidden="true" />{{ L.tile.openCard }}</NuxtLink>
+          <button v-else type="button" class="cell close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" aria-hidden="true" />{{ L.tile.close }}</button>
+        </template>
+        <NuxtLink v-if="needsYou" class="cell you" :to="`/board/tasks/${card.task}`" :title="L.tile.toYouAsk(question ? L.tile.answer : L.tile.decide)"><UIcon :name="question ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-3.5" aria-hidden="true" />{{ askCta }}</NuxtLink>
+      </div>
     </div>
     <span class="sr-only" role="status">{{ copied ? L.tile.copied(card.task) : "" }}</span>
   </article>
 </template>
 
 <style scoped>
-.orch { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--sk-ink2); min-width: 0; }
 .supl { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; min-width: 0; grid-column: 1 / -1; }
 .supl .cls { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-left: 3px solid var(--sk-warn); border-radius: 3px; background: color-mix(in oklab, var(--sk-warn) 14%, transparent); color: var(--sk-ink); font-weight: 600; white-space: nowrap; }
 .supl .cls[data-cls="blocked"], .supl .cls[data-cls="restarts-spent"], .supl .cls[data-cls="budget"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 12%, transparent); }
 .supl .holder { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-line2); border-radius: 99px; font: 600 11px var(--sk-font-mono); color: var(--sk-ink2); white-space: nowrap; }
 .supl .inc { position: relative; z-index: 2; color: var(--sk-warn); font-weight: 600; text-decoration: none; white-space: nowrap; } .supl .inc:hover { text-decoration: underline; }
-.orch .mode { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink); font-weight: 600; font-size: 11px; white-space: nowrap; }
-.orch .phase { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .card { position: relative; display: flex; gap: 10px; padding: 10px 12px; color: var(--sk-ink); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
 .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 7px; }
-.top { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--sk-ink2); }
-.age { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; } .age[data-warn] { color: var(--sk-warn); font-weight: 600; }
 .id { position: relative; z-index: 2; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--sk-ink3); font-size: 11px; letter-spacing: .04em; cursor: copy; }
 .id .cp { opacity: .55; } .id:hover .cp, .id:focus-visible .cp { opacity: 1; }
-.fold.push { margin-left: auto; }
 .fold { position: relative; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 3px; background: none; color: var(--sk-ink3); cursor: pointer; opacity: 0; }
 .card:hover .fold, .card:focus-within .fold, .fold:focus-visible { opacity: 1; } .fold:hover { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); color: var(--sk-ink); }
 .title { margin: 0; font: var(--sk-title-weight) 14.5px/1.3 var(--sk-font-ui); letter-spacing: var(--sk-title-tracking); text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stretch { color: inherit; text-decoration: none; } .stretch::after { content: ""; position: absolute; inset: 0; } .stretch:focus-visible { outline: none; }
 .card:has(.stretch:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+/* Le message de l'état interne, juste sous le titre : la cause d'un arrêt, ce qui attend le Directeur, la raison d'une réserve, la ligne vivante. */
+.msg { margin: 0; padding: 5px 9px; border-left: 3px solid var(--sk-line2); border-radius: 0 3px 3px 0; background: color-mix(in oklab, var(--sk-ink) 5%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.38; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.msg[data-kind="blocked"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
+.msg[data-kind="waiting"] { border-left-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human) 13%, transparent); }
+.msg[data-kind="held"] { border-left-style: dashed; color: var(--sk-ink2); }
+.msg[data-kind="live"] { border-left-color: var(--sk-ok); background: color-mix(in oklab, var(--sk-ok) 9%, transparent); color: var(--sk-ink2); }
+/* Le squelette fixe : en méta (--sk-ink3, 11 px), ni gras ni gros, toujours id · phase · temps · coût · cloud/local. */
+.sk { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 11px; line-height: 1.3; color: var(--sk-ink3); min-width: 0; }
+.sk .phase { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk .v, .sk .where { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.sk .where { margin-left: auto; padding: 0 6px 0 5px; border: 1px solid color-mix(in oklab, currentColor 35%, transparent); border-radius: 99px; font: 11px var(--sk-font-mono); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--sk-ink2); }
+/* Le pied : cases segmentées pleine largeur (variante C), au-dessus du lien étiré de la carte (.stretch::after). */
+.foot { position: relative; z-index: 2; display: flex; flex-wrap: wrap; overflow: hidden; margin: 3px -12px -10px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
+.foot .cell { flex: 1 1 0; min-width: max-content; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 0; background: transparent; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.foot .cell { margin: 0 0 -1px -1px; border-left: 1px solid var(--sk-line); box-shadow: 0 -1px 0 var(--sk-line); }
+.foot .cell:hover:not(:disabled), .foot .cell:focus-visible { background: color-mix(in oklab, var(--sk-ink) 8%, transparent); color: var(--sk-ink); outline: none; } .foot .cell:focus-visible { box-shadow: inset 0 0 0 2px var(--sk-accent); } .foot .cell:disabled { opacity: .5; cursor: progress; }
+.foot .retry { background: color-mix(in oklab, var(--sk-accent) 12%, transparent); color: var(--sk-accent); }
+.foot .play { color: var(--sk-ink); }
+.foot .you { flex-grow: 1.35; background: color-mix(in oklab, var(--sk-human) 88%, black); color: var(--sk-human-on); } html.dark .foot .you { background: var(--sk-human); }
+.foot .you:hover, .foot .you:focus-visible { background: color-mix(in oklab, var(--sk-human) 78%, black); color: var(--sk-human-on); } html.dark .foot .you:hover { background: color-mix(in oklab, var(--sk-human) 85%, white); }
+.foot .close { flex-grow: .8; }
+@media (max-width: 480px) { .foot .cell { min-height: 42px; } }
 .m { display: inline-flex; align-items: center; gap: 5px; }
 .led { width: 6px; height: 6px; border-radius: 99px; background: var(--sk-ink3); display: inline-block; }
-/* Trois états : à toi (bande pleine, plus bas), en cours (vert plein, balayage), à l'arrêt (pointillé, effacé). */
-.state { display: flex; align-items: center; gap: 7px; margin: -10px -12px 0; padding: 5px 12px; font-size: 12px; }
-.state.live { background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); border-bottom: 1px solid color-mix(in oklab, var(--sk-ok) 35%, transparent); } .state.live b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.live .num { margin-left: auto; font-size: 11.5px; color: var(--sk-ink2); } .state.live .led { background: var(--sk-ok); }
-.state.landing { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--sk-accent) 35%, transparent); } .state.landing b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; } .state.landing[data-phase="queued"], .state.landing[data-phase="soon"] { border-bottom-style: dashed; }
-.state.reframing { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--sk-accent) 35%, transparent); } .state.reframing b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+/* Le bandeau d'état, en tête : arrêtée (rouge plein), à toi (ambre plein), en cours (vert, balayage), atterrissage et cadrage (accent), en attente (pointillé), à l'arrêt (hachuré). */
+.band { display: flex; align-items: center; gap: 7px; margin: -10px -12px 0; padding: 4px 8px 4px 12px; min-height: 30px; font-size: 12px; border-bottom: 1px solid transparent; }
+.band b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.band .age { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: inherit; opacity: .85; } .band .age[data-warn] { opacity: 1; font-weight: 700; }
+.band .fold { color: inherit; }
+.band[data-kind="bad"] { background: var(--sk-bad-solid); color: var(--sk-bad-on); }
+.band[data-kind="you"] { background: color-mix(in oklab, var(--sk-human) 88%, black); color: var(--sk-human-on); } html.dark .band[data-kind="you"] { background: var(--sk-human); }
+.band[data-kind="live"] { background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); } .band[data-kind="live"] .led { background: var(--sk-ok); } .band[data-kind="live"] .age { color: var(--sk-ink2); }
+.band[data-kind="landing"], .band[data-kind="reframing"] { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom-color: color-mix(in oklab, var(--sk-accent) 35%, transparent); } .band[data-kind="landing"][data-phase="queued"], .band[data-kind="landing"][data-phase="soon"] { border-bottom-style: dashed; }
+.band[data-kind="pending"] { color: var(--sk-ink2); border-bottom: 1px dashed var(--sk-line); }
+.band[data-kind="idle"] { color: var(--sk-ink3); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 5%, transparent) 6px 12px); }
+.band[data-kind="done"] { color: var(--sk-ink2); border-bottom: 1px solid var(--sk-line); }
 .reframing-dot { display: inline-flex; color: var(--sk-accent); }
 .landing-dot { display: inline-flex; color: var(--sk-accent); }
-.state.idle { color: var(--sk-ink3); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 5%, transparent) 6px 12px); }
-.state.pending { color: var(--sk-ink2); border-bottom: 1px dashed var(--sk-line); }
 html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 0 1px var(--sk-ok), 0 6px 18px -10px color-mix(in oklab, var(--sk-ok) 70%, transparent); }
 /* Balayage animé en transform (composité) et non en background-position (repeint à chaque image) ; overflow: clip garde le trait dans la carte, sans rogner l'ombre de la carte elle-même. */
 .card[data-activity="live"] { overflow: clip; }
@@ -216,14 +262,12 @@ html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 
 .pending { display: inline-flex; color: var(--sk-ink2); }
 .name { border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .led[data-state="running"] { background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; } .led[data-state="waiting-human"] { background: var(--sk-human); } .led[data-state="failed"] { background: var(--sk-bad); }
-.retry { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 6px; } .retry .why { font-size: 11.5px; color: var(--sk-bad); }
 .stopped { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-bad); border-radius: 99px; color: var(--sk-bad); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
 .pub, .pub-dot { color: var(--sk-warn); font-weight: 600; }
 .queue, .queue-dot { color: var(--sk-ink2); } .queue[data-state="queued"] { color: var(--sk-warn); }
 a.pub, a.pr { position: relative; z-index: 2; text-decoration: none; } a.pub:hover, a.pr:hover { text-decoration: underline; }
 a.pr { color: var(--sk-ink3); }
-.close { position: relative; z-index: 2; align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border: 0; border-radius: 3px; background: none; color: var(--sk-ink3); font-size: 12px; cursor: pointer; }
-.close:hover:not(:disabled), .close:focus-visible { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); color: var(--sk-ink); } .close:disabled { opacity: .5; cursor: progress; }
+.cost { color: var(--sk-ink3); font-size: 11px; white-space: nowrap; } @media (max-width: 480px) { .cost { display: none; } }
 .unread { color: var(--sk-accent); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .spin { animation: spin 1.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } @keyframes breathe { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
@@ -231,8 +275,6 @@ a.pr { color: var(--sk-ink3); }
 
 /* ce qui attend l'humain : bande pleine au pied de la carte */
 .ask { display: flex; align-items: center; gap: 8px; margin: 3px -12px -10px; padding: 8px 12px; background: color-mix(in oklab, var(--sk-human) 88%, black); color: var(--sk-human-on); font-size: 12.5px; font-weight: 700; }
-html.dark .ask { background: var(--sk-human); }
-.ask .go { margin-left: auto; transition: transform .15s; } .card:hover .ask .go { transform: translateX(3px); }
 
 /* replié : id, titre sur une ligne, signaux */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; }
@@ -262,7 +304,8 @@ html[data-skin="partition"] .card:hover { background: color-mix(in oklab, var(--
 html[data-skin="partition"] .title { font-family: var(--sk-font-display); font-size: 16.5px; line-height: 1.28; }
 html[data-skin="partition"] .row .title { font-size: 15px; }
 html[data-skin="partition"] .id { background: transparent; color: var(--sk-ink2); padding: 0; }
-html[data-skin="partition"] .ask { margin: 2px 0 0; border-radius: 99px; padding: 5px 12px; background: var(--sk-human-bg); color: var(--sk-human); }
+html[data-skin="partition"] .band { margin: 0; border-radius: 3px; }
+html[data-skin="partition"] .foot { margin: 4px 0 0; border: 1px solid var(--sk-line); border-radius: 3px; overflow: hidden; }
 html[data-skin="partition"] .note { flex: none; width: 13px; height: 9px; margin-top: 21px; border-radius: 50%; transform: rotate(-22deg); background: var(--note, var(--sk-ink3)); }
 html[data-skin="partition"] .card[data-folded] .note { margin-top: 6px; }
 html[data-skin="partition"] .card[data-step="framing"] .note { --note: var(--st-framing); background: transparent; border: 1.6px solid var(--st-framing); }

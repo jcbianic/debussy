@@ -95,6 +95,27 @@ def test_rev_follows_content_not_time(client):
     assert tree() == before
 
 
+def test_total_counts_a_resumed_run_once(client):
+    cid = f"{DAY}-f1"   # Go donné, sa session échouée n'a aucun coût connu
+    runs = [(f"improve-{cid}-r1", f"improve-{cid}", 60, 1.0, "sess-1"), (f"improve-{cid}-r2", f"improve-{cid}", 20, 1.5, "sess-1"),   # reprise : 1.5 est le total de la session
+            (f"card-{cid}-r1", f"card-{cid}", 50, 0.25, "sess-2")]
+    made = [put(f"runtime/sessions/{i}.json", json.dumps({"id": i, "role": role, "status": "done", "started_at": stamp(m), "ended_at": stamp(m - 5), "cost_usd": cost, "session": sess}))
+            for i, role, m, cost, sess in runs]
+    try:
+        by = {c["task"]: c for c in client.get("/api/state").json()["cards"]}
+        assert by[cid]["total"]["costUsd"] == pytest.approx(1.75)   # 2.75 = la reprise comptée deux fois
+        assert "until" not in by[cid]["total"]
+        assert by[f"{DAY}-b1"]["total"]["since"] == stamp(50)   # le temps total part du dépôt de l'idée (son `at`)
+        done = by[f"{DAY}-d1"]   # livrée : `until` est son atterrissage ; son run n'a pas de coût connu : jamais 0
+        assert done["step"] == "delivered" and done["total"]["until"] and "costUsd" not in done["total"]
+        assert "costUsd" not in by[f"{DAY}-a1"]["total"] and "until" not in by[f"{DAY}-a1"]["total"]
+        first = client.get("/api/state").json()
+        assert client.get("/api/state").json()["rev"] == first["rev"]
+    finally:
+        for p in made:
+            p.unlink(missing_ok=True)
+
+
 def test_reads_never_write(client):
     before = tree()
     client.get("/api/state")

@@ -16,3 +16,10 @@ test("barre de verdict au cadrage : Go / Ajuster, inchangés", () => {
   assert.equal(w.placeholder, "Note pour Ajuster ou Rejeter"); assert.equal(w.adjusted, "Cadrage renvoyé à l'ajustement");
   assert.match(w.hint, /^Après le go/); assert.match(w.noteIgnored, /Clique Ajuster/);
 });
+
+test("la tuile : « Ouvrir la carte » remplace « Voir le fil », les cases du pied et le squelette fixe ont leurs mots", () => {
+  assert.equal(L.tile.openCard, "Ouvrir la carte");
+  assert.equal(L.tile.answerCta, "Répondre"); assert.equal(L.tile.decideCta, "Trancher");
+  assert.equal(L.tile.totalTime, "Temps total cumulé"); assert.equal(L.tile.totalCost, "Coût cumulé");
+  assert.equal(L.tile.orchestrated, "Orchestrée"); // la fiche (card/Head.vue) la garde
+});

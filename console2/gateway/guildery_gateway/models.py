@@ -103,6 +103,14 @@ class WaitingDirectorView(View):
     overdue: Literal[True] | None = None
 
 
+class CardTotalView(View):
+    """Écart local n° 19 (contract/LOCAL-PATCHES.md) : le temps et le coût cumulés d'une carte, du dépôt de l'idée à sa livraison (`until`, absent tant qu'elle n'est pas livrée) ;
+    `costUsd` : la somme des coûts connus de ses runs, absent sans coût connu (jamais 0)."""
+    since: str
+    until: str | None = None
+    costUsd: float | None = None
+
+
 class CardView(View):
     context: str
     task: str
@@ -126,6 +134,7 @@ class CardView(View):
     scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
     orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
     waitingDirector: WaitingDirectorView | None = None   # écart local n° 16 (contract/LOCAL-PATCHES.md) : elle attend le Director (SUP-5)
+    total: CardTotalView | None = None   # écart local n° 19 (contract/LOCAL-PATCHES.md) : son temps et son coût cumulés
     # testQueue : aucune source dans Guildery, jamais produit.
 
 

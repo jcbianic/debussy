@@ -39,6 +39,8 @@ export const toCard = (c: CardView, nowMs: number): Card => ({
   scopeWait: c.scopeWait,
   orchestrated: c.orchestrated,
   waitingDirector: c.waitingDirector,
+  totalMin: c.total && Math.max(0, ((c.total.until === undefined ? nowMs : Date.parse(c.total.until)) - Date.parse(c.total.since)) / MIN),
+  costUsd: c.total?.costUsd,
   deliveryMin: c.deliveryMs === undefined ? undefined : Math.round(c.deliveryMs / MIN),
   ...stoppedProp(c),
 });
@@ -76,3 +78,48 @@ export const shortTitle = (text: string) => {
 
 export const stepLabel = (id: string) => ({ framing: "Cadrage", "awaiting-verdict": "À trancher", building: "Construction", validation: "À valider", "go-sent": "Go transmis", review: "Review", landing: "En atterrissage", delivered: "Livré", rejected: "Rejeté", closed: "Fermé" } as Record<string, string>)[id] ?? id;
 export const stepTint = (id: string) => `var(--st-${id})`;
+
+// La tuile d'une carte (CardTile) : ce qu'elle dit sous le titre et les cellules de son pied. Fonctions pures sur des entrées déjà calculées
+// (chaînes et drapeaux) : la tuile garde le calcul de `stopCause_`, `queueLine`, `held`, `liveText`, et ces deux fonctions en tirent la décision.
+export type TileMessageIn = {
+  stopCause?: string;       // la cause de l'arrêt (livraison arrêtée, cadrage en échec, attente d'un créneau)
+  queueLine?: string;       // la ligne de la file de tests
+  retryable?: boolean;      // la suite de tests est coincée (`testQueue.retryable`) : sa ligne est alors la cause
+  waitCta?: string;         // `waitingDirector.cta`
+  blocker?: string;         // `card.blocker`
+  orchestratorAsks?: boolean; // l'orchestrateur demande (hors validation) : sa raison est ce qui attend
+  orchestratedWhy?: string; // `orchestrated.why`
+  held?: string;            // Go en réserve : `orchestrated.why` quand `orchestrated.held`
+  liveText?: string;        // la ligne vivante (sessions en cours)
+};
+export type TileMessage = { kind: "blocked" | "waiting" | "held" | "live"; text: string } | null;
+// Priorité : bloquée (sa cause) > attend le Director > en réserve > ligne vivante ; rien quand il n'y a rien à dire.
+export const tileMessage = (i: TileMessageIn): TileMessage => {
+  const blocked = i.stopCause || (i.retryable ? i.queueLine : undefined);
+  if (blocked) return { kind: "blocked", text: blocked };
+  const waiting = i.waitCta || i.blocker || (i.orchestratorAsks ? i.orchestratedWhy : undefined);
+  if (waiting) return { kind: "waiting", text: waiting };
+  if (i.held) return { kind: "held", text: i.held };
+  if (i.liveText) return { kind: "live", text: i.liveText };
+  return null;
+};
+
+export type TileActionsIn = {
+  blocked: boolean;   // `card.blocked`
+  retryable: boolean; // `card.testQueue?.retryable`
+  held: boolean;      // Go en réserve
+  needsYou: boolean;  // la carte est à toi
+  running: boolean;   // une session vivante tourne pour elle
+  reframing: boolean; // l'orchestrateur recadre
+  self: boolean;      // carte du Guildery (`context === "self"`)
+  step: string;
+  closable: boolean;  // `closable(card)`
+};
+export type TileAction = "retry" | "play" | "open" | "close";
+// Les cellules du pied, dans l'ordre : « Relancer » (blocage ou suite coincée) ou « Faire avancer » (jamais les deux), « Ouvrir la carte »
+// toujours, « Fermer » seulement sur une carte bloquée et fermable.
+export const tileActions = (i: TileActionsIn): TileAction[] => {
+  const retry = i.blocked || i.retryable;
+  const play = !retry && !i.held && !i.needsYou && !i.running && !i.reframing && i.self && ["framing", "go-sent"].includes(i.step);
+  return [...(retry ? ["retry" as const] : []), ...(play ? ["play" as const] : []), "open", ...(i.closable && i.blocked ? ["close" as const] : [])];
+};
