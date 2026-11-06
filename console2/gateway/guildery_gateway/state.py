@@ -37,6 +37,7 @@ from .models import (
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
 SELF = "self"
+HELD_WHY = "Go en réserve : Mode présence"   # la raison d'une carte dont le Go attend l'extinction du Mode présence (écart local n° 17)
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-proto", "card-deliverables", "card-exchanges", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
@@ -128,9 +129,10 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
         out["blocked"] = BlockedView(kind="delivery", at=utc(go["since"]) or "", **({"reason": "le Go est donné et aucune session n'y travaille"} | wait))
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
-        out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=c["why"], who=c["who"],
+        held = c.get("orch_held") and out["step"] not in ("delivered", "closed", "rejected")   # Go en réserve (Mode présence, écart local n° 17) : en attente exprès, ni calée ni à relancer
+        out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=HELD_WHY if held else c["why"], who="guildery" if held else c["who"], held=True if held else None,
                                                awaiting=True if c["orch_awaiting"] and out["step"] != "framing" else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"))
-        if c["who"] == "governor" and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
+        if c["who"] == "governor" and not held and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
             out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
     if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
         out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
@@ -293,11 +295,14 @@ class Source:
         for s in sess:
             if (cid := sess_mod.orchestrating_of(s)) and cid not in agents and (n := sess_mod.active_agents(s)) is not None:
                 agents[cid] = n
+        m = flow.get().modes.get(SELF)
+        # Le Mode présence retient un Go tant que rien ne le suit au journal : la carte attend exprès, elle n'est pas calée.
+        held = {cid for cid, j in orch.items() if m.focus and j.verdict == "go" and j.last_at == j.go_at}
         # Une carte orchestrée : son étape est celle du moteur (stage_of), son journal donne la phase et ce qu'elle attend du Director.
         cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_validated": orch[c.id].validated, "orch_phase": orch[c.id].phase or "",
                             "orch_reframing": (orch[c.id].reframing, iso(orch[c.id].reframing_at)) if orch[c.id].reframing else None,
                             "orch_awaiting": orch[c.id].awaiting == "director", "orch_validating": orch[c.id].validating,
-                            "orch_agents": agents.get(c.id)} if c.id in orch else {})
+                            "orch_agents": agents.get(c.id), "orch_held": c.id in held} if c.id in orch else {})
                  for c in flow.get().board()]
         themes = _themes()
         reframes: dict[str, int] = {}
@@ -318,10 +323,8 @@ class Source:
         waits = supervision_mod.waits({k for k, j in orch.items() if j.awaiting}) if orch else {}
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
-        m = flow.get().modes.get(SELF)
-        held = sum(1 for j in orch.values() if j.verdict == "go" and j.last_at == j.go_at) if m.focus else None   # un Go est en réserve tant que rien ne le suit au journal
         body = dict(
-            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards(), focus=m.focus, held=held), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards(), focus=m.focus, held=len(held) if m.focus else None), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
             cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],

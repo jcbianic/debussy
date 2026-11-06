@@ -319,7 +319,7 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.waiti
 +  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
 ```
 
-## 17. Le Mode présence d'un board (`board-focus`, `ProductionContextView.focus` / `held`), 2026-11-06
+## 17. Le Mode présence d'un board (`board-focus`, `ProductionContextView.focus` / `held`, `CardView.orchestrated.held`), 2026-11-06
 
 Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-focus` ; `parseCommand` case `board-focus`). Additif : une variante de commande ; un cœur qui ne la sert pas répond `unsupported`.
 Raison : quand le Director est présent, il ne veut pas qu'un Go donné lance une nouvelle exécution : les Go attendent (le cadrage et les validations passent, les chantiers déjà Go finissent). Le réglage est `card_focus` de `operating/workers.json` ; le board Auto-amélioration le porte dans son en-tête (champs Guildery `focus` et `held` du contexte, `contract-guildery/production.ts`).
@@ -329,4 +329,13 @@ Raison : quand le Director est présent, il ne veut pas qu'un Go donné lance un
 +  | { kind: "board-focus"; context: string; focus: boolean }
 @@ parseCommand, case "board-focus" (nouveau)
 +    case "board-focus": { … context non vide, focus booléen … }
+```
+
+Fichier : `console2/contract/contract/card.ts` (`CardView.orchestrated`). Additif : un champ optionnel. `held: true` quand le Go de la carte attend l'extinction du Mode présence : la carte attend exprès, ce n'est ni un arrêt ni une calée.
+`orchestrated.why` en dit la raison (« Go en réserve : Mode présence »), la carte n'a pas de `blocked` (pas de « Relancer »), la console l'affiche « en attente » en style neutre.
+
+```diff
+@@ CardView, orchestrated
+-  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number };
++  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true };
 ```

@@ -81,13 +81,15 @@ class LandingView(View):
 class OrchestratedView(View):
     """Écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte dont le journal est en mode orchestrated ; `phase` : la dernière du journal ; `why`, `who` :
     ce que le moteur dit de son état ; `awaiting` : le Director est attendu (question, cadrage à trancher) ; `validating` : une demande de validation est ouverte ;
-    `agents` : les sous-agents actifs du run `card-<id>` en cours (absent sinon), lus au recalcul du snapshot."""
+    `agents` : les sous-agents actifs du run `card-<id>` en cours (absent sinon), lus au recalcul du snapshot ; `held` : le Go attend l'extinction du Mode
+    présence (écart local n° 17) : la carte attend exprès, `why` en dit la raison, elle n'est ni calée ni à relancer."""
     phase: str | None = None
     why: str
     who: str
     awaiting: Literal[True] | None = None
     validating: Literal[True] | None = None
     agents: int | None = None
+    held: Literal[True] | None = None
 
 
 class WaitingDirectorView(View):

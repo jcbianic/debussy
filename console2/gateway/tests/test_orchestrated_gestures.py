@@ -216,6 +216,39 @@ def test_a_stalled_orchestrated_card_is_blocked_so_that_relancer_shows_and_it_as
     assert (HOME / f"runtime/cards/{ID}.retry").is_file() and written() == [] and wakes == [1]
 
 
+def go_without_session():
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(3, "answer", "director", verdict="go"))
+
+
+def test_a_go_held_by_the_focus_mode_is_waiting_on_purpose_not_stalled(wakes):   # noqa: F811
+    go_without_session()
+    try:
+        assert post(gw(), {"kind": "board-focus", "context": "self", "focus": True}).status_code == 200
+        v = view(ID)
+        assert v["orchestrated"]["held"] is True and v["orchestrated"]["why"] == "Go en réserve : Mode présence"
+        assert "blocked" not in v   # ni « arrêtée », ni « calée », ni « Relancer »
+    finally:
+        (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
+def test_without_the_focus_mode_the_same_go_stays_stalled(wakes):   # noqa: F811
+    go_without_session()
+    v = view(ID)
+    assert "held" not in v["orchestrated"] and v["blocked"]["reason"].startswith("calée")
+
+
+def test_the_focus_mode_holds_only_a_go_nothing_follows(wakes):   # noqa: F811
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(3, "answer", "director", verdict="go"),
+          line(4, "build", worktree=".worktrees/improve-x", branch="improve-x"))   # la session a repris : le Go n'est plus en réserve
+    try:
+        post(gw(), {"kind": "board-focus", "context": "self", "focus": True})
+        assert "held" not in view(ID)["orchestrated"]
+    finally:
+        (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
 def test_an_answer_to_a_frame_question_or_an_adjust_is_framing_until_the_new_frame(wakes):   # noqa: F811
     armed = line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context="")
     frame = line(2, "frame", file=f"memory/log/proposals/{ID}.json", title="Cadrage", questions=["q1"])

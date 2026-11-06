@@ -20,6 +20,8 @@ const stage = computed(() => ({ step: props.card.step, phase: props.card.orchest
 const liveText = computed(() => liveLine(live.value, props.card.orchestrated?.agents, stage.value));
 // L'orchestrateur recadre : la balle est chez AIOps, la carte le dit (pas « à l'arrêt », pas « Faire avancer »).
 const rf = computed(() => reframing(props.card));
+// Go en réserve (Mode présence) : la carte attend exprès ; le cœur en dit la raison. Ni « arrêtée », ni « Relancer », ni « Faire avancer ».
+const held = computed(() => (props.card.orchestrated?.held ? props.card.orchestrated.why : undefined));
 // La demande de validation (étape validation) compte dans `orchestrated.awaiting` mais garde son affichage : ni bande « À toi » ni « répondre ».
 const orchestratorAsks = computed(() => !!props.card.orchestrated?.awaiting && !props.card.orchestrated.validating && (props.card.step as string) !== "validation");
 // Une carte orchestrée qui attend le Director (SUP-5, `waitingDirector`) est à toi aussi.
@@ -66,6 +68,7 @@ const age = computed(() => {
   if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (rf.value && (act.value === "pending" || act.value === "idle")) return { text: `${L.tile.reframing} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.reframingHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
+  if (held.value) return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${held.value}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, elle attend exprès (elle n'est pas bloquée).` };
   if (act.value === "pending") return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, sa session n'a pas encore démarré (elle n'est pas bloquée).` };
   return { text: `${act.value === "idle" ? L.tile.idleShort : L.tile.inStep} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}${act.value === "idle" ? ", et aucune session ne tourne pour elle" : ""}.` };
 });
@@ -85,7 +88,7 @@ const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.car
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
 // « Faire avancer » : une carte du Guildery sans session au cadrage ou après son Go (bloquée, c'est « Relancer » qui parle).
 // Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
-const canPlay = computed(() => !canRetry.value && !needsYou.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
+const canPlay = computed(() => !canRetry.value && !held.value && !needsYou.value && !live.value.length && !rf.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
 const ask = computed(() => (question.value ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
@@ -109,7 +112,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(liveMinutes(live[0]!, stage)) : "" }}</span>
         <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
-        <span v-else-if="act === 'pending' && !rf" class="pending" :title="L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
+        <span v-else-if="act === 'pending' && !rf" class="pending" :title="held || L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
       <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
@@ -125,7 +128,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <div v-if="rf" class="state reframing" role="status" :title="L.tile.reframingHint"><UIcon name="i-lucide-loader-circle" class="size-3.5 spin" /><b>{{ L.tile.reframing }}</b></div>
       <div v-else-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>{{ L.tile.running }}</b><span class="num">{{ liveText }}</span></div>
       <div v-else-if="act === 'landing' || act === 'landing-soon'" class="state landing" role="status" :data-phase="landingSoon ? 'soon' : card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
-      <div v-else-if="act === 'pending'" class="state pending"><UIcon name="i-lucide-clock" class="size-3.5" /><span>{{ L.tile.pending }}</span></div>
+      <div v-else-if="act === 'pending'" class="state pending"><UIcon name="i-lucide-clock" class="size-3.5" /><span>{{ held ? `${L.tile.pendingShort} · ${held}` : L.tile.pending }}</span></div>
       <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
       <p v-if="card.orchestrated" class="orch" :title="card.orchestrated.why">

@@ -100,6 +100,17 @@ test("une carte en atterrissage sans marqueur ni session est à venir, pas à l'
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
 });
 
+test("un Go en réserve (Mode présence) est en attente, jamais à l'arrêt, quel que soit son âge", () => {
+  const done = (s: string) => s === "delivered";
+  const held = { held: true as const };
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 600, orchestrated: held }, false, true, done), "pending");
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 600, orchestrated: held }, false, false, done), "pending");   // le cœur le dit : pas besoin de ses sessions
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 600, orchestrated: {} }, false, true, done), "idle");
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 600, orchestrated: held }, true, true, done), "live");   // une session tourne : le Go n'est plus retenu
+  assert.equal(activityOf({ step: "go-sent", sinceMin: 600, orchestrated: held, blocker: "?" }, false, true, done), "needs-you");
+  assert.equal(activityOf({ step: "delivered", orchestrated: held }, false, true, done), "done");
+});
+
 test("une carte sans session depuis moins de 30 s est en attente, pas à l'arrêt", () => {
   const done = (s: string) => s === "delivered";
   assert.equal(PENDING_MIN, 0.5);
