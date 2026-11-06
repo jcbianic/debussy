@@ -72,10 +72,10 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
       <ExtensionsPane v-else-if="tab === 'ext' && extReal" />
 
       <section v-else-if="tab === 'profiles'" class="sec" aria-label="Profils de session">
-        <p class="lead">Ce que l'agent a le droit de faire dans une session. Chaque profil appartient à un workflow.</p>
+        <p class="lead">Exemple : le modèle, l'effort et le budget de chaque rôle de session.</p>
         <table class="tbl">
-          <thead><tr><th>Profil</th><th>Modèle</th><th>Tours</th><th>Budget</th><th>Délai</th><th>Mode</th><th>Droits</th></tr></thead>
-          <tbody><tr v-for="p in instance.profiles" :key="p.id"><th scope="row" class="mono">{{ p.id }}</th><td>{{ p.model }}</td><td class="num">{{ p.turns }}</td><td class="num">{{ p.budget.toFixed(2) }} $</td><td>{{ p.timeout }}</td><td class="mono">{{ p.mode }}</td><td>{{ p.can }}</td></tr></tbody>
+          <thead><tr><th>Rôle</th><th>Modèle</th><th>Effort</th><th>Budget</th></tr></thead>
+          <tbody><tr v-for="r in instance.profiles.roles" :key="r.key"><th scope="row" class="mono">{{ r.key }}</th><td>{{ r.template.model.value }}</td><td>{{ r.template.effort.value }}</td><td class="num">{{ r.template.budget.value }} $</td></tr></tbody>
         </table>
       </section>
 

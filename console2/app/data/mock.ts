@@ -1,4 +1,5 @@
 // Données simulées (synthétiques) de l'instance « Mauricio ». Réalistes dans la forme, jamais réelles.
+import type { BoardRole, BoardRoleField, RoleField, RoleTemplate, RoleView, RolesView } from "../../contract-guildery/roles";
 import type { Card, Context, Incident, Release, Session, Step, Thread } from "./types";
 
 // Cartes de la démo bloquées jusqu'à une action humaine (relançables par `retry`) : la passerelle mock les porte dans `CardView.blocked`,
@@ -155,15 +156,54 @@ export const releases: Release[] = [
 // Cloud : plafond de sessions simultanées et budget du jour (simulés).
 export const cloud = { maxSessions: 6, budgetDay: 20 };
 
+// Rôles et modèles de la démo (exemple, à la forme de `GET /api/roles`) : quelques rôles, trois boards. Les valeurs, les skills et les surcharges
+// sont inventés ; un vrai cœur répond ce qu'il lit dans operating/model-policy.json, guildery.conf et contexts/<id>.json.
+const rf = <V>(value: V, source: string, applied = true): RoleField<V> => ({ value, source, applied });
+const POLICY = "operating/model-policy.json";
+const demoTemplate = (model: string, o: { budget?: number; skill?: string; enabled?: boolean; alert?: number; total?: number } = {}): RoleTemplate => ({
+  model: rf(model, POLICY), modelId: `claude-${model}-demo`, effort: rf("high", POLICY), budget: rf(o.budget ?? 5, "guildery.conf SESSION_BUDGET_USD"),
+  alert: o.alert ? rf(o.alert, "guildery.conf BUILD_ALERT_USD") : null, total: o.total ? rf(o.total, "guildery.conf CARD_BUDGET_USD") : null,
+  skill: rf(o.skill ?? null, o.skill ? "exemple" : "aucun skill", false), enabled: rf(o.enabled ?? true, o.enabled === false ? "exemple" : "défaut : aucune clé enabled"),
+});
+const inheritBoard = (t: RoleTemplate, state: BoardRole["state"] = t.enabled.value ? "inherit" : "offInh"): BoardRole => {
+  const h = <V>(f: RoleField<V>): BoardRoleField<V> => ({ ...f, state: "inherit" });
+  return { state, model: h(t.model), effort: h(t.effort), budget: h(t.budget), skill: h(t.skill), enabled: h(t.enabled) };
+};
+const demoRole = (key: string, dept: string | null, template: RoleTemplate, boards: Partial<Record<"tempo" | "data", Partial<BoardRole>>> = {}): RoleView => ({
+  key, dept, session: true, template,
+  boards: { self: inheritBoard(template), tempo: { ...inheritBoard(template), ...boards.tempo }, data: { ...inheritBoard(template), ...boards.data } },
+});
+const overField = <V>(value: V, file: string, applied = true): BoardRoleField<V> => ({ value, source: `surchargé · ${file}`, state: "over", applied });
+const noField: BoardRoleField<null> = { value: null, source: "sans objet", state: "na", applied: false };
+const buildTemplate = demoTemplate("default", { budget: 30, alert: 10, skill: "tdd" });
+const reviewTemplate = demoTemplate("default");
+const shaperTemplate = demoTemplate("slow", { enabled: false });
+
+export const demoRoles: RolesView = {
+  rev: "demo", at: "2026-10-28T10:30:00Z", permission: "bypassPermissions",
+  models: [{ key: "scout", id: "claude-scout-demo" }, { key: "default", id: "claude-default-demo" }, { key: "slow", id: "claude-slow-demo" }],
+  skills: ["tdd", "code-review", "grilling"],
+  boards: [
+    { id: "self", label: "Self", wired: true, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 } },
+    { id: "tempo", label: "Tempo", wired: false, status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 1, disabled: 1, reenabled: 0 } },
+    { id: "data", label: "Data", wired: false, status: "declared-not-wired", file: "contexts/data.json", faults: [], summary: { fields: 2, disabled: 0, reenabled: 1 } },
+  ],
+  roles: [
+    demoRole("grill", "product", demoTemplate("slow", { skill: "grilling" })),
+    demoRole("shaper", null, shaperTemplate, { data: { state: "re", enabled: overField(true, "contexts/data.json") } }),
+    demoRole("build", "tech", buildTemplate, {
+      tempo: { state: "off", model: noField, effort: noField, budget: noField, skill: noField, enabled: overField(false, "contexts/tempo.json") },
+      data: { state: "over", budget: overField(15, "contexts/data.json"), skill: overField("code-review", "contexts/data.json", false) },
+    }),
+    demoRole("review", "qa", reviewTemplate, { tempo: { state: "over", effort: overField("low", "contexts/tempo.json") } }),
+    demoRole("card", null, demoTemplate("default", { budget: 20, total: 60 })),
+  ],
+};
+
 export const instance = {
   name: "mauricio", label: "MAURICIO", id: "01a1342f-475b-741a-9267-787b87ce0990", core: "debussy 0.1", host: "macOS · launchd", port: 4174,
   quota: { fiveHour: 62, sevenDay: 71, reserved: 1, shared: 2, maxRunning: 6, account: "jcbianic@libon.com" },
-  profiles: [
-    { id: "lecture", model: "sonnet", turns: 30, budget: 2, timeout: "45 min", mode: "dontAsk", can: "gh en lecture seule" },
-    { id: "cadrage", model: "sonnet", turns: 30, budget: 2, timeout: "45 min", mode: "dontAsk", can: "lecture + création d'une issue" },
-    { id: "build", model: "opus", turns: 60, budget: 4, timeout: "90 min", mode: "acceptEdits", can: "écriture dans le worktree, tests" },
-    { id: "review", model: "sonnet", turns: 30, budget: 1.5, timeout: "45 min", mode: "dontAsk", can: "lecture du diff et des checks" },
-  ],
+  profiles: demoRoles,
   extensions: [
     { id: "github", label: "Forge GitHub", on: true, note: "jcbianic/debussy" },
     { id: "swiftbar", label: "Barre de menu SwiftBar", on: true, note: "plugin installé" },
