@@ -1,12 +1,13 @@
 """guildery.service.proposal_flow reads an orchestrated card from its journal; the classic cards of the same home do not change."""
 import json
 import sys
+import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from guildery.service.proposal_flow import FlowRefused  # noqa: E402
+from guildery.service.proposal_flow import FlowRefused, ProposalFlow  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
@@ -494,6 +495,96 @@ class Arming(Case):
         doc = json.loads((self.home / "operating/workers.json").read_text())
         self.assertEqual((doc["card_mode"], doc["improve_where"], doc["improve_both"]), ("orchestrated", "cloud", True))
         self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
+
+
+class Splitting(Case):
+    """idea(parent=) arms a child card and notes it on the mother's journal; the mother is a card the orchestrator armed and not yet Go'd."""
+
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+        self.mode()
+        self.arm("m1", idea="Une carte trop grosse")
+
+    def mode(self, value="orchestrated"):
+        self.put("operating/workers.json", {"card_mode": value})
+
+    def lines(self, pid):
+        return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
+
+    def kinds(self, pid):
+        return [x["kind"] for x in self.lines(pid)]
+
+    def test_a_child_is_armed_with_its_parent_and_noted_on_the_mother(self):
+        cid = self.flow.idea("Première moitié", parent="m1")
+        self.assertEqual(cid, f"{DAY}-d1")
+        (line,) = self.lines(cid)
+        self.assertEqual((line["from"], line["kind"], line["mode"], line["idea"], line["parent"]), ("engine", "armed", "orchestrated", "Première moitié", "m1"))
+        child = self.lines("m1")[-1]
+        self.assertEqual((child["from"], child["kind"], child["id"]), ("engine", "child", cid))
+        self.assertEqual(self.woke, [1])
+        self.assertEqual(self.flow.idea("Seconde moitié", parent="m1"), f"{DAY}-d2")
+        self.assertEqual([x["id"] for x in self.lines("m1") if x["kind"] == "child"], [f"{DAY}-d1", f"{DAY}-d2"])
+        self.assertNotIn("parent", self.lines(self.flow.idea("Sans mère"))[0])
+
+    def test_a_child_wins_over_a_classic_board_mode(self):
+        self.mode("classic")
+        cid = self.flow.idea("Fille", parent="m1")
+        self.assertEqual(self.lines(cid)[0]["kind"], "armed")
+        self.assertEqual(self.inbox(), [])
+
+    def test_a_parent_with_a_context_a_classic_mode_or_no_card_id_is_invalid_and_writes_nothing(self):
+        for kw in ({"context": "tempo"}, {"mode": "classic"}, {"parent": "pas un id"}, {"parent": "inconnue"}):
+            with self.subTest(kw=kw):
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.idea("x", **{"parent": "m1", **kw})
+                self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.kinds("m1"), ["armed"])
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
+
+    def test_a_mother_with_a_go_or_a_child_or_six_children_refuses_and_arms_nothing(self):
+        self.arm("m2")
+        self.frame("m2")
+        self.go("m2")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x", parent="m2")
+        self.assertEqual(e.exception.kind, "conflict")
+        cid = self.flow.idea("Fille", parent="m1")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("Petite-fille", parent=cid)   # a child does not split
+        self.assertEqual(e.exception.kind, "conflict")
+        for n in range(4):
+            self.flow.idea(f"Fille {n}", parent="m1")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("La sixième", parent="m1")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertEqual(len([x for x in self.lines("m1") if x["kind"] == "child"]), 5)
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 7)   # m1, m2, five children
+
+    def test_no_improve_refuses_a_child_before_any_line(self):
+        self.put("operating/NO_IMPROVE", "pause\n")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x", parent="m1")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertEqual(self.kinds("m1"), ["armed"])
+
+    def test_an_arming_that_fails_leaves_the_child_line_dangling_and_the_board_ignores_it(self):
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x", parent="m1", screen="a b")
+        self.assertEqual(e.exception.kind, "invalid")
+        self.assertEqual(self.kinds("m1"), ["armed", "child"])
+        self.assertEqual([c.id for c in self.flow.board()], ["m1"])
+
+
+class ForTree(unittest.TestCase):
+    def test_the_flow_builds_on_a_hermetic_tree_without_a_store_or_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            flow = ProposalFlow.for_tree(home)
+            self.assertEqual(flow.board(), [])
+            pid = flow.idea("Une idée", mode="orchestrated")
+            self.assertEqual([c.id for c in flow.board()], [pid])
 
 
 if __name__ == "__main__":

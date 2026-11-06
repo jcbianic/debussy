@@ -260,10 +260,13 @@ class ProposalFlow:
         self._said: set[str] = set()
 
     @classmethod
-    def for_tree(cls, home: Path | str, store: StateStore, settings: Settings, *, wake: Callable[[], None] = lambda: None,
+    def for_tree(cls, home: Path | str, store: StateStore | None = None, settings: Settings | None = None, *, wake: Callable[[], None] = lambda: None,
                  warn: Callable[..., None] = lambda what, **fields: None, gh_timeout_s: float = 30) -> "ProposalFlow":
-        """The flow on the real adapters of the state `home` (the caller's `store` and `settings`, already built): its git, and for a
-        context's repository the `gh` of the PATH, never cached, `gh_timeout_s` at most per call. `wake` and `warn` are the caller's."""
+        """The flow on the real adapters of the state `home` (the caller's `store` and `settings`, already built; absent: the home's own
+        StateStore and Settings, for a caller that holds neither, such as the CLI): its git, and for a context's repository the `gh` of the
+        PATH, never cached, `gh_timeout_s` at most per call. `wake` and `warn` are the caller's."""
+        store = store or StateStore(home)
+        settings = settings or Settings.load(home)
         return cls(home, store, settings, Git(home), lambda repo: GhCli(repo, timeout=gh_timeout_s, ttl=0), wake=wake, warn=warn)
 
     # ------------------------------------------------------------------ board
@@ -423,7 +426,7 @@ class ProposalFlow:
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
 
-    def idea(self, text: str, context: str = "", mode: str | None = None, screen: str = "", *, source: str = "") -> str:
+    def idea(self, text: str, context: str = "", mode: str | None = None, screen: str = "", *, source: str = "", parent: str = "") -> str:
         """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
         Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
         product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
@@ -433,7 +436,11 @@ class ProposalFlow:
         idea's own choice, which wins over the board's; orchestrated needs no context): anything else is invalid.
         `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
         `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
-        orchestrated path, with no context."""
+        orchestrated path, with no context. `parent` (a card id): the idea is a child split from that orchestrated card, which notes it (a `child`
+        line, FlowRefused conflict after its Go, on a child, or at its 5th child; invalid when it is unknown) before the child is armed with its
+        parent: orchestrated always (no context, mode classic invalid). A child line whose arming then fails stays on the mother, and is ignored."""
+        if parent and (context or mode == "classic"):
+            raise FlowRefused("invalid", "fille : carte orchestrée d'Auto-amélioration seulement", "parent")
         if mode not in (None, "classic", "orchestrated"):
             raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
         if source and source not in SOURCES:
@@ -459,8 +466,10 @@ class ProposalFlow:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({cid}) : elle est en cours de cadrage")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if not context and (mode or self.modes.get("self").cards) == "orchestrated":
-                    self._arm(pid, wanted, screen, source)
+                if parent:
+                    self._note_child(parent, pid)
+                if not context and ("orchestrated" if parent else mode or self.modes.get("self").cards) == "orchestrated":
+                    self._arm(pid, wanted, screen, source, parent)
                 elif source:
                     raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
                 else:
@@ -471,16 +480,24 @@ class ProposalFlow:
 
     DUPLICATE_S = 300
 
-    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "") -> str:
-        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director): its journal's first
-        line, then the tick is woken to start its session."""
-        try:
-            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="",
-                                 **({"screen": screen} if screen else {}), **({"source": source} if source else {}))
-        except CardRefused as e:
-            raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
+    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", parent: str = "") -> str:
+        """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother it was split
+        from): its journal's first line, then the tick is woken to start its session."""
+        self._record(pid, "armed", mode="orchestrated", idea=wanted, context="", **({"screen": screen} if screen else {}),
+                     **({"source": source} if source else {}), **({"parent": parent} if parent else {}))
         self._wake()
         return pid
+
+    def _note_child(self, parent: str, child: str) -> None:
+        """The mother's line that it was split into `child` (the journal's guard: no Go yet, not a child itself, at most five)."""
+        self._record(parent, "child", id=child)
+
+    def _record(self, pid: str, kind: str, **fields: Any) -> None:
+        """An engine line of card `pid`; a CardRefused becomes a FlowRefused (4 unavailable, 3 conflict, else invalid)."""
+        try:
+            self._journal.record(pid, kind, "engine", **fields)
+        except CardRefused as e:
+            raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
 
     def _send_idea(self, pid: str, wanted: str, context: str, lead: str = "") -> str:
         """The request to AIOps to frame idea `pid` in its conversation (a first send, or a re-send: the same thread)."""
