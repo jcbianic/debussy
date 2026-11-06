@@ -361,3 +361,20 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.total
 @@ CardView, après waitingDirector
 +  total?: { since: string; until?: string; costUsd?: number };
 ```
+
+## 20. La parenté d'une carte orchestrée (`CardView.orchestrated.parent` / `children`), 2026-11-06
+
+Une carte découpée en sous-cartes n'avait, au board, aucun lien avec elles : on ne voyait pas de quelle carte venait une sous-carte. La passerelle les lit du journal qu'elle lit déjà
+(`guildery.domain.card_log.Journal`) : `parent` : la carte mère, lue de la ligne `armed` de la sous-carte ; `children` : les sous-cartes d'une mère, des lignes `child` de son journal, dans
+l'ordre du découpage. Chacun est absent quand il est vide (une carte non découpée n'a ni l'un ni l'autre) ; l'empreinte `rev` les suit d'elle-même. Additif : deux champs optionnels
+dans le type `orchestrated`, qu'un cœur qui ne les sert pas omet.
+
+Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orchestrated`). Aucun champ existant n'est modifié.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 20, `orchestrated.parent`/`children`).
+@@ CardView, orchestrated
+-  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true };
++  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true; parent?: string; children?: string[] };
+```

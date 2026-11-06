@@ -5,13 +5,13 @@ import type { Card, Step } from "~/data/types";
 import { lanesOf, NO_SUBJECT, phaseLanesOf, splitRecent } from "~/utils/boardModel";
 import { VERDICT_STEPS } from "~/utils/home";
 import { boardContext } from "~/utils/newTask";
+import { columnFamilies, TERMINAL_STEPS } from "~/utils/family";
 // `collapsed` : une étape vide sous le filtre d'un superviseur (SUP-16), repliée à son titre ; `dimmed` : les cartes grisées par ce filtre.
-const props = defineProps<{ sections: { step: Step; cards: Card[]; collapsed?: boolean }[]; bySubject?: boolean; dimmed?: Set<string> }>();
+const props = defineProps<{ sections: { step: Step; cards: Card[]; collapsed?: boolean }[]; bySubject?: boolean; dimmed?: Set<string>; all?: Card[] }>();
 const dim = (c: Card) => props.dimmed?.has(c.task) || undefined;
 const { isLive: live } = useBoardLive();
 const route = useRoute();
 
-const TERMINAL = ["delivered", "closed", "rejected"];
 // Fermé se range toujours par sujet (vingt cartes sans rangement ne se lisent pas) ; Livré a sa propre mise en page (récentes à plat, archive par sujet) ; le reste, sur demande.
 // Chaque section a son propre réglage (le bouton de son en-tête), mémorisé dans ce navigateur ; le bouton « Par sujet » de la page les remet tous à zéro.
 const SECTIONS = "debussy-board-sections";
@@ -22,7 +22,7 @@ function setGrouped(step: Step) {
   try { localStorage.setItem(SECTIONS, JSON.stringify(override.value)); } catch { /* stockage indisponible */ }
 }
 watch(() => props.bySubject, () => { override.value = {}; try { localStorage.removeItem(SECTIONS); } catch { /* idem */ } });
-const isTerminal = (id: string) => TERMINAL.includes(id);
+const isTerminal = (id: string) => TERMINAL_STEPS.includes(id);
 // Sur le board Self, Construction se lit par phase par défaut ; « Par sujet » (ou le bouton de la section) rend les sujets, le même bouton ramène aux phases.
 const byPhase = (step: Step) => step.id === "building" && route.params.kind === "self" && !grouped(step);
 // Un groupe s'ouvre seul quand il a de quoi regarder (une carte à toi, une session qui tourne) ; les terminées restent fermées.
@@ -52,7 +52,11 @@ function toggleArchive() {
   archiveOpen.value = !archiveOpen.value;
   try { localStorage.setItem(ARCHIVE, archiveOpen.value ? "1" : "0"); } catch { /* idem */ }
 }
-const delivered = computed(() => splitRecent(props.sections.find((s) => s.step.id === "delivered")?.cards ?? []));
+// Les cartes découpées : la mère et ses enfants de la colonne dans un halo au-dessus, le reste dans la mise en page de la colonne (un enfant ne s'affiche jamais deux fois).
+// `all` : toutes les cartes du board, pour retrouver la mère d'un enfant d'une autre colonne. Une colonne terminée n'a pas de halo (columnFamilies).
+const split = (s: { step: Step; cards: Card[] }) => columnFamilies(s.cards, props.all ?? s.cards, isTerminal(s.step.id));
+const blocks = computed(() => Object.fromEntries(props.sections.map((s) => [s.step.id, split(s)])));
+const delivered = computed(() => splitRecent(blocks.value.delivered?.rest ?? []));
 const first = computed(() => props.sections[0]!.step);
 </script>
 
@@ -70,6 +74,10 @@ const first = computed(() => props.sections[0]!.step);
         </UTooltip>
         <p v-if="sections.length === 1 && !s.collapsed" class="hint">{{ s.step.hint }}</p>
       </header>
+
+      <div v-if="!s.collapsed && blocks[s.step.id]!.families.length" class="fams">
+        <FamilyTile v-for="f in blocks[s.step.id]!.families" :key="f.mother.task" :family="f" :dimmed="dimmed" />
+      </div>
 
       <template v-if="s.collapsed"></template>
       <div v-else-if="s.step.id === 'delivered'" class="groups">
@@ -97,12 +105,12 @@ const first = computed(() => props.sections[0]!.step);
       </div>
 
       <ul v-else-if="!grouped(s.step) && !byPhase(s.step)" class="list" role="list">
-        <li v-for="c in s.cards" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" :dim="dim(c)" /></li>
+        <li v-for="c in blocks[s.step.id]!.rest" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" :dim="dim(c)" /></li>
         <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
       </ul>
 
       <div v-else class="groups">
-        <section v-for="g in groups(s)" :key="g.subject" class="grpbox" :data-live="liveIn(g) || undefined">
+        <section v-for="g in groups({ step: s.step, cards: blocks[s.step.id]!.rest })" :key="g.subject" class="grpbox" :data-live="liveIn(g) || undefined">
           <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== NO_SUBJECT && !byPhase(s.step) ? L.board.subjectInferred : undefined" @click="toggle(s.step, g)">
             <UIcon :name="isOpen(s.step, g) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" />
             <b>{{ g.subject }}</b><span class="n num">{{ g.cards.length }}</span>
@@ -134,6 +142,7 @@ const first = computed(() => props.sections[0]!.step);
 .empty { padding: 12px 4px; font-size: 12.5px; color: var(--sk-ink3); margin: 0; }
 .sub { margin: 0; font: 600 11.5px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink3); }
 .arch { margin-top: 6px; }
+.fams { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; } .fams:last-child, .fams:has(+ :empty) { margin-bottom: 0; }
 .groups { display: flex; flex-direction: column; gap: 6px; }
 .gh { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px var(--sk-font-ui); text-align: left; cursor: pointer; }
 .gh:hover { border-color: var(--sk-line2); } .gh b { font-weight: 600; white-space: nowrap; }

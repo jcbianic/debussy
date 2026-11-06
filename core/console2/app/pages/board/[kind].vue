@@ -4,6 +4,7 @@ import { needsHuman } from "~/utils/home";
 import { overdueBanner } from "~/utils/waiting";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 import { boardContext } from "~/utils/newTask";
+import { familySpans, TERMINAL_STEPS } from "~/utils/family";
 import { custody, filterBoard } from "~/utils/supervisionBoard";
 import type { BoardWhereView, ProductionContextView } from "../../../contract-guildery/production";
 const route = useRoute();
@@ -60,6 +61,10 @@ const visible = computed(() =>
 // Le filtre d'un superviseur (SUP-16) : ses seules cartes (« Masquer les autres ») ou les autres grisées ; le Board Master : aucun filtre.
 const filtered = computed(() => filterBoard(visible.value, kind === "self" && sel.value.sup ? custody(sup.view.value, sel.value.sup) : null, sel.value.gray ? "dim" : "hide"));
 const stacks = computed(() => stacksFor(kind, columns.value.map((s) => s.id)).map((ids) => ids.map((id) => filtered.value.columns.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards, collapsed: c.collapsed }))));
+// Les familles : un bandeau par carte mère au-dessus des colonnes qui tiennent un de ses enfants (une ligne de la grille chacun, les colonnes dessous).
+const allCards = computed(() => columns.value.flatMap((c) => c.cards));
+const families = computed(() => familySpans(stacks.value.map((st) => st.map((s) => ({ cards: s.cards, terminal: TERMINAL_STEPS.includes(s.step.id) }))), allCards.value));
+const bandRows = computed(() => families.value.reduce((n, f) => Math.max(n, f.row + 1), 0));
 const delivered = computed(() => snap.value?.stats?.delivered);
 const medianMin = computed(() => (delivered.value?.medianMs == null ? null : delivered.value.medianMs / 60000));
 // La cible est celle du cœur, jamais une valeur par défaut d'ici : sans `stats` il n'y a ni résumé ni retard.
@@ -184,8 +189,9 @@ const banners = computed(() => {
 
     <BoardSupervisorFilter v-if="kind === 'self' && sel.sup" :sup="sel.sup" :summary="filtered.summary" :gray="sel.gray" @clear="pick(null)" @gray="gray" />
 
-    <div class="cols" role="region" :aria-label="L.board.columns" tabindex="0">
-      <BoardColumn v-for="st in stacks" :key="st[0]!.step.id" :sections="st" :by-subject="bySubject" :dimmed="filtered.dimmed" />
+    <div class="cols" role="region" :aria-label="L.board.columns" tabindex="0" :style="{ '--n': stacks.length }">
+      <FamilyBand v-for="f in families" :key="f.mother.task" :span="f" :style="{ gridColumn: `${f.from + 1} / ${f.to + 2}`, gridRow: f.row + 1 }" />
+      <BoardColumn v-for="st in stacks" :key="st[0]!.step.id" :sections="st" :by-subject="bySubject" :dimmed="filtered.dimmed" :all="allCards" :style="{ gridRow: bandRows + 1 }" />
     </div>
 
   </div>
@@ -216,6 +222,8 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .readbar[data-tone="info"] { background: var(--sk-sunk); color: var(--sk-ink2); }
 .readbar[data-tone="warn"] > :first-child { flex: none; color: var(--sk-warn); }
 @keyframes breathe { 50% { opacity: .35; } }
-.cols { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
+/* une grille : la ligne des bandeaux de famille au-dessus, les colonnes dessous, chacune sur sa piste (le bandeau couvre celles de sa famille) */
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(250px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: start; }
+@media (max-width: 480px) { .cols { grid-template-columns: repeat(var(--n), 300px); } }
 html[data-skin="partition"] .cols { gap: 0; }
 </style>

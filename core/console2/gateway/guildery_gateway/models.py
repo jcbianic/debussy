@@ -84,6 +84,8 @@ class OrchestratedView(View):
     validating: Literal[True] | None = None
     agents: int | None = None
     held: Literal[True] | None = None
+    parent: str | None = None   # écart local n° 20 : la carte mère dont celle-ci est une sous-carte (ligne armed `parent`)
+    children: list[str] | None = None   # écart local n° 20 : les sous-cartes d'une carte mère, dans l'ordre du découpage (lignes `child`)
 
 
 class WaitingDirectorView(View):

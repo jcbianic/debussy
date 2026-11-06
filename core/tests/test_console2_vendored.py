@@ -36,6 +36,12 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('  waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };', text)   # n° 13
         self.assertIn("## 13. ", (CONTRACT / "LOCAL-PATCHES.md").read_text(encoding="utf-8"))
 
+    def test_a_card_family_is_an_additive_patch(self):
+        text = (CONTRACT / "contract" / "card.ts").read_text(encoding="utf-8")
+        self.assertIn("parent?: string; children?: string[]", text)   # n° 20
+        self.assertIn("n° 20", text.splitlines()[0])
+        self.assertIn("## 20. ", (CONTRACT / "LOCAL-PATCHES.md").read_text(encoding="utf-8"))
+
     def test_labels_file_exists(self):
         self.assertTrue((ROOT / "core/console2" / "app" / "utils" / "labels.ts").is_file())
 

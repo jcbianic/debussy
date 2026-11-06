@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool` ; n° 16, `waitingDirector` ; n° 17, `orchestrated.held` ; n° 19, `total`).
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool` ; n° 16, `waitingDirector` ; n° 17, `orchestrated.held` ; n° 19, `total` ; n° 20, `orchestrated.parent`/`children`).
 // Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
 
 export type StepView = { id: string; label: string; waitCause?: string };
@@ -68,7 +68,8 @@ export type CardView = {
   scopeWait?: { session: string; since: string; text: string };
   // Une carte dont le journal est en mode orchestrated (n° 10) : sa dernière phase, ce que le moteur dit de son état (`why`, `who`), et ce qu'elle attend du Director.
   // ÉCART LOCAL Guildery n° 17 : `held` quand son Go attend l'extinction du Mode présence (`why` en dit la raison) : elle attend exprès, elle n'est pas arrêtée.
-  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true };
+  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true; parent?: string; children?: string[] };
+  // Écart local n° 20 : `parent` : la carte mère dont celle-ci est une sous-carte ; `children` : les sous-cartes d'une mère, dans l'ordre du découpage ; absents sinon.
   // Une carte orchestrée qui attend le Director (n° 16, SUP-5) : depuis quand, l'item (`verdict` ou l'id de la question), le geste, la phrase ; `overdue` : en retard sur un Director présent.
   waitingDirector?: { since: string; item: string; gesture: "answer" | "go" | "validate"; cta: string; overdue?: true };
   // Écart local n° 19 : le temps et le coût cumulés de la carte, du dépôt de l'idée (`since`) à sa livraison (`until`, absent tant qu'elle n'est pas livrée) ; `costUsd` : la somme des coûts connus de ses runs, absent sans coût connu.

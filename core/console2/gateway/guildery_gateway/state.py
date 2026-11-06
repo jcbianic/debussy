@@ -124,7 +124,8 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
         held = c.get("orch_held") and out["step"] not in ("delivered", "closed", "rejected")   # Go en réserve (Mode présence, écart local n° 17) : en attente exprès, ni calée ni à relancer
         out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=HELD_WHY if held else c["why"], who="guildery" if held else c["who"], held=True if held else None,
-                                               awaiting=True if c["orch_awaiting"] and out["step"] != "framing" else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"))
+                                               awaiting=True if c["orch_awaiting"] and out["step"] != "framing" else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"),
+                                               parent=c.get("orch_parent") or None, children=c.get("orch_children") or None)
         if c["who"] == "governor" and not held and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
             out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
     out["total"] = _total(c, (runs or {}).get(c["id"], []))
@@ -314,7 +315,8 @@ class Source:
         cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_validated": orch[c.id].validated, "orch_phase": orch[c.id].phase or "",
                             "orch_reframing": (orch[c.id].reframing, iso(orch[c.id].reframing_at)) if orch[c.id].reframing else None,
                             "orch_awaiting": orch[c.id].awaiting == "director", "orch_validating": orch[c.id].validating,
-                            "orch_agents": agents.get(c.id), "orch_held": c.id in held} if c.id in orch else {})
+                            "orch_agents": agents.get(c.id), "orch_held": c.id in held,
+                            "orch_parent": orch[c.id].parent, "orch_children": list(orch[c.id].children)} if c.id in orch else {})
                  for c in flow.get().board()]
         themes = _themes()
         reframes: dict[str, int] = {}
