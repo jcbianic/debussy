@@ -6,7 +6,7 @@ import { useCardOverlays } from "./card-detail/overlays";
 import { boardOf, nextDecision } from "~/utils/nextDecision";
 
 export type { ActionResult, ProofDraft } from "./card-detail/actions";
-export { CLARIFY_TIMEOUT_MIN } from "~/utils/questionsView";
+
 
 // Détail d'une carte + état mutable (réponses aux questions) + navigation entre cartes proches : l'assemblage de trois morceaux
 // (card-detail/load : lecture au cœur ; overlays : surcouches locales ; actions : écritures) et ce qui ne leur appartient pas (totaux, voisines).
