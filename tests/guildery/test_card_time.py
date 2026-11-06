@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from guildery.domain import card_time as T  # noqa: E402
+from guildery.domain import card_log, card_time as T  # noqa: E402
 from guildery.domain.run_reading import Subagent  # noqa: E402
 
 NOW = datetime(2026, 11, 6, 9, 0, tzinfo=timezone.utc)
@@ -193,6 +193,9 @@ class D5WithTheEngineAndOrchestratorLines(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_the_closed_list_of_phases_is_card_logs_own(self):
+        self.assertIs(T.PHASES, card_log.PHASES)
+
     def test_a_free_or_old_label_is_autre_and_adjacent_ones_merge(self):
         entries = [armed(), jl("10:10:00", "phase", label="conception"), jl("10:20:00", "phase", label="implementation"),
                    jl("10:30:00", "phase", label="build"), jl("10:40:00", "phase", label="relecture"), jl("10:50:00", "phase", label="Revue")]

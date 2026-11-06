@@ -51,7 +51,7 @@ from datetime import datetime
 
 from . import card_log, moment
 
-PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")
+PHASES = card_log.PHASES      # the closed list, defined once (card_log)
 OTHER = "autre"
 LONG_WAIT_S = 20 * 60          # a Director wait over this is friction
 SIGNALS = ("refused", "held", "resume", "long_wait", "free_text")   # also the order of two signals of the same instant
