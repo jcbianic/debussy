@@ -232,3 +232,4 @@ class Ports:
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
     supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)
     custody: Any = None                 # Custody of the home: the task-masters' registry, settled each pass (step 3''' supervise)
+    identities: Any = None              # Identities of the home (service/identities.py): the card-<id> sessions (steps 2c land, 3'' cards)

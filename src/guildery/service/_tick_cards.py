@@ -1,19 +1,29 @@
 """_tick_cards — the engine's chore for the orchestrated cards (step 3'' cards; private to `heartbeat`).
 
-An orchestrated card (memory/log/cards/<id>.jsonl, guildery.service.card_journal) is run by one session, `card-<id>`, that
-the tick starts in the home and keeps going. Each pass, for every armed card of mode orchestrated whose last verdict is not
-a close, nor a mother card (it has child cards) the Director validated (delivered):
+An orchestrated card (memory/log/cards/<id>.jsonl, guildery.service.card_journal) is run by one session, the identity `card-<id>`
+(guildery.service.identities, operating/session-module.md slice 1), that the tick starts in the home and keeps going. First, on
+every orchestrated card, its session is closed once the card is finished (_close_finished): `abandoned` on the Director's close,
+`delivered` on a validated mother card or a land.ok of improve-<id> (memory/log/events/; the catch-up of the cards landed before
+the module too), the latter as a drain (what was accepted is delivered first); one line `cards: <id> closed (<reason>)` of
+tick.log, and the messages a closure gives back are one escalation `card-unsent-<id>` that quotes them. Then each pass, for every
+armed card of mode orchestrated whose last verdict is not a close, nor a mother card (it has child cards) the Director validated
+(delivered):
 
-  1. no run of `card-<id>`: one is started (Sessions.open, the home as its cwd, operating/prompts/orchestrator.md as its prompt
-     with {{GUILDERY_HOME}} and {{CARD_ID}} replaced, CARD_RUN_BUDGET_USD the cap of the run), once the card's cumulated cost
-     is under CARD_BUDGET_USD;
-  2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are delivered to the last run by
-     Sessions.tell, as one message that says it comes from the journal. The journal is the truth: a gesture is written there
-     first, the cursor moves once tell has written the message (it waits in runtime/tell/<session> if no resume is possible);
-  3. a queue that waits with no run going is served by Control.deliver;
+  0. its session closing or closed: nothing is relayed nor resumed any more; the Director's answers past the cursor are one
+     escalation `card-closed-<id>` (« carte fermée, réponse non remise ») and the cursor moves;
+  1. no run of `card-<id>`: one is started (Identities.send with its charter, key `start`: the home as its cwd,
+     operating/prompts/orchestrator.md as its prompt with {{GUILDERY_HOME}} and {{CARD_ID}} replaced, CARD_RUN_BUDGET_USD the cap
+     of the run), once the card's cumulated cost is under CARD_BUDGET_USD; a held start waits in the identity's inbox;
+  2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are sent to the identity (awaited, key
+     `answers-<n>`: a crash between the send and the cursor never relays twice), as one message that says it comes from the
+     journal. The journal is the truth: a gesture is written there first, the cursor moves once the message is accepted (it
+     waits in its session's queue if no resume is possible);
+  3. a queue that waits with no run going is served by Identities.tend;
   4. a last run `failed` or `lost` (not over its budget), or `done` while the journal waits for nothing (no `awaiting`, no
-     `ready`, no `blocked`, no `later`, no child card), is resumed with a nudge, CARD_AUTO_TRIES times at most, then one mail `from: cards`
-     tells the governor; a `stopped` run is a deliberate gesture, resumed once only by a retry that names it (below);
+     `ready`, no `blocked`, no `later`, no child card), is resumed with a nudge (not awaited, key `nudge-<run>`: one per run),
+     CARD_AUTO_TRIES times at most, then one mail `from: cards` tells the governor; a nudge a guard holds waits in the queue and
+     counts as a try when 3 delivers it (`nudged`); a `stopped` run is a deliberate gesture, resumed once only by a retry that
+     names it (below);
   5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
   The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
   Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
@@ -54,7 +64,9 @@ from pathlib import Path
 from guildery.domain import episodes, moment, supervise_caps, supervision
 from guildery.service import _tick_escalate
 from guildery.service._tick_pass import Pass, Ports
+from guildery.service.identities import Charter
 from guildery.service.sessions import SessionError
+from guildery.service.supervision import landed_cards
 
 STEP = "3'' cards"
 CARD_AUTO_TRIES = supervision.AUTO_TRIES   # the supervision's restarts-spent class reads the same
@@ -66,7 +78,9 @@ MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is 
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
 _STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False, "held_since": "", "held_why": "",
-               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False}
+               "retry_day": "", "retries": 0, "retry_backed": "", "held_said": False,
+               "nudged": "",          # the run whose nudge waits in the queue (held): its delivery is the try
+               "closed": ""}          # the reason its session was closed for (_close_finished): not read again
 
 
 def cards(p: Pass, x: Ports) -> None:
@@ -82,7 +96,12 @@ def cards(p: Pass, x: Ports) -> None:
         p.log(f"cards: escalation sweep failed ({type(e).__name__}: {e})")
     if x.cards is None:
         return p.step(f"{STEP}: no card journal")
-    live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close" and not (j.children and j.validated)}
+    journals = x.cards.journals()
+    try:
+        _close_finished(p, x, journals)
+    except Exception as e:   # the closures never stop the step
+        p.log(f"cards: closing the finished cards failed ({type(e).__name__}: {e})")
+    live = {cid: j for cid, j in journals.items() if j.mode == "orchestrated" and j.verdict != "close" and not (j.children and j.validated)}
     if not live:
         return p.step(f"{STEP}: no orchestrated card")
     template = _template(p)
@@ -97,6 +116,52 @@ def cards(p: Pass, x: Ports) -> None:
         except Exception as e:   # one card never stops the others
             p.log(f"cards: {cid} failed ({type(e).__name__}: {e})")
     p.step(f"{STEP}: {len(live)} orchestrated card(s)" + "".join(f", {n} {what}" for what, n in done.items()))
+
+
+def _close_finished(p: Pass, x: Ports, journals: dict) -> None:
+    """The session of every orchestrated card that is finished is closed: `abandoned` on the Director's close (at once: its run
+    stopped), `delivered` on a validated mother card or a land.ok of improve-<id> (a drain: what was accepted is delivered first,
+    then the pass that finds it idle closes it). Once closed, the state file says so (`closed`) and the card is not read again."""
+    if x.identities is None:
+        return
+    orch = {cid: j for cid, j in journals.items() if j.mode == "orchestrated"}
+    due: dict[str, tuple[str, str]] = {}
+    for cid, j in orch.items():
+        if j.verdict == "close":
+            due[cid] = ("abandoned", "verdict close du Directeur")
+        elif j.children and j.validated:
+            due[cid] = ("delivered", "carte mère validée")
+    built = {cid: j.built_at for cid, j in orch.items() if cid not in due and j.built_at is not None}
+    if built:
+        since = min(built.values()).astimezone(moment.PARIS).date().isoformat()
+        for cid in sorted(landed_cards(p.home, set(built), since)):
+            due[cid] = ("delivered", f"bin/land improve-{cid} ok")
+    for cid, (reason, note) in sorted(due.items()):
+        st = _state(p, cid)
+        if st["closed"]:
+            continue
+        name = f"card-{cid}"
+        try:
+            view = x.identities.read(name)
+            if view.state == "open":
+                done = x.identities.close(name, reason, by="tick", note=note, drain=reason == "delivered")
+                state = done.state
+                if done.unsent:
+                    _mail(p, x, cid, "card-unsent", f"carte {cid} : sa session {name} est fermée ({reason}) ; messages non remis, rendus :\n"
+                          + "\n".join(f"- {m.at} · {m.sender} : {m.text}" for m in done.unsent))
+            elif view.state == "closing":
+                state = "closed" if any(c.what == "closed" for c in x.identities.tend(name)) else "closing"
+                reason = view.closure.reason if view.closure else reason
+            else:
+                state, reason = "closed", view.closure.reason if view.closure else reason
+        except SessionError as e:
+            if e.code != 1:
+                p.log(f"cards: {cid} close of {name} failed ({e.code}): {e.reason}")
+            continue
+        if state == "closed":
+            st["closed"] = reason
+            p.write(p.home / STATE.format(cid), st)
+            p.log(f"cards: {cid} closed ({reason})")
 
 
 def _template(p: Pass) -> str | None:
@@ -184,6 +249,20 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
            named: str | None = None) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
+    view = None
+    if not st["closed"] and x.identities is not None:
+        try:
+            view = x.identities.read(role)
+        except SessionError as e:
+            if e.code != 1:
+                raise
+    closed = st["closed"] or (view.closure.reason if view is not None and view.state != "open" and view.closure else "")
+    if closed:   # a finished card: its session takes nothing any more; what the Director wrote since is said, never lost
+        if len(answers) > st["told"]:
+            _mail(p, x, cid, "card-closed", f"carte {cid} fermée ({closed}) : réponse non remise : {_gist(answers[st['told']:])}. "
+                  "Sa session ne reprend plus ; ouvrir une nouvelle carte si un travail reste à faire.")
+            st["told"] = len(answers)
+        return
     doc = p.store.read(p.home / "operating/workers.json")
     focus = isinstance(doc, dict) and doc.get("card_focus") is True
     upto = next((i for i in range(st["told"], len(answers)) if answers[i].get("verdict") == "go"), len(answers)) if focus else len(answers)
@@ -214,32 +293,43 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     if upto > st["told"]:
         acted = True
         try:
-            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:upto], str(p.home)), sender="engine")
-            p.log(f"cards: {cid} {upto - st['told']} answer(s) told to {last.id} ({r.outcome})")
-            _say(p, x, cid, "told", run=last.id, why=_gist(answers[st["told"]:upto]))
+            r = x.identities.send(role, _relay(cid, answers[st["told"]:upto], str(p.home)), sender="engine", awaited=True,
+                                  key=f"answers-{upto}")
+            if r.duplicate:   # accepted by a pass that crashed before its cursor: never relayed twice
+                p.log(f"cards: {cid} answers up to {upto} already told ({r.outcome})")
+            else:
+                p.log(f"cards: {cid} {upto - st['told']} answer(s) told to {last.id} ({r.outcome})")
+                _say(p, x, cid, "told", run=last.id, why=_gist(answers[st["told"]:upto]))
             if r.outcome == "resumed":
                 _say(p, x, cid, "resume", run=r.run, why="réponse du Directeur")
                 st["held_said"] = False
+            if r.outcome == "held":
+                _held(p, x, cid, st, r.cause, r.reason)
             st["told"] = upto
             done["told"] = done.get("told", 0) + 1
-        except SessionError as e:   # Sessions.tell writes the message before any resume: unless it was invalid (2), it waits
+        except SessionError as e:   # the message is written before any resume: unless it was invalid (2), it waits
             if e.code != 2:
                 _say(p, x, cid, "told", run=last.id, why=_gist(answers[st["told"]:upto]))
                 st["told"] = upto
             if e.code == 3:
-                _held(p, x, cid, st, e)
+                _held(p, x, cid, st, e.cause, e.reason)
             p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
     if acted:
         return
-    if not last.running and any((p.runtime / "tell" / (last.session or last.id)).glob("*.md")):
+    if not last.running and view is not None and view.pending:
         try:
-            x.sessions.control.deliver(last.id)
-            done["delivered"] = done.get("delivered", 0) + 1
-            return
+            changes = x.identities.tend(role)
         except SessionError as e:
-            if e.code == 3:
-                _held(p, x, cid, st, e)
-            return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
+            return p.log(f"cards: {cid} deliver failed: {e.reason}")
+        for c in changes:
+            if c.what == "delivered":
+                done["delivered"] = done.get("delivered", 0) + 1
+                if st["nudged"] == last.id:   # the nudge a guard held: its delivery is the try
+                    _resumed(p, x, cid, st, last, c.run, done)
+            elif c.what == "held":
+                _held(p, x, cid, st, c.cause, c.reason)
+                p.log(f"cards: {cid} deliver held: {c.reason}")
+        return
     if last.running or (last.status == "stopped" and named != last.id):
         return
     waits = j.awaiting or j.ready or j.blocked or j.verdict == "later" or j.children
@@ -257,38 +347,53 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["capped_said"] = True
         return
     try:
-        s = x.sessions.open(role, _nudge(cid, last), resume=last.id)
+        s = x.identities.send(role, _nudge(cid, last), sender="engine", awaited=False, key=f"nudge-{last.id}")
     except SessionError as e:
         if e.code == 3:
-            _held(p, x, cid, st, e)
+            _held(p, x, cid, st, e.cause, e.reason)
             return p.log(f"cards: {cid} resume held: {e.reason}")
         st["respawns"] += 1
         return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
-    st["held_since"], st["held_why"] = "", ""
+    if s.outcome == "held":   # the nudge waits in the queue: 3 delivers it once the guard lifts, and that is the try
+        st["nudged"] = last.id
+        _held(p, x, cid, st, s.cause, s.reason)
+        return p.log(f"cards: {cid} resume held: {s.reason}")
+    if s.outcome != "resumed":
+        return p.log(f"cards: {cid} nudge of {last.id} {s.outcome}")
+    _resumed(p, x, cid, st, last, s.run, done)
+
+
+def _resumed(p: Pass, x: Ports, cid: str, st: dict, last, run: str, done: dict[str, int]) -> None:
+    """A nudge delivered: one try, one line of the action ledger, the `resume` line of the journal."""
+    st["held_since"], st["held_why"], st["nudged"] = "", "", ""
     st["respawns"] += 1   # counted first: a ledger line that fails never lets the next pass resume past CARD_AUTO_TRIES
     try:
-        p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=getattr(s, "id", None)))
+        p.store.append(p.home / episodes.ACTIONS, episodes.action(p.clock(), "tick", "resume", cid, run=run or None))
     except OSError as e:
         p.log(f"cards: {cid} resume not in the action ledger ({e})")
     st["held_said"] = False
-    _say(p, x, cid, "resume", run=s.id, why=f"reprise {st['respawns']}/{CARD_AUTO_TRIES}")
+    _say(p, x, cid, "resume", run=run, why=f"reprise {st['respawns']}/{CARD_AUTO_TRIES}")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
 
 
 def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:
+    charter = Charter(cwd=str(p.home), items=(f"proposal-{cid}",), dept="ops", run_budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
     try:
-        s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
-                            budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
+        sent = x.identities.send(role, _prompt(p, cid, j, template), sender="engine", charter=charter, key="start")
     except SessionError as e:
         if e.code == 3:
-            _held(p, x, cid, st, e)
+            _held(p, x, cid, st, e.cause, e.reason)
         p.log(f"cards: {cid} {'held' if e.code == 3 else 'not started'} ({e.code}): {e.reason}")
         return False
+    if sent.outcome != "started":   # held: the start waits in the identity's inbox, the next pass tries again
+        _held(p, x, cid, st, sent.cause or "held", sent.reason or sent.outcome)
+        p.log(f"cards: {cid} held ({sent.cause or sent.outcome}): {sent.reason}")
+        return False
     st["held_since"], st["held_why"] = "", ""
-    p.log(f"cards: {cid} session {role} started ({s.id})")
+    p.log(f"cards: {cid} session {role} started ({sent.run})")
     st["held_said"] = False
-    _say(p, x, cid, "start", run=s.id)
+    _say(p, x, cid, "start", run=sent.run)
     return True
 
 
@@ -303,13 +408,13 @@ def _say(p: Pass, x: Ports, cid: str, event: str, **fields) -> bool:
         return False
 
 
-def _held(p: Pass, x: Ports, cid: str, st: dict, e: SessionError) -> None:
+def _held(p: Pass, x: Ports, cid: str, st: dict, cause: str, reason: str) -> None:
     """A refusal of the limits: held since the first one (kept), its cause; said in the card's journal once, on the transition
     (`held_said` is cleared by the next start or resume)."""
     if not st["held_since"]:
-        st["held_since"], st["held_why"] = p.iso(), e.cause or "held"
+        st["held_since"], st["held_why"] = p.iso(), cause or "held"
     if not st["held_said"]:
-        st["held_said"] = _say(p, x, cid, "held", why=e.reason)
+        st["held_said"] = _say(p, x, cid, "held", why=reason)
 
 
 def _grants(p: Pass, cid: str) -> list[tuple[float, datetime | None]]:
