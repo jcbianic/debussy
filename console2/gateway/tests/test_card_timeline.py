@@ -1,4 +1,4 @@
-"""La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 17) : le lecteur pur `guildery.domain.card_time` nourri de ce que la
+"""La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 18) : le lecteur pur `guildery.domain.card_time` nourri de ce que la
 passerelle lit par ses verbes publics (le journal `exchanges.thread_of`, les runs `card-<id>` de `sessions.records`, `landing.events_of`, les nœuds d'agent de
 `dag.dag_view`), servi pour une carte orchestrée seulement ; et le fil d'Échanges, qui saute une ligne qu'il ne montre pas (`run`, `agent`, `check`)."""
 import json

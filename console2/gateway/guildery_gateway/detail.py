@@ -5,7 +5,7 @@ les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
 19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
-paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`) ; `timeline` : ses durées par phase (travail, attente du Director, système), pour la même carte (`timeline_of`, LOCAL-PATCHES.md n° 17). Absent : pistes, preuves (`unavailable` le dit).
+paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`) ; `timeline` : ses durées par phase (travail, attente du Director, système), pour la même carte (`timeline_of`, LOCAL-PATCHES.md n° 18). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 

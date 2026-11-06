@@ -814,7 +814,7 @@ class CardDagView(View):
     stats: DagStatsView
 
 
-# ── La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 17) : guildery.domain.card_time.Timeline, durées en secondes, instants ISO UTC ──
+# ── La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 18) : guildery.domain.card_time.Timeline, durées en secondes, instants ISO UTC ──
 TimelineSignalKind = Literal["refused", "held", "resume", "long_wait", "free_text"]
 
 
