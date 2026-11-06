@@ -23,6 +23,10 @@ a close, nor a mother card (it has child cards) the Director validated (delivere
   The mails of 4 and 5 are escalations (guildery.service._tick_escalate, SUP-14): the governor's, or one message in the Board
   Master's inbox while it holds them (SUP_BM on, SUP_BM_ACTS talk or on, not down, no PAUSE); said once whatever the route.
 
+While a short session `card-rebase-<id>` runs (opened by _tick_land on a land conflict, in the card's worktree), the card is
+left alone: no start, resume, tell, deliver or nudge, the step line counts it as « rebasing » (blocked and budget are still said),
+so two sessions never write the same worktree; the pass after it ended goes on as usual, the cursor unmoved.
+
 While `card_focus` is true in operating/workers.json (Mode présence), a Go not yet told is held: the relay stops before the first
 `go` past the cursor, which stays on it, and a card with such a Go is neither started nor resumed. Every other gesture, a Go
 already told and the runs it started go on; the held Go goes out when the mode is turned off.
@@ -105,7 +109,8 @@ def cards(p: Pass, x: Ports) -> None:
     done: dict[str, int] = {}
     for cid, j in live.items():
         try:
-            _card(p, x, cid, j, template, runs.get(f"card-{cid}", []), done)
+            _card(p, x, cid, j, template, runs.get(f"card-{cid}", []), done,
+                  rebasing=any(r.running for r in runs.get(f"card-rebase-{cid}", [])))
         except Exception as e:   # one card never stops the others
             p.log(f"cards: {cid} failed ({type(e).__name__}: {e})")
     p.step(f"{STEP}: {len(live)} orchestrated card(s)" + "".join(f", {n} {what}" for what, n in done.items()))
@@ -133,7 +138,7 @@ def _state(p: Pass, cid: str) -> dict:
     return {k: doc.get(k, v) if isinstance(doc.get(k, v), type(v)) else v for k, v in _STATE_KEYS.items()}
 
 
-def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[str, int]) -> None:
+def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[str, int], rebasing: bool = False) -> None:
     role = f"card-{cid}"
     st = _state(p, cid)
     before = json.dumps(st, sort_keys=True)
@@ -156,11 +161,12 @@ def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[
             st["respawns"], st["capped_said"] = 0, False
             named = str(doc["run"]) if doc.get("run") else None
     try:
-        _deliver(p, x, cid, j)
+        if not rebasing:   # the branch is not pushed while card-rebase-<id> rewrites it
+            _deliver(p, x, cid, j)
     except Exception as e:   # a delivery that fails never stops the card's session
         p.log(f"cards: {cid} delivery failed ({type(e).__name__}: {e})")
     try:
-        _drive(p, x, cid, j, template, runs, st, role, done, named)
+        _drive(p, x, cid, j, template, runs, st, role, done, named, rebasing)
     finally:
         if json.dumps(st, sort_keys=True) != before:
             p.write(p.home / STATE.format(cid), st)
@@ -197,7 +203,7 @@ def _retry_refusal(p: Pass, cid: str, doc: dict, st: dict) -> str:
 
 
 def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int],
-           named: str | None = None) -> None:
+           named: str | None = None, rebasing: bool = False) -> None:
     last = runs[0] if runs else None
     answers = _answers(x, cid)
     doc = p.store.read(p.home / "operating/workers.json")
@@ -217,6 +223,9 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["budget_said"] = True
         return
     st["budget_said"] = False
+    if rebasing:   # the land tick's short session card-rebase-<id> works the worktree: nothing is started, resumed, told or delivered
+        done["rebasing"] = done.get("rebasing", 0) + 1
+        return
     if last is None:
         if held:
             done["held"] = done.get("held", 0) + 1
