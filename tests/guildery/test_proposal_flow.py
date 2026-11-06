@@ -976,6 +976,22 @@ class IntakeWithoutProject(Case):
         self.assertEqual(self.gh.queries[-1]["q"], "is:issue is:open assignee:me repo:acme/shop")
 
 
+class InstanceContexts(Case):
+    """The Mauricio instance's own context files, as the repository ships them (never the live home's)."""
+    def test_tempo_declares_orchestrated_cards_on_selfs_steps(self):
+        from guildery.domain.stage import SELF_WORKFLOW
+        tempo_file = Path(__file__).resolve().parents[2] / "instances/mauricio/contexts/tempo.json"
+        shutil.copy(tempo_file, self.put("contexts/tempo.json", ""))
+        tempo = {c.id: c for c in self.flow.contexts()}["tempo"]
+        self.assertEqual(json.loads(tempo_file.read_text())["board"]["cards"], "orchestrated")
+        self.assertIsNone(tempo.cards)   # declared, not wired: no mode yet
+        self.assertEqual([s.id for s in tempo.steps], ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed", "rejected"])
+        labels = {s.id: s.label for s in tempo.steps}
+        self.assertEqual({k: labels[k] for k in ("landing", "delivered", "closed")}, {"landing": "PR vers staging", "delivered": "Livré sur staging", "closed": "Fermée"})
+        self.assertLessEqual({s.id for s in SELF_WORKFLOW}, {s.id for s in tempo.steps})
+        self.assertEqual(self.warned, [])
+
+
 class ForTree(unittest.TestCase):
     def test_the_real_adapters_read_a_throwaway_state_and_the_callers_warn_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:

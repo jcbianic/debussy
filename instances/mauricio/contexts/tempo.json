@@ -1,5 +1,5 @@
 {
-  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired for delivery. repo.clone is the Director's working copy, the product checkout of instance.conf, where a card of this context is built: once the context is wired with a branches.tag, the engine fetches origin there, pushes a card's branch only once the Director validated it, and adds worktrees under .worktrees/<card id>-<tag>-<slug>, cut from origin/<pr_target> (guildery.service.card_journal). The console v2 gateway reads this file read-only (console2/MAPPING.md § 25): the context, its workflow steps and, through gh list reads of repo.github, its board cards. board.issues false: no issue is a card by itself (proposal 2026-11-04-d11); board.prs false: no PR is either (Director, 2026-11-06), a PR only shows through the native card whose branch it carries. intake without project nor assignee: every open issue of repo.github but a bot's (Renovate's Dependency Dashboard), in one group « À cadrer » (the Entrées modal of the Tempo board); a Go makes one an idea of this context, which follows the self flow (framing by AIOps, then the verdict). Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
+  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired for delivery. repo.clone is the Director's working copy, the product checkout of instance.conf, where a card of this context is built: once the context is wired with a branches.tag, the engine fetches origin there, pushes a card's branch only once the Director validated it, and adds worktrees under .worktrees/<card id>-<tag>-<slug>, cut from origin/<pr_target> (guildery.service.card_journal). The console v2 gateway reads this file read-only (console2/MAPPING.md § 25): the context, its workflow steps and, through gh list reads of repo.github, its board cards. board.issues false: no issue is a card by itself (proposal 2026-11-04-d11); board.prs false: no PR is either (Director, 2026-11-06), a PR only shows through the native card whose branch it carries. intake without project nor assignee: every open issue of repo.github but a bot's (Renovate's Dependency Dashboard), in one group « À cadrer » (the Entrées modal of the Tempo board); a Go makes one an idea of this context, which follows Self's steps (framing, the verdict, Go, building, validation, landing, delivered, closed or rejected, without review). board.cards orchestrated: once the context is wired (status wired), its cards are orchestrated cards (an idea or a Go arms one, console2/MAPPING.md § 28); declared, not wired, it has no card mode yet. Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
   "id": "tempo",
   "label": "Tempo",
   "status": "declared-not-wired",
@@ -16,7 +16,8 @@
   "merge": "manual",
   "board": {
     "issues": false,
-    "prs": false
+    "prs": false,
+    "cards": "orchestrated"
   },
   "intake": {
     "groups": [
@@ -32,13 +33,13 @@
       { "id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict" },
       { "id": "go-sent", "label": "Go transmis", "waitCause": "governor" },
       { "id": "building", "label": "Construction" },
-      { "id": "review", "label": "Review" },
       { "id": "validation", "label": "À valider", "waitCause": "verdict" },
       { "id": "landing", "label": "PR vers staging" },
       { "id": "delivered", "label": "Livré sur staging" },
+      { "id": "closed", "label": "Fermée" },
       { "id": "rejected", "label": "Rejeté" }
     ],
-    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building", "review"], ["validation"], ["landing"], ["delivered"], ["rejected"]]
+    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building"], ["validation"], ["landing"], ["delivered"], ["closed", "rejected"]]
   },
   "train": [
     { "id": "work", "label": "Branche de travail", "kind": "work" },

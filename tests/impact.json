@@ -1400,6 +1400,7 @@
   "instances/": [
    "tests/bin/test_delivery_base.py",
    "tests/test_instance_guildery.py",
+   "tests/guildery/test_proposal_flow.py",
    "tests/test_instance_mauricio.py",
    "tests/test_layers.py",
    "tests/test_roots.py"
