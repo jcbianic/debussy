@@ -116,8 +116,15 @@ class Fold(unittest.TestCase):
     def test_armed_sets_mode_last_wins(self):
         j = Lines().armed("orchestrated", "a").fold()
         self.assertEqual((j.mode, j.idea), ("orchestrated", "a"))
+        self.assertEqual(Lines().armed("orchestrated").armed("orchestrated", "b").fold().idea, "b")
+
+    def test_an_armed_line_with_mode_classic_is_a_fault_and_arms_nothing(self):
+        """The classic cards' code is retired: the only mode is orchestrated, a classic line is skipped by fold (no such card)."""
+        line = Lines().armed("classic").rows[0]
+        self.assertEqual(L.entry_faults(line), ["mode: one of orchestrated"])
+        self.assertEqual(Lines().armed("classic").fold().mode, "")
         self.assertEqual(Lines().armed("classic").armed("orchestrated", "b").fold().idea, "b")
-        self.assertEqual(Lines().armed("orchestrated").armed("classic").fold().mode, "classic")
+        self.assertEqual(Lines().armed("orchestrated", "a").armed("classic", "z").fold().idea, "a")
 
     def test_frame_with_questions_awaits(self):
         j = Lines().armed().frame("q1", "q2").fold()
@@ -263,9 +270,9 @@ class Reframing(unittest.TestCase):
 
 
 class Refusal(unittest.TestCase):
-    def test_unknown_and_classic(self):
+    def test_unknown(self):
         self.assertEqual(L.refusal(L.Journal(), "say"), "carte inconnue")
-        self.assertIn("classic", L.refusal(Lines().armed("classic").fold(), "say"))
+        self.assertEqual(L.refusal(Lines().armed("classic").fold(), "say"), "carte inconnue")   # a classic line arms nothing
 
     def test_free_verbs(self):
         j = Lines().armed().fold()
@@ -310,7 +317,6 @@ class AnswerRefusal(unittest.TestCase):
     def test_a_closed_card_takes_no_answer_and_an_unknown_one_neither(self):
         self.assertEqual(L.refusal(Lines().armed().frame("q1").answer(verdict="close").fold(), "answer", question="q1"), "carte fermée")
         self.assertEqual(L.refusal(Lines().fold(), "answer"), "carte inconnue")
-        self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "answer"))
 
 
 class SupervisorNote(unittest.TestCase):
@@ -347,7 +353,6 @@ class SupervisorNote(unittest.TestCase):
         for r in (Lines().armed(), Lines().armed().frame("q1"), Lines().armed().frame().go().build().add("ready")):
             self.assertIsNone(L.refusal(r.fold(), "note"))
         self.assertEqual(L.refusal(Lines().armed().frame().answer(verdict="close").fold(), "note"), "carte fermée")
-        self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "note"))
         self.assertEqual(L.refusal(L.Journal(), "note"), "carte inconnue")
 
 
@@ -435,26 +440,23 @@ class TimingKinds(unittest.TestCase):
         self.assertGreater(with_.last_at, without.last_at)   # a timing line is a line: it moves last_at only
 
 
-class BoardMode(unittest.TestCase):
-    def test_board_mode_is_orchestrated_unless_classic_or_the_prompt_is_missing(self):
+class OnlyOrchestrated(unittest.TestCase):
+    def test_the_only_mode_is_orchestrated_and_there_is_no_board_mode(self):
         self.assertEqual(L.ORCHESTRATOR, "operating/prompts/orchestrator.md")
-        for raw, installed, want in [
-            (None, True, "orchestrated"), ("", True, "orchestrated"), ("orchestrated", True, "orchestrated"),
-            ("fancy", True, "orchestrated"), ("classic", True, "classic"),
-            (None, False, "classic"), ("", False, "classic"), ("orchestrated", False, "classic"),
-            ("fancy", False, "classic"), ("classic", False, "classic"),
-        ]:
-            with self.subTest(raw=raw, installed=installed):
-                self.assertEqual(L.board_mode(raw, installed), want)
+        self.assertEqual(L.MODES, ("orchestrated",))
+        self.assertFalse(hasattr(L, "board_mode"))
 
 
 class Source(unittest.TestCase):
-    """SUP-13: an armed line may say who proposed the card (`source`, one of SOURCES: the Board Master); fold keeps it."""
+    """SUP-13: an armed line may say who proposed the card (`source`, one of SOURCES: the Board Master, or a retro, production or ux
+    proposal a Go armed); fold keeps it."""
 
     def test_a_known_source_is_well_formed_an_unknown_one_is_a_fault(self):
         row = Lines().armed().rows[0]
-        self.assertEqual(L.entry_faults(row | {"source": "boardmaster"}), [])
-        self.assertEqual(L.entry_faults(row | {"source": "retro"}), [f"source: one of {'|'.join(L.SOURCES)}"])
+        for source in ("boardmaster", "retro", "production", "ux"):
+            with self.subTest(source=source):
+                self.assertEqual(L.entry_faults(row | {"source": source}), [])
+        self.assertEqual(L.entry_faults(row | {"source": "fancy"}), [f"source: one of {'|'.join(L.SOURCES)}"])
 
     def test_fold_keeps_the_source_of_the_last_armed_line(self):
         lines = Lines().armed()
@@ -500,7 +502,7 @@ class Split(unittest.TestCase):
         child.rows[0]["parent"] = "2026-11-06-d5"
         self.assertIn("sous-carte", L.refusal(child.fold(), "split"))
         self.assertEqual(L.refusal(Lines().armed().answer(verdict="close").fold(), "split"), "carte fermée")
-        self.assertIn("classic", L.refusal(Lines().armed("classic").fold(), "split"))
+        self.assertEqual(L.refusal(Lines().armed("classic").fold(), "split"), "carte inconnue")   # a classic line is a fault: no card
 
     def test_a_mother_is_not_framed_and_validates_without_go_nor_proof(self):
         j = self.mother(2).fold()

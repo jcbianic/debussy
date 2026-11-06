@@ -1,19 +1,19 @@
 """Les gestes du Director sur une carte orchestrée (MAPPING.md § 29) : la réponse à une question ouverte (cadrage ou `card ask` en construction),
-le verdict d'une demande de validation, le message libre (`message`), tous écrits dans le journal de la carte ; `message` refusé sur une carte classique."""
+le verdict d'une demande de validation, le message libre (`message`), tous écrits dans le journal de la carte ; un message, une réponse ou un lot refusés sur une carte archivée (sans journal)."""
 import json
 
 import pytest
 from conftest import DAY, HOME, proposal
-from test_card_exchanges import ID, CLASSIC, JOURNAL, QUESTIONS, ask, full, line, write   # noqa: F401 (fixtures)
+from test_card_exchanges import ID, ARCHIVED, JOURNAL, QUESTIONS, ask, full, line, write   # noqa: F401 (fixtures)
 from test_commands import gw, post, signed_in, tree, wakes, written   # noqa: F401 (fixtures)
 
 
 @pytest.fixture(autouse=True)
 def cards():
     proposal(ID, "Carte orchestrée", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     yield
-    for p in (JOURNAL, HOME / f"runtime/cards/{ID}.retry", HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+    for p in (JOURNAL, HOME / f"runtime/cards/{ID}.retry", HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json"):
         p.unlink(missing_ok=True)
 
 
@@ -97,10 +97,10 @@ def test_a_batch_is_checked_whole_before_any_write(wakes):   # noqa: F811
     assert post(gw(), batch(ok, {"question": "f2", "optionId": "a"})).status_code == 409 and len(lines()) == n   # one already answered: whole batch refused
 
 
-def test_a_batch_on_a_classic_card_is_a_conflict(wakes):   # noqa: F811
-    r = post(gw(), {"kind": "answers", "task": CLASSIC, "answers": [{"question": "f1", "optionId": "a"}]})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
-    assert written() == [] and not (HOME / "memory/log/cards" / f"{CLASSIC}.jsonl").exists() and wakes == []
+def test_a_batch_on_an_archived_card_is_a_conflict(wakes):   # noqa: F811
+    r = post(gw(), {"kind": "answers", "task": ARCHIVED, "answers": [{"question": "f1", "optionId": "a"}]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "carte archivée" in r.json()["error"]["message"]
+    assert written() == [] and not (HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl").exists() and wakes == []
 
 
 def test_a_batch_stopped_by_an_io_error_still_wakes_and_says_how_many_lines_landed(wakes, monkeypatch):   # noqa: F811
@@ -145,10 +145,17 @@ def test_a_free_message_is_a_text_only_answer_line(wakes):   # noqa: F811
     assert not {"verdict", "question", "option"} & set(last) and written() == [] and wakes == [1]
 
 
-def test_a_message_on_a_classic_card_is_a_conflict_and_writes_nothing(wakes):   # noqa: F811
-    r = post(gw(), {"kind": "message", "task": CLASSIC, "text": "bonjour"})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
-    assert written() == [] and not (HOME / "memory/log/cards" / f"{CLASSIC}.jsonl").exists() and wakes == []
+def test_a_message_on_an_archived_card_is_a_conflict_and_writes_nothing(wakes):   # noqa: F811
+    r = post(gw(), {"kind": "message", "task": ARCHIVED, "text": "bonjour"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "carte archivée" in r.json()["error"]["message"]
+    assert written() == [] and not (HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl").exists() and wakes == []
+
+
+def test_an_answer_on_an_archived_card_is_a_conflict_and_writes_no_inbox_file(wakes):   # noqa: F811
+    r = post(gw(), {"kind": "answer", "task": ARCHIVED, "question": "f1", "optionId": "a"})
+    assert r.status_code == 409 and "carte archivée" in r.json()["error"]["message"]
+    assert written() == [] and not (HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl").exists() and wakes == []
+    assert post(gw(), {"kind": "answer", "task": "inconnue-1", "question": "f1", "optionId": "a"}).status_code == 400
 
 
 def test_a_message_is_checked_before_any_write(wakes):   # noqa: F811
@@ -181,12 +188,12 @@ def view(task):
     return next(c for c in gw().get("/api/state").json()["cards"] if c["task"] == task)
 
 
-def test_an_orchestrated_card_says_its_mode_phase_and_reason_and_a_classic_one_does_not(wakes):   # noqa: F811
+def test_an_orchestrated_card_says_its_mode_phase_and_reason_and_an_archived_one_does_not(wakes):   # noqa: F811
     full()
     v = view(ID)
     assert v["orchestrated"]["phase"] == "Preuves" and v["orchestrated"]["why"] and v["orchestrated"]["who"]
     assert "validating" not in v["orchestrated"]
-    assert "orchestrated" not in view(CLASSIC)
+    assert "orchestrated" not in view(ARCHIVED)
 
 
 def test_a_validation_request_marks_the_card_validating(wakes):   # noqa: F811

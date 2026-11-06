@@ -1,5 +1,5 @@
 """Step 2c land for an orchestrated card: its branch improve-<id> is landed once its journal says `ready` and no run of card-<id> goes,
-the same gates as a classic one, what bin/land says told to its session and not mailed to the governor. The Beat fixture of test_heartbeat."""
+the proof and validation gates, what bin/land says told to its session and not mailed to the governor. The Beat fixture of test_heartbeat."""
 import json
 import sys
 import unittest
@@ -103,11 +103,21 @@ class Readiness(Orchestrated):
         self.land()
         self.assertEqual(len(self.runs), 1)
 
-    def test_a_classic_improve_session_still_needs_its_own_done_run(self):
-        self.session("r9", SLUG, "", NOW - timedelta(hours=2), status="failed")
-        self.line("armed", "engine", mode="classic", idea="x", context="")
+    def test_a_branch_with_a_done_improve_run_and_no_journal_is_not_landed(self):
+        """The classic « latest improve run done » path is retired: only a journal that says ready lands a branch."""
+        self.session("r9", SLUG, "", NOW - timedelta(hours=2), status="done")
+        self.land()
+        self.assertEqual((self.runs, self.mails()), ([], {}))
+        self.line("armed", "engine", mode="classic", idea="x", context="")   # a classic line is a fault: no card either
         self.land()
         self.assertEqual(self.runs, [])
+
+    def test_an_improve_session_at_work_does_not_hold_a_ready_journal_back(self):
+        """A ready journal and no run of card-<id> going: landed whatever an improve-<id> record says."""
+        self.ready()
+        self.session("r9", SLUG, "", NOW - timedelta(hours=1), status="running")
+        self.land()
+        self.assertEqual(len(self.runs), 1)
 
     def test_a_ux_card_waits_for_the_validation_without_any_mail_or_tell(self):
         self.ready()
@@ -671,7 +681,7 @@ class ContextClosure(Delivered):
 
 class Routed(Orchestrated):
     """SUP-14: with SUP_BM on and SUP_BM_ACTS talk, what bin/land or the gates say about an orchestrated card with no run of
-    card-<id> is one message in the Board Master's inbox, no governor mail; a classic card and the hold keep their path."""
+    card-<id> is one message in the Board Master's inbox, no governor mail; the hold keeps its path."""
 
     def beat(self, **kw):
         h = super().beat(**{"conf": 'SUP_BM="on" SUP_BM_ACTS="talk"\n', **kw})
@@ -702,11 +712,7 @@ class Routed(Orchestrated):
         [f] = self.bm_inbox()
         self.assertIn(f"key land-{SLUG}", f.read_text())
 
-    def test_a_classic_card_and_a_hold_keep_the_governor_mail(self):
-        self.session("r9", SLUG, "", NOW - timedelta(hours=2), status="done")
-        self.proposal(proof={"types": ["capture"]})
-        self.land()
-        self.assertEqual(list(self.mails()), [f"proof-{SLUG}.md"])
+    def test_a_hold_keeps_the_governor_mail(self):
         self.ready()
         self.put(f"runtime/land.hold/{SLUG}", "")
         self.land()

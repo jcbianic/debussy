@@ -43,7 +43,7 @@ runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
 expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
 no open Board Master card on it, supervise_caps.evidence_refusal; only the ids those incidents back kept, supervise_caps.cited; dropped through the `ideas` port, ProposalFlow.idea on the
-orchestrated path with source boardmaster whatever the board's card_mode; one line of memory/log/supervision/proposals.jsonl).
+orchestrated path with source boardmaster; one line of memory/log/supervision/proposals.jsonl).
 SUP-17: postmortem (both kinds, 1 per wake, passes SUP_BM_ACTS=off: it writes only the caller's own report): the judgment JSON
 of a task-master's own retired instance's post-mortem, or the Board Master's of the oldest roll-up waiting at `facts`
 (Postmortems.judge: kept where its evidence holds, once); a retired instance's `memo` is refused, so the `## Retired` table

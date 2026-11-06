@@ -4,7 +4,7 @@ import json
 
 import pytest
 from conftest import DAY, HOME, proposal, put
-from test_card_exchanges import CLASSIC, ID, JOURNAL, QUESTIONS, line, write   # noqa: F401 (fixtures)
+from test_card_exchanges import ARCHIVED, ID, JOURNAL, QUESTIONS, line, write   # noqa: F401 (fixtures)
 from test_commands import gw, restore, signed_in, tree   # noqa: F401 (fixtures)
 
 from guildery_gateway import dag as dag_mod
@@ -17,9 +17,9 @@ TRANSCRIPT = HOME / "claude" / f"{SESSION}.jsonl"
 def cards():
     dag_mod.forget()
     proposal(ID, "Carte orchestrée", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     yield
-    for p in (JOURNAL, HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+    for p in (JOURNAL, HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json"):
         p.unlink(missing_ok=True)
 
 
@@ -153,10 +153,10 @@ def test_a_card_with_no_run_yet_still_answers(restore):   # noqa: F811
     assert d["runs"] == [] and d["live"] is False and d["nodes"][0]["label"] == "Armée"
 
 
-def test_a_classic_unknown_or_malformed_task_is_404(restore):   # noqa: F811
+def test_an_archived_unknown_or_malformed_task_is_404(restore):   # noqa: F811
     journal()
     c = gw()
-    assert c.get(f"/api/card/{CLASSIC}/dag").status_code == 404
+    assert c.get(f"/api/card/{ARCHIVED}/dag").status_code == 404
     assert c.get(f"/api/card/{DAY}-zz/dag").status_code == 404
     assert c.get("/api/card/a.b/dag").status_code == 404
     assert c.get("/api/card/..%2Fx/dag").status_code == 404
@@ -229,12 +229,12 @@ def test_a_missing_or_malformed_agent_is_404(restore, agent):   # noqa: F811
     assert thread(gw(), agent).status_code == 404
 
 
-def test_a_classic_unknown_or_transcriptless_card_has_no_thread(restore):   # noqa: F811
+def test_an_archived_unknown_or_transcriptless_card_has_no_thread(restore):   # noqa: F811
     journal()
     transcript()
     record(1, "10:00", "10:20")
     c = gw()
-    assert thread(c, task=CLASSIC).status_code == 404
+    assert thread(c, task=ARCHIVED).status_code == 404
     assert thread(c, task=f"{DAY}-zz").status_code == 404
     assert thread(c, task="a.b").status_code == 404
     assert thread(c, task="..%2Fx").status_code == 404

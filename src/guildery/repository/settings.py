@@ -18,7 +18,7 @@ Guildery's own settings depend on, which are done here, in the file's order:
 4. the Director's budget instruction (operating/budget.json, valid until its own
    `until`) over the weekly and five-hour caps, the drive period and the pool,
 5. DRIVE_MAX_WORKERS, which the conf's pool_counts() computes from the files of
-   runtime/pool/improve/ (a live pid each) and runtime/improve-queue/.
+   runtime/pool/improve/ (a live pid each).
 
 Not read: the secrets file and the shell functions. The operating/ JSON files are
 handed over raw by `operating()`.
@@ -416,21 +416,17 @@ class _Reader:
             v["AUTO_MAX"] = str(max(int(v["AUTO_MAX"]), 3))
 
     def pool_counts(self) -> None:
-        """The conf's pool_counts(): IMPROVE_RUNNING, IMPROVE_QUEUED and DRIVE_MAX_WORKERS."""
+        """The conf's pool_counts(): IMPROVE_RUNNING and DRIVE_MAX_WORKERS."""
         v = self.values
-        running = queued = 0
-        pool, queue = Path(v.get("POOL_IMPROVE_DIR", "")), Path(v.get("IMPROVE_QUEUE_DIR", ""))
+        running = 0
+        pool = Path(v.get("POOL_IMPROVE_DIR", ""))
         for f in pool.glob("*") if v.get("POOL_IMPROVE_DIR") else ():
             try:
                 os.kill(int(f.name), 0)
                 running += 1
             except (OSError, ValueError, OverflowError):
                 pass
-        for f in queue.glob("*") if v.get("IMPROVE_QUEUE_DIR") else ():
-            queued += f.is_file()
-        pool_max, improve_max = int(v.get("POOL_MAX") or 0), int(v.get("IMPROVE_MAX") or 0)
-        free = pool_max - improve_max if queued else pool_max - running
-        v.update(IMPROVE_RUNNING=str(running), IMPROVE_QUEUED=str(queued), DRIVE_MAX_WORKERS=str(max(free, 0)))
+        v.update(IMPROVE_RUNNING=str(running), DRIVE_MAX_WORKERS=str(max(int(v.get("POOL_MAX") or 0) - running, 0)))
 
 
 def _sh(x: Any) -> str:

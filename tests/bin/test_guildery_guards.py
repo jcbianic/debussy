@@ -1,4 +1,4 @@
-"""bin/guildery's raw session verbs are no supervisor's: `spawn`, `stop`, `archived`, `send`, `reconcile`, `card-mode` and
+"""bin/guildery's raw session verbs are no supervisor's: `spawn`, `stop`, `archived`, `send`, `reconcile` and
 `improve-where` from a tm-*, boardmaster or dispatch-* session are 3, nothing done (its own verbs, `supervise stop` and the
 wake, hold the caps and guards); the runner's internal verbs (`_watch`, `_finish`, `_reap`, `_cloudwatch`) are 3 unless they
 name the caller's own run, told by the process tree: the run's runner (its record's pid) is the caller's parent (`_watch`,
@@ -56,8 +56,8 @@ class RawVerbs(Sup):
         self.assertEqual(self.cli("stop", other.id)[0], 0)
 
     def test_a_supervisor_s_other_raw_verbs_are_3(self):
-        """Review 2, Q3: `send`, `reconcile`, `card-mode` and `improve-where` skip the supervise verbs' caps too."""
-        for args in (("send", "governor", "hello"), ("reconcile",), ("card-mode",), ("card-mode", "classic"),
+        """Review 2, Q3: `send`, `reconcile` and `improve-where` skip the supervise verbs' caps too."""
+        for args in (("send", "governor", "hello"), ("reconcile",),
                      ("improve-where",), ("improve-where", "cloud")):
             with self.subTest(args=args):
                 code, out, err = self.cli(*args, sid="S-tm")

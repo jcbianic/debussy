@@ -272,8 +272,7 @@ cmd_spawn() {
   fi
   # Auto-amélioration suspendue (operating/NO_IMPROVE, directive of the
   # Director 2026-10-08): no improve-* starts, a resume included, --force or
-  # not. Refused here, before the improve pool below, so no Go is put in
-  # runtime/improve-queue/ either.
+  # not. Refused here, before the improve pool below.
   if [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] && [[ $role == improve-* ]]; then
     motif=$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q}' "$GUILDERY_HOME/operating/NO_IMPROVE")
     echo "refusing to spawn $role: auto-amélioration en pause (operating/NO_IMPROVE)${motif:+ : $motif}; wait for the Director to lift it, don't retry" >&2
@@ -317,23 +316,20 @@ cmd_spawn() {
   fi
   # The global pool (proposal 2026-10-06-d24, guildery.conf pool_counts): an
   # improve-*, a resume included, starts if m < IMPROVE_MAX and w + m < POOL_MAX
-  # (m: improve-* running, w: chantiers running), --force or not; otherwise its
-  # Go waits in runtime/improve-queue/<id> (the first refusal's date kept) and
-  # the tick sends the governor a « relance » mail once a place frees. A start
-  # leaves runtime/pool/improve/<pid> (the runner's pid, this one's until it
-  # runs), removed when the session ends; one check at a time (the .lock).
+  # (m: improve-* running, w: chantiers running), --force or not; otherwise it is
+  # refused with exit 3 and nothing is queued. A start leaves
+  # runtime/pool/improve/<pid> (the runner's pid, this one's until it runs),
+  # removed when the session ends; one check at a time (the .lock).
   local pool_mark=""
   if [[ $role == improve-* ]]; then
-    mkdir -p "$POOL_IMPROVE_DIR" "$IMPROVE_QUEUE_DIR"
+    mkdir -p "$POOL_IMPROVE_DIR"
     exec 7>"$POOL_IMPROVE_DIR.lock"; flock 7
     pool_counts
     local w; w=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -s '[.[] | select(.status == "running" and .worker == true)] | length')
     if [ "$IMPROVE_RUNNING" -ge "$IMPROVE_MAX" ] || [ $(( w + IMPROVE_RUNNING )) -ge "$POOL_MAX" ]; then
-      [ -e "$IMPROVE_QUEUE_DIR/${role#improve-}" ] || now > "$IMPROVE_QUEUE_DIR/${role#improve-}"
-      echo "refusing to spawn $role: pool plein pour l'auto-amélioration ($IMPROVE_RUNNING/$IMPROVE_MAX, total $(( w + IMPROVE_RUNNING ))/$POOL_MAX) : ton Go est mis en file, ne relance pas" >&2
+      echo "refusing to spawn $role: pool plein pour l'auto-amélioration ($IMPROVE_RUNNING/$IMPROVE_MAX, total $(( w + IMPROVE_RUNNING ))/$POOL_MAX) : rien n'est mis en file" >&2
       exit 3
     fi
-    rm -f "$IMPROVE_QUEUE_DIR/${role#improve-}"
     pool_mark=$POOL_IMPROVE_DIR; : > "$pool_mark/$$"
     exec 7>&-
   fi

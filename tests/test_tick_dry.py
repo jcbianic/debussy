@@ -225,7 +225,7 @@ class TickDryRun(unittest.TestCase):
         (self.home / "instance.conf").write_text('GOVERNOR_TURNS_MAX="1"\n')
         self.assertEqual(self.turns_at_4b(), ["    act: bin/converse governor dept-governor"])
 
-    def idle_auto(self, pool: dict, queued: bool, used: float = 10, before: float = 9.9) -> str:
+    def idle_auto(self, pool: dict, used: float = 10, before: float = 9.9) -> str:
         """The drive line of a dry run where everything but the idle rule lets an
         auto mail go: a routine on, the machine and the disk read as keeping up,
         AUTO_MODE idle on `pool`; the week at `used` % now and `before` % two
@@ -237,9 +237,6 @@ class TickDryRun(unittest.TestCase):
         for p in ("operating/routines.json", "operating/workers.json"):   # in the auto key: one state across runs
             os.utime(h / p, (1_790_000_000,) * 2)
         (h / "instance.conf").write_text('MIN_FREE_GIB="0" DRIVE_LOAD_PER_CORE_MAX="1000" DRIVE_CPU_WAIT_MAX="100"\n')
-        if queued:   # a Go refused for a full pool: the chantiers borrow no improve place
-            (h / "runtime/improve-queue").mkdir(parents=True, exist_ok=True)
-            (h / "runtime/improve-queue/2026-10-07-d9").write_text("2026-10-07T08:00:00+02:00\n")
         # Two hours ago the week was at `before`, now at `used`: the rate of the projection.
         u = json.loads(self.usage.read_text())
         u["seven_day"]["utilization"] = used
@@ -252,14 +249,14 @@ class TickDryRun(unittest.TestCase):
         return next(l for l in lines if l.startswith("    drive: "))
 
     def test_idle_auto_goes_on_while_more_slots_are_free_than_kept(self):
-        # pool 5, improve 1, no Go waiting: 5 chantier slots, 0 running.
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        # pool 5, improve 1, nothing running: 5 chantier slots, 0 running.
+        drive = self.idle_auto({"pool": 5, "improve": 1})
         self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
         self.assertNotIn("no auto", drive)
 
     def test_idle_auto_refused_when_free_slots_are_only_the_kept_one(self):
-        # pool 2, improve 1, a Go waiting: the chantiers' cap is 1, its one free slot kept.
-        drive = self.idle_auto({"pool": 2, "improve": 1}, queued=True)
+        # pool 1, nothing running: the chantiers' cap is 1, its one free slot kept.
+        drive = self.idle_auto({"pool": 1, "improve": 0})
         self.assertIn("no auto: 1 slot(s) libre(s), 1 gardé(s) pour la release", drive)
 
     def test_an_auto_start_waiting_in_the_queue_counts_against_auto_max(self):
@@ -271,10 +268,10 @@ class TickDryRun(unittest.TestCase):
             "queued_at": "2026-10-22T20:29:40Z", "role": name, "reason": "gap", "prompt": f"{name}.prompt.md",
             "args": ["--model", "default", "--release", rel]}))
         entry("20261022T202940-1-build-1", "1.5.1")
-        self.assertNotIn("no auto", self.idle_auto({"pool": 5, "improve": 1}, queued=False))
+        self.assertNotIn("no auto", self.idle_auto({"pool": 5, "improve": 1}))
         entry("20261022T202941-2-build-2833", "auto/2026-10-26")
         self.assertIn("no auto: 1/1 auto chantiers (dont 1 en file)",
-                      self.idle_auto({"pool": 5, "improve": 1}, queued=False))
+                      self.idle_auto({"pool": 5, "improve": 1}))
 
     def auto_after_mail(self, age_h: float, key: str | None = None, **change) -> str:
         """The drive line once runtime/drive/auto.key holds the state the previous
@@ -284,7 +281,7 @@ class TickDryRun(unittest.TestCase):
         held = self.home / "runtime/drive/auto.key"
         for p in (session, budget, held):
             p.unlink(missing_ok=True)
-        first = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        first = self.idle_auto({"pool": 5, "improve": 1})
         branch = re.search(r"sinon (auto/\S+),", first).group(1)
         at = int(time.time() - age_h * 3600)
         if key is None:
@@ -299,7 +296,7 @@ class TickDryRun(unittest.TestCase):
         if change.get("burn"):
             until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
             budget.write_text(json.dumps({"five_hour": {"mode": "burn", "until": until}}))
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        drive = self.idle_auto({"pool": 5, "improve": 1})
         self.held_at = datetime.fromtimestamp(at, ZoneInfo("Europe/Paris")).strftime("%H:%M")
         return drive
 
@@ -350,14 +347,14 @@ class TickDryRun(unittest.TestCase):
     def test_auto_goes_when_the_week_is_behind_the_line_though_little_is_lost(self):
         # 96 h of 168 gone: the line is at 57.1 %, the week at 52.1 % (5 points
         # behind); at 0.6 %/h for the 72 h left, ~5 % lost, under AUTO_MIN_LOST_PCT.
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=52.1, before=50.9)
+        drive = self.idle_auto({"pool": 5, "improve": 1}, used=52.1, before=50.9)
         self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
         self.assertIn("déclenché par 5 points de retard sur la ligne droite", drive)
         self.assertNotIn("no auto", drive)
 
     def test_no_auto_when_the_week_is_ahead_of_the_line(self):
         # The week at 60 %, 2.9 points ahead of the line; ~4 % lost at 0.5 %/h.
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=60, before=59)
+        drive = self.idle_auto({"pool": 5, "improve": 1}, used=60, before=59)
         self.assertIn("no auto: ~4 % perdus, -2.9 points de retard (seuils 10 %, 3 points)", drive)
 
     def test_auto_goes_on_the_projected_loss_late_in_a_week_ahead_of_the_line(self):
@@ -366,7 +363,7 @@ class TickDryRun(unittest.TestCase):
         # AUTO_MIN_LOST_PCT (10) though 20 % can no longer be.
         until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))
         (self.home / "operating/budget.json").write_text(json.dumps({"week": {"mode": "burn", "until": until}}))
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=84, before=83.9)
+        drive = self.idle_auto({"pool": 5, "improve": 1}, used=84, before=83.9)
         self.assertIn("déclenché par ~12.4 % perdus au reset", drive)
         self.assertNotIn("no auto", drive)
 
@@ -389,24 +386,24 @@ class TickDryRun(unittest.TestCase):
         os.utime(warned, (time.time() - 25 * 3600,) * 2)
         self.assertIn("    act: write runtime/mailboxes/governor/<now>-disk.md", self.disk_lines(10))
 
-    def test_no_improve_skips_landing_queue_and_instance_prs(self):
-        """operating/NO_IMPROVE (Director, 2026-10-08): no landing, no « relance » mail for a queued Go,
-        no instance-PR pass (a new PR wakes AIOps to frame it); without the file all three are due."""
+    def test_no_improve_skips_landing_and_instance_prs(self):
+        """operating/NO_IMPROVE (Director, 2026-10-08): no landing, no instance-PR pass (a new PR wakes AIOps to frame it);
+        without the file both are due; the tick has no improve-queue step any more, a queued Go or not."""
         queue = self.home / "runtime/improve-queue"
         queue.mkdir(parents=True)
         (queue / "2026-10-08-d1").write_text("2026-10-08T09:00:00+00:00\n")
         text = "\n".join(self.dry("--dry-run"))
         self.assertIn("2c land: the longest-waiting ready improve-* branch", text)
-        self.assertIn("2c improve-queue: relaunch improve-2026-10-08-d1", text)
+        self.assertNotIn("improve-queue", text)
         self.assertIn("3' instance-prs: due", text)
         self.assertIn("act: bin/instance-prs", text)
         (self.home / "operating/NO_IMPROVE").write_text("Debussy\n")
         lines = self.dry("--dry-run")
         text = "\n".join(lines)
-        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c pr: skipped (operating/NO_IMPROVE)", "2c improve-queue: skipped (operating/NO_IMPROVE)",
+        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c pr: skipped (operating/NO_IMPROVE)",
                      "3' instance-prs: skipped (operating/NO_IMPROVE)"):
             self.assertIn(step, lines)
-        self.assertNotIn("improve-queue-", text)   # no mail to the governor
+        self.assertNotIn("improve-queue", text)
         self.assertNotIn("act: bin/instance-prs", text)
         self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
                                              "5", "5a", "5a'", "5b", "5c", "6"])   # the rest of the tick goes on

@@ -32,7 +32,7 @@ from guildery.service import land
 from .clock import iso, now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardTotalView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardTotalView, CardView, Context, FramingView, LandingView, OrchestratedView, Snapshot, Versions,
     WaitingDirectorView,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
@@ -53,9 +53,6 @@ def board_where() -> BoardWhereView:
     return BoardWhereView(mode=m.mode, default=m.default)
 
 
-def board_cards() -> str:
-    """Le mode des nouvelles cartes du board Auto-amélioration (`card_mode` de operating/workers.json) : classic ou orchestrated."""
-    return flow.get().modes.get(SELF).cards
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -66,14 +63,14 @@ def _text(x) -> str:
     return "" if x is None else str(x)
 
 
-def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | None = None) -> FramingView | None:
+def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | None:
     if not c.get("framed_at"):   # idée pas encore cadrée : pas de cadrage
         return None
     reply = c.get("reply") or {}
     ans = reply.get("answer")
-    # Une réponse à une question ou un Ajuster plus récents que le cadrage : AIOps recadre (steps.adjusting), la carte est en « Cadrage »
+    # Une réponse à une question ou un Ajuster plus récents que le cadrage : l'orchestrateur recadre (steps.adjusting), la carte est en « Cadrage »
     # (proposition 2026-11-04-d12). L'ajustement d'une réponse est le sien : la note d'un Ajuster déjà recadré n'est plus la sienne.
-    adj = adjusting(c, msgs)
+    adj = adjusting(c)
     by_answer = bool(adj) and adj[0] == "answer"
     if c["stage"] == "building" and ans == "refuse":
         status = "adjusting"   # refused at « À valider »: his note went back to the card's session, which redeposits its before/after
@@ -102,11 +99,10 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
               threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None, pool: dict | None = None,
               waits: dict[str, WaitingDirectorView] | None = None, runs: dict[str, list[dict]] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
-    msgs = (threads or {}).get(c["id"], [])
     out = dict(
-        context=c.get("context") or SELF, task=c["id"], step=step_of(c, msgs), since=entered_at(c, msgs), title=c["title"],
+        context=c.get("context") or SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
-        framing=_framing(c, reframes, themes, msgs), theme=themes.get(c.get("theme") or "") or UNSORTED,
+        framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or UNSORTED,
     )
     if run:
         out["session"] = run["id"]
@@ -124,19 +120,13 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
             out["awaitingMerge"] = True
     if (stop := landing.blocked_of(c, (lands or {}).get(f"improve-{c['id']}", []))):
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
-    if (stall := c.get("framing_stall")):   # une idée qu'AIOps n'a pas reprise, sans session : « Relancer » la renvoie chez lui
-        out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
     wait = pool_mod.wait_of(pool) if pool and pool["full"] else {}   # sans session et sans place : la cause est la taille du pool, pas un orchestrateur perdu
-    if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
-        out["blocked"] = BlockedView(kind="delivery", at=utc(go["since"]) or "", **({"reason": "le Go est donné et aucune session n'y travaille"} | wait))
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
         held = c.get("orch_held") and out["step"] not in ("delivered", "closed", "rejected")   # Go en réserve (Mode présence, écart local n° 17) : en attente exprès, ni calée ni à relancer
         out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=HELD_WHY if held else c["why"], who="guildery" if held else c["who"], held=True if held else None,
                                                awaiting=True if c["orch_awaiting"] and out["step"] != "framing" else None, validating=True if c["orch_validating"] else None, agents=c.get("orch_agents"))
         if c["who"] == "governor" and not held and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
             out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", at=utc(c["since"]) or "", **({"reason": c["why"]} | wait))
-    if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
-        out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
     out["total"] = _total(c, (runs or {}).get(c["id"], []))
     if (wait := (waits or {}).get(c["id"])):   # elle attend le Director (SUP-5) : le scan du superviseur, tel quel
         out["waitingDirector"] = wait
@@ -279,14 +269,14 @@ class Source:
 
     def token(self) -> str:
         """L'empreinte des sources lues par compute() : messages (bridge/inbox, outbox), sessions, cadrages, journal des événements,
-        file d'attente des Go, preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), la barre de l'instance (operating/sidebar.json), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
+        preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), la barre de l'instance (operating/sidebar.json), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
         modules, workflows…) et runtime/ (usage.json)."""
         home = state_home()
         instance_dir = Path(flow.settings().get("INSTANCE_DIR") or home)
         h = hashlib.sha1()
         for part in (_scan(home / "bridge/inbox", True), _scan(home / "bridge/outbox", True), _scan(home / "runtime/sessions"),
                      _scan(home / "memory/log/proposals"), _scan(home / "memory/log/cards"), _scan(home / "memory/log/events"),
-                     _scan(home / "runtime/improve-queue"), _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
+                     _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
                      _scan(home / "operating"), _scan(home / "runtime/landing"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
                      _stat(instance_dir / sidebar_mod.FILE),
                      production.version()):
@@ -347,7 +337,7 @@ class Source:
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits, runs) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
-            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards(), focus=m.focus, held=len(held) if m.focus else None), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            contexts=[Context(id=SELF, label="Self", where=board_where(), focus=m.focus, held=len(held) if m.focus else None), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
             cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],

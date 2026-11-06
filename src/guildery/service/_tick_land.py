@@ -1,11 +1,11 @@
 """_tick_land — step 2c of the heartbeat: the improvements that are done go into main (private to `heartbeat`).
 
-Every finished improve-<id> branch goes into main through bin/land (AGENTS.md § Procedure), no governor wake: Guildery
-upkeep, not a chantier and no tokens, before the kill-switch, whatever PAUSE, NO_BUILD or the quota say; regular ticks only
-(a followup stays quick for the Director). One branch per pass, the longest-waiting first, LAND_LOCK_WAIT_S=0 (a busy
-lock: next pass). A branch is left alone
+Every improve-<id> branch whose card's journal says `ready` goes into main through bin/land (AGENTS.md § Procedure), no governor
+wake: Guildery upkeep, not a chantier and no tokens, before the kill-switch, whatever PAUSE, NO_BUILD or the quota say; regular
+ticks only (a followup stays quick for the Director). One branch per pass, the longest-waiting first, LAND_LOCK_WAIT_S=0 (a busy
+lock: next pass). A branch with no journal is nobody's to land (the classic « latest improve run done » path is retired). A branch is left alone
 
-  - while a session of its role runs, or if its latest run is not `done` (failed, lost, stopped: the governor's);
+  - while its journal does not say `ready`, or a run of its session card-<id> goes (a last commit may come);
   - if it has no commit ahead of main;
   - if runtime/land.hold/<slug> exists: the governor reads it first and lands it by hand, one `from: land` mail to him per
     head, which is then written in the hold file, so the branch moving re-arms it;
@@ -29,15 +29,13 @@ valider »): runtime/land.valid/<slug> exists then (it holds the patch id at val
 after it never asks him again, Director 2026-11-05); until it exists, no landing and no mail (the board shows it to him),
 one log line per head.
 
-An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in the same worktree and
-branch, improve-<id>, but its readiness is its journal's, not a session's end: its branch is taken once the journal says `ready`
-and no run of its session card-<id> goes, whether or not an improve-<id> session ever ran. The gates are the same; what the land
-mails say goes to its session, the identity card-<id> (Identities.send, awaited: guildery.service.identities), to the governor
-only if no run of it exists or its session is closed (or, SUP-14, to the Board Master's inbox while it holds the escalations:
-guildery.service._tick_escalate). A landing (exit 0) is told to the session too, for its last `say update`, then its session is
-closed as a drain (`delivered`: that last turn runs, then the cards step finds it idle and closed). The hold and the code 4 keep
-their path. A card with a context (journal armed context != "", Tempo) is never landed: no land, no proof mail, no tell (its
-PR is `pr`'s), and its session is not closed here (see _tick_cards).
+An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in a worktree and
+branch, improve-<id>: its readiness is its journal's, not a session's end. What the land mails say goes to its session, the
+identity card-<id> (Identities.send, awaited: guildery.service.identities), to the Board Master's inbox or the governor
+(guildery.service._tick_escalate) if no run of it exists or its session is closed. A landing (exit 0) is told to the session too,
+for its last `say update`, then its session is closed as a drain (`delivered`: that last turn runs, then the cards step finds it
+idle and closed). The hold and the code 4 keep their path. A card with a context (journal armed context != "", Tempo) is never
+landed: no land, no proof mail, no tell (its PR is `pr`'s), and its session is not closed here (see _tick_cards).
 
 Step 2c pr, next to land: that card, once its journal says `ready` and no run of card-<id> goes, is delivered as a PR the Director
 merges (never the tick). In the worktree card_journal.build made, <INKLYNE_DIR>/.worktrees/<branch>, on the branch of its last `build`
@@ -53,10 +51,6 @@ white list: any argv it does not name, or that an entry of the context's `never`
 fails stops the delivery there, no push after it. A failure after the fetch (a conflicted rebase, aborted by `git rebase --abort`,
 a red test, the push, `gh pr create`) is told once to card-<id> (or, with no run of it or its session closed, escalated as land's are) and
 runtime/pr/<id> says `<conflict|test|push|gh> <head>` (the branch's commit): a later pass on that head does nothing, a new head tries again.
-
-Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
-runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and w + m < POOL_MAX) the oldest becomes one `from:
-improve-queue` mail to the governor, « relance improve-<id> », and its file is removed. One per regular tick.
 """
 from __future__ import annotations
 
@@ -224,7 +218,7 @@ def _deliver(p: Pass, x: Ports, slug: str, owner: str | None, name: str) -> None
                 head = _head(x, branch) or head
             p.write(p.runtime / "pr" / cid, f"{kind} {head}\n")
             _note(p, cid, f"stopped on {head[:12]}: {kind} failed ({code})")
-            return _say(p, x, slug, f"pr-{cid}-{head[:12]}", f"{said} ({code})\n{out[-600:]}", owner, True, lead="From the PR step, through the tick")
+            return _say(p, x, slug, f"pr-{cid}-{head[:12]}", f"{said} ({code})\n{out[-600:]}", owner, lead="From the PR step, through the tick")
         if kind == "conflict":   # the rebase moved the branch
             head = _head(x, branch) or head
     url = urls[-1]
@@ -232,7 +226,7 @@ def _deliver(p: Pass, x: Ports, slug: str, owner: str | None, name: str) -> None
     _note(p, cid, f"opened its PR to {base}: {url}")
     if owner:
         _say(p, x, slug, f"pr-{cid}", f"the PR of your card is open: {url} (to {base}). The Director merges it: do not push, rebase or merge.",
-             owner, True, lead="From the PR step, through the tick")
+             owner, lead="From the PR step, through the tick")
 
 
 def _git(x: Ports, *args: str) -> str:
@@ -330,12 +324,12 @@ def _rebase(p: Pass, x: Ports, slug: str, head: str) -> bool:
     return True
 
 
-def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, orchestrated: bool = False,
+def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None,
          lead: str = "From bin/land, through the tick") -> None:
     """What bin/land or the gates have to say about `slug`: told to its orchestrator, the identity card-<id> when a run of it exists
     (`owner`; Identities.send with sender `engine`, whose header says it is a relay: queued even when no resume is possible) or,
-    with no such run, a `from: land` mail to the governor; for an orchestrated card with no run or a closed session, an escalation
-    (_tick_escalate: the Board Master's inbox while it holds them, SUP-14)."""
+    with no such run or a closed session, an escalation (_tick_escalate: the Board Master's inbox while it holds them, SUP-14,
+    else a `from: land` mail to the governor)."""
     if owner is not None:
         name = f"card-{slug.removeprefix('improve-')}"
         try:
@@ -346,8 +340,6 @@ def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None, o
             if e.cause != "CLOSED":
                 return
     mail = f"from: land\n\n{text}\n"
-    if not orchestrated:
-        return p.post("governor", key, mail)
     if _tick_escalate.escalate(p, x, "land", key, slug.removeprefix("improve-"), mail) == "boardmaster":
         p.log(f"land: {slug} {key.split('-', 1)[0]}, told to the boardmaster")
 
@@ -366,15 +358,6 @@ def _close(p: Pass, x: Ports, slug: str) -> None:
 def _land_improvements(p: Pass, x: Ports) -> None:
     land_dir = p.runtime / "land"
     p.mkdir(land_dir)
-    # Each improve role's latest run (started_at order) and whether one still runs.
-    rows = sorted((str(r.raw.get("role") or ""), str(r.raw.get("started_at") or ""), str(r.raw.get("status") or ""))
-                  for r in x.sessions.list(settle=False) if str(r.raw.get("role") or "").startswith("improve-"))
-    last: dict[str, str] = {}
-    running: set[str] = set()
-    for role, _, status in rows:
-        last[role] = status
-        if status == "running":
-            running.add(role)
     orch = _orchestrated(x)
     ready: list[tuple[int, str]] = []
     refs = _git(x, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads/improve-*")
@@ -383,10 +366,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         if not slug or "/" in slug:
             continue
         journal, owner, goes = orch.get(slug, (None, None, False))
-        if journal is not None:   # an orchestrated card: its journal says ready and its session is not at work (a last commit may come)
-            if goes or not journal.ready or slug in running or journal.context:   # a context card (Tempo) is never landed: its delivery is a PR
-                continue
-        elif slug in running or last.get(slug) != "done":
+        if journal is None or goes or not journal.ready or journal.context:   # its journal says ready and its session is not at work (a last commit may come); a context card (Tempo) is never landed: its delivery is a PR
             continue
         ahead = _git(x, "rev-list", "--count", f"main..{head}")
         if not ahead.isdigit() or int(ahead) <= 0:
@@ -409,7 +389,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             _say(p, x, slug, f"land-{slug}",
                  f"the short session card-rebase-{slug.removeprefix('improve-')} ended without moving the head of {slug} ({head[:12]}): "
                  f"`bin/land {slug}` refused, exit 2, a conflict it could not solve; its half-done rebase is aborted.\n\n"
-                 "Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one.", owner, True)
+                 "Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one.", owner)
             continue
         code, at, tries = _refusal(_read(land_dir / slug))
         if code and code != "1" and at == head and not (code == "3" and tries < LAND_RETRIES):
@@ -422,9 +402,8 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             p.mkdir(p.runtime / "land.proof")
             _say(p, x, slug, f"proof-{slug}",
                  f"{slug} is done, preuve manquante at {head[:12]}: its card asks for a proof and bridge/review/{slug}.md is not in the home. "
-                 + (f"Deposit the note with `bin/guildery card {slug.removeprefix('improve-')} proof <file> --note`: the journal says ready, the tick lands it then."
-                    if journal is not None else "Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).")
-                 + f"\n\nThe tick does not land it until the note is there; this {'comes' if journal is not None else 'mail comes'} once per head.", owner, journal is not None)
+                 f"Deposit the note with `bin/guildery card {slug.removeprefix('improve-')} proof <file> --note`: the journal says ready, the tick lands it then."
+                 "\n\nThe tick does not land it until the note is there; this comes once per head.", owner)
             p.write(p.runtime / "land.proof" / slug, head + "\n")
             p.log(f"land: {slug} waits for its proof, notified")
             continue
@@ -451,12 +430,11 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     lines = out.split("\n")
     err = next((line for line in lines if ": refused (" in line), lines[-1])
     # The state first: whatever happens next, this head is not tried again.
-    journal, owner, _ = orch.get(slug, (None, None, False))
+    _, owner, _ = orch[slug]
     if code == 0:
         p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug, p.runtime / "land.rebase" / slug)
-        if journal is not None:
-            _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner, True)
-            _close(p, x, slug)
+        _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner)
+        _close(p, x, slug)
     else:
         _, at, tries = _refusal(_read(land_dir / slug))
         tries = tries + 1 if code == 3 and at == head else 0
@@ -468,40 +446,10 @@ def _land_improvements(p: Pass, x: Ports) -> None:
                 f"Nettoie la home, puis bin/land {slug} : le tick ne le retente pas tant que la branche n'a pas bougé.")
         if not x.notify(text):
             p.log(f"land: notify failed for {slug}")
-    elif code not in (0, 1) and not (code == 2 and journal is not None and _rebase(p, x, slug, head)):
+    elif code not in (0, 1) and not (code == 2 and _rebase(p, x, slug, head)):
         _say(p, x, slug, f"land-{slug}",
              f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
              + (f"The short rebase sessions card-rebase-{slug.removeprefix('improve-')} are spent ({REBASE_TRIES} tries): the conflict is yours.\n\n"
-                if code == 2 and journal is not None and _rebase_tries(p, slug)[0] >= REBASE_TRIES else "")
-             + ("Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one."
-                if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner, journal is not None)
+                if code == 2 and _rebase_tries(p, slug)[0] >= REBASE_TRIES else "")
+             + "Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one.", owner)
     p.log(f"land: {1 if code == 0 else 0} landed ({slug} exit {code}), {more} more ready")
-
-
-def improve_queue(p: Pass, x: Ports) -> None:
-    if p.followup:
-        return
-    if p.switches.on("NO_IMPROVE"):
-        return p.step("2c improve-queue: skipped (operating/NO_IMPROVE)")
-    pool = x.sessions.pool()
-    if pool.queued <= 0:
-        return p.step("2c improve-queue: empty")
-    workers = len(x.sessions.list(settle=False, status="running", workers=True))
-    total = workers + pool.running
-    improve_max, pool_max = int(p.settings.number("IMPROVE_MAX")), int(p.settings.number("POOL_MAX"))
-    if pool.running >= improve_max or total >= pool_max:
-        return p.step(f"2c improve-queue: {pool.queued} waiting, pool full (improve {pool.running}/{improve_max}, total {total}/{pool_max})")
-    qdir = Path(p.settings.get("IMPROVE_QUEUE_DIR") or p.runtime / "improve-queue")
-    oldest = min(((f.stat().st_mtime, f.name) for f in qdir.iterdir() if f.is_file()), default=(0, ""))[1]
-    p.step(f"2c improve-queue: relaunch improve-{oldest} (improve {pool.running}/{improve_max}, total {total}/{pool_max}, {pool.queued} waiting)")
-    try:
-        since = (qdir / oldest).read_bytes()[:40].decode(errors="replace")
-    except OSError:
-        since = ""
-    since = re.sub(r"\n+$", "", since) if since else ""
-    p.post("governor", f"improve-queue-{oldest}",
-           f"from: improve-queue\n\nrelance improve-{oldest} : une place est libre (auto-amélioration {pool.running}/{improve_max}, "
-           f"total {total}/{pool_max}). Son Go attendait depuis {since or '?'}, refusé pour pool plein ; lance-le maintenant "
-           "(governor.md § Improvements).\n")
-    p.remove(qdir / oldest)
-    p.log(f"improve-queue: improve-{oldest} relaunched, {pool.queued - 1} more waiting")

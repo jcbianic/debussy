@@ -10,6 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.domain import moment  # noqa: E402
 from guildery.repository.git import GitError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
@@ -88,80 +89,81 @@ class Case(unittest.TestCase):
 
 
 class Board(Case):
-    def test_a_framed_card_waits_for_the_verdict_and_takes_every_answer(self):
-        self.proposal("a1", problem="p")
-        c = self.card("a1")
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("framed", "à décider", "director", "awaiting-verdict"))
-        self.assertEqual(c.verdicts, {"go", "later", "reframe", "close"})
-        self.assertEqual((c["source"], c["origin"], c["kind"], c["context"], c["problem"], c["title"]), ("director", "director", "process", "", "p", "Une amélioration"))
+    """The board reads old classic cards read-only (an archive): what ended as landed, closed, or the one retro/production/ux proposal a Go can still arm."""
+    def retro(self, pid="r1", week_ending="2026-11-01", source="retro", **extra):
+        self.put(f"memory/log/proposals/{week_ending}.json", {"source": source, "week_ending": week_ending, "proposals": [{"id": pid, "title": "Une rétro", "kind": "process", **extra}]})
 
-    def test_an_idea_not_framed_yet_is_dropped_and_only_closes(self):
+    def land_ok(self, pid, **extra):
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "land.ok", "slug": f"improve-{pid}", **extra}) + "\n")
+
+    def test_a_retro_proposal_inside_its_ttl_waits_for_a_go_or_a_close_only(self):
+        self.retro(problem="p")
+        c = self.card("r1")
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("framed", "à décider", "director", "awaiting-verdict"))
+        self.assertEqual(c.verdicts, {"go", "close"})
+        self.assertEqual((c["source"], c["origin"], c["kind"], c["context"], c["problem"], c["title"]), ("retro", "auto", "process", "", "p", "Une rétro"))
+
+    def test_a_classic_card_with_a_go_and_no_land_ok_is_archived_whatever_its_session_says(self):
+        self.proposal("a1")
+        self.answer("a1", "go")
+        self.session("s1", "improve-a1", "running", started=10)
+        self.put("runtime/improve-queue/a1", "")
+        c = self.card("a1")
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c["run"], c.verdicts), ("closed", "archivée", "", "closed", None, set()))
+        self.assertEqual(c["done_at"], "2026-11-03T11:30:00+01:00")   # the day of its Go
+
+    def test_an_answered_proposal_is_archived_and_only_a_close_says_fermee(self):
+        for pid, verdict in (("l1", "later"), ("r2", "reframe"), ("c1", "close")):
+            self.proposal(pid)
+            self.answer(pid, verdict)
+        self.assertEqual([(self.card(p)["why"], self.card(p).verdicts) for p in ("l1", "r2", "c1")],
+                         [("archivée", set()), ("archivée", set()), ("fermée", set())])
+
+    def test_an_idea_with_no_framing_and_no_journal_is_archived(self):
         self.idea("d1", "Une idée\nsur deux lignes")
         c = self.card("d1")
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c["title"]), ("dropped", "AIOps la cadre", "ops", "framing", "Une idée"))
-        self.assertEqual(c.verdicts, {"close"})
+        self.assertEqual((c["stage"], c["why"], c.step, c["title"], c["idea"]), ("closed", "archivée", "closed", "Une idée", "Une idée\nsur deux lignes"))
+        self.assertEqual(c.verdicts, set())
 
-    def test_a_go_is_building_for_the_v1_and_go_sent_as_a_step_until_a_session_runs(self):
-        self.proposal("a1")
-        self.answer("a1", "go", handled=False)
-        c = self.card("a1")
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("building", "Go en attente du maestro", "governor", "go-sent"))
-        self.answer("a1", "go", handled=True)
-        self.assertEqual(self.card("a1")["why"], "Go transmis : le maestro la fait appliquer")
-        self.session("s1", "improve-a1", "running", started=10)
-        c = self.card("a1")
-        self.assertEqual((c["stage"], c.step, c["who"]), ("building", "building", "guildery"))
-        self.assertTrue(c["why"].startswith("application en cours depuis "))
-        self.assertEqual(c["run"], {"id": "s1", "status": "running", "started_at": c["run"]["started_at"], "ended_at": None, "cost_usd": 1.5})
-
-    def test_a_go_in_the_queue_and_a_failed_session(self):
-        self.proposal("a1")
-        self.answer("a1", "go", at=ago(hours=2))
-        self.put("runtime/improve-queue/a1", "")
-        self.assertEqual(self.card("a1")["why"], "Go en file : pool plein")
-        (self.home / "runtime/improve-queue/a1").unlink()
-        self.session("s1", "improve-a1", "failed", started=50, ended=40)
-        self.assertEqual(self.card("a1")["why"], "application échouée : le maestro reprend")
-
-    def test_a_new_go_since_the_run_applies_it_again(self):
-        self.proposal("a1")
-        self.session("s1", "improve-a1", "failed", started=50, ended=40)
-        self.answer("a1", "go", at=ago(minutes=5), handled=False)
-        c = self.card("a1")
-        self.assertEqual((c["why"], c["run"]), ("Go en attente du maestro", None))
-
-    def test_a_finished_run_lands_when_bin_land_says_so_and_waits_for_main_before(self):
+    def test_a_landed_card_reads_livree_from_its_land_ok_alone(self):
         self.proposal("a1", files=["departments/x/study.md"])
         self.answer("a1", "go", at=ago(hours=3))
-        self.session("s1", "improve-a1", "done", started=60, ended=50)
-        self.assertEqual(self.card("a1")["why"], "appliquée, pas encore dans main (bin/land) : le maestro vérifie")
-        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "land.ok", "slug": "improve-a1", "commits": ["abc"], "checks": ["tests: 5 (1.0 s)"]}) + "\n")
+        self.assertEqual(self.card("a1")["why"], "archivée")   # no land.ok: never landed as far as the archive knows
+        self.land_ok("a1", commits=["abc"], checks=["tests: 5 (1.0 s)"])
         c = self.card("a1")
         self.assertEqual((c["stage"], c["why"], c.step, c["done_at"], c["report"]), ("landed", "livrée", "delivered", ago(minutes=20), "departments/x/study.md"))
         self.assertEqual(c["land"], {"at": ago(minutes=20), "commits": ["abc"], "checks": ["tests: 5 (1.0 s)"]})
-        self.assertEqual(c.verdicts, set())
+        self.assertEqual((c.verdicts, c["run"]), (set(), None))
 
     def test_a_landed_card_leaves_the_board_after_thirty_days_unless_it_is_a_study(self):
         self.proposal("old")
-        self.session("s1", "improve-old", "done", started=60 * 24 * 40, ended=60 * 24 * 40 - 5)
         self.put("memory/log/events/2026-09-24.jsonl", json.dumps({"ts": (NOW - timedelta(days=40)).isoformat(), "kind": "land.ok", "slug": "improve-old"}) + "\n")
         self.assertEqual(self.flow.board(), [])
+        self.proposal("study", files=["departments/x/study.md"])
+        self.put("memory/log/events/2026-09-25.jsonl", json.dumps({"ts": (NOW - timedelta(days=40)).isoformat(), "kind": "land.ok", "slug": "improve-study"}) + "\n")
+        self.assertEqual([c.id for c in self.flow.board()], ["study"])
 
     def test_close_and_expiry(self):
         self.proposal("a1")
         self.answer("a1", "close")
         c = self.card("a1")
         self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("closed", "fermée", "closed", "2026-11-03T11:30:00+01:00"))
-        self.put("memory/log/proposals/old.json", {"source": "retro", "week_ending": "2026-10-20", "proposals": [{"id": "r1", "title": "x"}]})
+        self.retro(week_ending="2026-10-20")
         r = self.card("r1")
         self.assertEqual((r["stage"], r["why"], r["done_at"]), ("closed", "expirée sans Go", "2026-10-20"))
+        self.assertEqual(r.verdicts, set())
 
-    def test_later_and_reframe_say_what_happens(self):
-        self.proposal("a1")
-        self.answer("a1", "later")
-        self.assertEqual((self.card("a1")["why"], self.card("a1")["who"]), ("pas maintenant", ""))
-        self.answer("a1", "reframe", at=ago(minutes=1))
-        self.assertEqual((self.card("a1")["why"], self.card("a1")["who"]), ("recadrage demandé à AIOps", "ops"))
+    def test_a_journal_card_armed_from_a_retro_takes_its_framing_from_its_own_file_only(self):
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+        self.retro(problem="le problème de la rétro", change="le changement de la rétro")
+        self.flow.decide("r1", "go")   # arms the card: its framing is still to come
+        c = self.card("r1")
+        self.assertEqual((c["stage"], c["problem"], c["change"], c["framed_at"], c["mode"]), ("dropped", None, None, None, "orchestrated"))
+        self.assertIn("Une rétro", c["idea"])   # the idea quotes the proposal: the day file is read for that, once
+        self.put("memory/log/proposals/r1.json", {"source": "director", "framed_at": ago(hours=1), "proposals": [
+            {"id": "r1", "title": "Cadré par l'orchestrateur", "kind": "process", "problem": "le problème cadré"}]})
+        c = self.card("r1")
+        self.assertEqual((c["stage"], c["title"], c["problem"], c["change"], c["source"]), ("framed", "Cadré par l'orchestrateur", "le problème cadré", None, "retro"))
 
     def test_origin_theme_scope_and_pr_of_an_instance(self):
         self.put("operating/improvement-themes.json", {"themes": [{"id": "t1", "label": "Un thème"}], "assign": {"a1": "t1", "a2": "nope"}})
@@ -177,109 +179,14 @@ class Board(Case):
 
     def test_the_board_is_newest_first_and_filters_by_context(self):
         self.proposal("a1")
-        self.idea("d9", "x", card_context="tempo")
-        self.assertEqual([c.id for c in self.flow.board()], ["a1", "d9"])   # newest first by the day the card was framed
+        self.idea("d9", "x", card_context="tempo", at=ago(days=2))
+        self.assertEqual([c.id for c in self.flow.board()], ["a1", "d9"])   # newest first
         self.assertEqual([c.id for c in self.flow.board("self")], ["a1"])
         self.assertEqual([c.id for c in self.flow.board("tempo")], ["d9"])
         self.assertEqual([c.id for c in self.flow.board("nope")], [])
 
 
-class Ux(Case):
-    def setUp(self):
-        super().setUp()
-        self.proposal("u1", kind="ux")
-        self.answer("u1", "go", at=ago(hours=3))
-        self.session("s1", "improve-u1", "done", started=60, ended=50)
-
-    def deliver(self, patch="p1"):
-        self.put("bridge/review/improve-u1.md", "note")
-        self.put("bridge/review/improve-u1-home-avant.png", "a")
-        self.put("bridge/review/improve-u1-home-apres.png", "b")
-        self.git.patch = patch
-
-    def test_the_gate_walks_from_the_governor_to_the_directors_look(self):
-        self.assertEqual(self.card("u1")["why"], "appliquée, preuve pas encore déposée : le maestro la demande")
-        self.put("bridge/review/improve-u1.md", "note")
-        self.assertEqual(self.card("u1")["why"], "appliquée, pas encore dans main (bin/land) : le maestro vérifie")
-        self.deliver()
-        c = self.card("u1")
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c["pairs"]), ("validate", "à valider : regarde son avant/après", "director", "validation", 1))
-
-    def test_validate_writes_land_valid_and_the_event_and_no_message(self):
-        self.deliver()
-        out = self.flow.decide("u1", "go", "bien")
-        self.assertEqual(out, "improve-u1")
-        self.assertEqual((self.home / "runtime/land.valid/improve-u1").read_text(), "p1\n")
-        ev = json.loads((self.home / f"memory/log/events/{DAY}.jsonl").read_text().splitlines()[-1])
-        self.assertEqual((ev["kind"], ev["slug"], ev["patch"], ev["pairs"], ev["note"]), ("improve.validated", "improve-u1", "p1", 1, "bien"))
-        self.assertEqual(self.inbox(), [])
-        c = self.card("u1")
-        self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "validée : le tick la lande", "guildery"))
-
-    def test_refuse_sends_the_note_to_the_governor_and_needs_one(self):
-        self.deliver()
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("u1", "reframe", "  ")
-        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "note"))
-        self.flow.decide("u1", "reframe", "pas ça")
-        text = self.inbox()[0].read_text()
-        self.assertIn("answer: refuse\n", text)
-        self.assertIn("**Refusée à la validation.**", text)
-        self.assertIn("Note : pas ça", text)
-        self.assertEqual(self.card("u1")["why"], "refusée : le maestro la renvoie à sa session avec ta note")
-
-    def test_validate_without_a_pair_or_a_branch_is_a_conflict(self):
-        self.put("bridge/review/improve-u1.md", "note")
-        self.git.patch = "p1"
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("u1", "go")
-        self.assertEqual(e.exception.kind, "conflict")
-        self.assertIn("pas de paire", str(e.exception))
-
-
 class Decide(Case):
-    def test_go_writes_one_message_for_the_governor_in_the_cards_conversation(self):
-        self.proposal("a1", title="Mon titre")
-        mid = self.flow.decide("a1", "go", "vas-y")
-        (f,) = self.inbox()
-        meta, body = StateStore.frontmatter(f.read_text())
-        self.assertEqual(meta, {"from": "director", "via": "console", "to": "governor", "message_id": mid, "at": meta["at"], "proposal": "a1",
-                                "answer": "go", "thread": "proposal-a1", "channel": "console", "where": "local"})
-        self.assertTrue(mid.startswith("console-20261103T11"))
-        self.assertTrue(body.startswith("Amélioration a1 (ton idée du 2026-11-03) : « Mon titre »\n\n**Go.**"))
-        self.assertIn("**Où :** en local, sur la machine", body)   # no workers.json: « Local seulement », the Go says so
-        self.assertTrue(body.strip().endswith("Note : vas-y"))
-        self.assertEqual(self.woke, [1])
-        self.assertEqual(self.card("a1")["reply"]["answer"], "go")   # read back: the board sees its own message (unhandled)
-        self.assertEqual(self.card("a1")["why"], "Go en attente du maestro")
-
-    def go_where(self, pid, where=None):
-        self.proposal(pid)
-        self.flow.decide(pid, "go", where=where)
-        (meta, body), = (m for m in (StateStore.frontmatter(f.read_text()) for f in self.inbox()) if m[0]["proposal"] == pid)
-        return meta.get("where"), body
-
-    def test_a_go_says_where_by_the_boards_mode_and_its_default(self):
-        """Proposal 2026-11-04-d16: « Les deux » takes a Go to the default and a Go naming the other place; one place only refuses
-        the other, writing nothing."""
-        modes = self.flow.modes
-        self.assertEqual(modes.set("self", "both", "local"), modes.get("self"))
-        self.assertEqual(modes.get("self").choices, ("local", "cloud"))
-        self.assertEqual(self.go_where("b1")[0], "local")
-        where, body = self.go_where("b2", "cloud")
-        self.assertEqual(where, "cloud")
-        self.assertIn("**Où :** dans le cloud de Claude Code (`bin/guildery spawn … --cloud`).", body)
-        modes.set("self", "both", "cloud")
-        self.assertEqual((self.go_where("b3")[0], self.go_where("b4", "local")[0]), ("cloud", "local"))
-        modes.set("self", "cloud")
-        self.assertEqual(self.go_where("b5")[0], "cloud")
-        self.proposal("b6")
-        n = len(self.inbox())
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("b6", "go", where="local")
-        self.assertEqual((e.exception.kind, e.exception.field, str(e.exception)), ("invalid", "where", "le board est en mode « Cloud seulement » : pas de Go local"))
-        self.assertEqual(len(self.inbox()), n)
-
     def test_where_goes_only_with_a_go_on_the_guilderys_board(self):
         self.proposal("c1")
         for verdict, note in (("later", ""), ("reframe", "plus petit"), ("close", "")):
@@ -307,33 +214,20 @@ class Decide(Case):
             self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
         self.assertEqual(self.flow.modes.get("self").mode, "local")
 
-    def test_the_card_mode_lives_in_workers_json_beside_the_where_mode(self):
-        """`card_mode` (the engine's key, `bin/guildery card-mode`) is how new ideas are run; set_cards keeps every other key, set
-        keeps card_mode; orchestrated needs the orchestrator's prompt installed."""
+    def test_the_board_mode_has_no_card_mode_any_more(self):
+        """Every card is orchestrated: BoardMode has no `cards`, BoardModes no `set_cards`; `set` keeps a stray `card_mode` key as any other."""
         modes = self.flow.modes
-        self.assertEqual(modes.get("self").cards, "classic")
-        self.put("operating/workers.json", {"max_workers": 4, "improve_where": "cloud", "improve_both": True})
-        with self.assertRaises(FlowRefused) as e:
-            modes.set_cards("self", "orchestrated")
-        self.assertEqual((e.exception.kind, e.exception.field), ("conflict", "cards"))
-        self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()), {"max_workers": 4, "improve_where": "cloud", "improve_both": True})
-        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
-        self.assertEqual(modes.set_cards("self", "orchestrated").cards, "orchestrated")
+        self.assertFalse(hasattr(modes.get("self"), "cards"))
+        self.assertFalse(hasattr(modes, "set_cards"))
+        self.put("operating/workers.json", {"max_workers": 4, "card_mode": "classic"})
+        modes.set("self", "both", "cloud")
         self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()),
-                         {"max_workers": 4, "improve_where": "cloud", "improve_both": True, "card_mode": "orchestrated"})
-        modes.set("self", "local")
-        self.assertEqual((modes.get("self").cards, modes.get("self").mode), ("orchestrated", "local"))
-        self.assertEqual(modes.set_cards("", "classic").cards, "classic")   # leaving orchestrated needs nothing
-        for ctx, cards, field in (("tempo", "classic", "context"), ("self", "auto", "cards")):
-            with self.subTest(ctx=ctx, cards=cards), self.assertRaises(FlowRefused) as e:
-                modes.set_cards(ctx, cards)
-            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
-        self.assertIsNone(modes.get("tempo"))
+                         {"max_workers": 4, "card_mode": "classic", "improve_where": "cloud", "improve_both": True})
 
     def test_the_focus_mode_is_card_focus_in_workers_json_and_keeps_the_other_keys(self):
         """`card_focus` (Mode présence: the engine holds a Go not yet told) is read by get, written by set_focus; every other key kept."""
         modes = self.flow.modes
-        base = {"max_workers": 4, "card_mode": "orchestrated"}
+        base = {"max_workers": 4}
         self.put("operating/workers.json", base)
         self.assertFalse(modes.get("self").focus)
         self.assertTrue(modes.set_focus("self", True).focus)
@@ -347,99 +241,45 @@ class Decide(Case):
             self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
         self.assertEqual((self.home / "operating/workers.json").read_text(), before)
 
-    def test_an_absent_card_mode_is_orchestrated_once_the_prompt_is_installed(self):
-        """A new idea is orchestrated unless card_mode says "classic" or the orchestrator's prompt is not installed."""
-        self.assertEqual(self.flow.modes.get("self").cards, "classic")   # no workers.json, no prompt
-        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
-        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
-        self.put("operating/workers.json", {"card_mode": "classic"})
-        self.assertEqual(self.flow.modes.get("self").cards, "classic")
-
-    def test_reframe_goes_to_ops_and_needs_a_note(self):
-        self.proposal("a1")
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("a1", "reframe")
-        self.assertEqual((e.exception.kind, e.exception.field, str(e.exception)), ("invalid", "note", "une note est requise pour recadrer"))
-        self.assertEqual(self.inbox(), [])
-        self.flow.decide("a1", "reframe", "plus petit")
-        self.assertIn("to: ops\n", self.inbox()[0].read_text())
-
-    def test_the_same_second_twice_keeps_both_messages(self):
-        self.proposal("a1")
-        self.proposal("a2")
-        self.flow.decide("a1", "later")
-        self.flow.decide("a2", "later")
-        self.assertEqual(len(self.inbox()), 2)
-
     def test_refusals_write_nothing(self):
         self.proposal("a1")
         self.idea("d1")
         cases = [("zz", "go", "invalid", "task", "amélioration introuvable"), ("x" * 41, "go", "invalid", "task", "amélioration introuvable"),
-                 ("a1", "maybe", "invalid", "verdict", "réponse inconnue"), ("d1", "go", "conflict", None, "pas encore cadrée : AIOps la cadre d'abord"),
-                 ("d1", "later", "conflict", None, "pas encore cadrée : AIOps la cadre d'abord")]
+                 ("a1", "maybe", "invalid", "verdict", "réponse inconnue"), ("d1", "go", "conflict", None, "carte archivée : déjà livrée ou fermée"),
+                 ("d1", "close", "conflict", None, "carte archivée : déjà livrée ou fermée")]   # an idea of the inbox with no journal: archived
         for pid, verdict, kind, field, msg in cases:
             with self.subTest(pid=pid, verdict=verdict), self.assertRaises(FlowRefused) as e:
                 self.flow.decide(pid, verdict)
             self.assertEqual((e.exception.kind, e.exception.field, str(e.exception)), (kind, field, msg))
         self.assertEqual((self.inbox(), self.woke), ([], []))
 
-    def test_a_decided_card_takes_only_close_and_a_closed_one_nothing(self):
-        self.proposal("a1")
-        self.flow.decide("a1", "go")
-        for v in ("go", "reframe", "later"):
-            with self.subTest(v), self.assertRaises(FlowRefused) as e:
-                self.flow.decide("a1", v, "n")
-            self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "déjà tranchée : le Go est transmis, la carte est en construction"))
-        self.flow.decide("a1", "close")
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("a1", "close")
-        self.assertEqual(str(e.exception), "déjà livrée ou fermée")
-
-    def test_paused_refuses_go_and_reframe_with_its_motif_but_not_later_or_close(self):
-        self.proposal("a1")
-        self.proposal("a2")
-        self.put("operating/NO_IMPROVE", "grande refonte\nsuite\n")
-        for v in ("go", "reframe"):
-            with self.assertRaises(FlowRefused) as e:
-                self.flow.decide("a1", v, "n")
-            self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : grande refonte"))
-        self.assertEqual(self.card("a1").verdicts, {"later", "close"})
-        self.flow.decide("a1", "later")
-        self.flow.decide("a2", "close")
-        self.assertEqual(len(self.inbox()), 2)
-
-    def test_an_unwritable_inbox_is_unavailable(self):
-        self.proposal("a1")
-        self.put("bridge/inbox", "a file, not a folder")
-        with self.assertRaises(FlowRefused) as e:
-            self.flow.decide("a1", "go")
-        self.assertEqual(e.exception.kind, "unavailable")
-
-
 class Idea(Case):
-    def test_an_idea_gets_the_days_next_id_and_asks_aiops_to_frame_it(self):
+    """An idea arms an orchestrated card; the orchestrated path itself is tested in test_proposal_flow_orchestrated."""
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+
+    def cards(self):
+        return sorted((self.home / "memory/log/cards").glob("*.jsonl"))
+
+    def test_an_idea_gets_the_days_next_id_and_arms_a_card_without_asking_aiops(self):
         self.proposal(f"{DAY}-d1")
         pid = self.flow.idea("  une idée \r\n")
         self.assertEqual(pid, f"{DAY}-d2")
-        (f,) = self.inbox()
-        meta, body = StateStore.frontmatter(f.read_text())
-        self.assertEqual((meta["to"], meta["channel"], meta["thread"], meta["idea"], "card_context" in meta), ("ops", "console", f"proposal-{pid}", pid, False))
-        self.assertTrue(body.startswith("une idée\n\n— Idée déposée sur le tableau Auto-amélioration (" + pid + ")."))
-        self.assertIn(f"memory/log/proposals/{pid}.json", body)
+        self.assertEqual(self.inbox(), [])
         self.assertEqual(self.woke, [1])
         c = self.card(pid)
         self.assertEqual((c["stage"], c["idea"]), ("dropped", "une idée"))
 
-    def test_an_idea_for_a_context_tags_the_message_and_the_card(self):
-        pid = self.flow.idea("pour Tempo", context="tempo")
-        meta, body = StateStore.frontmatter(self.inbox()[0].read_text())
-        self.assertEqual(meta["card_context"], "tempo")
-        self.assertIn('écris `"context": "tempo"` dans la proposition', body)
-        self.assertEqual(self.card(pid)["context"], "tempo")
+    def test_an_idea_for_a_context_is_refused_and_nothing_is_written(self):
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("pour Tempo", context="tempo")
+        self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "ce board n'a pas encore de chemin orchestré"))
+        self.assertEqual((self.inbox(), self.cards(), self.woke), ([], [], []))
 
     def test_empty_invalid_context_paused_and_duplicate_are_refused_without_writing(self):
         self.flow.idea("une")
-        self.assertEqual(len(self.inbox()), 1)
+        self.assertEqual(len(self.cards()), 1)
         cases = [(("  ",), "invalid", "idée vide"), (("x", "self"), "invalid", "contexte invalide"), (("x", "A b"), "invalid", "contexte invalide")]
         for args, kind, msg in cases:
             with self.subTest(args), self.assertRaises(FlowRefused) as e:
@@ -453,7 +293,7 @@ class Idea(Case):
         with self.assertRaises(FlowRefused) as e:
             self.flow.idea("encore")
         self.assertEqual(str(e.exception), "auto-amélioration en pause (operating/NO_IMPROVE)")
-        self.assertEqual(len(self.inbox()), 2)
+        self.assertEqual((len(self.cards()), self.inbox()), (2, []))
 
     def test_the_same_idea_long_after_is_not_a_duplicate(self):
         self.idea(f"{DAY}-d1", "une", at=ago(minutes=10))
@@ -461,226 +301,20 @@ class Idea(Case):
 
 
 class Advance(Case):
-    """« Play » (the Director) and the tick's relaunch: an idea nobody frames goes back to AIOps; a Go nobody works on, to the maestro."""
-    def old_idea(self, pid, minutes=30, **meta):
-        self.idea(pid, **meta)
-        t = NOW.timestamp() - minutes * 60
-        os.utime(self.home / f"bridge/inbox/processed/idea-{pid}.md", (t, t))
-
-    def sent(self):
-        return [StateStore.frontmatter(f.read_text()) for f in self.inbox()]
-
-    def test_an_idea_unanswered_for_ten_minutes_with_no_session_is_stalled_a_young_one_or_one_with_a_session_is_not(self):
-        self.old_idea("d1", minutes=30)
-        self.old_idea("d2", minutes=5)
-        self.old_idea("d3", minutes=30)
-        self.put("runtime/sessions/s3.json", {"id": "s3", "role": "dept-ops", "status": "running", "thread": "proposal-d3", "started_at": ago(minutes=2)})
-        self.assertEqual(self.card("d1")["framing_stall"], {"since": self.card("d1")["dropped_at"], "tries": 0})
-        self.assertIsNone(self.card("d2")["framing_stall"])
-        self.assertIsNone(self.card("d3")["framing_stall"])
-
-    def test_an_idea_aiops_answered_is_waiting_for_the_director_not_stalled(self):
-        self.old_idea("d1", minutes=30)
-        self.message("ops-question", {"from": "ops", "thread": "proposal-d1"}, "Quelle page ?", box="bridge/outbox/sent")
-        t = NOW.timestamp() - 600 + 60   # after the idea
-        os.utime(self.home / "bridge/outbox/sent/ops-question.md", (t, t))
-        self.assertIsNone(self.card("d1")["framing_stall"])
-
-    def test_the_maestros_could_not_reach_aiops_reply_does_not_unstall_the_idea(self):
-        self.old_idea("d1", minutes=30)
-        self.message("gov-reply", {"from": "governor", "thread": "proposal-d1"}, "unknown agent: ops", box="bridge/outbox/sent")
-        t = NOW.timestamp() - 1200
-        os.utime(self.home / "bridge/outbox/sent/gov-reply.md", (t, t))
-        self.assertEqual(self.card("d1")["framing_stall"]["tries"], 0)
-
-    def test_play_on_a_stalled_idea_resends_it_to_aiops_in_its_thread(self):
-        self.old_idea("d1", minutes=30, card_context="tempo")
-        mid = self.flow.advance("d1")
-        (meta, body), = [x for x in self.sent()]
-        self.assertEqual((meta["to"], meta["thread"], meta["idea"], meta["card_context"], meta["message_id"]), ("ops", "proposal-d1", "d1", "tempo", mid))
-        self.assertIn("Mon idée", body)
-        self.assertIn("memory/log/proposals/d1.json", body)
-        self.assertEqual(self.woke, [1])
-        self.assertEqual(self.card("d1")["idea"], "Mon idée")   # the card still reads the first message
-
-    def test_play_refuses_what_has_nothing_to_advance_and_writes_nothing(self):
-        self.old_idea("d1")
-        self.put("runtime/sessions/s1.json", {"id": "s1", "role": "dept-ops", "status": "running", "thread": "proposal-d1", "started_at": ago(minutes=2)})
-        self.proposal("d2")
-        self.proposal("d3")
-        self.answer("d3", "go")
-        self.session("s3", "improve-d3", "running", started=10)
-        self.proposal("d4")
-        self.answer("d4", "go")
-        self.put("runtime/improve-queue/d4", "")
-        for pid, why in (("d1", "une session y travaille"), ("d2", "attend ton verdict"), ("d3", "une session y travaille déjà"),
-                         ("d4", "file d'attente"), ("nope", "introuvable")):
-            with self.assertRaises(FlowRefused, msg=pid) as cm:
-                self.flow.advance(pid)
-            self.assertIn(why, str(cm.exception))
-        self.assertEqual(self.sent(), [])
-
-    def test_play_on_a_go_nobody_works_on_asks_the_maestro_in_the_cards_unblock_thread(self):
-        self.proposal("d2")
-        self.answer("d2", "go")
-        self.session("s2", "improve-d2", "failed", started=60, ended=50)
-        self.flow.advance("d2")
-        (meta, body), = self.sent()
-        self.assertEqual((meta["to"], meta["thread"]), ("governor", "unblock-card-proposal-d2"))
-        self.assertTrue(body.startswith("[Débloquer · d2] "))
-
-    def old_go(self, pid, minutes=30, **extra):
-        """A framed card with its Go given `minutes` ago, the Go message and the maestro's reply old enough to be quiet."""
-        self.proposal(pid, **extra)
-        self.message(f"{pid}-go", {"proposal": pid, "answer": "go", "at": ago(minutes=minutes), "thread": f"proposal-{pid}"})
-        t = NOW.timestamp() - minutes * 60
-        os.utime(self.home / f"bridge/inbox/processed/{pid}-go.md", (t, t))
-
-    def test_a_go_no_session_works_on_is_stalled_once_its_threads_are_quiet_a_card_with_a_session_or_a_young_go_is_not(self):
-        self.old_go("d1", context="tempo")
-        self.old_go("d2", minutes=3, context="tempo")
-        self.old_go("d3", context="tempo")
-        self.session("s3", "improve-d3", "running", started=10)
-        self.old_go("d5")   # a Guildery card: « play » is its gesture, no stall
-        self.old_go("d4", context="tempo")
-        self.put("runtime/improve-queue/d4", "")
-        self.assertEqual(self.card("d1")["go_stall"], {"since": self.card("d1")["reply"]["at"], "tries": 0})
-        for pid in ("d2", "d3", "d4", "d5"):
-            self.assertIsNone(self.card(pid)["go_stall"], pid)
-
-    def test_play_on_a_production_context_go_asks_the_maestro_and_is_refused_while_the_orchestra_is_stopped(self):
-        self.old_go("d1", context="tempo", issue=379)
-        self.put("operating/NO_BUILD", "chantiers à l'arrêt\n")
-        with self.assertRaises(FlowRefused) as cm:
-            self.flow.advance("d1")
-        self.assertIn("NO_BUILD", str(cm.exception))
-        self.assertEqual(self.sent(), [])
-        (self.home / "operating/NO_BUILD").unlink()
-        self.flow.advance("d1")
-        (meta, body), = self.sent()
-        self.assertEqual((meta["to"], meta["thread"]), ("governor", "unblock-card-proposal-d1"))
-        self.assertIn("contexte « tempo »", body)
-        self.assertNotIn("Relancée par le tick", body)
-
-    def test_play_on_a_production_context_card_whose_session_ran_or_runs_has_nothing_to_relaunch(self):
-        self.old_go("d1", context="tempo", issue=379)
-        self.session("s1", "build-379", "done", started=20, ended=10)
-        with self.assertRaises(FlowRefused):
-            self.flow.advance("d1")
-        self.assertIsNone(self.card("d1")["go_stall"])
-
-    def test_the_ticks_nudge_of_a_stalled_go_is_marked_counted_and_a_nudge_quiets_the_card_for_the_grace(self):
-        self.old_go("d1", context="tempo")
-        self.flow.advance("d1", auto=True)
-        (meta, body), = self.sent()
-        self.assertIn("Relancée par le tick", body)
-        self.assertIsNone(self.card("d1")["go_stall"])   # the nudge is a fresh word in the card's threads
-        t = NOW.timestamp() - 1800
-        for f in self.inbox():
-            os.utime(f, (t, t))
-        self.assertEqual(self.card("d1")["go_stall"]["tries"], 1)
-
-    def scope_card(self, pid="d1"):
-        """A production-context card whose builder ended on AWAITING-VERDICT: its scope waits for the Director."""
-        self.old_go(pid, context="tempo", issue=379)
-        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10),
-                                              "result": "AWAITING-VERDICT: .scopes/scope-x.md\n\n**Intent**: un petit changement."})
-
-    def test_a_builder_that_ended_on_awaiting_verdict_leaves_its_scope_to_validate_not_go_sent(self):
-        self.scope_card()
-        c = self.card("d1")
-        self.assertEqual((c["stage"], c.step, c["who"]), ("validate", "validation", "director"))
-        self.assertEqual((c["scope_wait"]["session"], "Intent" in c["scope_wait"]["text"]), ("b1", True))
-        self.assertIsNone(c["go_stall"])
-        self.assertEqual(set(c.verdicts), {"go", "reframe", "close", "later"})
-        with self.assertRaises(FlowRefused):
-            self.flow.advance("d1")   # it waits for his verdict
-
-    def test_a_done_run_without_the_marker_stays_go_sent_and_a_guildery_card_never_waits_on_a_scope(self):
-        self.scope_card()
-        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10), "result": "PR ouverte"})
-        self.assertEqual((self.card("d1")["stage"], self.card("d1")["scope_wait"]), ("building", None))
-        self.old_go("d2")
-        self.put("runtime/sessions/b2.json", {"id": "b2", "role": "improve-d2", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10), "result": "AWAITING-VERDICT: x"})
-        self.assertIsNone(self.card("d2")["scope_wait"])
-
-    def test_a_go_on_a_scope_tells_the_governor_to_resume_the_builder_and_opens_no_build(self):
-        self.scope_card()
-        self.flow.decide("d1", "go")
-        (meta, body), = self.sent()
-        self.assertEqual((meta["scope_verdict"], meta["session"], meta["thread"], meta.get("answer"), meta.get("proposal")), ("approved", "b1", "proposal-d1", None, None))
-        self.assertIn("`approved`", body)
-        c = self.card("d1")
-        self.assertIsNone(c["scope_wait"])   # his verdict is newer than the run's end: nothing waits any more
-        self.assertEqual(c["stage"], "building")
-
-    def test_changes_on_a_scope_need_a_note_and_carry_it_a_rejection_closes_the_card(self):
-        self.scope_card()
-        with self.assertRaises(FlowRefused) as cm:
-            self.flow.decide("d1", "reframe")
-        self.assertEqual(cm.exception.kind, "invalid")
-        self.assertEqual(self.sent(), [])
-        self.flow.decide("d1", "reframe", "Exclure le téléphone.")
-        (meta, body), = self.sent()
-        self.assertEqual(meta["scope_verdict"], "changes")
-        self.assertIn("Exclure le téléphone.", body)
-        for f in self.inbox():
-            f.unlink()
-        self.scope_card("d2")
-        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10),
-                                              "result": "AWAITING-VERDICT: .scopes/scope-x.md\n\nx"})
-        self.flow.decide("d2", "close")
-        (meta, _), = self.sent()
-        self.assertEqual((meta["scope_verdict"], meta["answer"], meta["proposal"]), ("rejected", "close", "d2"))
-
+    """« Play » on an archived card has nothing to relaunch; the orchestrated cards' relaunch is tested in test_proposal_flow_orchestrated."""
     def test_play_is_refused_while_improvement_is_paused(self):
-        self.old_idea("d1")
+        self.idea("d1")
         self.put("operating/NO_IMPROVE", "pause\n")
         with self.assertRaises(FlowRefused):
             self.flow.advance("d1")
 
-    def test_the_ticks_play_says_so_and_a_paused_flow_refuses_it(self):
-        self.old_idea("d1", minutes=30)
-        self.flow.advance("d1", auto=True)
-        self.assertIn("Relancée par le tick", self.sent()[0][1])
-        self.put("operating/NO_IMPROVE", "pause\n")
-        with self.assertRaises(FlowRefused):
-            self.flow.advance("d1", auto=True)
-
-    def incidents(self):
-        f = self.home / f"memory/log/events/{DAY}.jsonl"
-        return [e for e in map(json.loads, f.read_text().splitlines())] if f.exists() else []
-
-    def test_play_on_a_stalled_idea_is_an_incident_card_event_the_ledger_still_reads(self):
-        self.old_idea("d1", minutes=30)
-        mid = self.flow.advance("d1")
-        (e,) = self.incidents()
-        self.assertEqual(e, {"ts": NOW.isoformat(timespec="seconds"), "kind": "incident.card", "card": "d1", "step": "framing",
-                             "since": self.card("d1")["dropped_at"], "wait_s": 3600, "by": "director", "unblocked": "idea re-sent to AIOps",
-                             "message": mid, "tries": 1})
-        self.assertEqual(self.flow.landings(), {})   # an incident is not a landing, and reading the events does not trip on it
-        self.assertEqual(self.card("d1")["stage"], "dropped")
-
-    def test_the_ticks_relaunch_of_a_go_nobody_works_on_waits_since_its_failed_run(self):
-        self.proposal("d2")
-        self.answer("d2", "go", at=ago(minutes=70))
-        self.session("s2", "improve-d2", "failed", started=60, ended=50)
-        self.flow.advance("d2", auto=True)
-        (e,) = self.incidents()
-        self.assertEqual((e["card"], e["step"], e["wait_s"], e["by"], e["unblocked"]), ("d2", "go-sent", 3000, "tick", "maestro told"))
-        self.assertNotIn("tries", e)
-
-    def test_a_refused_play_is_no_incident_and_an_unwritable_ledger_keeps_the_message(self):
-        self.old_idea("d1", minutes=30)
-        self.put("runtime/sessions/s1.json", {"id": "s1", "role": "dept-ops", "status": "running", "thread": "proposal-d1", "started_at": ago(minutes=2)})
-        with self.assertRaises(FlowRefused):
+    def test_a_classic_card_has_no_stall_to_relaunch(self):
+        self.idea("d1", at=ago(hours=5))
+        self.assertNotIn("framing_stall", self.card("d1").data)
+        self.assertNotIn("go_stall", self.card("d1").data)
+        with self.assertRaises(FlowRefused) as e:
             self.flow.advance("d1")
-        self.assertEqual(self.incidents(), [])
-        self.old_idea("d5", minutes=30)
-        self.put("memory/log/events", "not a folder")   # the event cannot be written
-        mid = self.flow.advance("d5")
-        self.assertEqual([m["message_id"] for m, _ in self.sent()], [mid])
-        self.assertEqual([w[0] for w in self.warned], ["incident.card not written"])
+        self.assertEqual(str(e.exception), "carte archivée : rien à relancer")
 
 
 class Landings(Case):
@@ -705,19 +339,18 @@ class Contexts(Case):
         self.assertEqual((c.id, c.label, c.repo, c.pr_target, [s.id for s in c.steps], c.wait_causes), ("tempo", "Tempo", "acme/shop", "staging", [s["id"] for s in TEMPO["workflow"]["steps"]], {"awaiting-verdict": "verdict"}))
         self.assertEqual([t["kind"] for t in c.train], ["work", "pr", "base"])
 
-    def test_a_context_has_a_card_mode_and_a_branch_tag_only_once_wired(self):
-        """`status: wired` + `board.cards` (classic when absent) give the board its card mode, served by modes.get; `branches.tag` is the
+    def test_a_context_is_wired_and_has_a_branch_tag_only_once_wired(self):
+        """`status: wired` makes the board wired (an idea arms an orchestrated card of it), served by modes.get; `branches.tag` is the
         instance tag of its work branches ("" when invalid). A declared-not-wired context has no mode."""
-        self.declare({**TEMPO, "status": "declared-not-wired", "board": {"cards": "orchestrated"}})
+        self.declare({**TEMPO, "status": "declared-not-wired"})
         self.assertIsNone(self.flow.modes.get("tempo"))
-        self.declare({**TEMPO, "status": "wired", "board": {"cards": "orchestrated"}, "branches": {"pr_target": "staging", "tag": "g2"}})
+        self.assertFalse(self.flow.contexts()[0].wired)
+        self.declare({**TEMPO, "status": "wired", "branches": {"pr_target": "staging", "tag": "g2"}})
         (c,) = self.flow.contexts()
-        self.assertEqual((c.cards, c.tag, self.flow.modes.get("tempo").cards), ("orchestrated", "g2", "orchestrated"))
+        self.assertEqual((c.wired, c.tag, self.flow.modes.get("tempo").context), (True, "g2", "tempo"))
         self.declare({**TEMPO, "status": "wired", "branches": {"tag": "g 2!"}})
         (c,) = self.flow.contexts()
-        self.assertEqual((c.cards, c.tag, self.flow.modes.get("tempo").cards), ("classic", "", "classic"))
-        self.declare({**TEMPO, "status": "wired", "board": {"cards": "auto"}})
-        self.assertEqual(self.flow.modes.get("tempo").cards, "classic")
+        self.assertEqual((c.wired, c.tag), (True, ""))
 
     def test_an_unusable_file_is_ignored_and_said_once(self):
         self.declare("{nope", "a.json")
@@ -768,39 +401,41 @@ class Contexts(Case):
             self.flow.read_context("tempo")
         self.assertEqual(e.exception.kind, "unavailable")
 
-    def test_a_native_card_takes_its_step_from_its_pr_once_the_context_is_read(self):
+    def test_an_archived_context_card_reads_livree_only_when_its_pr_merged(self):
         self.declare()
         self.idea("d1", "pour Tempo", card_context="tempo")
-        self.assertEqual(self.card("d1").step, "framing")
-        self.proposal("d1", context="tempo")
-        self.assertEqual(self.card("d1").step, "awaiting-verdict")
+        c = self.card("d1")
+        self.assertEqual((c["stage"], c.step, c["why"], c.verdicts), ("closed", "rejected", "archivée", set()))   # the context's workflow has no « closed » step
         self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
         self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5), "headRefName": "d1-tempo"})
         self.flow.read_context("tempo")
         c = self.card("d1")
-        self.assertEqual((c.step, c["stage"], c.verdicts), ("landing", "framed", {"close"}))
+        self.assertEqual((c.step, c["stage"], c.verdicts), ("rejected", "closed", set()))   # an open PR is no landing of an archived card
         self.gh._prs[0].update(state="MERGED", mergedAt=ago(hours=1))
         self.flow.read_context("tempo")
-        self.assertEqual(self.card("d1").step, "delivered")
+        c = self.card("d1")
+        self.assertEqual((c.step, c["stage"], c["why"], c.verdicts), ("delivered", "landed", "livrée", set()))
+        self.assertEqual(c["done_at"], moment.paris_epoch((NOW - timedelta(hours=1)).timestamp()))
 
     def test_a_tagged_context_card_adopts_only_the_pr_whose_branch_carries_the_tag(self):
         self.declare({**TEMPO, "status": "wired", "branches": {"pr_target": "staging", "tag": "g2"}})
         self.proposal("d1", context="tempo")
         self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
-        self.gh._prs.append({"number": 8, "title": "PR", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5), "headRefName": "d1-x"})
+        self.gh._prs.append({"number": 8, "title": "PR", "state": "MERGED", "baseRefName": "staging", "createdAt": ago(hours=5),
+                             "mergedAt": ago(hours=1), "headRefName": "d1-x"})
         self.flow.read_context("tempo")
-        self.assertEqual(self.card("d1").step, "awaiting-verdict")
+        self.assertEqual(self.card("d1").step, "rejected")   # an archive whose merged PR does not carry the tag: not its PR
         self.gh._prs[0]["headRefName"] = "d1-g2-x"
         self.flow.read_context("tempo")
-        self.assertEqual(self.card("d1").step, "landing")
+        self.assertEqual(self.card("d1").step, "delivered")
 
-    def test_a_context_cards_run_is_its_issues_build_session_and_it_is_never_landed_by_bin_land(self):
+    def test_a_context_cards_build_session_is_not_read(self):
         self.declare()
         self.proposal("d1", context="tempo", issue=42)
         self.answer("d1", "go", at=ago(hours=3))
         self.session("s1", "build-42", "done", started=60, ended=50)
         c = self.card("d1")
-        self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "construction terminée : la PR vers la base n'est pas ouverte", "governor"))
+        self.assertEqual((c["stage"], c["why"], c["run"]), ("closed", "archivée", None))
 
 
 DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/analysis"]}, "branches": {"pr_target": "master"},
@@ -867,24 +502,19 @@ class DataContext(Case):
         (q,) = self.ghs["acme/flows"].queries
         self.assertEqual(q["q"], "is:issue is:open assignee:me project:acme/48 repo:acme/flows repo:acme/analysis")
 
-    def test_a_go_makes_one_card_in_framing_on_the_data_board_and_the_item_is_launched(self):
+    def test_a_go_is_refused_on_a_context_board_and_an_item_launched_before_stays_launched(self):
         self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Selected", title="Un chantier"), issue("acme/analysis", 1, "In Progress")]
-        pid = self.flow.intakes.go("data", "acme/flows#1")
-        meta, body = StateStore.frontmatter(self.inbox()[0].read_text())
-        self.assertEqual((meta["card_context"], meta["idea"], meta["to"]), ("data", pid, "ops"))
-        self.assertTrue(body.startswith("Un chantier\n\nEntrée du contexte data : acme/flows#1 (Selected au projet acme/48"))
-        self.assertIn("cadre ce travail", body)
-        c = self.card(pid)
-        self.assertEqual((c["context"], c["stage"], c.step, c["title"]), ("data", "dropped", "framing", "Un chantier"))
-        self.assertEqual({i.ref: i.card for i in self.flow.intakes.items("data")}, {"acme/flows#1": pid, "acme/analysis#1": None})
+        self.idea("d1", "Un chantier\n\nEntrée du contexte data : acme/flows#1 (Selected au projet acme/48)", card_context="data")   # a card of the old flow
+        self.assertEqual({i.ref: i.card for i in self.flow.intakes.items("data")}, {"acme/flows#1": "d1", "acme/analysis#1": None})
         with self.assertRaises(FlowRefused) as e:
             self.flow.intakes.go("data", "acme/flows#1")
-        self.assertEqual(e.exception.kind, "conflict")
-        other = self.flow.intakes.go("data", "acme/analysis#1")
-        bodies = {StateStore.frontmatter(f.read_text())[0]["idea"]: StateStore.frontmatter(f.read_text())[1] for f in self.inbox()}
-        self.assertIn("récupère-le", bodies[other])
-        self.assertNotIn("récupère-le", bodies[pid])
-        self.assertNotEqual(other, pid)
+        self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "acme/flows#1 est déjà lancée : carte d1"))
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intakes.go("data", "acme/analysis#1")
+        self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "ce board n'a pas encore de chemin orchestré"))
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual({i.ref: i.card for i in self.flow.intakes.items("data")}, {"acme/flows#1": "d1", "acme/analysis#1": None})
+        self.assertFalse((self.home / "memory/log/cards").exists())
 
     def test_refusals_write_nothing(self):
         self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Done")]
@@ -948,19 +578,17 @@ class IntakeWithoutProject(Case):
         self.gh.nodes = [plain("acme/shop", 1), plain("acme/shop", 2), plain("acme/shop", 3)]
         self.assertEqual([i.ref for i in self.flow.intakes.items("tempo")], ["acme/shop#1", "acme/shop#3"])
 
-    def test_the_board_reads_no_issue_and_a_go_makes_one_card_in_framing(self):
+    def test_the_board_reads_no_issue_and_a_go_is_refused_without_a_card(self):
         self.gh._prs.append({"number": 9, "title": "PR 9", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=1), "headRefName": "b9"})
         r = self.flow.read_context("tempo")
         self.assertEqual([(x.task, x.step) for x in r.cards], [("gh-9", "landing")])
         self.assertEqual([x for x in self.gh.calls if x[0] == "api"], [])   # no issue read: they enter by the intake
         self.gh.nodes = [plain("acme/shop", 3, title="Exporter les heures")]
-        pid = self.flow.intakes.go("tempo", "acme/shop#3")
-        _, body = StateStore.frontmatter(self.inbox()[0].read_text())
-        self.assertTrue(body.startswith("Exporter les heures\n\nEntrée du contexte tempo : acme/shop#3 (« À cadrer », Go « Partir au cadrage »)"))
-        self.assertNotIn("projet", body.split("\n")[2])
-        c = self.card(pid)
-        self.assertEqual((c["context"], c.step), ("tempo", "framing"))
-        self.assertEqual([(i.ref, i.card) for i in self.flow.intakes.items("tempo")], [("acme/shop#3", pid)])
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intakes.go("tempo", "acme/shop#3")
+        self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "ce board n'a pas encore de chemin orchestré"))
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual([(i.ref, i.card) for i in self.flow.intakes.items("tempo")], [("acme/shop#3", None)])
 
     def test_a_projectless_intake_takes_one_group_and_no_status(self):
         for bad in ({"groups": [{"id": "a", "label": "A", "go": "Go"}, {"id": "b", "label": "B", "go": "Go"}]},
@@ -978,13 +606,13 @@ class IntakeWithoutProject(Case):
 
 class InstanceContexts(Case):
     """The Mauricio instance's own context files, as the repository ships them (never the live home's)."""
-    def test_tempo_declares_orchestrated_cards_on_selfs_steps(self):
+    def test_tempo_follows_selfs_steps_and_is_not_wired_yet(self):
         from guildery.domain.stage import SELF_WORKFLOW
         tempo_file = Path(__file__).resolve().parents[2] / "instances/mauricio/contexts/tempo.json"
         shutil.copy(tempo_file, self.put("contexts/tempo.json", ""))
         tempo = {c.id: c for c in self.flow.contexts()}["tempo"]
-        self.assertEqual(json.loads(tempo_file.read_text())["board"]["cards"], "orchestrated")
-        self.assertIsNone(tempo.cards)   # declared, not wired: no mode yet
+        self.assertNotIn("cards", json.loads(tempo_file.read_text())["board"])   # no card mode: every card is orchestrated
+        self.assertFalse(tempo.wired)   # declared, not wired: no card path yet
         self.assertEqual([s.id for s in tempo.steps], ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed", "rejected"])
         labels = {s.id: s.label for s in tempo.steps}
         self.assertEqual({k: labels[k] for k in ("landing", "delivered", "closed")}, {"landing": "PR vers staging", "delivered": "Livré sur staging", "closed": "Fermée"})

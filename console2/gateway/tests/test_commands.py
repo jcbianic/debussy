@@ -7,7 +7,7 @@ import re
 import time
 
 import pytest
-from conftest import AUTH_FILE, DAY, HOME, improve_off_msg, signed_cookie, write_credentials
+from conftest import AUTH_FILE, DAY, HOME, arm, improve_off_msg, signed_cookie, write_credentials
 
 from guildery_gateway import auth, commands
 from guildery_gateway.state import SOURCE
@@ -89,44 +89,55 @@ def card(c, task):
     return next(x for x in c.get("/api/state").json()["cards"] if x["task"] == task)
 
 
+@pytest.fixture()
+def a1(orchestrated):
+    """A1 (le cadrage de l'état factice) armée comme une carte orchestrée, cadrée, qui attend le verdict du Director ; les événements du jour remis ensuite."""
+    arm(A1)
+
+
+def journal_of(task):
+    return [json.loads(x) for x in (HOME / f"memory/log/cards/{task}.jsonl").read_text().splitlines()]
+
+
 # ── le go ──
-def test_go_writes_one_inbox_message_with_the_v1_meta(client, wakes):
+def test_go_is_a_journal_line_and_writes_nothing_to_the_inbox(client, wakes, a1):
     assert card(client, A1)["step"] == "awaiting-verdict"
     r = verdict(client, A1, "validate")
     assert r.status_code == 200
-    (f,) = written()
-    m, body = meta(f)
-    assert m["proposal"] == A1 and m["answer"] == "go" and m["thread"] == f"proposal-{A1}"
-    assert m["from"] == "director" and m["to"] == "governor" and m["via"] == "console" and m["channel"] == "console"
-    assert A1 in body and "Go" in body
+    last = journal_of(A1)[-1]
+    assert (last["kind"], last["from"], last["verdict"]) == ("answer", "director", "go") and "text" not in last
     assert r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
-    assert wakes == [1]
-    assert card(client, A1)["step"] == "go-sent"   # la v1 la voit « Go en attente du maestro » : transmis, aucune session ne tourne
+    assert written() == [] and wakes == [1]
+    assert card(client, A1)["step"] == "go-sent"   # le Go est donné, aucune session ne le reprend encore
 
 
-def test_go_twice_is_a_conflict_and_writes_once(client):
+def test_go_twice_is_a_conflict_and_writes_once(client, a1):
     assert verdict(client, A1, "validate").status_code == 200
     r = verdict(client, A1, "validate")
     assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
-    assert len(written()) == 1
+    assert [x.get("verdict") for x in journal_of(A1)].count("go") == 1
 
 
-def test_reframe_needs_a_note_and_goes_to_ops(client):
+def test_reframe_needs_a_note_and_is_a_journal_line(client, a1):
     r = verdict(client, A1, "adjust")
     assert r.status_code == 400 and r.json() == {"ok": False, "error": {"code": "invalid", "message": "une note est requise pour recadrer", "field": "note"}}
     assert verdict(client, A1, "adjust", "   ").status_code == 400
-    assert written() == []
+    assert len(journal_of(A1)) == 2
     assert verdict(client, A1, "adjust", "plus petit").status_code == 200
-    (f,) = written()
-    m, body = meta(f)
-    assert m["answer"] == "reframe" and m["to"] == "ops" and "Note : plus petit" in body
+    last = journal_of(A1)[-1]
+    assert (last["verdict"], last["text"]) == ("reframe", "plus petit") and written() == []
 
 
-def test_reject_is_close(client):
+def test_reject_is_close(client, a1):
     assert verdict(client, A1, "reject").status_code == 200
-    (f,) = written()
-    assert meta(f)[0]["answer"] == "close"
+    assert journal_of(A1)[-1]["verdict"] == "close" and written() == []
     assert card(client, A1)["step"] == "closed"
+
+
+def test_a_go_on_a_framed_proposal_without_a_journal_arms_one(client, wakes, orchestrated):
+    assert card(client, A1)["step"] == "awaiting-verdict"   # un cadrage d'avant (rétro) encore à trancher : l'archive que le Go arme
+    assert verdict(client, A1, "validate").status_code == 200
+    assert [x["kind"] for x in journal_of(A1)] == ["armed"] and written() == [] and wakes == [1]
 
 
 # ── ce que la passerelle ne sert pas ──
@@ -139,31 +150,29 @@ def test_any_other_command_is_unsupported(client, command):
     assert written() == []
 
 
-def test_later_is_served_through_the_v1_with_an_optional_note(client, wakes):
+def test_later_is_a_journal_line_with_an_optional_note(client, wakes, a1):
     r = verdict(client, A1, "later")
     assert r.status_code == 200 and r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
-    (f,) = written()
-    m, body = meta(f)
-    assert m["proposal"] == A1 and m["answer"] == "later" and m["to"] == "governor" and m["thread"] == f"proposal-{A1}" and "Pas maintenant" in body
+    assert journal_of(A1)[-1]["verdict"] == "later" and written() == []
     assert wakes == [1] and card(client, A1)["step"] == "awaiting-verdict"   # la carte reste à décider : le contrat n'a pas de champ « reportée »
     assert verdict(client, A1, "later", "après la release").status_code == 200
-    assert any("Note : après la release" in meta(f)[1] for f in written())
+    assert journal_of(A1)[-1]["text"] == "après la release"
 
 
-def test_later_keeps_the_guards_of_the_other_verdicts(client):
-    for task, step in ((C1, "building"), (D1, "delivered"), (E1, "closed"), (B1, "framing")):
+def test_later_keeps_the_guards_of_the_other_verdicts(client, a1):
+    for task, step in ((C1, "closed"), (D1, "delivered"), (E1, "closed"), (B1, "closed")):   # les cartes d'avant, sans journal : des archives
         assert card(client, task)["step"] == step
         r = verdict(client, task, "later")
         assert r.status_code == 409 and r.json()["error"]["code"] == "conflict", task
     assert verdict(client, f"{DAY}-zz9", "later").status_code == 400
     assert verdict(client, A1, "later", "x" * 2001).status_code == 400
-    assert written() == []
+    assert len(journal_of(A1)) == 2 and written() == []
 
 
-def test_later_is_allowed_under_no_improve_and_off_lan_is_403(client):
+def test_later_is_allowed_under_no_improve_and_off_lan_is_403(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("Director\n")
-    assert verdict(client, A1, "later").status_code == 200 and len(written()) == 1   # `later` reste permis (v1)
+    assert verdict(client, A1, "later").status_code == 200 and journal_of(A1)[-1]["verdict"] == "later"   # `later` reste permis (v1)
     flag.unlink()
     before = tree()
     assert verdict(client, A1, "later", headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}).status_code == 403
@@ -212,32 +221,34 @@ def test_delivered_or_closed_cards_refuse_everything(client, task, step):
     assert written() == []
 
 
-def test_idea_not_framed_yet_only_accepts_close(client):
+def test_idea_not_framed_yet_only_accepts_close(client, orchestrated):
+    arm(B1, "armed")
     assert card(client, B1)["step"] == "framing"
     r = verdict(client, B1, "validate")
     assert r.status_code == 409 and "pas encore cadrée" in r.json()["error"]["message"]
     assert verdict(client, B1, "adjust", "n").status_code == 409
-    assert written() == []
-    assert verdict(client, B1, "reject").status_code == 200 and len(written()) == 1
+    assert len(journal_of(B1)) == 1
+    assert verdict(client, B1, "reject").status_code == 200 and journal_of(B1)[-1]["verdict"] == "close"
 
 
-def test_a_building_card_cannot_be_gone_twice_but_can_be_closed(client):
-    assert card(client, C1)["step"] == "building"
+def test_a_building_card_cannot_be_gone_twice_but_can_be_closed(client, orchestrated):
+    arm(C1, "go")
+    assert card(client, C1)["step"] == "go-sent"
     r = verdict(client, C1, "validate")
     assert r.status_code == 409 and "déjà tranchée" in r.json()["error"]["message"]
-    assert written() == []
-    assert verdict(client, C1, "reject").status_code == 200
+    assert len(journal_of(C1)) == 3
+    assert verdict(client, C1, "reject").status_code == 200 and journal_of(C1)[-1]["verdict"] == "close"
 
 
-def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
+def test_no_improve_refuses_go_and_reframe_but_accepts_close(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("Director\n")
     r = verdict(client, A1, "validate")
     assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and r.json()["error"]["message"] == improve_off_msg()
     assert verdict(client, A1, "adjust", "n").status_code == 409
-    assert written() == []
+    assert len(journal_of(A1)) == 2
     assert verdict(client, A1, "reject").status_code == 200
-    assert len(written()) == 1
+    assert journal_of(A1)[-1]["verdict"] == "close"
     flag.unlink()
 
 
@@ -255,7 +266,7 @@ def test_capabilities_announce_what_is_served_and_only_that(client):
     assert caps == ["verdict", "close", "problem", "later", "comment", "retry", "answer", "answers", "message"]
 
 
-def test_lan_client_through_the_console_is_allowed(client):
+def test_lan_client_through_the_console_is_allowed(client, a1):
     assert verdict(client, A1, "validate", headers={**JSON, commands.CLIENT_IP_HEADER: "192.168.1.42"}).status_code == 200
 
 
@@ -268,7 +279,7 @@ def test_client_off_lan_and_off_devices_is_refused_and_nothing_is_written(client
     assert "remote.refused" not in "".join(p.read_text() for p in (HOME / "memory/log/events").glob("*.jsonl"))
 
 
-def test_the_header_is_ignored_unless_the_peer_is_loopback(wakes):
+def test_the_header_is_ignored_unless_the_peer_is_loopback(wakes, a1):
     before = tree()
     for peer, hdr in (("203.0.113.9", "127.0.0.1"), ("203.0.113.9", "192.168.1.42"), ("2001:db8::1", "127.0.0.1")):
         r = verdict(gw(peer), A1, "validate", headers={**JSON, commands.CLIENT_IP_HEADER: hdr})
@@ -276,7 +287,7 @@ def test_the_header_is_ignored_unless_the_peer_is_loopback(wakes):
     assert tree() == before
     # un pair du LAN sans en-tête est lui-même le client ; son en-tête menteur ne change rien
     lan = gw("192.168.1.7")
-    assert verdict(lan, B1, "reject", headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}).status_code == 200
+    assert verdict(lan, A1, "reject", headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}).status_code == 200
 
 
 def test_a_peer_off_lan_without_header_is_refused(wakes):
@@ -289,7 +300,7 @@ def test_unreadable_client_header_is_refused(client):
     assert r.status_code == 403 and written() == []
 
 
-def test_authorised_device_writes_unless_the_access_is_cut(client):
+def test_authorised_device_writes_unless_the_access_is_cut(client, a1):
     (HOME / "operating").mkdir(exist_ok=True)
     (HOME / "operating/remote-devices.json").write_text(json.dumps({"203.0.113.9": "telephone"}))
     h = {**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}
@@ -298,7 +309,7 @@ def test_authorised_device_writes_unless_the_access_is_cut(client):
     assert r.status_code == 403 and "Accès distant coupé" in r.json()["error"]["message"] and written() == []
     (HOME / "operating/REMOTE_HOLD").unlink()   # REMOTE ON : aucune ouverture de plus
     assert verdict(client, A1, "validate", headers=h).status_code == 200
-    assert len(written()) == 1
+    assert journal_of(A1)[-1]["verdict"] == "go"
 
 
 def test_access_checks_the_rules_without_counting_use():
@@ -350,21 +361,20 @@ def close(c, task, **kw):
     return post(c, {"kind": "close", "task": task}, **kw)
 
 
-def test_close_writes_the_same_message_as_reject(client, wakes):
+def test_close_writes_the_same_line_as_reject(client, wakes, a1):
     r = close(client, A1)
     assert r.status_code == 200 and r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
-    (f,) = written()
-    m, body = meta(f)
-    assert m["proposal"] == A1 and m["answer"] == "close" and m["to"] == "governor" and m["thread"] == f"proposal-{A1}" and "Fermer" in body
+    last = journal_of(A1)[-1]
+    assert (last["kind"], last["from"], last["verdict"]) == ("answer", "director", "close") and written() == []
     assert wakes == [1] and card(client, A1)["step"] == "closed"
 
 
-def test_close_twice_or_on_a_terminal_card_is_a_conflict_and_writes_once(client):
+def test_close_twice_or_on_a_terminal_card_is_a_conflict_and_writes_once(client, a1):
     assert close(client, A1).status_code == 200
-    for task in (A1, D1, E1):
+    for task in (A1, D1, E1):   # la carte fermée, une archive livrée, une archive fermée
         r = close(client, task)
-        assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "déjà livrée ou fermée" in r.json()["error"]["message"]
-    assert len(written()) == 1
+        assert r.status_code == 409 and r.json()["error"]["code"] == "conflict", task
+    assert [x.get("verdict") for x in journal_of(A1)].count("close") == 1
 
 
 @pytest.mark.parametrize("command", [{"kind": "close"}, {"kind": "close", "task": "../x"}, {"kind": "close", "task": A1, "note": "x"}, {"kind": "close", "task": 3}])
@@ -380,10 +390,10 @@ def test_close_of_an_unknown_card_is_invalid(client):
     assert written() == []
 
 
-def test_close_is_allowed_under_no_improve(client):
+def test_close_is_allowed_under_no_improve(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("Director\n")
-    assert close(client, A1).status_code == 200 and len(written()) == 1   # `later` et `close` restent permis (v1)
+    assert close(client, A1).status_code == 200 and journal_of(A1)[-1]["verdict"] == "close"   # `later` et `close` restent permis (v1)
     flag.unlink()
 
 
@@ -394,52 +404,61 @@ def test_close_off_lan_is_403_and_writes_nothing(client):
     assert tree() == before
 
 
+def armed() -> list:
+    """Les journaux de carte écrits par le test (aucun n'existe dans l'état factice au départ)."""
+    d = HOME / "memory/log/cards"
+    return sorted(d.glob("*.jsonl")) if d.exists() else []
+
+
+def seed_idea(pid: str, text: str, **meta):
+    """Une idée d'avant : le message que l'ancien flux déposait (une carte archivée, lue en lecture seule)."""
+    from conftest import message, stamp
+    message(f"{pid}-idea", {"from": "director", "idea": pid, "thread": f"proposal-{pid}", "at": stamp(50), **meta}, text)
+
+
 # ── problem (le dépôt d'une idée, /api/idea de la v1) ──
 def problem(c, description="Le bouton Go est trop petit sur téléphone", **kw):
     return post(c, {"kind": "problem", "description": description, **kw.pop("extra", {})}, **kw)
 
 
-def test_problem_drops_an_idea_for_aiops_with_the_v1_meta(client, wakes):
-    r = problem(client)
+def test_problem_arms_a_card_and_writes_nothing_to_the_inbox(client, wakes, orchestrated):
+    r = problem(client, "Une idée à cadrer par une session", extra={"screen": "/board/self"})
     assert r.status_code == 200 and r.json()["rev"] == client.get("/api/state").json()["rev"]
     pid = r.json()["task"]
     assert re.fullmatch(rf"{DAY}-d\d+", pid)
-    (f,) = written()
-    m, body = meta(f)
-    assert m["idea"] == pid and m["to"] == "ops" and m["thread"] == f"proposal-{pid}" and m["from"] == "director" and m["via"] == "console" and m["channel"] == "console"
-    assert "proposal" not in m and "answer" not in m and body.startswith("Le bouton Go est trop petit sur téléphone")
-    assert wakes == [1]
-    c = card(client, pid)
-    assert c["step"] == "framing" and "framing" not in c and c["title"] == "Le bouton Go est trop petit sur téléphone"
+    assert written() == [] and wakes == [1]
+    line = json.loads((HOME / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()[0])
+    assert (line["kind"], line["mode"], line["screen"]) == ("armed", "orchestrated", "/board/self")
+    assert card(client, pid)["title"] == "Une idée à cadrer par une session"
 
 
-def test_problem_context_self_is_accepted_and_trimmed(client):
+def test_problem_context_self_is_accepted_and_trimmed(client, orchestrated):
     r = problem(client, "  une idée  ", extra={"context": "self"})
-    assert r.status_code == 200 and meta(written()[0])[1].startswith("une idée") and card(client, r.json()["task"])["title"] == "une idée"
+    assert r.status_code == 200 and card(client, r.json()["task"])["title"] == "une idée" and written() == []
 
 
-def test_problem_card_mode_orchestrated_arms_a_card_and_classic_goes_to_aiops(client, wakes):
-    events = HOME / f"memory/log/events/{DAY}.jsonl"   # arming a card appends an event to the shared fake day's file: put it back
-    before = events.read_bytes() if events.exists() else None
-    try:
-        r = problem(client, "Une idée à cadrer par une session", extra={"cardMode": "orchestrated", "screen": "/board/self"})
-    finally:
-        events.write_bytes(before) if before is not None else events.unlink(missing_ok=True)
-    assert r.status_code == 200 and written() == []
-    jsonl = HOME / f"memory/log/cards/{r.json()['task']}.jsonl"
-    assert json.loads(jsonl.read_text().splitlines()[0])["screen"] == "/board/self"
-    r = problem(client, "Une autre idée, classique", extra={"cardMode": "classic"})
-    assert r.status_code == 200 and len(written()) == 1
+def test_problem_without_the_orchestrator_prompt_is_a_conflict_and_writes_nothing(client, wakes):
+    before = tree()
+    r = problem(client)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "operating/prompts/orchestrator.md" in r.json()["error"]["message"]
+    assert tree() == before and wakes == []
 
 
-def test_problem_card_mode_is_validated_and_orchestrated_needs_self(client):
-    for extra in ({"cardMode": "fancy"}, {"cardMode": 3}, {"cardMode": "orchestrated", "context": "production"}, {"screen": 3}, {"screen": "/x", "context": "production"}):
+def test_problem_with_a_card_mode_is_refused_on_that_field(client, orchestrated):
+    for mode in ("classic", "orchestrated", "fancy", 3):
+        r = problem(client, "Une idée avec un mode", extra={"cardMode": mode})
+        assert r.status_code == 400 and r.json()["error"]["field"] == "cardMode"
+    assert written() == [] and armed() == []
+
+
+def test_problem_screen_is_validated_and_needs_self(client):
+    for extra in ({"screen": 3}, {"screen": "/x", "context": "production"}):
         r = problem(client, extra=extra)
-        assert r.status_code == 400 and r.json()["error"]["field"] in ("cardMode", "context", "screen")
+        assert r.status_code == 400 and r.json()["error"]["field"] in ("context", "screen")
     assert written() == []
 
 
-def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes, fake_gh):
+def test_problem_in_a_declared_context_is_refused_and_writes_nothing(client, wakes, fake_gh, orchestrated):
     import shutil
     from guildery_gateway import production
     (HOME / "contexts").mkdir()
@@ -448,15 +467,11 @@ def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes,
     production.forget()
     try:
         r = problem(client, "Le formulaire HealthLite est trop long", extra={"context": "tempo"})
-        assert r.status_code == 200
-        head, body = meta(written()[0])
-        assert head["card_context"] == "tempo" and "contexts/tempo.json" in body
-        c = card(client, r.json()["task"])
-        assert c["context"] == "tempo" and c["step"] == "framing"
+        assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": "ce board n'a pas encore de chemin orchestré"}
+        assert written() == [] and armed() == [] and wakes == []
         assert post(client, {"kind": "problem", "description": "x", "context": "nope"}).status_code == 400
         pid = problem(client, "Une idée pour le Guildery").json()["task"]
         assert card(client, pid)["context"] == "self"
-        assert all("card_context" not in h for h, _ in map(meta, written()) if h.get("idea") == pid)
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
@@ -470,7 +485,7 @@ DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/a
         "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "landing", "label": "PR vers master"}]}}
 
 
-def test_the_go_of_an_intake_item_is_a_problem_naming_it_and_makes_one_card_in_framing(client, wakes, fake_gh, monkeypatch):
+def test_the_go_of_an_intake_item_is_refused_like_any_idea_of_a_context(client, wakes, fake_gh, monkeypatch, orchestrated):
     import shutil
     from guildery.service.proposal_flow import ContextIntakes, IntakeItem
     from guildery_gateway import production
@@ -479,25 +494,14 @@ def test_the_go_of_an_intake_item_is_a_problem_naming_it_and_makes_one_card_in_f
     production.forget()
     items = (IntakeItem("acme/flows#7", "acme/flows", 7, "Un chantier Data", "https://github.com/acme/flows/issues/7", "Selected", "frame", "2026-11-03T10:00:00Z"),)
     monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: items)
-    forgot = []
-    monkeypatch.setattr(production, "forget_intake", forgot.append)
     try:
         r = problem(client, "acme/flows#7", extra={"context": "data"})
-        assert r.status_code == 200, r.json()
-        pid = r.json()["task"]
-        (f,) = written()
-        head, body = meta(f)
-        assert head["card_context"] == "data" and head["idea"] == pid and head["to"] == "ops"
-        assert body.startswith("Un chantier Data\n\nEntrée du contexte data : acme/flows#7 (Selected au projet acme/48")
-        c = card(client, pid)
-        assert (c["context"], c["step"], c["title"]) == ("data", "framing", "Un chantier Data")
-        assert forgot == ["data"] and wakes == [1]
-        assert problem(client, "acme/flows#7", extra={"context": "data"}).status_code == 409           # déjà lancée (même idée à l'instant)
+        assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": "ce board n'a pas encore de chemin orchestré"}
         bad = problem(client, "acme/flows#8", extra={"context": "data"})                              # pas une entrée
         assert bad.status_code == 400 and bad.json()["error"]["field"] == "description"
-        assert len(written()) == 1
-        plain = problem(client, "Une idée Data sans issue", extra={"context": "data"})                # un texte : une idée du contexte, comme avant
-        assert plain.status_code == 200 and card(client, plain.json()["task"])["context"] == "data"
+        plain = problem(client, "Une idée Data sans issue", extra={"context": "data"})                # un texte : refusé de même
+        assert plain.status_code == 409 and plain.json()["error"]["message"] == "ce board n'a pas encore de chemin orchestré"
+        assert written() == [] and armed() == [] and wakes == []
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
@@ -514,21 +518,21 @@ def test_malformed_problem_is_invalid_and_writes_nothing(client, command):
     assert written() == []
 
 
-def test_problem_twice_in_a_row_is_a_conflict_and_writes_once(client):
+def test_problem_twice_in_a_row_is_a_conflict_and_writes_once(client, orchestrated):
     assert problem(client).status_code == 200
     r = problem(client)
     assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "déjà déposée" in r.json()["error"]["message"]
-    assert len(written()) == 1
+    assert len(armed()) == 1
     assert problem(client, "une autre idée").status_code == 200   # un texte différent n'est pas un doublon
-    assert len(written()) == 2
+    assert len(armed()) == 2
 
 
-def test_an_old_identical_idea_is_not_a_duplicate(client, monkeypatch):
+def test_an_old_identical_idea_is_not_a_duplicate(client, monkeypatch, orchestrated):
     from guildery.service.proposal_flow import ProposalFlow
     assert problem(client).status_code == 200
     monkeypatch.setattr(ProposalFlow, "DUPLICATE_S", 0)
     assert problem(client).status_code == 200
-    assert len(written()) == 2
+    assert len(armed()) == 2
 
 
 def test_problem_is_refused_under_no_improve_without_writing(client):
@@ -548,14 +552,14 @@ def test_problem_off_lan_is_403_and_writes_nothing(client):
     assert problem(client, headers={**JSON, "origin": "http://evil.example"}).status_code == 403 and written() == []
 
 
-def test_problem_unwritable_inbox_is_unavailable(client, monkeypatch):
+def test_problem_unwritable_state_is_unavailable(client, monkeypatch, orchestrated):
     from guildery.repository.state_store import StateStore
 
-    def boom(self, path, doc, **kw):
+    def boom(self, path, text, **kw):
         raise PermissionError(13, "Permission denied")
-    monkeypatch.setattr(StateStore, "write", boom)
+    monkeypatch.setattr(StateStore, "append", boom)
     r = problem(client)
-    assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"
+    assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable" and written() == []
 
 
 def test_write_without_a_valid_session_is_refused_401_and_writes_nothing(wakes):
@@ -612,7 +616,7 @@ def test_commands_on_a_production_context_card_are_refused_and_create_nothing(cl
 
 
 # ── la fin du build d'une carte d'un contexte de production : sa PR sur GitHub lui donne son étape ──
-def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice(client, wakes, fake_gh):
+def test_an_old_context_card_is_delivered_by_its_merged_pr_and_the_pr_is_not_shown_twice(client, wakes, fake_gh):
     import shutil
     from datetime import datetime, timedelta, timezone
     from guildery_gateway import production
@@ -625,8 +629,9 @@ def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice
         "workflow": {"steps": [{"id": s, "label": s} for s in ("framing", "review", "landing", "delivered", "rejected")]}}))
     production.forget()
     try:
-        pid = problem(client, "Le formulaire HealthLite est trop long", extra={"context": "tempo"}).json()["task"]
-        assert card(client, pid)["step"] == "framing"
+        pid = f"{DAY}-t9"
+        seed_idea(pid, "Le formulaire HealthLite est trop long", card_context="tempo")   # une carte d'avant : on ne peut plus en déposer
+        assert card(client, pid)["step"] == "closed"   # une archive sans PR : fermée
         row = {"number": 42, "title": "HealthLite en une page", "createdAt": f"{day}T10:00:00Z", "mergedAt": f"{day}T12:00:00Z",
                "closedAt": f"{day}T12:00:00Z", "url": "https://github.com/acme/shop/pull/42", "headRefName": f"{pid}-single-page"}
         prs(open=[row, {"number": 43, "title": "Autre", "createdAt": f"{day}T09:00:00Z", "url": "https://github.com/acme/shop/pull/43",
@@ -634,42 +639,18 @@ def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice
         production.forget()
         cards = client.get("/api/state").json()["cards"]
         c = next(x for x in cards if x["task"] == pid)
-        assert c["step"] == "landing" and c["context"] == "tempo" and c["publishPr"] == {"url": row["url"]} and c["awaitingMerge"] is True
         assert [x["task"] for x in cards if x["task"].startswith("gh-")] == ["gh-43"]   # gh-42 is this card, shown once
         # fusionnée : livrée, plus « en attente de fusion »
         prs(merged=[row])
         production.forget()
+        client.get("/api/state")   # la carte lit les PR du contexte tels que le calcul d'avant les a lus : un second calcul la voit fusionnée
         c = card(client, pid)
         assert c["step"] == "delivered" and "awaitingMerge" not in c and c["publishPr"] == {"url": row["url"]}
-        # fermée par le Directeur : la carte reste fermée, la PR ne la rouvre pas
-        assert post(client, {"kind": "close", "task": pid}).json()["ok"] is True
-        assert card(client, pid)["step"] == "closed"
-        # une carte de self n'est jamais rattachée à une PR du contexte
-        sid = problem(client, "Une idée pour le Guildery").json()["task"]
-        assert card(client, sid)["step"] == "framing"
+        # une archive ne reçoit plus de verdict
+        assert post(client, {"kind": "close", "task": pid}).status_code == 409
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
-
-
-# ── la construction d'une carte d'un contexte de production : la session de bin/build, retrouvée par l'issue de la proposition ──
-def test_a_context_card_follows_the_build_session_of_its_issue(client):
-    from conftest import DAY, message, proposal, session, stamp
-    pid, sid = f"{DAY}-t1", f"{DAY}-t2"
-    proposal(pid, "Carte Tempo", context="tempo", issue=77)
-    message("t-go", {"from": "director", "proposal": pid, "answer": "go", "at": stamp(40)}, "Go.")
-    session("s-t1", "build-77", "running", 30)
-    c = card(client, pid)
-    assert c["context"] == "tempo" and c["step"] == "building" and c["session"] == "s-t1"
-    session("s-t1", "build-77", "done", 30, 5)   # finie, pas de PR : plus d'attente de bin/land
-    assert card(client, pid)["step"] == "go-sent"
-    why = [e["text"] for e in client.get(f"/api/card/{pid}").json()["journal"] if e["kind"] == "other"]
-    assert why == ["construction terminée : la PR vers la base n'est pas ouverte"]
-    # une carte de self n'a pas ce raccord : la session build-77 ne lui sert à rien
-    proposal(sid, "Carte self", issue=77)
-    message("t2-go", {"from": "director", "proposal": sid, "answer": "go", "at": stamp(39)}, "Go.")
-    c = card(client, sid)
-    assert c["context"] == "self" and c["step"] == "go-sent" and "session" not in c
 
 
 # ── le mode d'exécution du board et le Go au choix (proposition 2026-11-04-d16) ──
@@ -704,100 +685,28 @@ def test_a_malformed_board_mode_is_refused_and_writes_nothing(client, body, stat
     assert tree() == before
 
 
-def test_in_both_the_go_goes_to_the_default_and_go_cloud_names_the_other_place(client):
+def test_a_go_where_is_local_only_whatever_the_board_mode(client, a1):
     board_mode(client, mode="both", default="local")
-    assert verdict(client, A1, "validate").status_code == 200
-    (f,) = written()
-    assert meta(f)[0]["where"] == "local"
-    f.unlink()
-    r = post(client, {"kind": "verdict", "task": B1, "verdict": "validate", "where": "cloud"})
-    if r.status_code == 200:   # B1 n'attend pas forcément son verdict dans l'état factice : seul le Go qui part compte
-        (f,) = written()
-        m, body = meta(f)
-        assert m["where"] == "cloud" and "dans le cloud de Claude Code" in body
-        f.unlink()
-    (HOME / "operating/workers.json").unlink()
-
-
-def test_a_go_where_the_mode_does_not_allow_or_where_on_another_verdict_is_refused(client):
-    board_mode(client, mode="local")
     before = tree()
     r = post(client, {"kind": "verdict", "task": A1, "verdict": "validate", "where": "cloud"})
-    assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
-    assert "Local seulement" in r.json()["error"]["message"]
+    assert (r.status_code, r.json()["error"]["field"]) == (400, "where") and "la session tourne en local" in r.json()["error"]["message"]
     r = post(client, {"kind": "verdict", "task": A1, "verdict": "adjust", "note": "x", "where": "cloud"})
     assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
     r = post(client, {"kind": "verdict", "task": A1, "verdict": "validate", "where": "lune"})
     assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
     assert tree() == before
+    assert post(client, {"kind": "verdict", "task": A1, "verdict": "validate", "where": "local"}).status_code == 200
+    assert journal_of(A1)[-1]["verdict"] == "go" and written() == []
     (HOME / "operating/workers.json").unlink()
 
 
-# ── le mode des nouvelles cartes du board (lot 5 des cartes orchestrées) ──
-def self_cards(c):
-    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")["cards"]
-
-
-def board_cards(c, **body):
-    return post(c, {"kind": "board-cards", "context": "self", **body})
-
-
-def test_board_cards_sets_the_card_mode_and_keeps_the_other_keys(client):
-    workers, prompt = HOME / "operating/workers.json", HOME / "operating/prompts/orchestrator.md"
-    assert self_cards(client) == "classic"   # pas de workers.json : cartes classiques
-    board_mode(client, mode="both", default="cloud")
-    prompt.parent.mkdir(parents=True, exist_ok=True)
-    prompt.write_text("# orchestrateur\n")
-    try:
-        r = board_cards(client, cards="orchestrated")
-        assert r.status_code == 200 and r.json()["ok"] and r.json()["cards"] == "orchestrated"
-        assert self_cards(client) == "orchestrated" and self_where(client) == {"mode": "both", "default": "cloud"}
-        assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True, "card_mode": "orchestrated"}   # ce que lit le moteur
-        assert board_cards(client, cards="classic").json()["cards"] == "classic"
-        assert self_cards(client) == "classic"
-    finally:
-        prompt.unlink()
-        workers.unlink()
-
-
-def test_board_cards_orchestrated_waits_for_the_orchestrators_prompt(client):
+# ── le mode des nouvelles cartes du board : retiré (Director, 2026-11-06), toute carte est orchestrée ──
+def test_board_cards_is_unsupported_and_writes_nothing(client):
     before = tree()
-    r = board_cards(client, cards="orchestrated")
-    assert (r.status_code, r.json()["error"]["field"]) == (409, "cards")
+    r = post(client, {"kind": "board-cards", "context": "self", "cards": "orchestrated"})
+    assert (r.status_code, r.json()["error"]["code"]) == (501, "unsupported")
     assert tree() == before
-
-
-def test_self_cards_default_to_orchestrated_once_the_prompt_is_installed(client):
-    workers, prompt = HOME / "operating/workers.json", HOME / "operating/prompts/orchestrator.md"
-    assert not workers.exists() and not prompt.exists()
-    assert self_cards(client) == "classic"   # ni workers.json ni prompt : un home sans orchestrateur reste classique
-    prompt.parent.mkdir(parents=True, exist_ok=True)
-    prompt.write_text("# orchestrateur\n")
-    try:
-        assert self_cards(client) == "orchestrated"   # card_mode absent + prompt installé : orchestré par défaut
-    finally:
-        prompt.unlink()
-
-
-def test_board_cards_is_allowed_under_no_improve(client):
-    flag = HOME / "operating/NO_IMPROVE"
-    flag.write_text("pause\n")
-    try:
-        r = board_cards(client, cards="classic")
-        assert r.status_code == 200 and r.json()["cards"] == "classic"
-    finally:
-        flag.unlink()
-        (HOME / "operating/workers.json").unlink(missing_ok=True)
-
-
-@pytest.mark.parametrize("body,field", [
-    ({"cards": "auto"}, "cards"), ({"cards": "classic", "extra": 1}, "extra"), ({"cards": "classic", "context": "tempo"}, "context"), ({}, "cards"),
-])
-def test_a_malformed_board_cards_is_refused_and_writes_nothing(client, body, field):
-    before = tree()
-    r = board_cards(client, **body)
-    assert (r.status_code, r.json()["error"]["field"]) == (400, field)
-    assert tree() == before
+    assert "cards" not in next(x for x in client.get("/api/state").json()["contexts"] if x["id"] == "self")
 
 
 # ── le Mode présence du board : les Go des cartes orchestrées en réserve (proposition 2026-11-05-d32) ──

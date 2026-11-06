@@ -15,7 +15,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
 
 The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, verify 1c, route 2, flush 2b),
 `_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_supervise` (supervise 3''': their classes, episodes and
-incidents), `_tick_land` (land 2c, pr 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
+incidents), `_tick_land` (land 2c, pr 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
 4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
 
 A step that fails never stops the tick: the exception is one tick.log line, and the next step runs. Under `dry` (the tick's
@@ -37,14 +37,14 @@ from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate
                               _tick_supervise, _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
-__all__ = ["Heartbeat", "STOP", "relaunch_stalled"]
+__all__ = ["Heartbeat", "STOP"]
 
 _STEPS: dict[str, Callable] = {
     "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, "verify": _tick_messages.verify,
     "route": _tick_messages.route, "flush": _tick_messages.flush,
-    "land": _tick_land.land, "pr": _tick_land.pr, "improve-queue": _tick_land.improve_queue,
+    "land": _tick_land.land, "pr": _tick_land.pr,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
-    "instance-prs": _tick_chores.instance_prs, "framing": _tick_chores.framing, "cards": _tick_cards.cards,
+    "instance-prs": _tick_chores.instance_prs, "cards": _tick_cards.cards,
     "supervise": _tick_supervise.supervise, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
     "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
     "sweep": _tick_chores.sweep, "disk": _tick_chores.disk, "brief": _tick_chores.brief,
@@ -53,7 +53,7 @@ _STEPS: dict[str, Callable] = {
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "pr", "improve-queue", "pause", "build", "instance-prs", "framing", "cards", "supervise",
+PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "pr", "pause", "build", "instance-prs", "cards", "supervise",
         "release-merge",
         "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
         "dispatch-again", "gate")
@@ -146,10 +146,6 @@ class Heartbeat:
             from guildery.service.instance_link import InstanceLink
             return InstanceLink.open(code, env).review_prs()
 
-        def framing() -> list:
-            from guildery.service.proposal_flow import ProposalFlow
-            return relaunch_stalled(ProposalFlow.for_tree(home, store, settings, warn=lambda what, **f: warn(f"{what} {f}")))
-
         def cards_journal():
             from guildery.service.card_journal import CardJournal
             return CardJournal(home, store, settings, _git(home))
@@ -175,7 +171,7 @@ class Heartbeat:
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
                       verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
-                      instance_prs=instance_prs, framing=framing, cards=cards_journal(), merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
+                      instance_prs=instance_prs, cards=cards_journal(), merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
                       stack_listing=stack_listing, sweep=sweep, child=child)
         from guildery.service.supervision import Supervision
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
@@ -246,25 +242,6 @@ class Heartbeat:
 
     def exports(self) -> str:
         return self._p.shell_vars()
-
-
-def relaunch_stalled(flow) -> list[str]:
-    """Step 3'' framing: each idea of the board stalled at framing, re-sent fewer than FRAMING_AUTO_TRIES times, goes back to
-    AIOps (ProposalFlow.advance, auto); each Go the maestro never started (`go_stall`: no session on it for GO_GRACE_S), nudged fewer
-    than GO_AUTO_TRIES times, tells him again (a production-context card is refused while operating/NO_BUILD holds: it restarts by itself
-    once the orchestra runs). Each restart is an incident.card event (by: tick). Returns the ids restarted."""
-    from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, GO_AUTO_TRIES, FlowRefused
-    sent = []
-    for card in flow.board():
-        stall, go = card.get("framing_stall"), card.get("go_stall")
-        if not ((stall and stall["tries"] < FRAMING_AUTO_TRIES) or (go and go["tries"] < GO_AUTO_TRIES)):
-            continue
-        try:
-            flow.advance(card.id, auto=True)
-        except FlowRefused:   # improvement paused, a session started since, or the orchestra stopped
-            continue
-        sent.append(card.id)
-    return sent
 
 
 def _git(home: Path):

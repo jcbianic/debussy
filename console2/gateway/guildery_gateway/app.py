@@ -384,14 +384,14 @@ async def board_flow(kind: str) -> JSONResponse:
 
 @app.get("/api/card/{task}/dag")
 async def card_dag(task: str) -> JSONResponse:
-    """Le DAG de session d'une carte orchestrée (dag.dag_view, MAPPING.md § 29). 404 : tâche mal formée, carte classique ou inconnue."""
+    """Le DAG de session d'une carte orchestrée (dag.dag_view, MAPPING.md § 29). 404 : tâche mal formée, carte archivée (sans journal) ou inconnue."""
     view = await run_in_threadpool(dag_mod.dag_view, task) if re.fullmatch(r"[\w-]+", task) else None
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 
 @app.get("/api/card/{task}/agent/{agent}/thread")
 async def card_agent_thread(task: str, agent: str) -> JSONResponse:
-    """Le fil, en lecture seule, d'un sous-agent du dernier run d'une carte orchestrée (dag.agent_thread, MAPPING.md § 29). 404 : tâche ou id mal formés, carte classique ou inconnue, fichier absent."""
+    """Le fil, en lecture seule, d'un sous-agent du dernier run d'une carte orchestrée (dag.agent_thread, MAPPING.md § 29). 404 : tâche ou id mal formés, carte archivée (sans journal) ou inconnue, fichier absent."""
     view = await run_in_threadpool(dag_mod.agent_thread, task, agent) if re.fullmatch(r"[\w-]+", task) else None
     return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
@@ -486,10 +486,6 @@ async def command(request: Request) -> JSONResponse:
             return respond({"ok": True, "task": task, "rev": snap.rev})
         if kind == "board-mode":
             mode = await run_in_threadpool(commands.send_board_mode, *commands.parse_board_mode(raw))
-            snap = await run_in_threadpool(SOURCE.fresh)
-            return respond({"ok": True, **mode, "rev": snap.rev})
-        if kind == "board-cards":
-            mode = await run_in_threadpool(commands.send_board_cards, *commands.parse_board_cards(raw))
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, **mode, "rev": snap.rev})
         if kind == "board-focus":

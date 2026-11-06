@@ -61,7 +61,6 @@ class PoolView(View):
     max: int
     improve: int
     running: int
-    queued: int
     workers: int
     full: bool                 # la règle de bin/guildery.bash : un improve-* ne démarre pas
 

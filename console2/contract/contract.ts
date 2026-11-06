@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8 ; réponses en lot `answers`, n° 13 ; Mode présence `board-focus`, n° 17).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; réponses en lot `answers`, n° 13 ; Mode présence `board-focus`, n° 17).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -81,15 +81,12 @@ export type Command =
   // ÉCART LOCAL Guildery : `where` (un Go seul) dit où part la session ; `board-mode` règle le mode d'exécution d'un board (LOCAL-PATCHES.md n° 6).
   | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string; where?: "local" | "cloud" }
   | { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }
-  // ÉCART LOCAL Guildery : `board-cards` règle comment naissent les nouvelles cartes d'un board, classique ou orchestrée (LOCAL-PATCHES.md n° 8).
-  | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
   // ÉCART LOCAL Guildery : `board-focus` allume ou éteint le Mode présence d'un board : les Go des cartes orchestrées restent en réserve (LOCAL-PATCHES.md n° 17).
   | { kind: "board-focus"; context: string; focus: boolean }
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
-  // ÉCART LOCAL Guildery : `cardMode` choisit le mode de CETTE carte (sans `context` seulement), sinon le défaut du board (LOCAL-PATCHES.md n° 11) ;
-  // `screen` est la page que le Directeur regarde (sans `context` seulement, sans espace, 200 caractères au plus) (LOCAL-PATCHES.md n° 15).
-  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }
+  // ÉCART LOCAL Guildery : `screen` est la page que le Directeur regarde (sans `context` seulement, sans espace, 200 caractères au plus) (LOCAL-PATCHES.md n° 15).
+  | { kind: "problem"; description: string; context?: string; screen?: string }
   // Interactions consultatives (ADR 0005) : journalisées, lues par le moteur à l'itération suivante, jamais bloquantes.
   // Réponse à une question du dernier cadrage : une option, un texte, ou les deux. Une seule réponse par question.
   | { kind: "answer"; task: string; question: string; optionId?: string; text?: string }
@@ -344,12 +341,6 @@ export function parseCommand(raw: unknown): Command {
       if (c.default !== undefined && c.default !== "local" && c.default !== "cloud") throw new ContractError("default : local ou cloud", "default");
       return { kind: "board-mode", context: c.context, mode: c.mode, ...(c.default === undefined ? {} : { default: c.default }) };
     }
-    case "board-cards": {
-      only(["kind", "context", "cards"]);
-      if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
-      if (c.cards !== "classic" && c.cards !== "orchestrated") throw new ContractError("cards : classic ou orchestrated", "cards");
-      return { kind: "board-cards", context: c.context, cards: c.cards };
-    }
     case "board-focus": {
       only(["kind", "context", "focus"]);
       if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
@@ -357,15 +348,13 @@ export function parseCommand(raw: unknown): Command {
       return { kind: "board-focus", context: c.context, focus: c.focus };
     }
     case "problem": {
-      only(["kind", "description", "context", "cardMode", "screen"]);
-      if (c.cardMode !== undefined && c.cardMode !== "classic" && c.cardMode !== "orchestrated") throw new ContractError("cardMode : classic ou orchestrated", "cardMode");
-      if (c.cardMode === "orchestrated" && c.context !== undefined && c.context !== "self") throw new ContractError("orchestrée : Auto-amélioration seulement", "cardMode");
+      only(["kind", "description", "context", "screen"]);
       if (c.screen !== undefined && (typeof c.screen !== "string" || !/^\S{1,200}$/.test(c.screen))) throw new ContractError("screen : 200 caractères au plus, sans espace", "screen");
       if (c.screen !== undefined && c.context !== undefined && c.context !== "self") throw new ContractError("screen : Auto-amélioration seulement", "screen");
       if (c.context !== undefined && (typeof c.context !== "string" || c.context === "")) throw new ContractError("contexte invalide", "context");
       if (typeof c.description !== "string" || c.description.trim() === "") throw new ContractError("description vide", "description");
       if (c.description.trim().length > MAX_DESCRIPTION) throw new ContractError(`description trop longue (${MAX_DESCRIPTION} caractères max)`, "description");
-      return { kind: "problem", description: c.description.trim(), ...(c.context === undefined ? {} : { context: c.context }), ...(c.cardMode === undefined ? {} : { cardMode: c.cardMode }), ...(c.screen === undefined ? {} : { screen: c.screen }) };
+      return { kind: "problem", description: c.description.trim(), ...(c.context === undefined ? {} : { context: c.context }), ...(c.screen === undefined ? {} : { screen: c.screen }) };
     }
     case "answer": {
       only(["kind", "task", "question", "optionId", "text"]);

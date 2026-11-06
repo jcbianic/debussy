@@ -137,18 +137,16 @@ class Conf(unittest.TestCase):
         f = Settings.load(self.home, env, now=now)
         self.assertEqual((f.get("WEEKLY_HARD_PCT"), f.get("DRIVE_EVERY_MIN")), ("70", "100000"))
 
-    def test_drive_max_workers_counts_live_improvements_and_the_queue(self):
+    def test_drive_max_workers_counts_live_improvements_and_ignores_a_left_over_queue(self):
         env = self._copy_conf()
         pool, queue = self.home / "runtime/pool/improve", self.home / "runtime/improve-queue"
         pool.mkdir(parents=True)
         queue.mkdir(parents=True)
         (pool / str(os.getpid())).write_text("")
         (pool / "999999999").write_text("")   # a dead pid
+        (queue / "go.json").write_text("{}")   # no reader any more: it changes nothing
         s = Settings.load(self.home, env)
-        self.assertEqual((s.get("IMPROVE_RUNNING"), s.get("IMPROVE_QUEUED"), s.get("DRIVE_MAX_WORKERS")), ("1", "0", "12"))
-        (queue / "go.json").write_text("{}")
-        s = Settings.load(self.home, env)
-        self.assertEqual((s.get("IMPROVE_QUEUED"), s.get("DRIVE_MAX_WORKERS")), ("1", "10"))
+        self.assertEqual((s.get("IMPROVE_RUNNING"), s.get("IMPROVE_QUEUED"), s.get("DRIVE_MAX_WORKERS")), ("1", "", "12"))
 
     def test_operating_json_raw_and_read_once(self):
         s = self.load("A=1\n")

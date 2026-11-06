@@ -9,14 +9,12 @@ Les événements sont lus par le service (ProposalFlow.landings) ; ce module en 
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
 
 from . import flow
 from .clock import parse as ts, utc
 from .models import LandingAttemptView
 
 DETAIL_MAX = 400
-EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def by_slug() -> dict[str, list[dict]]:
@@ -80,21 +78,12 @@ def stop_of(evs: list[dict], since) -> tuple[str, str] | None:
     return f"atterrissage {why(last)}", utc(last["ts"]) or ""
 
 
-BLOCKED_RUNS = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
-
-
 def blocked_of(c: dict, evs: list[dict]) -> tuple[str, str] | None:
-    """(raison, instant) quand une carte au `stage` building n'avance plus sans une action humaine : sa dernière session a échoué
-    (« le maestro reprend »), ou sa branche a été refusée ou retenue à l'atterrissage depuis le Go. Le plus récent des deux l'emporte.
-    « En file » et « transmis » n'en sont pas."""
-    if c["stage"] != "building":
+    """(raison, instant) quand une carte au `stage` building n'avance plus sans une action humaine : sa branche a été refusée ou retenue à
+    l'atterrissage depuis le Go de la carte. Tant que sa session tourne, rien n'est arrêté ; une session qui s'est arrêtée est dite par la
+    carte orchestrée elle-même (« calée »)."""
+    if c["stage"] != "building" or (c.get("run") or {}).get("status") == "running":
         return None
-    t, run, reply = ts, c.get("run"), c.get("reply") or {}
-    found = []
-    if run and run["status"] in BLOCKED_RUNS:
-        found.append((f"application {BLOCKED_RUNS[run['status']]} : le maestro reprend", utc(run.get("ended_at") or run.get("started_at")) or ""))
-    if not (run and run["status"] == "running"):
-        go = t(reply.get("at")) if reply.get("answer") == "go" else None
-        if (stop := stop_of(evs, go)):
-            found.append(stop)
-    return max(found, key=lambda x: t(x[1]) or EPOCH) if found else None
+    reply = c.get("reply") or {}
+    go = ts(reply.get("at")) if reply.get("answer") == "go" else None
+    return stop_of(evs, go)

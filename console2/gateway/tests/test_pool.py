@@ -40,6 +40,11 @@ def test_the_pool_is_read_from_the_conf_in_force():
     assert p["max"] >= 2 and 0 <= p["improve"] < p["max"] and p["running"] == 0 and p["full"] is False
 
 
+def test_the_pool_has_no_queue_of_go_any_more():
+    """A full pool refuses an improve-* and queues nothing: the view has places and counts, no `queued`."""
+    assert set(pool()) == {"max", "improve", "running", "workers", "full"}
+
+
 def test_a_value_is_written_with_who_and_when_and_shown_at_once():
     WORKERS.parent.mkdir(parents=True, exist_ok=True)
     WORKERS.write_text(json.dumps({"pool": 12, "improve": 3}))

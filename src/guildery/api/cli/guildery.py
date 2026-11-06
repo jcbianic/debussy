@@ -3,7 +3,7 @@ stays true. The arguments, the messages and the exit codes are the bash script's
 way back); the work is `guildery.service.sessions.Sessions`.
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
-  logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
+  logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · reconcile · help
   card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|help|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
   supervise wake <instance> --reason R --brief-file F   one capped turn of a supervisor (Supervision.wake)
@@ -129,11 +129,6 @@ guildery improve-where [local|cloud]   where a new improve-* runs: on this machi
                                        Without argument: the value in force. One setting
                                        (operating/workers.json improve_where): `local` is the way back; sessions
                                        already started stay where they are
-guildery card-mode [classic|orchestrated]  how a new idea of the Guildery's board is run: the classic
-                                       chain (AIOps frames, a builder builds) or an orchestrated card (one
-                                       session, its journal). Without argument: the value in force
-                                       (operating/workers.json card_mode, orchestrated when absent
-                                       and operating/prompts/orchestrator.md is installed, else classic)
 guildery stop <id>                     stop a session (SIGTERM its group); a cloud
                                        session: its watcher only, the session goes on
                                        on claude.ai/code until archived there, which
@@ -184,14 +179,14 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
                                        card (waits for its own Go); prints their ids; the card then asks the Director to validate
                                        once they are delivered
     thread                             the journal, one line per word (read-only: allowed under NO_IMPROVE)
-Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, a classic card, no Go yet, a closed card); 4 unavailable.
+Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE, no Go yet, a closed card); 4 unavailable.
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
 # The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
 # agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
 # open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
-_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "card-mode", "improve-where")
+_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "improve-where")
 # The runner's internal verbs: a supervisor's own runner calls them on its own run (`_own_run`: the process tree says so, not
 # GUILDERY_SESSION_ID; review 2 Q3, review 3 S2.1); on any other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
 _OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
@@ -680,13 +675,6 @@ def _stop(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -
     return 0
 
 
-def _card_mode(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
-    if len(args) > 1:
-        raise _Usage("card-mode [classic|orchestrated]", 1)
-    out.write(svc.control.card_mode(args[0] if args else "") + "\n")
-    return 0
-
-
 def _improve_where(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
     if len(args) > 1:
         raise _Usage("improve-where [local|cloud]", 1)
@@ -742,5 +730,5 @@ def _cloudwatch(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_r
 
 _VERBS: dict[str, Callable] = {
     "ps": _ps, "spawn": _spawn, "tell": _tell, "stop": _stop, "logs": _logs, "send": _send, "reconcile": _reconcile,
-    "archived": _archived, "improve-where": _improve_where, "card-mode": _card_mode, "_watch": _watch, "_reap": _reap, "_finish": _finish, "_cloudwatch": _cloudwatch,
+    "archived": _archived, "improve-where": _improve_where, "_watch": _watch, "_reap": _reap, "_finish": _finish, "_cloudwatch": _cloudwatch,
 }

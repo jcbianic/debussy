@@ -402,7 +402,7 @@ export type LineView = { line: LineName; label: string; enabled: boolean; since?
 export type BudgetLevelView = { mode: BudgetMode; until?: string; capPct?: number; active: boolean };   // active faux : l'échéance est passée
 export type BudgetView = { week?: BudgetLevelView; fiveHour?: BudgetLevelView; maxWorkers?: number; note?: string; by?: string; at?: string };
 // Le pool de sessions en vigueur : `improve` places d'auto-amélioration sur `max` (pool-set), `running` y tournent (improve-*), `workers` chantiers à côté ; `full` : la règle de bin/guildery.bash (un improve-* ne démarre pas).
-export type PoolView = { max: number; improve: number; running: number; queued: number; workers: number; full: boolean };
+export type PoolView = { max: number; improve: number; running: number; workers: number; full: boolean };
 export type SwitchesView = {
   rev: string; at: string;
   switches: SwitchView[];

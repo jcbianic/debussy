@@ -22,7 +22,6 @@ export type ProductionContextView = {
   id: string;
   label: string;
   where?: BoardWhereView;    // absent : le board n'a pas de mode (un contexte de production, ou un cœur qui ne le sert pas)
-  cards?: "classic" | "orchestrated";   // absent : le board n'a pas de mode de carte (self seulement) ; comment naissent ses nouvelles cartes (`card_mode`), réglé par `board-cards`
   focus?: boolean;           // absent : pas de Mode présence (self seulement) ; allumé, les Go des cartes orchestrées restent en réserve (`card_focus`), réglé par `board-focus`
   held?: number;             // allumé seulement : le nombre de Go en réserve (une estimation : les journaux dont la dernière ligne est le Go)
   steps?: StepView[];        // les étapes du workflow du contexte, avec ses libellés : les colonnes de son board

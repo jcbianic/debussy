@@ -415,7 +415,7 @@ export const L = {
   // Réglages › Interrupteurs : les mêmes drapeaux que la v1 (operating/), les mêmes mots. Les libellés de chaque interrupteur sont dans utils/switches.ts.
   pool: { title: "Places d'auto-amélioration", hint: (max: number) => `Sessions d'auto-amélioration (une par carte) qui peuvent tourner en même temps, sur un pool de ${max} sessions. Le reste va aux chantiers.`,
     value: (running: number, improve: number) => `${running} en cours sur ${improve} places`, less: "Une place de moins", more: "Une place de plus", full: "Plein : les cartes attendent une place.",
-    queued: (n: number) => `${n} Go en file`, atMin: "Aucune place : l'auto-amélioration ne démarre rien.", atMax: (max: number) => `Au plus ${max - 1} : il faut garder une place aux chantiers.`,
+    atMin: "Aucune place : l'auto-amélioration ne démarre rien.", atMax: (max: number) => `Au plus ${max - 1} : il faut garder une place aux chantiers.`,
     set: (n: number) => `Places d'auto-amélioration : ${n}`, failed: "Refusé" },
   // Instance › Machine › Services : redémarrer la console v2 et la passerelle (commande `services-restart`). Le tick se réveille par « Réveiller le governor » (switches.wake).
   services: { title: "Services", intro: "Le commit sur lequel tourne chaque pièce, face au dernier commit disponible sur le distant ; redémarrer la console ou la passerelle sans passer par un terminal.",

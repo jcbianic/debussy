@@ -53,7 +53,6 @@ class Pass(hb.Beat):
         self.ink = x.inklyne = FakeInklyne()
         self.calls = []
         x.instance_prs = lambda: NS(out="pr out\n", err="")
-        x.framing = lambda: []
         x.merge = lambda pr: self.merged
         x.stacks = lambda: NS(code=0, out="", err="")
         x.stack_listing = lambda: "1.0.0 up\n"
@@ -100,34 +99,6 @@ class Chores(Pass):
         self.out.truncate(0)
         self.beat(dry=True, followup=True).step("instance-prs")
         self.assertEqual(self.dry_lines(), ["3' instance-prs: skipped (--followup)"])
-
-    def test_a_stalled_idea_re_sent_is_one_log_line_and_a_followup_skips_it(self):
-        h = self.beat()
-        h._ports.framing = lambda: ["2026-11-03-d1"]
-        h.step("framing")
-        self.assertIn("framing: card 2026-11-03-d1 restarted", (self.home / "runtime/logs/tick.log").read_text())
-        self.beat(dry=True, followup=True).step("framing")
-        self.assertEqual(self.dry_lines(), ["3'' framing: skipped (--followup)"])
-
-    def test_the_ticks_relaunch_of_a_stalled_idea_is_an_incident_card_and_stops_after_three_tries(self):
-        from guildery.repository.git import Git
-        from guildery.repository.settings import Settings
-        from guildery.service.heartbeat import relaunch_stalled
-        from guildery.service.proposal_flow import ProposalFlow
-        self.beat()
-        for pid, sends in (("2026-11-03-d1", 1), ("2026-11-03-d2", 4)):   # d2: sent once, re-sent three times already
-            for i in range(sends):
-                at = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-                f = self.home / f"bridge/inbox/processed/idea-{pid}-{i}.md"
-                f.write_text(f"---\nfrom: director\nat: {at}\nidea: {pid}\nthread: proposal-{pid}\n---\nMon idée\n")
-                os.utime(f, (NOW.timestamp() - 1800 + i, NOW.timestamp() - 1800 + i))
-        flow = ProposalFlow(self.home, self.store, Settings.load(self.home, {}, now=NOW.timestamp()), Git(self.home), lambda repo: None,
-                            clock=lambda: NOW)
-        self.assertEqual(relaunch_stalled(flow), ["2026-11-03-d1"])
-        events = [json.loads(l) for l in (self.home / "memory/log/events/2026-11-03.jsonl").read_text().splitlines()]
-        (e,) = [x for x in events if x["kind"] == "incident.card"]
-        self.assertEqual({k: e[k] for k in ("card", "step", "wait_s", "by", "unblocked", "tries")},
-                         {"card": "2026-11-03-d1", "step": "framing", "wait_s": 3600, "by": "tick", "unblocked": "idea re-sent to AIOps", "tries": 1})
 
     def approve(self, name="ap.md", **meta):
         m = {"verdict": "approve", "pr": "12", "thread": "t1", "message_id": "m1", **meta}
@@ -484,11 +455,16 @@ class Tick(Pass):
         self.assertEqual(len(self.drained), 1)
         self.assertFalse(self.drained[0]["dry"])
 
-    def test_the_cards_step_is_in_the_pass_right_after_framing(self):
+    def test_the_classic_steps_are_out_of_the_pass_and_cards_follows_instance_prs(self):
+        from guildery.service import heartbeat
         from guildery.service.heartbeat import PASS
         h = self.beat()
         self.assertIn("cards", h.steps())
-        self.assertEqual(PASS[PASS.index("framing") + 1], "cards")
+        for gone in ("improve-queue", "framing"):
+            self.assertNotIn(gone, PASS)
+            self.assertNotIn(gone, h.steps())
+        self.assertFalse(hasattr(heartbeat, "relaunch_stalled"))
+        self.assertEqual(PASS[PASS.index("instance-prs") + 1], "cards")
         self.assertEqual(PASS[PASS.index("cards") + 1], "supervise")
 
     def test_the_whole_dry_pass_lists_every_step_in_order(self):
@@ -496,7 +472,8 @@ class Tick(Pass):
         h = self.beat(dry=True)
         self.assertEqual(h.tick(), 0)
         ids = [l.split()[0] for l in self.dry_lines() if l and not l.startswith(" ")]
-        self.assertEqual(ids[:8], ["1", "1b", "1c", "2", "2b", "2c", "2c", "2c"])   # land, pr, improve-queue
+        self.assertEqual(ids[:8], ["1", "1b", "1c", "2", "2b", "2c", "2c", "3"])   # land, pr
+        self.assertNotIn("improve-queue", "\n".join(self.dry_lines()))
         self.assertEqual(ids[-1], "3")
         self.assertEqual(self.dry_lines()[0], "    act: mkdir -p logs" if False else self.dry_lines()[0])
 

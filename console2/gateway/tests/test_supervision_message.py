@@ -120,7 +120,7 @@ def test_a_message_to_a_task_master_is_then_delivered_into_its_session_now(monke
     calls = spy(monkeypatch)
     r = send({"to": "tm-self-1", "text": "Où en est s1 ?"})
     assert r.status_code == 200, r.text
-    assert calls == [([str(HOME / "bin/guildery"), "supervise", "deliver", "tm-self-1"], str(HOME))]
+    assert calls == [([str(HOME.resolve() / "bin/guildery"), "supervise", "deliver", "tm-self-1"], str(HOME.resolve()))]   # the gateway resolves its home (/var is /private/var on macOS)
 
 
 def test_a_failed_delivery_changes_nothing_for_the_director_the_tick_will_show_it(monkeypatch):

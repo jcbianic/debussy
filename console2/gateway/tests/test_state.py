@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from conftest import DAY, HOME, message, proposal, put, stamp
-from test_card_exchanges import ID, CLASSIC, JOURNAL, QUESTIONS, line, write
+from test_card_exchanges import ID, ARCHIVED, JOURNAL, QUESTIONS, line, write
 
 from guildery_gateway.models import FUTURE_FEATURES, SETTINGS_FEATURES
 
@@ -21,22 +21,19 @@ def tree() -> dict[str, str]:
 
 def test_steps_and_cards_follow_the_v1_stages(client):
     s = client.get("/api/state").json()
-    assert s["v"] == 1 and s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}]
+    assert s["v"] == 1 and s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}]
     assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed"]
     assert next(x for x in s["steps"] if x["id"] == "landing") == {"id": "landing", "label": "En atterrissage"}
     assert next(x for x in s["steps"] if x["id"] == "go-sent")["label"] == "Go transmis"
     assert next(x for x in s["steps"] if x["id"] == "awaiting-verdict")["waitCause"] == "verdict"
     by = {c["task"]: c for c in s["cards"]}
-    assert Counter(c["step"] for c in s["cards"]) == {"awaiting-verdict": 1, "framing": 1, "go-sent": 5, "building": 1, "delivered": 1, "closed": 1}
+    # les cartes de conftest.build_state sont d'avant (sans journal) : des archives en lecture seule, une seule porte encore un Go
+    assert Counter(c["step"] for c in s["cards"]) == {"awaiting-verdict": 1, "delivered": 1, "closed": 8}
     assert by[f"{DAY}-a1"]["step"] == "awaiting-verdict" and by[f"{DAY}-a1"]["framing"]["status"] == "awaiting-verdict"
-    assert by[f"{DAY}-b1"]["step"] == "framing" and "framing" not in by[f"{DAY}-b1"]
-    c = by[f"{DAY}-c1"]
-    assert c["step"] == "building" and c["where"] == "local" and c["session"] == "s-c1" and c["framing"]["status"] == "validated"
     d = by[f"{DAY}-d1"]
     assert d["step"] == "delivered" and 0 < d["deliveryMs"] < 3 * 3600_000
     assert by[f"{DAY}-e1"]["step"] == "closed" and by[f"{DAY}-e1"]["framing"]["status"] == "rejected"
-    f = by[f"{DAY}-f1"]
-    assert f["step"] == "go-sent" and f["blocked"]["kind"] == "delivery" and "where" not in f and f["session"] == "s-f1"
+    assert all("session" not in c and "where" not in c and "blocked" not in c for c in s["cards"])   # une archive ne lit aucune session
     a = by[f"{DAY}-a1"]
     assert a["theme"] == "Board" and a["framing"]["fields"]["expectedEffect"] == "l'effet"
     assert a["framing"]["fields"]["evidence"] == "preuve 1\npreuve 2"
@@ -145,9 +142,9 @@ def test_features_match_the_vendored_contract():
 @pytest.fixture
 def orchestrated_pair():
     proposal(ID, "Carte orchestrée", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     yield
-    for p in (JOURNAL, HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json",
+    for p in (JOURNAL, HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json",
               HOME / f"runtime/sessions/card-{ID}.json"):
         p.unlink(missing_ok=True)
 
@@ -170,7 +167,7 @@ def test_agents_is_served_only_for_an_orchestrated_card_whose_run_is_running(cli
         record("running")
         by = {c["task"]: c for c in client.get("/api/state").json()["cards"]}
         assert by[ID]["orchestrated"]["agents"] == 2
-        assert "orchestrated" not in by[CLASSIC]
+        assert "orchestrated" not in by[ARCHIVED]
         record("done")
         by = {c["task"]: c for c in client.get("/api/state").json()["cards"]}
         assert "orchestrated" in by[ID] and "agents" not in by[ID]["orchestrated"]

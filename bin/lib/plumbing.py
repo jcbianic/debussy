@@ -23,7 +23,6 @@ The queues, with the step of bin/tick that reads each one:
   bridge/outbox/*.md           2b  to Discord, or filed in sent/
   runtime/land/<slug>          2c  a branch's last landing refusal, "<code> <head>";
                                    its branch gone, residue: counted, never waiting
-  runtime/improve-queue/<id>   2c  a Go held for a full pool
   runtime/spawn-queue/*.json   4   a chantier start held (bin/spawn-drain)
   bridge/inbox/to-<id>/*.md    4b  (and 6) one conversation turn; a message listed in
                                    runtime/to-<id>.spawned is never relaunched: orphan
@@ -217,7 +216,7 @@ def queues(home: Path, now: float, running: list[dict]) -> list[dict]:
                      ["les sessions (réponses)", "bin/tick étape 2 (/new)"],
                      "2b", "bin/tick : Discord ou console", its))
 
-    # 2c. Landing refusals and the improve queue. A refusal whose branch is gone is
+    # 2c. Landing refusals. A refusal whose branch is gone is
     # residue: bin/tick only reads runtime/land/<slug> for an existing improve-* branch.
     heads = branches(home)
     its = []
@@ -242,11 +241,6 @@ def queues(home: Path, now: float, running: list[dict]) -> list[dict]:
                      "2c", "bin/tick land : la branche prête qui attend le plus", its,
                      note="Le dernier refus de chaque branche (« code tête ») ; pas une file : la branche repasse "
                           "quand sa tête bouge, ou au passage suivant pour le code 1. Branche disparue : résidu."))
-    its = [item(home, p, now, "attend une place du pool, puis courrier « relance » au gouverneur", head=False)
-           for p in files(rt / "improve-queue", "*")]
-    out.append(queue("improve-queue", "Améliorations en attente du pool", "runtime/improve-queue/<id>",
-                     ["bin/guildery spawn (pool plein)"],
-                     "2c", "bin/tick improve-queue → courrier au gouverneur", its))
 
     # 4. Held chantier starts.
     its = []
@@ -510,7 +504,7 @@ def snapshot(home: Path, now: float | None = None, dry: bool = True, systemd: bo
         "flags": flags,
         "dry_run": dry_run(home) if dry else {"ran": False, "why": "--no-dry-run"},
         "sources": ["bridge/inbox/*.md", "bridge/inbox/to-*/", "runtime/to-*.spawned", "bridge/outbox/*.md",
-                    "runtime/land/", "runtime/improve-queue/", "runtime/spawn-queue/*.json", "runtime/mailboxes/*/",
+                    "runtime/land/", "runtime/spawn-queue/*.json", "runtime/mailboxes/*/",
                     "runtime/sessions/*.json", "runtime/logs/tick.log", "runtime/tick.step", "runtime/drive/state.json",
                     "/proc/locks (runtime/tick.lock)", "operating/PAUSE, NO_BUILD, NO_IMPROVE, DISCORD_OFF",
                     "runtime/quota.hardstop", "departments/roster.json", "systemctl --user show guildery-*",

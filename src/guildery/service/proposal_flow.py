@@ -1,11 +1,11 @@
 """proposal_flow: the whole life of a card of the console's board.
 
-A card is an improvement proposal of the Guildery itself (memory/log/proposals/*.json, the session
-improve-<id>, the land.* events of bin/land) or of a production context such as Tempo (contexts/<id>.json:
-its workflow, its repository; its product issues and PRs read on GitHub). The Director drops an idea,
-AIOps frames it, the Director answers (Go, later, reframe, close; on a « À valider » card, validate or
-refuse), the governor builds, bin/land lands. This module reads that state and writes the Director's side
-of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated event.
+A card is an orchestrated one (its journal, memory/log/cards: the Director's idea or a Go on a proposal arms it, its session
+card-<id> frames and builds it, bin/land lands it) or an old classic one, shown read-only (an archive): a proposal of
+memory/log/proposals/*.json or an idea of the inbox, landed (land.ok of improve-<id>, or for a production context such as Tempo,
+contexts/<id>.json, its PR read on GitHub, merged), closed, or archived. This module reads that state and writes the Director's
+side of it: the lines of a card's journal, runtime/land.valid, the improve.validated event. A card without a journal is archived
+(read-only), but for a framed retro, production or ux proposal, whose Go arms one.
 
     flow = ProposalFlow.for_tree(home, store, settings, wake=wake)
     flow.board()                          # the cards, newest first
@@ -13,7 +13,7 @@ of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated e
     flow.idea("une idée", context="")     # the id of the idea
 
 Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, its intakes (ContextIntakes:
-items, go) and its modes (BoardModes: get, set, set_cards, set_focus, where a board's Go starts its session). A refusal that
+items, go) and its modes (BoardModes: get, set, set_focus, where a board's Go starts its session). A refusal that
 writes nothing is a FlowRefused (kind invalid, conflict or unavailable); the caller turns it into HTTP.
 
 Rules of the board's state machine live in guildery.domain.stage (one copy); the rules of the files
@@ -24,17 +24,16 @@ from __future__ import annotations
 import json
 import os
 import re
-import secrets
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import episodes, moment, stage as stg
-from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, board_mode, refusal
+from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, refusal
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
@@ -45,19 +44,11 @@ from .switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
 BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed cards stay this long
-LAND_OK_SINCE = datetime(2026, 10, 3, 16, 38, tzinfo=PARIS)   # bin/land's first commit: no land.ok before
 REPORT_RE = re.compile(r"departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
 LAND_KINDS = ("land.ok", "land.refused", "land.held", "land.approved")
 ID_MAX = 40            # the v1 cuts a card id there: a longer one would name another card
 IDEA_MAX = 4000
-FRAMING_GRACE_S = 600  # an idea AIOps has not answered for this long, with no session of his on it, is stalled
-FRAMING_AUTO_TRIES = 3  # how many times the tick re-sends a stalled idea by itself (the Director's « play » is not counted)
-GO_GRACE_S = 600  # a Go with no session on it, and no word in its threads for this long, is stalled (the build never started: operating/NO_BUILD, a refusal)
-GO_AUTO_TRIES = 2  # how many times the tick nudges the maestro for such a card by itself (the Director's « play » is not counted)
-GO_AUTO_LEAD = "(Relancée par le tick : "  # opens the body of the tick's nudge; counted to cap it
-SCOPE_MARK = "AWAITING-VERDICT:"  # how a context card's builder ends its run at the scope step (instance builder prompt): its scope waits for the Director
-SCOPE_MAX = 6000
 MODULE_OWNERS = ("guildery", "mauricio", "partagé")
 WINDOW_DAYS = 14       # merged / closed PRs of a context: the last 14 days
 MAX_CARDS = 60         # per context
@@ -74,19 +65,7 @@ PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", 
 _PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
 WHERE = ("local", "cloud")                       # where a Go starts its session: this machine, or Claude Code's cloud
 BOARD_MODES = ("local", "cloud", "both")          # a board's mode: one place only, or both (its default first)
-CARD_MODES = ("classic", "orchestrated")           # how a new idea is run (BoardMode.cards, `card_mode` of workers.json)
 WORKERS = "operating/workers.json"               # improve_where (the default, the engine's own: _improve_cloud) and improve_both
-_WHERE_SAID = {"local": "en local, sur la machine (`bin/guildery spawn … --cwd \"$GUILDERY_HOME\"`)",
-               "cloud": "dans le cloud de Claude Code (`bin/guildery spawn … --cloud`)"}
-
-_ANSWERS = {"go": "**Go.** Fais-la appliquer (governor.md § Improvements) et dis-moi ce qui a changé.",
-            "later": "**Pas maintenant.** Ne la repropose pas avant qu'elle expire.",
-            "reframe": "**Recadrer.** Réécris son cadrage avec la note ci-dessous, même id "
-                       "(charte AIOps § Reframe), puis dis-moi en trois lignes ce qui change.",
-            "close": "**Fermer.** Ne la repropose pas.",
-            "refuse": "**Refusée à la validation.** Son avant/après ne fait pas ce que je voulais : reprends sa "
-                      "session improve (son worktree, sa branche) avec la note ci-dessous, puis redépose sa paire "
-                      "avant/après et sa note : elle repasse « à valider », le tick ne la lande pas avant."}
 
 
 class FlowRefused(Exception):
@@ -101,7 +80,7 @@ class FlowRefused(Exception):
 @dataclass(frozen=True)
 class Card:
     """A card of the board. `data` is the v1 console's card (id, stage, why, who, done_at, context, source, origin,
-    kind, title, idea, dropped_at, week, framed_at, since, age_h, problem…, reply, run, theme…) and is readable like a
+    kind, title, idea, dropped_at, week, framed_at, since, age_h, problem…, reply, run (an orchestrated card's session), theme…) and is readable like a
     mapping (`card["stage"]`, `card.get("run")`). `step` is its step id in its workflow (a production-context card
     takes its PR's, once the context has been read); `verdicts` the answers it takes now."""
     data: dict
@@ -135,7 +114,7 @@ class Context:
     mine: str | None = None       # `board.prs_of`: only the PRs this login authored or is assigned
     prs: bool = True              # its PRs are cards by themselves; False (`board.prs: false`): one is a card only through a native card (its branch)
     intake: "Intake | None" = None
-    cards: str | None = None      # its card mode (`board.cards`, classic when absent), only once wired (`status: wired`); None: the board has no mode yet
+    wired: bool = False           # `status: wired`: an idea or a Go arms an orchestrated card of this context; otherwise it has no card path
     tag: str = ""                 # `branches.tag`: the instance tag of its work branches ("" when absent or invalid)
 
 
@@ -186,7 +165,6 @@ class BoardMode:
     context: str
     mode: str
     default: str
-    cards: str = "classic"   # how a new idea is run (BoardModes.get decides): classic (AIOps frames it, a builder builds) or orchestrated (one session, its journal)
     focus: bool = False      # Mode présence (`card_focus`): the engine holds the Go of the orchestrated cards until it is turned off
 
     @property
@@ -239,7 +217,6 @@ class _Msg:
     card_context: str
     body: str
     handled: bool = False
-    scope: str = ""   # the Director's verdict on a builder's scope (approved, changes, rejected), written by decide()
 
 
 class ProposalFlow:
@@ -256,8 +233,6 @@ class ProposalFlow:
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._journal = CardJournal(self._home, store, settings, git, clock=self._clock)   # an orchestrated card's journal
         self._lock = threading.RLock()   # one answer or idea at a time: the guard and the write do not cross
-        self._landed: dict[str, str] = {}                  # improve run id -> its landing time (final)
-        self._unlanded: dict[str, datetime] = {}           # improve run id -> when git last found nothing
         self._patches: dict[str, tuple[str, str]] = {}     # slug -> (main's and the branch's heads, patch id)
         self._events: dict[Path, tuple[tuple[int, int], dict[str, list[dict]]]] = {}
         self._prs: dict[str, tuple[Pr, ...]] = {}          # context id -> its PRs, from the last read_context
@@ -382,13 +357,12 @@ class ProposalFlow:
         """The Director's answer to a card: `verdict` go, later, reframe or close (a Go on an « À valider » card
         validates it; a reframe there refuses it with the note). An orchestrated card takes it as an `answer` line of its journal
         (from director; the engine delivers it to its session, `where` cloud refused) and the tick is woken: no message at all,
-        and the id returned is `card-<id>@<instant>`. Writes a message in bridge/inbox for the governor
-        (AIOps for a reframe) in the card's conversation, and returns its id; a validation writes
-        runtime/land.valid/improve-<id> and the event improve.validated instead, and returns the branch's slug.
-        A Go on a card of the Guildery's own board says where its session starts (`where: local|cloud` in the message,
-        and a line of its body): `where`, one of the board mode's choices, or its default when None.
-        FlowRefused when the card is unknown, already decided, delivered or closed, the note missing, `where` not
-        allowed (on another verdict, or by the board's mode), or improvement paused (later and close stay allowed)."""
+        and the id returned is `card-<id>@<instant>`; a validation of a ux card writes runtime/land.valid/improve-<id> and the event
+        improve.validated first. A card without a journal is archived, read-only (« carte archivée »), but for a retro, production or ux
+        proposal still framed: its Go arms a journal (`armed`, source the proposal's, the idea quoting its title and its change) and its
+        close arms one then writes `answer close`, the tick woken once after both lines; later and reframe are refused there.
+        FlowRefused when the card is unknown, already decided, delivered, closed or archived, the note missing, `where` not local, or
+        improvement paused (later and close stay allowed); a Go on an archived proposal also while orchestrator.md is not installed."""
         note = _clean(note, 3000)
         try:
             v = Verdict(_one_line(verdict, 20))
@@ -401,6 +375,8 @@ class ProposalFlow:
             if found is None:
                 raise FlowRefused("invalid", "amélioration introuvable", "task")
             card, facts = found
+            if facts.mode != "orchestrated" and stg.stage_of(facts) in (Stage.LANDED, Stage.CLOSED):
+                raise FlowRefused("conflict", "carte archivée : déjà livrée ou fermée")
             to = stg.next(facts, v, note)
             if isinstance(to, stg.Refused):
                 # Only a missing note is « invalid »: the v1 console answers every other refusal (no pair, no branch…) as a conflict.
@@ -408,50 +384,28 @@ class ProposalFlow:
                 raise FlowRefused("invalid" if needs_note else "conflict",
                                   self._off_msg() if facts.paused and to.reason.startswith("auto-amélioration en pause") else to.reason,
                                   "note" if needs_note else None)
-            if facts.scope and v is not Verdict.LATER:
-                if where is not None:
-                    raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
-                try:
-                    return self._post_scope(card, v, note)
-                except OSError as e:
-                    raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
             answer = stg.v1_answer(facts, v)
             if facts.mode == "orchestrated":   # its journal is the truth: the answer is written there, never to bridge/inbox
                 return self._answer(card, facts, answer, note, where)
-            if where is not None and (answer != "go" or card["context"]):
-                raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
-            if answer == "go" and not card["context"]:
-                mode = self.modes.get("self")
-                where = where or mode.default
-                if where not in mode.choices:
-                    raise FlowRefused("invalid", f"le board est en mode {_MODE_SAID[mode.mode]} : pas de Go {where}", "where")
-            try:
-                if answer == "validate":
-                    return self._validate(card, note)
-                return self._post(card, answer, note, where)
-            except OSError as e:
-                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+            return self._adopt(card, v, note, where)   # an archived card: only a framed proposal's Go or close is still taken
 
     def idea(self, text: str, context: str = "", mode: str | None = None, screen: str = "", *, source: str = "", parent: str = "") -> str:
-        """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
-        Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
-        product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
-        paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
-        card_mode orchestrated (absent: orchestrated if the prompt is installed), an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
-        wakes the tick, which starts the card's session. `mode` (None: the board's card_mode; "classic" or "orchestrated": the
-        idea's own choice, which wins over the board's; orchestrated with a context needs a wired board): anything else is invalid.
-        `screen` (orchestrated only): the page the Director was on, carried by the `armed` line as context for the framer; invalid if it breaks card_log's rule.
-        `source`: who proposed it when not the Director ("" or one of card_log.SOURCES, the Board Master), written on the armed line: only on the
-        orchestrated path, with no context. `parent`: the id of the mother card this idea is split from (a child card, always orchestrated, no
-        context or classic mode): refused (conflict) when the mother cannot split (card_log.refusal); the mother's journal then lists the child."""
-        if mode not in (None, "classic", "orchestrated"):
-            raise FlowRefused("invalid", "mode : classic ou orchestrated", "mode")
+        """Drop an idea on the board: it arms a card (`armed` in its journal) and wakes the tick, which starts the card's orchestrator
+        session; the card then waits for the Director's verdict. The only path: orchestrated. `context`: "" (the Guildery) or a wired
+        production context (`status: wired` in its file: the card belongs to that product); a context not wired is refused (conflict), as
+        is any idea while operating/prompts/orchestrator.md is not installed; nothing is written then. Returns the idea's id (<Paris
+        day>-d<n>). FlowRefused: empty text, an invalid context, improvement paused, a context not wired, no orchestrator prompt, or the
+        same idea dropped less than 5 minutes ago (a double click, a stale tab). `mode`: None or "orchestrated" (kept for the callers;
+        anything else is invalid). `screen`: the page the Director was on, carried by the `armed` line as context for the framer; invalid
+        if it breaks card_log's rule. `source`: who proposed it when not the Director ("" or one of card_log.SOURCES: the Board Master,
+        or the proposal a Go armed), written on the armed line. `parent`: the id of the mother card this idea is split from (a child
+        card, no context): refused (conflict) when the mother cannot split (card_log.refusal); the mother's journal then lists the child."""
+        if mode not in (None, "orchestrated"):
+            raise FlowRefused("invalid", "mode : orchestrated", "mode")
         if source and source not in SOURCES:
             raise FlowRefused("invalid", f"source : {' ou '.join(SOURCES)}", "source")
-        if mode == "orchestrated" and context and self.modes.get(context) is None:
-            raise FlowRefused("invalid", "orchestrée : Auto-amélioration ou un contexte câblé seulement", "mode")
-        if parent and (context or mode == "classic"):
-            raise FlowRefused("invalid", "une sous-carte : orchestrée, Auto-amélioration seulement", "parent")
+        if parent and context:
+            raise FlowRefused("invalid", "une sous-carte : Auto-amélioration seulement", "parent")
         wanted = _clean(text, IDEA_MAX)
         if not wanted:
             raise FlowRefused("invalid", "idée vide", "description")
@@ -459,6 +413,10 @@ class ProposalFlow:
             raise FlowRefused("invalid", "contexte invalide", "context")
         if self._paused():
             raise FlowRefused("conflict", self._off_msg())
+        if context and not ((c := next((x for x in self.contexts() if x.id == context), None)) and c.wired):
+            raise FlowRefused("conflict", "ce board n'a pas encore de chemin orchestré")
+        if not (self._home / ORCHESTRATOR).is_file():
+            raise FlowRefused("conflict", f"l'orchestrateur n'est pas installé ({ORCHESTRATOR}) : une idée ne peut pas être lancée")
         with self._lock:
             msgs, now = self._messages(), self._clock()
             for m in msgs:   # the v1 lets the same idea be dropped twice: refused here
@@ -473,50 +431,58 @@ class ProposalFlow:
                 raise FlowRefused("conflict", f"{parent} : {why}")
             pid = self._next_idea_id(msgs, set(journals))
             try:
-                if parent or (mode or (bm := self.modes.get(context or "self")) and bm.cards) == "orchestrated":
-                    self._arm(pid, wanted, screen, source, context, parent)
-                elif source:
-                    raise FlowRefused("invalid", "une source : carte orchestrée d'Auto-amélioration seulement", "source")
-                else:
-                    self._send_idea(pid, wanted, context)
+                self._arm(pid, wanted, screen, source, context, parent)
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
         return pid
 
     DUPLICATE_S = 300
 
-    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", context: str = "", parent: str = "") -> str:
+    def _arm(self, pid: str, wanted: str, screen: str = "", source: str = "", context: str = "", parent: str = "", *, wake: bool = True) -> dict:
         """Arm the orchestrated card `pid` on idea `wanted` (`source`: who proposed it, when not the Director; `parent`: the mother card,
-        which then lists `pid` as its child): its journal's first line, then the tick is woken to start its session."""
+        which then lists `pid` as its child): its journal's first line, which is returned, then the tick is woken to start its session
+        (unless `wake` is False: the caller wakes it)."""
         try:
-            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context=context,
-                                 **({"screen": screen} if screen else {}), **({"source": source} if source else {}),
-                                 **({"parent": parent} if parent else {}))
+            entry = self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context=context,
+                                         **({"screen": screen} if screen else {}), **({"source": source} if source else {}),
+                                         **({"parent": parent} if parent else {}))
             if parent:
                 self._journal.record(parent, "child", "engine", id=pid)
         except CardRefused as e:
             raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
-        self._wake()
-        return pid
+        if wake:
+            self._wake()
+        return entry
 
-    def _send_idea(self, pid: str, wanted: str, context: str, lead: str = "") -> str:
-        """The request to AIOps to frame idea `pid` in its conversation (a first send, or a re-send: the same thread)."""
-        meta: dict[str, Any] = {"to": "ops", "channel": "console"}
-        where = ""
-        if context:
-            meta["card_context"] = context
-            where = (f"\n\nCette idée vise le produit du contexte « {context} » (`contexts/{context}.json` de l'instance), "
-                     f"pas le Guildery : cadre-la pour ce produit et écris `\"context\": \"{context}\"` dans la proposition.")
-        body = (f"{lead}{wanted}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
-                f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
-                "lignes ce que tu proposes." + where)
-        return self._write_inbox(meta | {"thread": f"proposal-{pid}", "idea": pid}, body)
+    def _adopt(self, card: Card, v: Verdict, note: str, where: str | None) -> str:
+        """The Director's Go or close on a framed retro, production or ux proposal (an archived card: no journal yet): it takes the
+        proposal's id and arms a journal, `armed` from the engine with the proposal's source and an idea quoting its title, its problem
+        and its change; a close then writes `answer close` and the card is over. The tick is woken once, after the last line, so it
+        never starts a session for a card about to be closed. Returns `card-<id>@<instant of the last line>`. FlowRefused: `where`
+        not local (a card's session runs here), a Go while orchestrator.md is not installed, a journal that cannot be written."""
+        if where not in (None, "local"):
+            raise FlowRefused("invalid", "carte orchestrée : la session tourne en local", "where")
+        if v is Verdict.GO and not (self._home / ORCHESTRATOR).is_file():
+            raise FlowRefused("conflict", f"l'orchestrateur n'est pas installé ({ORCHESTRATOR}) : une idée ne peut pas être lancée")
+        origin = {"retro": f"rétro de la semaine du {card['week']}", "ux": f"usage de la console, {card['week']}",
+                  "production": f"analyse de production du {card['week']}"}[card["source"]]
+        parts = [f"Proposition « {_one_line(card['title'], 200)} » ({origin}), que le Directeur a validée.",
+                 *(f"{name} : {text}" for name, key in (("Problème", "problem"), ("Changement", "change")) if (text := _clean(card[key], 1200)))]
+        try:
+            entry = self._arm(card.id, _clean("\n\n".join(parts), IDEA_MAX), source=card["source"], wake=False)
+            if v is Verdict.CLOSE:
+                entry = self._journal.record(card.id, "answer", "director", verdict="close", **({"text": note} if note else {}))
+        except CardRefused as e:
+            raise FlowRefused({1: "invalid", 2: "invalid", 4: "unavailable"}.get(e.code, "conflict"), str(e)) from e
+        except OSError as e:
+            raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        self._wake()
+        return f"card-{card.id}@{entry['at']}"
 
     def advance(self, card_id: str, *, auto: bool = False) -> str:
-        """The Director wants this card to move (« play »; `auto`: the tick says so for a stalled idea). Idea not framed and nobody framing it: re-sent to AIOps. Go given,
-        no session on it (a failed run, a branch held): the maestro is told in the card's unblock thread. Returns the
-        message id; each restart is an incident.card event (_incident). FlowRefused when the card is unknown, paused, or has
-        nothing to advance (waits for his verdict, a session runs, queued for the pool, a production-context card, over)."""
+        """The Director wants this card to move (« play »; `auto`: the tick says so). Only an orchestrated card has anything to
+        advance: its session is resumed (_resume); returns `card-<id>`. FlowRefused when the card is unknown, improvement is paused,
+        or the card is archived (no journal: read-only, « carte archivée »), or has nothing to advance (_resume says why)."""
         with self._lock:
             found = next(((c, f) for c, f in self._cards() if c.id == card_id), None) if len(card_id) <= ID_MAX else None
             if found is None:
@@ -524,37 +490,9 @@ class ProposalFlow:
             card, facts = found
             if facts.paused:
                 raise FlowRefused("conflict", self._off_msg())
-            st = stg.stage_of(facts)
-            if facts.mode == "orchestrated":   # its session is the engine's: ask the tick to resume it, never the maestro
-                return self._resume(card, facts, st, auto)
-            try:
-                if st is Stage.DROPPED:
-                    if self._framing_runs(card_id):
-                        raise FlowRefused("conflict", "AIOps cadre déjà cette idée : une session y travaille")
-                    mid = self._send_idea(card_id, card["idea"], card["context"], lead=f"(Relancée par {'le tick' if auto else 'le Directeur'} : aucune session de cadrage n'a abouti.)\n\n")
-                    stall = card.get("framing_stall")
-                    self._incident(card, (stall or {}).get("since") or card.get("dropped_at") or card["since"], auto, "idea re-sent to AIOps", mid,
-                                   **({"tries": stall["tries"] + 1} if stall else {}))
-                    return mid
-                ctx = card["context"]
-                # A production-context card is nudged only while no session ever ran for it (a done run waits for its PR, a running one works).
-                if st is Stage.GO_SENT and not facts.queued and (not ctx or facts.run is None or facts.run.status not in ("running", "done")):
-                    if ctx and self._switches.on("NO_BUILD"):
-                        raise FlowRefused("conflict", "l'orchestre est à l'arrêt (operating/NO_BUILD) : relance-le d'abord, aucun chantier ne démarre sinon")
-                    lead = f"{GO_AUTO_LEAD}le Go date de plus de {GO_GRACE_S // 60} min et aucune session n'y travaille.) " if auto else ""
-                    where = f" (contexte « {ctx} » : relance son build)" if ctx else ""
-                    mid = self._write_inbox({"to": "governor", "channel": "console", "thread": f"unblock-card-proposal-{card_id}"},
-                                            f"[Débloquer · {card_id}] {lead}Je veux que cette carte{where} avance : elle a son Go et aucune session n'y travaille. "
-                                            "Regarde ce qui la retient et relance-la, ou dis-moi le geste qui est à moi.")
-                    since = max(filter(None, (facts.answer_at, facts.run and facts.run.ended_at)), default=None)   # its last move
-                    self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "maestro told", mid)
-                    return mid
-            except OSError as e:
-                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-            raise FlowRefused("conflict", {
-                Stage.FRAMED: "elle attend ton verdict", Stage.VALIDATE: "elle attend ton verdict",
-                Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou sa session a déjà tourné et attend sa PR : rien à relancer ici",
-            }.get(st, "elle n'a plus rien à avancer"))
+            if facts.mode != "orchestrated":
+                raise FlowRefused("conflict", "carte archivée : rien à relancer")
+            return self._resume(card, facts, stg.stage_of(facts), auto)
 
     def _resume(self, card: Card, facts: CardFacts, st: Stage, auto: bool) -> str:
         """« Relancer » on an orchestrated card: runtime/cards/<id>.retry, JSON {at, by, run} (the tick's chore zeroes its tries and
@@ -583,18 +521,6 @@ class ProposalFlow:
         self._wake()
         return role
 
-    def _incident(self, card: Card, since: str | None, auto: bool, unblocked: str, mid: str, **extra: Any) -> None:
-        """The event incident.card of a stalled card set moving again (proposal 2026-11-03-d14): the card, its step, how long it
-        waited (`wait_s` from `since`, its last move), who restarted it (`by`: tick or director) and how (`unblocked`), the message
-        written. The weekly retro reads incident.*; an event that cannot be written never undoes the message already sent."""
-        at = moment.parse(since) if since else None
-        wait = max(0, int((self._clock() - at).total_seconds())) if at else None
-        try:
-            self._store.log("incident.card", card=card.id, step=card.step, since=since, wait_s=wait, by="tick" if auto else "director",
-                            unblocked=unblocked, message=mid, **extra)
-        except (OSError, TypeError, ValueError) as e:
-            self._warn("incident.card not written", card=card.id, error=str(getattr(e, "strerror", None) or e))
-
     def landings(self, card_id: str | None = None) -> dict[str, list[dict]]:
         """The land.* events of bin/land (land.ok, land.refused, land.held, land.approved), oldest first, by branch
         slug (improve-<id of the card>): all of them, or the card's alone. Rien n'est deviné: an event is as written."""
@@ -621,6 +547,9 @@ class ProposalFlow:
     # ------------------------------------------------------------- the board
 
     def _cards(self) -> list[tuple[Card, CardFacts]]:
+        """Every card of the board, newest first. An orchestrated card (a journal) is read from its journal, its session card-<id> and its
+        own framing file memory/log/proposals/<id>.json; any other card is an old classic one, read-only (archive): its framing, its
+        answers and ideas in the inbox, its land.ok, the PR of its context, and nothing of any session."""
         now = self._clock()
         msgs, sess = self._messages(), self._sessions()
         answers, ideas = {}, {}
@@ -631,15 +560,8 @@ class ProposalFlow:
                 ideas.setdefault(m.idea, {"text": m.body.split(IDEA_TAIL)[0].strip(), "at": m.at, "from": m.sender or "director",
                                           "screen_context": m.screen_context, "screen_context_drawer": m.screen_context_drawer,
                                           "card_context": m.card_context})
-        last, tries, nudges = {}, {}, {}   # the latest message of each thread; how many times each idea was sent to AIOps; the tick's nudges of the maestro, by card
-        for m in msgs:
-            last[m.thread] = m
-            if m.inbound and m.thread.startswith("unblock-card-proposal-") and GO_AUTO_LEAD in m.body:
-                nudges[m.thread.removeprefix("unblock-card-proposal-")] = nudges.get(m.thread.removeprefix("unblock-card-proposal-"), 0) + 1
-            if m.inbound and m.idea:
-                tries[m.idea] = tries.get(m.idea, 0) + 1
         dept_ids = {d.get("id") for d in self._roster() if isinstance(d, dict)}
-        framed = {}
+        framed, own = {}, {}   # every framing of the archive, by proposal id; the ones a file of the card's own name holds (a journal card reads only those)
         for f in (self._home / "memory/log/proposals").glob("*.json"):
             try:
                 mtime = f.stat().st_mtime
@@ -651,15 +573,13 @@ class ProposalFlow:
             week = str(doc.get("week_ending") or doc.get("framed_at") or f.stem)[:10]
             for p in doc.get("proposals") or []:
                 if isinstance(p, dict) and p.get("id"):
-                    framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": moment.paris_epoch(mtime)}
-        runs, builds, orchs = {}, {}, {}
-        for s in sess:   # newest first: the latest run of each
-            if (m := re.match(r"improve-(.+)$", s.get("role") or "")):
-                runs.setdefault(m[1], s)
-            if (m := re.match(r"card-(.+)$", s.get("role") or "")):   # an orchestrated card's orchestrator
+                    framed[str(p["id"])] = full = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": moment.paris_epoch(mtime)}
+                    if f.stem == str(p["id"]):
+                        own[f.stem] = full
+        orchs = {}
+        for s in sess:   # newest first: the latest orchestrator run of each card
+            if (m := re.match(r"card-(.+)$", s.get("role") or "")):
                 orchs.setdefault(m[1], s)
-            if (m := re.match(r"build-(\d+)$", s.get("role") or "")):   # a context card's builder: bin/build, by its issue
-                builds.setdefault(int(m[1]), s)
         themes, assign = self._themes()
         theme_ids = {t["id"] for t in themes}
         module_ids = {m["id"] for m in self._modules()}
@@ -675,8 +595,9 @@ class ProposalFlow:
 
         out: list[tuple[Card, CardFacts]] = []
         for pid in framed.keys() | ideas.keys() | journals.keys():
-            p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
             j = journals.get(pid)
+            p, idea, a = (own if j else framed).get(pid) or {}, ideas.get(pid), answers.get(pid)
+            run = None
             if j:   # its idea, its context, its Go and its run come from the journal: the inbox's words about it are not read
                 idea = {"text": j.idea, "at": moment.paris_epoch(j.armed_at.timestamp()), "from": "director", "screen_context": "",
                         "screen_context_drawer": "", "card_context": j.context}
@@ -684,24 +605,11 @@ class ProposalFlow:
                 run = orchs.get(pid)
             # The production context the card belongs to: the idea's, else its framing's; "" = the Guildery itself.
             ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
-            if ctx and not run and type(p.get("issue")) is int:
-                run = builds.get(p["issue"])
             ans = (a or {}).get("answer")
             a_at = moment.parse((a or {}).get("at"))
-            if run and ans == "go" and (a_at or now) > (moment.parse(run["started_at"]) or now) and not j:
-                run = None   # a new Go since that run: the governor applies it again
-            # A context card's builder that ended on AWAITING-VERDICT, with no verdict of the Director on its scope since: the scope waits.
-            scope = None
-            if ctx and run and run.get("status") == "done" and (run.get("result") or "").startswith(SCOPE_MARK):
-                ended = moment.parse(run.get("ended_at"))
-                given = max((m.mtime for m in msgs if m.scope and m.thread == f"proposal-{pid}"), default=0)
-                if ended and given < ended.timestamp():
-                    scope = {"session": run["id"], "at": run["ended_at"], "text": run["result"]}
             files = [str(x) for x in p.get("files") or [] if isinstance(x, str)]
             since = idea["at"] if idea else p.get("week", "")[:10] + "T23:59:00"
-            queued = (self._home / "runtime/improve-queue" / pid).is_file()
-            status = run["status"] if run else None
-            # What only a finished, not yet landed improve run of the Guildery needs: its landing, its ux gate.
+            land = lands.get(f"improve-{pid}")
             landed_at = None
             ux = UxFacts()
             if j:   # landed: bin/land's land.ok of improve-<id> after the build; « à valider » looks at the proof of a ux card
@@ -710,27 +618,22 @@ class ProposalFlow:
                     landed_at = moment.paris_epoch(j.last_at.timestamp())
                 if p.get("kind") == "ux" and j.validating:
                     ux = self._ux_facts(pid)
-            elif status == "done" and not ctx and ans != "close" and not queued:
-                landed_at = self._landed_at(pid, run, files, lands)
-                if not landed_at and p.get("kind") == "ux":
-                    ux = self._ux_facts(pid)
+            else:   # an archived card is landed when bin/land said so, nothing else
+                landed_at = land["ts"] if land else None
+            seen = RunFacts(run["status"], moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             c = ctxs.get(ctx)
             pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())
                              if not (c and c.tag) or r.head.startswith(f"{pid}-{c.tag}-")) if ctx else ()
-            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at")), str(run.get("id") or "")) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
-                framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at, prs=pr_facts if j else (),
-                run=None if j else seen, queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None,
+                framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
+                landed=bool(landed_at), ux=ux, paused=paused, prs=pr_facts,   # a context card (orchestrated or archived) is landed by its PR
                 **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen, "children": len(j.children),
                       "children_done": sum(c in journals and (journals[c].verdict == "close" or bool(landed_ts(c, journals[c]))) for c in j.children)} if j else {}))
             st = stg.stage_of(facts)
-            # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
-            # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
-            m = last.get(f"proposal-{pid}")
-            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and not j and m and (m.inbound or m.sender == "governor") \
-                and now.timestamp() - m.mtime >= FRAMING_GRACE_S and not self._framing_runs(pid, sess) else None
-            why, who, done_at = self._orch_why(st, facts, j, c) if j else self._why(st, facts, run, a, p, landed_at)
+            if not j and ctx and st is Stage.LANDED:
+                landed_at = moment.paris_epoch(stg.latest_pr(facts).at.timestamp())
+            why, who, done_at = self._orch_why(st, facts, j, c) if j else self._why(st, facts, a, p, landed_at, since)
             if j and st is Stage.LANDED and not ctx:
                 done_at = landed_at
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
@@ -741,8 +644,6 @@ class ProposalFlow:
             orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
             origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux", "boardmaster") \
                 else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
-            if scope:
-                why, who = "périmètre à valider : le builder attend ton verdict avant de coder", "director"
             data = {"id": pid, "stage": "building" if st in (Stage.GO_SENT, Stage.BUILDING) else st.value, "why": why, "who": who,
                     "done_at": done_at, "context": ctx, "source": source, "origin": origin, "kind": p.get("kind") or "process",
                     **({"mode": "orchestrated"} if j else {}),
@@ -750,7 +651,7 @@ class ProposalFlow:
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
                     "screen_context": (idea or {}).get("screen_context", ""),
                     "screen_context_drawer": (idea or {}).get("screen_context_drawer", ""),
-                    "framed_at": p.get("framed_at"), "since": since, "framing_stall": stall,
+                    "framed_at": p.get("framed_at"), "since": since,
                     "age_h": int((now - (moment.parse(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report, **self._proof(pid, p.get("proof"), lands),
@@ -760,14 +661,7 @@ class ProposalFlow:
                     **_scope(p.get("scope"), module_ids),
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
                     **self._instance_pr(p.get("pr"))}
-            full = replace(facts, prs=pr_facts)
-            # A production-context card's Go the maestro never started (no session, not queued, no PR; the Guildery's own cards have « play »): quiet for GO_GRACE_S in the card's threads, it is stalled.
-            quiet = max([x.mtime for x in (last.get(f"proposal-{pid}"), last.get(f"unblock-card-proposal-{pid}")) if x] + [a_at.timestamp() if a_at else 0])
-            go_stall = {"since": a_at.isoformat(timespec="seconds"), "tries": nudges.get(pid, 0)} if ctx and a_at and ans == "go" and not run and not queued and not j \
-                and not paused and not pr_facts and stg.stage_of(full) is Stage.GO_SENT and now.timestamp() - quiet >= GO_GRACE_S else None
-            data["go_stall"] = go_stall
-            data["scope_wait"] = scope
-            out.append((Card(data, self._step_id(stg.stage_of(full), c), frozenset(v.value for v in stg.allowed_verdicts(full))), facts))
+            out.append((Card(data, self._step_id(st, c), frozenset(v.value for v in stg.allowed_verdicts(facts))), facts))
         out.sort(key=lambda cf: cf[0]["done_at"] or cf[0]["since"] or "", reverse=True)
         return out
 
@@ -820,44 +714,18 @@ class ProposalFlow:
         return "calée : l'orchestrateur ne tourne plus" + (f" ({j.blocked})" if j.blocked else ""), "governor", None
 
     @staticmethod
-    def _why(st: Stage, f: CardFacts, run: dict | None, a: dict | None, p: dict, landed_at: str | None) -> tuple[str, str, str | None]:
-        """(why, who, done_at): what the board says of the card's stage."""
-        ans = f.answer
-        if st is Stage.CLOSED:
-            return ("fermée", "", a["at"]) if ans == "close" else ("expirée sans Go", "", p["week"])
-        if st is Stage.BUILDING:
-            return f"application en cours depuis {(run.get('started_at') or '')[11:16]}", "guildery", None
+    def _why(st: Stage, f: CardFacts, a: dict | None, p: dict, landed_at: str | None, since: str) -> tuple[str, str, str | None]:
+        """(why, who, done_at) of an archived card (no journal): what it ended as. Landed (land.ok, or its PR merged), closed by the
+        Director, expired without a Go (a retro, production or ux proposal), the one proposal a Go can still arm, else archived."""
         if st is Stage.LANDED:
             return "livrée", "", landed_at
-        if st is Stage.VALIDATE:
-            return "à valider : regarde son avant/après", "director", None
-        if st is Stage.GO_SENT:
-            status = run["status"] if run else None
-            if f.queued:
-                return "Go en file : pool plein", "guildery", None
-            if status == "done" and f.context:
-                return "construction terminée : la PR vers la base n'est pas ouverte", "governor", None
-            if status == "done":
-                if f.kind == "ux":   # « À valider »'s gate, seen from its other side
-                    asked, ended = f.answer_at, f.run.ended_at or f.run.started_at
-                    if ans == "refuse" and asked and ended and asked > ended:
-                        return "refusée : le maestro la renvoie à sa session avec ta note", "governor", None
-                    if not f.ux.proof:
-                        return "appliquée, preuve pas encore déposée : le maestro la demande", "governor", None
-                    if f.ux.patch and f.ux.validated_patch:
-                        return "validée : le tick la lande", "guildery", None
-                return "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor", None
-            if run:
-                word = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}.get(status, status)
-                return f"application {word} : le maestro reprend", "governor", None
-            return "Go " + ("transmis : le maestro la fait appliquer" if a.get("handled") else "en attente du maestro"), "governor", None
-        if st is Stage.DROPPED:
-            return "AIOps la cadre", "ops", None
-        if ans == "reframe" and (f.answer_at or f.now) >= (moment.parse(p["framed_at"]) or f.now):
-            return "recadrage demandé à AIOps", "ops", None
-        if ans == "later":
-            return "pas maintenant", "", None
-        return "à décider", "director", None
+        if st is Stage.FRAMED:
+            return "à décider", "director", None
+        if f.answer == "close":
+            return "fermée", "", a["at"]
+        if f.framed and f.source in stg.AUTO_SOURCES and f.answer is None:
+            return "expirée sans Go", "", p.get("week")
+        return "archivée", "", a["at"] if a else since
 
     # ------------------------------------------------------------ the files
 
@@ -885,13 +753,9 @@ class ProposalFlow:
             out.append(_Msg(who, inbound, moment.paris_epoch(at.timestamp()) if at else moment.paris_epoch(mtime), mtime, meta.get("idea", ""),
                             meta.get("proposal", ""), meta.get("answer", ""), meta.get("thread", "") or "dept-governor",
                             meta.get("from", ""), meta.get("screen_context", ""), meta.get("screen_context_drawer", ""),
-                            meta.get("card_context", ""), body.strip(), handled, meta.get("scope_verdict", "")))
+                            meta.get("card_context", ""), body.strip(), handled))
         out.sort(key=lambda m: m.mtime)
         return out
-
-    def _framing_runs(self, pid: str, sess: list[dict] | None = None) -> bool:
-        """A session of AIOps is running in the idea's conversation."""
-        return any(s.get("thread") == f"proposal-{pid}" and s.get("status") == "running" for s in (self._sessions() if sess is None else sess))
 
     def _sessions(self) -> list[dict]:
         """bin/guildery's records, newest first (what the board reads of them: id, role, status, times, cost)."""
@@ -899,10 +763,7 @@ class ProposalFlow:
         for f in (self._home / "runtime/sessions").glob("*.json"):
             s = self._store.read(f)
             if isinstance(s, dict):
-                row = {k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd", "thread")}
-                if isinstance(res := s.get("result"), str) and res.startswith(SCOPE_MARK):   # a builder's scope waits for his verdict
-                    row["result"] = res[:SCOPE_MAX]
-                rows.append(row)
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd")})
         rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
         return rows
 
@@ -996,35 +857,6 @@ class ProposalFlow:
 
     # ------------------------------------------------- landing and ux facts
 
-    def _landed_at(self, pid: str, run: dict, files: list[str], lands: dict) -> str | None:
-        """When the card's improve run landed: the land.ok of improve-<pid> at or after the run's start. A held, refused or
-        abandoned branch has none. Before LAND_OK_SINCE there is no land.ok: the first commit on main touching its files
-        since the run started, else the run's end for a card without files."""
-        rid = run["id"]
-        if rid in self._landed:
-            return self._landed[rid]
-        since = moment.parse(run.get("started_at"))
-        if since and since >= LAND_OK_SINCE:
-            ts = (lands.get(f"improve-{pid}") or {}).get("ts")
-            t = moment.parse(ts)
-            if t and t >= since:
-                self._landed[rid] = ts
-            return self._landed.get(rid)
-        if not files:
-            return run.get("ended_at")
-        now = self._clock()
-        if (last := self._unlanded.get(rid)) and (now - last).total_seconds() < 60:
-            return None
-        try:
-            out = since and self._git.read("log", "--format=%cI", f"--since={run['started_at']}", "--", *files)
-        except GitError:
-            out = None
-        if out and out.strip():
-            self._landed[rid] = out.split()[-1]
-            return self._landed[rid]
-        self._unlanded[rid] = now
-        return None
-
     def _ux_facts(self, pid: str) -> UxFacts:
         proof = (self._home / f"bridge/review/improve-{pid}.md").is_file()
         patch = self._branch_patch(f"improve-{pid}") if proof else ""
@@ -1077,53 +909,6 @@ class ProposalFlow:
             raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
         self._wake()
         return f"card-{card.id}@{entry['at']}"
-
-    def _post(self, card: Card, answer: str, note: str, where: str | None = None) -> str:
-        pid = card.id
-        origin = {"retro": f"rétro de la semaine du {card['week']}", "ux": f"usage de la console, {card['week']}",
-                  "production": f"analyse de production du {card['week']}",
-                  "instance": f"PR #{card.get('pr', '?')} d'une instance, revue du {card['week']}"}.get(card["source"], f"ton idée du {card['week']}")
-        body = (f"Amélioration {pid} ({origin}) : « {_one_line(card['title'], 200)} »\n\n"
-                + _ANSWERS[answer] + (f"\n\n**Où :** {_WHERE_SAID[where]}." if where else "") + (f"\n\nNote : {note}" if note else ""))
-        meta = {"proposal": pid, "answer": answer, "thread": f"proposal-{pid}", "channel": "console"}
-        if where:
-            meta["where"] = where
-        if answer == "reframe":
-            meta["to"] = "ops"
-        return self._write_inbox(meta, body)
-
-    _SCOPE_SAID = {Verdict.GO: ("approved", "**approuvé**. Reprends la session du builder avec `approved`."),
-                   Verdict.REFRAME: ("changes", "**à modifier**. Reprends la session du builder avec `changes: <la note ci-dessous>`."),
-                   Verdict.CLOSE: ("rejected", "**rejeté** (la carte est fermée). Reprends la session du builder avec `rejected`.")}
-
-    def _post_scope(self, card: Card, v: Verdict, note: str) -> str:
-        """The Director's verdict on the scope its builder wrote (`card["scope_wait"]`): a message for the governor, who resumes that
-        builder session with `approved`, `changes: <note>` or `rejected` (instance builder prompt, step 3). Not an `answer`:
-        a Go here opens no issue and starts no build; only a rejection closes the card (answer close, as any close)."""
-        pid, scope = card.id, card["scope_wait"]
-        word, said = self._SCOPE_SAID[v]
-        body = (f"Périmètre de la carte {pid} (« {_one_line(card['title'], 200)} »), écrit par la session `{scope['session']}` : {said}"
-                + (f"\n\nNote : {note}" if note else ""))
-        meta = {"scope_verdict": word, "session": scope["session"], "thread": f"proposal-{pid}", "channel": "console"}
-        if v is Verdict.CLOSE:
-            meta |= {"proposal": pid, "answer": "close"}
-        return self._write_inbox(meta, body)
-
-    def _write_inbox(self, meta: dict, body: str) -> str:
-        """A message of the Director in bridge/inbox, as the console writes it (bin/tick reads *.md only: it is renamed into
-        place whole), then the tick is woken. Returns the message id."""
-        now = self._clock().astimezone(timezone.utc)
-        stamp = now.strftime("%Y%m%dT%H%M%S")
-        mid = f"console-{stamp}-{secrets.token_hex(2)}"
-        head = {"from": "director", "via": "console", "to": "governor", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
-        text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
-        inbox = self._home / "bridge/inbox"
-        final, i = inbox / f"{stamp}-director.md", 1
-        while final.exists():
-            final, i = inbox / f"{stamp}-{i}-director.md", i + 1
-        self._store.write(final, text)
-        self._wake()
-        return mid
 
     def _next_idea_id(self, msgs: list[_Msg], armed: set[str] = frozenset()) -> str:
         day = self._clock().astimezone(PARIS).date().isoformat()
@@ -1180,11 +965,10 @@ class ProposalFlow:
         target = target if isinstance(target, str) and BRANCH.match(target) and not target.startswith("-") else None
         board = doc.get("board") if isinstance(doc.get("board"), dict) else {}
         tag = (doc.get("branches") or {}).get("tag") if isinstance(doc.get("branches"), dict) else None
-        cards = (board.get("cards") if board.get("cards") in CARD_MODES else "classic") if doc.get("status") == "wired" else None
         mine = board.get("prs_of") if isinstance(board.get("prs_of"), str) and LOGIN.match(board["prs_of"]) else None
         return Context(cid, label.strip(), repos[0] if repos else None, target, tuple(steps), waits, self._train(path, target, doc.get("train")),
                        doc["merge"] if isinstance(doc.get("merge"), str) else None, repos, board.get("issues") is not False, mine,
-                       board.get("prs") is not False, self._intake(path, doc.get("intake")), cards, tag if isinstance(tag, str) and LOGIN.match(tag) else "")
+                       board.get("prs") is not False, self._intake(path, doc.get("intake")), doc.get("status") == "wired", tag if isinstance(tag, str) and LOGIN.match(tag) else "")
 
     def _intake(self, path: Path, raw) -> Intake | None:
         """`intake` of a context file: {project: "<owner>/<number>", assignee, groups: [{id, label, go, statuses: [..], resume?}]} (1 to 4 groups,
@@ -1240,9 +1024,8 @@ _MODE_SAID = {"local": "« Local seulement »", "cloud": "« Cloud seulement »"
 class BoardModes:
     """The boards' modes (ProposalFlow.modes): where a board's Go starts its session. A first slice: the Guildery's own board
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
-    not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
-    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards). The production
-    contexts have none yet (None)."""
+    not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and `card_focus`
+    (Mode présence). The production contexts have none yet (None)."""
 
     def __init__(self, flow: ProposalFlow):
         self._o = flow
@@ -1252,11 +1035,10 @@ class BoardModes:
         « Local seulement », as the engine does."""
         if context not in ("self", ""):
             ctx = next((c for c in self._o.contexts() if c.id == context), None)
-            return BoardMode(context, "local", "local", ctx.cards) if ctx and ctx.cards else None
+            return BoardMode(context, "local", "local") if ctx and ctx.wired else None
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
-        cards = board_mode(doc.get("card_mode"), (self._o._home / ORCHESTRATOR).is_file())
-        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, cards, doc.get("card_focus") is True)
+        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, doc.get("card_focus") is True)
 
     def set(self, context: str, mode: str, default: str | None = None) -> BoardMode:
         """Board `context`'s mode set: `mode` local or cloud (that place only) or both, with its `default` (local when None);
@@ -1272,25 +1054,6 @@ class BoardModes:
         with self._o._lock:
             doc = self._doc()
             doc["improve_where"], doc["improve_both"] = where, mode == "both"
-            try:
-                self._o._store.write(self._o._home / WORKERS, doc)
-            except OSError as e:
-                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
-        return self.get("self")
-
-    def set_cards(self, context: str, cards: str) -> BoardMode:
-        """Board `context`'s card mode set: `cards` classic or orchestrated (`card_mode` of the file, as `bin/guildery card-mode`
-        writes it); every other key kept. Returns the mode in force. FlowRefused: another board or an unknown mode (invalid),
-        orchestrated while the orchestrator's prompt is not installed (conflict), the file unwritable (unavailable)."""
-        if context not in ("self", ""):
-            raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
-        if cards not in CARD_MODES:
-            raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
-        if cards == "orchestrated" and not (self._o._home / ORCHESTRATOR).is_file():
-            raise FlowRefused("conflict", f"le moteur orchestré n'est pas installé ({ORCHESTRATOR} absent)", "cards")
-        with self._o._lock:
-            doc = self._doc()
-            doc["card_mode"] = cards
             try:
                 self._o._store.write(self._o._home / WORKERS, doc)
             except OSError as e:

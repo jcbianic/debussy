@@ -51,14 +51,14 @@ class Reading(Case):
     def test_an_armed_card_alone_is_dropped_and_titled_by_its_idea(self):
         self.arm()
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c["title"], c["idea"], c["framing_stall"]), ("dropped", "cadrage calé : l'orchestrateur ne tourne plus", "Une idée orchestrée", "Une idée orchestrée\nsur deux lignes", None))
+        self.assertEqual((c["stage"], c["why"], c["title"], c["idea"]), ("dropped", "cadrage calé : l'orchestrateur ne tourne plus", "Une idée orchestrée", "Une idée orchestrée\nsur deux lignes"))
         self.assertEqual(c.verdicts, {"close"})
 
     def test_a_running_orchestrator_without_a_framing_is_framing(self):
         self.arm()
         self.session("s1", f"card-{ID}", "running", started=170)
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c["who"], c["framing_stall"], c["run"]["id"]), ("dropped", "Cadrage : l'orchestrateur la cadre", "guildery", None, "s1"))
+        self.assertEqual((c["stage"], c["why"], c["who"], c["run"]["id"]), ("dropped", "Cadrage : l'orchestrateur la cadre", "guildery", "s1"))
         self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
         self.assertEqual(self.card()["why"], "question posée")
 
@@ -198,7 +198,8 @@ class Reading(Case):
         self.assertFalse((self.home / "memory/log/cards").exists())
         self.proposal("a1")
         self.assertEqual([c.id for c in self.flow.board()], ["a1"])
-        self.arm("c1", mode="classic")   # a classic card's armed line adds no card
+        # an old journal's classic armed line (card_log: a fault) adds no card
+        self.put("memory/log/cards/c1.jsonl", json.dumps({"at": "2026-11-04T10:00:00+01:00", "from": "engine", "kind": "armed", "mode": "classic", "idea": "x", "context": ""}) + "\n")
         self.assertEqual([c.id for c in self.flow.board()], ["a1"])
 
 
@@ -294,7 +295,6 @@ class ClassicUnchanged(Case):
         before = {c.id: (dict(c.data), c.step, c.verdicts) for c in self.flow.board()}
         self.arm("o1")
         self.frame("o1")
-        self.arm("c1", mode="classic")
         self.write("say", pid="o1", type="update", text="x")
         after = {c.id: (dict(c.data), c.step, c.verdicts) for c in self.flow.board()}
         self.assertEqual(sorted(after), sorted([*before, "o1"]))
@@ -447,21 +447,125 @@ class Gestures(Case):
         self.assertEqual([e["kind"] for e in self.flow.journal.thread(ID)], ["armed", "frame"])
 
 
-class Arming(Case):
-    """In card_mode orchestrated, an idea of the Guildery's board arms a card (a journal line) instead of writing to AIOps."""
+class ArchivedVerdicts(Case):
+    """A verdict on a card without a journal goes to its journal: a Go on a framed retro, production or ux proposal arms one, a close
+    arms then closes it; every other archived card is read-only. Never a message in bridge/inbox."""
 
     def setUp(self):
         super().setUp()
         self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
 
-    def mode(self, value="orchestrated", **more):
-        self.put("operating/workers.json", {"card_mode": value, **more})
+    def auto(self, pid="r1", source="retro", week="2026-10-30", **extra):
+        self.put(f"memory/log/proposals/{pid}-doc.json", {"source": source, "week_ending": week, "proposals": [
+            {"id": pid, "title": "Borner bin/test", "kind": "process", "problem": "il dépasse dix minutes",
+             "change": "ajouter un timeout par fichier", **extra}]})
+
+    def lines(self, pid="r1"):
+        return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
+
+    def refused(self, *args, **kw):
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide(*args, **kw)
+        return e.exception
+
+    def test_a_go_on_a_framed_retro_arms_one_card_with_the_proposals_source_and_writes_no_message(self):
+        for source in ("retro", "production", "ux"):
+            with self.subTest(source=source):
+                pid = f"p-{source}"
+                self.auto(pid, source)
+                self.assertEqual(self.card(pid)["stage"], "framed")
+                self.woke.clear()
+                out = self.flow.decide(pid, "go")
+                (line,) = self.lines(pid)
+                self.assertEqual((line["from"], line["kind"], line["mode"], line["source"], line["context"]), ("engine", "armed", "orchestrated", source, ""))
+                self.assertIn("Borner bin/test", line["idea"])
+                self.assertIn("ajouter un timeout par fichier", line["idea"])
+                self.assertEqual(out, f"card-{pid}@{line['at']}")
+                self.assertEqual((self.inbox(), self.woke), ([], [1]))
+                self.assertEqual(self.card(pid)["mode"], "orchestrated")
+                self.assertEqual(self.card(pid)["source"], source)
+
+    def test_a_close_arms_then_closes_the_card_and_wakes_the_tick_once_after_both_lines(self):
+        self.auto()
+        woken_with = []
+        self.flow._wake = lambda: woken_with.append([e["kind"] for e in self.lines()])
+        self.flow.decide("r1", "close", "pas le moment")
+        self.assertEqual([(e["kind"], e.get("verdict"), e.get("text")) for e in self.lines()], [("armed", None, None), ("answer", "close", "pas le moment")])
+        self.assertEqual(woken_with, [["armed", "answer"]])
+        c = self.card("r1")
+        self.assertEqual((c["stage"], c.verdicts), ("closed", set()))
+        self.assertEqual(self.inbox(), [])
+
+    def test_later_and_reframe_on_a_framed_proposal_are_refused_and_write_nothing(self):
+        self.auto()
+        for verdict in ("later", "reframe"):
+            with self.subTest(verdict=verdict):
+                e = self.refused("r1", verdict, "une note")
+                self.assertEqual(e.kind, "conflict")
+                self.assertIn("carte archivée", str(e))
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.assertEqual((self.inbox(), self.woke), ([], []))
+
+    def test_a_landed_or_closed_classic_card_is_archived_for_advance_and_every_verdict(self):
+        self.proposal("a1")
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "land.ok", "slug": "improve-a1"}) + "\n")
+        self.proposal("a2")
+        self.answer("a2", "close")
+        for pid in ("a1", "a2"):
+            for verdict in ("go", "later", "reframe", "close"):
+                with self.subTest(pid=pid, verdict=verdict):
+                    e = self.refused(pid, verdict, "une note")
+                    self.assertEqual(e.kind, "conflict")
+                    self.assertIn("carte archivée", str(e))
+            with self.subTest(pid=pid, verb="advance"), self.assertRaises(FlowRefused) as e:
+                self.flow.advance(pid)
+            self.assertEqual(e.exception.kind, "conflict")
+            self.assertIn("carte archivée", str(e.exception))
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.assertEqual((self.inbox(), self.woke), ([], []))
+
+    def test_an_expired_proposal_is_archived_too(self):
+        self.auto(week="2026-10-20")
+        e = self.refused("r1", "go")
+        self.assertIn("carte archivée", str(e))
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_a_go_needs_the_orchestrator_prompt_where_cloud_is_refused_and_nothing_is_written(self):
+        self.auto()
+        self.assertEqual((self.refused("r1", "go", where="cloud").kind, self.refused("r1", "go", where="cloud").field), ("invalid", "where"))
+        (self.home / "operating/prompts/orchestrator.md").unlink()
+        e = self.refused("r1", "go")
+        self.assertEqual(e.kind, "conflict")
+        self.assertIn("operating/prompts/orchestrator.md", str(e))
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.assertEqual((self.inbox(), self.woke), ([], []))
+
+    def test_no_improve_refuses_the_go_and_takes_the_close(self):
+        self.auto()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertEqual(self.refused("r1", "go").kind, "conflict")
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.flow.decide("r1", "close")
+        self.assertEqual([e["kind"] for e in self.lines()], ["armed", "answer"])
+
+    def test_an_unwritable_journal_is_unavailable_and_wakes_nobody(self):
+        self.auto()
+        self.put("memory/log/cards", "a file where the folder should be")
+        self.assertEqual(self.refused("r1", "go").kind, "unavailable")
+        self.assertEqual(self.woke, [])
+
+
+class Arming(Case):
+    """An idea of the Guildery's board arms a card (a journal line) instead of writing to AIOps."""
+
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
 
     def lines(self, pid):
         return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
 
     def test_an_orchestrated_idea_is_an_armed_line_and_wakes_the_tick(self):
-        self.mode()
         pid = self.flow.idea("x")
         self.assertEqual(pid, f"{DAY}-d1")
         (line,) = self.lines(pid)
@@ -477,80 +581,67 @@ class Arming(Case):
         self.assertEqual(e.exception.kind, "invalid")
         self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
 
-    def test_a_declared_context_stays_classic(self):
-        self.mode()
-        pid = self.flow.idea("x", context="tempo")
-        (f,) = self.inbox()
-        self.assertEqual(StateStore.frontmatter(f.read_text())[0]["to"], "ops")
-        self.assertFalse((self.home / f"memory/log/cards/{pid}.jsonl").exists())
-
-    def test_an_explicit_classic_mode_sends_the_idea_to_aiops(self):
-        self.mode("classic")
-        self.flow.idea("idée classique")
-        self.assertEqual(len(self.inbox()), 1)
+    def test_a_declared_context_is_refused_and_nothing_is_written(self):
+        for kw in ({}, {"mode": "orchestrated"}):
+            with self.subTest(kw=kw), self.assertRaises(FlowRefused) as e:
+                self.flow.idea("x", context="tempo", **kw)
+            self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "ce board n'a pas encore de chemin orchestré"))
+        self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
+        self.assertEqual(self.woke, [])
 
-    def test_an_absent_mode_arms_a_card_while_the_prompt_is_installed_and_goes_to_aiops_without_it(self):
-        pid = self.flow.idea("idée sans mode")
+    def test_the_classic_card_mode_key_is_ignored_and_still_arms_a_journal(self):
+        self.put("operating/workers.json", {"card_mode": "classic"})
+        pid = self.flow.idea("idée malgré la clef")
         (line,) = self.lines(pid)
         self.assertEqual((line["kind"], line["mode"]), ("armed", "orchestrated"))
         self.assertEqual(self.inbox(), [])
+
+    def test_without_the_orchestrator_prompt_an_idea_is_refused_and_nothing_is_written(self):
         (self.home / "operating/prompts/orchestrator.md").unlink()
-        self.flow.idea("autre idée sans mode")
-        self.assertEqual(len(self.inbox()), 1)
-        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
-
-    def test_an_explicit_mode_wins_over_the_boards_default(self):
-        self.mode("classic")
-        pid = self.flow.idea("a", mode="orchestrated")
-        (line,) = self.lines(pid)
-        self.assertEqual((line["kind"], line["mode"]), ("armed", "orchestrated"))
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("sans prompt")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertIn("operating/prompts/orchestrator.md", str(e.exception))
         self.assertEqual(self.inbox(), [])
-        self.mode("orchestrated")
-        self.flow.idea("b", mode="classic")
-        self.assertEqual(len(self.inbox()), 1)
-        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
-        self.flow.idea("c", mode=None)   # None: the board's default (orchestrated)
-        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.assertEqual(self.woke, [])
 
-    def test_an_orchestrated_idea_with_a_context_or_an_unknown_mode_is_refused(self):
-        for kw in ({"context": "tempo", "mode": "orchestrated"}, {"mode": "fancy"}):
+    def test_an_idea_without_mode_or_with_the_orchestrated_mode_arms_a_card(self):
+        for kw in ({}, {"mode": None}, {"mode": "orchestrated"}):
             with self.subTest(kw=kw):
-                with self.assertRaises(FlowRefused) as e:
-                    self.flow.idea("x", **kw)
-                self.assertEqual(e.exception.kind, "invalid")
+                (line,) = self.lines(self.flow.idea(f"idée {kw}", **kw))
+                self.assertEqual((line["kind"], line["mode"]), ("armed", "orchestrated"))
+        self.assertEqual(self.inbox(), [])
+
+    def test_the_classic_mode_and_an_unknown_mode_are_invalid(self):
+        for mode in ("classic", "fancy"):
+            with self.subTest(mode=mode), self.assertRaises(FlowRefused) as e:
+                self.flow.idea("x", mode=mode)
+            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "mode"))
         self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
-    def test_an_idea_on_a_wired_orchestrated_board_arms_a_card_of_that_context(self):
-        self.put("contexts/tempo.json", {**TEMPO, "status": "wired", "board": {"cards": "orchestrated"}})
+    def test_an_idea_on_a_wired_board_arms_a_card_of_that_context(self):
+        self.put("contexts/tempo.json", {**TEMPO, "status": "wired"})
         pid = self.flow.idea("x", context="tempo")
         (line,) = self.lines(pid)
         self.assertEqual((line["kind"], line["mode"], line["context"]), ("armed", "orchestrated", "tempo"))
         self.assertEqual(self.inbox(), [])
         self.assertEqual(self.lines(self.flow.idea("y", context="tempo", mode="orchestrated"))[0]["context"], "tempo")
-        self.put("contexts/tempo.json", {**TEMPO, "status": "wired", "board": {"cards": "classic"}})
-        self.flow.idea("z", context="tempo")   # the board's mode is classic: AIOps frames it
-        self.assertEqual(len(self.inbox()), 1)
-        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 2)
+        self.put("contexts/tempo.json", {**TEMPO, "status": "wired", "board": {"cards": "classic"}})   # a stray card mode is ignored
+        self.assertEqual(self.lines(self.flow.idea("z", context="tempo"))[0]["context"], "tempo")
+        self.assertEqual((self.inbox(), len(list((self.home / "memory/log/cards").glob("*.jsonl")))), ([], 3))
 
-    def test_orchestrated_on_a_context_that_is_not_wired_is_refused_and_screen_or_source_still_need_the_orchestrated_path(self):
-        self.mode()
-        self.put("contexts/tempo.json", {**TEMPO, "status": "declared-not-wired", "board": {"cards": "orchestrated"}})
-        self.put("contexts/data.json", {**TEMPO, "id": "data", "status": "wired", "board": {"cards": "classic"}})
-        for kw in ({"context": "tempo", "mode": "orchestrated"}, {"context": "nope", "mode": "orchestrated"}):
+    def test_an_idea_on_a_context_that_is_not_wired_or_unknown_is_refused_and_nothing_is_written(self):
+        self.put("contexts/tempo.json", {**TEMPO, "status": "declared-not-wired"})
+        for kw in ({"context": "tempo"}, {"context": "tempo", "mode": "orchestrated"}, {"context": "nope"},
+                   {"context": "tempo", "source": "boardmaster"}):
             with self.subTest(kw=kw):
                 with self.assertRaises(FlowRefused) as e:
                     self.flow.idea("x", **kw)
-                self.assertEqual(e.exception.kind, "invalid")
-        self.flow.idea("y", context="tempo")   # no mode on a not-wired context: AIOps, as before
-        self.assertEqual(len(self.inbox()), 1)
-        self.assertFalse((self.home / "memory/log/cards").exists())
-        for kw in ({"context": "tempo", "source": "boardmaster"}, {"context": "data", "source": "boardmaster"}):
-            with self.subTest(kw=kw):
-                with self.assertRaises(FlowRefused) as e:
-                    self.flow.idea("w", **kw)
-                self.assertEqual(e.exception.kind, "invalid")
+                self.assertEqual((e.exception.kind, str(e.exception)), ("conflict", "ce board n'a pas encore de chemin orchestré"))
+        self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
     def test_an_intake_go_on_a_wired_orchestrated_board_gives_an_item_launched_by_the_armed_card(self):
@@ -568,7 +659,6 @@ class Arming(Case):
         self.assertEqual(e.exception.kind, "conflict")
 
     def test_a_board_master_idea_is_an_armed_line_with_its_source_and_an_automatic_card(self):
-        self.mode("classic")
         pid = self.flow.idea("Borner bin/test", mode="orchestrated", source="boardmaster")
         (line,) = self.lines(pid)
         self.assertEqual((line["kind"], line["mode"], line["source"]), ("armed", "orchestrated", "boardmaster"))
@@ -577,9 +667,7 @@ class Arming(Case):
         self.assertNotIn("source", self.lines(self.flow.idea("une idée du Directeur", mode="orchestrated"))[0])
 
     def test_a_source_off_the_orchestrated_path_or_unknown_is_invalid(self):
-        self.mode()
-        for kw in ({"mode": "classic", "source": "boardmaster"}, {"context": "tempo", "source": "boardmaster"},
-                   {"mode": "orchestrated", "source": "retro"}):
+        for kw in ({"mode": "classic", "source": "boardmaster"}, {"mode": "orchestrated", "source": "fancy"}):
             with self.subTest(kw=kw):
                 with self.assertRaises(FlowRefused) as e:
                     self.flow.idea("x", **kw)
@@ -587,14 +675,10 @@ class Arming(Case):
         self.assertEqual(self.inbox(), [])
         self.assertFalse((self.home / "memory/log/cards").exists())
 
-    def test_ids_count_the_journals_and_a_classic_idea_after_an_orchestrated_one_takes_the_next(self):
-        self.mode()
-        self.assertEqual((self.flow.idea("a"), self.flow.idea("b")), (f"{DAY}-d1", f"{DAY}-d2"))
-        self.mode("classic")
-        self.assertEqual(self.flow.idea("c"), f"{DAY}-d3")
+    def test_ids_count_the_journals(self):
+        self.assertEqual((self.flow.idea("a"), self.flow.idea("b"), self.flow.idea("c")), (f"{DAY}-d1", f"{DAY}-d2", f"{DAY}-d3"))
 
     def test_the_same_orchestrated_idea_twice_within_five_minutes_is_refused(self):
-        self.mode()
         self.flow.idea("x")
         with self.assertRaises(FlowRefused) as e:
             self.flow.idea("x")
@@ -602,21 +686,11 @@ class Arming(Case):
         self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
 
     def test_no_improve_refuses_without_a_journal(self):
-        self.mode()
         self.put("operating/NO_IMPROVE", "pause\n")
         with self.assertRaises(FlowRefused) as e:
             self.flow.idea("x")
         self.assertEqual(e.exception.kind, "conflict")
         self.assertFalse((self.home / "memory/log/cards").exists())
-
-    def test_the_board_mode_reads_card_mode_and_setting_the_place_keeps_it(self):
-        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")   # absent, prompt installed
-        self.mode(improve_where="local")
-        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
-        self.flow.modes.set("self", "both", "cloud")
-        doc = json.loads((self.home / "operating/workers.json").read_text())
-        self.assertEqual((doc["card_mode"], doc["improve_where"], doc["improve_both"]), ("orchestrated", "cloud", True))
-        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
 
 
 if __name__ == "__main__":

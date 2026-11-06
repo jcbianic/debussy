@@ -76,12 +76,11 @@ class Recording(Case):
         self.assertEqual((e["at"], e["from"], e["kind"], e["mode"]), ("2026-11-04T23:30:00+01:00", "engine", "armed", "orchestrated"))
         self.assertEqual(self.events(), [{"ts": "2026-11-04T23:30:00+01:00", "kind": "card.armed", "card": ID, "from": "engine", "mode": "orchestrated"}])
 
-    def test_say_without_a_journal_is_unknown_and_a_classic_card_refuses(self):
+    def test_say_without_a_journal_is_unknown_and_a_classic_line_arms_nothing(self):
         self.assertEqual(self.refused(self.j.record, ID, "say", type="update", text="x").code, 1)
-        self.arm(mode="classic")
-        e = self.refused(self.j.record, ID, "say", type="update", text="x")
-        self.assertEqual((e.code, str(e)), (3, "carte en mode classic : pas d'orchestrateur"))
-        self.assertEqual(len(self.lines()), 1)
+        self.assertEqual(self.refused(self.arm, mode="classic").code, 2)   # the only mode is orchestrated
+        self.assertEqual(self.refused(self.j.record, ID, "say", type="update", text="x").code, 1)
+        self.assertFalse((self.home / f"memory/log/cards/{ID}.jsonl").exists())
 
     def test_a_say_is_cleaned_and_logged(self):
         self.arm()
@@ -132,10 +131,8 @@ class Recording(Case):
         self.assertEqual(len(self.lines()), 2)
         self.assertEqual([x["kind"] for x in self.j.thread(ID)], ["armed", "run"])   # and the thread carries it
 
-    def test_run_needs_an_orchestrated_card_and_no_switch_holds_the_engine(self):
+    def test_run_needs_an_armed_card_and_no_switch_holds_the_engine(self):
         self.assertEqual(self.refused(self.j.record, ID, "run", sender="engine", event="start").code, 1)
-        self.arm(mode="classic")
-        self.assertEqual(self.refused(self.j.record, ID, "run", sender="engine", event="start").code, 3)
         self.arm("d2")
         (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
         self.j.record("d2", "run", sender="engine", event="start")   # NO_IMPROVE holds the orchestrator, not the engine
@@ -450,11 +447,9 @@ class SupervisorNotes(Case):
         self.assertEqual(self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE).code, 3)   # outside custody
         self.assertEqual(len(self.lines()), 1)
 
-    def test_a_closed_card_a_classic_one_and_no_improve_refuse_a_note(self):
+    def test_a_closed_card_and_no_improve_refuse_a_note(self):
         self.arm()
-        self.arm("d2", "classic")
         self.signed()
-        self.assertEqual(self.refused(self.j.record, "d2", "note", sender="taskmaster", **NOTE).code, 3)
         (self.home / "operating/NO_IMPROVE").write_text("on respire\n")
         e = self.refused(self.j.record, ID, "note", sender="taskmaster", **NOTE)
         self.assertEqual((e.code, str(e)), (3, Switches(self.home, Settings.load(self.home, environ={})).refusal("NO_IMPROVE")))
@@ -535,20 +530,18 @@ class Reading(Case):
 
     def test_journals_fold_all_and_skip_a_cut_line(self):
         self.arm()
-        self.arm("d2", "classic")
         self.go()
+        (self.home / "memory/log/cards/d2.jsonl").write_text('{"at": "2026-11-04T10:00:00+01:00", "from": "engine", "kind": "armed", "mode": "classic", "idea": "i", "context": ""}\n')
         (self.home / "memory/log/cards/d3.jsonl").write_text('{"at": "2026-11-04T10:00:00+01:00", "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "i", "context": ""}\n{"at": "2026')
         (self.home / "memory/log/cards/none.jsonl").write_text("garbage\n")
         js = self.j.journals()
-        self.assertEqual(sorted(js), ["d1", "d2", "d3"])
-        self.assertEqual((js["d1"].verdict, js["d2"].mode, js["d3"].mode), ("go", "classic", "orchestrated"))
+        self.assertEqual(sorted(js), ["d1", "d3"])   # an old classic line is a fault: that file arms no card
+        self.assertEqual((js["d1"].verdict, js["d3"].mode), ("go", "orchestrated"))
         self.go("d3")
         self.assertEqual(self.j.journals()["d3"].verdict, "go")   # the cache sees the file change
 
-    def test_thread_needs_an_orchestrated_card(self):
+    def test_thread_needs_an_armed_card(self):
         self.assertEqual(self.refused(self.j.thread, ID).code, 1)
-        self.arm(mode="classic")
-        self.assertEqual(self.refused(self.j.thread, ID).code, 3)
 
 
 

@@ -3,7 +3,7 @@ tirés des instants de improvements() et des sessions `improve-<id>`), la descri
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
-19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
+19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du journal de la carte (d'une archive : du fil), et les répondues que le recadrage a retirées (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
 paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`) ; `timeline` : ses durées par phase (travail, attente du Director, système), pour la même carte (`timeline_of`, LOCAL-PATCHES.md n° 18). Absent : pistes, preuves (`unavailable` le dit).
 """
@@ -43,7 +43,7 @@ def _t(s):
 
 def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: datetime | None = None) -> dict[str, list[tuple[datetime, datetime | None]]]:
     """Les passages par étape : (entrée, sortie) ; sortie None = en cours. Rien d'estimé : un passage sans ses deux bornes
-    connues n'est ouvert que s'il est l'étape courante. `reframe_at` : l'instant où AIOps a été chargé de recadrer la carte (steps.adjusting),
+    connues n'est ouvert que s'il est l'étape courante. `reframe_at` : l'instant où l'orchestrateur a été chargé de recadrer la carte (steps.adjusting),
     qui ferme l'attente du verdict et rouvre le cadrage."""
     out: dict[str, list[tuple[datetime, datetime | None]]] = {}
     reply = c.get("reply") or {}
@@ -59,7 +59,7 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: date
         add(FRAMING, t_drop, t_framed if c.get("framed_at") else t_done)
     if t_framed and cur == FRAMING and reframe_at is not None:
         add(VERDICT, t_framed, reframe_at)
-        add(FRAMING, reframe_at, None)   # AIOps recadre avec ta réponse ou ta note : la carte revient à « À trancher » au cadrage réécrit
+        add(FRAMING, reframe_at, None)   # l'orchestrateur recadre avec ta réponse ou ta note : la carte revient à « À trancher » au cadrage réécrit
     elif t_framed:
         left = t_ans if ans in ("go", "close") and t_ans and t_ans >= t_framed else (t_done if c["stage"] == "closed" and ans != "close" else None)
         add(VERDICT, t_framed, left)
@@ -81,7 +81,7 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: date
     elif cur == VALIDATION and cursor is not None:
         add(VALIDATION, cursor, None)   # the session is done, the Director's look at its before/after is what is awaited
     elif cur == LANDING and cursor is not None:
-        add(LANDING, cursor, None)   # la session est finie, sa branche attend bin/land (steps.ready_to_land)
+        add(LANDING, cursor, None)   # la session est finie, sa branche attend bin/land
     elif c["stage"] == "landed" and cursor is not None and t_done and t_done > cursor:
         add(LANDING, cursor, t_done)   # appliquée, pas encore dans main : l'atterrissage
     if c["stage"] == "landed" and t_done:
@@ -226,7 +226,7 @@ def _framing_check():
 
 
 FRAMING_CHECK = _framing_check()
-PRECISION = re.compile(r"\n\nPrécision : (.*)\Z", re.S)   # le texte libre du Director, en fin de message (commands.answer_message)
+PRECISION = re.compile(r"\n\nPrécision : (.*)\Z", re.S)   # le texte libre du Director, en fin de message (le fil d'une archive : l'ancien flux le déposait ainsi)
 
 
 def framed_questions(task: str) -> list[dict]:
@@ -242,8 +242,8 @@ def framed_questions(task: str) -> list[dict]:
 
 
 def answers_of(msgs: list[dict]) -> dict[str, dict]:
-    """La dernière réponse du Director à chaque question, lue du fil de la carte : un message `question: <id>`, `answer: <option>|text`
-    (commands.send_answer). {question: {optionId?, text?, at}}."""
+    """La dernière réponse du Director à chaque question, lue du fil d'une archive : un message `question: <id>`, `answer: <option>|text`
+    (l'ancien flux, retiré). {question: {optionId?, text?, at}}. Une carte orchestrée lit les siennes de son journal (exchanges.journal_answers)."""
     out: dict[str, dict] = {}
     for m in msgs:
         if m.get("who") != "director" or m.get("proposal") or not m.get("question") or not (at := utc(m.get("at"))):
@@ -254,13 +254,13 @@ def answers_of(msgs: list[dict]) -> dict[str, dict]:
     return out
 
 
-ASKED = re.compile(r"\A.*?question « (?P<text>.*?) » \(")   # la question, citée en tête du message (commands.answer_message)
+ASKED = re.compile(r"\A.*?question « (?P<text>.*?) » \(")   # la question, citée en tête du message (l'ancien flux)
 PICKED = re.compile(r"^→ (?P<label>.*) \(option (?P<id>[^)]+)\)$", re.M)   # l'option choisie et son libellé
 
 
 def answered_in_thread(msgs: list[dict]) -> dict[str, dict]:
     """Ce que le fil garde d'une question répondue, même retirée du cadrage par le recadrage (proposition 2026-11-04-d6) : son texte et le
-    libellé de l'option choisie, cités dans la réponse du Director (commands.answer_message). {question: {text, label?}}."""
+    libellé de l'option choisie, cités dans la réponse du Director (l'ancien flux). {question: {text, label?}}."""
     out: dict[str, dict] = {}
     for m in msgs:
         if m.get("who") != "director" or m.get("proposal") or not m.get("question"):
@@ -272,8 +272,8 @@ def answered_in_thread(msgs: list[dict]) -> dict[str, dict]:
 
 
 def questions_of(task: str, msgs: list[dict], version: int, answers: dict[str, dict] | None = None) -> list[CardQuestionView] | None:
-    """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le fil, puis celles que le recadrage a retirées,
-    répondues, lues du fil ; None sans question."""
+    """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le journal (le fil, d'une archive), puis celles que le
+    recadrage a retirées, répondues, lues du fil ; None sans question."""
     got = answers if answers is not None else answers_of(msgs)   # carte orchestrée : les réponses sont celles du journal
     out = []
     for q in framed_questions(task):
@@ -436,7 +436,7 @@ def _timeline_view(t: card_time.Timeline) -> TimelineView:
 def timeline_of(task: str, entries: list[dict], sess: list[dict], lands: list[dict], now: datetime) -> TimelineView | None:
     """Les phases et les durées d'une carte orchestrée (`guildery.domain.card_time.timeline`, pur) : son journal (`exchanges.thread_of`), les runs de son rôle
     `card-<id>` (`sessions.records`, ici `sess`), les événements `land.*` d'improve-<id> et ses sous-agents (les nœuds `agent` de `dag.dag_view`, en cache : le
-    transcript se lit jusqu'à 32 Mo). Jamais pour une carte classique ; None sans journal armé."""
+    transcript se lit jusqu'à 32 Mo). None sans journal armé (une archive)."""
     from . import dag as dag_mod   # dag lit exchanges, qui lit detail : import tardif
     view = dag_mod.dag_view(task)
     agents = [{"agent_type": n.label, "description": n.title, "started_at": n.at, "ended_at": n.endedAt, "agent_id": n.agentId,
@@ -453,8 +453,8 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     exchanges_view = exchanges_mod.exchanges_of(raw["id"])
     entries = exchanges_mod.thread_of(raw["id"]) or [] if exchanges_view else []
     answers = exchanges_mod.journal_answers(entries) if exchanges_view else None
-    cur = step_of(raw, msgs)
-    adj = adjusting(raw, msgs) if cur == FRAMING else None
+    cur = step_of(raw)
+    adj = adjusting(raw) if cur == FRAMING else None
     runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
     evs = landing.events_of(raw["id"])
     timeline = timeline_of(raw["id"], entries, sess, evs, now) if exchanges_view else None

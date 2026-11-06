@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Receipt } from "@contract";
-import { boardContext, cardModeFor, createNewTaskSubmit, ideaScreen, newTaskContext, screenContext } from "./newTask.ts";
+import { boardContext, createNewTaskSubmit, ideaScreen, newTaskContext, screenContext } from "./newTask.ts";
 
 function setup(answer: () => Promise<Receipt>) {
   const log: string[] = [];
@@ -101,24 +101,6 @@ test("le contexte de l'écran : la carte affichée, sinon le board filtré, sino
   assert.equal(screenContext({ path: "/board/self", filter: "tempo" }), "self");
   assert.equal(screenContext({ path: "/", filter: "tempo" }), undefined);
   assert.equal(screenContext({ path: "/board/selfish", filter: "all" }), undefined);
-});
-
-test("le mode choisi part avec l'envoi, tel quel", async () => {
-  const seen: unknown[] = [];
-  const s = createNewTaskSubmit({
-    send: async (d, t, m) => { seen.push([d, t, m]); return { ok: true, task: "x", rev: 1 }; },
-    close: () => {}, restore: () => {}, pending: () => ({ created: () => {}, dismiss: () => {} }),
-  });
-  await s.submit("une idée", "self", "orchestrated");
-  await s.submit("une autre", "self");
-  assert.deepEqual(seen, [["une idée", "self", "orchestrated"], ["une autre", "self", undefined]]);
-});
-
-test("cardModeFor : le choix ne vaut que pour Self ; un contexte de production n'en envoie pas", () => {
-  assert.equal(cardModeFor("self", "orchestrated"), "orchestrated");
-  assert.equal(cardModeFor("self", "classic"), "classic");
-  assert.equal(cardModeFor("tempo", "orchestrated"), undefined);
-  assert.equal(cardModeFor("self", undefined), undefined);
 });
 
 test("la page jointe : le chemin, plus l'onglet d'une carte, rien d'autre de la query", () => {

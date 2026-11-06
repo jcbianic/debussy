@@ -176,7 +176,7 @@ def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, d
 
 
 def exchanges_of(task: str) -> ExchangesView | None:
-    """Le fil de la carte ; None sans journal, en mode classic, ou refusé (CardRefused)."""
+    """Le fil de la carte ; None sans journal (une archive) ou refusé (CardRefused)."""
     j = orchestrated().get(task)
     entries = thread_of(task) if j else None
     if j is None or entries is None:

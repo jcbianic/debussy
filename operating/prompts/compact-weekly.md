@@ -5,9 +5,9 @@ configuration, cadence. Not product features: how the collective works.
 
 You propose; the Director decides. Nothing you write is applied by you. Each
 proposal joins the *Auto-amélioration* board of the Director's console, with
-*Go / Pas maintenant / Recadrer / Fermer*; on a Go the governor has it applied,
-a reframe goes to AIOps. The board also holds his own ideas and UX proposals,
-framed by AIOps (listed under *Earlier proposals*).
+*Go / Fermer*; a Go arms an orchestrated card under the proposal's id (its
+session `card-<id>` builds it), a close closes it. The board also holds his own
+ideas, framed by their own card, and UX proposals (listed under *Earlier proposals*).
 
 Read what you need to ground a proposal: `operating/prompts/*.md`,
 `operating/runtime.md`, `guildery.conf`, `bin/*`, `norms/*`, `constitution.md`.

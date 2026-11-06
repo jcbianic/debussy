@@ -1,42 +1,34 @@
 # Le cycle de vie d'une carte : qui lance quelle session, où elle cale
 
-Proposition 2026-11-04-d2 (série Observabilité). Un diagramme et sa légende, en
-lecture seule : rien du moteur ne change. Il complète
-[plomberie.md](plomberie.md) (les files et les étapes du tick) par le parcours
-d'**une carte** d'Auto-amélioration, de « déposée » à « livrée ».
+Proposition 2026-11-04-d2 (série Observabilité), mise à jour le 2026-11-06 : **un seul chemin, orchestré ; contextes
+de production refusés ; archives en lecture seule** (Director, 2026-11-06 : « on retire aussi tout le code des cartes
+classiques »). Elle complète [plomberie.md](plomberie.md) (les files et les étapes du tick) par le parcours d'**une carte**
+d'Auto-amélioration, de « déposée » à « livrée ».
 
-![Cycle de vie d'une carte](cycle-de-vie-carte.png)
+## Un seul chemin
 
-Le diagramme : [cycle-de-vie-carte.png](cycle-de-vie-carte.png), 390 px de
-large (rendu ×3), à lire sur téléphone. État du code au 2026-11-04 (`34f18b0`).
+- **Toute nouvelle idée arme une carte orchestrée** : une ligne `armed` dans le journal de la carte
+  (`memory/log/cards/<id>.jsonl`), et **une seule session**, `card-<id>`, la mène de bout en bout. Il n'y a plus de mode
+  à choisir : ni `bin/guildery` ni `operating/workers.json` ni l'en-tête du board n'en portent un, et l'idée n'écrit plus
+  à AIOps, qui ne cadre plus rien.
+- **Un contexte de production (Tempo, Data) est refusé** : une idée y répond 409 « ce board n'a pas encore de chemin
+  orchestré » et n'écrit rien. Le board de production n'est pas encore câblé sur ce chemin.
+- **Les anciennes cartes (sans journal, 11-02 à 11-04) sont des archives en lecture seule** : *livrée* si `land.ok` (ou,
+  en production, sa PR fusionnée), sinon *fermée* ; une rétro expirée sans Go est « expirée sans Go ». Une archive n'est
+  jamais construite, validée ni atterrie. Seule une proposition de rétro, de production ou ux cadrée, dans son délai de
+  7 jours, prend encore un **Go** (il arme un journal sous l'id de la proposition) ou un **Fermer** (il l'arme puis la
+  ferme).
+- Plus rien du chemin d'avant : ni session `improve-<id>` lancée par le gouverneur sur un Go, ni verdict de périmètre,
+  ni file d'attente de Go (un pool plein refuse un `improve-*`, code 3, sans rien mettre en file ; une carte
+  `card-<id>` est reprise par la corvée du tick), ni étape de cadrage du tick.
 
-## Légende
+Les étapes du board sont celles de `guildery.domain.stage` : déposée, cadrée, en cours (`go-sent`, `building`), à valider,
+en atterrissage, livrée, fermée.
 
-Aucune session ne suit une carte de bout en bout : chaque étape a la sienne et
-meurt à sa fin. Les étapes sont celles du tableau self
-(`guildery.domain.stage.SELF_WORKFLOW`, plus `landing` côté passerelle).
+## Le chemin orchestré
 
-| Étape | Qui lance | Ce qui la déclenche | Sa relance | Où c'est écrit |
-|---|---|---|---|---|
-| 1. Cadrage `framing` | le **tick**, étape 2 (route vers `to-ops`) puis 4b (un tour `bin/converse ops`, la session `dept-ops` d'AIOps ; le gouverneur cadrait avant le 2026-11-04) | l'idée du Directeur : un message `bridge/inbox`, `to: ops`, fil `proposal-<id>` (`ProposalFlow.idea`) | tick, étape **3'' framing** : une idée sans réponse d'AIOps depuis 10 min (`FRAMING_GRACE_S`) et sans session de cadrage est renvoyée, 3 fois au plus (`FRAMING_AUTO_TRIES`) ; « Relancer » du Directeur (`ProposalFlow.advance`) | `src/guildery/service/proposal_flow.py`, `_tick_chores.py` |
-| 2. Attente du verdict | personne : le **Directeur** répond (Go, Plus tard, Ajuster, Rejeter) | `memory/log/proposals/<id>.json` écrit | aucune ; une carte retro ou production sans Go expire à 7 j. Ajuster renvoie au cadrage (`to: ops`), Rejeter ferme | `guildery.domain.stage` |
-| 3. Go transmis `go-sent` | le **tick**, 4b : un tour du gouverneur sur le Go ; le **gouverneur** lance `bin/guildery spawn improve-<id>` | le Go : `bridge/inbox`, `to: governor` | pool plein : `runtime/improve-queue/<id>`, et le tick (2c improve-queue) écrit « relance » au gouverneur dès qu'une place se libère ; « Faire avancer » du Directeur (fil `unblock-card-proposal-<id>`) | `operating/prompts/governor.md` § Improvements, `_tick_land.py` |
-| 4. Construction `building` | le **gouverneur** (la session `improve-<id>`, son worktree) | la session démarrée | à sa fin, `bin/guildery` lance `tick --followup` et écrit au gouverneur ; échouée, le gouverneur la relance ; « Faire avancer » | `bin/guildery` |
-| 5. À valider `validation` | personne : le **Directeur** regarde l'avant/après (carte ux, ou qui demande une preuve à l'écran) | la session finie, sa preuve déposée | aucune : le tableau la montre. Valider écrit `runtime/land.valid/improve-<id>` ; Refuser renvoie la session au travail (4) | `ProposalFlow.decide` |
-| 6. En atterrissage `landing` | le **tick**, 2c land (ticks réguliers seulement) : `bin/land`, un script, pas une session | branche finie, en avance sur `main`, portes passées (preuve `bridge/review/improve-<id>.md`, validation) | code 1 au passage suivant ; code 3 retenté 2 fois (`LAND_RETRIES`) ; 2, 5 ou 3 épuisé : un courrier `from: land` au gouverneur, qui rebase ou corrige (`bin/land --restamp`) ; 4 : le Directeur. Carte orchestrée, code 2 : d'abord une courte session `card-rebase-<id>` (3 $, 2 essais), puis seulement la carte | `_tick_land.py`, `AGENTS.md` § Procedure |
-| 7. Livrée `delivered` | — | `land.ok` | — | `bin/land` |
-
-Couleurs du diagramme : bleu le tick, violet le gouverneur, orange le
-Directeur, vert `bin/land`. Le chiffre rouge d'une étape : ses cartes calées.
-
-## Le chemin orchestré (`card_mode: orchestrated`)
-
-C'est le mode par défaut : `card_mode` absent de `operating/workers.json` vaut `orchestrated` dès que `operating/prompts/orchestrator.md`
-est installé (sinon `classic`), et seul un `classic` explicite garde l'ancien chemin (`bin/guildery card-mode` dit le mode en vigueur ;
-une carte déjà armée suit le mode de son journal). Une idée du board self en mode orchestré n'écrit pas à
-AIOps : elle écrit une ligne `armed` dans le journal de la carte (`memory/log/cards/<id>.jsonl`), et **une seule session**,
-`card-<id>`, la mène de bout en bout : `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
-→ `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes). Dès le `validate` du Directeur, le board range la carte
+`armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
+→ `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c ; un code 2 de `bin/land` ouvre d'abord une courte session `card-rebase-<id>`, 3 $, 2 essais, puis seulement la carte). Dès le `validate` du Directeur, le board range la carte
 en « En atterrissage », « à venir » tant qu'aucun marqueur `bin/land` ni session ne la tient ; la porte 2c, elle, attend toujours `ready`.
 Une carte Tempo est orchestrée comme une carte Self : même chemin, même journal, même session `card-<id>`. Seul son prompt change : `_tick_cards._prompt` y pose `operating/prompts/orchestrator-context.md` (le dépôt Tempo, la base staging, les tests du produit) à la place des consignes propres à Self. Si le contexte n'est pas utilisable, la carte n'est pas démarrée (une ligne de log).
 
@@ -52,7 +44,14 @@ Une carte Tempo est orchestrée comme une carte Self : même chemin, même journ
 
 « Relancer » (`advance`) sur une carte orchestrée ne parle ni au governor ni à AIOps : il pose `runtime/cards/<id>.retry` (la corvée remet les essais à zéro et reprend la session), écrit une ligne `{by: director, verb: retry, card, run}` dans `runtime/supervision/actions.jsonl` et réveille le tick ; plus d'`incident.card` v1 pour une carte orchestrée (SUP-2) : ce geste est le remède de l'épisode en cours, dont le tick écrit l'incident v2 à sa clôture (issue `director-acted`) ; refusé tant que la session tourne, que la carte attend le Directeur, qu'elle est `ready`, mise de côté ou finie.
 
-## Les cartes calées, par étape
+## Archive : où les cartes calaient avant, au 2026-11-04
+
+Cette partie date du chemin retiré le 2026-11-06 (une session par étape, lancée par le tick ou le gouverneur) ; elle
+n'est plus à jour et reste comme mesure de départ. Le diagramme de l'époque,
+[cycle-de-vie-carte.png](cycle-de-vie-carte.png) (390 px de large, rendu ×3, état du code au 2026-11-04, `34f18b0`),
+n'est plus rendu : sa source HTML est retirée avec le chemin qu'il montrait.
+
+![Cycle de vie d'une carte, au 2026-11-04](cycle-de-vie-carte.png)
 
 Fenêtre de 14 j au 2026-11-04 14:30 (Paris) ; les événements de la home ne
 commencent que le **2026-11-02 13:39**, donc 19 cartes sur 2,5 jours en fait.
@@ -69,7 +68,7 @@ Une carte compte à chaque étape où elle a calé.
 
 Lecture : le cadrage et l'atterrissage calent autant que l'attente du
 Directeur ; le Go ne cale que sur le pool plein, qui a sa relance. C'est la base
-pour décider d'une session qui suivrait chaque carte.
+qui a décidé d'une session qui suit chaque carte : `card-<id>`.
 
 Sources : `bridge/inbox/processed/*.md` (les messages du Directeur : `idea`,
 `answer`, `thread`), `bridge/outbox/sent/*proposal-*.md` (les réponses sur le
@@ -150,114 +149,4 @@ print(json.dumps({"cards": len(rows), "window": [since.isoformat(), now.isoforma
                   "stalled": {k: len(v) for k, v in stall.items()}, "detail": stall}, ensure_ascii=False, indent=1))
 ```
 
-`python3 -I compte.py "$GUILDERY_HOME"` écrit le JSON (le nombre par étape et
-le détail) ; le diagramme reprend ses chiffres à la main.
-
-## La source du diagramme
-
-Une page HTML autonome, rendue par Chromium (le `playwright-core` que trouve
-`bin/lib/console2-shots.mjs`, voir son en-tête) à 390 px de large, facteur 3, page entière :
-
-```js
-// rendu.mjs : node rendu.mjs <playwright-core> <page.html> <sortie.png>
-import { createRequire } from "module";
-const [, , pw, html, out] = process.argv;
-const { chromium } = createRequire(import.meta.url)(pw);
-const b = await chromium.launch();
-const p = await b.newPage({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 3 });
-await p.setContent((await import("fs")).readFileSync(html, "utf8"));
-await p.screenshot({ path: out, fullPage: true });
-await b.close();
-```
-
-Pour la mettre à jour : copier le bloc ci-dessous dans `page.html`, changer les
-chiffres ou les étapes, relancer le rendu vers `cycle-de-vie-carte.png`. Le
-diagramme est faux dès que le tick bouge : le comparer à `bin/tick --dry-run`
-(les étapes 2, 2c, 3'', 4b) avant de s'y fier.
-
-```html
-<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
-<style>
-:root{--tick:#1f6feb;--gov:#8250df;--dir:#bc4c00;--land:#1a7f37;--ink:#1f2328;--mute:#59636e;--line:#d1d9e0;--bad:#cf222e}
-*{box-sizing:border-box}
-body{margin:0;width:390px;font:14px/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#fff;padding:14px 12px 18px}
-h1{font-size:19px;margin:0 0 2px}
-.sub{color:var(--mute);font-size:12.5px;margin:0 0 10px}
-.keys{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.k{font-size:12px;font-weight:600;color:#fff;border-radius:10px;padding:2px 8px}
-.t{background:var(--tick)}.g{background:var(--gov)}.d{background:var(--dir)}.l{background:var(--land)}
-.step{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px 8px 10px;position:relative}
-.step h2{font-size:16px;margin:0 0 5px;display:flex;align-items:baseline;gap:6px}
-.step h2 code{font-size:11.5px;font-weight:400;color:var(--mute)}
-.row{font-size:13px;margin:3px 0;display:grid;grid-template-columns:76px 1fr;column-gap:4px}
-.row.full{display:block}
-.row b{color:var(--mute);font-weight:600}
-.n{margin-left:auto;white-space:nowrap;font-size:11.5px;color:var(--mute)}
-.n strong{font-size:22px;line-height:1;color:var(--bad);margin-right:3px}
-.n.zero strong,.n.na strong{color:var(--mute)}
-.n span{font-size:10.5px;color:var(--mute)}
-.who{font-size:11.5px;font-weight:600;color:#fff;border-radius:9px;padding:1px 7px;white-space:nowrap}
-.arrow{text-align:center;color:var(--mute);font-size:12px;margin:2px 0;line-height:1.25}
-.arrow i{font-style:normal;font-size:16px;display:block}
-.done{border-color:var(--land);background:#dafbe1}
-.note{font-size:12px;color:var(--mute);margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
-.loop{color:var(--dir)}
-</style></head><body>
-<h1>Cycle de vie d'une carte</h1>
-<p class="sub">Auto-amélioration, de « déposée » à « livrée ». Qui lance la session à chaque étape, ce qui la déclenche, sa relance. <b>Calées</b> : cartes bloquées à l'étape, 14 j (événements depuis le 02/11 : 19 cartes).</p>
-<div class="keys"><span class="k t">tick</span><span class="k g">gouverneur</span><span class="k d">Directeur</span><span class="k l">bin/land (script)</span></div>
-
-<div class="step"><h2>1 · Cadrage <code>framing</code><span class="n"><strong>5</strong><span>calées</span></span></h2>
-<div class="row"><b>Lance</b><span><span class="who t">tick</span> 4b dispatch : un tour <code>bin/converse ops</code> (AIOps)</span></div>
-<div class="row"><b>Départ</b><span>l'idée du Directeur (console → inbox, <code>to: ops</code>)</span></div>
-<div class="row"><b>Relance</b><span><span class="who t">tick</span> 3'' : idée sans réponse 10 min, renvoyée 3× au plus · <span class="who d">Directeur</span> « Relancer »</span></div>
-<div class="row"><b>Calées</b><span>d11, d14, d15, 04-d1, 04-d2 : « unknown agent: ops »</span></div>
-</div>
-<div class="arrow"><i>↓</i>proposals/&lt;id&gt;.json écrit</div>
-
-<div class="step"><h2>2 · Attente du verdict<span class="n na"><strong>–</strong><span>pas de session</span></span></h2>
-<div class="row"><b>Qui</b><span><span class="who d">Directeur</span> Go · Plus tard · Ajuster · Rejeter</span></div>
-<div class="row"><b>Relance</b><span>aucune ; retro/production expire à 7 j</span></div>
-<div class="row full loop">Ajuster → retour au cadrage (AIOps) · Rejeter → Fermée</div>
-</div>
-<div class="arrow"><i>↓</i>Go : inbox, <code>to: governor</code></div>
-
-<div class="step"><h2>3 · Go transmis <code>go-sent</code><span class="n"><strong>3</strong><span>calées</span></span></h2>
-<div class="row"><b>Lance</b><span><span class="who t">tick</span> 4b : tour du gouverneur, qui lance <span class="who g">gouverneur</span> <code>spawn improve-&lt;id&gt;</code></span></div>
-<div class="row"><b>Relance</b><span>pool plein → <code>improve-queue</code> ; <span class="who t">tick</span> 2c le renvoie au gouverneur à la place libre · <span class="who d">Directeur</span> « Faire avancer »</span></div>
-<div class="row"><b>Calées</b><span>d6, d7, d8 : pool plein, 1 h à 1 h 20</span></div>
-</div>
-<div class="arrow"><i>↓</i>session lancée</div>
-
-<div class="step"><h2>4 · Construction <code>building</code><span class="n"><strong>1</strong><span>calée</span></span></h2>
-<div class="row"><b>Session</b><span><span class="who g">gouverneur</span> <code>improve-&lt;id&gt;</code>, son worktree</span></div>
-<div class="row"><b>Fin</b><span><code>tick --followup</code> + courrier au gouverneur</span></div>
-<div class="row"><b>Relance</b><span>échouée : le gouverneur · <span class="who d">Directeur</span> « Faire avancer »</span></div>
-<div class="row"><b>Calée</b><span>d5 : failed, relancée 6 h après</span></div>
-</div>
-<div class="arrow"><i>↓</i>session finie, branche en avance sur main</div>
-
-<div class="step"><h2>5 · À valider <code>validation</code><span class="n"><strong>5</strong><span>&gt; 1 h</span></span></h2>
-<div class="row"><b>Qui</b><span><span class="who d">Directeur</span> regarde l'avant/après (kind ux, preuve à l'écran)</span></div>
-<div class="row"><b>Valider</b><span><code>runtime/land.valid</code> · <span class="loop">Refuser → la session reprend (4)</span></span></div>
-<div class="row"><b>Relance</b><span>aucune : le tableau la montre</span></div>
-<div class="row"><b>Calées</b><span>d2, d3, d4, d7 : 3 h 30 à 5 h 30 · 02-d1 refusée 1×</span></div>
-</div>
-<div class="arrow"><i>↓</i>validée (ou carte sans validation)</div>
-
-<div class="step"><h2>6 · En atterrissage <code>landing</code><span class="n"><strong>5</strong><span>calées</span></span></h2>
-<div class="row"><b>Lance</b><span><span class="who t">tick</span> 2c (ticks réguliers) → <span class="who l">bin/land</span>, pas une session</span></div>
-<div class="row"><b>Portes</b><span>preuve <code>bridge/review/improve-&lt;id&gt;.md</code> ; validation (5)</span></div>
-<div class="row"><b>Relance</b><span>code 1 au passage suivant, code 3 : 2 essais · 2, 5, 3 épuisé → <span class="who g">gouverneur</span> (rebase ; carte orchestrée, code 2 : d'abord une courte session <code>card-rebase-&lt;id&gt;</code>, 3 $, 2 essais) · 4 → <span class="who d">Directeur</span></span></div>
-<div class="row"><b>Calées</b><span>02-d1 et 03-d1 (7 refus), d2 (3), d13 (2), d7 (1)</span></div>
-</div>
-<div class="arrow"><i>↓</i>land.ok, main avance</div>
-
-<div class="step done"><h2>7 · Livrée <code>delivered</code></h2>
-<div class="row full">Le worktree et la branche sont supprimés ; le gouverneur le dit sur la carte.</div>
-</div>
-
-<p class="note">Aucune session ne suit une carte de bout en bout : chaque étape a la sienne, lancée par le tick (chaque minute) ou par le gouverneur. Source : <code>departments/ops/cycle-de-vie-carte.md</code>. État du code au 2026-11-04 (34f18b0).</p>
-</body></html>
-```
+`python3 -I compte.py "$GUILDERY_HOME"` écrit le JSON (le nombre par étape et le détail).

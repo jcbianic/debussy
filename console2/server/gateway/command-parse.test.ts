@@ -2,32 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ContractError, MAX_ANSWERS, parseCommand } from "../../contract/contract.ts";
 
-// Patch local n° 8 : `board-cards` règle comment naissent les nouvelles cartes d'un board.
+// Toute carte neuve est orchestrée (Director, 2026-11-06) : plus de mode de carte, ni `board-cards` ni `problem.cardMode`.
 const refused = (raw: unknown, field: string) =>
   assert.throws(() => parseCommand(raw), (e: unknown) => e instanceof ContractError && e.field === field);
 
-test("problem : cardMode classic ou orchestrated, orchestrée sans contexte de production", () => {
-  assert.deepEqual(parseCommand({ kind: "problem", description: " x ", cardMode: "orchestrated" }), { kind: "problem", description: "x", cardMode: "orchestrated" });
-  assert.deepEqual(parseCommand({ kind: "problem", description: "x", context: "tempo", cardMode: "classic" }), { kind: "problem", description: "x", context: "tempo", cardMode: "classic" });
-  refused({ kind: "problem", description: "x", cardMode: "fancy" }, "cardMode");
-  refused({ kind: "problem", description: "x", context: "tempo", cardMode: "orchestrated" }, "cardMode");
+test("problem : le champ cardMode n'existe plus, quelle que soit sa valeur", () => {
+  assert.deepEqual(parseCommand({ kind: "problem", description: " x " }), { kind: "problem", description: "x" });
+  refused({ kind: "problem", description: "x", cardMode: "orchestrated" }, "cardMode");
+  refused({ kind: "problem", description: "x", context: "tempo", cardMode: "classic" }, "cardMode");
   assert.deepEqual(parseCommand({ kind: "problem", description: "x", screen: "/board/self" }), { kind: "problem", description: "x", screen: "/board/self" });
   refused({ kind: "problem", description: "x", screen: "a b" }, "screen");
   refused({ kind: "problem", description: "x", screen: 3 }, "screen");
   refused({ kind: "problem", description: "x", context: "tempo", screen: "/x" }, "screen");
 });
 
-test("board-cards : le mode des cartes est accepté tel quel", () => {
-  assert.deepEqual(parseCommand({ kind: "board-cards", context: "self", cards: "orchestrated" }), { kind: "board-cards", context: "self", cards: "orchestrated" });
-  assert.deepEqual(parseCommand({ kind: "board-cards", context: "self", cards: "classic" }), { kind: "board-cards", context: "self", cards: "classic" });
-});
-
-test("board-cards : un mode inconnu, un champ en trop, un contexte vide ou absent sont refusés", () => {
-  refused({ kind: "board-cards", context: "self", cards: "auto" }, "cards");
-  refused({ kind: "board-cards", context: "self" }, "cards");
-  refused({ kind: "board-cards", context: "self", cards: "classic", extra: 1 }, "extra");
-  refused({ kind: "board-cards", context: "", cards: "classic" }, "context");
-  refused({ kind: "board-cards", cards: "classic" }, "context");
+test("board-cards : la commande n'est plus servie", () => {
+  refused({ kind: "board-cards", context: "self", cards: "orchestrated" }, "kind");
+  refused({ kind: "board-cards", context: "self", cards: "classic" }, "kind");
 });
 
 // Patch local n° 17 : `board-focus` règle le Mode présence d'un board (les Go des cartes orchestrées restent en réserve).

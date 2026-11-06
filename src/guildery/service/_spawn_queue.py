@@ -15,9 +15,9 @@ pool of improve-* and card-* sessions (what Sessions.open asks before it writes 
 
   The global pool (proposal 2026-10-06-d24): an improve-*, a resume included, starts if m < IMPROVE_MAX and
   w + m < POOL_MAX (m: improve-* running, as the markers runtime/pool/improve/<pid> say, a dead pid ignored;
-  w: chantiers running); otherwise its Go waits in runtime/improve-queue/<id> (the first refusal's date kept) and
-  the tick sends the governor a « relance » mail once a place frees. A start leaves a marker named by the
-  runner's pid, removed when the session ends.
+  w: chantiers running); otherwise it is refused (exit 3) and nothing is queued: an orchestrated card-* is
+  admitted by the same rule and the tick's chore starts it again at its next pass. A start leaves a marker named by
+  the runner's pid, removed when the session ends.
 
 The files keep the format bin/spawn-drain, bin/tick and bin/console read.
 """
@@ -43,9 +43,8 @@ _DIGITS = re.compile(r"[0-9]+")
 
 @dataclass(frozen=True)
 class Pool:
-    """pool_counts: improve-* running (live markers), Go waiting, and the chantiers' cap that follows."""
+    """pool_counts: improve-* running (live markers) and the chantiers' cap that follows."""
     running: int
-    queued: int
     max_workers: int
 
 
@@ -56,7 +55,6 @@ class SpawnQueue:
         self._runtime, self._home, self._clock, self._alive = Path(runtime), Path(home), clock, alive
         self.dir = Path(settings.get("SPAWN_QUEUE_DIR") or self._runtime / "spawn-queue")
         self.pool_dir = Path(settings.get("POOL_IMPROVE_DIR") or self._runtime / "pool" / "improve")
-        self.improve_dir = Path(settings.get("IMPROVE_QUEUE_DIR") or self._runtime / "improve-queue")
         self._logs = Path(settings.get("LOGS") or self._runtime / "logs")
 
     # ------------------------------------------------------------------ the gate
@@ -152,30 +150,19 @@ class SpawnQueue:
     # ------------------------------------------------------------------ the pool
 
     def pool(self) -> Pool:
-        """pool_counts: the improve-* running (a marker whose pid lives), the Go waiting, DRIVE_MAX_WORKERS."""
+        """pool_counts: the improve-* running (a marker whose pid lives), DRIVE_MAX_WORKERS."""
         running = sum(1 for f in self.pool_dir.glob("*") if f.name.isdigit() and self._alive(int(f.name))) if self.pool_dir.is_dir() else 0
-        queued = sum(1 for f in self.improve_dir.glob("*") if f.is_file()) if self.improve_dir.is_dir() else 0
-        pool_max, improve_max = int(self._settings.number("POOL_MAX", 0)), int(self._settings.number("IMPROVE_MAX", 0))
-        free = pool_max - improve_max if queued else pool_max - running
-        return Pool(running, queued, max(free, 0))
+        return Pool(running, max(int(self._settings.number("POOL_MAX", 0)) - running, 0))
 
     def pool_admit(self, role: str, workers: int, pid: int) -> tuple[Optional[Path], str]:
-        """An improve-* or a card-*: (its marker, "") when it may start, else (None, why), an improve-*'s Go put in the queue (a
-        card-*'s waits for the tick's next pass, nothing written). One check at a time (runtime/pool/improve.lock)."""
+        """An improve-* or a card-*: (its marker, "") when it may start, else (None, why), nothing queued (a card-*'s waits
+        for the tick's next pass). One check at a time (runtime/pool/improve.lock)."""
         pool_max, improve_max = int(self._settings.number("POOL_MAX", 0)), int(self._settings.number("IMPROVE_MAX", 0))
-        card = role.startswith("card-")   # an orchestrated card: no file in the queue, the tick's chore is its queue
-        go = self.improve_dir / role.removeprefix("improve-")
         with self._store.lock(Path(str(self.pool_dir) + ".lock")):
             p = self.pool()
             if p.running >= improve_max or workers + p.running >= pool_max:
-                if card:
-                    return None, (f"pool plein pour l'auto-amélioration ({p.running}/{improve_max}, total {workers + p.running}/{pool_max})"
-                                  " : la carte orchestrée repart à la passe suivante du tick")
-                if not go.exists():
-                    self._store.write(go, self._clock().isoformat(timespec="seconds") + "\n")
-                return None, (f"pool plein pour l'auto-amélioration ({p.running}/{improve_max}, total {workers + p.running}/{pool_max})"
-                              " : ton Go est mis en file, ne relance pas")
-            go.unlink(missing_ok=True)
+                again = " : la carte orchestrée repart à la passe suivante du tick" if role.startswith("card-") else " : rien n'est mis en file"
+                return None, f"pool plein pour l'auto-amélioration ({p.running}/{improve_max}, total {workers + p.running}/{pool_max}){again}"
             mark = self.pool_dir / str(pid)
             self._store.write(mark, "")
             return mark, ""

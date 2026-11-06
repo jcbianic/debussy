@@ -1,14 +1,12 @@
-"""guildery.domain.stage: the stage branch of an orchestrated card (its Go from the journal), classic cards unchanged."""
+"""guildery.domain.stage: the stage branch of an orchestrated card (its Go from the journal); any other card is archived."""
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import stage as S  # noqa: E402
 from guildery.domain.stage import Stage as St, Verdict as V  # noqa: E402
-from tests.guildery import test_stage  # noqa: E402
 
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc)
 ALIVE = S.RunFacts("running", NOW - timedelta(hours=1))
@@ -72,15 +70,14 @@ class OrchestratedStage(unittest.TestCase):
         self.assertEqual(S.stage_of(facts(context="tempo", prs=(pr,), **GO, orchestrator=ALIVE)), St.LANDED)
         self.assertEqual(S.stage_of(facts(context="tempo", answer="close", prs=(pr,))), St.CLOSED)
 
-    def test_classic_unchanged(self):
-        """test_stage's own table, run with mode='classic' explicit and every orchestrated fact set: same stages."""
-        noise = {"mode": "classic", "awaiting": "director", "validating": True, "ready": True, "orchestrator": ALIVE}
-        with mock.patch.object(test_stage, "facts", lambda **kw: S.CardFacts(**({"id": "2026-11-02-d1", "now": test_stage.NOW} | kw | noise))):
-            test_stage.StageOf("test_table").test_table()
+    def test_archived_is_the_default(self):
+        self.assertEqual(S.CardFacts(id="x", now=NOW).mode, "archived")
+        self.assertEqual(S.stage_of(S.CardFacts(id="x", now=NOW, framed=True, ready=True, awaiting="director", orchestrator=ALIVE)), St.CLOSED)
 
-    def test_classic_is_the_default(self):
-        self.assertEqual(S.CardFacts(id="x", now=NOW).mode, "classic")
-        self.assertEqual(S.stage_of(S.CardFacts(id="x", now=NOW, framed=True, ready=True, awaiting="director", orchestrator=ALIVE)), St.FRAMED)
+    def test_the_pr_override_is_for_journal_cards_only(self):   # an archived context card reads its PR as merged or not
+        open_pr = S.PrFacts("2026-11-04-d1", "open", NOW)
+        self.assertEqual(S.stage_of(facts(context="tempo", framed=True, prs=(open_pr,))), St.LANDING)
+        self.assertEqual(S.stage_of(facts(context="tempo", framed=True, mode="archived", prs=(open_pr,))), St.CLOSED)
 
     def test_step_never_raises_for_a_self_card(self):
         for kw in ({}, {"orchestrator": ALIVE}, {"framed": True}, {"framed": True, "answer": "close"}, GO, GO | {"landed": True},
@@ -110,15 +107,6 @@ class OrchestratedVerdicts(unittest.TestCase):
         self.assertEqual(S.next(facts(**kw), V.GO).kind, "invalid")
         self.assertIsInstance(S.next(facts(**kw, ux=S.UxFacts(proof=True, pairs=1)), V.GO), S.Refused)
         self.assertEqual(S.next(facts(**kw, ux=S.UxFacts(proof=True, patch="abc", pairs=1)), V.GO), St.GO_SENT)
-
-    def test_classic_validate_unchanged(self):
-        ux = S.UxFacts(proof=True, patch="abc", pairs=1)
-        classic = S.CardFacts(id="x", now=NOW, framed=True, kind="process", run=S.RunFacts("done", NOW - timedelta(hours=2), NOW - timedelta(hours=1)),
-                              ux=S.UxFacts(proof=True, patch="abc", pairs=0))
-        self.assertEqual(S.stage_of(classic), St.GO_SENT)   # process: never validate
-        ux_card = S.CardFacts(id="x", now=NOW, framed=True, kind="ux", run=classic.run, ux=S.UxFacts(proof=True, patch="abc", pairs=0))
-        self.assertIsInstance(S.next(ux_card, V.GO), S.Refused)
-        self.assertEqual(S.stage_of(S.CardFacts(id="x", now=NOW, framed=True, kind="ux", run=classic.run, ux=ux)), St.VALIDATE)
 
     def test_paused_refuses_go_with_the_reason(self):
         r = S.next(facts(framed=True, paused=True), V.GO)

@@ -67,12 +67,6 @@ class BlockedView(View):
     pool: PoolWaitView | None = None   # écart local n° 16 : la carte attend une place, le pool d'auto-amélioration est plein (running/max)
 
 
-class ScopeWaitView(View):
-    session: str
-    since: str
-    text: str
-
-
 class LandingView(View):
     phase: Literal["queued", "running"]
     since: str
@@ -131,7 +125,6 @@ class CardView(View):
     stopped: StoppedView | None = None
     blocked: BlockedView | None = None
     landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
-    scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
     orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
     waitingDirector: WaitingDirectorView | None = None   # écart local n° 16 (contract/LOCAL-PATCHES.md) : elle attend le Director (SUP-5)
     total: CardTotalView | None = None   # écart local n° 19 (contract/LOCAL-PATCHES.md) : son temps et son coût cumulés
@@ -234,7 +227,6 @@ class Context(View):
     steps: list[StepView] | None = None      # un contexte de production : les étapes de son workflow (les colonnes de son board)
     read: ContextReadView | None = None      # un contexte de production avec dépôt : l'état de sa lecture GitHub
     where: BoardWhereView | None = None      # le board a un mode d'exécution (ProposalFlow.modes) : « self » seul pour l'instant
-    cards: Literal["classic", "orchestrated"] | None = None   # comment naissent ses nouvelles cartes (ProposalFlow.modes, card_mode) : « self » seul
     focus: bool | None = None                # Mode présence (card_focus) : les Go des cartes orchestrées sont en réserve : « self » seul
     held: int | None = None                  # allumé : le nombre de Go en réserve (journaux dont la dernière ligne est le Go), une estimation
 

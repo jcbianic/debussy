@@ -6,7 +6,7 @@ import json
 import pytest
 from conftest import DAY, HOME, proposal, put
 from test_card_dag import SESSION, TRANSCRIPT, tline, uline
-from test_card_exchanges import CLASSIC, ID, JOURNAL, QUESTIONS, ask, write   # noqa: F401 (fixtures)
+from test_card_exchanges import ARCHIVED, ID, JOURNAL, QUESTIONS, ask, write   # noqa: F401 (fixtures)
 from test_commands import gw, restore, signed_in, tree, wakes   # noqa: F401 (fixtures)
 
 from guildery_gateway import dag as dag_mod
@@ -16,9 +16,9 @@ from guildery_gateway import dag as dag_mod
 def cards():
     dag_mod.forget()
     proposal(ID, "Carte orchestrée", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     yield
-    for p in (JOURNAL, HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+    for p in (JOURNAL, HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json"):
         p.unlink(missing_ok=True)
 
 
@@ -94,8 +94,8 @@ def test_an_orchestrated_card_detail_serves_its_timeline(client):
     assert d["exchanges"]["entries"] and d["journal"] is not None
 
 
-def test_a_classic_card_has_no_timeline_and_keeps_its_journal(client):
-    d = client.get(f"/api/card/{CLASSIC}").json()
+def test_an_archived_card_has_no_timeline_and_keeps_its_journal(client):
+    d = client.get(f"/api/card/{ARCHIVED}").json()
     assert "timeline" not in d and "exchanges" not in d and isinstance(d["journal"], list)
 
 

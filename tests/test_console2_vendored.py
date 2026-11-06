@@ -24,11 +24,12 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('export type VerdictKind = "validate" | "adjust" | "reject" | "later";', text)
         self.assertIn('export type CommandKind = Command["kind"] | "later";', text)
         self.assertIn('| { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }', text)   # n° 6
-        self.assertIn('| { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }', text)   # n° 8
-        self.assertIn('| { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }', text)   # n° 11, 15
+        self.assertNotIn("board-cards", text)   # n° 8 retiré : toute carte est orchestrée
+        self.assertNotIn("cardMode", text)   # n° 11 retiré
+        self.assertIn('| { kind: "problem"; description: string; context?: string; screen?: string }', text)   # n° 15
         self.assertIn('| { kind: "answers"; task: string; answers: AnswerInput[] }', text)   # n° 13
         self.assertIn('| { kind: "board-focus"; context: string; focus: boolean }', text)   # n° 17
-        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 10)
+        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 9)
 
     def test_a_card_waiting_for_the_director_is_an_additive_patch(self):
         text = (CONTRACT / "contract" / "card.ts").read_text(encoding="utf-8")

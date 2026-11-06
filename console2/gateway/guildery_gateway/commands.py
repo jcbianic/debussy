@@ -5,16 +5,15 @@ Debussy vers le service et son refus vers un reçu.
 
 Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea ;
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
-`retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
-`answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c) ;
-pour une carte orchestrée (`mode` de sa fiche), une ligne `answer` de son journal (ProposalFlow.journal : `question`, `option`, `text`, du Director), que le tick
+`retry` (le « play » d'une carte) -> ProposalFlow.advance : une carte orchestrée dont l'orchestrateur ne tourne plus est reprise.
+`answer` (une question du cadrage, d'un clic) -> une ligne `answer` du journal de la carte (ProposalFlow.journal : `question`, `option`, `text`, du Director), que le tick
 livre à sa session, sans message dans bridge/inbox (le journal fait foi à tout stade : une question de cadrage ou d'une `card ask` en construction).
-`answers` (le lot de réponses du Director à plusieurs questions ouvertes d'une carte orchestrée, brouillon envoyé d'un coup) -> N lignes `answer` du journal
-et UN réveil du tick (une relance de la session au lieu de N) ; tout le lot est contrôlé avant la première écriture, 409 sur une carte classique.
-`message` (le texte libre du Director à l'orchestrateur) -> une ligne `answer` à texte seul du journal d'une carte orchestrée ; 409 sur une carte classique.
+`answers` (le lot de réponses du Director à plusieurs questions ouvertes d'une carte, brouillon envoyé d'un coup) -> N lignes `answer` du journal
+et UN réveil du tick (une relance de la session au lieu de N) ; tout le lot est contrôlé avant la première écriture.
+`message` (le texte libre du Director à l'orchestrateur) -> une ligne `answer` à texte seul du journal de la carte.
+Une carte sans journal est une archive en lecture seule : `answer`, `answers` et `message` y sont refusés (409, « carte archivée »), une carte inconnue (400).
 Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
-ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-cards` règle le mode des
-nouvelles cartes (classic ou orchestrated, `card_mode`) -> ProposalFlow.modes.set_cards (MAPPING.md § 29) ; `board-focus` (Mode présence, `card_focus`)
+ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-focus` (Mode présence, `card_focus`)
 met en réserve les Go des cartes orchestrées -> ProposalFlow.modes.set_focus (proposition 2026-11-05-d32).
 Le Go d'une entrée d'un contexte (la modale « Entrées » du board) est un `problem` dont la description est la référence de l'entrée,
 <propriétaire>/<dépôt>#<n>, et le contexte celui qui a des entrées -> ContextIntakes.go (MAPPING.md § 28).
@@ -38,15 +37,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from guildery.service.card_journal import CardRefused
-from guildery.service.proposal_flow import BOARD_MODES, CARD_MODES, INTAKE_REF, WHERE, FlowRefused
+from guildery.service.proposal_flow import BOARD_MODES, INTAKE_REF, WHERE, FlowRefused
 
 from guildery.repository.state_store import StateStore
 
-from . import auth, detail, diffs, flow, journal, production
+from . import auth, diffs, flow, journal, production
 from . import exchanges as exchanges_mod
-from . import mail as mail_mod
 from . import sessions as sess_mod
-from . import thread as thread_mod
 from .paths import state_home
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
@@ -166,29 +163,6 @@ def send_board_mode(context: str, mode: str, default: str | None) -> dict:
     return {"mode": m.mode, "default": m.default}
 
 
-def parse_board_cards(raw: dict) -> tuple[str, str]:
-    """(contexte, mode des cartes) d'une commande `board-cards` : comment naissent les nouvelles cartes d'un board, réglé dans son en-tête."""
-    extra = sorted(set(raw) - {"kind", "context", "cards"})
-    if extra:
-        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
-    ctx, cards = raw.get("context"), raw.get("cards")
-    if not isinstance(ctx, str) or not ctx:
-        raise Refused(400, refusal("invalid", "contexte manquant", "context"))
-    if cards not in CARD_MODES:
-        raise Refused(400, refusal("invalid", "cards : classic ou orchestrated", "cards"))
-    return ctx, cards
-
-
-def send_board_cards(context: str, cards: str) -> dict:
-    """Le mode des cartes du board écrit par le service ; rend celui en vigueur, {cards}. Refused sinon (autre board ; orchestrated sans
-    le prompt de l'orchestrateur : 409). Pas de NO_IMPROVE ici : régler comment naîtront les cartes n'en lance aucune."""
-    try:
-        m = flow.get().modes.set_cards(context, cards)
-    except FlowRefused as e:
-        raise flow_refusal(e)
-    return {"cards": m.cards}
-
-
 def parse_board_focus(raw: dict) -> tuple[str, bool]:
     """(contexte, Mode présence) d'une commande `board-focus` : le Go des cartes orchestrées en réserve ou non, réglé dans l'en-tête du board."""
     extra = sorted(set(raw) - {"kind", "context", "focus"})
@@ -235,10 +209,10 @@ def parse_retry(raw: dict) -> str:
     return _task(raw)
 
 
-def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
-    """La description, le contexte, le mode (`cardMode`, None : le défaut du board) et la page (`screen`, "" : aucune, Self seulement) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
+def parse_problem(raw: dict) -> tuple[str, str, str]:
+    """La description, le contexte et la page (`screen`, "" : aucune, Self seulement) d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
     Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
-    extra = sorted(set(raw) - {"kind", "description", "context", "cardMode", "screen"})
+    extra = sorted(set(raw) - {"kind", "description", "context", "screen"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
     text = raw.get("description")
@@ -246,22 +220,17 @@ def parse_problem(raw: dict) -> tuple[str, str, str | None, str]:
         raise Refused(400, refusal("invalid", "description manquante", "description"))
     if len(text.strip()) > MAX_NOTE:
         raise Refused(400, refusal("invalid", f"description trop longue ({MAX_NOTE} caractères max)", "description"))
-    mode = raw.get("cardMode")
-    if mode not in (None, "classic", "orchestrated"):
-        raise Refused(400, refusal("invalid", "cardMode : classic ou orchestrated", "cardMode"))
     screen = raw.get("screen")
     if screen is not None and (not isinstance(screen, str) or not re.fullmatch(r"\S{1,200}", screen)):
         raise Refused(400, refusal("invalid", "screen : 200 caractères au plus, sans espace", "screen"))
     ctx = raw.get("context", "self")
     if ctx == "self":
-        return text.strip(), "", mode, screen or ""
+        return text.strip(), "", screen or ""
     if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
         raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
-    if mode == "orchestrated":
-        raise Refused(400, refusal("invalid", "orchestrée : Auto-amélioration seulement", "cardMode"))
     if screen is not None:
         raise Refused(400, refusal("invalid", "screen : Auto-amélioration seulement", "screen"))
-    return text.strip(), ctx, mode, ""
+    return text.strip(), ctx, ""
 
 
 def _answer_item(raw: dict, prefix: str = "") -> tuple[str, str | None, str | None]:
@@ -329,6 +298,14 @@ def parse_message(raw: dict) -> tuple[str, str]:
     return task, text.strip()
 
 
+def _journal_card(card: dict | None) -> None:
+    """Refuse avant toute écriture une carte inconnue (400) ou une archive sans journal (409) : seul le journal d'une carte reçoit ce que dit le Director."""
+    if card is None:
+        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
+    if card.get("mode") != "orchestrated":
+        raise Refused(409, refusal("conflict", "carte archivée : lecture seule, aucun journal où écrire"))
+
+
 def _journal_answers(task: str, rows: list[dict], field: str | None, only_open: list[str] | None = None) -> str:
     """Les lignes `answer` du Director dans le journal de la carte orchestrée (le seul écrivain : ProposalFlow.journal), puis le tick réveillé
     UNE fois, quel que soit le nombre de lignes ; rend `card-<id>@<instant de la dernière>`. Le journal garde : carte fermée ou question déjà
@@ -357,25 +334,12 @@ def _journal_answers(task: str, rows: list[dict], field: str | None, only_open: 
 
 def send_message(task: str, text: str, card: dict | None) -> str:
     """Le message libre du Director à l'orchestrateur d'une carte : une ligne `answer` à texte seul de son journal (ni verdict ni question), le
-    tick réveillé. Refusé avant toute écriture : carte inconnue (400), carte classique (409 : pas d'orchestrateur à qui écrire),
-    auto-amélioration en pause, carte fermée (409, le journal). Rend `card-<id>@<instant>`."""
-    if card is None:
-        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
-    if card.get("mode") != "orchestrated":
-        raise Refused(409, refusal("conflict", "carte classique : pas d'orchestrateur à qui écrire"))
+    tick réveillé. Refusé avant toute écriture : carte inconnue (400), carte archivée (409), auto-amélioration en pause,
+    carte fermée (409, le journal). Rend `card-<id>@<instant>`."""
+    _journal_card(card)
     if (state_home() / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun message"))
     return _journal_answers(task, [{"text": text}], "text")
-
-
-def answer_message(task: str, q: dict, option: str | None, text: str | None) -> str:
-    """Le message à AIOps : la question, l'option choisie, la consigne ; le texte libre en dernier (detail.PRECISION le relit)."""
-    label = next((o["label"].strip() for o in q["options"] if o["id"] == option), None)
-    parts = [f"Réponse du Director à ta question « {q['text'].strip()} » ({q['id']}, carte {task}) :",
-             f"→ {label} (option {option})" if label else "→ aucune option : sa réponse est ci-dessous",
-             "Recadre la carte avec cette réponse (charte AIOps § Answer to a question) : même id, la question tranchée retirée "
-             "de `questions`, framing_check vert, puis dis-moi en trois lignes ce qui change."]
-    return "\n\n".join(parts + ([f"Précision : {text}"] if text else []))
 
 
 def _answer_fields(qid: str, option: str | None, text: str | None) -> dict:
@@ -384,13 +348,10 @@ def _answer_fields(qid: str, option: str | None, text: str | None) -> dict:
 
 def send_answers(task: str, rows: list[tuple[str, str | None, str | None]], card: dict | None) -> str:
     """Le lot de réponses du Director à des questions ouvertes d'une carte orchestrée : une ligne `answer` du journal par réponse, dans l'ordre
-    envoyé, le tick réveillé une seule fois ; rend `card-<id>@<instant>`. Refusé avant toute écriture : carte inconnue (400), carte classique (409),
+    envoyé, le tick réveillé une seule fois ; rend `card-<id>@<instant>`. Refusé avant toute écriture : carte inconnue (400), carte archivée (409),
     auto-amélioration en pause (409), option inconnue de sa question (400, `answers[i].optionId`), question non ouverte (409, le journal fait foi,
     lu une fois sous le verrou). Un lot est entier ou refusé."""
-    if card is None:
-        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
-    if card.get("mode") != "orchestrated":
-        raise Refused(409, refusal("conflict", "carte classique : pas de journal où écrire ces réponses"))
+    _journal_card(card)
     if (state_home() / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucune réponse"))
     for i, (qid, option, _) in enumerate(rows):
@@ -401,37 +362,16 @@ def send_answers(task: str, rows: list[tuple[str, str | None, str | None]], card
 
 
 def send_answer(task: str, qid: str, option: str | None, text: str | None, card: dict | None) -> str:
-    """La réponse du Director à une question du cadrage, remise à AIOps dans le fil de la carte ; rend l'id du message. Refusée avant toute
-    écriture : carte inconnue, auto-amélioration en pause, carte qui n'attend plus son verdict, question ou option inconnue, question déjà
-    répondue (lue du fil, relu à l'instant). Une carte orchestrée : la réponse est écrite dans son journal (le journal fait foi, la question
-    doit y être encore ouverte) et le tick est réveillé ; rend `card-<id>@<instant>`."""
-    if card is None:
-        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
+    """La réponse du Director à une question ouverte d'une carte (du cadrage ou d'une `card ask`) : une ligne `answer` de son journal, le tick réveillé ;
+    rend `card-<id>@<instant>`. Refusée avant toute écriture : carte inconnue (400), carte archivée (409), auto-amélioration en pause (409), option
+    inconnue de sa question (400), question qui n'est plus ouverte ou carte fermée (409 : le journal fait foi, lu sous le verrou)."""
+    _journal_card(card)
     if (state_home() / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun recadrage"))
-    if card.get("mode") == "orchestrated":
-        # Le journal fait foi, à tout stade : la question (du cadrage ou d'une `card ask`) doit y être encore ouverte ; ses options sont celles du
-        # cadrage ou de l'`ask` qui l'a posée.
-        opts = exchanges_mod.options_of(task, qid)
-        if opts is not None and option is not None and option not in opts:
-            raise Refused(400, refusal("invalid", "option inconnue pour cette question", "optionId"))
-        return _journal_answers(task, [_answer_fields(qid, option, text)], "question")
-    if card.get("stage") != "framed":
-        raise Refused(409, refusal("conflict", "la carte n'attend plus de réponse à son cadrage : son verdict est donné ou elle n'est pas cadrée"))
-    q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
-    if q is None:
-        raise Refused(400, refusal("invalid", "question introuvable (le cadrage a changé ?) : recharge la fiche", "question"))
-    if option is not None and option not in {o["id"] for o in q["options"]}:
+    opts = exchanges_mod.options_of(task, qid)   # ses options sont celles du cadrage ou de l'`ask` qui l'a posée
+    if opts is not None and option is not None and option not in opts:
         raise Refused(400, refusal("invalid", "option inconnue pour cette question", "optionId"))
-    with _answer_lock:
-        msgs = thread_mod.index([m.as_dict() for m in mail_mod.service().messages()]).get(task, [])
-        if qid in detail.answers_of(msgs):
-            raise Refused(409, refusal("conflict", "question déjà répondue : AIOps recadre la carte avec ta réponse"))
-        meta = {"to": "ops", "thread": f"proposal-{task}", "question": qid, "answer": option or "text", "channel": "console"}
-        try:
-            return flow.get()._write_inbox(meta, answer_message(task, q, option, text))   # le seul écrivain de bridge/inbox (réveille le tick)
-        except OSError as e:
-            raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
+    return _journal_answers(task, [_answer_fields(qid, option, text)], "question")
 
 
 def decode(body: bytes) -> dict:
@@ -473,7 +413,7 @@ def send_retry(task: str) -> str:
         raise flow_refusal(e)
 
 
-def send_idea(text: str, context: str = "", mode: str | None = None, screen: str = "") -> str:
+def send_idea(text: str, context: str = "", screen: str = "") -> str:
     """L'idée déposée par le service ; rend son id. Refused sinon. Rien n'est écrit en cas de refus (NO_IMPROVE et idée vide sont refusés avant toute écriture).
     Dans un contexte qui a des entrées, une description qui n'est que la référence d'une issue (<propriétaire>/<dépôt>#<n>) est le Go de cette
     entrée : ContextIntakes.go (l'entrée relue sur GitHub, refusée si elle n'en est plus une ou si elle est déjà lancée)."""
@@ -482,7 +422,7 @@ def send_idea(text: str, context: str = "", mode: str | None = None, screen: str
             pid = flow.get().intakes.go(context, text)
             production.forget_intake(context)
             return pid
-        return flow.get().idea(text, context, mode, screen)
+        return flow.get().idea(text, context, None, screen)
     except FlowRefused as e:
         raise flow_refusal(e)
 

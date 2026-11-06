@@ -93,29 +93,6 @@ const mode = computed<ModeValue | undefined>({
   },
 });
 const modeIcon = computed(() => MODES.find((x) => x.value === mode.value)?.icon ?? "i-lucide-laptop");
-// Le mode des cartes du board (lot 5 des cartes orchestrées) : comment naissent ses nouvelles cartes, classique (AIOps cadre, le maestro
-// construit) ou orchestrée (une session par carte, du cadrage à la livraison). Servi pour Auto-amélioration seulement (`cards` du contexte
-// « self ») ; sans lui, pas de sélecteur. Les cartes déjà déposées gardent leur mode.
-const cardMode = computed(() => (kind === "self" ? ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.cards : undefined));
-const CARD_MODES = [
-  { value: "classic", label: "Classique", icon: "i-lucide-user-round" },
-  { value: "orchestrated", label: "Orchestrée", icon: "i-lucide-workflow" },
-] as const;
-type CardModeValue = (typeof CARD_MODES)[number]["value"];
-const cardsBusy = ref(false);
-const cards = computed<CardModeValue | undefined>({
-  get: () => cardMode.value,
-  set: async (value: CardModeValue | undefined) => {
-    const m = CARD_MODES.find((x) => x.value === value);
-    if (!m || cardsBusy.value || value === cards.value) return;
-    cardsBusy.value = true;
-    const receipt = await gw.send({ kind: "board-cards", context: "self", cards: m.value });
-    cardsBusy.value = false;
-    if (!receipt.ok) toast.add({ title: "Mode des cartes non changé", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" });
-    else toast.add({ title: `Mode des cartes : ${m.label}`, description: "Les nouvelles cartes naissent ainsi ; celles déjà déposées gardent leur mode.", color: "success", icon: m.icon });
-  },
-});
-const cardsIcon = computed(() => CARD_MODES.find((x) => x.value === cards.value)?.icon ?? "i-lucide-user-round");
 // Les cartes qui t'attendent alors que tu es là (SUP-5, `waitingDirector.overdue`) : un bandeau, qui ne fait que mener à la plus ancienne.
 const nowMs = useState<number>("now", () => Date.now());
 const overdue = computed(() => overdueBanner(columns.value.flatMap((c) => c.cards), nowMs.value));
@@ -170,11 +147,6 @@ const banners = computed(() => {
         <!-- Où partent les Go de ce board (MAPPING.md § 10) : local, cloud, ou les deux avec un défaut. -->
         <UTooltip v-if="where" text="Où partent les sessions des Go de ce board : sur la machine, dans le cloud de Claude Code, ou les deux (Go part au défaut, la carte offre l'autre lieu)">
           <USelect v-model="mode" :items="[...MODES]" value-key="value" :icon="modeIcon" :loading="modeBusy" :disabled="modeBusy" size="md" color="neutral" variant="outline" class="where" :ui="{ content: 'min-w-60' }" aria-label="Mode d'exécution du board" />
-        </UTooltip>
-        <!-- Comment naissent les nouvelles cartes de ce board : classique ou orchestrée. -->
-        <UTooltip v-if="cardMode" text="Comment naissent les cartes déposées ici : classique (AIOps cadre, le maestro construit) ou orchestrée (une session par carte pilote du cadrage à la livraison). Les cartes déjà déposées gardent leur mode.">
-          <div class="cardmode"><span class="cap" aria-hidden="true">Mode des cartes</span>
-            <USelect v-model="cards" :items="[...CARD_MODES]" value-key="value" :icon="cardsIcon" :loading="cardsBusy" :disabled="cardsBusy" size="md" color="neutral" variant="outline" class="cards" aria-label="Mode des cartes du board" /></div>
         </UTooltip>
         <!-- Le Mode présence : les Go attendent (self seulement). -->
         <UTooltip v-if="focusMode !== undefined" text="Mode présence : un Go pas encore transmis reste en réserve (ni lancé ni repris) tant que le mode est allumé. Le cadrage, les questions et les validations passent, et les chantiers déjà Go finissent. Les Go partent à l'extinction.">
@@ -236,7 +208,6 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .where { min-width: 196px; }
 .cardmode { display: inline-flex; align-items: center; gap: 8px; }
 .cardmode .cap { font-size: 12px; color: var(--sk-ink2); white-space: nowrap; }
-.cards { min-width: 150px; }
 .burnbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-ok) 12%, transparent); color: var(--sk-ink2); font-size: 13px; }
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }

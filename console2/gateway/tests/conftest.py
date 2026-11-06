@@ -76,6 +76,28 @@ def proposal(pid: str, title: str, **extra):
                        "files": ["bin/x"], "theme": "t1", **extra}]}))
 
 
+def card_line(n: int, kind: str, sender: str = "orchestrator", **f) -> str:
+    """Une ligne du journal d'une carte (memory/log/cards/<id>.jsonl), n minutes après 10 h le 4 novembre."""
+    return json.dumps({"at": f"2026-11-04T10:{n:02d}:00+01:00", "from": sender, "kind": kind, **f}, ensure_ascii=False)
+
+
+def arm(pid: str, upto: str = "frame", go_at: str | None = None, **frame):
+    """Arme `pid` comme une carte orchestrée : son journal, `armed` seule (`upto="armed"` : l'idée n'est pas cadrée), puis `frame` qui pointe sur
+    memory/log/proposals/<pid>.json (que `proposal()` écrit), puis `upto="go"` : le Go du Director (à l'instant ISO `go_at`, sinon le 4 novembre),
+    `"built"` : et le build de sa session, `"close"` : sa fermeture. Le journal est retiré à la fin du test (no_leftover_journals)."""
+    rows = [card_line(0, "armed", "engine", mode="orchestrated", idea=f"Idée de {pid}", context="")]
+    if upto != "armed":
+        rows.append(card_line(1, "frame", file=f"memory/log/proposals/{pid}.json", **{"title": f"Cadrage de {pid}", "questions": [], **frame}))
+    if upto in ("go", "built", "close"):
+        go = json.loads(card_line(2, "answer", "director", verdict="go"))
+        rows.append(json.dumps({**go, "at": go_at or go["at"]}))
+    if upto == "built":
+        rows.append(card_line(3, "build", worktree=f".worktrees/improve-{pid}", branch=f"improve-{pid}"))
+    if upto == "close":
+        rows.append(card_line(3, "answer", "director", verdict="close"))
+    put(f"memory/log/cards/{pid}.jsonl", "\n".join(rows) + "\n")
+
+
 def session(sid: str, role: str, status: str, started: int, ended: int | None = None):
     put(f"runtime/sessions/{sid}.json", json.dumps({"id": sid, "role": role, "status": status, "started_at": stamp(started),
                                                     **({"ended_at": stamp(ended)} if ended is not None else {})}))
@@ -108,10 +130,9 @@ def build_state():
     session("s-f1", f"improve-{DAY}-f1", "failed", 70, 65)
 
 
-    # G : Go traité, aucune session, dans la file « pool plein » -> go-sent
+    # G : Go traité, aucune session -> go-sent
     proposal(f"{DAY}-g1", "Carte G")
     message("g-go", {"from": "director", "proposal": f"{DAY}-g1", "answer": "go", "at": stamp(35)}, "Go.")
-    put(f"runtime/improve-queue/{DAY}-g1", "")
     # H : Go traité par le governor, pas encore de session -> go-sent « transmis »
     proposal(f"{DAY}-h1", "Carte H")
     message("h-go", {"from": "director", "proposal": f"{DAY}-h1", "answer": "go", "at": stamp(34)}, "Go.")
@@ -194,16 +215,6 @@ def account(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_stale_branch_ahead():
-    """`steps._AHEAD` retient 2 s si une branche est en avance sur main : celle qu'un test (test_diff_comments) a lue sur son dépôt jetable
-    ne doit pas être celle du test suivant, sinon l'ordre des tests décide de l'étape d'une carte (landing au lieu de go-sent)."""
-    from guildery_gateway import steps
-    steps._AHEAD.clear()
-    yield
-    steps._AHEAD.clear()
-
-
-@pytest.fixture(autouse=True)
 def no_leftover_remote_audit():
     """L'audit de l'accès distant (runtime/remote.json) qu'un test écrit n'est pas celui du suivant : retiré s'il n'existait pas avant le test."""
     existed = (HOME / "runtime/remote.json").exists()
@@ -230,14 +241,26 @@ def no_core_incident(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_leftover_ahead():
-    """Le « en avance sur main » d'une branche (steps._AHEAD, 2 s de TTL, par nom de branche) n'est pas celui du test suivant : les ids de carte sont
-    ceux du jour (`improve-<DAY>-j1`), donc un test qui crée une branche pour J1 faisait passer J1 en « landing » dans le test d'après, au gré de
-    l'ordre et de la charge des shards (test_diff_comments puis test_gosent)."""
-    from guildery_gateway import steps
-    steps._AHEAD.clear()
+def no_leftover_journals():
+    """Le journal d'une carte qu'un test arme (`arm`) n'est pas celui du suivant : les journaux nés pendant le test sont retirés."""
+    d = HOME / "memory/log/cards"
+    before = set(d.glob("*.jsonl")) if d.is_dir() else set()
     yield
-    steps._AHEAD.clear()
+    for f in (set(d.glob("*.jsonl")) if d.is_dir() else set()) - before:
+        f.unlink(missing_ok=True)
+
+
+@pytest.fixture()
+def orchestrated():
+    """Le prompt de l'orchestrateur installé (sans lui, une idée est refusée) ; armer une carte ou écrire son journal ajoute une ligne à l'événement du jour
+    partagé : remise en place."""
+    prompt = HOME / "operating/prompts/orchestrator.md"
+    prompt.parent.mkdir(parents=True, exist_ok=True)
+    prompt.write_text("# orchestrator\n")
+    events = HOME / f"memory/log/events/{DAY}.jsonl"
+    before = events.read_bytes() if events.exists() else None
+    yield
+    events.write_bytes(before) if before is not None else events.unlink(missing_ok=True)
 
 
 @pytest.fixture(scope="session")

@@ -1,5 +1,5 @@
 """Sessions.open's gate: the gap between chantiers, the machine, the queue of the starts that wait (runtime/spawn-queue/,
-the files bin/spawn-drain reads) and the pool of improve-* sessions (runtime/pool/improve/, runtime/improve-queue/)."""
+the files bin/spawn-drain reads) and the pool of improve-* sessions (runtime/pool/improve/)."""
 import json
 import shutil
 import sys
@@ -156,21 +156,16 @@ class Pool(Case):
         self.svc.control.finish(s.id, 0, 4001)
         self.assertEqual(list((self.home / "runtime/pool/improve").glob("*")), [])
 
-    def test_improve_running_at_its_cap_queues_the_go_once(self):
+    def test_improve_running_at_its_cap_is_refused_as_pool_and_queues_nothing(self):
         self.live |= {101, 102, 103}
         for pid in self.live:
             self.mark(pid)
         e = self.refused()
         self.assertEqual(e.code, 3)
-        self.assertIn("pool plein pour l'auto-amélioration (3/3, total 3/13) : ton Go est mis en file, ne relance pas", str(e))
-        go = self.home / "runtime/improve-queue/d1"
-        first = go.read_text()
-        self.now += timedelta(minutes=5)
-        self.refused()
-        self.assertEqual(go.read_text(), first)   # the first refusal's date kept
+        self.assertIn("pool plein pour l'auto-amélioration (3/3, total 3/13)", str(e))
+        self.assertFalse((self.home / "runtime/improve-queue").exists())
         self.live.discard(103)
         self.assertTrue(self.svc.open("improve-d1", "Go.").running)
-        self.assertFalse(go.exists())
 
     def test_chantiers_running_count_in_the_global_pool_and_a_dead_marker_is_ignored(self):
         self.mark(900)   # nobody lives there
@@ -186,19 +181,12 @@ class Pool(Case):
             self.svc.open("card-d1", "Go.")
         self.assertEqual((c.exception.code, c.exception.cause), (3, "POOL"))
         self.assertIn("la carte orchestrée repart à la passe suivante du tick", str(c.exception))
-        self.assertFalse((self.home / "runtime/improve-queue").exists() and list((self.home / "runtime/improve-queue").glob("*")))
+        self.assertFalse((self.home / "runtime/improve-queue").exists())
 
     def test_a_card_admitted_takes_a_place_in_the_pool(self):
         s = self.svc.open("card-d1", "Go.")
         self.assertEqual([p.name for p in (self.home / "runtime/pool/improve").glob("*")], ["4001"])
         self.assertEqual(s.role, "card-d1")
-
-    def test_an_improve_at_the_cap_still_queues_its_go_beside_a_card(self):
-        self.live |= {101, 102, 103}
-        for pid in self.live:
-            self.mark(pid)
-        self.refused()
-        self.assertTrue((self.home / "runtime/improve-queue/d1").exists())
 
     def test_a_refused_start_leaves_no_marker_behind(self):
         self.put("operating/RELEASE_OFF/v1.4", "paused\n")

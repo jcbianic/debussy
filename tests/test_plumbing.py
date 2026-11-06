@@ -50,6 +50,14 @@ class Plumbing(unittest.TestCase):
         # The snapshot keeps who, when and which thread, never the message itself.
         self.assertNotIn("secret du fil", json.dumps(s, ensure_ascii=False))
 
+    def test_no_improve_queue_is_listed_any_more(self):
+        """A full pool refuses an improve-* and queues nothing: a left-over file of runtime/improve-queue/ is read by nobody."""
+        (self.home / "runtime/improve-queue").mkdir(parents=True)
+        (self.home / "runtime/improve-queue/2026-11-01-d1").write_text("2026-11-01T08:00:00+01:00\n")
+        s = self.snap()
+        self.assertNotIn("improve-queue", [q["id"] for q in s["queues"]])
+        self.assertNotIn("runtime/improve-queue/", s["sources"])
+
     def test_an_unrouted_message_waits_for_step_2_and_says_where_it_goes(self):
         self.msg("bridge/inbox/20261101T000000-director.md", 30, "from: director\nto: data\n")
         self.msg("bridge/inbox/20261101T000001-director.md", 20, "from: director\nto: nobody\n")

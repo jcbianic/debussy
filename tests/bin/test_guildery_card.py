@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.api.cli import guildery as cli  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.card_journal import CardJournal, CardRefused  # noqa: E402
 from tests.guildery.test_card_journal import FakeGit  # noqa: E402
 from tests.guildery.test_framing import doc, proposal  # noqa: E402
 
@@ -86,12 +86,14 @@ class Verbs(Card):
             self.assertTrue(err.strip(), args)
         self.assertIn("guildery card <id> <verb>", self.run_card(ID, "nope")[1])
 
-    def test_unknown_card_is_1_and_classic_or_no_improve_are_3(self):
+    def test_unknown_card_is_1_and_a_classic_line_arms_nothing(self):
         self.assertEqual(self.run_card(ID, "say", "update", "x")[0], 1)
         self.assertEqual(self.run_card(ID, "thread")[0], 1)
-        self.arm("classic")
-        self.assertEqual(self.run_card(ID, "say", "update", "x")[0], 3)
-        self.assertEqual(self.run_card(ID, "thread")[0], 3)
+        with self.assertRaises(CardRefused) as e:
+            self.arm("classic")
+        self.assertEqual(e.exception.code, 2)
+        self.assertEqual(self.run_card(ID, "say", "update", "x")[0], 1)
+        self.assertEqual(self.run_card(ID, "thread")[0], 1)
 
     def test_no_improve_refuses_every_verb_but_thread(self):
         self.arm()
@@ -208,6 +210,11 @@ class Verbs(Card):
 
 
 class Split(Card):
+    def setUp(self):
+        super().setUp()
+        (self.home / "operating/prompts").mkdir(parents=True, exist_ok=True)
+        (self.home / "operating/prompts/orchestrator.md").write_text("# orchestrator\n")   # no idea is armed without it
+
     def split(self, *texts, name="split.json"):
         return self.run_card(ID, "split", "--file", self.file(name, json.dumps(list(texts))))
 

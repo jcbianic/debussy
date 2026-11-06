@@ -123,7 +123,6 @@ H/bin/guildery card ID thread
   - `pas de build depuis le Go` (`ready`) : run `build`, do the work, then `ready`.
   - `preuve manquante` (`ready`) : deposit the note with `proof --note`, then `ready`.
   - `pas de preuve déposée depuis le Go` (`ask --validate`) : deposit a proof first.
-  - `carte en mode classic` : this card has no orchestrator; you should not be running. Finish the run.
 - **4** unavailable (the disk or git failed). Retry **once**; if it fails again, `card blocked` (if even that fails, finish
   the run saying why).
 

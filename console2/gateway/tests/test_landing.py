@@ -1,9 +1,11 @@
 """Lot 1 de la parité : les atterrissages (`land.*` de bin/land) servent `delivery`, `blocked` et le journal d'une carte.
 Carte arrêtée = sa branche refusée ou retenue à l'atterrissage depuis le Go (le cas de 2026-10-05-d21)."""
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
-from conftest import DAY, HOME, message, proposal, put, session, stamp
+from conftest import DAY, HOME, arm, proposal, session, stamp
 
 from guildery_gateway import landing
 
@@ -17,21 +19,20 @@ def ev(kind, pid, minutes_ago, **extra):
 
 @pytest.fixture(scope="module", autouse=True)
 def cards():
-    # K1 : Go, session finie, land.refused (rebase) -> arrêtée au Go transmis (d21)
+    # Des cartes orchestrées (journal armé, cadré, Go donné) : leurs atterrissages sont ceux de bin/land, lus des événements land.*.
+    # K1 : Go, land.refused (rebase) -> arrêtée au Go transmis (d21)
     proposal(K1, "Carte K1")
-    message("k1-go", {"from": "director", "proposal": K1, "answer": "go", "at": stamp(500)}, "Go.")
-    session("s-k1", f"improve-{K1}", "done", 490, 480)
+    arm(K1, "go")
     # K2 : refusée (tests) puis atterrie -> livrée, l'arrêt est de l'histoire
     proposal(K2, "Carte K2")
-    message("k2-go", {"from": "director", "proposal": K2, "answer": "go", "at": stamp(400)}, "Go.")
-    session("s-k2a", f"improve-{K2}", "done", 390, 380)
+    arm(K2, "built")
     # K3 : retenue (chemins protégés) -> arrêtée
     proposal(K3, "Carte K3")
-    message("k3-go", {"from": "director", "proposal": K3, "answer": "go", "at": stamp(300)}, "Go.")
-    session("s-k3", f"improve-{K3}", "done", 290, 280)
+    arm(K3, "go")
     # K4 : refus ANTÉRIEUR au nouveau Go -> pas arrêtée (un nouveau Go relance)
     proposal(K4, "Carte K4")
-    message("k4-go", {"from": "director", "proposal": K4, "answer": "go", "at": stamp(10)}, "Go.")
+    arm(K4, "go", go_at=datetime.now(ZoneInfo("Europe/Paris")).replace(microsecond=0).isoformat())
+    session("s-k4", f"card-{K4}", "running", 1)   # son orchestrateur tourne : rien ne la cale
     EVENTS.write_text("\n".join([
         ev("land.refused", K1, 470, reason="conflict", detail="rebase on main conflicts in: bin/tick; resolve in /x/y (git rebase main), commit, rerun bin/land z", commits=[], files=[], checks=[]),
         ev("land.refused", K2, 370, reason="test", detail="bin/test ran 323 tests, 326 at the last land.ok", commits=["abc1234"], checks=["bash -n bin/x"]),
@@ -43,12 +44,10 @@ def cards():
     yield
     for f in ("memory/log/events/landing-test.jsonl",):
         (HOME / f).unlink(missing_ok=True)
-    for n in ("k1-go", "k2-go", "k3-go", "k4-go"):
-        (HOME / f"bridge/inbox/processed/{n}.md").unlink(missing_ok=True)
-    for s in ("s-k1", "s-k2a", "s-k3"):
-        (HOME / f"runtime/sessions/{s}.json").unlink(missing_ok=True)
+    (HOME / "runtime/sessions/s-k4.json").unlink(missing_ok=True)
     for k in (K1, K2, K3, K4):
         (HOME / f"memory/log/proposals/{k}.json").unlink(missing_ok=True)
+        (HOME / f"memory/log/cards/{k}.jsonl").unlink(missing_ok=True)
     landing.forget()
 
 
@@ -88,15 +87,14 @@ def test_a_landed_card_is_not_blocked_but_keeps_its_history(client):
 
 def test_delivery_section_of_a_stopped_card(client):
     d = detail(client, K1)["delivery"]
-    assert d["goAt"].endswith("Z") and [i["iteration"] for i in d["iterations"]] == [1]
-    assert d["iterations"][0]["branch"] == f"improve-{K1}" and "tests" not in d["iterations"][0]
+    assert d["goAt"].endswith("Z") and d["iterations"] == []   # la session d'une carte orchestrée est `card-<id>`, pas une itération improve-<id>
     assert d["stopped"]["reason"] == card(client, K1)["blocked"]["reason"]
     assert d["landings"][0]["outcome"] == "refused"
 
 
 def test_journal_says_the_refusal(client):
     rows = [e for e in detail(client, K1)["journal"] if e["kind"] == "landing"]
-    assert not [e for e in detail(client, K1)["journal"] if e["kind"] == "other"]   # le « le maestro vérifie » de la v1 serait faux
+    assert not [e for e in detail(client, K1)["journal"] if e["kind"] == "other"]   # le « calée : l'orchestrateur ne tourne plus » serait faux : la ligne d'atterrissage le dit
     assert [r["text"] for r in rows] == ["Atterrissage refusé, conflit au rebase : rebase on main conflicts in: bin/tick"]
     held = [e for e in detail(client, K3)["journal"] if e["kind"] == "landing"]
     assert held[0]["ref"] == "aaa0001"

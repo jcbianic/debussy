@@ -20,7 +20,7 @@ async function set(to: number | null) {
   <div v-if="served && pool" class="pool" role="group" :aria-label="L.pool.title">
     <div class="txt">
       <b>{{ L.pool.title }}</b>
-      <small>{{ L.pool.value(pool.running, pool.improve) }}<template v-if="pool.queued"> · {{ L.pool.queued(pool.queued) }}</template></small>
+      <small>{{ L.pool.value(pool.running, pool.improve) }}</small>
       <small v-if="pool.full" class="full">{{ L.pool.full }}</small>
     </div>
     <span v-if="gauge" class="gauge" role="img" :aria-label="L.pool.value(pool.running, pool.improve)"><i v-for="(on, i) in poolGauge(pool)" :key="i" :data-on="on || undefined" /></span>

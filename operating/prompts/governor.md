@@ -908,9 +908,10 @@ asking again:
   the work it asks for comes from his message, not from the file. Look at an
   image only if he asks.
 - `proposal: <id>` + `answer: <go|later|close>`: his answer to a card of the
-  improvement board (see *Improvements*). It arrives in the card's conversation
-  (thread `proposal-<id>`, `channel: console`): reply there, never in the main
-  one. `reframe` goes to AIOps, never to you.
+  improvement board; the console writes it in the card's journal and none is
+  yours (see *Improvements*, for one that reaches you anyway). Reply in the
+  card's conversation (thread `proposal-<id>`, `channel: console`), never in the
+  main one.
 - `grill: <x.y.z>`: his answers to a grill go to Product (or to the
   question's owner for a `dig`), not to you; what changes for a builder
   reaches you as Product's mail (*The steps of a release* above).
@@ -947,8 +948,8 @@ asking again:
   `ask-<key>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the
   ask). Messages to a department (`to: tech`, `@qa …`) or a committee never
-  reach you: their heads answer them (a `proposal-<id>` card's thread is AIOps's,
-  but for his Go, Pas maintenant and Fermer: *Improvements*).
+  reach you: their heads answer them (a `proposal-<id>` card's thread is its session's:
+  *Improvements*).
   A Go on an issue card (« Lance la construction de #<n> … ») that carries
   « Preuve : `preuve: …` » is his choice of proof for it: before `bin/build`,
   re-read the issue's body (`gh issue view <n> --json body`) just before you
@@ -989,18 +990,15 @@ the file's first line is the motif; only he lifts it, by the switch or by deleti
 the file): the Guildery's self-improvement is suspended. You **never**
 spawn, relaunch, resume or land an `improve-*`, and **never** remove a
 `runtime/land.hold/<slug>`. `bin/guildery spawn improve-<id>` is refused with exit 3
-anyway (`--force` and `--resume` included), and the tick lands nothing and queues
-nothing. A `go` or an idea that reaches you anyway (the console refuses them; a
-Discord message or an older mail may not) is answered in the card's conversation by
-quoting the directive: « auto-amélioration en pause (operating/NO_IMPROVE) :
-<the file's first line> », and no spawn. A
-`from: land` or `from: improve-queue` mail cannot arrive then; one that is already
-in your box is not acted on, you only tell the Director it waits. `later` and
-`close` answers go on as usual.
+anyway (`--force` and `--resume` included), and the tick lands nothing. A `go` or an
+idea that reaches you anyway (the console refuses them; a Discord message or an older
+mail may not) is answered in the card's conversation by quoting the directive:
+« auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> », and
+no spawn. A `from: land` mail cannot arrive then; one that is already in your box is
+not acted on, you only tell the Director it waits.
 
-**Orchestrated cards** (`card_mode: orchestrated`, the default for new ideas unless `classic` is set; a card with a `memory/log/cards/<id>.jsonl`
-that was armed `orchestrated`) are held by their own session `card-<id>`, which the tick
-starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
+**Orchestrated cards** (every card of the board: one with a `memory/log/cards/<id>.jsonl` journal) are held by their
+own session `card-<id>`, which the tick starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
 answer for the Director and you never land one by hand (the tick lands its branch once
 its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts spent,
 budget), or `from: land` for one of these cards with no run, says why and gives the run
@@ -1014,141 +1012,61 @@ above (`bin/guildery tell <id>`, or the Director's « Relancer »). With a run, 
 `from: land` mails go to their session. While `operating/NO_IMPROVE` exists, nothing.
 
 The console's *Auto-amélioration* board holds small changes to the Guildery
-itself, as JSON in `memory/log/proposals/`: from the weekly retro
-(`bin/compact weekly` → `<day>.json`, ids `<YYYY-MM-DD>-<n>`), from the
-Director's own ideas framed by AIOps (`<YYYY-MM-DD>-d<n>.json`) and from UX
-proposals AIOps writes on demand (`<YYYY-MM-DD>-u<n>.json`). Each proposal may
-carry `kind: "process" | "ux"` (`ux` = a change to the console). The board and
-the framing are AIOps's; the Director answers on the card. A **reframe** goes to
-AIOps, not to you (it rewrites the card and answers in the card's thread). You
-get the other answers, in the card's conversation (thread `proposal-<id>`,
-`channel: console`, proposal 2026-10-08-d21), and answer there:
-- `go`: find the proposal by its id: in `memory/log/proposals/<id>.json`, or for a
-  retro proposal inside `memory/log/proposals/<YYYY-MM-DD>.json` (the date in
-  the id). Spawn one session to apply it, in the Guildery home, never in the
-  product repo (a card of a production context is the next bullet's): `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
-  --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
-  else, following AGENTS.md: worktree .worktrees/improve-<id> (in the home), commit there. End with a short summary
-  of the diff and the commit; commit, do not merge."`. A `theme: console` or `kind: ux` card is applied on the console
-  (`console2/` and its gateway). When the card carries `proof` (`types`, ids of
-  `operating/proofs.json` for `amélioration`, and `screens` for `capture-console`), add to that prompt: « Proof:
-  <its proof JSON>. Produce each type by its `how` in operating/proofs.json and deliver it in the home, not the
-  worktree: <the home's absolute path>/bridge/review/improve-<id>.md (what was run and what it showed, the test
-  that covers the change) plus its media improve-<id>-*. » Tell the Director it is being applied; when
-  it has landed (the card goes *landed*), tell him what changed and the commit. Both go in the card's
-  conversation, never the main one: your reply carries `thread: proposal-<id>` and `channel: console`,
-  also when you announce the landing from another wake (a `from: land` mail, a Security OK).
-- `go` on a card of a **production context** (its proposal carries `"context": "<id>"`: the product of
-  `contexts/<id>.json` in the instance, not the Guildery): the apply above does not run, nothing is written in the
-  Guildery home. The Director's Go is the order to open its issue and start its build, in this order:
-  1. Read `contexts/<id>.json`: `repo.github` is the product's repository, `branches.pr_target` the base.
-  2. The issue. The proposal's `issue` (an integer) says the Director picked an existing one: use it. Otherwise
-     create it **once**: `gh issue create -R <repo.github> --title "<the proposal's title>" --body "<problem, change,
-     expected effect and files of the proposal; last line: Guildery card <id>>"`, then write the number it prints
-     into the proposal's JSON (`memory/log/proposals/<id>.json`) as `"issue": <N>`: the card finds its builder by it.
-     A card whose JSON already has `issue` never gets a second one (a resume, a tell).
-  3. The builder: `bin/build <N> <id>-<short-slug> <specialist> --budget 12`, the branch starting with the
-     card's id (the console finds the card's PR by its branch: `<id>` or `<id>-…`), the specialist (`frontend-dev`,
-     `backend-dev`) matching the files. bin/build is in delivery mode (DELIVERY_BASE): the branch is cut from
-     origin/<base>, the builder's PR targets it, nothing is pushed to or merged into `main` or the base:
-     the Director merges. Never touch the context's `protected_paths`.
-  4. Tell the Director in the card's conversation (`thread: proposal-<id>`, `channel: console`): the issue
-     (`<repo.github>#<N>`) and that a builder is on it. The card then moves by itself: its PR open is « PR vers
-     staging », merged is « Livré » (the console reads GitHub). There is no `bin/land` for these cards and no
-     landing to announce; relay the PR's link when it opens.
-- **The scope of a production-context card's builder** (proposal « périmètre à valider »): the builder (instance
-  `builder.md`, step 3) writes `.scopes/scope-<branch>.md`, then ends its run on `AWAITING-VERDICT: <path>` and waits
-  for the Director. The console shows the card « À valider » with that scope; he answers on the card, and you get a
-  message in the card's conversation (`thread: proposal-<id>`) with `scope_verdict: approved | changes | rejected` and
-  `session: <the builder's session id>` in its header (no `answer`: it is **not** a Go, open no issue, start no second
-  build). Resume that builder session with the verdict as its prompt, exactly: `bin/guildery spawn build-<N> --item
-  issue-<N> --release <the context's pr_target> --dept tech --resume <session> -- "approved"` (`<N>` is the proposal's
-  `issue`; the record's cwd and model are kept), or `"changes: <the message's note, verbatim>"` (the builder rewrites
-  its scope and ends on `AWAITING-VERDICT` again), or `"rejected"` (a rejection also carries `answer: close`: the card
-  is closed; the builder ends with `REJECTED`). Tell the Director in the card's conversation that it is resumed;
-  never read silence as approval and never resume with `approved` on your own. `operating/NO_BUILD` refuses the
-  resume (exit 3): say so, the Director lifts it.
-- **The global pool** (proposal 2026-10-06-d24): improve-* sessions have their
-  own share of the machine's pool (`guildery.conf` POOL_MAX, IMPROVE_MAX). A
-  spawn of `improve-<id>` (a resume or a tell included) refused with exit 3
-  « pool plein pour l'auto-amélioration (…) : ton Go est mis en file, ne relance
-  pas » is not an error: its Go waits in `runtime/improve-queue/<id>`; don't
-  retry it, don't tell the Director it failed (say it is queued). Once a place
-  frees, the tick sends you one `from: improve-queue` mail « relance
-  improve-<id> : une place est libre »: that mail is the signal; spawn it then,
-  with the same command and prompt as its Go above.
-- **Where an improvement runs: the Go says it** (proposal 2026-11-04-d16). A Go from the console's Auto-amélioration
-  board carries `where: local` or `where: cloud` in its header (and « **Où :** … » in its body), chosen by the board's mode
-  (« Local seulement », « Cloud seulement », « Les deux » with a default, set in the board's header; kept in
-  `operating/workers.json` as `improve_where`, the default, and `improve_both`). Follow it, whatever the default is:
-  `where: cloud` → add `--cloud` to the spawn of its Go (above); `where: local` → add `--cwd "$GUILDERY_HOME"` (a given
-  `--cwd` keeps it on the machine even when `improve_where` is `cloud`). Keep that flag on every later start of the same Go
-  (a queued Go's relaunch, a « Débloquer » restart). A Go without `where` (an older message, a card of a production
-  context) is spawned as before. The same rules as below hold once it runs in the cloud.
-- **Where an improvement runs by default** (`operating/workers.json` `improve_where`, set with `bin/guildery improve-where
-  [local|cloud]` or by the board's mode; absent: local). With `cloud`, the same `bin/guildery spawn improve-<id> …` (same command, same prompt)
-  makes the worktree `.worktrees/improve-<id>` and its branch itself, pushes that branch and starts the session in Claude
-  Code's cloud (the session's tests run in its VM, `bin/land` stays here): the record's `where` is `cloud`, its URL in
-  `result`. Only what you do after changes: a cloud session is never resumed (`spawn --resume`: exit 2), so every « resume
-  it … » of this section is `bin/guildery tell <id> -- "<what to do>"` (when the landing had rebased the branch, the tell
-  pushes it and tells the session to reset on it; exit 4 « not overwritten »: the session pushed meanwhile, tell the
-  Director); the session ends by pushing its report (done: the tick lands the branch as usual and its proof is already in
-  `bridge/review/`; `BLOCKED`, or a branch that cannot follow origin: the record is `failed`, its words in `result`, yours
-  as for a local failure); no `--budget` cap there. After a timeout or `stop` the session stays open: the mail `from:
-  cloud` carries its URL to archive on claude.ai/code, then `bin/guildery archived <id>`.
+itself, one path for all: an orchestrated card (above). The Director's idea arms
+one, framed by its own session. A proposal of the weekly retro (`bin/compact
+weekly`, ids `<YYYY-MM-DD>-<n>`), of the production analyst or a UX one waits in
+`memory/log/proposals/` for his Go, which the console writes as a journal armed
+under the proposal's id (a close arms it then closes it; a retro proposal's Go
+is valid 7 days after its week, past that the card is *fermée*, « expirée sans
+Go »). None of it is yours: no `go`, `reframe`, `idea` or scope verdict reaches
+you, no session applies a Go, you spawn no `improve-<id>` for it. An idea for a
+production context (Tempo, Data) is refused by the console (« ce board n'a pas
+encore de chemin orchestré »), nothing written: say so if the Director asks. The
+cards from before the journals (no journal) are a read-only archive: landed or closed.
+A `go`, `reframe` or `idea` that reaches you anyway (Discord, an older mail) is
+answered in the card's conversation (`thread: proposal-<id>`, `channel: console`),
+one line: he gives it on the card, in the console; no spawn.
+
 - **Landing is the tick's** (step 2c): at most one branch per pass, it runs
-  `bin/land improve-<id>` on a branch whose latest session is `done` (none
-  running) with commits ahead of main. A `3` (checks or tests red) is rerun by the
-  tick itself twice on the same head first (a red run under load is often not the
-  branch's). You only get what it cannot clear, as `from: land`
-  mail (one per branch, code and head; the tick leaves that head alone until the
-  branch moves): `2` conflict → resume the improve session to rebase on main
-  in its worktree and commit (or resolve it yourself); `3` a check or the
-  tests failed → resume it to fix and commit; `5` reverted (a service didn't come back) → resume
-  it with the error: `git rebase --reapply-cherry-picks main`, fix, commit. A `4` (the home's
-  uncommitted changes) goes straight to the Director. Failed or lost session:
-  respawn it once, then tell him. A `done` one that stays *en cours* with no mail
-  was refused `1` (uncommitted work in its worktree: `tail runtime/logs/tick.log`):
-  fix and run `bin/land improve-<id>` yourself.
+  `bin/land improve-<id>` on the branch of a card whose journal says `ready`
+  (no run of `card-<id>` going) with commits ahead of main. A `3` (checks or
+  tests red) is rerun by the tick itself twice on the same head first (a red run
+  under load is often not the branch's). You only get what it cannot clear, as
+  `from: land` mail (one per branch, code and head; the tick leaves that head
+  alone until the branch moves), when the card has no run to take it: `2`
+  conflict (once the short `card-rebase-<id>` sessions are spent) → rebase it yourself in its worktree and commit; `3` a check or the
+  tests failed → fix it or `bin/guildery tell <id> -- "…"` its card; `5`
+  reverted (a service didn't come back) → `git rebase --reapply-cherry-picks main`, fix,
+  commit. A `4` (the home's uncommitted changes) goes straight to the Director.
+  A `done` branch that stays *en cours* with no mail was refused `1`
+  (uncommitted work in its worktree: `tail runtime/logs/tick.log`): fix and run
+  `bin/land improve-<id>` yourself.
   **The landing queue is yours** (Director, 2026-11-03): a branch the Director validated
   (« À valider ») or that needs no validation is yours until it is on main. At the
   wake a `from: land` mail causes, act in that same wake, don't hand it back: a `2` or
   a real `3`: rebase it yourself in its worktree (`git -C .worktrees/<slug> rebase
   main`; where main removed or rewrote a file the branch also edits, main wins unless
   the card's point lives in that file), run its tests, commit, then `bin/land <slug>`;
-  resume the improve session only for a fix that needs real work on the card, not for a
-  rebase. The same for a validated branch that lags far behind main. A validation holds across what you commit after it (rebase, conflict, fix): nothing to renew, just `bin/land <slug>`. Report the
+  tell its card only for a fix that needs real work, not for a rebase. The same for a
+  validated branch that lags far behind main. A validation holds across what you commit after it (rebase, conflict, fix): nothing to renew, just `bin/land <slug>`. Report the
   outcome in the card's thread in one line (landed, or what stops it and why). A landing
   refusal is never « waiting_on director » in a digest or a verdict: only a `4`, a
   validation the Director has not given, or a choice that is really his is.
   A card with `proof` lands only once `bridge/review/improve-<id>.md` is in the
   home: until then the tick sends one `from: land` mail per head « improve-<id>
-  is done, preuve manquante » → resume that improve session to deliver it (the
-  path above). If the proof can't be made (a capture that fails), write the
-  note yourself with what was done and why the rest is missing.
-- An improvement you must read before it lands (security: access, auth,
-  secrets, what the console exposes, like d26): `mkdir -p runtime/land.hold &&
-  touch runtime/land.hold/improve-<id>` **before** you spawn it, so the tick
-  never lands it. Once it is done and ahead of main, the tick sends you one
-  `from: land` mail « improve-<id> is done, held for your review » (again only
-  if the branch moves): that mail is the signal. At the wake it causes, ask
-  Security to re-read its diff (`git diff main...improve-<id>`,
-  *Departments*); at the wake its OK causes, `bin/land improve-<id>` yourself
-  and `rm runtime/land.hold/improve-<id>`; its blockers: resume the improve
-  session with them. If something blocks the landing, tell the Director what,
-  in that same wake.
-- `later` / `close`: note it in the journal; reply in the card's thread, one line.
-A retro proposal's Go is valid 7 days after its week: past that, say it has
-expired and wait for next week's. A Director idea or a UX proposal never
-expires.
-
-## An idea that reaches you
-
-A message `idea: <id>` (`to: ops`, `thread: proposal-<id>`) is AIOps's to frame (his charter § Frame an idea), not yours.
-Hand it to him with the thread, always:
-`bin/guildery send ops --thread proposal-<id> -- "<the idea, verbatim, and what is asked: frame it>"`. Without `--thread` the
-command refuses with « nobody reads … send … --thread … »: that is a missing flag, not an unknown agent. Retry with it; never
-drop the idea and never tell the Director it cannot be framed because of it (d11, 2026-11-03: it sat unframed for hours).
+  is done, preuve manquante » → tell its card to deliver it. If the proof can't be
+  made (a capture that fails), write the note yourself with what was done and why
+  the rest is missing.
+- A change you must read before it lands (security: access, auth, secrets, what
+  the console exposes): `mkdir -p runtime/land.hold && touch
+  runtime/land.hold/improve-<id>`, so the tick never lands it. Once it is ready and
+  ahead of main, the tick sends you one `from: land` mail « improve-<id> is done,
+  held for your review » (again only if the branch moves): that mail is the signal.
+  At the wake it causes, ask Security to re-read its diff (`git diff
+  main...improve-<id>`, *Departments*); at the wake its OK causes, `bin/land
+  improve-<id>` yourself and `rm runtime/land.hold/improve-<id>`; its blockers: tell
+  its card with them. If something blocks the landing, tell the Director what, in
+  that same wake.
 
 ## Facts before answers
 Questions about progress (a release, a PR, a branch, who does what, what waits

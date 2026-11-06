@@ -3,10 +3,6 @@
   instance-prs  3'  bin/instance-prs every INSTANCE_PRS_EVERY_MIN minutes (30 s slack, like the drive), regular ticks only;
                     after the kill-switch (a new PR is a message that wakes AIOps); skipped while operating/NO_IMPROVE exists,
                     its stamp left alone so the pass is due the moment the directive is lifted
-  framing       3'' an idea AIOps left unanswered (no session of his on it for FRAMING_GRACE_S) is re-sent to him, at most
-                    FRAMING_AUTO_TRIES times; a Go no session works on (GO_GRACE_S) is nudged to the maestro, at most GO_AUTO_TRIES
-                    times, a production-context card only once operating/NO_BUILD is lifted (ProposalFlow.advance, auto); the
-                    console's « play » does the same by hand, uncapped
   release-merge 3'  each approve waiting in the governor's box (`verdict: approve` + `pr:`) goes to the release merge first
                     (proposal 2026-10-08-d15): merged, one reply in its thread and the message to processed/; refused or
                     error, it stays for the governor's turn, one try per message (runtime/release-merge.tried)
@@ -76,17 +72,6 @@ def instance_prs(p: Pass, x: Ports) -> None:
             p.log(f"instance-prs failed rc=1 ({e})")
     else:
         p.step(f"3' instance-prs: next pass within {every} min")
-
-
-def framing(p: Pass, x: Ports) -> None:
-    if p.followup:
-        return p.step("3'' framing: skipped (--followup)")
-    if p.dry:
-        return p.step("3'' framing: stalled ideas re-sent to AIOps (not run under --dry-run)")
-    sent = x.framing()
-    p.step(f"3'' framing: {len(sent)} stalled card(s) restarted" if sent else "3'' framing: no stalled card")
-    for pid in sent:
-        p.log(f"framing: card {pid} restarted (idea re-sent to AIOps, or Go nudged to the maestro: no session on it)")
 
 
 def release_merge(p: Pass, x: Ports) -> None:

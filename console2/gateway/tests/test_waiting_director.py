@@ -10,7 +10,7 @@ import pytest
 from conftest import DAY, HOME, NOW, proposal, stamp
 
 ID = f"{DAY}-w1"
-CLASSIC = f"{DAY}-w2"
+ARCHIVED = f"{DAY}-w2"
 JOURNAL = HOME / "memory/log/cards" / f"{ID}.jsonl"
 PRESENCE = HOME / "runtime/presence.json"
 EVENTS = HOME / f"memory/log/events/{DAY}.jsonl"
@@ -48,10 +48,10 @@ def present(start_min: int = 38, last_min: int = 1):
 @pytest.fixture(autouse=True)
 def cards():
     proposal(ID, "Carte qui attend", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     events = EVENTS.read_text() if EVENTS.exists() else None
     yield
-    for p in (JOURNAL, PRESENCE, HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+    for p in (JOURNAL, PRESENCE, HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json"):
         p.unlink(missing_ok=True)
     if events is None:
         EVENTS.unlink(missing_ok=True)
@@ -93,11 +93,11 @@ def test_a_recent_ask_waits_without_being_overdue_even_with_the_director_present
     assert w["since"] == stamp(10) and "overdue" not in w
 
 
-def test_an_answered_ask_and_a_classic_card_wait_for_nothing(client):
+def test_an_answered_ask_and_an_archived_card_wait_for_nothing(client):
     write(*armed_and_go(), line(40, "ask", **ask()), line(5, "answer", "director", question="q2", option="a"))
     present()
     assert "waitingDirector" not in card(client)
-    assert "waitingDirector" not in card(client, CLASSIC)
+    assert "waitingDirector" not in card(client, ARCHIVED)
 
 
 def test_an_open_question_asks_for_an_answer_with_its_recommendation(client):
@@ -173,12 +173,12 @@ def test_only_the_cards_awaiting_the_director_are_scanned(client, monkeypatch):
         return real(self, cards) if cards is not None else real(self)
     monkeypatch.setattr(Supervision, "scan", scan)
     write(*armed_and_go(), line(40, "ask", **ask()))
-    moving = HOME / "memory/log/cards" / f"{CLASSIC}.jsonl"        # une seconde carte orchestrée, qui n'attend rien
+    moving = HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl"        # une seconde carte orchestrée, qui n'attend rien
     moving.write_text(line(60, "armed", "engine", mode="orchestrated", idea="x", context="") + "\n"
                       + line(55, "answer", "director", verdict="go") + "\n")
     try:
         assert card(client)["waitingDirector"]["item"] == "q2"
-        assert "waitingDirector" not in card(client, CLASSIC)
+        assert "waitingDirector" not in card(client, ARCHIVED)
         assert asked and all(a == [ID] for a in asked), asked     # jamais le scan entier
     finally:
         moving.unlink()

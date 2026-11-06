@@ -10,7 +10,7 @@ session, GO_SENT every other building case; v1 building = GO_SENT + BUILDING; pl
 REJECTED, which only a production-context PR gives). Its Step is that stage seen through a
 workflow (step_of). Rules:
 
-- a card of a production context takes its stage from its PR (branch <id> or <id>-..., the latest):
+- an orchestrated card of a production context takes its stage from its PR (branch <id> or <id>-..., the latest):
   open = LANDING, merged = LANDED, closed = REJECTED; a card the Director closed stays CLOSED;
 - « À valider » (kind ux, session done, before/after pair to look at): VALIDATE. A Go there is not a
   go: the v1 answer is `validate` (it writes land.valid); « Ajuster » (reframe) is `refuse`;
@@ -20,9 +20,13 @@ workflow (step_of). Rules:
 - with improvement paused (operating/NO_IMPROVE) go, reframe and the validation answers are refused;
 - an orchestrated card (mode "orchestrated": one session, card-<id>, talks to the Director through the card's journal,
   guildery.domain.card_log) takes its stage from `_orchestrated_stage`, from the journal's facts (answer, awaiting,
-  validating, ready) and its orchestrator's run; a classic card ignores those facts.
+  validating, ready) and its orchestrator's run;
+- any other card (mode "archived", the default: no journal, an old classic card) is shown read-only, `_archived_stage`:
+  close = CLOSED; landed (land.ok; for a production context, its PR merged) = LANDED; a retro, production or ux proposal
+  framed, unanswered, inside RETRO_TTL = FRAMED, which takes a Go (it arms a card) or a close; everything else CLOSED.
+  An archived card is never built, validated or landed: it takes none of the live stages.
 
-Public interface: Verdict, Refused, stage_of, step_of, allowed_verdicts, next, v1_answer.
+Public interface: Verdict, Refused, stage_of, step_of, latest_pr, allowed_verdicts, next, v1_answer.
 """
 from __future__ import annotations
 
@@ -30,7 +34,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-RETRO_TTL_DAYS = 7   # a retro or production proposal unanswered (or « pas maintenant ») this long expires
+RETRO_TTL_DAYS = 7   # a retro, production or ux proposal unanswered this long expires
+AUTO_SOURCES = ("retro", "production", "ux")   # the proposals the Guildery makes itself: only they can still be armed
 
 
 class Stage(StrEnum):
@@ -70,7 +75,7 @@ SELF_WORKFLOW = (Step("framing", "Cadrage"), Step("awaiting-verdict", "Attente d
 
 @dataclass(frozen=True)
 class RunFacts:
-    """The latest session of the card (improve-<id>, or its build-<issue>)."""
+    """The latest session of an orchestrated card (card-<id>)."""
     status: str                       # running, done, failed, lost, stopped
     started_at: datetime | None = None
     ended_at: datetime | None = None
@@ -104,14 +109,11 @@ class CardFacts:
     framed_week_end: datetime | None = None   # end of the framing's week (expiry)
     answer: str | None = None         # the Director's latest answer: go, later, reframe, close
     answer_at: datetime | None = None
-    run: RunFacts | None = None
-    queued: bool = False              # refused for a full pool, in runtime/improve-queue
     landed: bool = False              # bin/land landed its branch
     ux: UxFacts = field(default_factory=UxFacts)
     prs: tuple[PrFacts, ...] = ()     # the context's PRs
     paused: bool = False              # operating/NO_IMPROVE exists
-    scope: bool = False               # a context card's builder stopped on AWAITING-VERDICT: its scope waits for the Director
-    mode: str = "classic"             # "orchestrated": run by one session through the card's journal (the facts below apply)
+    mode: str = "archived"            # "orchestrated": run by one session through the card's journal (the facts below apply); "archived": read-only
     awaiting: str = ""                # orchestrated: "director" while the journal holds an open question, verdict or validation
     validating: bool = False          # orchestrated: the open request is a validation of the delivered change
     ready: bool = False               # orchestrated: the orchestrator declared the change ready (the tick lands it)
@@ -122,15 +124,6 @@ class CardFacts:
 
 def _matches(head: str, task: str) -> bool:
     return head == task or head.startswith(task + "-")
-
-
-def _ux_gate(f: CardFacts, run: RunFacts) -> Stage:
-    asked, ended = f.answer_at, run.ended_at or run.started_at
-    if f.answer == "refuse" and asked and ended and asked > ended:
-        return Stage.GO_SENT   # refused: the governor sends it back to its session
-    if not f.ux.proof or not f.ux.patch:
-        return Stage.GO_SENT   # proof not deposited, or not in main yet: the governor checks
-    return Stage.GO_SENT if f.ux.validated_patch else Stage.VALIDATE   # validated (whatever a rebase or a fix changed since): the tick lands it
 
 
 def _orchestrated_stage(f: CardFacts) -> Stage:
@@ -155,46 +148,39 @@ def _orchestrated_stage(f: CardFacts) -> Stage:
     return Stage.BUILDING if alive else Stage.GO_SENT   # not alive: stalled, nothing runs it
 
 
-def _own_stage(f: CardFacts) -> Stage:
-    if f.mode == "orchestrated":
-        return _orchestrated_stage(f)
-    run, now = f.run, f.now
-    if run and f.answer == "go" and (f.answer_at or now) > (run.started_at or now):
-        run = None   # a new Go since that run: the governor applies it again
+def latest_pr(f: CardFacts) -> PrFacts | None:
+    """The context's latest PR of the card (branch <id> or <id>-...) that is open, merged or closed; None without one."""
+    prs = [p for p in f.prs if _matches(p.head, f.id) and p.state in _PR_STAGE]
+    return max(prs, key=lambda p: p.at) if prs else None
+
+
+def _archived_stage(f: CardFacts) -> Stage:
+    """The stage of a card without a journal: what it ended as, or the one proposal a Go can still arm."""
     if f.answer == "close":
         return Stage.CLOSED
-    if run and run.status == "running":
-        return Stage.BUILDING
-    if f.queued:
-        return Stage.GO_SENT
-    if run and run.status == "done":
-        if f.context and f.scope:
-            return Stage.VALIDATE   # the builder wrote its scope and stopped: « À valider », the Director's go / changes / reject
-        if f.context:
-            return Stage.GO_SENT   # a context card is never landed by bin/land: only its PR moves it
-        if f.landed:
-            return Stage.LANDED
-        return _ux_gate(f, run) if f.kind == "ux" else Stage.GO_SENT
-    if run or f.answer == "go":
-        return Stage.GO_SENT
-    if not f.framed:
-        return Stage.DROPPED
-    if (f.source in ("retro", "production") and f.answer in (None, "later") and f.framed_week_end
-            and f.framed_week_end < now - timedelta(days=RETRO_TTL_DAYS)):
-        return Stage.CLOSED
-    return Stage.FRAMED
+    if f.context:
+        pr = latest_pr(f)
+        return Stage.LANDED if pr and pr.state == "merged" else Stage.CLOSED
+    if f.landed:
+        return Stage.LANDED
+    if (f.framed and f.source in AUTO_SOURCES and f.answer is None
+            and not (f.framed_week_end and f.framed_week_end < f.now - timedelta(days=RETRO_TTL_DAYS))):
+        return Stage.FRAMED
+    return Stage.CLOSED
+
+
+def _own_stage(f: CardFacts) -> Stage:
+    return _orchestrated_stage(f) if f.mode == "orchestrated" else _archived_stage(f)
 
 
 _PR_STAGE = {"open": Stage.LANDING, "merged": Stage.LANDED, "closed": Stage.REJECTED}
 
 
 def stage_of(f: CardFacts) -> Stage:
-    """The card's stage. A card of a production context with a PR (branch <id> or <id>-..., the latest) takes the PR's, unless closed."""
+    """The card's stage. An orchestrated card of a production context with a PR (branch <id> or <id>-..., the latest) takes the PR's, unless closed."""
     stage = _own_stage(f)
-    if f.context and stage is not Stage.CLOSED:
-        prs = [p for p in f.prs if _matches(p.head, f.id) and p.state in _PR_STAGE]
-        if prs:
-            return _PR_STAGE[max(prs, key=lambda p: p.at).state]
+    if f.mode == "orchestrated" and f.context and stage is not Stage.CLOSED and (pr := latest_pr(f)):
+        return _PR_STAGE[pr.state]
     return stage
 
 
@@ -227,12 +213,10 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
         return Refused("déjà tranchée : le Go est transmis, la carte est en construction")
     if stage is Stage.DROPPED:
         return Refused("pas encore cadrée : AIOps la cadre d'abord")
+    if f.mode != "orchestrated" and verdict in (Verdict.LATER, Verdict.REFRAME):
+        return Refused("carte archivée : un Go arme une carte neuve, rien d'autre n'a plus lieu")
     if verdict is Verdict.LATER:
         return stage
-    if stage is Stage.VALIDATE and f.scope:   # a scope: Go approves it, a reframe asks for changes (with its note), close rejects it; NO_IMPROVE concerns the Guildery's own board
-        if verdict is Verdict.REFRAME and not note.strip():
-            return Refused("une note est requise pour demander des changements : ce que le périmètre doit corriger", "invalid")
-        return Stage.GO_SENT
     if f.paused:
         return Refused("auto-amélioration en pause (operating/NO_IMPROVE)")
     if verdict is Verdict.REFRAME:
@@ -240,7 +224,7 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
             return Refused("une note est requise pour recadrer" if stage is Stage.FRAMED
                            else "une note est requise pour refuser : ce qui ne va pas, pour sa session", "invalid")
         return stage if stage is Stage.FRAMED else Stage.GO_SENT
-    if stage is Stage.VALIDATE and not (f.mode == "orchestrated" and (f.kind != "ux" or f.children)):   # Go (a process or mother card has no before/after to look at)
+    if stage is Stage.VALIDATE and f.kind == "ux" and not f.children:   # Go (a process or mother card has no before/after to look at)
         if not f.ux.pairs:
             return Refused("pas de paire avant/après déposée : refuse-la pour la renvoyer à sa session", "invalid")
         if not f.ux.patch:

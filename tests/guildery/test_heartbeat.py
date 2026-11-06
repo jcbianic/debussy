@@ -19,6 +19,7 @@ from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import PARIS  # noqa: E402
 from guildery.service._tick_pass import Pass, Ports  # noqa: E402
 from guildery.service._usage import UsageReport  # noqa: E402
+from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.converse import ConverseError, Spawned, Turn  # noqa: E402
 from guildery.service.heartbeat import STOP, Heartbeat  # noqa: E402
 from guildery.service.identities import Identities  # noqa: E402
@@ -255,7 +256,26 @@ class Land(Beat):
     def setUp(self):
         super().setUp()
         self.git_.heads[self.SLUG], self.git_.ahead[HEAD] = HEAD, 1
-        self.session("r1", self.SLUG, "", NOW - timedelta(hours=2), status="done")
+        self.n = 0
+        self.ready(self.SLUG)
+
+    def beat(self, **kw):
+        h = super().beat(**kw)
+        h._ports.cards = CardJournal(self.home, self.store, self.svc._settings, self.git_, clock=lambda: self.now)
+        return h
+
+    def ready(self, slug):
+        """The journal of improve-<id>'s card says ready: the only thing that lands a branch."""
+        path = self.home / f"memory/log/cards/{slug.removeprefix('improve-')}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for kind, sender, fields in (("armed", "engine", {"mode": "orchestrated", "idea": "x", "context": ""}),
+                                     ("frame", "orchestrator", {"file": "f", "title": "t", "questions": []}),
+                                     ("answer", "director", {"verdict": "go"}),
+                                     ("build", "orchestrator", {"worktree": f".worktrees/{slug}", "branch": slug}), ("ready", "orchestrator", {})):
+            self.n += 1
+            at = (self.now + timedelta(seconds=self.n)).isoformat(timespec="seconds")
+            with open(path, "a") as fh:
+                fh.write(json.dumps({"at": at, "from": sender, "kind": kind, **fields}) + "\n")
 
     def land(self, **kw):
         hb = self.beat(**kw)
@@ -269,7 +289,7 @@ class Land(Beat):
         self.land(followup=True)
         self.assertEqual(len(self.due_runs), 1)
 
-    def test_a_done_branch_ahead_of_main_lands_with_no_lock_wait_and_leaves_no_state(self):
+    def test_a_ready_branch_ahead_of_main_lands_with_no_lock_wait_and_leaves_no_state(self):
         self.put(f"runtime/land/{self.SLUG}", f"3 {'b' * 40} 2\n")
         self.land()
         self.assertEqual(self.runs, [([str(self.home / "bin/land"), self.SLUG], {"LAND_LOCK_WAIT_S": "0"})])
@@ -284,7 +304,7 @@ class Land(Beat):
         [(name, text)] = self.mails().items()
         self.assertEqual(name, f"land-{self.SLUG}.md")
         self.assertEqual(text, f"from: land\n\n`bin/land {self.SLUG}` refused, exit 2, at {HEAD[:12]}: bin/land: refused (conflict)\n\n"
-                               "The tick leaves this head alone until the branch moves (governor.md § Improvements).\n")
+                               "Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one.\n")
         self.land()   # same head: left alone
         self.assertEqual(len(self.runs), 1)
         (self.home / f"runtime/land/{self.SLUG}").write_text(f"1 {HEAD}\n")   # exit 1: tried again
@@ -312,15 +332,21 @@ class Land(Beat):
         self.assertIn("refusé, code 4 : bin/land: home dirty", self.notices[0])
         self.assertEqual(self.mails(), {})
 
-    def test_a_branch_is_left_alone_while_it_runs_has_not_ended_done_or_is_not_ahead(self):
-        self.session("r2", self.SLUG, "", NOW - timedelta(hours=1), status="running")
+    def test_a_branch_is_left_alone_while_its_card_runs_or_when_it_is_not_ahead(self):
+        self.session("r2", f"card-{self.SLUG.removeprefix('improve-')}", "", NOW - timedelta(hours=1), status="running")
         self.land()
-        self.put("runtime/sessions/r2.json", {**self.record("r2"), "status": "failed"})
-        self.land()
-        self.git_.ahead[HEAD] = 0
         self.put("runtime/sessions/r2.json", {**self.record("r2"), "status": "done"})
+        self.git_.ahead[HEAD] = 0
         self.land()
         self.assertEqual(self.runs, [])
+
+    def test_a_done_improve_run_with_no_journal_is_not_landed(self):
+        other = "improve-2026-11-03-d9"
+        self.git_.heads[other], self.git_.ahead["d" * 40] = "d" * 40, 1
+        self.session("r8", other, "", NOW - timedelta(hours=2), status="done")
+        self.land()
+        self.assertEqual([argv[1] for argv, _ in self.runs], [self.SLUG])
+        self.assertNotIn(f"land: {other} next, 0 more ready", self.log())
 
     def test_a_held_branch_mails_the_governor_once_per_head(self):
         self.put(f"runtime/land.hold/{self.SLUG}", "")
@@ -361,7 +387,7 @@ class Land(Beat):
     def test_the_longest_waiting_goes_first_and_the_others_are_counted(self):
         other = "improve-2026-11-03-d2"
         self.git_.heads[other], self.git_.ahead["c" * 40] = "c" * 40, 1
-        self.session("r3", other, "", NOW - timedelta(hours=2), status="done")
+        self.ready(other)
         self.put(f"runtime/land/{self.SLUG}", f"1 {'b' * 40}\n")
         os.utime(self.home / f"runtime/land/{self.SLUG}", (NOW.timestamp(), NOW.timestamp()))
         self.land()
@@ -381,27 +407,6 @@ class Land(Beat):
         self.assertEqual(self.dry_lines(), ["2c land: the longest-waiting ready improve-* branch", "    act: mkdir -p runtime/land",
                                             f"    act: bin/land {self.SLUG}", f"    log: land: {self.SLUG} next, 0 more ready"])
         self.assertEqual(self.runs, [])
-
-
-class ImproveQueue(Beat):
-    def test_a_free_place_turns_the_oldest_go_into_one_mail(self):
-        q = self.home / "runtime/improve-queue"
-        q.mkdir(parents=True)
-        (q / "2026-10-07-d9").write_text("2026-10-07T08:00:00+02:00\n")
-        self.beat().step("improve-queue")
-        [(name, text)] = self.mails().items()
-        self.assertEqual(name, "improve-queue-2026-10-07-d9.md")
-        self.assertIn("relance improve-2026-10-07-d9 : une place est libre (auto-amélioration 0/3, total 0/13). Son Go attendait depuis 2026-10-07T08:00:00+02:00,", text)
-        self.assertFalse((q / "2026-10-07-d9").exists())
-        self.assertEqual(self.log(), ["improve-queue: improve-2026-10-07-d9 relaunched, 0 more waiting"])
-
-    def test_a_full_pool_keeps_it_and_says_so_in_the_step_line(self):
-        q = self.home / "runtime/improve-queue"
-        q.mkdir(parents=True)
-        (q / "2026-10-07-d9").write_text("x\n")
-        self.beat(dry=True, conf='POOL_MAX="1" IMPROVE_MAX="0"\n').step("improve-queue")
-        self.assertEqual(self.dry_lines(), ["2c improve-queue: 1 waiting, pool full (improve 0/0, total 0/1)"])
-        self.assertEqual(self.mails(), {})
 
 
 class Pause(Beat):

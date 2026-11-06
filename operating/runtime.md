@@ -292,9 +292,8 @@ switch in État writes it, or the Director by hand; the file's first line is the
 motif the console shows), the Guildery's self-improvement is suspended: `guildery spawn` refuses
 every `improve-*` (exit 3, `--force` and `--resume` included, a `tell` too) with
 « auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> »,
-before the improve pool, so no Go is put in
-`runtime/improve-queue/`; the tick skips step 2c (landing and improve-queue
-relaunch) and 3' instance-prs (its pass stays due), `bin/compact weekly` and
+before the improve pool; the tick skips step 2c (landing)
+and 3' instance-prs (its pass stays due), `bin/compact weekly` and
 `production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
 and `/api/idea` (`later` and `close` stay) and shows a header pill and a frozen
@@ -707,18 +706,20 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   improvement ideas, *déposée* → *cadrée* → *en cours* → *livrée* (plus *fermée*),
   derived from the files, never stored; the cards are the proposals of
   `memory/log/proposals/*.json` (weekly retro, `<day>.json`; the Director's
-  ideas, `<day>-d<n>.json`; UX proposals, `<day>-u<n>.json`). « Déposer une
-  idée » sends AIOps (`to: ops`, thread `proposal-<id>`, `idea: <id>`) the idea
-  to frame: it asks in the thread if unclear, else writes the framing file
-  (`departments/ops/charter.md`). On a framed card, *Go / Pas maintenant /
-  Fermer* go to the governor (`proposal:` + `answer:`), *Recadrer* to AIOps
-  (same thread; it rewrites the card in place); *Fermer* is also allowed on a
-  dropped idea. A Go has the governor spawn `improve-<id>`
-  (`--dept ops`, `--item proposal-<id>`), which applies it in a worktree and
-  merges it (AGENTS.md); it stays *en cours* while the session runs or fails,
-  and until a commit on `main` touches its `files`, then *livrée*. A retro proposal unanswered (or put on hold)
-  7 days after its week is *fermée* (expired); Director and UX items never
-  expire. **Activité** (`#self/activity`): running and recent sessions with
+  ideas, `<day>-d<n>.json`; UX proposals, `<day>-u<n>.json`). One path, an
+  orchestrated card (`memory/log/cards/<id>.jsonl`, session `card-<id>`):
+  « Déposer une idée » arms one, whose session frames the idea
+  (`departments/ops/charter.md` § *Frame an idea* is its schema), asks in the card
+  if unclear, then builds it in a worktree that the tick lands (AGENTS.md); an
+  idea for a production context (Tempo, Data) is refused, « ce board n'a pas
+  encore de chemin orchestré », nothing written. The Director's answers
+  (*Go*, *Recadrer*, *Fermer*, a reply to a question) are lines of the card's
+  journal, not mail. A card stays *en cours* while its session runs or waits,
+  then *livrée* once landed. The cards from before the journals are a read-only
+  archive (*livrée* if landed, else *fermée*); only a framed retro, production
+  or UX proposal, inside its 7 days after its week, still takes a *Go* (it arms
+  a card under its id) or a *Fermer*, and one unanswered past that is *fermée*
+  (« expirée sans Go »). **Activité** (`#self/activity`): running and recent sessions with
   cost, the event log, tick.log. **Journal** (`#self/journal`): weekly retros,
   nightly reviews, the governor's journal. **Usage** (`#self/usage`): the
   console usage log (below), its per-device switches, the aggregates, and
@@ -762,8 +763,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
 message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
-`proposal:`/`answer:` (`reframe` to AIOps, the rest to the governor),
-`idea:` (a dropped idea, to AIOps), `ux: request` (to AIOps),
+`ux: request` (to AIOps; a card's answers and a dropped idea go to its journal, not to the inbox),
 `grill:`/`question:`/`answer:`, `review:`/`finding:`/`answer:`
 or `release:` in the
 frontmatter) and wakes the tick; the
@@ -783,7 +783,7 @@ Discord keeps working in parallel: same inbox, and replies are posted there too.
 One machinery for every Director conversation: the governor's main chat
 (Discord + the Conversation tab), each department (the governor is one, first
 in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
-proposal; a proposal's thread `proposal-<id>` is AIOps's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
+proposal; a proposal's thread `proposal-<id>` is its card's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Card sessions are identities.** An orchestrated card's session `card-<id>` goes through `service/identities.py`
@@ -999,10 +999,9 @@ rounds per PR, asks, holds). On top of them:
   the number it should move. Its inputs are the stats above, the console usage
   stats (`bin/lib/ux.py stats`, *Console usage log* below) and the board's
   earlier proposals (last 35 days, all sources). They join the
-  *Auto-amélioration* board of the console; a Go is applied by an
-  `improve-<id>` session the governor spawns (`--dept ops`, owned by AIOps),
-  in a worktree merged into `main` (`AGENTS.md`, like every change to the
-  Guildery itself).
+  *Auto-amélioration* board of the console; a Go arms an
+  orchestrated card under the proposal's id, built in a worktree that the tick
+  merges into `main` (`AGENTS.md`, like every change to the Guildery itself).
 Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
 
 ### Console usage log

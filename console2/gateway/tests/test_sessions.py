@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-from conftest import DAY, HOME, proposal, put, session, stamp
+from conftest import DAY, HOME, arm, proposal, put, session, stamp
 from guildery_gateway import sessions as sess_mod
 
 C1, D1, F1, G1, J1 = (f"{DAY}-{x}1" for x in "cdfgj")
@@ -46,7 +46,6 @@ def test_the_running_counter_never_disagrees_with_the_list(client):
     running = [r for r in sessions(client) if r["state"] == "running"]
     assert snap["sessionsRunning"] == len(running) == 1
     assert snap["sessionsWhere"] == {"local": 1, "cloud": 0}
-    assert sum(1 for c in snap["cards"] if c["step"] == "building") == len(running)
 
 
 def test_the_list_is_capped_at_50_but_always_holds_the_running_ones(client):
@@ -226,30 +225,41 @@ def steps(d):
 
 
 def test_card_detail_of_a_building_card(client):
-    d = detail(client, C1)
-    card = next(c for c in client.get("/api/state").json()["cards"] if c["task"] == C1)
-    assert d["task"] == C1 and d["rev"] == card["rev"] and re.fullmatch(r"[0-9a-f]{16}", d["rev"])
-    assert d["description"] == f"problème de {C1}"
-    assert [s["id"] for s in d["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered"]
-    st = steps(d)
-    assert st["building"]["status"] == "now" and st["building"]["passes"][0].keys() == {"enteredAt"}   # ouvert : sans sortie
-    assert st["go-sent"]["status"] == "done" and st["go-sent"]["waitCause"] == "governor"
-    assert st["awaiting-verdict"]["status"] == "done" and st["delivered"]["status"] == "planned" and st["delivered"]["passes"] == []
-    assert st["building"]["ms"] >= 29 * 60_000
-    assert [n["id"] for n in d["sessions"]["nodes"]] == ["s-c1"] and d["sessions"]["nodes"][0]["state"] == "running"
-    assert d["sessions"]["edges"] == []
-    for absent in ("usage", "diff", "questions", "pistes", "comments", "visual", "postmortem", "testQueue", "deliveryMs"):
-        assert absent not in d
+    O1 = f"{DAY}-o1"
+    proposal(O1, "Carte orchestrée")
+    arm(O1, "go")
+    session("s-o1", f"card-{O1}", "running", 30)
+    try:
+        d = detail(client, O1)
+        card = next(c for c in client.get("/api/state").json()["cards"] if c["task"] == O1)
+        assert d["task"] == O1 and d["rev"] == card["rev"] and re.fullmatch(r"[0-9a-f]{16}", d["rev"])
+        assert d["description"] == f"problème de {O1}"
+        assert [s["id"] for s in d["steps"]] == ["framing", "awaiting-verdict", "building", "validation", "landing", "delivered"]   # pas de passage en Go transmis
+        st = steps(d)
+        assert st["building"]["status"] == "now" and st["building"]["passes"][0].keys() == {"enteredAt"}   # ouvert : sans sortie, depuis le Go
+        assert st["awaiting-verdict"]["status"] == "done" and st["delivered"]["status"] == "planned" and st["delivered"]["passes"] == []
+        assert d["sessions"]["nodes"] == [] and d["sessions"]["edges"] == []   # la session de l'orchestrateur n'est pas un nœud de construction
+        for absent in ("usage", "diff", "pistes", "comments", "visual", "postmortem", "testQueue", "deliveryMs"):
+            assert absent not in d
+    finally:
+        (HOME / "runtime/sessions/s-o1.json").unlink()
+        (HOME / f"memory/log/proposals/{O1}.json").unlink()
 
 
-def test_card_detail_of_a_failed_run_goes_back_to_go_sent(client):
-    d = detail(client, F1)
-    st = steps(d)
-    assert st["go-sent"]["status"] == "now" and len(st["go-sent"]["passes"]) == 2   # Go -> début de session, puis échec -> reprise
-    assert "leftAt" not in st["go-sent"]["passes"][1]
-    assert st["building"]["status"] == "done" and len(st["building"]["passes"]) == 1 and "leftAt" in st["building"]["passes"][0]
-    why = [e for e in d["journal"] if e["kind"] == "other"]
-    assert [e["text"] for e in why] == ["application échouée : le maestro reprend"] and why[0]["step"] == "go-sent"
+def test_card_detail_of_a_card_whose_orchestrator_stopped_stays_in_go_sent(client):
+    O2 = f"{DAY}-o2"
+    proposal(O2, "Carte calée")
+    arm(O2, "go")
+    session("s-o2", f"card-{O2}", "failed", 20, 15)
+    try:
+        d = detail(client, O2)
+        st = steps(d)
+        assert st["go-sent"]["status"] == "now" and st["building"]["status"] == "planned"
+        why = [e for e in d["journal"] if e["kind"] == "other"]
+        assert [e["text"] for e in why] == ["calée : l'orchestrateur ne tourne plus"] and why[0]["step"] == "go-sent"
+    finally:
+        (HOME / "runtime/sessions/s-o2.json").unlink()
+        (HOME / f"memory/log/proposals/{O2}.json").unlink()
 
 
 def test_card_detail_of_a_delivered_card_has_delivery_ms_and_no_open_step(client):
@@ -268,6 +278,7 @@ def test_card_detail_of_awaiting_closed_and_framing_cards(client):
     e = detail(client, f"{DAY}-e1")
     assert [s["id"] for s in e["steps"]] == ["framing", "awaiting-verdict", "closed"] and steps(e)["closed"]["status"] == "done"
     assert [x["text"] for x in e["journal"] if x["kind"] == "verdict"] == ["Carte fermée : pas utile"]
+    arm(f"{DAY}-b1", "armed")   # une idée que son orchestrateur n'a pas encore cadrée
     b = detail(client, f"{DAY}-b1")
     assert steps(b)["framing"]["status"] == "now" and b["journal"][0]["text"] == "Idée déposée"
 

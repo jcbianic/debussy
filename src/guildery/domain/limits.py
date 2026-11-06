@@ -108,7 +108,7 @@ class Action:
                 queued: the start comes from the spawn queue, bin/spawn-drain)
       tick      a tick pass at its step 3-4 (PAUSE, hard stop, quota)
       drive     a drive wake (the governor woken for the pipeline)
-      improve   an improve-queue pass, instance-prs, a weekly compaction (name says which)
+      improve   instance-prs, a weekly compaction (name says which)
       module    a module's step (name: one of MODULES)
       discord   a Discord post
       remote    a remote console login"""

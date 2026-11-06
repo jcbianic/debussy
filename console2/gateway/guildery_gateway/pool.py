@@ -1,7 +1,7 @@
 """Le pool de sessions de Guildery et sa part d'auto-amélioration (guildery.conf : POOL_MAX, IMPROVE_MAX ; surchargés par operating/workers.json, clés `pool` et `improve`).
 
 Lecture : les chiffres en vigueur viennent de `Settings` (le guildery.conf du code, évalué pour l'état), dont `pool_counts` (IMPROVE_RUNNING : les pid vivants de
-runtime/pool/improve/, IMPROVE_QUEUED : runtime/improve-queue/), et des sessions `worker` en cours. La règle « plein » est celle de bin/guildery.bash (spawn d'un improve-*) :
+runtime/pool/improve/), et des sessions `worker` en cours. La règle « plein » est celle de bin/guildery.bash (spawn d'un improve-*) :
 m >= IMPROVE_MAX ou w + m >= POOL_MAX (m : sessions improve-* en cours, w : chantiers en cours).
 Écriture : `set_improve`, le geste « places d'auto-amélioration » de la v1 (POST /api/workers) réduit à cette clé : operating/workers.json réécrit d'un bloc
 (StateStore : fichier voisin puis os.replace), les autres clés gardées, `by` et `at` renseignés.
@@ -24,15 +24,15 @@ def is_full(running: int, improve_max: int, workers: int, pool_max: int) -> bool
 
 
 def counts(sessions: list[dict] | None = None) -> dict:
-    """{max, improve, running, queued, workers, full} : le pool en vigueur. `sessions` : les enregistrements de session déjà lus (sinon lus ici)."""
+    """{max, improve, running, workers, full} : le pool en vigueur. `sessions` : les enregistrements de session déjà lus (sinon lus ici)."""
     s = conf.settings()
     if sessions is None:
         from . import sessions as sess_mod
         sessions = sess_mod.records()
     pool_max, improve_max = int(s.get("POOL_MAX")), int(s.get("IMPROVE_MAX"))
-    running, queued = int(s.get("IMPROVE_RUNNING") or 0), int(s.get("IMPROVE_QUEUED") or 0)
+    running = int(s.get("IMPROVE_RUNNING") or 0)
     workers = sum(1 for x in sessions if x.get("status") == "running" and x.get("worker") is True)
-    return dict(max=pool_max, improve=improve_max, running=running, queued=queued, workers=workers,
+    return dict(max=pool_max, improve=improve_max, running=running, workers=workers,
                 full=is_full(running, improve_max, workers, pool_max))
 
 

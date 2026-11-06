@@ -54,7 +54,7 @@ def state(client):
 
 def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
     s = state(client)
-    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}]
+    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}]
     assert [x["id"] for x in s["steps"]] == SELF_STEPS
     assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "En atterrissage", "Livrée", "Fermée"]
     assert sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
@@ -66,7 +66,7 @@ def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
 def test_an_empty_contexts_folder_changes_nothing(client, gh):
     DIR.mkdir()
     s = state(client)
-    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
+    assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}] and sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
 
 
 def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh):
@@ -77,7 +77,7 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
     declare()
     s = state(client)
     assert [{"id": c["id"], "label": c["label"]} for c in s["contexts"]] == [{"id": "self", "label": "Self"}, {"id": "tempo", "label": "Tempo"}]
-    assert s["contexts"][0] == {"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "cards": "classic", "focus": False}   # self : ni étapes propres ni lecture, son mode d'exécution (2026-11-04-d16)
+    assert s["contexts"][0] == {"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}   # self : ni étapes propres ni lecture, son mode d'exécution (2026-11-04-d16)
     tempo = s["contexts"][1]
     # les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
     assert [(x["id"], x["label"]) for x in tempo["steps"]] == [(x["id"], x["label"]) for x in CTX["workflow"]["steps"]]
@@ -403,46 +403,6 @@ def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, 
     answer["fail"] = "GithubError: gh api graphql: HTTP 502"
     v = client.get("/api/context/data/intake?fresh=1").json()
     assert (v["read"]["state"], v["pending"], v["read"]["reason"]) == ("stale", 1, "GitHub répond 502")
-
-
-def test_a_context_card_whose_go_no_session_took_is_blocked_so_that_relancer_is_offered(client, gh):
-    import os
-    import time
-    from conftest import message, proposal, stamp
-    declare()
-    proposal("2026-11-04-z1", "Un chantier Tempo", context="tempo", issue=379)
-    message("z1-go", {"proposal": "2026-11-04-z1", "answer": "go", "at": stamp(180), "thread": "proposal-2026-11-04-z1"}, "Go.")
-    old = time.time() - 3 * 3600   # la quiétude se lit à la date du fichier
-    os.utime(HOME / "bridge/inbox/processed/z1-go.md", (old, old))
-    try:
-        c = next(c for c in state(client)["cards"] if c["task"] == "2026-11-04-z1")
-        assert c["step"] == "go-sent" and c["blocked"]["kind"] == "delivery" and "aucune session" in c["blocked"]["reason"]
-    finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
-        for f in (HOME / "memory/log/proposals/2026-11-04-z1.json", HOME / "bridge/inbox/processed/z1-go.md"):
-            f.unlink(missing_ok=True)
-
-
-def test_a_context_card_whose_builder_awaits_a_scope_verdict_is_to_validate_with_its_scope_and_takes_the_verdict(client, gh):
-    import os
-    import time
-    from conftest import message, proposal, put, session, stamp
-    declare()
-    proposal("2026-11-04-z2", "Un chantier Tempo", context="tempo", issue=380)
-    message("z2-go", {"proposal": "2026-11-04-z2", "answer": "go", "at": stamp(180), "thread": "proposal-2026-11-04-z2"}, "Go.")
-    session("s-z2", "build-380", "done", 20, 10)
-    rec = HOME / "runtime/sessions/s-z2.json"
-    doc = json.loads(rec.read_text())
-    rec.write_text(json.dumps(doc | {"result": "AWAITING-VERDICT: .scopes/scope-z2.md\n\n**Intent**: un petit changement."}))
-    old = time.time() - 3 * 3600
-    os.utime(HOME / "bridge/inbox/processed/z2-go.md", (old, old))
-    try:
-        c = next(c for c in state(client)["cards"] if c["task"] == "2026-11-04-z2")
-        assert c["step"] == "validation" and "blocked" not in c or not c.get("blocked")
-        assert c["scopeWait"]["session"] == "s-z2" and "Intent" in c["scopeWait"]["text"]
-        assert client.get("/api/card/2026-11-04-z2").status_code == 200
-    finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
-        for f in (HOME / "memory/log/proposals/2026-11-04-z2.json", HOME / "bridge/inbox/processed/z2-go.md", HOME / "runtime/sessions/s-z2.json"):
-            f.unlink(missing_ok=True)
 
 
 def test_a_tagged_context_adopts_only_the_branches_with_its_tag_and_an_untagged_one_keeps_the_plain_id(gh):

@@ -1,5 +1,5 @@
 """Les échanges d'une carte orchestrée (card-exchanges, LOCAL-PATCHES.md n° 9) : son journal memory/log/cards/<id>.jsonl, lu par CardJournal
-(jamais écrit ici), devient `CardDetailView.exchanges`, dans l'ordre du fichier ; absent pour une carte classique ou sans journal."""
+(jamais écrit ici), devient `CardDetailView.exchanges`, dans l'ordre du fichier ; absent pour une carte archivée (sans journal)."""
 import json
 
 import pytest
@@ -7,7 +7,7 @@ from conftest import DAY, HOME, proposal, put
 from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written   # noqa: F401 (fixtures)
 
 ID = f"{DAY}-x1"
-CLASSIC = f"{DAY}-x2"
+ARCHIVED = f"{DAY}-x2"
 JOURNAL = HOME / "memory/log/cards" / f"{ID}.jsonl"
 REVIEW = HOME / "bridge/review"
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
@@ -34,13 +34,13 @@ def write(*lines: str):
 @pytest.fixture(autouse=True)
 def cards():
     proposal(ID, "Carte orchestrée", questions=QUESTIONS)
-    proposal(CLASSIC, "Carte classique")
+    proposal(ARCHIVED, "Carte archivée")
     REVIEW.mkdir(parents=True, exist_ok=True)
     (REVIEW / f"improve-{ID}-ecran.png").write_bytes(PNG)
     (REVIEW / f"improve-{ID}.md").write_text("# note\n")
     yield
-    for p in (JOURNAL, HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", REVIEW / f"improve-{ID}-ecran.png", REVIEW / f"improve-{ID}.md",
-              HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+    for p in (JOURNAL, HOME / "memory/log/cards" / f"{ARCHIVED}.jsonl", REVIEW / f"improve-{ID}-ecran.png", REVIEW / f"improve-{ID}.md",
+              HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{ARCHIVED}.json"):
         p.unlink(missing_ok=True)
 
 
@@ -133,10 +133,10 @@ def test_a_mothers_child_line_is_not_an_exchange_and_does_not_break_the_detail(c
     assert [e["kind"] for e in r.json()["exchanges"]["entries"]] == ["armed", "say", "frame", "answer", "ask", "answer", "proof", "proof", "phase"]
 
 
-def test_no_exchanges_for_a_classic_card_or_without_a_journal(client):
+def test_no_exchanges_for_an_archived_card_or_without_a_journal(client):
     assert "exchanges" not in client.get(f"/api/card/{ID}").json()
-    put(f"memory/log/cards/{CLASSIC}.jsonl", line(0, "armed", "engine", mode="classic", idea="x", context="") + "\n")
-    assert "exchanges" not in client.get(f"/api/card/{CLASSIC}").json()
+    put(f"memory/log/cards/{ARCHIVED}.jsonl", line(0, "armed", "engine", mode="classic", idea="x", context="") + "\n")
+    assert "exchanges" not in client.get(f"/api/card/{ARCHIVED}").json()
 
 
 def test_the_feature_is_served(client):

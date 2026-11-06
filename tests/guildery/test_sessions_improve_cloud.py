@@ -119,23 +119,12 @@ class Setting(ImproveCase):
         self.assertIn("local or cloud", err)
         self.assertEqual((self.home / "operating/workers.json").read_text(), before)
 
-    def test_card_mode_reads_orchestrated_when_absent_with_the_prompt_and_classic_without(self):
-        self.assertEqual(self.cli("card-mode"), (0, "classic\n", ""))
-        self.put("operating/prompts/orchestrator.md", "orchestrator\n")
-        self.assertEqual(self.cli("card-mode"), (0, "orchestrated\n", ""))
-        self.put("operating/workers.json", {"pool": 6, "improve_where": "cloud"})
-        self.assertEqual(self.cli("card-mode", "orchestrated"), (0, "orchestrated\n", ""))
-        doc = json.loads((self.home / "operating/workers.json").read_text())
-        self.assertEqual((doc["card_mode"], doc["pool"], doc["improve_where"]), ("orchestrated", 6, "cloud"))
-        self.assertEqual(self.cli("card-mode"), (0, "orchestrated\n", ""))
-        self.assertEqual(self.cli("card-mode", "classic"), (0, "classic\n", ""))
-        self.assertEqual(self.cli("card-mode"), (0, "classic\n", ""))
-
-    def test_card_mode_refuses_another_value(self):
-        code, out, err = self.cli("card-mode", "x")
-        self.assertEqual((code, out), (2, ""))
-        self.assertIn("card_mode", err)
-        self.assertEqual(self.cli("card-mode", "a", "b")[0], 1)
+    def test_card_mode_is_no_verb_any_more(self):
+        for args in (("card-mode",), ("card-mode", "orchestrated"), ("card-mode", "classic")):
+            with self.subTest(args=args):
+                code, out, err = self.cli(*args)
+                self.assertEqual(code, 2)
+                self.assertIn("unknown command: card-mode", err)
 
     def test_a_stray_value_in_the_file_reads_local(self):
         self.where("elsewhere")

@@ -105,7 +105,7 @@ test("les segments ne sont pas le déclencheur de la confirmation : elle est anc
 });
 
 test("les places d'auto-amélioration : un pas borné de 0 à pool - 1, sinon rien à envoyer", () => {
-  const pool = (improve: number, max = 13, running = 0) => ({ max, improve, running, queued: 0, workers: 0, full: false });
+  const pool = (improve: number, max = 13, running = 0) => ({ max, improve, running, workers: 0, full: false });
   assert.equal(poolStep(pool(3), +1), 4);
   assert.equal(poolStep(pool(3), -1), 2);
   assert.equal(poolStep(pool(0), -1), null);          // pas sous 0

@@ -19,10 +19,6 @@ def facts(**kw):
     return S.CardFacts(**({"id": "2026-11-02-d1", "now": NOW} | kw))
 
 
-def run(status, start=-3, end=-2):
-    return S.RunFacts(status, t(start), None if end is None else t(end))
-
-
 READY = S.UxFacts(proof=True, patch="abc", pairs=1)
 TEMPO = (S.Step("framing", "Cadrage"), S.Step("awaiting-verdict", "Attente du verdict"), S.Step("building", "Construction"),
          S.Step("review", "Review"), S.Step("landing", "PR vers staging"), S.Step("delivered", "Livré sur staging"),
@@ -30,53 +26,51 @@ TEMPO = (S.Step("framing", "Cadrage"), S.Step("awaiting-verdict", "Attente du ve
 
 
 class StageOf(unittest.TestCase):
+    """The archived rule (the default mode): a card without a journal is shown read-only, never built."""
+
     def test_table(self):
         pr = lambda head, state, h=-1: S.PrFacts(head, state, t(h))  # noqa: E731
         for name, kw, want in [
-            ("idea not framed", {}, St.DROPPED),
-            ("framed", {"framed": True}, St.FRAMED),
-            ("framed, later", {"framed": True, "answer": "later", "answer_at": t(-1)}, St.FRAMED),
-            ("framed, reframe asked", {"framed": True, "answer": "reframe", "answer_at": t(-1)}, St.FRAMED),
-            ("go, no session", {"framed": True, "answer": "go", "answer_at": t(-1)}, St.GO_SENT),
-            ("queued", {"framed": True, "queued": True}, St.GO_SENT),
-            ("running", {"framed": True, "answer": "go", "answer_at": t(-4), "run": run("running", -3, None)}, St.BUILDING),
-            ("failed", {"framed": True, "run": run("failed")}, St.GO_SENT),
-            ("lost", {"framed": True, "run": run("lost")}, St.GO_SENT),
-            ("done, not landed", {"framed": True, "run": run("done")}, St.GO_SENT),
-            ("done, landed", {"framed": True, "run": run("done"), "landed": True}, St.LANDED),
-            ("new go since the run", {"framed": True, "answer": "go", "answer_at": t(-1), "run": run("done"), "landed": True}, St.GO_SENT),
-            ("closed", {"framed": True, "answer": "close", "answer_at": t(-1)}, St.CLOSED),
-            ("closed beats a running session", {"answer": "close", "run": run("running", -3, None)}, St.CLOSED),
+            ("nothing", {}, St.CLOSED),
+            ("idea not framed", {"answer": "go", "answer_at": t(-1)}, St.CLOSED),
+            ("land.ok", {"framed": True, "landed": True}, St.LANDED),
+            ("land.ok, closed since", {"framed": True, "landed": True, "answer": "close"}, St.CLOSED),
+            ("close", {"framed": True, "answer": "close", "answer_at": t(-1)}, St.CLOSED),
+            ("a Director card with a Go and no land.ok", {"framed": True, "source": "director", "answer": "go", "answer_at": t(-1)}, St.CLOSED),
+            ("a Director card framed, never answered", {"framed": True, "source": "director", "framed_week_end": t(-24 * 80)}, St.CLOSED),
+            ("ux with a pair to look at, no land.ok", {"framed": True, "kind": "ux", "ux": READY}, St.CLOSED),
+            # a proposal of the retro, production or ux source, unanswered, inside RETRO_TTL, still waits for its verdict
+            ("retro", {"framed": True, "source": "retro", "framed_week_end": t(-24 * 6)}, St.FRAMED),
+            ("production", {"framed": True, "source": "production", "framed_week_end": t(-24 * 6)}, St.FRAMED),
+            ("ux", {"framed": True, "source": "ux", "framed_week_end": t(-24 * 6)}, St.FRAMED),
+            ("retro, no week end", {"framed": True, "source": "retro"}, St.FRAMED),
             ("retro expired", {"framed": True, "source": "retro", "framed_week_end": t(-24 * 8)}, St.CLOSED),
-            ("production expired after later", {"framed": True, "source": "production", "answer": "later", "framed_week_end": t(-24 * 8)}, St.CLOSED),
-            ("retro not expired", {"framed": True, "source": "retro", "framed_week_end": t(-24 * 6)}, St.FRAMED),
-            ("director's idea never expires", {"framed": True, "source": "director", "framed_week_end": t(-24 * 80)}, St.FRAMED),
-            ("expired but a reframe was asked", {"framed": True, "source": "retro", "answer": "reframe", "framed_week_end": t(-24 * 8)}, St.FRAMED),
-            # ux_gate
-            ("ux done, pair to look at", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY}, St.VALIDATE),
-            ("ux done, no proof", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(patch="abc", pairs=1)}, St.GO_SENT),
-            ("ux done, not in main", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(proof=True, pairs=1)}, St.GO_SENT),
-            ("ux validated", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(True, "abc", "abc", 1)}, St.GO_SENT),
-            ("ux validated, branch changed since (a rebase never asks again)", {"framed": True, "kind": "ux", "run": run("done"), "ux": S.UxFacts(True, "def", "abc", 1)}, St.GO_SENT),
-            ("ux refused after the run", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "answer": "refuse", "answer_at": t(-1)}, St.GO_SENT),
-            ("ux refused before the run ended", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "answer": "refuse", "answer_at": t(-2.5)}, St.VALIDATE),
-            ("ux landed", {"framed": True, "kind": "ux", "run": run("done"), "ux": READY, "landed": True}, St.LANDED),
-            ("non-ux done is never validate", {"framed": True, "kind": "process", "run": run("done"), "ux": READY}, St.GO_SENT),
-            # production context, PR gives the stage
-            ("context, no PR yet", {"context": "tempo", "framed": True}, St.FRAMED),
-            ("context, build done, no PR", {"context": "tempo", "framed": True, "run": run("done"), "landed": True}, St.GO_SENT),
-            ("context, open PR <id>", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "open"),)}, St.LANDING),
-            ("context, open PR <id>-slug", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1-fix-x", "open"),)}, St.LANDING),
+            ("retro answered later", {"framed": True, "source": "retro", "answer": "later", "framed_week_end": t(-24 * 1)}, St.CLOSED),
+            ("retro, a reframe asked", {"framed": True, "source": "retro", "answer": "reframe", "framed_week_end": t(-24 * 1)}, St.CLOSED),
+            ("retro, a Go", {"framed": True, "source": "retro", "answer": "go", "framed_week_end": t(-24 * 1)}, St.CLOSED),
+            ("retro closed", {"framed": True, "source": "retro", "answer": "close", "framed_week_end": t(-24 * 1)}, St.CLOSED),
+            ("retro, landed", {"framed": True, "source": "retro", "landed": True, "framed_week_end": t(-24 * 1)}, St.LANDED),
+            # production context: its PR, merged or not
             ("context, merged PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "merged"),)}, St.LANDED),
-            ("context, closed PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "closed"),)}, St.REJECTED),
-            ("context, latest PR wins", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "closed", -5), pr("2026-11-02-d1-v2", "open", -1))}, St.LANDING),
-            ("context, other branch ignored", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d10", "open"), pr("x-2026-11-02-d1", "open"))}, St.FRAMED),
-            ("context, PR over a running session", {"context": "tempo", "framed": True, "run": run("running", -3, None), "prs": (pr("2026-11-02-d1", "open"),)}, St.LANDING),
-            ("context, closed card keeps closed", {"context": "tempo", "framed": True, "answer": "close", "prs": (pr("2026-11-02-d1", "open"),)}, St.CLOSED),
-            ("self card ignores PRs", {"framed": True, "prs": (pr("2026-11-02-d1", "open"),)}, St.FRAMED),
+            ("context, merged PR <id>-slug", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1-fix-x", "merged"),)}, St.LANDED),
+            ("context, open PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "open"),)}, St.CLOSED),
+            ("context, closed PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "closed"),)}, St.CLOSED),
+            ("context, no PR", {"context": "tempo", "framed": True}, St.CLOSED),
+            ("context, land.ok does not count", {"context": "tempo", "framed": True, "landed": True}, St.CLOSED),
+            ("context, latest PR wins", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "merged", -5), pr("2026-11-02-d1-v2", "open", -1))}, St.CLOSED),
+            ("context, other branch ignored", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d10", "merged"), pr("x-2026-11-02-d1", "merged"))}, St.CLOSED),
+            ("context, closed card with a merged PR", {"context": "tempo", "framed": True, "answer": "close", "prs": (pr("2026-11-02-d1", "merged"),)}, St.CLOSED),
+            ("self card ignores PRs", {"framed": True, "prs": (pr("2026-11-02-d1", "merged"),)}, St.CLOSED),
         ]:
             with self.subTest(name):
                 self.assertEqual(S.stage_of(facts(**kw)), want)
+
+    def test_an_archived_card_never_takes_a_live_stage(self):
+        live = {St.DROPPED, St.GO_SENT, St.BUILDING, St.VALIDATE, St.LANDING, St.REJECTED}
+        for kw in ({}, {"framed": True}, {"framed": True, "answer": "go"}, {"framed": True, "kind": "ux", "ux": READY},
+                   {"context": "tempo", "framed": True, "prs": (S.PrFacts("2026-11-02-d1", "open", t(-1)),)}):
+            with self.subTest(kw):
+                self.assertNotIn(S.stage_of(facts(**kw)), live)
 
 
 class StepOf(unittest.TestCase):
@@ -111,25 +105,33 @@ class StepOf(unittest.TestCase):
                     S.step_of(stage, TEMPO)
 
 
+def ofacts(**kw):
+    """An orchestrated card: the live stages (a journal card) the verdict table below needs."""
+    return facts(**({"mode": "orchestrated"} | kw))
+
+
+ALIVE = S.RunFacts("running", t(-1))
+GO = {"framed": True, "answer": "go", "answer_at": t(-1)}
+VALIDATING = GO | {"kind": "ux", "awaiting": "director", "validating": True, "ux": READY}
+
+
 class Verdicts(unittest.TestCase):
-    CASES = {   # stage -> (facts, {verdict: stage after or a refusal's kind})
-        St.DROPPED: ({}, {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.FRAMED: ({"framed": True}, {V.GO: St.GO_SENT, V.LATER: St.FRAMED, V.REFRAME: St.FRAMED, V.CLOSE: St.CLOSED}),
-        St.VALIDATE: ({"framed": True, "kind": "ux", "run": run("done"), "ux": READY},
-                      {V.GO: St.GO_SENT, V.LATER: St.VALIDATE, V.REFRAME: St.GO_SENT, V.CLOSE: St.CLOSED}),
-        St.GO_SENT: ({"framed": True, "answer": "go", "answer_at": t(-1)}, {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.BUILDING: ({"framed": True, "run": run("running", -1, None)}, {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.LANDING: ({"context": "tempo", "framed": True, "prs": (S.PrFacts("2026-11-02-d1-x", "open", t(-1)),)},
+    CASES = {   # stage -> (facts, {verdict: stage after or a refusal})
+        St.DROPPED: (ofacts(), {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
+        St.FRAMED: (ofacts(framed=True), {V.GO: St.GO_SENT, V.LATER: St.FRAMED, V.REFRAME: St.FRAMED, V.CLOSE: St.CLOSED}),
+        St.VALIDATE: (ofacts(**VALIDATING), {V.GO: St.GO_SENT, V.LATER: St.VALIDATE, V.REFRAME: St.GO_SENT, V.CLOSE: St.CLOSED}),
+        St.GO_SENT: (ofacts(**GO, ready=True), {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
+        St.BUILDING: (ofacts(**GO, orchestrator=ALIVE), {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
+        St.LANDING: (ofacts(context="tempo", framed=True, prs=(S.PrFacts("2026-11-02-d1-x", "open", t(-1)),)),
                      {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.LANDED: ({"framed": True, "run": run("done"), "landed": True}, {v: "refused" for v in V}),
-        St.CLOSED: ({"answer": "close"}, {v: "refused" for v in V}),
-        St.REJECTED: ({"context": "tempo", "prs": (S.PrFacts("2026-11-02-d1", "closed", t(-1)),)}, {v: "refused" for v in V}),
+        St.LANDED: (facts(framed=True, landed=True), {v: "refused" for v in V}),
+        St.CLOSED: (facts(answer="close"), {v: "refused" for v in V}),
+        St.REJECTED: (ofacts(context="tempo", prs=(S.PrFacts("2026-11-02-d1", "closed", t(-1)),)), {v: "refused" for v in V}),
     }
 
     def test_every_stage_every_verdict(self):
         self.assertEqual(set(self.CASES), set(St))
-        for stage, (kw, table) in self.CASES.items():
-            f = facts(**kw)
+        for stage, (f, table) in self.CASES.items():
             self.assertEqual(S.stage_of(f), stage)
             for verdict in V:
                 with self.subTest(stage=stage.value, verdict=verdict.value):
@@ -141,51 +143,59 @@ class Verdicts(unittest.TestCase):
                         self.assertEqual(got, want)
 
     def test_allowed_verdicts(self):
-        for stage, (kw, table) in self.CASES.items():
+        for stage, (f, table) in self.CASES.items():
             with self.subTest(stage.value):
-                self.assertEqual(S.allowed_verdicts(facts(**kw)), {v for v, w in table.items() if w != "refused"})
+                self.assertEqual(S.allowed_verdicts(f), {v for v, w in table.items() if w != "refused"})
+
+    def test_an_archived_proposal_takes_a_go_or_a_close_only(self):
+        f = facts(framed=True, source="retro", framed_week_end=t(-24))
+        self.assertEqual(S.stage_of(f), St.FRAMED)
+        self.assertEqual(S.allowed_verdicts(f), {V.GO, V.CLOSE})
+        self.assertEqual(S.next(f, V.GO), St.GO_SENT)
+        self.assertEqual(S.next(f, V.CLOSE), St.CLOSED)
+        for v in (V.LATER, V.REFRAME):
+            self.assertIn("archivée", S.next(f, v, "une note").reason)
+
+    def test_an_archived_card_with_no_verdict_to_take(self):
+        for kw in ({}, {"framed": True, "answer": "go"}, {"framed": True, "source": "director", "framed_week_end": t(-24)}, {"framed": True, "landed": True}):
+            with self.subTest(kw):
+                self.assertEqual(S.allowed_verdicts(facts(**kw)) - {V.CLOSE}, set())
+        self.assertEqual(S.allowed_verdicts(facts(framed=True, answer="go")), set())   # closed: nothing at all
 
     def test_landing_refuses_go_reframe_later_keeps_close(self):
-        f = facts(**self.CASES[St.LANDING][0])
+        f = self.CASES[St.LANDING][0]
         self.assertEqual(S.allowed_verdicts(f), {V.CLOSE})
         self.assertIn("déjà tranchée", S.next(f, V.GO).reason)
 
-    def test_a_go_on_validate_is_the_validation_and_adjust_the_refusal(self):
-        f = facts(**self.CASES[St.VALIDATE][0])
+    def test_a_go_on_validate_is_the_validation(self):
+        f = self.CASES[St.VALIDATE][0]
         self.assertEqual(S.v1_answer(f, V.GO), "validate")
         self.assertEqual(S.v1_answer(f, V.REFRAME), "refuse")
         self.assertEqual(S.v1_answer(f, V.CLOSE), "close")
         self.assertEqual(S.v1_answer(f, V.LATER), "later")
 
     def test_a_go_elsewhere_is_a_go(self):
-        f = facts(framed=True)
+        f = ofacts(framed=True)
         for v in V:
             self.assertEqual(S.v1_answer(f, v), v.value)
 
     def test_notes(self):
-        framed, validate = facts(framed=True), facts(**self.CASES[St.VALIDATE][0])
-        for f in (framed, validate):
-            for note in ("", "  "):
-                got = S.next(f, V.REFRAME, note)
-                self.assertIsInstance(got, S.Refused)
-                self.assertEqual(got.kind, "invalid")
+        framed = ofacts(framed=True)
+        for note in ("", "  "):
+            got = S.next(framed, V.REFRAME, note)
+            self.assertIsInstance(got, S.Refused)
+            self.assertEqual(got.kind, "invalid")
         self.assertEqual(S.next(framed, V.GO), St.GO_SENT)   # a Go, a close and a later need none
         self.assertEqual(S.next(framed, V.CLOSE), St.CLOSED)
         self.assertEqual(S.next(framed, V.LATER), St.FRAMED)
 
-    def test_validation_needs_a_pair_and_a_branch(self):
-        base = {"framed": True, "kind": "ux", "run": run("done")}
-        self.assertEqual(S.next(facts(**base, ux=S.UxFacts(proof=True, patch="abc")), V.GO).kind, "invalid")   # no pair
-        # a pair with no branch is no VALIDATE card at all (go-sent: the governor checks)
-        self.assertEqual(S.stage_of(facts(**base, ux=S.UxFacts(proof=True, pairs=1))), St.GO_SENT)
-
-    def test_paused_improvement_refuses_go_and_reframe_keeps_later_and_close(self):
-        for kw in ({"framed": True}, self.CASES[St.VALIDATE][0]):
-            f = facts(**kw, paused=True)
-            self.assertEqual(S.allowed_verdicts(f), {V.LATER, V.CLOSE})
+    def test_paused_improvement_refuses_go_keeps_close(self):
+        archived = facts(framed=True, source="retro", framed_week_end=t(-24), paused=True)
+        self.assertEqual(S.allowed_verdicts(archived), {V.CLOSE})
+        self.assertEqual(S.allowed_verdicts(ofacts(framed=True, paused=True)), {V.LATER, V.CLOSE})
 
     def test_refusals_say_why(self):
-        self.assertIn("cadrée", S.next(facts(), V.GO).reason)
+        self.assertIn("cadrée", S.next(ofacts(), V.GO).reason)
         self.assertIn("livrée ou fermée", S.next(facts(answer="close"), V.GO).reason)
 
 

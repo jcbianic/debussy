@@ -92,6 +92,10 @@ class TickGate(unittest.TestCase):
                    GUILDERY_CACHE=str(home / "absent/cache"), SECRETS_FILE=str(home / "absent.env"),
                    INKLYNE_DIR=str(home / "absent/inklyne"), CLAUDE_CREDENTIALS=str(home / "absent/credentials.json"))
         (home / "operating/proofs.json").write_text((ROOT / "operating/proofs.json").read_text())
+        (home / "memory/log/cards").mkdir(parents=True, exist_ok=True)   # the card's journal says ready: only that lands a branch
+        (home / f"memory/log/cards/{PID}.jsonl").write_text("".join(json.dumps({"at": f"2026-11-02T10:0{i}:00+01:00", "from": who, "kind": kind, **f}) + "\n" for i, (kind, who, f) in enumerate((
+            ("armed", "engine", {"mode": "orchestrated", "idea": "x", "context": ""}), ("frame", "orchestrator", {"file": "f", "title": "t", "questions": []}),
+            ("answer", "director", {"verdict": "go"}), ("build", "orchestrator", {"worktree": f".worktrees/{SLUG}", "branch": SLUG}), ("ready", "orchestrator", {})))))
         (home / "departments/roster.json").write_text('{"departments": [{"id": "product", "name": "Produit"}]}\n')
         r = subprocess.run([str(TICK), "--dry-run"], env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout[-2000:])

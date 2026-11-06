@@ -6,7 +6,7 @@ import shutil
 import subprocess
 
 import pytest
-from conftest import DAY, HOME, session, signed_cookie, write_credentials
+from conftest import DAY, HOME, arm, session, signed_cookie, write_credentials
 
 from guildery_gateway import auth, diffs, landing
 from guildery_gateway.state import SOURCE
@@ -36,7 +36,7 @@ def repo():
     git("init", "-q", "-b", "main")
     commit({"code/a.txt": "un\ndeux\ntrois\n"}, "base")
     git("branch", f"improve-{F1}")                      # F : une branche sans commit en avance
-    git("checkout", "-q", "-b", f"improve-{J1}")        # J : session finie, pas atterrie (go-sent) : la branche a deux commits
+    git("checkout", "-q", "-b", f"improve-{J1}")        # J : la branche a deux commits
     commit({"code/a.txt": "un\nDEUX\ntrois\n", "code/new.txt": "neuf\n"}, "premier")
     commit({"code/a.txt": "un\nDEUX\ntrois\nquatre\n"}, "second")
     git("checkout", "-q", "main")
@@ -60,6 +60,13 @@ echo "queued $2"
         EVENTS.write_text(events)
     diffs._CACHE.clear()
     landing.forget()
+
+
+@pytest.fixture(autouse=True)
+def building_cards():
+    """C, F et J : des cartes orchestrées dont le Go est donné (en construction : le diff de leur branche se lit, les retours s'envoient) ; A est une archive."""
+    for pid in (C1, F1, J1):
+        arm(pid, "go")
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +128,7 @@ def test_a_card_before_landing_shows_its_branch_against_main(client):
 def test_no_branch_or_no_commit_ahead_is_no_diff(client):
     assert detail(client, C1).get("diff") is None    # en construction, pas de branche
     assert detail(client, F1).get("diff") is None    # une branche au niveau de main
-    assert detail(client, A1).get("diff") is None    # attend son verdict : jamais une branche, même si elle existait
+    assert detail(client, A1).get("diff") is None    # une archive qui attend son verdict : jamais une branche, même si elle existait
 
 
 def test_the_branch_diff_is_bounded(client, monkeypatch):

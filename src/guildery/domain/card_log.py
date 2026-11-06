@@ -5,9 +5,9 @@ journal: one JSON object per line, appended, never rewritten. Each line is
 `{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
 engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 
-- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id), screen (optional: the
+- armed (engine): mode orchestrated (the only one: a classic line is a fault, the old classic cards are archives), idea (<= 4000), context ('' or a context id), screen (optional: the
   page the Director was on, 1 to 200 characters without a space), source (optional, one of SOURCES: who proposed the
-  card when it is not the Director, the Board Master). The only line a new journal may start with; the last one sets
+  card when it is not the Director: the Board Master, or the retro, production or ux proposal a Go armed). The only line a new journal may start with; the last one sets
   the mode and the source. parent (optional, a card id): the mother card this child card was split from; it cannot split.
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
@@ -36,7 +36,7 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 a `reframe`, a `go` or a new `ask` with validate=true; it stays up after `ready` (the board places the card before the orchestrator's `ready`).
 
 `fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
-a half-written one). `board_mode` is the mode a new idea gets: orchestrated unless "classic" is asked or the orchestrator prompt is missing.
+a half-written one).
 `reframing` ('answer' | 'reframe' | '', with `reframing_at`) says the orchestrator owes a new frame: the Director answered a
 question of the last frame ('answer', even one already answered) or asked to adjust (an answer with verdict reframe: 'reframe'),
 and no frame has come since. A `frame` clears it, as do go, later and close (also on a line that carries a question); an answer to
@@ -57,13 +57,13 @@ KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "r
 SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
-MODES = ("classic", "orchestrated")
+MODES = ("orchestrated",)
 CARD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")   # a card id
 MAX_CHILDREN = 5
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
 TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
-SOURCES = ("boardmaster",)   # who may have proposed a card, said on its armed line (absent: the Director's idea)
+SOURCES = ("boardmaster", "retro", "production", "ux")   # who may have proposed a card, said on its armed line (absent: the Director's idea; retro, production, ux: the proposal a Go armed)
 NOTE_TOPICS = ("flag", "diagnosis", "act", "escalated")   # a supervisor note: a flag, a diagnosis, a capped fix applied, an escalation
 PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")   # a new `phase` label: checked by the writer
 RUN_EVENTS = ("start", "resume", "held", "told", "delivered")
@@ -73,14 +73,9 @@ CHECKS = ("tests", "review")
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
-def board_mode(raw, installed: bool) -> str:
-    """The mode of a new idea from the board's raw `card_mode`: orchestrated, unless "classic" or no prompt installed."""
-    return "orchestrated" if installed and raw != "classic" else "classic"
-
-
 @dataclass(frozen=True)
 class Journal:
-    mode: str = ""                      # classic | orchestrated ('' = no armed line: no such card)
+    mode: str = ""                      # orchestrated ('' = no armed line: no such card)
     idea: str = ""
     context: str = ""
     armed_at: datetime | None = None
@@ -347,8 +342,6 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
     card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
     if not j.mode:
         return "carte inconnue"
-    if j.mode != "orchestrated":
-        return f"carte en mode {j.mode} : pas d'orchestrateur"
     if verb in ("say", "phase", "blocked", "thread"):
         return None
     went = j.verdict == "go"

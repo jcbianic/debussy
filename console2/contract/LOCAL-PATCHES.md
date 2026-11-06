@@ -151,22 +151,11 @@ Une carte d'un contexte de production dont le builder a fini sa session sur `AWA
 +  scopeWait?: { session: string; since: string; text: string };
 ```
 
-## 8. Le mode des cartes d'un board (`board-cards`), 2026-11-05 (lot 5 des cartes orchestrées)
+## 8. Le mode des cartes d'un board (une commande de réglage), 2026-11-05, RETIRÉ le 2026-11-06
 
-Le moteur sait faire naître une carte « orchestrée » (une session par carte, du cadrage à la livraison, son journal) à côté de la carte
-classique (AIOps cadre, le maestro construit) ; le réglage est `card_mode` de `operating/workers.json` (`bin/guildery card-mode`), mais rien
-dans la console ne le choisissait. Le board Auto-amélioration porte ce mode dans son en-tête (« Classique », « Orchestrée »), servi dans
-`Snapshot.contexts` (champ Guildery `cards`, `contract-guildery/production.ts`) ; une carte déjà déposée garde son mode. Additif : une
-variante de commande ; un cœur qui ne la sert pas répond `unsupported`, et une console sans `cards` sur le contexte n'offre pas de sélecteur.
-
-Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-cards` ; `parseCommand` case `board-cards`). Additif.
-
-```diff
-@@ Command
-+  | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
-@@ parseCommand, case "board-cards" (nouveau)
-+    case "board-cards": { … context non vide, cards classic | orchestrated … }
-```
+Retiré : toute carte neuve est orchestrée (Director, 2026-11-06), la console ne choisit plus de mode. La variante de commande qui réglait le mode des cartes d'un board,
+son case de `parseCommand` et le champ Guildery du contexte (`ProductionContextView`) n'existent plus ; la commande reçue répond « commande inconnue » (`unsupported` côté cœur).
+Le numéro reste réservé : les autres écarts gardent le leur.
 
 ## 9. Les échanges d'une carte orchestrée (`card-exchanges`, `CardDetailView.exchanges`), 2026-11-05 (lot 5 des cartes orchestrées)
 
@@ -226,15 +215,10 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orche
 +  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number };
 ```
 
-## 11. Le mode d'une carte choisi par idée (`problem.cardMode`), 2026-11-05
+## 11. Le mode d'une carte choisi par idée (un champ de `problem`), 2026-11-05, RETIRÉ le 2026-11-06
 
-Le mode « Classique / Orchestrée » se choisit dans la modale « Nouvelle tâche », par idée ; le sélecteur « Mode des cartes » du board (n° 8) donne la valeur par défaut. La commande `problem` gagne `cardMode?` ; absent, le défaut du board. `orchestrated` n'est servi que pour le board self (pas de `context` de production) : sinon `invalid`, champ `cardMode`. Côté gateway : `parse_problem` l'accepte (extra=forbid sinon), `ProposalFlow.idea(..., mode=)`.
-
-```diff
-@@ contract/contract.ts, Command
--  | { kind: "problem"; description: string; context?: string }
-+  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
-```
+Retiré avec le n° 8 : toute carte neuve est orchestrée (Director, 2026-11-06). La commande `problem` n'a plus ce champ ; envoyé, il est refusé comme tout champ
+inconnu (`invalid`). Le numéro reste réservé.
 
 ## 12. La phase Conception dans les échanges (`ExchangeAskView.topic`, `ExchangeProofView.topic`), 2026-11-05 (proposition 2026-11-05-d3)
 
@@ -295,8 +279,8 @@ Fichier : `console2/contract/contract.ts`
 
 ```diff
 @@ contract/contract.ts, Command
--  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated" }
-+  | { kind: "problem"; description: string; context?: string; cardMode?: "classic" | "orchestrated"; screen?: string }
+-  | { kind: "problem"; description: string; context?: string }
++  | { kind: "problem"; description: string; context?: string; screen?: string }
 ```
 
 ## 16. Une carte orchestrée qui attend le Director (`CardView.waitingDirector`), 2026-11-05 (SUP-5)
@@ -325,7 +309,7 @@ Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-f
 Raison : quand le Director est présent, il ne veut pas qu'un Go donné lance une nouvelle exécution : les Go attendent (le cadrage et les validations passent, les chantiers déjà Go finissent). Le réglage est `card_focus` de `operating/workers.json` ; le board Auto-amélioration le porte dans son en-tête (champs Guildery `focus` et `held` du contexte, `contract-guildery/production.ts`).
 
 ```diff
-@@ Command, après board-cards
+@@ Command, après board-mode
 +  | { kind: "board-focus"; context: string; focus: boolean }
 @@ parseCommand, case "board-focus" (nouveau)
 +    case "board-focus": { … context non vide, focus booléen … }

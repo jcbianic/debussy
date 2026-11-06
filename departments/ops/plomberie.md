@@ -41,7 +41,6 @@ attend jusqu'à 5 min. Une étape de plus de 30 s laisse une ligne
 | `bridge/inbox/*.md` | la console et le répondeur (le Director), `bin/guildery send --thread` (un agent) | étape **2** route | déplacé dans `bridge/inbox/to-<agent>/` (`to:` du roster ou `committee`, sinon le gouverneur) |
 | `bridge/outbox/*.md` | les sessions (leurs réponses), l'étape 2 (`/new`) | étape **2b** | posté sur Discord ou rangé dans `sent/` |
 | `runtime/land/<slug>` | l'étape 2c, quand `bin/land` refuse | étape **2c** land | pas une file : le dernier refus d'une branche (« code tête »). La branche repasse quand sa tête bouge (code 1 : au passage suivant). Branche disparue : résidu, que plus rien ne lit |
-| `runtime/improve-queue/<id>` | `bin/guildery spawn` (pool plein) | étape **2c** improve-queue | une place libre : un courrier « relance » au gouverneur, le fichier part |
 | `runtime/spawn-queue/*.json` | `bin/guildery spawn` (écart `SPAWN_GAP_S`, machine saturée) | étape **4** (`bin/spawn-drain`, aussi à un tick sauté) | le plus ancien démarre, un par passage |
 | `bridge/inbox/to-<agent>/*.md` | l'étape 2 | étape **4b** dispatch, reprise à l'étape 6 | un tour de `bin/converse <agent>` (`bin/committee`) ; les messages du fil passent dans `runtime/to-<agent>.spawned` |
 | `runtime/mailboxes/governor/*.md` | `bin/tick` (land, drive, digest, relance, disque, publication), `bin/sweep`, `bin/guildery` (fin de session, `send governor`) | étape **6** gate | le run ops du gouverneur (`bin/guildery spawn governor`) |
@@ -71,7 +70,7 @@ messages du Director à une session en cours, livrés par `bin/guildery`) et
 | `operating/PAUSE` | le tick s'arrête à l'étape 3 : aucun tour, aucun chantier |
 | `runtime/quota.hardstop` | arrêt dur du quota hebdo, étape 3 |
 | `operating/NO_BUILD` | chantiers à l'arrêt : pas d'étape 5a', pas de drive (5c) |
-| `operating/NO_IMPROVE` | 2c sautée : rien n'atterrit, la file d'amélioration attend |
+| `operating/NO_IMPROVE` | 2c sautée : rien n'atterrit |
 | `runtime/tick.lock` | tenu pendant un passage (lu dans `/proc/locks`, sans le prendre) |
 
 ## Ce que le prototype a montré (2026-11-01, 00:58 Paris)

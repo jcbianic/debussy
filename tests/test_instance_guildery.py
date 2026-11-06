@@ -73,7 +73,7 @@ class GuilderyInstance(unittest.TestCase):
         self.assertEqual((raw["branches"]["tag"], raw["branches"]["pr_target"]), ("g2", "release/1.3.10"))
         self.assertEqual((raw["board"]["issues"], raw["board"]["prs"]), (False, False))
         self.assertEqual(ctx.tag, "g2")
-        self.assertEqual(flow.modes.get("inklyne").cards, "classic")   # board.cards absent: the Director switches it in the file
+        self.assertTrue(ctx.wired)   # wired: an idea on it arms an orchestrated card (no card mode any more)
 
     def test_systemd_units_run_this_home_as_the_instance(self):
         sd = SRC / "systemd"
