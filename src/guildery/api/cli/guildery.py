@@ -4,7 +4,7 @@ way back); the work is `guildery.service.sessions.Sessions`.
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · card-mode [classic|orchestrated] · reconcile · help
-  card <id> frame|ask|say|build|phase|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
+  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
   supervise wake <instance> --reason R --brief-file F   one capped session of a supervisor (Supervision.wake)
   incidents [--days N] [--json] [--list] [--cause C] [--card ID] [--board B]   the event log's incidents, aggregated or
@@ -169,7 +169,10 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
                                        optional design phase (not with --validate)
     say update|plan|cadrage "text"|--file F    a word to the Director
     build                              the worktree .worktrees/improve-<id> (after a Go); prints it
-    phase "label"                      what the orchestrator is on (80 characters)
+    phase "label"                      what the orchestrator is on: one of cadrage|conception|plan|implémentation|revue|preuves|validation|atterrissage
+    agent <role> start|end [--cost USD] [--note "…"]   a sub-agent call opens (start) or closes (end, with its cost and a note of 300 characters at most);
+                                       role po|architect|planner|implementer|reviewer|prover|designer|other
+    check tests|review ok|ko "text"    the outcome of a run of the tests or of a review round (300 characters)
     proof FILE [--note] [--caption "…"]   deposit a proof in bridge/review/ (--note: the .md improve-<id>.md that bin/land reads); prints it
     ready                              the change is ready: the tick lands it (needs a build, and the proof its framing asks)
     blocked "why"                      the orchestrator is stuck
@@ -410,6 +413,28 @@ def _card_one(kind: str, field: str | None):
     return verb
 
 
+def _card_agent(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
+    words, fl = _flags(args, ("--cost", "--note"))
+    if len(words) != 2:
+        raise _Usage('card: agent <role> start|end [--cost USD] [--note "…"]')
+    extra = {}
+    if "--cost" in fl:
+        if not _AMOUNT.fullmatch(fl["--cost"]):
+            raise CardRefused(2, "invalid cost", ("cost_usd: a number >= 0",))
+        extra["cost_usd"] = float(fl["--cost"])
+    if "--note" in fl:
+        extra["note"] = fl["--note"]
+    svc.record(cid, "agent", role=words[0], state=words[1], **extra)
+    return ""
+
+
+def _card_check(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
+    if len(args) < 3 or args[1] not in ("ok", "ko"):
+        raise _Usage('card: check tests|review ok|ko "text"')
+    svc.record(cid, "check", what=args[0], ok=args[1] == "ok", text=" ".join(args[2:]))
+    return ""
+
+
 def _card_thread(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
     if args:
         raise _Usage("card: thread takes no argument")
@@ -432,6 +457,10 @@ def _gist(e: dict) -> str:
         text = " ".join(str(e[x]) for x in ("verdict", "question", "option", "text") if e.get(x))
     elif k == "phase":
         text = e["label"]
+    elif k == "agent":
+        text = " ".join(str(x) for x in (e["role"], e["state"], e.get("cost_usd"), e.get("note")) if x is not None and x != "")
+    elif k == "check":
+        text = f"{e['what']} {'ok' if e['ok'] else 'ko'} {e['text']}"
     elif k == "proof":
         text = e["file"]
     elif k == "build":
@@ -447,6 +476,7 @@ def _gist(e: dict) -> str:
 
 _CARD_VERBS: dict[str, Callable] = {
     "frame": _card_frame, "ask": _card_ask, "say": _card_say, "build": _card_build, "phase": _card_one("phase", "label"),
+    "agent": _card_agent, "check": _card_check,
     "proof": _card_proof, "ready": _card_one("ready", None), "blocked": _card_one("blocked", "why"), "thread": _card_thread,
 }
 

@@ -52,9 +52,22 @@ is when it exists); prints its absolute path. Needs a Go. **All the code of the 
 H/bin/guildery card ID build
 ```
 
-`phase "label"` : display only, what you are on (≤ 80 characters): `plan`, `implémentation`, `revue`, `preuves`…
+`phase "label"` : display only, what you are on: exactly one of `cadrage`, `conception`, `plan`, `implémentation`, `revue`,
+`preuves`, `validation`, `atterrissage` (accents included; any other label: exit 2).
 ```
 H/bin/guildery card ID phase "implémentation"
+```
+
+`agent ROLE start|end [--cost USD] [--note "…"]` : brackets ONE sub-agent call (a `start` before the `Agent` call, an `end` after it,
+with its cost if known and a note ≤ 300). ROLE: `po`, `architect`, `planner`, `implementer`, `reviewer`, `prover`, `designer`, `other`.
+```
+H/bin/guildery card ID agent planner start
+H/bin/guildery card ID agent planner end --cost 0.4 --note "plan"
+```
+
+`check tests|review ok|ko "text"` : the outcome of a run of the tests or of a review round (text ≤ 300: the count of tests, the blocking findings).
+```
+H/bin/guildery card ID check tests ok "88 tests"
 ```
 
 `proof FILE [--note] [--caption "…"]` : deposit a proof in `H/bridge/review/`; prints the destination. Needs a Go.

@@ -142,6 +142,44 @@ class Verbs(Card):
         self.assertEqual(self.run_card(ID, "ask", "?", "--topic", "conception", "--validate")[0], 2)
         self.assertIn("q1 (conception) Quel rail ?", self.run_card(ID, "thread")[1])
 
+    def test_agent_and_check_lines_are_written_and_shown_by_thread(self):
+        self.arm()
+        self.assertEqual(self.run_card(ID, "agent", "planner", "start")[0], 0)
+        self.assertEqual(self.run_card(ID, "agent", "planner", "end", "--cost", "0.4", "--note", "plan")[0], 0)
+        self.assertEqual(self.run_card(ID, "check", "tests", "ok", "88 tests")[0], 0)
+        self.assertEqual(self.run_card(ID, "check", "review", "ko", "2", "bloquants")[0], 0)
+        self.assertEqual(self.run_card(ID, "phase", "revue")[0], 0)
+        thread = self.journal.thread(ID)
+        self.assertEqual({k: v for k, v in thread[2].items() if k in ("role", "state", "cost_usd", "note")},
+                         {"role": "planner", "state": "end", "cost_usd": 0.4, "note": "plan"})
+        self.assertEqual({k: v for k, v in thread[3].items() if k in ("what", "ok", "text")}, {"what": "tests", "ok": True, "text": "88 tests"})
+        self.assertIs(thread[4]["ok"], False)
+        rows = self.run_card(ID, "thread")[1].splitlines()
+        self.assertEqual([r.split(" ", 2)[1:] for r in rows[1:]], [
+            ["orchestrator", "agent planner start"], ["orchestrator", "agent planner end 0.4 plan"],
+            ["orchestrator", "check tests ok 88 tests"], ["orchestrator", "check review ko 2 bloquants"], ["orchestrator", "phase revue"]])
+
+    def test_invalid_agent_check_and_phase_are_2(self):
+        self.arm()
+        for args in ((ID, "agent", "x", "start"), (ID, "agent", "planner", "pause"), (ID, "agent", "planner"), (ID, "agent", "planner", "start", "--cost", "-1"),
+                     (ID, "agent", "planner", "start", "--cost", "cher"), (ID, "agent", "planner", "end", "--note"), (ID, "agent", "planner", "start", "--bogus", "1"),
+                     (ID, "check", "tests", "maybe", "x"), (ID, "check", "lint", "ok", "x"), (ID, "check", "tests", "ok"), (ID, "check", "tests", "ok", "x" * 301),
+                     (ID, "phase", "bidule")):
+            code, _, err = self.run_card(*args)
+            self.assertEqual(code, 2, args)
+            self.assertTrue(err.strip(), args)
+        self.assertEqual(self.journal.thread(ID)[1:], [])
+
+    def test_no_improve_refuses_agent_and_check(self):
+        self.arm()
+        (self.home / "operating/NO_IMPROVE").write_text("pause\n")
+        self.assertEqual(self.run_card(ID, "agent", "planner", "start")[0], 3)
+        self.assertEqual(self.run_card(ID, "check", "tests", "ok", "1")[0], 3)
+
+    def test_usage_documents_agent_and_check(self):
+        self.assertIn("agent <role> start|end", cli.CARD_USAGE)
+        self.assertIn("check tests|review ok|ko", cli.CARD_USAGE)
+
     def test_usage_documents_the_topic_option(self):
         self.assertIn("--topic conception", cli.CARD_USAGE)
 
