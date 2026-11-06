@@ -287,6 +287,9 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
                 raise
     closed = st["closed"] or (view.closure.reason if view is not None and view.state != "open" and view.closure else "")
     if closed:   # a finished card: its session takes nothing any more; what the Director wrote since is said, never lost
+        if view is not None and view.state == "closing" and any(c.what == "closed" for c in x.identities.tend(role)):
+            st["closed"] = closed   # its drain is over (the landing's last turn)
+            p.log(f"cards: {cid} closed ({closed})")
         if len(answers) > st["told"]:
             _mail(p, x, cid, "card-closed", f"carte {cid} fermée ({closed}) : réponse non remise : {_gist(answers[st['told']:])}. "
                   "Sa session ne reprend plus ; ouvrir une nouvelle carte si un travail reste à faire.")
