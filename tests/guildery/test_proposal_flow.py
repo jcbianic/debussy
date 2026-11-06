@@ -14,7 +14,7 @@ from guildery.repository.git import GitError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.proposal_flow import FlowRefused, ProposalFlow  # noqa: E402
+from guildery.service.proposal_flow import BoardMode, FlowRefused, ProposalFlow  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 11, 3, 12, 0, tzinfo=PARIS)
@@ -716,6 +716,35 @@ class Contexts(Case):
             self.declare({**TEMPO, "branches": {**TEMPO["branches"], "tag": bad}})
             (c,) = self.flow.contexts()
             self.assertEqual(c.tag, "", bad)
+
+    def test_board_cards_of_a_wired_context(self):
+        """A wired context has its own card mode (context_card_mode.<id> of workers.json, classic by default); the Guildery's
+        card_mode is untouched; an unwired or unknown context has none and refuses one."""
+        modes, workers = self.flow.modes, self.home / "operating/workers.json"
+        self.put("operating/workers.json", {"max_workers": 4, "card_mode": "classic"})
+        self.declare({**TEMPO, "status": "declared-not-wired"})
+        self.assertIsNone(modes.get("tempo"))
+        with self.assertRaises(FlowRefused) as e:
+            modes.set_cards("tempo", "orchestrated")
+        self.assertEqual((e.exception.kind, e.exception.field), ("conflict", "context"))
+        self.assertEqual(json.loads(workers.read_text()), {"max_workers": 4, "card_mode": "classic"})
+        self.declare({**TEMPO, "status": "wired"})
+        self.assertEqual(modes.get("tempo"), BoardMode("tempo", "local", "local", "classic"))
+        self.assertEqual(modes.set_cards("tempo", "orchestrated"), BoardMode("tempo", "local", "local", "orchestrated"))
+        self.assertEqual(json.loads(workers.read_text()), {"max_workers": 4, "card_mode": "classic", "context_card_mode": {"tempo": "orchestrated"}})
+        self.assertEqual(modes.get("tempo").cards, "orchestrated")
+        self.assertEqual(modes.get("self").cards, "classic")
+        with self.assertRaises(FlowRefused) as e:
+            modes.set_cards("tempo", "auto")
+        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "cards"))
+        self.put("operating/workers.json", {"context_card_mode": {"tempo": "nope", "other": "orchestrated"}})
+        self.assertEqual(modes.get("tempo").cards, "classic")
+        self.assertEqual(modes.set_cards("tempo", "classic").cards, "classic")
+        self.assertEqual(json.loads(workers.read_text()), {"context_card_mode": {"tempo": "classic", "other": "orchestrated"}})
+        with self.assertRaises(FlowRefused) as e:
+            modes.set_cards("nowhere", "classic")
+        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "context"))
+        self.assertIsNone(modes.get("nowhere"))
 
     def test_an_unusable_file_is_ignored_and_said_once(self):
         self.declare("{nope", "a.json")

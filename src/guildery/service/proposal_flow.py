@@ -1232,16 +1232,24 @@ class BoardModes:
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
     not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
     is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated, absent: orchestrated if the prompt is installed: BoardMode.cards). The production
-    contexts have none yet (None)."""
+    contexts have no place choice (local only) but a **wired** one has its own card mode, `context_card_mode.<id>` (classic by
+    default); a declared-only or unknown context has no mode (None)."""
 
     def __init__(self, flow: ProposalFlow):
         self._o = flow
 
+    def _wired(self, context: str) -> bool:
+        return any(c.id == context and c.wired for c in self._o.contexts())
+
     def get(self, context: str = "self") -> BoardMode | None:
-        """The mode of board `context` ("self" or "": the Guildery's own); None for any other. A missing file or key reads
-        « Local seulement », as the engine does."""
+        """The mode of board `context` ("self" or "": the Guildery's own; a wired context: local only, its own card mode); None
+        for any other. A missing file or key reads « Local seulement », as the engine does."""
         if context not in ("self", ""):
-            return None
+            if not self._wired(context):
+                return None
+            by = self._doc().get("context_card_mode")
+            cards = by.get(context) if isinstance(by, dict) else None
+            return BoardMode(context, "local", "local", cards if cards in CARD_MODES else "classic")
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
         cards = board_mode(doc.get("card_mode"), (self._o._home / ORCHESTRATOR).is_file())
@@ -1269,10 +1277,25 @@ class BoardModes:
 
     def set_cards(self, context: str, cards: str) -> BoardMode:
         """Board `context`'s card mode set: `cards` classic or orchestrated (`card_mode` of the file, as `bin/guildery card-mode`
-        writes it); every other key kept. Returns the mode in force. FlowRefused: another board or an unknown mode (invalid),
-        orchestrated while the orchestrator's prompt is not installed (conflict), the file unwritable (unavailable)."""
+        writes it); every other key kept. A wired context's own is `context_card_mode.<id>`. Returns the mode in force.
+        FlowRefused: an unknown board or mode (invalid), a declared context not wired (conflict), orchestrated while the
+        orchestrator's prompt is not installed (conflict, the Guildery's board), the file unwritable (unavailable)."""
         if context not in ("self", ""):
-            raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
+            if not any(c.id == context for c in self._o.contexts()):
+                raise FlowRefused("invalid", "ce board n'existe pas", "context")
+            if not self._wired(context):
+                raise FlowRefused("conflict", "ce contexte n'est pas câblé : pas de mode des cartes", "context")
+            if cards not in CARD_MODES:
+                raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
+            with self._o._lock:
+                doc = self._doc()
+                by = doc.get("context_card_mode")
+                doc["context_card_mode"] = {**(by if isinstance(by, dict) else {}), context: cards}
+                try:
+                    self._o._store.write(self._o._home / WORKERS, doc)
+                except OSError as e:
+                    raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+            return self.get(context)
         if cards not in CARD_MODES:
             raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
         if cards == "orchestrated" and not (self._o._home / ORCHESTRATOR).is_file():
