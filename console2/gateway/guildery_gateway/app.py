@@ -23,6 +23,7 @@ from . import release_commands as rc_mod
 from . import consumption as cons_mod
 from . import dag as dag_mod
 from . import switches as switches_mod
+from . import versions_view as versions_mod
 from . import voice as voice_mod
 from . import detail as detail_mod
 from . import extensions as ext_mod
@@ -242,6 +243,13 @@ async def incidents(days: str | None = None, cause: str | None = None, card: str
     except commands.Refused as r:
         return respond(r.receipt, r.status)
     return respond((await run_in_threadpool(inc_mod.view, *args)).dump())
+
+
+@app.get("/api/services")
+def services_versions(console: str | None = None) -> JSONResponse:
+    """Le commit de chaque pièce (console, passerelle, cœur et tick) et la pointe de origin/main (versions_view.py) : lecture seule, jamais le réseau dans la
+    requête. `console` : le commit du build de la console, que seule elle connaît ; ignoré s'il n'est pas un SHA."""
+    return respond(versions_mod.view(console).dump())
 
 
 @app.get("/api/settings")
