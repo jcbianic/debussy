@@ -47,7 +47,6 @@ modules and the ports are in `operating/architecture.md`.
 | `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
 | `ops/systemd/guildery-serve-demo.service` | the demo links (`bin/serve-demo`), `Restart=always` |
-| `ops/systemd/guildery-console.service` | the console v1, `Restart=always` (on ice, `operating/ice.md`: retired from the service, unit file kept with the v1 code) |
 | `ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
 | `ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
 
@@ -378,9 +377,9 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 ## Console
 > **Improvements concern the console v2** (`console2/` and its gateway: `console2/gateway/`, `bin/console2`, `bin/gateway`;
 > see `operating/architecture.md` § 4). **The console v1 (`bin/console`, `bridge/console/`) is on ice** (Director, 2026-11-03,
-> `operating/ice.md`): not served, its launchd agent uninstalled, its tests skipped; don't modify it or target it, unless the
-> Director asks for it explicitly. `theme: console` and `kind: ux` mean the v2. `bin/land` does not restart the v1's
-> `guildery-console` (not running: neither restarted nor judged). This section describes the v1 as it was; where it says « the
+> `operating/ice.md`): not served, no systemd unit nor launchd agent (removed, card 2026-11-06-d4), its tests skipped; don't modify it or target it, unless the
+> Director asks for it explicitly. `theme: console` and `kind: ux` mean the v2. `bin/land` restarts nothing for the v1
+> (only `bin/lib/` restarts the gateway and `guildery-console2`). This section describes the v1 as it was; where it says « the
 > console », read it as the v1 unless it names the v2.
 
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
@@ -453,7 +452,7 @@ that dictation: the draft is put back and the text comes at « stop » as before
 **Only in a secure
 context**: on plain `http://<LAN IP>:8905` the browser offers no microphone and
 the button does not show. To get it: `bin/tls` then
-`systemctl --user restart guildery-console` (once), install the authority on
+`systemctl --user restart guildery-console2` (once), install the authority on
 each device (`http://<LAN IP>:8905/ca.crt`, steps printed by `bin/tls`), open
 `https://<LAN IP>:8905/`; `http://localhost:8905` on the host is secure too.
 `POST /api/transcribe` (login, remote gate and `X-Guildery` like every POST):

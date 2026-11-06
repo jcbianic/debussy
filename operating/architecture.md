@@ -15,7 +15,7 @@ par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departm
 | Python 3.14 | le paquet `guildery` : toute la logique portée | `src/guildery/` |
 | Python « legacy » | modules de `bin/lib/*.py` (asks, factory, release_steps, verify_queue, remote, …) et scripts Python de `bin/` que le port n'a pas absorbés | `bin/lib/`, `bin/` |
 | Console v2 | front Nuxt 4 (Node 24) + passerelle FastAPI (Python 3.14, `uv`) | `console2/`, `console2/gateway/` |
-| Console v1 | `bin/console` (8 606 lignes) + `bridge/console/` (HTML, JS, CSS) | retirée du service, code conservé en attendant la décision du Directeur (voir `runtime.md`, § Console) |
+| Console v1 | `bin/console` (8 606 lignes) + `bridge/console/` (HTML, JS, CSS) | débranchée (ni unité systemd ni agent launchd, `bin/land` ne la redémarre pas), code conservé en attendant la décision du Directeur (voir `runtime.md`, § Console) |
 
 - **Python 3.14 est figé** par `.python-version` (`3.14`) et `pyproject.toml` (`requires-python = ">=3.14"`, `dependencies = []`,
   `[tool.uv] package = false`). Le paquet n'a aucune dépendance : pas d'environnement virtuel, `uv` ne sert qu'à trouver
@@ -242,7 +242,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 (`SupervisionBoard.overview`) et `POST /api/supervision/message` (un fichier `from: director` de `runtime/supervision/inbox/<to>/` par `Supervision.post`, aucun réveil ;
 409 sous NO_IMPROVE), `incidents.py` sert `GET /api/incidents?days&cause&card&board` (`Supervision.incidents` et `domain/incidents.aggregate`, comme
 `bin/guildery incidents --json`) ; leurs types sont dans `console2/contract-guildery/supervision.ts`. Pages : `/control/supervision`, `/control/incidents`. `loops.py` tient les tâches de fond de l'ancienne
-console (`watcher()` de `bin/console`) quand l'unité `guildery-console` est inactive (`GATEWAY_LOOPS=auto`). Plusieurs modules citent encore
+console (`watcher()` de `bin/console`) quand l'unité `guildery-console` (qui n'existe plus) est inactive (`GATEWAY_LOOPS=auto`). Plusieurs modules citent encore
 `bin/console` dans leurs commentaires (parité), aucun ne l'importe.
 Trois routes en lecture seule servent la définition du board `self` (`board_files.py` -> `BoardFiles`, MAPPING.md § 30) : `GET /api/board/{kind}/files` (la liste), `GET /api/board/{kind}/file?path=` (le texte brut) et `GET /api/board/{kind}/flow` (le board décrit par `board-self.yaml`) ; 404 pour tout le reste, 405 en écriture ; la console les relaie par `server/api/board/[kind]/{files,file,flow}.get.ts`.
 Une route en lecture seule sert la page Rôles et modèles (`roles.py` -> `RoleSettings`, MAPPING.md § 31) : `GET /api/roles` (capacité `roles-models`), relayée par `server/api/roles.get.ts`.

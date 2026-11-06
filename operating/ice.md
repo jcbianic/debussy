@@ -5,10 +5,11 @@ Ce qui est **conservé mais gelé** : le code reste dans le dépôt, rien ne le 
 
 ## La console v1 (décidé par le Directeur, 2026-11-03)
 
-- **Quoi** : `bin/console` (≈8 600 lignes), `bridge/console/*` (la page, ses scripts, ses styles), ses unités (`ops/systemd/guildery-console.service`,
-  `ops/launchd/app.guildery.console.plist`), et ses tests : `tests/console/*.py` (183 tests) et `tests/bin/test_console_*.py` (53 tests).
+- **Quoi** : `bin/console` (≈8 600 lignes), `bridge/console/*` (la page, ses scripts, ses styles), et ses tests : `tests/console/*.py` (183 tests) et `tests/bin/test_console_*.py` (53 tests).
 - **Pourquoi** : la console v2 (`console2/` + la passerelle Python) la remplace ; la passerelle n'importe plus `bin/console` (le module `v1.py` n'existe plus).
-- **État** : l'agent launchd de la console v1 est désinstallé sur cette machine ; ses tests sont **sautés par défaut**.
+- **État** : débranchée : plus d'unité systemd ni d'agent launchd (supprimés, carte 2026-11-06-d4), `bin/land` ne la redémarre pas, `bin/launchd`
+  ne la connaît plus ; ses tests sont **sautés par défaut**. Seul `bin/console passwd` reste utile, en attendant d'être porté : c'est le login de la v2.
+  Un Mac qui a encore l'ancien agent le retire à la main : `launchctl bootout gui/$(id -u)/app.guildery.console; rm ~/Library/LaunchAgents/app.guildery.console.plist`.
 - **Règle** : toute amélioration (carte, idée, proposition UX, correctif) vise la console v2 (`console2/` et sa passerelle) ; la v1 n'est ni
   modifiée ni ciblée, sauf demande explicite du Directeur (un correctif de sécurité, par exemple). Une carte dont les fichiers sont sous
   `bin/console` ou `bridge/console/` est recadrée sur la v2 ou refusée ; `theme: console` et `kind: ux` désignent la v2 (`AGENTS.md`,
