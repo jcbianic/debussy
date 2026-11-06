@@ -15,18 +15,22 @@
 The end is the land.ok; without one the card is live (a run is `running`, or the Director owes an answer: it runs to `now`) or
 it ends at the last thing the card left. A phase that cannot be closed stays open (`open`) and no end is invented.
 
-Beyond the journal's own kinds, three raw kinds are read here (the journal's readers ignore a kind they do not know):
-- `run` (engine): `held` (the reason text) says the pool was full when the session had to start or resume; the pool plein
-  lasts until the next run starts. Without run records, a `run` line with `started_at` (or `at`), `ended_at`, `cost_usd`,
-  `session`, `resumed_from`, `status` is a run record.
-- `agent` (orchestrator): `agent` (the type, `card-` optional), `title`, `started_at`, `ended_at` or `duration_s`, `cost_usd`,
-  `id`; `at` is when it was written (its end). When the journal has any, they replace the DAG's sub-agents.
-- `check` (orchestrator): `name`, `ok`, `count`, `duration_s`.
+Besides the journal's own kinds, the three timing lines `card_log` defines are read here, in the shape it gives them:
+- `run` (engine): `event` start|resume|held|told|delivered, `run` (the run's id), `why`. `held` (`why` the reason, « pool plein »
+  when it has none; one line per streak) says the pool was full when the session had to start or resume: it lasts until the
+  next run starts. `resume` is the resume signal (when the journal has any `start` or `resume` line it says them, else the run
+  records' every run after the first). `told` marks a moment and says nothing more. A run's duration and cost come from the run
+  records; with none, a `start` or `resume` line opens a coarse run that the next `held` or `delivered` line (or the next run) ends.
+- `agent` (orchestrator): `role`, `state` start|end, `cost_usd` (on the end), `note`. An `end` pairs with the earliest open `start`
+  of the same role: that is the agent's start, end and duration; a `start` never ended is an agent still running (`open`, no end
+  yet: its time counts as work only while the card is live), an `end` with no `start` has no duration. When the journal has any
+  agent line, they replace the DAG's sub-agents.
+- `check` (orchestrator): `what` tests|review, `ok`, `text` (its label); it has no duration.
 
 The header of the journal (variant A) is the Timeline itself: `total_s`, `cost_usd`, the three parts `work_s` / `wait_s` /
 `system_s` (each phase has the same three), and `friction`, the count of each signal kind (`friction_count`: all but the resumes).
 
-Signals (friction): a refused or held landing, a resume (every run after the first), a « pool plein », a Director wait over
+Signals (friction): a refused or held landing, a resume (a `resume` line, else every run record after the first), a « pool plein », a Director wait over
 LONG_WAIT_S, and a free-text answer (a message outside a verdict).
 
 Cost: a resumed run's `cost_usd` is the session's cost so far, not its own: a run with the same `session` as an earlier one and a
@@ -52,7 +56,6 @@ OTHER = "autre"
 LONG_WAIT_S = 20 * 60          # a Director wait over this is friction
 SIGNALS = ("refused", "held", "resume", "long_wait", "free_text")   # also the order of two signals of the same instant
 DETAIL_MAX = 300
-_RAW_KINDS = ("run", "agent", "check")
 _LAND_CODE = {"worktree": 1, "lock": 1, "usage": 1, "conflict": 2, "test": 3, "tests": 3}   # bin/land's exit codes by reason (as card_dag's)
 _TESTS = re.compile(r"tests:\s*\d+\s*\(\s*([0-9.]+)\s*s")
 _BY_FOLD: dict[str, str] = {}
@@ -85,6 +88,7 @@ class Agent:
     cost_usd: float | None         # already inside the runs' cost
     id: str = ""
     source: str = "dag"            # journal | dag
+    open: bool = False             # started and not ended (a journal agent still running)
 
 
 @dataclass(frozen=True)
@@ -220,20 +224,17 @@ def _overlap(iv: list[tuple[float, float]], a: float, b: float) -> float:
 # --- the journal ---------------------------------------------------------------------------------
 
 def _lines(entries: Sequence) -> list[tuple[datetime, dict]]:
-    """The valid lines since the last `armed`, with their instant: the journal's own kinds that pass `card_log`, and the raw ones."""
+    """The valid lines since the last `armed`, with their instant: those that pass `card_log`'s `entry_faults`."""
     out: list[tuple[datetime, dict]] = []
     for e in entries:
         if not isinstance(e, Mapping):
             continue
         e = dict(e)
-        raw = e.get("kind") in _RAW_KINDS
-        t = _t(e.get("at")) if raw and isinstance(e.get("at"), str) else None
-        if raw and t is None or not raw and card_log.entry_faults(e):
+        if card_log.entry_faults(e):
             continue
-        t = t or moment.parse(e["at"])
         if e["kind"] == "armed":
             out = []
-        out.append((t, e))
+        out.append((moment.parse(e["at"]), e))
     return out
 
 
@@ -286,25 +287,44 @@ def _attempts(lands: Sequence, start: datetime) -> list[Attempt]:
 
 
 def _records(runs: Sequence, lines: list[tuple[datetime, dict]]) -> list[dict]:
-    """The run records, by start: the `runs` given, else the journal's `run` lines that are runs (not a pool plein)."""
+    """The run records, by start: the `runs` given, else a coarse run for each `start` or `resume` line, ended by the next `held` or `delivered`."""
     recs = [dict(r) for r in runs if isinstance(r, Mapping)]
     if not recs:
-        recs = [{**e, "started_at": e.get("started_at") or e["at"]} for _, e in lines if e["kind"] == "run" and not e.get("held")]
+        cur = None
+        for _, e in (x for x in lines if x[1]["kind"] == "run"):
+            if e["event"] in ("start", "resume"):
+                recs += [cur] if cur else []
+                cur = {"id": e.get("run") or "", "started_at": e["at"]}
+            elif e["event"] in ("held", "delivered") and cur:
+                recs.append({**cur, "ended_at": e["at"]})
+                cur = None
+        recs += [cur] if cur else []
     return sorted((r for r in recs if _t(r.get("started_at"))), key=lambda r: _t(r["started_at"]))
 
 
-def _agents(agents: Sequence, lines: list[tuple[datetime, dict]]) -> list[Agent]:
-    mine = []
+def _journal_agents(lines: list[tuple[datetime, dict]]) -> list[Agent]:
+    """Each `end` paired with the earliest open `start` of its role; a start left open is a running agent, an end alone has no duration."""
+    pending: dict[str, list[tuple[datetime, dict]]] = {}
+    out: list[tuple[datetime, Agent]] = []
     for t, e in lines:
         if e["kind"] != "agent":
             continue
-        dur = e.get("duration_s") if _num(e.get("duration_s")) else None
-        end = _t(e.get("ended_at")) or t
-        start = _t(e.get("started_at")) or (datetime.fromtimestamp(end.timestamp() - dur, end.tzinfo) if dur is not None else None)
-        kind = str(e.get("agent") or e.get("type") or "agent")
-        mine.append(Agent(kind[5:] if kind.startswith("card-") else kind, str(e.get("title") or e.get("label") or kind), start, end,
-                          dur if dur is not None else (end - start).total_seconds() if start else None,
-                          e.get("cost_usd") if _num(e.get("cost_usd")) else None, str(e.get("id") or ""), "journal"))
+        role = e["role"]
+        if e["state"] == "start":
+            pending.setdefault(role, []).append((t, e))
+            continue
+        began = pending[role].pop(0) if pending.get(role) else None
+        note = e.get("note") or (began[1].get("note") if began else None)
+        cost = e.get("cost_usd") if _num(e.get("cost_usd")) else None
+        out.append((began[0] if began else t, Agent(role, str(note or role), began[0] if began else None, t,
+                                                   (t - began[0]).total_seconds() if began else None, cost, "", "journal")))
+    out += [(t, Agent(role, str(e.get("note") or role), t, None, None, None, "", "journal", True))
+            for role, started in pending.items() for t, e in started]
+    return [a for _, a in sorted(out, key=lambda x: x[0])]
+
+
+def _agents(agents: Sequence, lines: list[tuple[datetime, dict]]) -> list[Agent]:
+    mine = _journal_agents(lines)
     if mine:
         return mine
     for a in agents:
@@ -321,8 +341,7 @@ def _agents(agents: Sequence, lines: list[tuple[datetime, dict]]) -> list[Agent]
 
 
 def _checks(lines: list[tuple[datetime, dict]]) -> list[Check]:
-    return [Check(t, str(e.get("name") or e.get("label") or "check"), e["ok"] if isinstance(e.get("ok"), bool) else None,
-                  e["duration_s"] if _num(e.get("duration_s")) else None) for t, e in lines if e["kind"] == "check"]
+    return [Check(t, e["text"], e["ok"], None) for t, e in lines if e["kind"] == "check"]
 
 
 def _transitions(lines: list[tuple[datetime, dict]], start: datetime) -> list[tuple[datetime, str, str]]:
@@ -416,7 +435,7 @@ def timeline(entries: Sequence, runs: Sequence, lands: Sequence, agents: Sequenc
                          str(r.get("status") or ""), str(r.get("session") or "")) for i, r in enumerate(recs))
 
     waits = _merge((w.start.timestamp(), w.end.timestamp()) for w in done)
-    working = _merge(spans + [(a.start.timestamp(), a.end.timestamp()) for a in ags if a.start and a.end]
+    working = _merge(spans + [(a.start.timestamp(), (a.end or (end if live else a.start)).timestamp()) for a in ags if a.start]
                      + [(a.at.timestamp() - a.tests_s, a.at.timestamp()) for a in attempts if a.tests_s]
                      + [(c.at.timestamp() - c.duration_s, c.at.timestamp()) for c in checks if c.duration_s])
     working = _minus(working, waits)
@@ -424,12 +443,14 @@ def timeline(entries: Sequence, runs: Sequence, lands: Sequence, agents: Sequenc
     held: list[Signal] = []
     run_starts = sorted(s for s, _ in spans)
     for t, e in lines:
-        if e["kind"] == "run" and e.get("held"):
+        if e["kind"] == "run" and e["event"] == "held":
             nxt = next((s for s in run_starts if s > t.timestamp()), None)
-            held.append(Signal("held", t, _cut(e["held"], 120) if isinstance(e["held"], str) else "pool plein",
-                               nxt - t.timestamp() if nxt else None))
+            held.append(Signal("held", t, _cut(e.get("why"), 120) or "pool plein", nxt - t.timestamp() if nxt else None))
+    said = any(e["kind"] == "run" and e["event"] in ("start", "resume") for _, e in lines)
+    resumes = [Signal("resume", t, _cut(e.get("why"), 80) or e.get("run") or "reprise") for t, e in lines if e["kind"] == "run" and e["event"] == "resume"] \
+        if said else [Signal("resume", r.start, f"run {r.n}") for r in run_list[1:]]
     signals = held + [Signal("refused", a.at, a.reason or a.outcome) for a in attempts if a.outcome != "ok"] \
-        + [Signal("resume", r.start, f"run {r.n}") for r in run_list[1:]] \
+        + resumes \
         + [Signal("long_wait", w.start, w.kind, w.seconds) for w in done if w.seconds > LONG_WAIT_S] \
         + [Signal("free_text", t, _cut(e.get("text"), 80)) for t, e in lines
            if e["kind"] == "answer" and e.get("verdict") is None and e.get("question") is None]

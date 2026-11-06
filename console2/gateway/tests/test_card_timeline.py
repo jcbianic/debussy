@@ -101,11 +101,11 @@ def test_a_classic_card_has_no_timeline_and_keeps_its_journal(client):
 
 def test_a_run_agent_or_check_line_of_the_journal_is_not_an_exchange(client):
     """`card_log` accepte ces lignes (`thread` les garde, avec leurs champs obligatoires `event`, `role`/`state`, `what`/`text`) : Échanges les saute au lieu de
-    lever (`kind` est un Literal) et card_time les lit (ici avec les champs de durée qu'il attend encore)."""
-    card(jl("10:20", "run", event="start", started_at=at("10:00"), ended_at=at("10:10"), cost_usd=1.0, session=SESSION),
-         jl("10:30", "agent", role="planner", state="end", agent="card-planner", title="planifier", started_at=at("10:10"), ended_at=at("10:20"),
-            cost_usd=0.1, id="p1"),
-         jl("10:35", "check", what="tests", ok=True, text="vert", name="tests", duration_s=60.0))
+    lever (`kind` est un Literal) et card_time les lit."""
+    card(jl("10:20", "run", "engine", event="start", run="card-run-1", why="réveil"),
+         jl("10:25", "agent", role="planner", state="start"),
+         jl("10:30", "agent", role="planner", state="end", cost_usd=0.1, note="planifier"),
+         jl("10:35", "check", what="tests", ok=True, text="vert"))
     runs()
     r = client.get(f"/api/card/{ID}")
     assert r.status_code == 200, r.text
@@ -114,3 +114,4 @@ def test_a_run_agent_or_check_line_of_the_journal_is_not_an_exchange(client):
     assert d["timeline"]["totalSec"] == 130 * 60
     # l'agent écrit au journal remplace les sous-agents du transcript
     assert [(g["type"], g["source"]) for ph in d["timeline"]["phases"] for g in ph["agents"]] == [("planner", "journal")]
+    assert [(g["label"], g["durationSec"], g["costUsd"]) for ph in d["timeline"]["phases"] for g in ph["agents"]] == [("planifier", 300, pytest.approx(0.1))]

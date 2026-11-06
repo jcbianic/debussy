@@ -176,6 +176,22 @@ class D5(unittest.TestCase):
         self.assertAlmostEqual(self.tl.wait_s / self.tl.total_s, 3482 / 11861)
 
 
+class D5WithTheEngineAndOrchestratorLines(unittest.TestCase):
+    def test_the_real_run_agent_and_check_lines_change_none_of_the_d5_numbers(self):
+        extra = [jl("10:59:57", "run", "engine", event="start", run="r1")] \
+            + [jl(r["started_at"][11:19], "run", "engine", event="resume", run=r["id"], why="réponse du Director") for r in D5_RUNS[1:]] \
+            + [jl("12:27:30", "run", "engine", event="told", run="r3"), jl("14:18:24", "run", "engine", event="delivered", run="r8"),
+               jl("11:40:00", "agent", role="implementer", state="start"), jl("12:20:00", "agent", role="implementer", state="end", cost_usd=1.2),
+               jl("12:30:00", "check", what="tests", ok=True, text="tests verts")]
+        entries = sorted(D5_ENTRIES + extra, key=lambda e: e["at"])
+        tl, ref = T.timeline(entries, D5_RUNS, D5_LANDS, [], NOW), d5()
+        self.assertEqual((tl.total_s, tl.wait_s, tl.work_s, tl.system_s), (ref.total_s, ref.wait_s, ref.work_s, ref.system_s))
+        self.assertEqual([(p.label, p.duration_s, p.work_s, p.wait_s) for p in tl.phases], [(p.label, p.duration_s, p.work_s, p.wait_s) for p in ref.phases])
+        self.assertAlmostEqual(tl.cost_usd, ref.cost_usd)
+        self.assertEqual(dict(tl.friction), dict(ref.friction))   # the resumes are the lines' now: still 7
+        self.assertEqual([(a.type, a.duration_s) for p in tl.phases for a in p.agents], [("implementer", 2400)])
+
+
 class Rules(unittest.TestCase):
     def test_a_free_or_old_label_is_autre_and_adjacent_ones_merge(self):
         entries = [armed(), jl("10:10:00", "phase", label="conception"), jl("10:20:00", "phase", label="implementation"),
@@ -216,15 +232,47 @@ class Rules(unittest.TestCase):
         self.assertEqual(tl.wait_s, 1200 + 1260)
         self.assertEqual([(s.kind, s.seconds) for s in tl.signals], [("long_wait", 1260)])
 
-    def test_pool_plein_is_a_run_line_with_held_and_lasts_until_the_next_run(self):
-        entries = [armed(), jl("10:03:00", "run", "engine", held="pool plein pour l'auto-amélioration (3/3)")]
+    def test_pool_plein_is_a_run_line_of_event_held_and_lasts_until_the_next_run(self):
+        entries = [armed(), jl("10:03:00", "run", "engine", event="held", why="pool plein pour l'auto-amélioration (3/3)")]
         runs = [rec(1, "10:00:00", "10:02:00", 1.0), rec(2, "10:12:00", "10:20:00", 1.5)]
         tl = T.timeline(entries, runs, [land("10:30:00", "land.ok")], [], NOW)
         held = [s for s in tl.signals if s.kind == "held"]
         self.assertEqual([(s.at, s.seconds) for s in held], [(dt("10:03:00"), 540)])
-        self.assertIn("pool plein", held[0].label)
+        self.assertEqual(held[0].label, "pool plein pour l'auto-amélioration (3/3)")
         self.assertEqual(dict(tl.friction)["held"], 1)
         self.assertEqual(tl.held_s, 540)
+
+    def test_a_held_line_with_no_reason_says_pool_plein(self):
+        entries = [armed(), jl("10:03:00", "run", "engine", event="held")]
+        tl = T.timeline(entries, [rec(1, "10:00:00", "10:02:00", 1.0), rec(2, "10:12:00", "10:20:00", 1.5)], [land("10:30:00", "land.ok")], [], NOW)
+        self.assertEqual([s.label for s in tl.signals if s.kind == "held"], ["pool plein"])
+
+    def test_the_run_lines_say_the_resumes_and_the_records_keep_the_time_and_the_cost(self):
+        entries = [armed(), jl("10:00:00", "run", "engine", event="start", run="r1"),
+                   jl("10:12:00", "run", "engine", event="resume", run="r2", why="réponse du Director"),
+                   jl("10:20:00", "run", "engine", event="delivered", run="r2"), jl("10:21:00", "run", "engine", event="told", run="r2")]
+        runs = [rec(1, "10:00:00", "10:02:00", 1.0), rec(2, "10:12:00", "10:20:00", 1.5)]
+        tl = T.timeline(entries, runs, [land("10:30:00", "land.ok")], [], NOW)
+        self.assertEqual([(s.kind, s.at, s.label) for s in tl.signals], [("resume", dt("10:12:00"), "réponse du Director")])   # one, not one per record too
+        self.assertEqual(dict(tl.friction)["resume"], 1)
+        self.assertEqual((tl.work_s, tl.cost_usd), (120 + 480, 1.5))   # the records' times and cost, not the lines'
+
+    def test_with_no_run_record_the_run_lines_give_a_coarse_start_and_end(self):
+        entries = [armed(), jl("10:00:00", "run", "engine", event="start"), jl("10:03:00", "run", "engine", event="held", why="pool plein"),
+                   jl("10:12:00", "run", "engine", event="resume"), jl("10:20:00", "run", "engine", event="delivered")]
+        tl = T.timeline(entries, [], [land("10:30:00", "land.ok")], [], NOW)
+        self.assertEqual((tl.work_s, tl.system_s, tl.total_s), (180 + 480, 1800 - 660, 1800))
+        self.assertEqual([(r.start, r.end) for r in tl.runs], [(dt("10:00:00"), dt("10:03:00")), (dt("10:12:00"), dt("10:20:00"))])
+        self.assertEqual([(s.kind, s.seconds) for s in tl.signals], [("held", 540), ("resume", None)])
+        self.assertIsNone(tl.cost_usd)
+
+    def test_the_invented_legacy_shape_is_not_read(self):
+        entries = [armed(), jl("10:03:00", "run", "engine", held="pool plein"), jl("10:05:00", "run", "engine", started_at=at("10:00:00"), ended_at=at("10:04:00")),
+                   jl("10:12:00", "agent", agent="implementer", title="x", started_at=at("10:06:00"), duration_s=360),
+                   jl("10:20:00", "check", name="tests rapides", ok=True, duration_s=38)]
+        tl = T.timeline(entries, [], [land("10:30:00", "land.ok")], [], NOW)
+        self.assertEqual((tl.signals, tl.runs, tl.work_s), ((), (), 0))
+        self.assertEqual((tl.phases[0].agents, tl.phases[0].checks), ((), ()))
 
     def test_a_run_cost_is_split_across_phases_in_proportion_to_its_time(self):
         entries = [armed(), jl("10:20:00", "phase", label="implémentation")]
@@ -239,14 +287,41 @@ class Rules(unittest.TestCase):
     def test_the_journal_agent_lines_win_over_the_dag_agents(self):
         dag = [{"agent_type": "card-implementer", "agent_id": "a1", "started_at": at("10:05:00"), "ended_at": at("10:09:00"), "duration_s": 240,
                 "description": "du DAG", "usage": {"costUsd": 0.5}}]
-        lines = [jl("10:12:00", "agent", agent="implementer", title="tranche 1", started_at=at("10:06:00"), duration_s=360, cost_usd=0.7, id="a9")]
+        lines = [jl("10:06:00", "agent", role="implementer", state="start"),
+                 jl("10:12:00", "agent", role="implementer", state="end", cost_usd=0.7, note="tranche 1")]
         entries = [armed(), jl("10:01:00", "phase", label="implémentation")] + lines
         tl = T.timeline(entries, [], [land("10:30:00", "land.ok")], dag, NOW)
         agents = by_label(tl, "implémentation").agents
-        self.assertEqual([(a.type, a.label, a.duration_s, a.cost_usd, a.source) for a in agents], [("implementer", "tranche 1", 360, 0.7, "journal")])
+        self.assertEqual([(a.type, a.label, a.start, a.end, a.duration_s, a.cost_usd, a.source) for a in agents],
+                         [("implementer", "tranche 1", dt("10:06:00"), dt("10:12:00"), 360, 0.7, "journal")])
         tl = T.timeline([armed(), jl("10:01:00", "phase", label="implémentation")], [], [land("10:30:00", "land.ok")], dag, NOW)
         agents = by_label(tl, "implémentation").agents
         self.assertEqual([(a.type, a.duration_s, a.cost_usd, a.source) for a in agents], [("implementer", 240, 0.5, "dag")])
+
+    def test_each_agent_end_pairs_with_the_earliest_open_start_of_its_role(self):
+        entries = [armed(), jl("10:01:00", "phase", label="implémentation"),
+                   jl("10:10:00", "agent", role="implementer", state="start"), jl("10:12:00", "agent", role="reviewer", state="start"),
+                   jl("10:20:00", "agent", role="implementer", state="end", cost_usd=0.4),
+                   jl("10:25:00", "agent", role="implementer", state="start"), jl("10:28:00", "agent", role="reviewer", state="end"),
+                   jl("10:40:00", "agent", role="implementer", state="end", cost_usd=0.9, note="tranche 2")]
+        tl = T.timeline(entries, [], [land("11:00:00", "land.ok")], [], NOW)
+        agents = by_label(tl, "implémentation").agents
+        self.assertEqual([(a.type, a.label, a.start, a.end, a.duration_s, a.cost_usd, a.open) for a in agents], [
+            ("implementer", "implementer", dt("10:10:00"), dt("10:20:00"), 600, 0.4, False),
+            ("reviewer", "reviewer", dt("10:12:00"), dt("10:28:00"), 960, None, False),
+            ("implementer", "tranche 2", dt("10:25:00"), dt("10:40:00"), 900, 0.9, False)])
+        self.assertEqual(tl.work_s, 1800)    # 10:10 -> 10:40, the agents overlapping once
+        self.assertEqual(tl.cost_usd, None)  # an agent's cost is informational: the cost comes from the run records
+
+    def test_an_unpaired_start_is_an_agent_still_running_and_an_unpaired_end_has_no_duration(self):
+        entries = [armed(), jl("10:01:00", "phase", label="revue"), jl("10:05:00", "agent", role="reviewer", state="end", cost_usd=0.2),
+                   jl("10:10:00", "agent", role="prover", state="start")]
+        now = datetime.fromisoformat(at("10:30:00"))
+        tl = T.timeline(entries, [rec(1, "10:00:00", None, 1.0, status="running")], [], [], now)
+        ended, running = by_label(tl, "revue").agents
+        self.assertEqual((ended.type, ended.start, ended.end, ended.duration_s, ended.cost_usd, ended.open), ("reviewer", None, dt("10:05:00"), None, 0.2, False))
+        self.assertEqual((running.type, running.start, running.end, running.duration_s, running.open), ("prover", dt("10:10:00"), None, None, True))
+        self.assertTrue(tl.live)
 
     def test_a_subagent_of_the_dag_is_read_as_it_is(self):
         sub = Subagent(agent_id="a1", agent_type="card-reviewer", description="revue", started_at=at("10:05:00"), ended_at=at("10:07:00"),
@@ -255,13 +330,13 @@ class Rules(unittest.TestCase):
         (a,) = by_label(tl, "revue").agents
         self.assertEqual((a.type, a.duration_s, a.cost_usd, a.start, a.end), ("reviewer", 120, 0.25, dt("10:05:00"), dt("10:07:00")))
 
-    def test_check_lines_are_read_and_their_time_is_work(self):
+    def test_a_check_line_is_labelled_by_its_text_and_has_no_duration(self):
         entries = [armed(), jl("10:01:00", "phase", label="revue"),
-                   jl("10:20:00", "check", name="tests rapides", ok=True, count=197, duration_s=38)]
+                   jl("10:20:00", "check", what="tests", ok=True, text="197 tests verts"), jl("10:25:00", "check", what="review", ok=False, text="deux points à reprendre")]
         tl = T.timeline(entries, [], [land("10:30:00", "land.ok")], [], NOW)
-        (c,) = by_label(tl, "revue").checks
-        self.assertEqual((c.label, c.ok, c.duration_s), ("tests rapides", True, 38))
-        self.assertEqual(tl.work_s, 38)
+        self.assertEqual([(c.label, c.ok, c.duration_s) for c in by_label(tl, "revue").checks],
+                         [("197 tests verts", True, None), ("deux points à reprendre", False, None)])
+        self.assertEqual(tl.work_s, 0)
 
     def test_an_old_journal_gets_no_invented_end(self):
         entries = [armed(), jl("10:30:00", "phase", label="relecture"), jl("10:45:00", "say", type="update", text="Je relis")]
