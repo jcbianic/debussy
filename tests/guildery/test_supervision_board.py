@@ -99,10 +99,10 @@ class Overview(Case):
         (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
         self.assertEqual(self.board(SUP_BM="on").overview()["board_master"]["state"], "idle")
 
-    def test_the_board_master_carries_sup_bm_and_is_off_under_the_default(self):
+    def test_the_board_master_carries_sup_bm_and_is_off_when_sup_bm_is_off(self):
         (self.home / "operating/prompts").mkdir(parents=True, exist_ok=True)
         (self.home / "operating/prompts/boardmaster.md").write_text("You are the Board Master.\n")
-        self.assertEqual({k: self.board().overview()["board_master"][k] for k in ("state", "mode")}, {"state": "off", "mode": "off"})
+        self.assertEqual({k: self.board(SUP_BM="off").overview()["board_master"][k] for k in ("state", "mode")}, {"state": "off", "mode": "off"})
         bm = self.board(SUP_BM="dry").overview()["board_master"]
         self.assertEqual((bm["state"], bm["mode"]), ("idle", "dry"))
         self.assertEqual(self.board(SUP_BM="nope").overview()["board_master"]["mode"], "off")

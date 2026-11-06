@@ -43,7 +43,9 @@ class GuilderyInstance(unittest.TestCase):
         self.assertNotIn(gw, ("8910",))
 
     def test_inklyne_context_and_sidebar(self):
-        ctx = json.loads((SRC / "contexts/inklyne.json").read_text())
+        # disabled by the Director (eeffce66): kept as inklyne.json.disabled, so the instance does not load it
+        self.assertFalse((SRC / "contexts/inklyne.json").exists())
+        ctx = json.loads((SRC / "contexts/inklyne.json.disabled").read_text())
         self.assertEqual((ctx["id"], ctx["repo"]["github"]), ("inklyne", "jcbianic/inklyne"))
         ids = [s["id"] for s in ctx["workflow"]["steps"]]
         self.assertIn("framing", ids)
