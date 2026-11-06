@@ -15,7 +15,7 @@ from guildery.domain import role_settings as rs  # noqa: E402
 
 CONF = {"MODEL_scout": "claude-haiku-4-5", "MODEL_default": "claude-sonnet-5-5", "MODEL_slow": "claude-opus-5-5",
         "SESSION_BUDGET_USD": "5", "BUILD_MODEL": "default", "BUILD_EFFORT": "high", "BUILD_ALERT_USD": "10",
-        "BUILD_HARD_USD": "30", "CARD_RUN_BUDGET_USD": "20", "CARD_BUDGET_USD": "60", "CARD_REBASE_BUDGET_USD": "3"}
+        "BUILD_HARD_USD": "30", "CARD_RUN_BUDGET_USD": "20", "CARD_BUDGET_USD": "60"}
 POLICY = {"_doc": "x",
           "grill": {"model": "slow", "effort": "high"},
           "committee": {"model": "slow"},
@@ -33,11 +33,11 @@ def by_key(policy=POLICY, conf=CONF, workers=None):
 
 
 class Listing(unittest.TestCase):
-    def test_the_template_lists_the_18_model_policy_keys_in_file_order(self):
+    def test_the_template_lists_the_17_model_policy_keys_in_file_order(self):
         real = json.loads((ROOT / "operating" / "model-policy.json").read_text())
         roles = rs.template(real, CONF).roles
         self.assertEqual([r.key for r in roles],
-                         ["grill", "grill-judge", "shaper", "release-review", "postmortem", "improve", "card", "card-rebase",
+                         ["grill", "grill-judge", "shaper", "release-review", "postmortem", "improve", "card",
                           "committee", "governor-ops", "build", "review", "straighten", "compact", "demo", "tm", "boardmaster", "dispatch"])
 
     def test_a_role_carries_its_department_and_the_id_of_its_model(self):
@@ -121,23 +121,6 @@ class Budget(unittest.TestCase):
         self.assertEqual((c.budget.value, c.budget.source), (20, "guildery.conf CARD_RUN_BUDGET_USD"))
         self.assertEqual((c.total.value, c.total.source), (60, "guildery.conf CARD_BUDGET_USD"))
         self.assertIsNone(by_key()["grill"].total)
-
-    def test_card_rebase_takes_its_own_key_budget_and_no_card_total(self):
-        real = json.loads((ROOT / "operating" / "model-policy.json").read_text())
-        t = rs.template(real, CONF)
-        r = t.for_role("card-rebase-2026-11-06-d2")
-        self.assertEqual((r.key, r.effort.value, r.model.value), ("card-rebase", "medium", "default"))
-        self.assertEqual((r.budget.value, r.budget.source), (3, "guildery.conf CARD_REBASE_BUDGET_USD"))
-        self.assertIsNone(r.total)
-        self.assertEqual(t.for_role("card-2026-11-06-d2").key, "card")   # the orchestrator keeps its own
-        self.assertEqual(t.for_role("card-2026-11-06-d2").budget.source, "guildery.conf CARD_RUN_BUDGET_USD")
-
-    def test_card_rebase_budget_follows_the_conf_and_has_a_default(self):
-        real = json.loads((ROOT / "operating" / "model-policy.json").read_text())
-        r = rs.template(real, {**CONF, "CARD_REBASE_BUDGET_USD": "1.5"}).for_role("card-rebase-x")
-        self.assertEqual(r.budget.value, 1.5)
-        r = rs.template(real, {k: v for k, v in CONF.items() if k != "CARD_REBASE_BUDGET_USD"}).for_role("card-rebase-x")
-        self.assertEqual((r.budget.value, r.budget.source), (3, "défaut du tick (CARD_REBASE_BUDGET_USD absent)"))
 
     def test_a_supervisor_wake_is_capped_at_sup_wake_usd(self):
         policy = {**POLICY, "tm": {"model": "default", "effort": "low"}, "boardmaster": {"model": "default"}}

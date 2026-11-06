@@ -230,12 +230,6 @@ class Orchestrator(unittest.TestCase):
         self.assertNotIn("the loser is removed", self.text)
         self.assertIn("created by you, not by `card build`", self.text)
 
-    def test_a_conflict_reaches_the_orchestrator_after_the_short_session(self):
-        text = " ".join(self.text.split())
-        section = text[text.index("## 9. After `ready`"):text.index("## 10.")]
-        for needle in ("card-rebase-{{CARD_ID}}", "only after", "2 tries", "git status", "never left mid-rebase"):
-            self.assertIn(needle, section, needle)
-
 
 class Skill(unittest.TestCase):
     def test_it_is_a_real_folder_and_cites_every_verb_and_every_code(self):

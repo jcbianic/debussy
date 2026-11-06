@@ -7,7 +7,6 @@
   "postmortem":     {"model": "slow",    "effort": "high"},
   "improve":        {"model": "default", "effort": "high"},
   "card":           {"model": "default", "effort": "high"},
-  "card-rebase":    {"model": "default", "effort": "medium"},
   "committee":      {"model": "slow"},
   "governor-ops":   {"model": "default"},
   "build":          {"model": "default"},

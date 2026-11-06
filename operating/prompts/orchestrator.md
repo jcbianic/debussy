@@ -272,11 +272,9 @@ After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/g
 
 The tick lands the card with `bin/land`; its messages come to you as a restart (« Engine relay, not the Director »). By message:
 - **landed** (exit 0, the commit): `say update` « livrée » with what changed and the commit, end.
-- `2` (rebase conflicts): it reaches you **only after** the engine's short session `card-rebase-{{CARD_ID}}` failed or
-  left the branch where it was (2 tries a card; the message names it, or says « 2 tries spent »). Run `git status` in the
-  worktree first: it may hold an aborted rebase's leftovers, and it is never left mid-rebase. Then `card-implementer`
-  rebases `improve-{{CARD_ID}}` on `main` **in the worktree** and resolves
+- `2` (rebase conflicts): `card-implementer` rebases `improve-{{CARD_ID}}` on `main` **in the worktree** and resolves
   (where `main` removed or rewrote a file the branch also edits, `main` wins unless the card's point lives there).
+  A `2` comes to you only after the engine's short session `card-rebase-{{CARD_ID}}` failed (2 tries a card): `git status` first, the worktree is never left mid-rebase.
 - `3` (a check or a test failed): `card-implementer` fixes it, test first, commits.
 - `5` (reverted: a service did not come back): `git rebase --reapply-cherry-picks main`, fix, commit.
 - **preuve manquante**: deposit the note (`proof … --note`).

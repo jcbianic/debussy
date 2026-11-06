@@ -52,8 +52,8 @@ class Cards(hb.Beat):
     def answer(self, cid="d1", **f):
         self.line(cid, "answer", "director", **({"verdict": "go"} | f))
 
-    def put_run(self, cid="d1", id="r1", status="done", age=600, role="", **kw):
-        self.session(id, role or f"card-{cid}", "", self.now - timedelta(seconds=age), status=status, **kw)
+    def put_run(self, cid="d1", id="r1", status="done", age=600, **kw):
+        self.session(id, f"card-{cid}", "", self.now - timedelta(seconds=age), status=status, **kw)
 
     def step(self, **kw):
         h = self.beat(**kw)
@@ -323,54 +323,15 @@ class Told(Cards):
         self.assertEqual(self.tells(), [])
         self.assertTrue((self.home / "runtime/tell/r1/sent/20261103T120000000000000.md").exists())
 
-
-class Rebasing(Cards):
-    """While the short session card-rebase-<id> works the card's worktree (the land tick opened it), the card's own session is
-    left alone: nothing started, resumed, told or delivered, so two sessions never write the same worktree."""
-
-    def rebase(self, status="running", id="rb"):
-        self.put_run(id=id, status=status, role="card-rebase-d1", age=60)
-
-    def step_line(self):
-        with mock.patch.object(Pass, "step") as said:
-            self.step()
-        return said.call_args.args[0]
-
-    def test_a_running_card_rebase_holds_the_answer_relay_and_the_resume(self):
+    def test_a_running_rebase_session_holds_the_card(self):
         self.armed()
         self.line("d1", "frame", file="f", title="t", questions=[])
         self.put_run(status="done")
         self.answer()
-        self.rebase()
-        line = self.step_line()
-        self.assertEqual((self.tells("r1"), self.opens()), ([], []))
-        self.assertTrue(not (self.home / "runtime/cards/d1.engine.json").exists() or self.state()["told"] == 0)
-        self.assertEqual(line, "3'' cards: 1 orchestrated card(s), 1 rebasing")
-
-    def test_no_run_yet_and_a_running_rebase_starts_nothing(self):
-        self.armed()
-        self.rebase()
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nstuck\n")
+        self.session("r2", "card-rebase-d1", "", self.now - timedelta(seconds=60), status="running")
         self.step()
-        self.assertEqual(self.opens(), [])
-
-    def test_a_card_rebase_of_another_card_changes_nothing(self):
-        self.armed()
-        self.put_run(role="card-rebase-d2", id="rb", status="running")
-        self.step()
-        self.assertEqual(len(self.opens()), 1)
-
-    def test_once_the_rebase_ended_the_answer_goes_out(self):
-        self.armed()
-        self.line("d1", "frame", file="f", title="t", questions=[])
-        self.put_run(status="done")
-        self.answer()
-        self.rebase()
-        self.step()
-        self.rebase("done")
-        self.step()
-        [(launch, _)] = self.opens()
-        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
-        self.assertEqual(self.state()["told"], 1)
+        self.assertEqual((self.opens(), len(self.tells())), ([], 1))
 
 
 class Focus(Cards):

@@ -364,7 +364,7 @@ class TimingKinds(unittest.TestCase):
     """`run`, `agent` and `check`: the lines that time the card (the engine's runs, the sub-agents, the checks); the fold ignores them."""
     def test_the_closed_lists(self):
         self.assertEqual(L.PHASES, ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage"))
-        self.assertEqual(L.RUN_EVENTS, ("start", "resume", "held", "told", "delivered", "rebase"))
+        self.assertEqual(L.RUN_EVENTS, ("start", "resume", "held", "told", "delivered"))
         self.assertEqual(L.AGENT_ROLES, ("po", "architect", "planner", "implementer", "reviewer", "prover", "designer", "other"))
         self.assertEqual((L.AGENT_STATES, L.CHECKS), (("start", "end"), ("tests", "review")))
         self.assertTrue({"run", "agent", "check"} <= set(L.KINDS))
