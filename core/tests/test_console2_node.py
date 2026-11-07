@@ -34,11 +34,11 @@ class Console2Node(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("GUILDERY_HOME", "GUILDERY_STATE_HOME", "CONSOLE_CORE_URL", "NUXT_CORE_URL", "CONSOLE_BUILD_DIR")}
         env["CI"] = "true"
         with tempfile.TemporaryDirectory(prefix="console2-test.") as tmp:
-            files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "console2"],
+            files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "core/console2"],
                                    capture_output=True, check=True).stdout
             subprocess.run(["tar", "-C", str(ROOT), "--null", "-T", "-", "-cf", os.path.join(tmp, "c2.tar")], input=files, check=True)
             subprocess.run(["tar", "-C", tmp, "-xf", os.path.join(tmp, "c2.tar")], check=True)
-            cwd = os.path.join(tmp, "console2")
+            cwd = os.path.join(tmp, "core", "console2")
             key = _depcache.digest(os.path.join(cwd, "pnpm-lock.yaml"), os.path.join(cwd, "pnpm-workspace.yaml"), extra=subprocess.run(["pnpm", "-v"], capture_output=True, text=True).stdout)
             store = _depcache.cache_root() / ("pnpm-store-" + key)
             install = ["pnpm", "install", "--frozen-lockfile", "--store-dir", str(store)]
