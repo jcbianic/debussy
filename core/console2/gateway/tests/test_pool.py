@@ -9,7 +9,7 @@ from test_commands import gw, post, restore, signed_in, tree  # noqa: F401
 
 from guildery.repository.host_fake import FakeHost
 
-from guildery_gateway import release_cmd_switch as sw
+from guildery_gateway import switch_commands as sw
 from guildery_gateway import switches
 
 WORKERS = HOME / "operating/workers.json"

@@ -52,12 +52,12 @@ def test_a_context_link_opens_the_production_board_on_that_context(client):
 
 def test_adding_a_context_is_one_line_and_a_page_link_is_served_as_is():
     doc = {"title": "Production", "links": [{"label": "Tempo", "context": "tempo"}, {"label": "Data", "context": "data"},
-                                            {"label": "Releases", "to": "/releases"}]}
+                                            {"label": "Releases", "to": "/stats"}]}
     declare(doc)
     assert sidebar.view(["tempo", "data"])["links"] == [
         {"label": "Tempo", "to": "/board/production?context=tempo", "context": "tempo"},
         {"label": "Data", "to": "/board/production?context=data", "context": "data"},
-        {"label": "Releases", "to": "/releases"}]
+        {"label": "Releases", "to": "/stats"}]
     assert sidebar.view(["tempo", "data"])["icon"] == sidebar.DEFAULT_ICON   # sans icône : celle de la production
 
 
@@ -78,7 +78,7 @@ def test_a_link_to_an_undeclared_context_is_dropped_never_an_unfiltered_board():
     json.dumps({**BAR, "links": []}),
     json.dumps({**BAR, "links": "Tempo"}),
     json.dumps({**BAR, "links": [{"label": "Tempo"}]}),                                        # ni context ni to
-    json.dumps({**BAR, "links": [{"label": "Tempo", "context": "tempo", "to": "/releases"}]}),  # les deux
+    json.dumps({**BAR, "links": [{"label": "Tempo", "context": "tempo", "to": "/stats"}]}),  # les deux
     json.dumps({**BAR, "links": [{"label": "Ailleurs", "to": "//evil.example/x"}]}),            # une autre origine
     json.dumps({**BAR, "links": [{"label": "Ailleurs", "to": "https://evil.example/"}]}),
 ])

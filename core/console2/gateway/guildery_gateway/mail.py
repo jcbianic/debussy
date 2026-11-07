@@ -1,6 +1,6 @@
 """Le courrier du Directeur (lot F1) : les asks de `bridge/asks.md`, les conversations et leurs messages, lus par `guildery.service.talk`.
 
-Lecture seule ; l'écriture est `ReleaseFlow` (`ask-answer`, `ask-brief`, `mail-send`). Aucune règle n'est recopiée : les asks, la carte du lecteur, les conversations et leurs messages sont ceux de `Talk.overview()` et `Talk.thread()`.
+Lecture seule. Aucune règle n'est recopiée : les asks, la carte du lecteur, les conversations et leurs messages sont ceux de `Talk.overview()` et `Talk.thread()`.
 """
 from __future__ import annotations
 
@@ -84,9 +84,8 @@ def threads() -> list[dict]:
 
 
 def listing() -> dict:
-    from .release_commands import MAIL_KINDS, HANDLERS
     ov = service().overview()   # une seule lecture des messages pour les trois listes
-    return {"asks": _asks(ov), "threads": _threads(ov), "recipients": _recipients(ov), "commands": [k for k in MAIL_KINDS if k in HANDLERS]}
+    return {"asks": _asks(ov), "threads": _threads(ov), "recipients": _recipients(ov), "commands": []}   # l'écriture du courrier (ask-answer, ask-brief, mail-send) n'est plus servie
 
 
 def thread(tid: str) -> dict | None:

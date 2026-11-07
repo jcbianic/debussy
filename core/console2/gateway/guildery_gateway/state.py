@@ -18,7 +18,6 @@ from . import commands, journal, landing, production
 from . import thread as thread_mod
 from . import quota as quota_mod
 from . import stats as stats_mod
-from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import exchanges as exchanges_mod
 from . import supervision as supervision_mod
@@ -345,7 +344,7 @@ class Source:
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
             # `sidebar` : l'instance déclare une section de barre valable (sidebar.py), servie par GET /api/extensions.
-            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", "roles-models", *(["voice"] if voice_mod.available() else []),
+            features=["settings-read", "extensions-registry", "roles-models", *(["voice"] if voice_mod.available() else []),
                       *(["sidebar"] if sidebar_mod.view([p.id for p in prod]) else [])],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),

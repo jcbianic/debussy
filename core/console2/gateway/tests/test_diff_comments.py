@@ -80,9 +80,9 @@ def clean():
 @pytest.fixture()
 def client(monkeypatch):
     from fastapi.testclient import TestClient
-    from guildery_gateway import release_cmd_switch
+    from guildery_gateway import switch_commands
     from guildery_gateway.app import app
-    monkeypatch.setattr(release_cmd_switch, "_wake", lambda: None)
+    monkeypatch.setattr(switch_commands, "_wake", lambda: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
     cookie = signed_cookie(write_credentials())
     SOURCE.ttl = 0

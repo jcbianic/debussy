@@ -1,7 +1,7 @@
-"""F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu par `guildery.service.switches.Switches` et `guildery.service.budget.Budget` (la même lecture que l'écriture), dans les mêmes
+"""F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/switches.ts `SwitchesView`), lu par `guildery.service.switches.Switches` et `guildery.service.budget.Budget` (la même lecture que l'écriture), dans les mêmes
 fichiers-drapeaux que la page de la v1 (`guildery.domain.limits.FLAG_FILES` : pause, arrêt dur, orchestre, Discord, auto-amélioration, plus NO_VERIFY ;
-operating/budget.json), et les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
-est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py (et ReleaseFlow pour la ligne d'une release) ; `commands` n'annonce que celles qui
+operating/budget.json), et les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
+est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans switch_commands.py ; `commands` n'annonce que celles qui
 sont enregistrées."""
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ from guildery.domain.switches import FLAG_OF, LINE_LABELS, LINES, SWITCHES
 from guildery.service.budget import Budget
 from guildery.service.switches import Switches
 
-from . import pool as pool_mod, release_cmd_switch as rcs, releases
+from . import pool as pool_mod, switch_commands as rcs
 from .clock import iso, now_iso, utc
 from .models import View
 from .paths import state_home
-from .release_commands import HANDLERS
+from .extension_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
-LineName = Annotated[str, StringConstraints(pattern=r"^(improve|release:.+)$")]   # improve, ou release:<version ouverte>
-SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set", "services-restart")
+LineName = Annotated[str, StringConstraints(pattern=r"^improve$")]
+SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "budget-set", "pace-set", "pool-set", "services-restart")
 
 
 class SwitchView(View):
@@ -108,11 +108,6 @@ def _budget(home) -> BudgetView | None:
     return BudgetView(week=_level(b.week), fiveHour=_level(b.five_hour), maxWorkers=b.max_workers, note=b.note, by=b.by, at=iso(b.at) if b.at else None)
 
 
-def _release_lines() -> list[LineView]:
-    """Les lignes des releases ouvertes : ReleaseFlow (le dernier cache GitHub de la v1, les drapeaux operating/RELEASE_OFF/<version>)."""
-    return [LineView(line=r["line"], label=r["label"], enabled=r["enabled"], since=utc(r["since"]), text=r["text"]) for r in releases.flow().lines()]
-
-
 def view() -> SwitchesView:
     home = state_home()
     sw = Switches(home)
@@ -125,7 +120,6 @@ def view() -> SwitchesView:
     for line in LINES:
         off, since, text = _stop(sw, FLAG_OF[line])
         lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
-    lines += _release_lines()
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),
                         lines=lines, budget=_budget(home), pool=PoolView(**pool_mod.counts()), pace=rcs.pace(),
                         commands=[k for k in SWITCH_KINDS if k in HANDLERS] or None)

@@ -9,9 +9,9 @@ from test_commands import gw, post, restore, signed_in  # noqa: F401
 
 from guildery.repository.state_store import StateStore
 
-from guildery_gateway import release_cmd_services as svc
-from guildery_gateway import release_cmd_switch as sw
-from guildery_gateway import release_commands as rc
+from guildery_gateway import services_commands as svc
+from guildery_gateway import switch_commands as sw
+from guildery_gateway import extension_commands as rc
 from guildery_gateway import switches
 
 

@@ -6,7 +6,7 @@ le contrat n'a qu'une liste `steps` pour tout le snapshot) et, du dépôt `repo.
 fusionnée (14 jours) -> `rejected`. Une carte n'est posée que si son étape figure au workflow du contexte.
 
 Aucune écriture sur GitHub : seulement des lectures (ProposalFlow.read_context : `gh api` des issues, `gh pr list`), chacune bornée (--limit, délai).
-Les contextes et la lecture sont ceux du service (guildery.service.proposal_flow) ; ce module en fait des vues (cartes, ligne de la page Releases) et garde le cache.
+Les contextes et la lecture sont ceux du service (guildery.service.proposal_flow) ; ce module en fait des vues (cartes) et garde le cache.
 La lecture se fait HORS du recalcul du snapshot (un fil, un à la fois) et se garde TTL_S secondes : le snapshot ne lit que le cache.
 Une lecture qui échoue sur un délai, un 5xx ou le réseau est retentée une fois après RETRY_S secondes avant de conclure ; en échec, le contexte GARDE les dernières cartes
 lues avec succès (périmées) et UNE ligne de journal par échec, jamais une exception. L'état de la lecture (ok, périmé depuis, en échec et sa
@@ -31,7 +31,6 @@ from . import flow, journal
 from guildery.service.proposal_flow import FlowRefused
 
 from .models import CardView, Context, ContextReadView, StepView, View
-from .release_models import ProductionLineView, ProductionStepView
 
 TTL_S = 120.0          # durée de vie d'une lecture GitHub (la période de `gh` dans loops.py)
 WINDOW_DAYS = 14       # fusionnées / fermées : les 14 derniers jours
@@ -48,7 +47,6 @@ class ProdContext:
     repo: str | None
     pr_target: str | None
     steps: list[StepView]
-    train: list[dict] = field(default_factory=list)   # [{id, label, kind, manual?, reason?}] : voir train_of
     merge: str | None = None
     intake: bool = False                               # le contexte a des entrées (`intake`) : le bouton « Entrées » de son board
     tag: str = ""                                      # `branches.tag` : une carte native n'adopte que les PR dont la branche est `<id>-<tag>-…`
@@ -120,7 +118,7 @@ def forget() -> None:
 def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
-    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None, tag=c.tag,
+    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, intake=c.intake is not None, tag=c.tag,
                         steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
 
@@ -267,47 +265,6 @@ def read_ok(ctx: ProdContext) -> bool | None:
     with _lock:
         hit = _cache.get(ctx.id)
     return None if hit is None else hit[2]
-
-
-# ── la ligne du contexte sur la page Releases ──
-def _when(c: CardView) -> str:
-    return c.since[:10]
-
-
-def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
-    """Une ligne par contexte : son train, chaque étape dite par les cartes lues (`cards_of`) ; jamais simulée. Une étape que GitHub ne dit pas
-    (lecture pas faite ou en échec) est `locked` avec sa raison ; une promotion est `locked` avec la raison que déclare le fichier."""
-    cards = cards_of(ctx, wait or SYNC)
-    ok = read_ok(ctx)
-    by = {step: [c for c in cards if c.step == step] for step in MARK}
-    steps: list[ProductionStepView] = []
-    for t in ctx.train:
-        n, st, reason, at, waiting = 0, "locked", t.get("reason"), None, None
-        if t["kind"] == "promotion":
-            st, reason = "locked", t.get("reason") or "promotion manuelle"
-        elif not ctx.repo:
-            reason = "aucun dépôt déclaré"
-        elif ok is not True:
-            reason = "lecture GitHub en cours" if ok is None else "lecture GitHub indisponible"
-        else:
-            if t["kind"] == "work":
-                lst = by["framing"]
-                n, st, reason = len(lst), "active" if lst else "locked", f"{len(lst)} issue(s) ouverte(s)" if lst else "aucune issue ouverte"
-            elif t["kind"] == "pr":
-                lst = by["landing"] + by["review"]
-                manual = t.get("manual") or ctx.merge == "manual"
-                n, st = len(lst), ("you" if manual else "active") if lst else "locked"
-                waiting = n if st == "you" else None
-                reason = (f"{n} PR ouverte(s)" + (", fusion manuelle" if manual else "")) if lst else "aucune PR ouverte"
-            else:
-                lst = sorted(by["delivered"], key=lambda c: c.since, reverse=True)
-                n, st = len(lst), "done" if lst else "locked"
-                at = lst[0].since if lst else None
-                reason = f"{n} PR fusionnée(s) en {WINDOW_DAYS} j, la dernière {lst[0].task} le {_when(lst[0])}" if lst else f"aucune PR fusionnée en {WINDOW_DAYS} j"
-        steps.append(ProductionStepView(id=t["id"], label=t["label"], kind=t["kind"], status=st, done=n if st == "done" else 0, total=n,
-                                        progress=1.0 if st == "done" else 0.0, waiting=waiting, reason=reason, at=at, manual=True if t.get("manual") else None))
-    return ProductionLineView(id=f"ctx-{ctx.id}", context=ctx.id, label=ctx.label, repo=ctx.repo, base=ctx.pr_target, steps=steps,
-                              waiting=sum(x.waiting or 0 for x in steps))
 
 
 def context_views(contexts: list[ProdContext]) -> list[Context]:
