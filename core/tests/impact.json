@@ -794,9 +794,6 @@
    "tests/test_land.py",
    "tests/test_svc.py"
   ],
-  "extensions/vpn/serve-demo": [
-   "tests/bin/test_serve_demo.py"
-  ],
   "bin/spawn-drain": [
    "tests/test_spawn_drain.py",
    "tests/test_spawn_queue.py"
@@ -830,8 +827,15 @@
    "tests/test_tick_dry.py",
    "tests/test_ux_validation_gate.py"
   ],
-  "extensions/vpn/tls": [
-   "tests/test_console2_service.py"
+  "bin/lib/pyrun": [
+   "extensions/vpn/tests/test_serve_demo.py",
+   "extensions/vpn/tests/test_tls_launcher.py"
+  ],
+  "src/guildery/repository/host.py": [
+   "extensions/vpn/tests/test_demo.py"
+  ],
+  "src/guildery/repository/command.py": [
+   "extensions/vpn/tests/test_tls.py"
   ],
   "bin/usage": [
    "tests/test_doctor.py",
@@ -867,7 +871,6 @@
    "tests/bin/test_guildery_send.py",
    "tests/bin/test_release_close.py",
    "tests/bin/test_release_merge.py",
-   "tests/bin/test_serve_demo.py",
    "tests/lib/test_factory.py",
    "tests/lib/test_release_steps.py",
    "tests/test_auto_lot_closes.py",

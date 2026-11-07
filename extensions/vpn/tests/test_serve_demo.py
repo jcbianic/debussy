@@ -27,9 +27,11 @@ class ServeDemo(unittest.TestCase):
         self.home = tmp_home(self)
         (self.home / "bin").mkdir()
         (self.home / "bin/lib").mkdir()
-        for name in ("serve-demo", "lib/pyrun", "lib/python312"):   # the launcher, and what it runs through
+        for name in ("lib/pyrun", "lib/python312"):   # what the launcher runs through
             shutil.copy2(ROOT / "bin" / name, self.home / "bin" / name)
+        shutil.copy2(ROOT / "extensions/vpn/serve-demo", self.home / "bin/serve-demo")   # the launcher
         shutil.copytree(ROOT / "core/src", self.home / "src", ignore=shutil.ignore_patterns("__pycache__"))   # the guildery package it imports
+        shutil.copytree(ROOT / "extensions/vpn/src", self.home / "extensions/vpn/src", ignore=shutil.ignore_patterns("__pycache__"))   # and the extension's
         review = self.home / "bridge/review"
         review.mkdir(parents=True)
         (review / "pr-1-demo.md").write_text("demo\n")

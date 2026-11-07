@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # pyrun — run a command of the guildery package under the Guildery's pinned Python (.python-version).
 #   exec "$(dirname "$(readlink -f "$0")")/lib/pyrun" <name> "$@"      (the whole of a ported bin/<name>)
-# Runs `guildery.api.cli.<name>.main(argv, home=<this tree>)` with src/ on PYTHONPATH and exits with its return value.
+#   exec … lib/pyrun module:<package.module> "$@"                    (an extension's CLI, e.g. module:guildery_vpn.cli.tls)
+# Runs `guildery.api.cli.<name>.main(argv, home=<this tree>)` (or `<package.module>.main(...)` for the `module:` form)
+# with core/src and every extensions/*/src on PYTHONPATH, and exits with its return value.
 # The interpreter is bin/lib/python312's: Python 3.14 (PATH, then uv's), else any >= 3.12 with one warning line.
 # No virtual environment: the package has no dependency, so `uv run` would only add its start-up.
 set -euo pipefail
@@ -12,10 +14,12 @@ until [ -f "$here/guildery.conf" ] || [ "$here" = / ]; do here=$(dirname "$here"
 name=$1; shift
 py=$("$here/bin/lib/python312") || exit 2
 src="$here/core/src"; [ -d "$src" ] || src="$here/src"   # a throwaway home has src/ itself
-export PYTHONPATH="$src${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
+ext=""; for d in "$here"/extensions/*/src; do [ -d "$d" ] && ext="$ext:$d"; done   # the extensions' packages (they import `guildery`, never the reverse)
+export PYTHONPATH="$src$ext${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
 exec "$py" -c '
 import importlib, sys
 from pathlib import Path
 name, home, *argv = sys.argv[1:]
-sys.exit(importlib.import_module("guildery.api.cli." + name).main(argv, home=Path(home)))
+mod = name[7:] if name.startswith("module:") else "guildery.api.cli." + name
+sys.exit(importlib.import_module(mod).main(argv, home=Path(home)))
 ' "$name" "$here" "$@"

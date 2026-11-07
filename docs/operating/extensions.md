@@ -30,6 +30,16 @@ ou `"<façon>:<quoi>"`, la façon étant l'une de :
 
 `vpn` s'installe par `bin/tls` et n'a pas de désinstallation (sans objet) ; `voix` n'a pas de `configure` dans ce contrat.
 
+## Les tests d'une extension
+Les tests de l'extension `<nom>` vivent dans `extensions/<nom>/tests/` (avec `__init__.py`, sans quoi le dossier est ignoré) et sont lancés par `bin/test`, pas par un runner à part :
+- **découverte** : `bin/lib/suite.py` découvre `core/tests` (niveau haut `core/`, noms `tests.…`) puis chaque `extensions/*/tests` (niveau haut : la racine de l'arbre, noms `extensions.<nom>.tests.test_x`). Un module d'extension et un module du cœur de même nom de fichier ne se heurtent donc pas ; `test-durations.json` les compte sous le nom pointé. Les fichiers `*.test.mjs` de ces dossiers sont lancés par `node --test`.
+- **environnement** : l'unité d'une extension a pour PYTHONPATH la racine, `core/src` et chaque `extensions/*/src` (comme `pyrun` et la passerelle) ; elle importe `tests.support` du cœur (`tmp_home`, `ROOT`). Une unité du cœur ne voit pas les paquets des extensions.
+- **`bin/test --fast`** : un fichier de `extensions/<nom>/` (hors `tests/`, ou un test lui-même) lance les tests de cette extension ; un fichier du cœur que l'extension exerce se déclare dans `core/tests/impact.json` (`map`: chemin → `extensions/<nom>/tests/test_x.py`). Un dossier d'extension sans tests retombe sur `map`/`none`, sinon la suite entière.
+- **garde** : `core/tests/test_extension_tests.py` exige, pour chaque entrée de `modules.json` dont les `files` sont dans `extensions/<nom>/`, un `tests/` avec un `test_*.py` ou une exemption écrite avec sa raison (`EXEMPT`) ; une exemption qui a désormais des tests est une faute.
+- **le lanceur** : `core/bin/lib/pyrun module:<paquet.module>` lance `<paquet.module>.main(argv, home=…)` ; `extensions/vpn/tls` en est l'exemple.
+
+Le vpn est la première extension à avoir ses tests (`test_tls`, `test_demo`, `test_serve_demo`, `test_tls_launcher`) ; `voix` et `discord` sont exemptées en attendant.
+
 ## L'état unique et les deux niveaux « éteint »
 `state(entrée, off=, flags=, installed=, diagnosis=)` rend `declared`, `installed`, `on`, `cut`, `health` à partir des faits qu'un appelant a lus :
 - **non activée** : le `switch` de l'entrée est un mot de `MODULES_OFF` dans `guildery.conf` (`cut: "conf"`) ; seul `guildery.conf` la rallume ;
