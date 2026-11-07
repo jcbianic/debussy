@@ -49,12 +49,11 @@ usage errors already exit 2; domain refusals (`CardRefused`, `FlowRefused`, `Ses
 resolves the caller (D6) and asks the policy (D7). No decorator, no registration: an ungated command
 fails the test suite.
 
-**D6. The caller's identity is never an argument.** It is derived as today by `switches.caller_role`
-from `GUILDERY_SESSION_ID` and the session record the spawner wrote; the context (the card the session
-was spawned for, its phase) comes from that record too. **The Director does not use this CLI**
-(he works through the console), so there is no unrestricted caller: a call with no session record (a bare
-terminal, today's `director`) or with a session that has none (today's `manual`) is refused, exit 3. Every
-caller is an agent role, and every verb is in the policy for the roles that need it.
+**D6. The caller's identity is declared, not proven (ADR 0012 D5).** The spawner sets `GUILDERY_SESSION_ID` for every session
+it starts; `debussy` reads it, finds the session in the ledger and passes the resulting caller (session, role, kind) to the
+service. It is not an argument of a verb. The engine declares itself by name; a call with no declaration is the principal
+`unknown`, which the policy treats like any role. **The Director does not use this CLI** (he works through the console), so
+no role is unrestricted. Identity serves traceability and the policy's lookup; the confinement of tools (D10) is what bounds an agent.
 
 **D7. The policy is data**, `core/etc/permissions.json` (overridable per instance in
 `instance/<id>/operating/`), beside `model-policy.json`:

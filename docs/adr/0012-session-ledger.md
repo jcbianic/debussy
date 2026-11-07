@@ -49,21 +49,24 @@ state (locks, the message queues `runtime/tell/`, prompts, logs) stay as they ar
 
 **D4. One writer: the `SessionLedger` service, reached by the CLI.** `repository/` has the port `SessionStore` and its adapter
 `SqliteSessionStore`; a fake in memory serves the tests. Only `service/session_ledger.py` writes; `cli/` and, later, `gateway/` call
-the service. Every reader other than the service opens the file read-only (`mode=ro`). The gate of ADR 0011 applies to every
-write: an operation that changes the ledger is `access="write"`, and a role the policy does not allow is refused (exit 3) with the
-refusal itself recorded in `events`.
+the service; every other reader opens the file read-only (`mode=ro`). The gate of ADR 0011 will apply to the writes.
 
-**D5. Who is calling is read from the ledger, and it resists forgery.** A caller is resolved by walking the process ancestry and
-matching the pid and start time against the `running` runs of the ledger, not by trusting `GUILDERY_SESSION_ID` alone (an
-environment variable is the caller's to set). This is what `Sessions._own_run` already does for the runner's verbs; D5 makes it
-the general rule. A process that matches no session is refused (ADR 0011: the Director is not a caller).
+**D5. Identity is declared, never proven.** The point is that every session is recorded, with who asked for it and in what
+context, and that this costs no one a gesture; it is not an access barrier. So:
+- The **spawner declares it for the child**, automatically: it writes the ledger row, then starts the process with
+  `GUILDERY_SESSION_ID` (already set today) in its environment. The agent does nothing. Every `debussy` call reads that variable
+  and finds its row; the **requester** of what it creates is that session (its role, its kind, its parent). Nobody checks the
+  value; an agent that wants to act as another can, and the trail (`events`) says what it declared.
+- The **engine** (tick, spawn-drain) declares itself by name (`engine:tick`) when it calls the service.
+- A call with **no declaration** is recorded as `unknown` and handled by the policy like any other role (ADR 0011); nothing
+  special-cases it.
+- Optionally, a global option (`--as SESSION`) lets a script or a test declare another identity explicitly.
+There is no `identify` verb (a process cannot keep one between an agent's Bash calls, and the spawner already did it), no
+process table, no ancestry walk, no token. `debussy whoami` prints what the ledger holds for the declared session.
 
-**D6. Honest limit.** « Only the CLI can write » holds against an agent whose tools go through `debussy` and whose file tools
-cannot write the ledger path (ADR 0011 D10). An agent with free `Bash` as the same operating-system user can open the file with
-any SQLite client; the file mode and `mode=ro` do not stop it. What the design adds for those roles is **detection**: every
-write through the service is in `events`, and a periodic check compares the tables with the trail and raises an incident on a
-mismatch. Making it impossible needs the writer to be another user or a process that owns the file (the gateway as the one
-writer); that is not decided here.
+**D6. Honest limit.** Nothing here stops an agent from writing the SQLite file with another client, or from declaring a different
+session. What bounds an agent is the confinement of its tools (ADR 0011 D10), not the identity; the identity is for traceability
+and administration. Every write through the service is in `events` (who declared what, when, which verb).
 
 **D7. Grammar.** `debussy session start | resume | list | show | tell | stop | wait | close | interrupt | reconcile`, and
 `debussy session runs --id` (the runs of one session). `show` returns the entry and its runs. `list` filters on status, role,
@@ -71,11 +74,14 @@ kind, requester, context. The mailbox send (`send`) and the `improve-where` swit
 (`debussy mail`, `debussy switch`; open question 2). The runner's protocol verbs (`_watch`, `_finish`, `_reap`, `_cloudwatch`)
 stay outside the typer app (a plain entry), and they write the ledger through the same service.
 
-**D8. Migration, once.** A one-off `debussy session import` fills the ledger from `runtime/sessions/*.json` and
-`memory/log/identities/**` (the requester stays empty for history; the kind is derived with today's rules), after which the
-adoption path is deleted. Until the readers are moved (the gateway's `sessions.py`, `pool.py`, `dag.py`, the bash and jq
-scripts that read `runtime/sessions/`), the run files keep being written; there is **no** period in which both are authoritative:
-the ledger is authoritative from the first landing, the files are a copy that is removed with the last reader.
+**D8. No history.** The ledger starts empty; nothing is imported from `runtime/sessions/` or `memory/log/identities/`. The readers
+of those files (the gateway's `sessions.py`, `pool.py`, `dag.py`, bash and jq scripts) are moved to the ledger, and the run files
+stop being written when the last one is moved; until then there is one authority, the ledger, and the files are a copy.
+
+**D9. Hooks complete the ledger (later, optional).** A Claude Code `SessionStart` hook receives the real Claude session uuid, the
+transcript path and the origin (`startup`, `resume`, `compact`), and can register sessions the spawner did not start (opened by
+hand); a `SessionEnd` hook notes the end. They are best effort (always exit 0, short timeout); the spawner's row, written first,
+and `reconcile` remain the base. To be confirmed against Claude Code's current documentation when it is built.
 
 ## Consequences
 - The panel, `session list` and the supervisors' scans become one query. The requester and the kind answer « who started this »
@@ -91,17 +97,14 @@ the ledger is authoritative from the first landing, the files are a copy that is
 1. **The relève.** A named subject whose Claude session grows too long hands over to a new one (generation 2, with a debrief).
    Keep it, as a *predecessor* link between two sessions with the name following the chain? Proposed: yes.
 2. **Where `send` and `improve-where` go**: `mail` and `switch` groups, or elsewhere? Proposed: as above.
-3. **Is D6's detection enough** for the roles that keep a free shell, or must the ledger have a single owning process
-   (the gateway) so that no one else can write it? Proposed: detection now, the owning process if an incident shows the need.
-4. **Backfill**: import the history once (D8), or let the ledger start empty and keep reading the old files for the past?
-   Proposed: import.
+3. **Do relations in the ledger** (a child tells its parent, a parent stops its children) grant rights in the policy, or does
+   the role alone decide? Later, with the policy.
 
 ## Plan
 1. Inventory the readers and writers of `runtime/sessions/` and `memory/log/identities/` (the planner's grep, extended).
 2. `SessionStore` port, `SqliteSessionStore`, the fake, the schema and its migrations; `SessionLedger` with `create`, `open_run`,
-   `settle_run`, `close`, `list`, `get`; the requester and kind recorded at creation. Tests first.
-3. `Sessions` writes the ledger in `open`, `_settle`, `stop`, `reconcile`; reads go through it. Import (D8).
-4. `debussy session` verbs on the ledger (`start`, `resume`, `list`, `show`, `tell`, `stop`, `wait`, `runs`, `reconcile`).
-5. The caller resolution by ancestry (D5) and the supervisor guard on top of it (the planner's step 1, now after the ledger).
-6. The gateway and the shell scripts move to the ledger; the run files and the adoption path are removed.
-7. The gate and the policy (ADR 0011 D5–D9).
+   `settle_run`, `close`, `list`, `get`; requester and kind recorded from the declared identity. Tests first.
+3. `Sessions` writes the ledger in `open`, `_settle`, `stop`, `reconcile`; reads go through it.
+4. `debussy session` verbs on the ledger (`start`, `resume`, `list`, `show`, `tell`, `stop`, `wait`, `runs`, `reconcile`, `whoami`).
+5. The gateway and the shell scripts move to the ledger; the run files and the adoption path are removed.
+6. The hooks (D9), then the gate and the policy (ADR 0011 D5-D9).
