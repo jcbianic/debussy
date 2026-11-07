@@ -130,7 +130,7 @@ class Prototype(unittest.TestCase):
         sid = r.stdout.strip().splitlines()[-1]
         rec = self.record(sid)
         self.assertEqual(rec["role"], "prototype-1.5.1-issue-1987")
-        self.assertEqual(rec["scope"], {"items": ["issue-1987"], "release": "1.5.1", "dept": "product"})
+        self.assertEqual(rec["scope"], {"items": ["issue-1987"], "release": "1.5.1"})
         self.assertTrue(rec["worker"])
         self.assertEqual(Path(rec["cwd"]).resolve(), wt.resolve())
         p = self.prompt()
@@ -152,7 +152,7 @@ class Prototype(unittest.TestCase):
         self.assertIn("impeccable: unavailable (install failed: npm error network request", r.stderr)
         rec = self.record(r.stdout.strip().splitlines()[-1])
         self.assertEqual(rec["role"], "prototype-1.5.1-barre-d-outils-de-l-editeur")
-        self.assertEqual(rec["scope"], {"release": "1.5.1", "dept": "product"})   # no issue: no item
+        self.assertEqual(rec["scope"], {"release": "1.5.1"})   # no issue: no item
         p = self.prompt()
         self.assertTrue(p.startswith("Prototype « Barre d'outils de l'éditeur » for the cadrage of release/1.5.1\n"))
         self.assertIn("- Impeccable: unavailable (install failed: npm error network request", p)
@@ -193,7 +193,7 @@ class Prototype(unittest.TestCase):
         wt = self.inklyne / ".claude/worktrees/prototype/staging-issue-7"
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), sha)
         self.assertEqual(self.record(r.stdout.strip().splitlines()[-1])["scope"],
-                         {"items": ["issue-7"], "release": "staging", "dept": "product"})
+                         {"items": ["issue-7"], "release": "staging"})
         self.no_push()
 
     def test_a_later_run_is_a_new_round_and_rm_keeps_the_branch(self):

@@ -123,10 +123,10 @@ class Spawn(unittest.TestCase):
             with self.subTest(role=role, kw=kw):
                 self.assertEqual(cause(allow(spawn(role, **kw), s)), "NO_BUILD" if stopped else None)
 
-    def test_dept_heads_are_upkeep_only_when_in_the_roster(self):
-        s = snap(flags={"NO_BUILD": ""}, departments=frozenset({"tech"}))
-        self.assertEqual(allow(spawn("dept-tech"), s), Allowed())
-        self.assertEqual(cause(allow(spawn("dept-ghost"), s)), "NO_BUILD")
+    def test_dept_heads_are_upkeep(self):
+        s = snap(flags={"NO_BUILD": ""})
+        self.assertEqual(allow(spawn("dept-governor"), s), Allowed())
+        self.assertEqual(allow(spawn("dept-ghost"), s), Allowed())
 
     def test_no_improve_refuses_every_improve_with_the_first_line_as_motif(self):
         s = snap(flags={"NO_IMPROVE": "  réécriture en cours  "})
@@ -303,7 +303,7 @@ class CardIsUpkeep(unittest.TestCase):
     ID = "card-2026-11-04-d3"
 
     def test_it_is_not_a_chantier(self):
-        self.assertFalse(is_worker(self.ID, "", ()))
+        self.assertFalse(is_worker(self.ID, ""))
 
     def test_no_improve_refuses_it_even_forced(self):
         r = allow(spawn(self.ID, force=True, force_unknown=True), snap(flags={"NO_IMPROVE": "motif"}))
@@ -355,7 +355,7 @@ class SupervisorIsUpkeepPausedFirst(unittest.TestCase):
         for role in self.ROLES:
             with self.subTest(role=role):
                 self.assertEqual(allow(spawn(role), snap(flags={"NO_BUILD": ""})), Allowed())
-                self.assertFalse(is_worker(role, "", ()))
+                self.assertFalse(is_worker(role, ""))
 
     def test_no_improve_refuses_it_even_forced(self):
         r = allow(spawn("tm-self-1", force=True, force_unknown=True), snap(flags={"NO_IMPROVE": "motif"}))
@@ -405,8 +405,8 @@ class SupervisorIsUpkeepPausedFirst(unittest.TestCase):
 class SummaryIsUpkeep(unittest.TestCase):
     def test_a_release_summary_session_is_not_a_chantier(self):
         from guildery.domain import limits
-        self.assertFalse(limits.is_worker("summary-1.7.0", "", ()))
-        self.assertTrue(limits.is_worker("build-12", "", ()))
+        self.assertFalse(limits.is_worker("summary-1.7.0", ""))
+        self.assertTrue(limits.is_worker("build-12", ""))
 
 
 if __name__ == "__main__":

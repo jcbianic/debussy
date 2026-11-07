@@ -150,9 +150,6 @@ guildery send <agent> --thread ID <message…>
                                        there (refused past THREAD_AGENT_MAX agent
                                        messages since the Director's last one); its
                                        answer to the governor reaches its mailbox.
-                                       Thread gov-<agent>: the governor's own with
-                                       <agent>, only it writes there (GOV_THREAD_MAX
-                                       a Paris day)
 guildery reconcile                     mark sessions whose process died
 """
 CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's journal (memory/log/cards/<id>.jsonl), written by its orchestrator

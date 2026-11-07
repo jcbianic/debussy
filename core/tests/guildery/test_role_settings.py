@@ -40,12 +40,10 @@ class Listing(unittest.TestCase):
                          ["shaper", "postmortem", "improve", "card",
                           "governor-ops", "build", "review", "compact", "demo", "tm", "boardmaster", "dispatch"])
 
-    def test_a_role_carries_its_department_and_the_id_of_its_model(self):
+    def test_a_role_carries_the_id_of_its_model(self):
         r = by_key()
-        self.assertEqual((r["grill"].dept, r["grill"].model.value, r["grill"].model_id), ("", "slow", "claude-opus-5-5"))   # no row of workflows.json `roles` names a department any more
-        self.assertEqual((r["build"].dept, r["build"].model_id), ("", "claude-sonnet-5-5"))
-        self.assertEqual((r["review"].dept, r["compact"].dept), ("", ""))
-        self.assertEqual(r["committee"].dept, "")   # no row of workflows.json `roles` names one
+        self.assertEqual((r["grill"].model.value, r["grill"].model_id), ("slow", "claude-opus-5-5"))
+        self.assertEqual(r["build"].model_id, "claude-sonnet-5-5")
 
     def test_for_role_takes_the_longest_key_and_a_role_without_key_runs_on_the_engines_defaults(self):
         t = rs.template(POLICY, CONF, workflows=WORKFLOWS)

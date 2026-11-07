@@ -121,7 +121,7 @@ class Turn(Case):
                                       "## Conversation so far", "avant", "## New messages to handle", "### bridge/inbox/to-product/20261103T110000-director.md")]
         self.assertEqual(order, sorted(order))
         self.assertEqual(t.rc, 0)
-        self.assertEqual(self.spawned, [["spawn", "dept-product", "--thread", "dept-product", "--dept", "product", "--force", "--model", "default",
+        self.assertEqual(self.spawned, [["spawn", "dept-product", "--thread", "dept-product", "--force", "--model", "default",
                                          "--budget", "3", "--prompt-file", t.prompt]])
 
     def test_the_governor_has_no_department_row_nor_signals_and_its_own_budget(self):
@@ -297,10 +297,10 @@ class Brief(Case):
         k = self.key()
         self.assertEqual(self.cv.brief(), [f"brief {k} → sess-1"])
         args = self.spawned[0]
-        self.assertEqual(args[:9], ["spawn", f"brief-{k}", "--item", f"ask-{k}", "--dept", "governor", "--model", "default", "--effort"])
-        self.assertEqual(args[9:13], ["high", "--budget", "1", "--prompt-file"])
+        self.assertEqual(args[:6], ["spawn", f"brief-{k}", "--item", f"ask-{k}", "--model", "default"])
+        self.assertEqual(args[7:11], ["high", "--budget", "1", "--prompt-file"])
         self.assertEqual((self.home / f"runtime/briefs/{k}.tries").read_text(), "1")
-        self.assertFalse(Path(args[13]).exists())   # the prompt file is only for the spawn
+        self.assertFalse(Path(args[11]).exists())   # the prompt file is only for the spawn
         self.cv.brief()
         self.assertEqual(len(self.spawned), 2)
         self.assertEqual(self.cv.brief(), [])   # MAX_TRIES reached

@@ -268,7 +268,7 @@ class Gate(Pass):
         self.child_answer = (0, "abcd1234\n", "")
         _, stop = self.go()
         self.assertTrue(stop)
-        self.assertEqual(next(c for c in self.calls if "spawn" in c), [str(self.home / "bin/guildery"), "spawn", "governor", "--dept", "governor", "--force", "--model", "slow",
+        self.assertEqual(next(c for c in self.calls if "spawn" in c), [str(self.home / "bin/guildery"), "spawn", "governor", "--force", "--model", "slow",
                                           "--prompt-file", str(self.home / "runtime/governor.prompt.md")])
         prompt = (self.home / "runtime/governor.prompt.md").read_text()
         self.assertTrue(prompt.startswith("# governor\n\n## Now\n"))

@@ -1,4 +1,4 @@
-"""guildery.domain.policy: model per role (longest key), department per thread, scope per role, proofs per kind."""
+"""guildery.domain.policy: model per role (longest key), item per role, proofs per kind."""
 import json
 import sys
 import unittest
@@ -72,79 +72,31 @@ class ModelFor(unittest.TestCase):
         self.assertEqual(list(p.entries()), ["grill", "build"])
 
 
-class DeptFor(unittest.TestCase):
-    def test_the_lead_of_a_thread(self):   # tests/test_workflows.py THREADS, "no `to`" column
-        for thread, lead in [
-            ("scope-1.3.10", "governor"),
-            ("proposal-x", "governor"), ("dept-tech", "governor"), ("committee-2026-10-05", "governor"), ("issue-12", "governor"),
-        ]:
-            with self.subTest(thread=thread):
-                self.assertEqual(REAL.dept_for(thread), lead)
-
-    def test_a_thread_with_no_prefix_row_is_the_governor_s(self):   # the grill threads are gone
-        self.assertEqual(REAL.dept_for("grill-topic-y"), "governor")
-        self.assertEqual(REAL.dept_for("grill-1.3.10"), "governor")
-
-    def test_a_second_conversation_on_the_same_subject_has_the_same_lead(self):
-        self.assertEqual(REAL.dept_for("dept-qa-20261102-101500"), "governor")
-        self.assertEqual(REAL.dept_for("scope-1.3.10-20261102-101500"), "governor")
-
-    def test_no_thread_the_governor(self):
-        self.assertEqual(REAL.dept_for(""), "governor")
-        self.assertEqual(REAL.dept_for("scope"), "governor")   # the bare prefix is no thread: `<prefix>-` is needed
-
-    def test_voices(self):
-        self.assertEqual(REAL.voices_for("scope-1.3.10"), ())
-        self.assertEqual(REAL.voices_for("dept-tech"), ())
-        self.assertEqual(REAL.voices_for("nothing-1"), ())
-
-    def test_own_documents(self):
-        w = {"version": 1, "threads": {"a": {"lead": "x", "voices": []}, "a-b": {"lead": "owner", "voices": ["y"]}},
-             "roles": [], "topic_owners": ["x"], "issue_gestures": {}}
-        p = Policy.from_docs(w)
-        self.assertEqual(p.dept_for("a-1"), "x")
-        self.assertEqual(p.dept_for("a-b-1"), "1")   # owner: what the prefix leaves
-        self.assertEqual(p.voices_for("a-b-1"), ("y",))
-
-    def test_topic_owners_and_gestures_are_the_files(self):
-        self.assertEqual(REAL.topic_owners, ())
-        self.assertEqual(REAL.issue_gestures["go"], "governor")
-        self.assertEqual(set(REAL.issue_gestures), {"go"})
-
-    def test_malformed_workflows_raise(self):
-        for bad in [{}, {"version": 2}, {"version": 1, "threads": []},
-                    {"version": 1, "threads": {"a": {"lead": ""}}, "roles": [], "topic_owners": [], "issue_gestures": {}},
-                    {"version": 1, "threads": {}, "roles": [["(", "x", None]], "topic_owners": [], "issue_gestures": {}},
-                    {"version": 1, "threads": {}, "roles": [["a", None, "{3}"]], "topic_owners": [], "issue_gestures": {}},
-                    {"version": 1, "threads": {}, "roles": [], "topic_owners": "x", "issue_gestures": {}}]:
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                Policy.from_docs(bad)
-
-
-class HolderFor(unittest.TestCase):
-    def test_a_cadrage_is_held_by_its_lead_whoever_spoke_first(self):
-        self.assertEqual(REAL.holder_for("scope-1.3.10"), "")
-
-    def test_a_conversation_that_holds_nothing_has_no_holder(self):
-        self.assertEqual(REAL.holder_for("dept-qa"), "")
-        self.assertEqual(REAL.holder_for("issue-12"), "")
-        self.assertEqual(REAL.holder_for(""), "")
-
-
-class RoleScope(unittest.TestCase):
-    def test_the_roles_of_tests_test_workflows(self):   # role: (item, dept) for a record without scope nor thread
-        for role, (items, dept) in {
-            "build-12": (["issue-12"], None), "review-34": (["pr-34"], None), "improve-x": (["proposal-x"], None),
-            "demo-3": (["issue-3"], None), "postmortem-1.3.10": (["postmortem-1.3.10"], None),
-            "brief-ab12": (["ask-ab12"], "governor"), "compact-x": ([], None), "governor": ([], "governor"),
-            "dept-tech": ([], "tech"), "build-foo": ([], None), "improve-": ([], None),
+class ItemFor(unittest.TestCase):
+    def test_the_items_of_the_real_workflows(self):   # role: the item of a session record without scope nor thread
+        for role, item in {
+            "build-12": "issue-12", "fix-7": "issue-7", "review-34": "pr-34", "improve-x": "proposal-x",
+            "demo-3": "issue-3", "postmortem-1.3.10": "postmortem-1.3.10", "brief-ab12": "ask-ab12",
+            "compact-x": None, "governor": None, "build-foo": None, "improve-": None,
         }.items():
             with self.subTest(role=role):
-                self.assertEqual(REAL.role_scope(role), (dept, items[0] if items else None))
+                self.assertEqual(REAL.item_for(role), item)
 
     def test_a_row_is_matched_from_the_start_of_the_role(self):
-        self.assertEqual(REAL.role_scope("rebuild-12"), (None, None))
-        self.assertEqual(REAL.role_scope("fix-7"), (None, "issue-7"))
+        self.assertIsNone(REAL.item_for("rebuild-12"))
+        self.assertEqual(REAL.item_for("fix-7"), "issue-7")
+
+    def test_the_first_matching_row_wins(self):
+        p = Policy.from_docs({"version": 1, "roles": [["a-(\\d+)", "x-{0}"], ["a-", "y"]]})
+        self.assertEqual((p.item_for("a-1"), p.item_for("a-z")), ("x-1", "y"))
+
+    def test_malformed_workflows_raise(self):
+        for bad in [{}, {"version": 2, "roles": []}, {"version": 1}, {"version": 1, "roles": {}},
+                    {"version": 1, "roles": [["(", "x"]]}, {"version": 1, "roles": [["a", ""]]},
+                    {"version": 1, "roles": [["a", "x-{3}"]]}, {"version": 1, "roles": [["a", "b", "c"]]}]:
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    Policy.from_docs(bad)
 
 
 class ProofsFor(unittest.TestCase):

@@ -90,7 +90,7 @@ class Spawn(Cards):
         [(launch, resumes)] = self.opens()
         self.assertIsNone(resumes)
         rec = self.record(launch.id)
-        self.assertEqual((rec["role"], rec["scope"], rec["cwd"], launch.budget_usd), ("card-d1", {"items": ["proposal-d1"], "dept": "ops"}, str(self.home), 20))
+        self.assertEqual((rec["role"], rec["scope"], rec["cwd"], launch.budget_usd), ("card-d1", {"items": ["proposal-d1"]}, str(self.home), 20))
         prompt = launch.prompt_file.read_text()
         self.assertNotIn("{{", prompt)
         self.assertTrue(prompt.startswith("card-d1 · orchestrateur de la carte d1 : Make the thing\n"))

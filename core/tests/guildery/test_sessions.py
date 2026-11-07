@@ -42,7 +42,7 @@ POLICY = {"_doc": "x", "grill": {"model": "slow", "effort": "high"}, "improve": 
 # A record as bin/guildery writes it once the run is over (a real one of the live home, its text cut).
 BASH_FINISHED = {
     "id": "0c9334ba-59bb-47bb-9c83-c167ad304523", "role": "governor", "agent": "claude", "model": "claude-sonnet-5-5",
-    "model_role": "default", "cwd": "/home/g", "title": "You are the governor", "scope": {"dept": "governor"}, "worker": False,
+    "model_role": "default", "cwd": "/home/g", "title": "You are the governor", "scope": {}, "worker": False,
     "budget_usd": 5, "status": "done", "started_at": "2026-11-02T13:57:31+01:00", "pid": 29534,
     "session": "0c9334ba-59bb-47bb-9c83-c167ad304523", "transcript": "/home/.claude/projects/x/0c9334ba-59bb-47bb-9c83-c167ad304523.jsonl",
     "ended_at": "2026-11-02T13:57:45+01:00", "exit_code": 0, "cost_usd": 0.16, "turns": 3,
@@ -123,11 +123,11 @@ class Case(unittest.TestCase):
 
 class Open(Case):
     def test_a_session_is_recorded_as_bin_guildery_records_it(self):
-        s = self.svc.open("review-12", "Review PR 12\nplease", cwd="/work", items=("pr-12", "pr-12"), dept="qa")
+        s = self.svc.open("review-12", "Review PR 12\nplease", cwd="/work", items=("pr-12", "pr-12"))
         r = self.record(s.id)
         self.assertEqual(r, {
             "id": s.id, "role": "review-12", "agent": "claude", "model": "claude-sonnet-5-5", "model_role": "default",
-            "cwd": "/work", "title": "Review PR 12 please", "scope": {"items": ["pr-12"], "dept": "qa"}, "worker": True,
+            "cwd": "/work", "title": "Review PR 12 please", "scope": {"items": ["pr-12"]}, "worker": True,
             "budget_usd": 5, "status": "running", "started_at": "2026-11-03T13:00:00+01:00", "pid": 4001,
             "session": s.id, "transcript": None})
         launch, resumes = self.agent.launches[0]
@@ -758,7 +758,7 @@ class Compatibility(Case):
         self.put(f"runtime/sessions/{BASH_FINISHED['id']}.prompt.md", "You are the governor\n")   # not a record
         (s,) = self.svc.list()
         self.assertEqual((s.role, s.status, s.cost_usd, s.turns, s.budget_usd, s.scope, s.worker, s.session, s.pid),
-                         ("governor", "done", 0.16, 3, 5, {"dept": "governor"}, False, BASH_FINISHED["id"], 29534))
+                         ("governor", "done", 0.16, 3, 5, {}, False, BASH_FINISHED["id"], 29534))
         self.assertEqual(s.usage["models"]["claude-sonnet-5-5"]["out"], 1230)
         out = self.svc.output(BASH_FINISHED["id"][:6])
         self.assertEqual((out.result, out.cost_usd, out.live, out.steps), ("Done.", 0.16, False, ()))
@@ -770,7 +770,7 @@ class Compatibility(Case):
         self.assertEqual(set(self.record("r-1")) - set(BASH_FINISHED), {"lost_cause"})
 
     def test_what_this_service_writes_has_the_keys_bin_guildery_writes(self):
-        s = self.svc.open("governor", "p", dept="governor")
+        s = self.svc.open("governor", "p")
         started = set(self.record(s.id))
         self.assertEqual(started, {"id", "role", "agent", "model", "model_role", "cwd", "title", "scope", "worker", "budget_usd",
                                    "status", "started_at", "pid", "session", "transcript"})

@@ -168,24 +168,23 @@ class Ends(Case):
         self.svc._environ = {"GUILDERY_SESSION_ID": "abc"}
         self.assertIn("from: abc\n", Path(self.send("governor", "x")).read_text())
 
-    def test_a_thread_message_reaches_a_department_through_the_inbox_within_its_cap(self):
-        path = Path(self.send("ops", "à relire", thread="proposal-x"))
+    def test_a_thread_message_reaches_the_governor_through_the_inbox_within_its_cap(self):
+        path = Path(self.send("governor", "à relire", thread="proposal-x"))
         text = path.read_text()
-        self.assertTrue(path.parent == self.home / "bridge/inbox" and path.name == "20261103T120000-director-to-ops-4242.md")
-        self.assertIn("from: director\nto: ops\nthread: proposal-x\nchannel: console\nmessage_id: 20261103T120000-director-4242\n", text)
+        self.assertTrue(path.parent == self.home / "bridge/inbox" and path.name == "20261103T120000-director-to-governor-4242.md")
+        self.assertIn("from: director\nto: governor\nthread: proposal-x\nchannel: console\nmessage_id: 20261103T120000-director-4242\n", text)
         # The agents' own messages since the Director's last one count: THREAD_AGENT_MAX 2.
-        self.put("runtime/sessions/sec.json", {"id": "sec", "role": "dept-product", "scope": {"dept": "product"}})
+        self.put("runtime/sessions/sec.json", {"id": "sec", "role": "build-1"})
         self.svc._environ = {"GUILDERY_SESSION_ID": "sec"}
-        self.send("ops", "un", thread="proposal-x")
+        self.send("governor", "un", thread="proposal-x")
         self.put("bridge/inbox/processed/z.md", "---\nfrom: product\nthread: proposal-x\n---\nautre\n")
         with self.assertRaises(SessionError) as c:
-            self.send("ops", "deux", thread="proposal-x")
+            self.send("governor", "deux", thread="proposal-x")
         self.assertEqual((c.exception.code, str(c.exception)), (3, "refused: 2 agent messages in proposal-x since the Director's last one (THREAD_AGENT_MAX)"))
 
     def test_thread_refusals(self):
         self.put("runtime/sessions/gov.json", {"id": "gov", "role": "governor"})
-        cases = [({}, "ops", "gov-ops", "is the governor's thread with ops"), ({"GUILDERY_SESSION_ID": "gov"}, "product", "gov-ops", "is the governor's thread"),
-                 ({}, "nobody", "scope-1", "unknown agent: nobody"), ({}, "ops", "Bad", "invalid thread: Bad"),
+        cases = [({}, "nobody", "scope-1", "unknown agent: nobody"), ({}, "governor", "Bad", "invalid thread: Bad"),
                  ({"GUILDERY_SESSION_ID": "gov"}, "governor", "scope-1", "a message to yourself")]
         for env, to, thread, said in cases:
             with self.subTest(to=to, thread=thread):
@@ -194,20 +193,6 @@ class Ends(Case):
                     self.send(to, "x", thread=thread)
                 self.assertEqual(c.exception.code, 2)
                 self.assertIn(said, str(c.exception))
-
-    def test_the_governors_thread_counts_the_paris_day(self):
-        self.put("runtime/sessions/gov.json", {"id": "gov", "role": "governor"})
-        self.svc._environ = {"GUILDERY_SESSION_ID": "gov"}
-        old = self.home / "bridge/inbox/processed/old.md"
-        self.put("bridge/inbox/processed/old.md", "---\nfrom: governor\nthread: gov-ops\n---\nhier\n")
-        import os
-        yesterday = (self.now - timedelta(days=1)).timestamp()
-        os.utime(old, (yesterday, yesterday))
-        self.put("bridge/inbox/processed/today.md", "---\nfrom: governor\nthread: gov-ops\n---\nhier\n")
-        self.send("ops", "la dernière du jour", thread="gov-ops")
-        with self.assertRaises(SessionError) as c:
-            self.send("ops", "une de trop", thread="gov-ops")
-        self.assertIn("agent messages in gov-ops today (Paris) since the Director's last one (GOV_THREAD_MAX)", str(c.exception))
 
     # ------------------------------------------------------------------ reconcile
 

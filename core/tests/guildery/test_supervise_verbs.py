@@ -378,7 +378,7 @@ class Nudge(Verbs):
         text = self.agent.launches[-1][0].prompt_file.read_text()
         from guildery.service import _tick_land
         self.assertEqual(text.rstrip(), _tick_land.REBASE)                 # the tick's own text, not a copy
-        self.assertEqual((self.record(r.id)["budget_usd"], self.record(r.id)["scope"].get("dept")), (_tick_land.REBASE_USD, "ops"))
+        self.assertEqual((self.record(r.id)["budget_usd"], self.record(r.id)["scope"].get("dept")), (_tick_land.REBASE_USD, None))
         self.assertEqual(self.resumes(), [])                   # the card's own session is not touched
         self.assertEqual(self.told(run), [])
         last = self.ledger()[-1]

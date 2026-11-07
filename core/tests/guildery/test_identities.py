@@ -14,7 +14,7 @@ from guildery.service.identities import Charter, Identities  # noqa: E402
 from guildery.service.sessions import SessionError  # noqa: E402
 from tests.guildery.test_sessions import CONF, NOW, POLICY, Case  # noqa: E402
 
-CARD = Charter(cwd="/h", items=("proposal-d1",), dept="ops", run_budget_usd=20)
+CARD = Charter(cwd="/h", items=("proposal-d1",), run_budget_usd=20)
 
 
 class Ids(Case):
@@ -65,7 +65,7 @@ class Send(Ids):
         sent = self.started(text="Run the card")
         rec = self.record(sent.run)
         self.assertEqual((rec["role"], rec["identity"], rec["scope"], rec["budget_usd"], rec["cwd"]),
-                         ("card-d1", "card-d1", {"items": ["proposal-d1"], "dept": "ops"}, 20, "/h"))
+                         ("card-d1", "card-d1", {"items": ["proposal-d1"]}, 20, "/h"))
         doc = self.ident("card-d1")
         self.assertEqual((doc["state"], doc["charter"]["items"], doc["adopted"]), ("open", ["proposal-d1"], False))
         launch, resumes = self.agent.launches[-1]
@@ -152,8 +152,8 @@ class Send(Ids):
     def test_i18_a_frozen_field_given_otherwise_is_invalid_an_evolving_one_is_taken(self):
         self.put("operating/PAUSE", "")
         self.assertEqual(self.ids.send("card-d1", "P", charter=CARD, key="start").outcome, "held")
-        self.assertEqual(self.code(lambda: self.ids.send("card-d1", "P", charter=Charter(cwd="/else", items=("proposal-d1",), dept="ops")))[0], 2)
-        self.ids.send("card-d1", "P", charter=Charter(cwd="/h", items=("proposal-d1",), dept="ops", run_budget_usd=30), key="start")
+        self.assertEqual(self.code(lambda: self.ids.send("card-d1", "P", charter=Charter(cwd="/else", items=("proposal-d1",))))[0], 2)
+        self.ids.send("card-d1", "P", charter=Charter(cwd="/h", items=("proposal-d1",), run_budget_usd=30), key="start")
         (self.home / "operating/PAUSE").unlink()
         [change] = self.ids.tend()
         self.assertEqual(self.record(change.run)["budget_usd"], 30)

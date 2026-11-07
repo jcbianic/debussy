@@ -57,7 +57,7 @@ class ImproveCase(Case):
         self.put("operating/workers.json", {"pool": 6, "improve": 2, "improve_where": value})
 
     def start(self, prompt="Apply the card."):
-        return self.svc.open(ROLE, prompt, items=("proposal-" + SLUG,), dept="ops")
+        return self.svc.open(ROLE, prompt, items=("proposal-" + SLUG,))
 
     def vm(self):
         """The cloud VM: its own clone, on the branch it was started on."""

@@ -63,7 +63,7 @@ class Compact(Case):
         self.put_text(f"memory/journal/{DAY}.md", "journal text")
         self.put_text(f"memory/log/events/{DAY}.jsonl", json.dumps({"kind": "a", "week_resets": 1, "result": "x" * 200}) + "\nnot json\n")
         self.assertEqual(self.compact("daily"), 0)
-        self.assertEqual(self.spawned, [["spawn", "compact-daily", "--dept", "ops", "--force", "--model", "default", "--budget", "2",
+        self.assertEqual(self.spawned, [["spawn", "compact-daily", "--force", "--model", "default", "--budget", "2",
                                          "--tools", "read,write", "--prompt-file", str(self.home / f"runtime/compact/daily-{DAY}.prompt.md")]])
         p = self.prompt(f"daily-{DAY}.prompt.md")
         self.assertTrue(p.startswith(f"DAILY\n\n## Day\n{DAY} (Paris). Write `memory/log/daily/{DAY}.md`.\n\n## Stats"))

@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional
 
 from guildery.repository.github import GithubError
-from guildery.repository.state_store import PARIS
 
 if TYPE_CHECKING:
     from guildery.service.sessions import Sessions, Told
@@ -255,10 +254,9 @@ class Control:
     def send(self, to: str, message: str, *, thread: str = "", ppid: int = 0, pid: int = 0) -> str:
         """`send`: a markdown message. Without a thread only the governor's mailbox is read (the tick's gate): any
         other is a message lost in silence, refused (SessionError 2). With one, an agent in a Director conversation
-        (a cadrage: Product asks Tech): it goes through the inbox like his, `from:` the sender's department, and
+        (an agent in a conversation): it goes through the inbox like his, `from:` the sender, and
         bin/tick runs that agent's turn in the thread; refused past THREAD_AGENT_MAX such messages since the
-        Director's last one. gov-<id>: the governor's permanent thread with department <id>, where only it writes,
-        only to <id>, up to GOV_THREAD_MAX a Paris day. The path written."""
+        Director's last one. The path written."""
         from guildery.service.sessions import SessionError
         o = self._o
         if thread:
@@ -280,7 +278,7 @@ class Control:
         rec = o._dir / f"{sid or 'none'}.json"
         if rec.is_file():
             r = o._store.read(rec) or {}
-            frm = "governor" if r.get("role") == "governor" else "?"
+            frm = "governor" if r.get("role") == "governor" else frm
         if to != "governor":   # the only agent left on the roster
             raise SessionError(f"unknown agent: {to}", 2)
         if to == frm:
@@ -290,12 +288,6 @@ class Control:
         if not message:
             raise SessionError("empty message", 2)
         since, mx, window, cap = 0, int(o._settings.number("THREAD_AGENT_MAX", 6)), "since the Director's last one", "THREAD_AGENT_MAX"
-        if thread.startswith("gov-"):
-            if not (frm == "governor" and thread == f"gov-{to}"):
-                raise SessionError(f"refused: {thread} is the governor's thread with {thread[4:]}: only the governor writes there, to {thread[4:]}", 2)
-            today = o._clock().astimezone(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
-            since, mx = int(today.timestamp()), int(o._settings.number("GOV_THREAD_MAX", 12))
-            window, cap = "today (Paris) since the Director's last one", "GOV_THREAD_MAX"
         inbox = o._inbox
         files = [f for pat in ("*.md", "processed/*.md", "to-*/*.md") for f in inbox.glob(pat) if f.is_file()
                  and f"thread: {thread}" in _lines(f)]
