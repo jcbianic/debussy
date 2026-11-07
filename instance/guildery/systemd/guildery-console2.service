@@ -9,7 +9,7 @@ StartLimitIntervalSec=0
 # Serves core/console2/.output, built by bin/land BEFORE its restart (bin/console2 build):
 # never built here, a slow start would read « activating » and revert the landing.
 # Listens on CONSOLE2_BIND:CONSOLE2_PORT (instance/guildery/instance.conf: 0.0.0.0:3250, behind the login).
-ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery-2/bin/console2
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/console2
 Restart=always
 RestartSec=5
 

@@ -81,7 +81,7 @@ class GuilderyInstance(unittest.TestCase):
             text = (sd / f"guildery-{u}.service").read_text()
             self.assertIn("Restart=always", text)
             self.assertIn("StartLimitIntervalSec=0", text)
-            self.assertIn(f"/Projets/guildery-2/bin/{u}", text)
+            self.assertIn(f"/Projets/guildery/bin/{u}", text)
         self.assertIn("8920", (sd / "guildery-gateway.service").read_text())
         self.assertIn("Persistent=true", (sd / "guildery-tick.timer").read_text())
         self.assertIn("GUILDERY_INSTANCE=guildery", (sd / "guildery-.service.d/instance.conf").read_text())

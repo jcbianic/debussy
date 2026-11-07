@@ -6,7 +6,7 @@ StartLimitIntervalSec=0
 
 [Service]
 # Reads the state of the checkout it starts from (GUILDERY_STATE_HOME = GUILDERY_HOME).
-ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery-2/bin/gateway
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/gateway
 Restart=always
 # Long enough that a crash at start (port taken, broken import) is still « activating
 # (auto-restart) » when bin/land checks (LAND_SETTLE_S, 3 s): the landing is then reverted.

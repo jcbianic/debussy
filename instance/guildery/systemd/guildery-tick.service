@@ -6,4 +6,4 @@ Type=oneshot
 # The tick spawns sessions (setsid) and exits. The default KillMode=control-group
 # would SIGTERM them as soon as this oneshot finishes; only reap the main process.
 KillMode=process
-ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery-2/bin/tick
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/tick
