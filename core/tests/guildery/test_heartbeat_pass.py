@@ -50,7 +50,7 @@ class Pass(hb.Beat):
         h = super().beat(**kw)
         x = h._ports
         self.gh = x.github = FakeGithub("o/r")
-        self.ink = x.inklyne = FakeInklyne()
+        self.ink = x.product = FakeInklyne()
         self.calls = []
         x.merge = lambda pr: self.merged
         x.stacks = lambda: NS(code=0, out="", err="")

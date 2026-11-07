@@ -25,8 +25,8 @@ class Config:
     stacks: Path
     logs: Path
     runtime: Path
-    inklyne_dir: Path
-    inklyne_repo: str
+    product_dir: Path
+    product_repo: str
     host: str = ""           # STACK_HOST: the name the Director's machine uses; empty = the LAN address
     bind: str = "0.0.0.0"
     portal_port: str = "8903"
@@ -41,7 +41,7 @@ class Config:
         state = Path(g("GUILDERY_HOME") or home)
         return cls(home=state, code=Path(home), stacks=Path(g("STACKS") or state / "runtime/stacks"),
                    logs=Path(g("LOGS") or state / "runtime/logs"), runtime=Path(g("RUNTIME") or state / "runtime"),
-                   inklyne_dir=Path(g("INKLYNE_DIR")), inklyne_repo=g("INKLYNE_REPO"), host=g("STACK_HOST"),
+                   product_dir=Path(g("INKLYNE_DIR")), product_repo=g("INKLYNE_REPO"), host=g("STACK_HOST"),
                    bind=g("STACK_BIND") or "0.0.0.0", portal_port=g("STACK_PORTAL_PORT") or "8903",
                    fe_base=int(settings.number("STACK_FE_BASE", 3200)), be_base=int(settings.number("STACK_BE_BASE", 8200)),
                    pg=g("STACK_PG"))

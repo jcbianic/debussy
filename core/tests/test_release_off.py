@@ -174,7 +174,7 @@ class Verify(unittest.TestCase):
         self.prs = [{"number": 5, "baseRefName": f"release/{V}", "headRefName": "pr-5", "headRefOid": self.head,
                      "isDraft": False, "mergeable": "MERGEABLE", "labels": []}]
         (root / "inklyne/.claude/worktrees/pr-5").mkdir(parents=True)
-        cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=f"release/{V}",
+        cfg = Config(home=root, state=root, product=root / "inklyne", repo="o/inklyne", release_branch=f"release/{V}",
                      runtime=root / "runtime", logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
         self.service = Verifier(cfg, github=Listed(self), git=lambda cwd: HeadGit(self.head), store=StateStore(root),

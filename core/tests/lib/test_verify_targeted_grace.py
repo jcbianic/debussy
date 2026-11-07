@@ -45,7 +45,7 @@ class Grace(unittest.TestCase):
 
     def config(self, **tuning) -> Config:
         t = Tuning(**{"poll_s": 0.05, "pg_lock": str(self.root / "pg.lock"), **tuning})
-        cfg = Config(home=self.root, state=self.root, inklyne=self.root, repo="", release_branch="", runtime=self.rt,
+        cfg = Config(home=self.root, state=self.root, product=self.root, repo="", release_branch="", runtime=self.rt,
                      logs=self.root / "logs", inbox=self.root, outbox=self.root, auto_paths=(), max_app_loc=0, max_total_loc=0,
                      max_files=0, catalogue=self.root, routine_runs=self.root, tuning=t)
         return cfg

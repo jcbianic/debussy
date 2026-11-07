@@ -33,7 +33,7 @@ class ReleaseMerge(unittest.TestCase):
 
     def service(self, gh) -> PullRequests:
         h = self.home
-        cfg = Config(home=h, state=h, inklyne=h / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+        cfg = Config(home=h, state=h, product=h / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
                      runtime=h / "runtime", logs=h / "runtime/logs", inbox=h / "bridge/inbox", outbox=h / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0,
                      catalogue=h / "core/etc/routines.json", routine_runs=h / "memory/log/routines.jsonl")

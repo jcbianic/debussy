@@ -46,7 +46,7 @@ class Prefetch(unittest.TestCase):
         self.gh_calls: list[tuple] = []
         self.prs: list[dict] = []
         self.views: dict[int, dict] = {}
-        cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=REL,
+        cfg = Config(home=root, state=root, product=root / "inklyne", repo="o/inklyne", release_branch=REL,
                      runtime=runtime, logs=runtime / "logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
         self.service = Verifier(cfg, github=Listed(self), git=Git, store=StateStore(root), environ=dict(os.environ), kick=self.kick)

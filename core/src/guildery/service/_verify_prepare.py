@@ -1,4 +1,4 @@
-"""_verify_prepare: the git and worktree side of a verification: `Worktrees`, what the queue asks of inklyne's checkout and its
+"""_verify_prepare: the git and worktree side of a verification: `Worktrees`, what the queue asks of the product's checkout and its
 worktrees (reads, the release / deps / auto worktrees brought to the commit to verify, the ledger of a green run, the heal of a branch
 held elsewhere), and bin/ci-prep (`_Prep`: a worktree ready for make ci).
 
@@ -21,7 +21,7 @@ from guildery.service._pr_config import Refused
 
 _GIB = 1024 ** 3
 _METRICS = "docs/architecture/metrics-history.md"
-# Same dirtiness as inklyne's scripts/ci.sh git_dirty(): the metrics ledger a run rewrites is not a change.
+# Same dirtiness as the product's scripts/ci.sh git_dirty(): the metrics ledger a run rewrites is not a change.
 _DIRTY_PATHSPEC = ("--", ".", f":!{_METRICS}")
 
 
@@ -164,9 +164,9 @@ class _Prep:
 
 class Worktrees:
     """What a verification needs of git and of the worktrees: reads and the few writes `Git` has no verb for, the ledger
-    inklyne keeps, the heal of a release branch held elsewhere, the worktrees of a release, a deps lot and an auto lot, ci-prep.
+    the product keeps, the heal of a release branch held elsewhere, the worktrees of a release, a deps lot and an auto lot, ci-prep.
 
-    `inklyne`: the product checkout; `git(cwd)`: the `Git` port on a folder; `github`: the PRs open onto a release branch; `store`: the
+    `product`: the product checkout; `git(cwd)`: the `Git` port on a folder; `github`: the PRs open onto a release branch; `store`: the
     `verify.healed` events; `shell(argv, cwd, env, timeout)`: runs a command -> (exit code, output), TimeoutError when it ran too long;
     `environ`, `cache_env`: the environment of the runs, and what guildery.conf exports on top of it for ci-prep; `min_free_gib`: the room
     ci-prep wants; `say(tag, text)`: where progress and refusals go (tags verify, refused, ci-prep). A refusal that stops a command is a
@@ -176,9 +176,9 @@ class Worktrees:
     `origin_head`, and, for the scans, `worktrees`, `fetch_auto_refs`, `main_is_ancestor_of`. Writes: `prepare(kind, key)` (the worktree of
     a release, a deps lot or an auto lot, at origin's head), `commit_ledger(req)`, and `prep(wt, say)` (ci-prep)."""
 
-    def __init__(self, inklyne: Path, *, git: Callable[[Path | str], Git], github: Github, store: StateStore, shell: Callable,
+    def __init__(self, product: Path, *, git: Callable[[Path | str], Git], github: Github, store: StateStore, shell: Callable,
                  environ: dict, cache_env: dict, min_free_gib: float, say: Callable[[str, str], None]):
-        self._inklyne, self._git_for, self._github, self._store, self._shell = inklyne, git, github, store, shell
+        self._product, self._git_for, self._github, self._store, self._shell = product, git, github, store, shell
         self._environ, self._cache_env, self._min_free_gib, self._say = environ, cache_env, min_free_gib, say
 
     def _log(self, msg: str) -> None:
@@ -189,30 +189,30 @@ class Worktrees:
         raise Refused(msg)
 
     def prep(self, wt: Path, say: Callable[[str, str], None]) -> dict:
-        """bin/ci-prep on the worktree `wt`: {prep: {step: result}, failed, detail}. Refused when it is not an inklyne worktree."""
+        """bin/ci-prep on the worktree `wt`: {prep: {step: result}, failed, detail}. Refused when it is not a product worktree."""
         if not (wt / "frontend/package.json").is_file() or not (wt / "scripts/ci.sh").is_file():
-            raise Refused(f"{wt} is not an inklyne worktree")
+            raise Refused(f"{wt} is not a product worktree")
         return _Prep(wt, {**self._environ, **self._cache_env}, self._shell, say, self._min_free_gib).run()
 
     def worktree_of(self, branch: str) -> Path:
-        return self._inklyne / ".claude/worktrees" / branch
+        return self._product / ".claude/worktrees" / branch
 
     def head_of(self, wt: Path) -> str:
         """HEAD of the worktree; "" when git fails."""
         return self._out(wt, "rev-parse", "HEAD")
 
     def worktrees(self) -> list[Path]:
-        """Every worktree of inklyne (git worktree list)."""
-        return [Path(line[9:]) for line in self._out(self._inklyne, "worktree", "list", "--porcelain").splitlines()
+        """Every worktree of the product (git worktree list)."""
+        return [Path(line[9:]) for line in self._out(self._product, "worktree", "list", "--porcelain").splitlines()
                 if line.startswith("worktree ")]
 
     def fetch_auto_refs(self) -> None:
         """origin's main and auto/* branches fetched; GitError when git says no."""
-        self._git_for(self._inklyne).fetch("+refs/heads/main:refs/remotes/origin/main", "+refs/heads/auto/*:refs/remotes/origin/auto/*")
+        self._git_for(self._product).fetch("+refs/heads/main:refs/remotes/origin/main", "+refs/heads/auto/*:refs/remotes/origin/auto/*")
 
     def main_is_ancestor_of(self, sha: str) -> bool:
-        """origin/main is an ancestor of `sha` (in inklyne's checkout)."""
-        return self._ok(self._inklyne, "merge-base", "--is-ancestor", "refs/remotes/origin/main", sha)
+        """origin/main is an ancestor of `sha` (in the product's checkout)."""
+        return self._ok(self._product, "merge-base", "--is-ancestor", "refs/remotes/origin/main", sha)
 
     def prepare(self, kind: str, key: str) -> tuple[str, Path, str]:
         """The worktree of a make ci of `kind` (release, deps or auto) for `key`, at origin's head: (branch, worktree, sha); Refused."""
@@ -279,7 +279,7 @@ class Worktrees:
     def _holder_of(self, branch: str) -> Path | None:
         """The worktree that has `branch` checked out, if any."""
         wt = None
-        for line in self._out(self._inklyne, "worktree", "list", "--porcelain").splitlines():
+        for line in self._out(self._product, "worktree", "list", "--porcelain").splitlines():
             if line.startswith("worktree "):
                 wt = Path(line[9:])
             elif line == f"branch refs/heads/{branch}":
@@ -302,7 +302,7 @@ class Worktrees:
         if not self._holds_nothing(wt, branch):
             return False
         for args in (("worktree", "remove", "--force", str(wt)), ("branch", "-D", branch)):
-            q = self._write_git(self._inklyne, *args)
+            q = self._write_git(self._product, *args)
             if q.returncode:
                 self._refuse(f"cannot heal {wt}: git {' '.join(args[:2])}: {q.stderr.strip()}")
         self._log(f"release {v}: worktree {wt} {why}, no local commit (git cherry): removed with {branch}, made again from origin")
@@ -338,18 +338,18 @@ class Worktrees:
         with no commit missing from origin (git cherry): detached there first (_free_branch). A metrics row a
         previous run wrote and nobody committed (red, push refused) is dropped first: the next run rewrites it.
         Each heal is an event verify.healed."""
-        inklyne = self._inklyne
+        product = self._product
         branch, wt = self.release_paths(v)
-        if not self.origin_head(inklyne, branch):
+        if not self.origin_head(product, branch):
             self._refuse(f"cannot fetch {branch} from origin")
         healed = False
         while True:
             if not wt.is_dir():
-                local = self._ok(inklyne, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
+                local = self._ok(product, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
                 if local:
                     self._free_branch(v, branch, wt)
-                p = (self._write_git(inklyne, "worktree", "add", "-q", str(wt), branch) if local
-                     else self._write_git(inklyne, "worktree", "add", "-q", "--track", "-b", branch, str(wt), f"origin/{branch}"))
+                p = (self._write_git(product, "worktree", "add", "-q", str(wt), branch) if local
+                     else self._write_git(product, "worktree", "add", "-q", "--track", "-b", branch, str(wt), f"origin/{branch}"))
                 if p.returncode:
                     self._refuse(f"cannot create {wt} on {branch}: {p.stderr.strip()}")
                 self._log(f"release {v}: worktree {wt} created on {branch}")
@@ -377,12 +377,12 @@ class Worktrees:
         """A deps or auto lot's own worktree, detached at origin/<branch> (its builders' worktree holds the
         branch), created or moved to origin's head. Refused when dirty. A run commits nothing there: the metrics
         row the last one wrote is dropped first."""
-        inklyne = self._inklyne
-        head = self.origin_head(inklyne, branch)
+        product = self._product
+        head = self.origin_head(product, branch)
         if not head:
             self._refuse(f"cannot fetch {branch} from origin: push it first")
         if not wt.is_dir():
-            p = self._write_git(inklyne, "worktree", "add", "-q", "--detach", str(wt), head)
+            p = self._write_git(product, "worktree", "add", "-q", "--detach", str(wt), head)
             if p.returncode:
                 self._refuse(f"cannot create {wt} at {branch}: {p.stderr.strip()}")
             self._log(f"{kind} {key}: worktree {wt} created at {head[:8]}")

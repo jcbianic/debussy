@@ -51,13 +51,13 @@ class Prototype(unittest.TestCase):
             (self.path / name).chmod(0o755)
         (h / "core/prompts").mkdir(parents=True, exist_ok=True)
         (h / "core/prompts/prototype.md").write_text((ROOT / "core/prompts/prototype.md").read_text())
-        self.origin, self.inklyne = h / "origin.git", h / "inklyne"
+        self.origin, self.product = h / "origin.git", h / "inklyne"
         self.git(h, "init", "-q", "--bare", "-b", "main", str(self.origin))
-        self.git(h, "clone", "-q", str(self.origin), str(self.inklyne))
-        (self.inklyne / "README").write_text("product\n")
-        self.git(self.inklyne, "add", "README")
-        self.git(self.inklyne, "commit", "-qm", "init")
-        self.git(self.inklyne, "push", "-q", "origin", "main")
+        self.git(h, "clone", "-q", str(self.origin), str(self.product))
+        (self.product / "README").write_text("product\n")
+        self.git(self.product, "add", "README")
+        self.git(self.product, "commit", "-qm", "init")
+        self.git(self.product, "push", "-q", "origin", "main")
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "DELIVERY_BASE", "INSTANCE_DIR",
                                  "GUILDERY_SESSION_ID", "PROTOTYPE_IMPECCABLE", "IMPECCABLE_VERSION")}
@@ -66,7 +66,7 @@ class Prototype(unittest.TestCase):
         self.env.update(GUILDERY_HOME=str(h), SECRETS_FILE=str(h / "no-secrets.env"), GUILDERY_CACHE=str(h / "cache"),
                         CLAUDE_CREDENTIALS=str(h / "none.json"), PI_CODING_AGENT_DIR=str(h / "omp"),
                         CLAUDE_CONFIG_DIR=str(h / "claude"), TZ="UTC", PATH=str(self.path),
-                        INKLYNE_DIR=str(self.inklyne), INKLYNE_REPO="o/product", FAKE_DIR=str(self.fake),
+                        INKLYNE_DIR=str(self.product), INKLYNE_REPO="o/product", FAKE_DIR=str(self.fake),
                         REAL_GIT=shutil.which("git"), GUILDERY_INSTANCE_CONF=str(load_conf), **GIT_ENV)
 
     def git(self, cwd: Path, *args) -> str:
@@ -75,14 +75,14 @@ class Prototype(unittest.TestCase):
 
     def push_branch(self, name: str) -> str:
         """A branch of the product's origin, made outside the logged git."""
-        self.git(self.inklyne, "checkout", "-q", "-b", name, "main")
-        (self.inklyne / "release.txt").write_text(name)
-        self.git(self.inklyne, "add", ".")
-        self.git(self.inklyne, "commit", "-qm", name)
-        self.git(self.inklyne, "push", "-q", "origin", name)
-        sha = self.git(self.inklyne, "rev-parse", "HEAD")
-        self.git(self.inklyne, "checkout", "-q", "main")
-        self.git(self.inklyne, "branch", "-q", "-D", name)
+        self.git(self.product, "checkout", "-q", "-b", name, "main")
+        (self.product / "release.txt").write_text(name)
+        self.git(self.product, "add", ".")
+        self.git(self.product, "commit", "-qm", name)
+        self.git(self.product, "push", "-q", "origin", name)
+        sha = self.git(self.product, "rev-parse", "HEAD")
+        self.git(self.product, "checkout", "-q", "main")
+        self.git(self.product, "branch", "-q", "-D", name)
         return sha
 
     def proto(self, *argv, **env):
@@ -115,10 +115,10 @@ class Prototype(unittest.TestCase):
         sha = self.push_branch("release/1.5.1")
         r = self.proto("1.5.1", "#1987")
         self.assertEqual(r.returncode, 0, r.stderr)
-        wt = self.inklyne / ".claude/worktrees/prototype/1.5.1-issue-1987"
+        wt = self.product / ".claude/worktrees/prototype/1.5.1-issue-1987"
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), sha)   # cut from origin/release/1.5.1
         self.assertEqual(self.git(wt, "rev-parse", "--abbrev-ref", "HEAD"), "prototype/1.5.1-issue-1987")
-        self.assertEqual(self.git(self.inklyne, "config", "branch.prototype/1.5.1-issue-1987.pushRemote"), "no-push")
+        self.assertEqual(self.git(self.product, "config", "branch.prototype/1.5.1-issue-1987.pushRemote"), "no-push")
         self.no_push()
         self.assertEqual(self.git(self.origin, "branch", "--list", "prototype/*"), "")   # never on origin
         # impeccable: pinned, telemetry off, installed in the worktree for Claude Code, no hooks.
@@ -147,7 +147,7 @@ class Prototype(unittest.TestCase):
         r = self.proto("release/1.5.1", "Barre d'outils de l'éditeur", "--note", "plus dense sur mobile",
                        FAKE_NPX_FAIL="1")
         self.assertEqual(r.returncode, 0, r.stderr)
-        wt = self.inklyne / ".claude/worktrees/prototype/1.5.1-barre-d-outils-de-l-editeur"
+        wt = self.product / ".claude/worktrees/prototype/1.5.1-barre-d-outils-de-l-editeur"
         self.assertTrue(wt.is_dir())
         self.assertIn("impeccable: unavailable (install failed: npm error network request", r.stderr)
         rec = self.record(r.stdout.strip().splitlines()[-1])
@@ -174,7 +174,7 @@ class Prototype(unittest.TestCase):
         self.assertIn("origin/release/1.5.1 is absent", r.stderr)
         self.no_push()
         self.assertEqual(self.git(self.origin, "branch", "--list", "release/*"), "")
-        self.assertFalse((self.inklyne / ".claude/worktrees/prototype").exists())
+        self.assertFalse((self.product / ".claude/worktrees/prototype").exists())
         self.assertEqual(list((self.home / "runtime/sessions").glob("*.json")), [])
 
     def test_bad_arguments(self):
@@ -190,7 +190,7 @@ class Prototype(unittest.TestCase):
         self.assertIn("delivery mode (staging)", r.stderr)
         r = self.proto("staging", "7", DELIVERY_BASE="staging")
         self.assertEqual(r.returncode, 0, r.stderr)
-        wt = self.inklyne / ".claude/worktrees/prototype/staging-issue-7"
+        wt = self.product / ".claude/worktrees/prototype/staging-issue-7"
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), sha)
         self.assertEqual(self.record(r.stdout.strip().splitlines()[-1])["scope"],
                          {"items": ["issue-7"], "release": "staging", "dept": "product"})
@@ -199,7 +199,7 @@ class Prototype(unittest.TestCase):
     def test_a_later_run_is_a_new_round_and_rm_keeps_the_branch(self):
         self.push_branch("release/1.5.1")
         self.assertEqual(self.proto("1.5.1", "1987").returncode, 0)
-        wt = self.inklyne / ".claude/worktrees/prototype/1.5.1-issue-1987"
+        wt = self.product / ".claude/worktrees/prototype/1.5.1-issue-1987"
         (wt / "VariantA.prototype.vue").write_text("<template>A</template>\n")
         self.git(wt, "add", "VariantA.prototype.vue")
         self.git(wt, "commit", "-qm", "prototype round 1")
@@ -232,7 +232,7 @@ class Prototype(unittest.TestCase):
         r = subprocess.run(rm, capture_output=True, text=True, env=self.env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(wt.exists())
-        self.assertEqual(self.git(self.inklyne, "rev-parse", "prototype/1.5.1-issue-1987"), head)
+        self.assertEqual(self.git(self.product, "rev-parse", "prototype/1.5.1-issue-1987"), head)
         # A run after rm takes the branch up again, where it was.
         r = self.proto("1.5.1", "1987", "--force")
         self.assertEqual(r.returncode, 0, r.stderr)

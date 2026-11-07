@@ -265,7 +265,7 @@ def _deps_ship_view(rel: dict, now: datetime) -> dict:
     return c.result(rel["head"])
 
 
-def _ship_view(rel: dict, views: dict, running: set, left: list[dict], inklyne_dir: str, now: datetime) -> dict:
+def _ship_view(rel: dict, views: dict, running: set, left: list[dict], product_dir: str, now: datetime) -> dict:
     """The Livraison tab: every condition of his merge into main, each a check; `ready` when all are ok (the merge, re-checked by ship-merge).
     `left`: the commits since the notes' last edit he hasn't said they cover."""
     v, tm, f = rel["version"], rel.get("to_main"), rel.get("ship_facts") or {}
@@ -305,7 +305,7 @@ def _ship_view(rel: dict, views: dict, running: set, left: list[dict], inklyne_d
         c.add("ledger", "warn", f"Le dernier commit de la branche n'ajoute pas de ligne au ledger ({METRICS_LEDGER})", redo)
     elif not L["run"]:
         c.add("ledger", "warn", f"Ligne « {L['row']} » au ledger, mais aucun `make ci` complet trouvé sur {L['parent'][:8]}",
-              f"le commit d'avant le ledger : pas de logs/ci/runs/{L['parent'][:8]}….full dans les worktrees de {inklyne_dir}. "
+              f"le commit d'avant le ledger : pas de logs/ci/runs/{L['parent'][:8]}….full dans les worktrees de {product_dir}. "
               "Lance `make ci` sur ce commit depuis l'un d'eux, ou refais le run et le commit du ledger sur la tête")
     elif L["run"]["result"] != "green":
         c.add("ledger", "bad", f"`make ci` rouge sur {L['parent'][:8]} ({L['run']['failed'] or '?'} échec(s), {L['run']['date']})", redo)

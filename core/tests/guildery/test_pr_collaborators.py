@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
 
 class SizerOnItsOwn(Base):
     def sizer(self, git, gh, **kw):
-        args = dict(github=gh, git=lambda cwd: git, inklyne=self.home / "inklyne", release_branch="release/1.0.0",
+        args = dict(github=gh, git=lambda cwd: git, product=self.home / "inklyne", release_branch="release/1.0.0",
                     max_app_loc=200, max_total_loc=10, max_files=15, loc_tools=(classify, comments_of_py))
         return Sizer(**{**args, **kw})
 

@@ -77,8 +77,8 @@ class ReleaseFlow:
         self._cmds = Commands(self)
         self._dialogue = Dialogue(self)
         self._prodlines = ProdLines(self)
-        inklyne = settings.get("INKLYNE_DIR")
-        self._sync = GhSync(store, settings, github, git if git is not None else Git(inklyne, timeout=90) if inklyne else None, home=self._home,
+        product = settings.get("INKLYNE_DIR")
+        self._sync = GhSync(store, settings, github, git if git is not None else Git(product, timeout=90) if product else None, home=self._home,
                             repo=repo, sessions=self._boards.sessions, ci_runs=self._sheets.ci_runs, departments=departments, wake=wake, forget=self.forget,
                             clock=self._clock, monotonic=monotonic)
         self._refresh = refresh or (lambda: self.refresh())

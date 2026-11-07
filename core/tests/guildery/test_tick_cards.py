@@ -1566,7 +1566,7 @@ class Deliver(ProductCards):
     def step(self, product=None, **kw):
         product = str(self.product) if product is None else product
         h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{product}" INKLYNE_REPO="o/r"\n', **kw)
-        h._ports.inklyne = Git(product or self.home)   # as Heartbeat.open: the code dir when INKLYNE_DIR is empty
+        h._ports.product = Git(product or self.home)   # as Heartbeat.open: the code dir when INKLYNE_DIR is empty
         h.step("cards")
         return h
 

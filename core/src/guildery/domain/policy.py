@@ -13,7 +13,7 @@ Rules (one copy, here):
   role_scope(role)   (dept, item) of a session record without a scope: the first
                      `roles` row with a dept whose regex matches the start of the role,
                      the first with an item (its {0}, {1} groups filled); dept-<id> is <id>.
-  proofs_for(kind)   the proofs of a context (`for`: inklyne, amélioration, release,
+  proofs_for(kind)   the proofs of a context (`for`: product, amélioration, release,
                      notes), or, for an improvement card's kind (ux...), those it owes
                      whatever its framing (`required_kinds`).
 topic_owners and issue_gestures are plain data of workflows.json.

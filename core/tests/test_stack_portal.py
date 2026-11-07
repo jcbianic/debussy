@@ -30,7 +30,7 @@ class PortalHttp(unittest.TestCase):
         (d / "deployed").write_text("a" * 40 + "\n")
         (d / "personas").write_text("app-fr|demo@x.com|App demo fr\n")
         cfg = Config(home=home, code=home, stacks=home / "runtime/stacks", logs=home / "runtime/logs", runtime=home / "runtime",
-                     inklyne_dir=home / "inklyne", inklyne_repo="o/r", host="demo.lan")
+                     product_dir=home / "inklyne", product_repo="o/r", host="demo.lan")
         self.portal = Portal(cfg, store=StateStore(home), run=lambda argv, **kw: None, clock=lambda: datetime.now(timezone.utc),
                              post=lambda url, body, headers: {"access_token": "A", "refresh_token": "R"})
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), stack_portal.handler(self.portal))

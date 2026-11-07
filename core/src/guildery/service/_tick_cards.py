@@ -493,14 +493,14 @@ def _deliver(p: Pass, x: Ports, cid: str, j) -> None:
     if not (isinstance(branch, str) and tag and branch.startswith(f"{cid}-{tag}-") and len(branch) <= MAX_BRANCH and BRANCH_SLUG.fullmatch(branch[len(cid) + len(tag) + 2:])):
         return p.log(f"cards: {cid} branch {str(branch)[:120]!r} refused: not of shape {cid}-{tag}-<slug> (a-z, 0-9, -, {MAX_BRANCH} characters at most)")
     if not doc.get("pushed"):
-        if f"refs/heads/{branch}" in x.inklyne.read("ls-remote", "--heads", "origin", branch).replace("\t", " ").split():
+        if f"refs/heads/{branch}" in x.product.read("ls-remote", "--heads", "origin", branch).replace("\t", " ").split():
             if doc.get("refused") != branch:
                 p.log(f"cards: {cid} not pushed: origin already has {branch} and no record says we pushed it")
                 _mail(p, x, cid, "card-delivery", f"carte {cid} : origin a déjà la branche {branch} et rien n'indique que le moteur l'a poussée ; "
                       "ni push ni PR. Le Directeur la retire ou la relie à la carte.")
                 p.write(path, {"refused": branch})
             return
-        if (why := x.inklyne.push(branch, branch, expect=None)) is not None:
+        if (why := x.product.push(branch, branch, expect=None)) is not None:
             return p.log(f"cards: {cid} push of {branch} refused: {why}")
         p.log(f"cards: {cid} branch {branch} pushed")
         doc = {"branch": branch, "target": target, "pushed": True, "at": p.iso()}

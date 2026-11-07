@@ -1,4 +1,4 @@
-"""stacks: one live inklyne stack per open release/* branch, reachable from the Director's machine, so he tests a release without
+"""stacks: one live product stack per open release/* branch, reachable from the Director's machine, so he tests a release without
 asking for captures (Director 2026-09-26/27). `Portal` (service/stack_portal) logs him in and switches releases; bin/stack is
 the command of this.
 
@@ -83,7 +83,7 @@ class Stacks:
         """The real thing for this home (`home`: the code tree, the state is GUILDERY_HOME's)."""
         settings = Settings.load(home, environ)
         c = Config.of(home, settings)
-        return cls(c, git=Git(c.inklyne_dir), github=GhCli(c.inklyne_repo), store=StateStore(c.home), host=for_platform(c.home),
+        return cls(c, git=Git(c.product_dir), github=GhCli(c.product_repo), store=StateStore(c.home), host=for_platform(c.home),
                    run=command.run, tell=Notify.open(home, environ).send, health=probe, supervise=command.race, environ=environ)
 
     def __init__(self, config: Config, *, git: Git, github: Github, store: StateStore, host: Host, run: Callable,
@@ -196,7 +196,7 @@ class Stacks:
                 self._seed(env, wt, d, out)
 
             step("frontend build")
-            # NUXT_PUBLIC_PREVIEW_STACK_*: read at build time by nuxt.config.ts (inklyne #2011); the badge shows only with a
+            # NUXT_PUBLIC_PREVIEW_STACK_*: read at build time by nuxt.config.ts (product #2011); the badge shows only with a
             # branch and NUXT_PUBLIC_ENV != production.
             build_env = {"NODE_OPTIONS": "--max-old-space-size=8192", "LOCAL_API_PROXY": "1", "NUXT_PUBLIC_API_BASE": "/api/v1",
                          "E2E_BACKEND_URL": f"http://127.0.0.1:{env['BE_PORT']}", "NUXT_PUBLIC_PREVIEW_STACK_BRANCH": branch,
@@ -326,7 +326,7 @@ class Stacks:
         # A release just cut, with nothing merged into it yet, is an ancestor of main too: ancestry means merged only once its
         # milestone is no longer open (gh unavailable: keep it).
         try:
-            milestones = {m.get("title") for m in self._github.api(f"repos/{self._c.inklyne_repo}/milestones?state=open&per_page=100") or []}
+            milestones = {m.get("title") for m in self._github.api(f"repos/{self._c.product_repo}/milestones?state=open&per_page=100") or []}
         except GithubError:
             milestones = None
         out = []
@@ -412,7 +412,7 @@ class Stacks:
         n = next(i for i in range(len(used) + 1) if i not in used)
         rnd = lambda: "".join(secrets.choice(ALNUM) for _ in range(40))   # noqa: E731
         text = (f"RELEASE={rel}\nBRANCH=release/{rel}\nINDEX={n}\nFE_PORT={c.fe_base + n}\nBE_PORT={c.be_base + n}\n"
-                f"DB=live_{slug_of(rel).replace('-', '_')}\nWORKTREE={c.inklyne_dir}/.claude/worktrees/live-{slug_of(rel)}\n"
+                f"DB=live_{slug_of(rel).replace('-', '_')}\nWORKTREE={c.product_dir}/.claude/worktrees/live-{slug_of(rel)}\n"
                 f"SECRET_KEY={rnd()}\nDEBUG_SECRET={rnd()}\n")
         self._store.write(d / "env", text, private=True)
 
@@ -420,7 +420,7 @@ class Stacks:
         """Settings every backend process of a stack gets. Real third-party keys (AI, Stripe test, Google) come from the Director's
         backend/.env; everything that makes this stack its own is overridden inline (env beats the dotenv file)."""
         fe = f"http://{self._l.host()}:{env['FE_PORT']}"
-        return {"INKLYNE_ENV_FILE": f"{self._c.inklyne_dir}/backend/.env", "ENV": "local",
+        return {"INKLYNE_ENV_FILE": f"{self._c.product_dir}/backend/.env", "ENV": "local",
                 "DATABASE_URL": f"{self._c.pg}/{env['DB']}", "SECRET_KEY": env["SECRET_KEY"], "DEBUG_ENDPOINT_SECRET": env["DEBUG_SECRET"],
                 "FRONTEND_URL": fe, "BACKEND_CORS_ORIGINS": f"{fe},http://localhost:{env['FE_PORT']}",
                 "DB_POOL_SIZE": "10", "DB_MAX_OVERFLOW": "5"}

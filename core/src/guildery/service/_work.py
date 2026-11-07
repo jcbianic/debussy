@@ -60,7 +60,7 @@ class Chantiers:
         self._run = run or (lambda argv: shell(argv, config.home, environ, 600))
         self.bin = self._cfg.home / "bin"
         self.runtime = self._cfg.runtime
-        self.worktrees = self._cfg.inklyne / ".claude/worktrees"
+        self.worktrees = self._cfg.product / ".claude/worktrees"
 
     # ------------------------------------------------------------------ shared
 
@@ -319,7 +319,7 @@ class Chantiers:
         """Nothing for a builder to fix: one message once the base's head is no longer the reviewed one. Marker pr<N>.base
         = "<review_at> <base head the review saw> [mailed]"; a review naming no head takes the first seen."""
         try:
-            now_head = (Git(self._cfg.inklyne).read("ls-remote", "origin", f"refs/heads/{base}").split() or [""])[0]
+            now_head = (Git(self._cfg.product).read("ls-remote", "origin", f"refs/heads/{base}").split() or [""])[0]
         except GitError:
             now_head = ""
         if not now_head:
@@ -408,7 +408,7 @@ class Chantiers:
         force-pushed from or to): otherwise a commit was dropped from the PR. (old, old fork, new fork), else None
         (nothing pushed since, a force-push missing, any git or gh failure)."""
         repo = self._cfg.repo
-        git = Git(self._cfg.inklyne)
+        git = Git(self._cfg.product)
 
         def ok(*args) -> bool:
             try:

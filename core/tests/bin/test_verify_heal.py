@@ -52,7 +52,7 @@ class Heal(unittest.TestCase):
         git("branch", "-q", "-D", "work", cwd=self.co)
         self.events = root / "memory/log/events"
         self.queue = root / "runtime/verify/queue"
-        cfg = Config(home=root, state=root, inklyne=self.co, repo="o/inklyne", release_branch=BR, runtime=root / "runtime",
+        cfg = Config(home=root, state=root, product=self.co, repo="o/inklyne", release_branch=BR, runtime=root / "runtime",
                      logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox", auto_paths=(),
                      max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
         self.service = Verifier(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(root), kick=lambda: None)

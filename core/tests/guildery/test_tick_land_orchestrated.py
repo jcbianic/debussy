@@ -165,7 +165,7 @@ class Delivered(Orchestrated):
             self.run_answer = self.answer(argv)
             return run(argv, extra)
         h._ports.run = run_where
-        h._ports.inklyne = self.product
+        h._ports.product = self.product
         return h
 
     def pr(self, **kw):

@@ -290,7 +290,7 @@ class Commands:
 
     def _proof_line(self, text: str) -> str | None:
         """A `preuve: <id>[, <id>...] [· thèmes ...] [· langues ...] [· appareils ...]` line read against the catalogue (the types
-        asked for an inklyne PR, the axes' values); None when an id or an axis value is not in it or the line is malformed."""
+        asked for a product PR, the axes' values); None when an id or an axis value is not in it or the line is malformed."""
         m = _PROOF_LINE.search(text or "")
         if not m:
             return None

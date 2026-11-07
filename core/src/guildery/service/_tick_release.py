@@ -85,7 +85,7 @@ def _sync(p: Pass, x: Ports) -> int:
     if p.dry:
         p.step("5a' sync: non évalué : dépend de gh (git fetch, gh)")
         return 0
-    home, g, gh = p.home, x.inklyne, x.github
+    home, g, gh = p.home, x.product, x.github
     sync_dir = p.runtime / "sync"
     p.mkdir(sync_dir, home / "bridge/straighten")
     try:

@@ -76,7 +76,7 @@ def _build(ch: Chantiers, argv: list) -> int:
         ch.err(f"operating/workers.json build.where: « {where} » unknown, local")
         where = "local"
     cloud = ["--cloud"] if where == "cloud" else []
-    ink, repo = cfg.inklyne, cfg.repo
+    ink, repo = cfg.product, cfg.repo
     home = s.get("GUILDERY_HOME") or str(cfg.state)
 
     def sh(*cmd: str, quiet: bool = False) -> "tuple[int, str]":
@@ -129,7 +129,7 @@ def _build(ch: Chantiers, argv: list) -> int:
                 ch.err(f"cut {branch} from origin/main")
         if where != "local":
             cloud_branch(wt, branch)
-        text = (f"Dependency update {branch}: the Dependabot lots of {month} for inklyne\n\n"
+        text = (f"Dependency update {branch}: the Dependabot lots of {month} for the product\n\n"
                 + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
                 + "\n## This run: a dependency lot (overrides the steps above where they differ)\n"
                 + f"- GUILDERY_HOME: {home}\n- Branch: {branch} (worktree: {wt}), the PR head; base branch: `main`\n"

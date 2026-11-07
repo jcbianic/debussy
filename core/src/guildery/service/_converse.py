@@ -140,7 +140,7 @@ def card_of(subject: str) -> Optional[tuple[str, str]]:
 
 
 def card_context(ref: str) -> tuple[str, str]:
-    """(production context, number) of an issue's or a PR's ref: ("", "41") for 41, ("tempo", "12") for tempo-12."""
+    """(production context, number) of an issue's or a PR's ref: ("", "41") for 41, ("prod", "12") for prod-12."""
     m = _GH_REF.fullmatch(ref)
     return (m.group(1) or "", m.group(2)) if m else ("", ref)
 

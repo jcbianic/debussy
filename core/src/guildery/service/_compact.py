@@ -7,7 +7,7 @@
 
 Each pass first flushes the event log (`bin/observe`) and purges: the Director's console attachments (a day for an upload never
 sent, ATTACH_KEEP_DAYS for a message's files unless the message still waits), the verification queue's answers and run logs
-(VERIFY_KEEP_DAYS), and the inklyne builders' worktrees whose PR is merged or closed for more than WORKTREE_KEEP_HOURS (clean
+(VERIFY_KEEP_DAYS), and the product builders' worktrees whose PR is merged or closed for more than WORKTREE_KEEP_HOURS (clean
 ones only: no tracked change, no unpushed commit). Then, unless paused, stopped by the weekly quota, under NO_IMPROVE (weekly and
 production only: they write proposals) or, for production, off its cadence (operating/production.json {"every_days": N}, N in
 0 1 2 3 7, 0 = off; « Analyser maintenant » leaves runtime/compact/production-manual, which lifts the cadence), it composes a prompt
@@ -151,7 +151,7 @@ class Compact:
             self._log(f"compact purged {purged} verify results/logs older than {keep} days")
 
     def _reap_worktrees(self) -> None:
-        """Remove the inklyne builders' worktrees (~1.5 GB each with node_modules and .venv) whose PR is MERGED or CLOSED for more
+        """Remove the product builders' worktrees (~1.5 GB each with node_modules and .venv) whose PR is MERGED or CLOSED for more
         than WORKTREE_KEEP_HOURS (no PR of that branch still open), and only when clean: no tracked change, no unpushed commit
         (every commit on a remote ref, or HEAD the PR's head or behind it: a merged PR's remote branch is often deleted). Never a
         detached worktree, a branch without a PR, nor a live-*, release-*, deps-*, demo-*, constat-* or straighten-* worktree.
