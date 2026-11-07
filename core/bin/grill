@@ -45,16 +45,16 @@ answer, the next series is asked without waiting for him. `grill calib`
 measures the judge against his answers (and his re-answers in auto).
 
 The topic grill (Director 2026-10-03, core/prompts/topic-griller.md):
-one feature of inklyne put to the Director as questions (what it is for, how
+one feature of the product put to the Director as questions (what it is for, how
 it is thought out and built, where the code and the docs disagree), held by
 its owner department, Product or Tech. Its name is `topic-<slug>`, never a
 release version (RS.TOPIC, RS.VERSION): no build gate, no judge, no auto
 mode. The console's « Grill sur un sujet » writes bridge/grills/
 topic-<slug>.subject.json (subject, owner) and topic-<slug>.request (his
 note); a session (role grill-topic-<slug>, --dept <owner>, read-only on
-inklyne) writes bridge/grills/topic-<slug>.json. His answers are console
+the product) writes bridge/grills/topic-<slug>.json. His answers are console
 messages `topic:` + `question:` in thread grill-topic-<slug>, to the owner,
-which applies them, then has the governor open the inklyne PR that rewrites
+which applies them, then has the governor open the product PR that rewrites
 the feature's durable doc (department.md *Grill thématique*).
 
 Each question the Director hasn't answered must read on its own (Director
@@ -485,7 +485,7 @@ def calib(versions: list[str]) -> int:
 
 def topic_start(name: str, dept: str = "") -> str:
     """One series of a topic grill: the owner department's session, read-only
-    on inklyne, that writes bridge/grills/<name>.json. Never a release: no
+    on the product, that writes bridge/grills/<name>.json. Never a release: no
     --release, no gate, no judge. dept (`grill topic --dept`) sets the owner."""
     about_p, req = RS.GRILLS / f"{name}.subject.json", RS.GRILLS / f"{name}.request"
     about, prev = read_json(about_p), RS.read_doc(RS.GRILLS, name, "questions")

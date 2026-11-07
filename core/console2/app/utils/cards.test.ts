@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardView } from "@contract";
-import { contextsOf, readBanner, reframing, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, tileActions, tileMessage, toCard } from "./cards.ts";
+import { contextColor, contextsOf, readBanner, reframing, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, tileActions, tileMessage, toCard } from "./cards.ts";
 
 const NOW = Date.parse("2026-10-28T10:00:00Z");
 const view: CardView = { context: "self", task: "si-0001", step: "building", since: "2026-10-28T09:30:00Z" };
@@ -50,11 +50,13 @@ test("les étapes gardent l'ordre du cœur et reçoivent leur aide ; une étape 
     { id: "autre", label: "Autre", hint: "" },
   ]);
 });
-test("un contexte connu a sa couleur, un contexte inconnu la couleur neutre", () => {
+test("self a l'accent, un autre contexte une couleur de palette fixée par son id", () => {
   assert.deepEqual(contextsOf([{ id: "self", label: "Self" }, { id: "x", label: "X" }]), [
     { id: "self", label: "Self", hint: "", color: "var(--sk-accent)" },
-    { id: "x", label: "X", hint: "", color: "var(--sk-ink3)" },
+    { id: "x", label: "X", hint: "", color: contextColor("x") },
   ]);
+  assert.equal(contextColor("tempo"), contextColor("tempo"));
+  assert.ok(contextColor("x").startsWith("var(--sk-"));
 });
 
 test("un contexte de production garde les étapes de son workflow (avec leur aide) et l'état de sa lecture GitHub", () => {

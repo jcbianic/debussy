@@ -204,7 +204,7 @@ class Compact:
             else:
                 self._log(f"compact worktree kept {rel}: git refused: {said.strip().replace(chr(10), ' ')}")
         self._run(["git", "-C", str(ink), "worktree", "prune"])
-        self._log(f"compact removed {n} inklyne worktrees (PR merged/closed > {log_name} h), {total / 1048576:.1f} GB freed")
+        self._log(f"compact removed {n} product worktrees (PR merged/closed > {log_name} h), {total / 1048576:.1f} GB freed")
 
     # ------------------------------------------------------------------ skipping
 

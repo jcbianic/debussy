@@ -134,7 +134,7 @@ class Prototype(unittest.TestCase):
         self.assertTrue(rec["worker"])
         self.assertEqual(Path(rec["cwd"]).resolve(), wt.resolve())
         p = self.prompt()
-        self.assertTrue(p.startswith("Prototype inklyne #1987 for the cadrage of release/1.5.1\n"))
+        self.assertTrue(p.startswith("Prototype product #1987 for the cadrage of release/1.5.1\n"))
         self.assertIn("You are **Product's prototypeur**", p)   # core/prompts/prototype.md
         self.assertIn("- Impeccable: installed, v4.8.0 (.claude/skills/impeccable)", p)
         self.assertIn("bridge/review/issue-1987-proto-<K>-<slug>.png", p)

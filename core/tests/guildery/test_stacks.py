@@ -258,7 +258,7 @@ class Up(Case):
         self.assertEqual(json.loads((d / "status.json").read_text())["status"], "up")
         self.assertEqual(json.loads((d / "status.json").read_text())["detail"], f"{TIP[:8]} Add the thing")
         self.assertTrue((d / "output/index.mjs").exists())
-        self.assertEqual((d / "personas").read_text().splitlines()[0], "app-fr|demo-app-fr@inklyne-demo.com|App demo fr")
+        self.assertEqual((d / "personas").read_text().splitlines()[0], "app-fr|demo-app-fr@demo.example|App demo fr")
         self.assertEqual(len((d / "personas").read_text().splitlines()), 4)
         self.assertIn(("worktree", str(self.product / ".claude/worktrees/live-1-3-14"), TIP, True), self.git.calls)
         self.assertEqual(self.host.calls, [("restart", (UNIT,), 0)])
@@ -420,7 +420,7 @@ class Login(Case):
         p.login("1-3-14", "")
         self.assertEqual(self.posts[1][1]["email"], "demo-app-fr@inklyne-demo.com")
         p.login("1-3-14", "new")
-        self.assertEqual(self.posts[2][1], {"email": "director+1700000000@inklyne-demo.com", "name": "New writer"})
+        self.assertEqual(self.posts[2][1], {"email": "director+1700000000@demo.example", "name": "New writer"})
 
     def test_refusals_carry_their_status(self):
         p = self.portal(post=self.post)

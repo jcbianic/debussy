@@ -431,7 +431,7 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     publish-<x.y.z> --dept ops --release <x.y.z> --item release-<x.y.z> --
     "…"`, telling it to read `runtime/publish/<x.y.z>.json` and the end of
     `runtime/logs/publish.log`, fix what belongs to the host (docker daemon
-    or login, `yarn`/`uv` dependencies in `runtime/publish/inklyne`, disk
+    or login, `yarn`/`uv` dependencies in `runtime/publish/product`, disk
     space), then run `bin/publish <x.y.z>` again (`bin/publish --check
     <x.y.z>` first: every rule's verdict, nothing published), and never: a
     deploy (`make deploy`, `deploy-vps`, `ship.sh` without `--skip-vps`,
@@ -584,7 +584,7 @@ it, unless the Director explicitly asks for it.
 release whose grill has passed that a drive leaves without a builder for a
 reason other than the chantier cap (it waits on another PR or issue, closes on
 proof, waits on a scope decision, its shape lacks `GRID: PASS`) gets the
-existing inklyne label `status:blocked` (`gh issue edit <N> -R <repo>
+existing product label `status:blocked` (`gh issue edit <N> -R <repo>
 --add-label status:blocked`) and a one-line comment `Attend : <quoi> (#N)`.
 Remove the label (`--remove-label status:blocked`) when you build it or the
 reason falls. The console shows it « Bloquée » with that reason, and keeps
@@ -766,7 +766,7 @@ announces it.
 **Proofs** come from one catalogue, `core/etc/proofs.json` (`types`: each id's
 `for`, `when` and `how`; `axes` and their `defaults`): never a list of your own.
 An issue's body carries one line `preuve: <id>[, <id>…] [· thèmes …] [· langues
-…] [· appareils …]` (ids of the catalogue for `inklyne`); an unknown id or a
+…] [· appareils …]` (ids of the catalogue for `product`); an unknown id or a
 malformed line counts as absent (the console shows « preuve illisible »).
 Every issue you open gets that line, its types chosen by their `when`. A PR
 carries the line of the issues it closes. Before you tell him a PR is ready,

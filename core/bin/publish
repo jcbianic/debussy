@@ -29,7 +29,7 @@ Rules, all checked (every refusal is listed):
   cmd        PUBLISH_CMD names neither deploy, ssh nor .vps.env (--skip-vps is
              added whatever it says)
 
-Every rule holding: in its own clone runtime/publish/inklyne (`git clone
+Every rule holding: in its own clone runtime/publish/product (`git clone
 --reference PRODUCT_DIR`, branch main: a worktree can't hold main, PRODUCT_DIR
 has it), main at the merge commit, the dependencies ship.sh's preflight runs on
 installed (DEPS), `.secrets` a link to PUBLISH_SECRETS, then PUBLISH_CMD with
@@ -98,7 +98,7 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def clone_dir() -> Path:
-    return STATE / "inklyne"
+    return STATE / "product"
 
 
 def git(*args: str, cwd=None, timeout: int = 120) -> str:

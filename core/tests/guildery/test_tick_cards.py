@@ -286,7 +286,7 @@ class TempoPrompt(Wired):
     def test_the_product_instructions_are_in(self):
         prompt = self.render()
         for needle in ("uv sync", "npm ci", "uv run pytest", "npm test", ".github/", "backend/alembic/", "render.yaml", "gh pr merge",
-                       "gcloud", "origin/staging", "for: inklyne", "tests-verts", "CLAUDE.md", "card d1 ready", "Tempo"):
+                       "gcloud", "origin/staging", "for: product", "tests-verts", "CLAUDE.md", "card d1 ready", "Tempo"):
             with self.subTest(present=needle):
                 self.assertIn(needle, prompt)
 

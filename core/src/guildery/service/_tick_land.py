@@ -366,7 +366,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         if not slug or "/" in slug:
             continue
         journal, owner, goes = orch.get(slug, (None, None, False))
-        if journal is None or goes or not journal.ready or journal.context:   # its journal says ready and its session is not at work (a last commit may come); a context card (Tempo) is never landed: its delivery is a PR
+        if journal is None or goes or not journal.ready or journal.context:   # its journal says ready and its session is not at work (a last commit may come); a context card is never landed: its delivery is a PR
             continue
         ahead = _git(x, "rev-list", "--count", f"main..{head}")
         if not ahead.isdigit() or int(ahead) <= 0:

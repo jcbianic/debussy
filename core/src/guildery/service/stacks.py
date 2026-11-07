@@ -448,7 +448,7 @@ class Stacks:
         for demo in ("app", "journal"):
             for lang in ("fr", "en"):
                 if self._run(["uv", "run", "python", "-m", f"scripts.seed_{demo}_demo", "--lang", lang], cwd=cwd, env=e, log=out).code == 0:
-                    personas.append(f"{demo}-{lang}|demo-{demo}-{lang}@inklyne-demo.com|{demo.capitalize()} demo {lang}")
+                    personas.append(f"{demo}-{lang}|demo-{demo}-{lang}@{self._c.demo_domain}|{demo.capitalize()} demo {lang}")
                 else:
                     self._append(out, f"seed: {demo} demo ({lang}) failed")
         (d / "personas").write_text("".join(p + "\n" for p in personas))

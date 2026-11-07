@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """release-rename — rename a release, or swap two, wherever its name is kept
-(improve-2026-10-19-d4): GitHub, the inklyne checkout and the Guildery's files.
+(improve-2026-10-19-d4): GitHub, the product checkout and the Guildery's files.
 
     release-rename <from> <to> [--apply]
     release-rename --swap <a> <b> [--apply]

@@ -217,7 +217,7 @@ def _build(ch: Chantiers, argv: list) -> int:
             spawn_opts += ["--effort", LEVELS[e]]
             ch.err(f"effort {LEVELS[e]} (label {label or 'none'}, réglage {wanted})")
     auto_paths = s.get("AUTO_PATHS")
-    text = (f"Build inklyne #{issue} on {branch} ({specialist})\n\n" + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
+    text = (f"Build product #{issue} on {branch} ({specialist})\n\n" + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
             + f"\n## This run\n- GUILDERY_HOME: {home}\n- Issue: #{issue} ({repo})\n- Branch: {branch} (worktree: {wt})\n"
               f"- Release branch: {release}\n- Specialist: {specialist}\n")
     if delivery:

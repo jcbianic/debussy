@@ -129,7 +129,7 @@ prompt=$(mktemp)
 trap 'rm -f "$prompt"' EXIT
 {
   if [ -n "$issue" ]; then
-    printf 'Prototype inklyne #%s for the cadrage of %s\n\n' "$issue" "$release"
+    printf 'Prototype product #%s for the cadrage of %s\n\n' "$issue" "$release"
   else
     printf 'Prototype « %s » for the cadrage of %s\n\n' "$subject" "$release"
   fi

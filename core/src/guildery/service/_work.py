@@ -134,7 +134,7 @@ class Chantiers:
             self.err(f"{why}: not reviewed")
             return 2 if why.endswith("cannot fetch it from origin") else 5
         home = self._s.get("GUILDERY_HOME") or str(cfg.state)
-        text = f"Review inklyne PR #{pr} ({branch})\n\n" + self.prompt_path("reviewer").read_text(encoding="utf-8", errors="replace")
+        text = f"Review product PR #{pr} ({branch})\n\n" + self.prompt_path("reviewer").read_text(encoding="utf-8", errors="replace")
         text += (f"\n## This run\n- GUILDERY_HOME: {home}\n- PR: #{pr} ({cfg.repo})\n- Issue: #{issue}\n"
                  f"- Branch: {branch} (worktree: {wt})\n- Release branch: {base}\n")
         if floor:

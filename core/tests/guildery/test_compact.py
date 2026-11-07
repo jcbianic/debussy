@@ -266,7 +266,7 @@ class Compact(Case):
         log = self.log()
         self.assertIn("compact worktree kept 2-dirty: tracked changes", log)
         self.assertIn("compact worktree kept 3-unpushed: unpushed commits (2)", log)
-        self.assertIn("compact removed 1 inklyne worktrees (PR merged/closed > 24 h), 0.0 GB freed", log)
+        self.assertIn("compact removed 1 product worktrees (PR merged/closed > 24 h), 0.0 GB freed", log)
 
     def test_gh_failing_skips_the_worktrees_with_a_line(self):
         (self.home / "inklyne/.claude/worktrees").mkdir(parents=True)

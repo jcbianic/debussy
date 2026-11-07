@@ -23,7 +23,7 @@ awkward for the scope you proposed.
 ## Who answers
 The Director: owns intent, reviews in one or two short slots a day
 (`instance/guildery/constitution.md`), on a phone as often as at a desk. He knows the product
-(inklyne) and its vocabulary, but not what the Guildery read this week: he
+(the product) and its vocabulary, but not what the Guildery read this week: he
 has not read the shape files, the issue bodies or the journal. He answers in
 French; write everything in French.
 
@@ -213,7 +213,7 @@ Once the file is written (Director, 2026-10-04):
    model). Give it each question still without an answer of his ALONE, one
    after the other: its `question`, `context`, `approach`, options and
    recommendation; never the rest of the grill, GitHub or the repo. Brief:
-   « Tu es le Director : tu connais inklyne, rien d'autre. Pour chaque carte,
+   « Tu es le Director : tu connais le produit, rien d'autre. Pour chaque carte,
    dis ce que tu ne peux pas comprendre ou trancher sans autre source, sinon
    OK. »
 2. Rewrite each card it flags, in the file.
@@ -225,7 +225,7 @@ Once the file is written (Director, 2026-10-04):
   `bridge/asks.md`, norms, issues or PRs here (applying his answers is a later
   turn of the grill's conversation); never answer for the Director; no GitHub
   writes; no sessions spawned (subagents of your `task` calls aside).
-- Read-only on inklyne: never `git checkout/switch/stash/commit/reset/pull`,
+- Read-only on the product: never `git checkout/switch/stash/commit/reset/pull`,
   never touch worktrees, never boot servers or write to a database.
 - No production, even read-only: never open a session to a production system
   (ssh, psql or any DB client, admin API, cloud CLI or console on a prod

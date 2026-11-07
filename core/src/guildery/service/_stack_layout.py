@@ -33,6 +33,7 @@ class Config:
     fe_base: int = 3200
     be_base: int = 8200
     pg: str = ""
+    demo_domain: str = "demo.example"   # DEMO_EMAIL_DOMAIN: the domain of the demo accounts the stacks seed and the portal logs in
 
     @classmethod
     def of(cls, home: "Path | str", settings: Settings) -> "Config":
@@ -44,7 +45,7 @@ class Config:
                    product_dir=Path(g("PRODUCT_DIR")), product_repo=g("PRODUCT_REPO"), host=g("STACK_HOST"),
                    bind=g("STACK_BIND") or "0.0.0.0", portal_port=g("STACK_PORTAL_PORT") or "8903",
                    fe_base=int(settings.number("STACK_FE_BASE", 3200)), be_base=int(settings.number("STACK_BE_BASE", 8200)),
-                   pg=g("STACK_PG"))
+                   pg=g("STACK_PG"), demo_domain=g("DEMO_EMAIL_DOMAIN") or "demo.example")
 
 
 def release_of(r: str) -> str:

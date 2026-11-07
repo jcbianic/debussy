@@ -108,8 +108,8 @@ Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HO
 § *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process` (the only kind of a Tempo card in this version);
 `scope` `instance` (never `core`, never `module:<id>`); `theme` = the closest id of
 `{{GUILDERY_HOME}}/core/etc/improvement-themes.json` (the framing is refused without one: choose by each theme's `scope`);
-`proof` chosen from `{{GUILDERY_HOME}}/core/etc/proofs.json`: the product types, those whose `for` holds `inklyne`
-(`for: inklyne`), each by its `when`; **`tests-verts` always**; `files` the exact files the change touches, in the
+`proof` chosen from `{{GUILDERY_HOME}}/core/etc/proofs.json`: the product types, those whose `for` holds `product`
+(`for: product`), each by its `when`; **`tests-verts` always**; `files` the exact files the change touches, in the
 product's repository (never the Guildery's console v1); texts in **French**, one line each, numbers first, within the
 limits of the charter. No verifiable number: « non mesuré: … ». Never invent evidence.
 

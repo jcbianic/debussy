@@ -67,7 +67,7 @@ screenshots, dev-stack link + QA plan, decisions panel), alongside the swarm's
 own `.swarm_release/` monitor and `omp stats` `:3847`.
 
 ## Safety model (unchanged, structural)
-- **`main` is the Director's, by convention** — no branch protection (inklyne is
+- **`main` is the Director's, by convention** — no branch protection (the product is
   private on the free plan; Director 2026-10-05, ask 771fe5b5e0 B): the
   Guildery and its bot may merge onto `release/<id>`, `auto/<date>` and their
   own branches, never onto `main`; the director's `release → main` merge is the

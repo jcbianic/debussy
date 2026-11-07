@@ -3,10 +3,10 @@
 > **Supprimé (2026-11-06)** : le modèle « fork » de ce document (`bin/instance-new`, `instance-prs`, `instance-request`, le dossier `instance/`) est retiré du code ;
 > les sections qui le décrivent ne sont plus que de l'historique : voir `docs/operating/ice.md`. Reste le modèle Roots (§ Roots) ; à terme, le cœur et les extensions seront des dépendances des instances.
 
-**Debussy** is the engine; the **Guildery** is Inklyne's instance of it, and
+**Debussy** is the engine; the **Guildery** is the first instance of it, and
 another product runs its own instance, « powered by Debussy »
 (`docs/operating/runtime.md` § Instance). This page sets up an instance and keeps it
-up to date. `inklyne/.debussy/` is unrelated: the product's strategy folder.
+up to date. `<product>/.debussy/` is unrelated: the product's strategy folder.
 Two slices of the series are not on `main` yet; their steps are marked
 *(waits on d13)* (improve-2026-10-05-d13: `bin/doctor`) and *(waits on d14)*
 (improve-2026-10-05-d14: `bin/lib/svc`, `core/ops/launchd/`) and do not exist
@@ -36,7 +36,7 @@ engine, `$GUILDERY_HOME`); `GUILDERY_INSTANCE` (the instance id from the
 environment, `[a-z0-9][a-z0-9-]*`, else an error and exit 1); `INSTANCE_DIR`
 (its configuration) and `STATE_DIR` (its data, `RUNTIME` is `$STATE_DIR/runtime`).
 This is the model « one repository, N instances »: one checkout starts either
-the `guildery` instance (Inklyne) or `mauricio`, chosen by `GUILDERY_INSTANCE`.
+the `guildery` instance or `mauricio`, chosen by `GUILDERY_INSTANCE`.
 The fork model of this section (`upstream`, `merge=ours`, `bin/instance-new`,
 `bin/instance-prs`, `bin/instance-request`) is superseded by Roots; it is left
 as written until its scripts are retired. Chain: with `GUILDERY_INSTANCE` set
@@ -99,8 +99,8 @@ a bad argument, `<home>` left as it was.
 real `bin/tick` in a scratch copy of `<home>` and its `instance/` (its runtime and state left
 alone; no secrets file, no Claude credentials) with shims `gh`, `omp`, `curl`,
 `systemctl` and `notify` first in `PATH`: each logs its call and fails, so
-nothing reaches the network. It lists every call, then those naming inklyne;
-exit 1 if a step failed or a call names inklyne. `core/tests/test_instance_new.py`
+nothing reaches the network. It lists every call, then those naming the product;
+exit 1 if a step failed or a call names the product. `core/tests/test_instance_new.py`
 makes a « Demo » instance and runs it at every landing.
 
 - An instance is a **fork of this repository**: Debussy has no repository of
@@ -373,8 +373,8 @@ rm operating/PAUSE
 - `bin/test` red: no restart; fix in a worktree, or go back with `git reset
   --merge ORIG_HEAD`.
 
-## 6. What is still Inklyne's
-Parts of the engine still assume Inklyne's shape (a monorepo with `make ci`,
+## 6. What is still one product's
+Parts of the engine still assume one product's shape (a monorepo with `make ci`,
 `release/*` branches, live stacks, a release-notes page). The instance cuts
 them or brings its own:
 - **verify** (`bin/verify`: the single-slot `make ci-fast` queue, the product's

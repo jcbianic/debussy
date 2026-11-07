@@ -196,7 +196,7 @@ class Cloud(unittest.TestCase):
         self.assertEqual((self.fake / "launch.cwd").read_text().strip(), str(wt.resolve()))   # the shell's pwd: real path (/private/var on macOS)
         self.assertEqual((self.fake / "launch.flag").read_text(), "--cloud")
         prompt = (self.fake / "launch.prompt").read_text()
-        self.assertTrue(prompt.startswith("Build inklyne #7 on 7-fix-thing (frontend-dev)"))
+        self.assertTrue(prompt.startswith("Build product #7 on 7-fix-thing (frontend-dev)"))
         self.assertIn("## En cloud", prompt)
         self.assertIn("- Where: **cloud**", prompt)
         self.assertIn("marker-of-the-norms", prompt)

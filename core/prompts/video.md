@@ -32,7 +32,7 @@ nothing.
   `http://localhost:$FE_PORT` (API under `/api/v1`).
 - Accounts: only fresh demo accounts you create, one per context so all start
   from the same state (`V.demoAccount`:
-  `demo-<tag>-<context>-<stamp>@inklyne-demo.com` through the stack's
+  `demo-<tag>-<context>-<stamp>@$DEMO_EMAIL_DOMAIN` through the stack's
   `/debug/test-login`; its secret stays in the stack's `env`, never printed or
   copied). Never a stack's seeded personas (`runtime/stacks/<slug>/personas`):
   the Director reviews with them, and a promo take that wrote into one, then
@@ -150,7 +150,7 @@ have its own, `<name without extension>.txt`. The note (`pr-<n>.md`) stays.
 
 ### pr <n>
 What PR <n> changes, on screen, after the change.
-- Read the PR (`gh pr view <n> -R jcbianic/inklyne`), its issue and the brief:
+- Read the PR (`gh pr view <n> -R <product repo>`), its issue and the brief:
   film what the Director asked to see, nothing else.
 - Where: the release's live stack when its `deployed` contains the PR's head
   (`git merge-base --is-ancestor <head> <deployed>`); otherwise your own pair
@@ -189,7 +189,7 @@ touched screens in ONE video, four contexts at once (Director, 2026-10-03:
 a worktree of `release/<x.y.z>`.
 - Touched screens: `git fetch origin main release/<x.y.z>`, `git diff
   --name-only origin/main...origin/release/<x.y.z> -- frontend/`, crossed with
-  the milestone's issues (`gh issue list -R jcbianic/inklyne --milestone
+  the milestone's issues (`gh issue list -R <product repo> --milestone
   <x.y.z> --state all`). Files to screens: `frontend/app/pages/X.vue` = route
   `/X`; `components/<domain>/…` = grep its auto-import name (directory + file:
   `components/social/notifications/NotificationDrawer.vue` →
@@ -215,7 +215,7 @@ At a release's start, when the Director or Product (scoping) asks: what issue
 <n> says is wrong, filmed before anyone fixes it, so everyone agrees on the
 fault and the fix can later be shown against it.
 - Stack: the live stack of the issue's release (`gh issue view <n> -R
-  jcbianic/inklyne --json milestone,closedByPullRequestsReferences`), its base
+  <product repo> --json milestone,closedByPullRequestsReferences`), its base
   as long as no fix is in it: no PR closing the issue in its `deployed` (`git
   log --oneline <deployed> --grep '#<n>'` empty, no closing PR merged). A fix
   already deployed: no video, say so. The scenario names the commit filmed.
@@ -225,7 +225,7 @@ fault and the fix can later be shown against it.
   says. Not reproduced: film what the stack does, caption « Non reproduit :
   … », say so.
 - Note: `pr-<n>.md` (a « Constat » part). Then ONE comment on the issue
-  (`gh issue comment <n> -R jcbianic/inklyne`), French, three lines: what the
+  (`gh issue comment <n> -R <product repo>`), French, three lines: what the
   video shows, the stack and commit filmed, where to watch it (the console,
   the ticket's card: `bridge/review/<name>.mp4`). Nothing else on GitHub.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ci-prep — get an inklyne worktree ready for `make ci` (design: docs/operating/verify-queue.md).
+"""ci-prep — get worktree ready for `make ci` (design: docs/operating/verify-queue.md).
 
   ci-prep <worktree>
 
@@ -12,7 +12,7 @@ The queue's worker (bin/verify) runs it before a release's make ci, in place of 
               in frontend/ (--ignore-engines as bin/stack: the lockfile pins packages asking
               for a newer node than the host's); an error naming a corrupt archive of the
               shared cache: `yarn cache clean <package>` then one more try (réparé)
-  postgres    the test Postgres answers (inklyne's scripts/ensure-db.sh)
+  postgres    the test Postgres answers (the product's scripts/ensure-db.sh)
   playwright  the browsers this worktree's Playwright needs are installed
               (PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH or /opt/pw-browsers/chromium, as
               scripts/ci.sh uses, else `playwright install --dry-run chromium`'s locations)
