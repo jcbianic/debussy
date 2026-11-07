@@ -96,8 +96,12 @@ claim more for them.
 1. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
 
 ## Plan
-1. Spike (one worktree): `debussy card state read --id X`, the gate, `permissions.json` with one role
-   (card-po), the allowlist generator and its drift test; measure start-up.
-2. Migrate `card` verbs, then `session`, `supervise`, `incidents`, `postmortems`.
-3. Rename in one landing: `bin/guildery` → `bin/debussy`, prompts / skills / agents / docs, the grep test.
-   Verbs not yet ported to typer are mounted as-is under their noun until migrated.
+1. **Foundation (done in the spike):** typer as a locked dependency (`uv sync` → `core/.venv`, which
+   `bin/lib/python312` prefers), `bin/debussy`, and the first group, `debussy agent spawn|ps|tell|logs|stop|wait`
+   over `Sessions`. **No permission yet**: D5–D9 (the gate, the policy, the generated allowlists) are a later
+   step, once the grammar has settled. Identity is still read as today (`caller_role`) and unused by `debussy`.
+2. Migrate the other nouns (`card`, `supervise`, `incidents`, `postmortems`); the replay words of a queued spawn
+   are still `bin/guildery spawn`'s until `bin/spawn-drain` speaks debussy.
+3. Rename in one landing: `bin/guildery` → removed, package `guildery` → `debussy`, prompts / skills / agents / docs,
+   the grep test. Verbs not yet ported to typer are mounted as-is under their noun until migrated.
+4. The gate and the policy (D5–D9).

@@ -48,3 +48,4 @@ bridge/conversations/
 bridge/review/*
 # Source images the console's logo (core/console2/logo.png, read by the gateway) was cut from.
 core/console2/*-source.*
+core/.venv/

@@ -41,7 +41,8 @@ done
 # Python >= 3.12 is mandatory (bin/lib/python312): `python3` first in PATH, for the runner and for every script
 # the tests start, is that interpreter, never the Command Line Tools' 3.9. None found: refused, nothing run.
 py=$(bin/lib/python312) || { echo "bin/test: refused, no Python >= 3.12 (see above)" >&2; exit 2; }
-ln -s "$py" "$fakes/python3"
+# A wrapper, not a symlink: the python of a venv (core/.venv, bin/lib/python312) finds its site-packages from the path it is called by.
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$py" > "$fakes/python3"; chmod +x "$fakes/python3"
 export PATH="$fakes:$PATH"
 rc=0
 env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 python3 bin/lib/suite.py "$@" || rc=$?

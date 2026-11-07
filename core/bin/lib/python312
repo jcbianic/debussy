@@ -13,6 +13,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 pv="$here/.python-version"; [ -f "$pv" ] || pv="$here/core/.python-version"   # a throwaway home has its own; the real one is under core/
 want=$(head -n1 "$pv" 2>/dev/null | tr -d '[:space:]'); want=${want:-3.14}
 ver() { "$1" -c 'import sys; sys.exit(sys.version_info[:2] < tuple(map(int, sys.argv[1].split("."))))' "$2" >/dev/null 2>&1; }
+# The locked environment (`uv sync`, core/.venv) comes first when it exists: it holds the dependencies (typer, for debussy).
+venv="$here/core/.venv/bin/python"; [ -x "$venv" ] || venv="$here/.venv/bin/python"
+if [ -x "$venv" ] && ver "$venv" "$want"; then echo "$venv"; exit 0; fi
 if p=$(command -v "python$want") && ver "$p" "$want"; then echo "$p"; exit 0; fi
 if command -v uv >/dev/null 2>&1 && p=$(uv python find "$want" 2>/dev/null) && ver "$p" "$want"; then echo "$p"; exit 0; fi
 for c in python3.15 python3.14 python3.13 python3.12 python3; do
