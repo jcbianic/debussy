@@ -106,6 +106,9 @@ through `bin/guildery <verb>` as a subprocess (e.g. `commands._tell`), which kee
 sharing starts at the CLI and the service; letting the gateway call the operations in-process is a separate
 decision, taken with those guards in mind.
 
+**Naming note (ADR 0012).** The first group built, `debussy agent …`, is renamed `debussy session …`: « session »
+is a Claude Code session, « agent » names no group. The verbs, requests and tests carry over unchanged.
+
 ## Consequences
 - One place states what each role may do in each context; adding a verb forces a policy decision.
 - Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
