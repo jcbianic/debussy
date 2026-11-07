@@ -13,8 +13,8 @@ test("la pause du Directeur, puis l'arrêt dur du quota ; sinon rien", () => {
   assert.equal(haltOf(view(false, true))?.label, "En pause");
 });
 
-test("seuls la pause, l'orchestre et les Répétitions se confirment (comme la page de la v1)", () => {
-  assert.deepEqual(SWITCH_ORDER.filter((n) => SWITCHES[n].confirm), ["pause", "build", "verify"]);
+test("seuls la pause et l'orchestre se confirment (comme la page de la v1)", () => {
+  assert.deepEqual(SWITCH_ORDER.filter((n) => SWITCHES[n].confirm), ["pause", "build"]);
 });
 
 test("la commande d'un interrupteur est valide pour le contrat", () => {

@@ -1,10 +1,10 @@
-"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/switches.ts) : pause, orchestre, Discord, Répétitions, les lignes de
+"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/switches.ts) : pause, orchestre, Discord, les lignes de
 production (l'auto-amélioration), la relance du governor, la relecture du quota, la consigne de budget.
 
 La passerelle ne garde ici que la traduction du contrat : la validation stricte de la commande (champs connus, types), les refus HTTP (400 un refus de
 valeur, 409 un geste déjà fait ou un doublon, 503 un disque ou un réseau qui refuse), et la garde de doublons de 30 s des gestes sans état (wake,
 relectures, budget identique : le double clic). Ce que les gestes font est `guildery.service.switches.Switches` (les drapeaux de operating/ : écriture
-atomique, la pause qui lève l'arrêt dur du quota, le worker des Répétitions, le tick par le port `Host`), `guildery.service.budget.Budget` (operating/budget.json
+atomique, la pause qui lève l'arrêt dur du quota, le tick par le port `Host`), `guildery.service.budget.Budget` (operating/budget.json
 et la consigne au governor) et les règles `guildery.domain.switches` et `guildery.domain.budget_order`. Celle du quota est `bin/usage refresh`. L'arrêt dur du quota (`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait
 pas non plus) : il se lit (switches.py), et « Reprendre » le lève avec la pause.
 """
@@ -54,7 +54,7 @@ def wake_tick() -> None:
 
 
 def enabled(name: str) -> bool:
-    """La chose marche : pas de pause, orchestre / Discord / Répétitions / auto-amélioration non coupés."""
+    """La chose marche : pas de pause, orchestre / Discord / auto-amélioration non coupés."""
     return not switches().on(FLAG_OF[name])
 
 
@@ -98,7 +98,7 @@ def switch_set(raw: dict) -> dict:
     _only(raw, ("name", "enabled"))
     name, on = raw.get("name"), raw.get("enabled")
     if name not in SWITCHES and name != "vpn":   # le VPN : le drapeau REMOTE_HOLD, sans rejoindre la page des interrupteurs
-        raise Refused(400, refusal("invalid", "name : pause, build, discord, verify ou vpn", "name"))
+        raise Refused(400, refusal("invalid", "name : pause, build, discord ou vpn", "name"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
