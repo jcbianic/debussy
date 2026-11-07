@@ -20,10 +20,15 @@ Amends: ADR 0009 (the control plane's `bin/guildery`, D26) — the command is re
   the journal files directly, whatever the CLI refuses.
 
 ## Decision
-**D1. The CLI is named `debussy`.** `guildery` remains the name of the instance (and of the Python
-package, for now). `guildery` is no longer a command: `bin/guildery` is removed, with no forwarding shim.
+**D1. The CLI is named `debussy`.** `guildery` remains the name of the instance only (`instance/guildery/`, `GUILDERY_HOME`, the
+collective); it is neither a command nor a Python package any more. `guildery` is no longer a command: `bin/guildery` is removed, with no forwarding shim.
 `bin/debussy` is the entry point, and the prompts, skills, agents and docs that name the old command are
 rewritten in the same landing, so no agent is left calling a command that does not exist.
+
+**D1b. The Python package is renamed `debussy`**: `core/src/guildery/` → `core/src/debussy/`
+(`debussy.domain`, `debussy.service`, `debussy.api.cli`), `[project] name = "debussy"`, every import,
+`bin/lib/pyrun`, the tests and the docs that cite module paths. A `git mv` keeps the history. No alias
+package stays behind: a leftover `guildery` import fails the grep test of D1.
 
 **D2. It is built with typer.** First runtime dependency of the engine, pinned and locked in
 `core/pyproject.toml`. `bin/lib/pyrun` moves to a locked environment (`uv run`, or a venv under
@@ -73,6 +78,8 @@ claim more for them.
 - One place states what each role may do in each context; adding a verb forces a policy decision.
 - Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
   (migrated noun by noun, not at once).
+- The package rename is mechanical but wide (~400 Python files import `guildery.*`); it lands in the same
+  change as the command rename, so `main` never holds two names.
 - The rename touches ~90 references in ~28 files (prompts, `card-journal` skill, agents, `docs/`) and
   lands at once, a grep test failing on any remaining `guildery <verb>` invocation. Cards in flight
   when it lands are resumed with the new prompts; the Director picks a quiet moment.
@@ -83,9 +90,8 @@ claim more for them.
   free `Bash` where only the journal is needed.
 
 ## Open questions (for the Director)
-1. Rename the Python package `guildery` → `debussy`, or only the command? (Proposed: only the command.)
-2. Is `director` fully unrestricted, or does a destructive verb still ask for `--yes`? (Proposed: `--yes`.)
-3. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
+1. Is `director` fully unrestricted, or does a destructive verb still ask for `--yes`? (Proposed: `--yes`.)
+2. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
 
 ## Plan
 1. Spike (one worktree): `debussy card state read --id X`, the gate, `permissions.json` with one role
