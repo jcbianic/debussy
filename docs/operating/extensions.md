@@ -38,7 +38,7 @@ Les tests de l'extension `<nom>` vivent dans `extensions/<nom>/tests/` (avec `__
 - **garde** : `core/tests/test_extension_tests.py` exige, pour chaque entrée de `modules.json` dont les `files` sont dans `extensions/<nom>/`, un `tests/` avec un `test_*.py` ou une exemption écrite avec sa raison (`EXEMPT`) ; une exemption qui a désormais des tests est une faute.
 - **le lanceur** : `core/bin/lib/pyrun module:<paquet.module>` lance `<paquet.module>.main(argv, home=…)` ; `extensions/vpn/tls` en est l'exemple.
 
-Le vpn est la première extension à avoir ses tests (`test_tls`, `test_demo`, `test_serve_demo`, `test_tls_launcher`) ; `voix` et `discord` sont exemptées en attendant.
+Le vpn est la première extension à avoir ses tests (`test_tls`, `test_demo`, `test_serve_demo`, `test_tls_launcher`, et le côté distant du juge d'accès : `test_access_remote`, `test_remote_audit`) ; `voix` et `discord` sont exemptées en attendant.
 
 ## L'état unique et les deux niveaux « éteint »
 `state(entrée, off=, flags=, installed=, diagnosis=)` rend `declared`, `installed`, `on`, `cut`, `health` à partir des faits qu'un appelant a lus :

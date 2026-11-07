@@ -251,13 +251,14 @@
   "src/guildery/domain/password.py": [
    "tests/guildery/test_access.py",
    "tests/guildery/test_passwd.py",
-   "tests/guildery/test_remote_audit.py",
+   "extensions/vpn/tests/test_remote_audit.py",
    "tests/test_console2_gateway.py"
   ],
   "src/guildery/api/access.py": [
+   "extensions/vpn/tests/test_access_remote.py",
    "tests/guildery/test_access.py",
    "tests/guildery/test_passwd.py",
-   "tests/guildery/test_remote_audit.py",
+   "extensions/vpn/tests/test_remote_audit.py",
    "tests/test_console2_gateway.py"
   ],
   "src/guildery/service/console_login.py": [
