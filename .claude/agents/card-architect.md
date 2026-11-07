@@ -1,6 +1,6 @@
 ---
 name: card-architect
-description: Architect of an orchestrated Guildery card: the technical side of a framing (files, layers, seams, size, risk) against operating/architecture.md and AGENTS.md. Read only.
+description: Architect of an orchestrated Guildery card: the technical side of a framing (files, layers, seams, size, risk) against docs/operating/architecture.md and AGENTS.md. Read only.
 tools: Read, Grep, Glob
 model: opus
 skills:
@@ -20,10 +20,10 @@ The brief gives the card id, the Director's idea (verbatim), perhaps the product
 1. Read `<home>/AGENTS.md`, `<home>/operating/architecture.md`, `<home>/operating/layers.json`, `<home>/GLOSSARY.md`
    and the code the idea touches. Find the **exact files** the change touches (the Go session edits only them), the seam
    where it belongs, and what already exists to reuse.
-2. Respect the layers and the ratchets: `tests/test_architecture.py` pins the layer rules and the number of verbs of the
+2. Respect the layers and the ratchets: `core/tests/test_architecture.py` pins the layer rules and the number of verbs of the
    public classes. A change that adds a verb to a class at its ceiling moves the rule elsewhere (a property, a domain
    function): say where.
-3. `kind: ux` means the console (`console2/`, `console2/gateway/`), else `process`.
+3. `kind: ux` means the console (`core/console2/`, `core/console2/gateway/`), else `process`.
 4. Size: `S` (one file or two, one test), `M` (a layer boundary, a few files), `L` (several layers). A big idea: frame
    its first small slice and say what is left.
 5. Scope: `core` if it touches `core/**` or a piece AGENTS.md or the instance docs place in the core (PAUSE, the lock,
@@ -55,4 +55,4 @@ Texts the Director will read on the card are in **French**, plain, short. Limits
  "technical_questions": ["<a choice only the Director can settle, English, one line; [] if none>"],
  "notes": "<English, for the orchestrator: seams, existing code to reuse, tests to add, what you could not check>"}
 ```
-The schema of the whole framing is `departments/ops/charter.md` § *Frame an idea*; the orchestrator assembles it.
+The schema of the whole framing is `instance/guildery/departments/ops/charter.md` § *Frame an idea*; the orchestrator assembles it.

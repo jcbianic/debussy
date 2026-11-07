@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# python312 — print the path of the Guildery's Python, or exit 2. Name and interface kept (bin/test and bin/land call it).
+#   py=$(bin/lib/python312) || exit 2
+# Prefers the interpreter of .python-version (3.14): PATH (python3.14), then `uv python find 3.14`.
+# While the scripts are not migrated it falls back to any Python >= 3.12 with ONE warning line on stderr,
+# so a landing is never refused for lack of 3.14. Fails (exit 2) only when nothing >= 3.12 exists.
+# macOS puts the Command Line Tools' python3 (3.9) first on PATH, and it fails every test on
+# `X | None` annotations: bin/test and bin/land take their interpreter from here instead of
+# whatever `python3` is. Fallback looks in PATH (python3.15 .. python3.12, then python3), then asks uv
+# (`uv python find '>=3.12'`, uv-managed installs included). It installs nothing.
+PATH="$PATH:/opt/homebrew/bin:$HOME/.local/bin"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+pv="$here/.python-version"; [ -f "$pv" ] || pv="$here/core/.python-version"   # a throwaway home has its own; the real one is under core/
+want=$(head -n1 "$pv" 2>/dev/null | tr -d '[:space:]'); want=${want:-3.14}
+ver() { "$1" -c 'import sys; sys.exit(sys.version_info[:2] < tuple(map(int, sys.argv[1].split("."))))' "$2" >/dev/null 2>&1; }
+if p=$(command -v "python$want") && ver "$p" "$want"; then echo "$p"; exit 0; fi
+if command -v uv >/dev/null 2>&1 && p=$(uv python find "$want" 2>/dev/null) && ver "$p" "$want"; then echo "$p"; exit 0; fi
+for c in python3.15 python3.14 python3.13 python3.12 python3; do
+  p=$(command -v "$c") || continue
+  if ver "$p" 3.12; then echo "python312: Python $want (.python-version) not found, using $p; install it: uv python install $want" >&2; echo "$p"; exit 0; fi
+done
+if command -v uv >/dev/null 2>&1 && p=$(uv python find '>=3.12' 2>/dev/null) && ver "$p" 3.12; then echo "python312: Python $want (.python-version) not found, using $p; install it: uv python install $want" >&2; echo "$p"; exit 0; fi
+echo "python312: no Python >= 3.12 found (python3 is $(python3 -V 2>&1)); install one: uv python install $want" >&2
+exit 2

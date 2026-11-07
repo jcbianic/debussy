@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""push — Web Push to the Director's subscribed devices (proposal 2026-10-04-d34).
+
+  push "text"  |  push < file.md   a message, read as bin/notify reads it
+  push test                        a test notification to every device: {devices, sent, failed, removed}
+  push key                         the VAPID public key (base64url), for the console
+  push subscribe <device name>     a PushSubscription (JSON) on stdin, added or renewed
+  push unsubscribe                 {"endpoint"} on stdin, removed
+
+A message: bin/notify's optional frontmatter (`ping: false` = nothing pushed;
+`from:` the title, the department's roster name, else « Guildery »; `thread:`
+a touch opens its conversation, else the console), its body on one line cut to
+~180 characters. Every device of runtime/push/subscriptions.json (the console's
+« Notifications sur cet appareil ») gets it encrypted end to end (RFC 8291,
+aes128gcm) under the Guildery's VAPID key (RFC 8292, P-256,
+runtime/push/vapid.pem, made on the first run), TTL one day. Outbound HTTPS to
+the endpoints only, and only on a push service's host (Apple, Google, Mozilla,
+Microsoft). 404/410: that device is gone, removed. One event push.sent /
+push.failed per message in memory/log/events (devices and counts, never the
+text). Never blocking: an error goes to runtime/logs/push.log and the exit code
+stays 0 (subscribe and unsubscribe: {"error"} and 1 on a bad input, the console
+shows it).
+"""
+import base64
+import json
+import os
+import re
+import struct
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent)
+sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
+from roster import roster_path   # noqa: E402  (bin/lib/roster.py: the instance's departments, else the engine's)
+
+DIR = HOME / "runtime/push"
+VAPID = DIR / "vapid.pem"   # the Guildery's P-256 key (0600)
+SUBS = DIR / "subscriptions.json"   # [{endpoint, keys: {p256dh, auth}, device, at}] (0600)
+LOCK = DIR / "subscriptions.lock"
+PUSH_LOG = HOME / "runtime/logs/push.log"
+EVENTS = HOME / "memory/log/events"
+PARIS = ZoneInfo("Europe/Paris")
+SUBJECT = "https://github.com/jcbianic/guildery"   # VAPID `sub`: who to reach about this sender
+TTL = 86400   # a device off for more than a day misses it
+BODY_MAX = 180
+SUBS_MAX = 20
+TIMEOUT = 10   # seconds per endpoint
+# Push services' hosts: an endpoint elsewhere is refused, so no request goes anywhere else.
+HOSTS = re.compile(r"(?:[a-z0-9-]+\.)*(?:push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com"
+                   r"|notify\.windows\.com)")
+
+
+def b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def unb64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def now() -> datetime:
+    return datetime.now(PARIS)
+
+
+def log(msg: str) -> None:
+    PUSH_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(PUSH_LOG, "a") as f:
+        f.write(f"{now().isoformat(timespec='seconds')} {msg}\n")
+
+
+def event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
+    StateStore(EVENTS.parents[2], clock=now).log(kind, **data)   # EVENTS = <home>/memory/log/events
+
+
+def private_dir() -> None:
+    DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(DIR, 0o700)
+
+
+def write_private(p: Path, data: bytes) -> None:
+    """p replaced at once (a .part file, 0600)."""
+    StateStore(p.parent).write(p, data, private=True)
+
+
+# ---------------------------------------------------------------- keys
+
+def vapid_key():
+    """The VAPID private key, made on the first call."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    private_dir()
+    with StateStore(LOCK.parent).lock(LOCK):
+        if not VAPID.is_file():
+            k = ec.generate_private_key(ec.SECP256R1())
+            write_private(VAPID, k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                 serialization.NoEncryption()))
+            log("vapid key made")
+    return serialization.load_pem_private_key(VAPID.read_bytes(), None)
+
+
+def raw_public(k) -> bytes:
+    from cryptography.hazmat.primitives import serialization
+    return k.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+
+
+def vapid_header(k, endpoint: str) -> str:
+    """Authorization for one endpoint (RFC 8292): an ES256 JWT for its origin, 12 h."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    u = urlsplit(endpoint)
+    head = b64(json.dumps({"typ": "JWT", "alg": "ES256"}, separators=(",", ":")).encode())
+    claims = b64(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 12 * 3600,
+                             "sub": SUBJECT}, separators=(",", ":")).encode())
+    r, s = decode_dss_signature(k.sign(f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256())))
+    return f"vapid t={head}.{claims}.{b64(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}, k={b64(raw_public(k))}"
+
+
+def encrypt(payload: bytes, p256dh: bytes, auth: bytes, as_key=None, salt: bytes | None = None) -> bytes:
+    """The aes128gcm body for one device (RFC 8291 § 3.4, RFC 8188), a single
+    record. as_key and salt: fixed only to check RFC 8291's example."""
+    from cryptography.hazmat.primitives import hashes, hmac
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    def mac(key: bytes, data: bytes) -> bytes:
+        h = hmac.HMAC(key, hashes.SHA256())
+        h.update(data)
+        return h.finalize()
+
+    as_key = as_key or ec.generate_private_key(ec.SECP256R1())
+    salt = salt or os.urandom(16)
+    as_public = raw_public(as_key)
+    ecdh = as_key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh))
+    ikm = mac(mac(auth, ecdh), b"WebPush: info\x00" + p256dh + as_public + b"\x01")
+    prk = mac(salt, ikm)
+    cek = mac(prk, b"Content-Encoding: aes128gcm\x00\x01")[:16]
+    nonce = mac(prk, b"Content-Encoding: nonce\x00\x01")[:12]
+    body = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
+    return salt + struct.pack(">IB", 4096, len(as_public)) + as_public + body
+
+
+# ---------------------------------------------------------------- subscriptions
+
+def allowed_endpoint(endpoint) -> bool:
+    if not isinstance(endpoint, str) or len(endpoint) > 1024:
+        return False
+    u = urlsplit(endpoint)
+    return u.scheme == "https" and not u.username and not u.password and u.port in (None, 443) \
+        and bool(HOSTS.fullmatch(u.hostname or ""))
+
+
+def subscriptions() -> list:
+    try:
+        subs = json.loads(SUBS.read_text())
+    except FileNotFoundError:
+        return []
+    return [s for s in subs if isinstance(s, dict) and allowed_endpoint(s.get("endpoint"))] if isinstance(subs, list) else []
+
+
+def edit_subscriptions(change) -> list:
+    """change(subs) → the new list, written under the lock."""
+    private_dir()
+    with StateStore(LOCK.parent).lock(LOCK):
+        subs = change(subscriptions())
+        write_private(SUBS, json.dumps(subs, ensure_ascii=False, indent=1).encode())
+    return subs
+
+
+def subscribe(device: str, sub) -> dict:
+    """A PushSubscription.toJSON() from the console: checked, then added or renewed."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    if not isinstance(sub, dict) or not allowed_endpoint(sub.get("endpoint")):
+        raise ValueError("abonnement refusé : l'adresse n'est pas celle d'un service de notifications connu")
+    keys = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
+    try:
+        p256dh, auth = unb64(str(keys.get("p256dh", ""))), unb64(str(keys.get("auth", "")))
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh)
+        if len(auth) != 16:
+            raise ValueError
+    except ValueError:
+        raise ValueError("abonnement refusé : clés de l'appareil invalides")
+    entry = {"endpoint": sub["endpoint"], "keys": {"p256dh": b64(p256dh), "auth": b64(auth)},
+             "device": device[:40] or "LAN", "at": now().isoformat(timespec="seconds")}
+    subs = edit_subscriptions(lambda s: ([x for x in s if x["endpoint"] != entry["endpoint"]] + [entry])[-SUBS_MAX:])
+    return {"ok": True, "devices": len(subs)}
+
+
+def unsubscribe(endpoint) -> dict:
+    before = len(subscriptions())
+    subs = edit_subscriptions(lambda s: [x for x in s if x["endpoint"] != endpoint])
+    return {"ok": True, "removed": before - len(subs), "devices": len(subs)}
+
+
+# ---------------------------------------------------------------- sending
+
+def post(url: str, body: bytes, headers: dict) -> tuple[int, str]:
+    """(HTTP status, the service's reason) of one push request."""
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return r.status, ""
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(300).decode(errors="replace").strip()
+
+
+def deliver(payload: dict, source: str) -> dict:
+    """payload to every device; 404/410 removed. One push.sent / push.failed event."""
+    subs = subscriptions()
+    if not subs:
+        return {"devices": 0, "sent": 0, "failed": 0, "removed": 0}
+    k = vapid_key()
+    data = json.dumps(payload, ensure_ascii=False).encode()
+    sent, failed, gone, statuses = 0, 0, [], []
+    for s in subs:
+        host = urlsplit(s["endpoint"]).hostname
+        try:
+            body = encrypt(data, unb64(s["keys"]["p256dh"]), unb64(s["keys"]["auth"]))
+            code, reason = post(s["endpoint"], body, {
+                "Authorization": vapid_header(k, s["endpoint"]), "Content-Encoding": "aes128gcm",
+                "Content-Type": "application/octet-stream", "TTL": str(TTL)})
+        except Exception as e:   # one device's failure never stops the others
+            code, reason = 0, f"{type(e).__name__}: {e}"
+        if 200 <= code < 300:
+            sent += 1
+            continue
+        if code in (404, 410):
+            gone.append(s["endpoint"])
+        else:
+            failed += 1
+        statuses.append(code)
+        log(f"[{source}] {s.get('device', '?')} ({host}): {code or 'error'} {reason[:200]}")
+    if gone:
+        edit_subscriptions(lambda cur: [x for x in cur if x["endpoint"] not in gone])
+    res = {"devices": len(subs), "sent": sent, "failed": failed, "removed": len(gone)}
+    event("push.sent" if sent else "push.failed", source=source, **res,
+          **({"statuses": statuses} if statuses else {}))
+    return res
+
+
+def title_of(sender: str) -> str:
+    try:
+        for d in json.loads(roster_path(HOME).read_text()).get("departments", []):
+            if d.get("id") == sender and d.get("name"):
+                return str(d["name"])
+    except (OSError, ValueError, AttributeError):
+        pass
+    return "Guildery"
+
+
+def url_of(thread: str) -> str:
+    """Where a touch opens the console: the conversation of the thread's
+    department (#chat for the governor's), else the console."""
+    if not thread:
+        return "/"
+    m = re.fullmatch(r"dept-([a-z]+)(?:-[\d-]+)?", thread)
+    return f"/#dept/{m[1]}" if m and m[1] != "governor" else "/#chat"
+
+
+def message(raw: str) -> dict | None:
+    """bin/notify's reading of a message → the notification, None for ping: false."""
+    lines = raw.split("\n")
+    fm, body = [], lines
+    if lines and lines[0].strip() == "---":
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+        fm, body = lines[1:end], lines[end + 1:]
+    text = "\n".join(body) if fm and "\n".join(body).strip() else raw
+
+    def field(name: str) -> str:
+        for ln in fm:
+            m = re.match(rf"\s*{name}:\s*(.*)", ln)
+            if m:
+                return m[1].strip().strip("\"'")
+        return ""
+
+    if re.match(r"(false|no|0)", field("ping"), re.I):
+        return None
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return None
+    if len(text) > BODY_MAX:
+        text = text[:BODY_MAX - 1].rstrip() + "…"
+    sender = field("from")
+    return {"title": title_of(sender) if sender else "Guildery", "body": text, "url": url_of(field("thread"))}
+
+
+def main(argv: list) -> int:
+    cmd = argv[1] if len(argv) > 1 else ""
+    if cmd in ("subscribe", "unsubscribe"):
+        try:
+            d = json.loads(sys.stdin.read() or "null")
+            res = subscribe(argv[2] if len(argv) > 2 else "LAN", d) if cmd == "subscribe" \
+                else unsubscribe(d.get("endpoint") if isinstance(d, dict) else None)
+        except ValueError as e:
+            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            return 1
+        print(json.dumps(res))
+        return 0
+    try:
+        if cmd == "key":
+            print(b64(raw_public(vapid_key())))
+        elif cmd == "test":
+            print(json.dumps(deliver({"title": "Guildery", "body": "Notification d'essai : les alertes de la Guildery "
+                                      "arriveront ici.", "url": "/#settings"}, "test")))
+        else:
+            n = message(argv[1] if len(argv) > 1 else sys.stdin.read())
+            if n:
+                deliver(n, "message")
+    except Exception as e:   # never blocking: bin/notify and bin/tick go on
+        log(f"[error] {type(e).__name__}: {e}")
+        if cmd in ("key", "test"):
+            print(json.dumps({"error": f"{type(e).__name__}: {e}"}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,549 @@
+#!/usr/bin/env python3
+"""voice — the console's voice (proposals 2026-10-03-d52, d53), in its own venv
+(departments/ops/voice-study.md): dictation with faster-whisper large-v3-turbo
+on the host's GPU, read-aloud with Piper, on the GPU by default.
+
+  voice setup                     create the venv with uv (faster-whisper 1.2.1, av<16,
+                                  piper-tts 1.8.0, onnxruntime-gpu 1.26 for CUDA 12, cuBLAS,
+                                  cuDNN and CUDA runtime wheels), download Whisper and the
+                                  three French voices (VOICES) once
+  voice status                    what is installed, as one JSON line: {"dir", "dictation",
+                                  "reading", "gpu"} (gpu: why it cannot take a job now, or "");
+                                  exit 0 whatever it says (the console v2's Extensions page)
+  voice transcribe [--json] FILE  the French text of an audio file on stdout, offline
+                                  (--json: {"text", "audio_s", "secs"}: bin/console)
+  voice serve                     a resident worker for bin/console (proposal 2026-10-04-d6):
+                                  Whisper loaded once, then one JSON request per stdin line
+                                  {"path", "from_s", "final"}, one JSON answer per stdout line
+                                  {"segments": [{"start", "end", "text"}], "audio_s", "secs"}
+                                  or {"error", "code"}; first line {"ready": true, "load_s"};
+                                  partial (final false) = beam 1 on the audio after from_s,
+                                  final = beam 5 on the whole recording; exits on stdin's end
+                                  or after IDLE_S without a request (its VRAM given back)
+  voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats]
+                                  the text on stdin read aloud on stdout, sentence by
+                                  sentence as each is ready: wav (16-bit mono PCM, sizes
+                                  0xFFFFFFFF unless stdout is a file) or opus (Ogg, 32 kbit/s);
+                                  --stats: a last stderr line {"chars", "voice", "device",
+                                  "load_s", "first_s", "total_s", "audio_s"}: bin/console
+  voice remove                    delete what setup put under VOICE_DIR (only its own sub-folders:
+                                  venv, cache, hf, tmp, piper, python; the folder itself if nothing
+                                  else is left in it), one JSON line {"dir", "removed": [...]};
+                                  exit 5 if another bin/voice process runs (nothing deleted)
+  voice speak-serve [--device cuda|cpu]
+                                  the resident read-aloud worker for bin/console (proposal
+                                  2026-10-04-d10): the voices it has loaded kept (VOICES at most),
+                                  one JSON request per stdin line. {"voice", "text"}: a line
+                                  {"rate"} (or {"error", "code"}), then one frame per sentence
+                                  <u32 LE n><n bytes of 16-bit mono PCM>, a frame n=0 to end, then
+                                  a line {"device", "fallback", "load_s" (0: loaded already),
+                                  "first_s", "total_s", "audio_s"} (or {"error", "code"});
+                                  {"warm": V}: V loaded if it is not, a line {"ready", "load_s"};
+                                  exits on stdin's end or after IDLE_S without a request
+
+Everything under VOICE_DIR (default runtime/voice, on FastData): venv, uv, pip
+and Hugging Face caches, the voices (piper/), temp files; nothing under ~ or /.
+transcribe exits 0 (text), 2 not set up, 3 GPU missing or taken (another
+process holds more than 8 GB), 4 audio longer than 3 min, 1 anything else
+(unreadable audio…); serve exits 2 or 3 the same way before its ready line, then
+answers a request's failure with the same codes instead of exiting. speak and
+speak-serve exit 0 (audio), 2 not set up, 1 anything else; they
+fall back to the CPU, saying so on stderr, when CUDA fails or the GPU is taken
+(same 8 GB rule). One French line on stderr, never the audio or the text.
+"""
+import json
+import os
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent)
+DIR = Path(os.environ.get("VOICE_DIR") or HOME / "runtime/voice").absolute()
+VENV = DIR / "venv"
+PY = VENV / "bin/python"
+MODEL = "large-v3-turbo"
+PIPER = DIR / "piper"   # <voice>.onnx and <voice>.onnx.json
+VOICES = ("fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-tom-medium")   # 63 to 77 MB each (study § 1)
+GPU_MAX_MIB = 8 * 1024   # another process above this: refuse, never compete with it
+MAX_S = 180              # 3 min (the page stops recording there; 1 s of encoder slack)
+# The Guildery's jargon as initial_prompt: 48 terms recognised out of 56 instead of 36, at no cost (study § 1).
+PROMPT = ("Guildery, inklyne, AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
+          "release, rebase, main, stack, pull request, PR, merge, tokens, HTTPS.")
+SPEAK_USAGE = "usage: voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats] < texte"
+IDLE_S = 600             # serve, speak-serve: 10 min without a request, it exits and gives the GPU's memory back
+
+
+def env(**extra) -> dict:
+    """Every cache and temp file under DIR."""
+    return dict(os.environ, UV_CACHE_DIR=str(DIR / "cache/uv"), PIP_CACHE_DIR=str(DIR / "cache/pip"),
+                XDG_CACHE_HOME=str(DIR / "cache"), UV_PYTHON_INSTALL_DIR=str(DIR / "python"),
+                HF_HOME=str(DIR / "hf"), HF_HUB_DISABLE_TELEMETRY="1", TMPDIR=str(DIR / "tmp"),
+                PYTHONIOENCODING="utf-8", **extra)
+
+
+def fail(code: int, msg: str):
+    print(f"voice: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def setup() -> None:
+    if not shutil.which("uv"):
+        fail(1, "uv introuvable (https://docs.astral.sh/uv/)")
+    for d in ("cache", "hf", "tmp", "piper"):
+        (DIR / d).mkdir(parents=True, exist_ok=True)
+    e = env()
+    step = lambda *cmd: subprocess.run(cmd, env=e, check=True)   # noqa: E731
+    if not PY.exists():
+        step("uv", "venv", "--python", sys.executable, str(VENV))
+    # onnxruntime-gpu provides the `onnxruntime` module (Piper, Whisper's VAD): the
+    # CPU build both depend on is excluded, and removed if an earlier setup put it
+    # there (same files: the GPU build is then reinstalled over them). 1.26 is the
+    # last on PyPI built for CUDA 12, the cuBLAS/cuDNN wheels Whisper already uses.
+    excl = DIR / "cache/excludes.txt"
+    excl.write_text("onnxruntime\n")
+    cpu_ort = subprocess.run(["uv", "pip", "show", "--python", str(PY), "onnxruntime"], env=e,
+                             capture_output=True).returncode == 0
+    if cpu_ort:
+        step("uv", "pip", "uninstall", "--python", str(PY), "onnxruntime")
+    step("uv", "pip", "install", "--python", str(PY), "--excludes", str(excl),
+         *(["--reinstall-package", "onnxruntime-gpu"] if cpu_ort else []),
+         "faster-whisper==1.2.1", "av<16", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*",
+         "piper-tts==1.8.0", "onnxruntime-gpu[cuda]==1.26.*")
+    step(str(PY), "-c", f"from faster_whisper import download_model; print(download_model({MODEL!r}))")
+    step(str(PY), "-m", "piper.download_voices", "--data-dir", str(PIPER), *VOICES)
+    print(f"Voix installée dans {DIR}. Essais : bin/voice transcribe <fichier audio> ; "
+          "echo Bonjour. | bin/voice speak > essai.wav")
+
+
+def installed() -> tuple[bool, bool]:
+    """(dictation, read-aloud) set up: the checks transcribe/serve and speak make before they start."""
+    dictation = PY.exists() and any((DIR / "hf/hub").glob(f"models--*{MODEL}"))
+    reading = PY.exists() and any(VENV.glob("lib/python3*/site-packages/piper/voice.py")) \
+        and all((PIPER / f"{v}.onnx").is_file() and (PIPER / f"{v}.onnx.json").is_file() for v in VOICES)
+    return bool(dictation), bool(reading)
+
+
+def status() -> None:
+    dictation, reading = installed()
+    print(json.dumps({"dir": str(DIR), "dictation": dictation, "reading": reading, "gpu": gpu_refusal()}, ensure_ascii=False))
+
+
+OWN_DIRS = ("cache", "hf", "piper", "python", "tmp", "venv")   # what setup creates under DIR, nothing else
+
+
+def other_voice_pids() -> list[int]:
+    """The other live processes whose arguments name this very file (serve, speak-serve, their venv re-exec)."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    me, mine = os.getpid(), str(Path(__file__).resolve())
+    pids = []
+    for line in out.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit() and int(pid) != me and mine in args:
+            pids.append(int(pid))
+    return pids
+
+
+def remove() -> None:
+    """Deletes setup's sub-folders of DIR and DIR if it is then empty; never a file or folder it did not create."""
+    busy = other_voice_pids()
+    if busy:
+        fail(5, f"un autre processus bin/voice tourne (pid {busy[0]}) : rien n'est supprimé")
+    removed = []
+    for name in OWN_DIRS:
+        path = DIR / name
+        if path.is_symlink():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+        else:
+            continue
+        removed.append(name)
+    try:
+        DIR.rmdir()   # only if empty
+    except OSError:
+        pass
+    print(json.dumps({"dir": str(DIR), "removed": removed}, ensure_ascii=False))
+
+
+def gpu_refusal() -> str:
+    """Why the GPU can't take a job now, or ""."""
+    smi = shutil.which("nvidia-smi")
+    if not smi:
+        return "pas de GPU NVIDIA (nvidia-smi absent)"
+    try:
+        r = subprocess.run([smi, "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "nvidia-smi ne répond pas"
+    if r.returncode:
+        return "GPU indisponible (nvidia-smi a échoué)"
+    for line in r.stdout.splitlines():
+        pid, _, mib = (x.strip() for x in line.partition(","))
+        if mib.isdigit() and int(mib) > GPU_MAX_MIB:
+            return f"GPU occupé : le processus {pid} y tient {int(mib) / 1024:.1f} Gio (plus de 8)"
+    return ""
+
+
+def in_venv(*args: str):
+    """The venv's python takes over: this file again, offline, with the CUDA wheels' libraries."""
+    libs = sorted(str(p) for p in VENV.glob("lib/python3*/site-packages/nvidia/*/lib"))   # cuBLAS, cuDNN, CUDA runtime
+    e = env(HF_HUB_OFFLINE="1", LD_LIBRARY_PATH=":".join(filter(None, [*libs, os.environ.get("LD_LIBRARY_PATH")])))
+    os.execve(PY, [str(PY), str(Path(__file__).resolve()), *args], e)
+
+
+def transcribe(args: list[str]) -> None:
+    """Checks with the system python, then the venv's python takes over (_run)."""
+    files = [a for a in args if a != "--json"]
+    if len(files) != 1:
+        fail(1, "usage: voice transcribe [--json] <fichier>")
+    dictation_ready()
+    in_venv("_run", "1" if "--json" in args else "0", files[0])
+
+
+def dictation_ready() -> None:
+    """Set up, and the GPU free enough (the 8 GB rule): else exit 2 or 3."""
+    if not PY.exists() or not any((DIR / "hf/hub").glob(f"models--*{MODEL}")):
+        fail(2, f"dictée non installée ({DIR}) : bin/voice setup")
+    if why := gpu_refusal():
+        fail(3, f"{why} ; la dictée ne tourne pas sur CPU, réessaie plus tard")
+
+
+class Failed(Exception):
+    """A transcription's failure: its exit code and its French line."""
+    def __init__(self, code: int, msg: str):
+        super().__init__(msg)
+        self.code = code
+
+
+def load():
+    try:
+        from faster_whisper import WhisperModel
+        return WhisperModel(MODEL, device="cuda", compute_type="float16")
+    except Exception as ex:   # noqa: BLE001
+        raise failure(ex) from None
+
+
+def failure(ex: Exception) -> Failed:
+    msg = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+    return Failed(3 if any(w in msg for w in ("CUDA", "cuDNN", "cuBLAS", "GPU")) else 1, f"transcription impossible : {msg}")
+
+
+def segments(model, path: str, from_s: float = 0.0, beam: int = 5) -> tuple[list[dict], float]:
+    """The recording's segments after from_s, their times in the whole recording; and its length."""
+    from faster_whisper.audio import decode_audio
+    try:
+        audio = decode_audio(path)   # 16 kHz mono
+    except Exception as ex:   # noqa: BLE001  (a type, never the content)
+        raise Failed(1, f"audio illisible ({type(ex).__name__})") from None
+    audio_s = round(len(audio) / 16000, 2)
+    if audio_s > MAX_S + 1:
+        raise Failed(4, f"enregistrement de {audio_s:.0f} s : 3 min au plus")
+    cut = int(max(0.0, from_s) * 16000)
+    if len(audio) - cut < 1600:   # under 0.1 s left: nothing to hear
+        return [], audio_s
+    try:
+        # vad_filter: silence alone came back as « Thank you. » (Whisper's hallucination); trimmed, it gives "".
+        segs, _ = model.transcribe(audio[cut:], language="fr", beam_size=beam, initial_prompt=PROMPT, vad_filter=True)
+        off = cut / 16000
+        return [{"start": round(s.start + off, 2), "end": round(s.end + off, 2), "text": s.text.strip()}
+                for s in segs if s.text.strip()], audio_s
+    except Exception as ex:   # noqa: BLE001
+        raise failure(ex) from None
+
+
+def run(as_json: bool, path: str) -> None:
+    t0 = time.monotonic()
+    try:
+        segs, audio_s = segments(load(), path)
+    except Failed as f:
+        fail(f.code, str(f))
+    text = " ".join(s["text"] for s in segs).strip()
+    secs = round(time.monotonic() - t0, 2)
+    print(json.dumps({"text": text, "audio_s": audio_s, "secs": secs}, ensure_ascii=False) if as_json else text)
+
+
+def serve_run() -> None:
+    """The worker: one answer line per request line, until stdin ends or IDLE_S passes without one."""
+    t0 = time.monotonic()
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+    os.dup2(2, 1)   # a library's stray print goes to stderr, never into the answers
+    try:
+        model = load()
+    except Failed as f:
+        fail(f.code, str(f))
+    out.write(json.dumps({"ready": True, "load_s": round(time.monotonic() - t0, 2)}) + "\n")
+    while True:
+        if not select.select([sys.stdin], [], [], IDLE_S)[0]:
+            return   # idle
+        line = sys.stdin.readline()
+        if not line:
+            return   # bin/console is gone
+        t1 = time.monotonic()
+        try:
+            req = json.loads(line)
+            final = bool(req.get("final"))
+            segs, audio_s = segments(model, str(req["path"]), 0.0 if final else float(req.get("from_s") or 0),
+                                     5 if final else 1)
+            res = {"segments": segs, "audio_s": audio_s, "secs": round(time.monotonic() - t1, 2)}
+        except Failed as f:
+            res = {"error": str(f), "code": f.code}
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            res = {"error": "requête illisible", "code": 1}
+        out.write(json.dumps(res, ensure_ascii=False) + "\n")
+
+
+def speak(args: list[str]) -> None:
+    """Checks with the system python, then the venv's python takes over (_speak)."""
+    opt, stats, it = {"--voice": VOICES[0], "--device": "cuda", "--format": "wav"}, False, iter(args)
+    for a in it:
+        if a == "--stats":
+            stats = True
+        elif a in opt:
+            opt[a] = next(it, "")
+        else:
+            fail(1, SPEAK_USAGE)
+    voice, device, fmt = opt["--voice"], opt["--device"], opt["--format"]
+    if voice not in VOICES:
+        fail(1, f"voix inconnue : {voice} ({', '.join(VOICES)})")
+    if device not in ("cuda", "cpu") or fmt not in ("wav", "opus"):
+        fail(1, SPEAK_USAGE)
+    if not PY.exists() or not any(VENV.glob("lib/python3*/site-packages/piper/voice.py")) \
+            or not (PIPER / f"{voice}.onnx").is_file() or not (PIPER / f"{voice}.onnx.json").is_file():
+        fail(2, f"lecture à voix haute non installée ({DIR}) : bin/voice setup")
+    if device == "cuda" and (why := gpu_refusal()):
+        print(f"voice: {why} : synthèse sur CPU", file=sys.stderr)
+        device = "cpu"
+    in_venv("_speak", voice, device, fmt, "1" if stats else "0")
+
+
+def wav_header(rate: int, size: int = 0xFFFFFFFF) -> bytes:
+    """16-bit mono PCM; size 0xFFFFFFFF = unknown (a stream)."""
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", min(size + 36, 0xFFFFFFFF), b"WAVE", b"fmt ", 16, 1, 1,
+                       rate, rate * 2, 2, 16, b"data", size)
+
+
+def speak_run(name: str, device: str, fmt: str, stats: bool) -> None:
+    t0 = time.monotonic()
+    text = sys.stdin.read().strip()
+    if not text:
+        fail(1, "rien à lire (texte vide)")
+    import onnxruntime
+    onnxruntime.set_default_logger_severity(3)   # errors only on stderr
+    from piper import PiperVoice
+    model = str(PIPER / f"{name}.onnx")
+
+    def start(cuda: bool):
+        """The voice loaded and its first sentence synthesized: (start time, chunks, first chunk)."""
+        v = PiperVoice.load(model, use_cuda=cuda)
+        if cuda and "CUDAExecutionProvider" not in v.session.get_providers():
+            raise RuntimeError("onnxruntime n'a pas chargé CUDA")   # it falls back to the CPU silently
+        t = time.monotonic()
+        chunks = iter(v.synthesize(text))
+        return t, chunks, next(chunks, None)
+
+    try:
+        t1, chunks, first = start(device == "cuda")
+    except Exception as ex:   # noqa: BLE001
+        if device != "cuda":
+            fail(1, f"synthèse impossible ({type(ex).__name__})")
+        why = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+        print(f"voice: CUDA indisponible ({why}) : synthèse sur CPU", file=sys.stderr)
+        device = "cpu"
+        try:
+            t1, chunks, first = start(False)
+        except Exception as ex2:   # noqa: BLE001
+            fail(1, f"synthèse impossible ({type(ex2).__name__})")
+    if first is None:
+        fail(1, "rien à lire (aucune phrase)")
+    first_s, rate, samples = time.monotonic() - t1, first.sample_rate, 0
+    out = sys.stdout.buffer
+    if fmt == "opus":
+        import av
+        ogg = av.open(out, "w", format="ogg", options={"flush_packets": "1"})
+        st = ogg.add_stream("libopus", rate=48000)
+        st.layout, st.bit_rate = "mono", 32000
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=48000)
+
+        def emit(pcm):   # None: flush the resampler and the encoder, close the stream
+            if pcm is None:
+                frames = [*resampler.resample(None), None]
+            else:
+                fr = av.AudioFrame.from_ndarray(pcm.reshape(1, -1), format="s16", layout="mono")
+                fr.sample_rate = rate
+                frames = resampler.resample(fr)
+            for f in frames:
+                for p in st.encode(f):
+                    ogg.mux(p)
+            if pcm is None:
+                ogg.close()
+            out.flush()
+    else:
+        out.write(wav_header(rate))
+
+        def emit(pcm):
+            if pcm is not None:
+                out.write(pcm.tobytes())
+            out.flush()
+    try:
+        chunk = first
+        while chunk is not None:
+            pcm = chunk.audio_int16_array
+            samples += len(pcm)
+            emit(pcm)
+            chunk = next(chunks, None)
+        emit(None)
+        if fmt == "wav" and out.seekable():   # a file: its real sizes
+            out.seek(0)
+            out.write(wav_header(rate, samples * 2))
+            out.flush()
+    except (BrokenPipeError, ConnectionResetError):   # the listener left (bin/console stops us anyway)
+        os._exit(1)
+    except Exception as ex:   # noqa: BLE001
+        fail(1, f"synthèse interrompue ({type(ex).__name__})")
+    if stats:
+        print(json.dumps({"chars": len(text), "voice": name, "device": device, "load_s": round(t1 - t0, 2),
+                          "first_s": round(first_s, 2), "total_s": round(time.monotonic() - t1, 2),
+                          "audio_s": round(samples / rate, 1)}), file=sys.stderr)
+
+
+def speak_serve(args: list[str]) -> None:
+    """Checks with the system python, then the venv's python takes over (_speak_serve)."""
+    device = "cuda" if not args else args[1] if len(args) == 2 and args[0] == "--device" else ""
+    if device not in ("cuda", "cpu"):
+        fail(1, "usage: voice speak-serve [--device cuda|cpu]")
+    if not PY.exists() or not any(VENV.glob("lib/python3*/site-packages/piper/voice.py")):
+        fail(2, f"lecture à voix haute non installée ({DIR}) : bin/voice setup")
+    fallback = device == "cuda" and bool(why := gpu_refusal())
+    if fallback:
+        print(f"voice: {why} : synthèse sur CPU", file=sys.stderr)
+        device = "cpu"
+    in_venv("_speak_serve", device, "1" if fallback else "0")
+
+
+def speak_serve_run(device: str, refused: bool) -> None:
+    """The read-aloud worker: one request per stdin line, until stdin ends or
+    IDLE_S passes without one. Its own line buffer: a warm and a reading may
+    arrive together, and select() can't see what a file object holds."""
+    out = os.fdopen(os.dup(1), "wb")
+    os.dup2(2, 1)   # a library's stray print goes to stderr, never into the answers
+    import onnxruntime
+    onnxruntime.set_default_logger_severity(3)   # errors only on stderr
+    from piper import PiperVoice
+    voices = {}   # name → (PiperVoice, its device)
+
+    def say(obj: dict) -> None:
+        out.write(json.dumps(obj, ensure_ascii=False).encode() + b"\n")
+        out.flush()
+
+    def load(name: str) -> tuple:
+        """(the voice, its device, its load seconds: 0 when it was loaded already); CUDA failing: the CPU."""
+        if name in voices:
+            return (*voices[name], 0.0)
+        t, model = time.monotonic(), str(PIPER / f"{name}.onnx")
+        try:
+            v = PiperVoice.load(model, use_cuda=device == "cuda")
+            if device == "cuda" and "CUDAExecutionProvider" not in v.session.get_providers():
+                raise RuntimeError("onnxruntime n'a pas chargé CUDA")   # it falls back to the CPU silently
+            voices[name] = (v, device)
+        except Exception as ex:   # noqa: BLE001
+            if device != "cuda":
+                raise
+            why = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+            print(f"voice: CUDA indisponible ({why}) : synthèse sur CPU", file=sys.stderr)
+            voices[name] = (PiperVoice.load(model, use_cuda=False), "cpu")
+        return (*voices[name], round(time.monotonic() - t, 2))
+
+    buf = b""
+    while True:
+        while b"\n" not in buf:
+            if not select.select([0], [], [], IDLE_S)[0]:
+                return   # idle
+            data = os.read(0, 65536)
+            if not data:
+                return   # bin/console is gone
+            buf += data
+        line, _, buf = buf.partition(b"\n")
+        try:
+            req = json.loads(line)
+            name = str(req.get("warm") or req["voice"])
+            text = "" if req.get("warm") else str(req["text"]).strip()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            say({"error": "requête illisible", "code": 1})
+            continue
+        if name not in VOICES:
+            say({"error": f"voix inconnue : {name}", "code": 1})
+            continue
+        if not (PIPER / f"{name}.onnx").is_file() or not (PIPER / f"{name}.onnx.json").is_file():
+            say({"error": f"lecture à voix haute non installée ({DIR}) : bin/voice setup", "code": 2})
+            continue
+        try:
+            v, dev, load_s = load(name)
+        except Exception as ex:   # noqa: BLE001
+            say({"error": f"synthèse impossible ({type(ex).__name__})", "code": 1})
+            continue
+        if req.get("warm"):
+            say({"ready": True, "load_s": load_s})
+            continue
+        t1 = time.monotonic()
+        try:
+            chunks = iter(v.synthesize(text))
+            chunk = next(chunks, None)
+        except Exception as ex:   # noqa: BLE001
+            say({"error": f"synthèse impossible ({type(ex).__name__})", "code": 1})
+            continue
+        if chunk is None:
+            say({"error": "rien à lire (aucune phrase)", "code": 1})
+            continue
+        first_s, rate, samples, err = time.monotonic() - t1, chunk.sample_rate, 0, None
+        say({"rate": rate})
+        while chunk is not None:
+            pcm = chunk.audio_int16_array.tobytes()
+            if pcm:   # an empty frame would end the reading
+                samples += len(pcm) // 2
+                out.write(struct.pack("<I", len(pcm)) + pcm)
+                out.flush()
+            try:
+                chunk = next(chunks, None)
+            except Exception as ex:   # noqa: BLE001
+                chunk, err = None, f"synthèse interrompue ({type(ex).__name__})"
+        out.write(struct.pack("<I", 0))
+        say({"error": err, "code": 1} if err else
+            {"device": dev, "fallback": refused or dev != device, "load_s": load_s, "first_s": round(first_s, 2),
+             "total_s": round(time.monotonic() - t1, 2), "audio_s": round(samples / rate, 1)})
+
+
+if __name__ == "__main__":
+    cmd, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    if cmd == "setup":
+        setup()
+    elif cmd == "status" and not rest:
+        status()
+    elif cmd == "remove" and not rest:
+        remove()
+    elif cmd == "transcribe":
+        transcribe(rest)
+    elif cmd == "_run" and len(rest) == 2:
+        run(rest[0] == "1", rest[1])
+    elif cmd == "serve" and not rest:
+        dictation_ready()
+        in_venv("_serve")
+    elif cmd == "_serve":
+        serve_run()
+    elif cmd == "speak":
+        speak(rest)
+    elif cmd == "_speak" and len(rest) == 4:
+        speak_run(rest[0], rest[1], rest[2], rest[3] == "1")
+    elif cmd == "speak-serve":
+        speak_serve(rest)
+    elif cmd == "_speak_serve" and len(rest) == 2:
+        speak_serve_run(rest[0], rest[1] == "1")
+    else:
+        fail(1, "usage: voice setup | voice status | voice remove | voice transcribe [--json] <fichier> | voice serve | "
+             + SPEAK_USAGE.removeprefix("usage: ") + " | voice speak-serve [--device cuda|cpu]")

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# pyrun — run a command of the guildery package under the Guildery's pinned Python (.python-version).
+#   exec "$(dirname "$(readlink -f "$0")")/lib/pyrun" <name> "$@"      (the whole of a ported bin/<name>)
+# Runs `guildery.api.cli.<name>.main(argv, home=<this tree>)` with src/ on PYTHONPATH and exits with its return value.
+# The interpreter is bin/lib/python312's: Python 3.14 (PATH, then uv's), else any >= 3.12 with one warning line.
+# No virtual environment: the package has no dependency, so `uv run` would only add its start-up.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); home0=$(cd "$here/../.." && pwd)
+until [ -f "$here/guildery.conf" ] || [ "$here" = / ]; do here=$(dirname "$here"); done   # the home: up to guildery.conf (this script may sit in core/)
+[ "$here" != / ] || here=$home0
+[ $# -ge 1 ] || { echo "usage: pyrun <name> [args…]" >&2; exit 2; }
+name=$1; shift
+py=$("$here/bin/lib/python312") || exit 2
+src="$here/core/src"; [ -d "$src" ] || src="$here/src"   # a throwaway home has src/ itself
+export PYTHONPATH="$src${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
+exec "$py" -c '
+import importlib, sys
+from pathlib import Path
+name, home, *argv = sys.argv[1:]
+sys.exit(importlib.import_module("guildery.api.cli." + name).main(argv, home=Path(home)))
+' "$name" "$here" "$@"

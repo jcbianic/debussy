@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# tick — the heartbeat, every minute (ADR 0009 D25). The pass is src/guildery/service/heartbeat.py (the lock runtime/tick.lock,
+# the steps, --followup, --dry-run, TICK_DRY_RUN=1: see api/cli/tick.py).
+d=$(dirname "$(readlink -f "$0")")
+exec "$d/lib/pyrun" tick "bin=$d" "$@"

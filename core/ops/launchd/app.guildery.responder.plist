@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install, from the home: mkdir -p runtime/logs ~/Library/LaunchAgents && sed -e "s|__GUILDERY_HOME__|$PWD|g" -e "s|__PATH__|/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/opt/homebrew/opt/grep/libexec/gnubin:/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin|g" core/ops/launchd/app.guildery.responder.plist > ~/Library/LaunchAgents/app.guildery.responder.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.guildery.responder.plist -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Guildery: Discord responder, always on (core/ops/systemd/guildery-responder.service), in a dedicated tmux server (socket guildery; attach: tmux -L guildery attach -t responder). The shell lives as long as the session, so KeepAlive restarts it when it ends; a kickstart -k kills the old session first, like ExecStop. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.guildery.responder</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>tmux -L guildery kill-session -t responder 2&gt;/dev/null; tmux -L guildery new-session -d -s responder -x 200 -y 50 __GUILDERY_HOME__/bin/responder || exit 1; while tmux -L guildery has-session -t responder 2&gt;/dev/null; do sleep 30; done</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__GUILDERY_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <!--__INSTANCE_ENV__-->
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.responder.log</string>
+  <key>StandardErrorPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.responder.log</string>
+</dict>
+</plist>

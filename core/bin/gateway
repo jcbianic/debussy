@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# gateway — la passerelle de la console v2 (core/console2/gateway/, FastAPI + uvicorn sous uv, Python 3.14).
+#   bin/gateway              sert sur 127.0.0.1:8910
+#   bin/gateway --reload     idem, relance à chaque modification (développement)
+# Écrit (POST /api/command) et, avec GATEWAY_LOOPS=auto, tient les boucles de fond de la console (loops.py). L'état lu est celui de GUILDERY_STATE_HOME (le checkout vivant), à défaut
+# GUILDERY_HOME (celui de l'arbre d'où part ce script : un worktree a un runtime vide).
+# GATEWAY_HOST / GATEWAY_PORT changent l'écoute (127.0.0.1:8910 par défaut).
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); home0=$(cd "$here/.." && pwd)
+until [ -f "$here/guildery.conf" ] || [ "$here" = / ]; do here=$(dirname "$here"); done   # the home: up to guildery.conf (this script may sit in core/)
+[ "$here" != / ] || here=$home0
+export GUILDERY_HOME="${GUILDERY_HOME:-$here}"
+export GUILDERY_STATE_HOME="${GUILDERY_STATE_HOME:-$GUILDERY_HOME}"
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$here/core/src${PYTHONPATH:+:$PYTHONPATH}"   # le paquet guildery (src/guildery), importé en processus par la passerelle
+# shellcheck disable=SC1091
+. "$here/guildery.conf"   # caches (UV_CACHE_DIR…) hors de la partition système
+export GATEWAY_LOOPS   # off (défaut) | auto : voir guildery.conf
+cd "$here/core/console2/gateway"
+exec uv run --frozen uvicorn guildery_gateway.app:app --host "${GATEWAY_HOST:-127.0.0.1}" --port "${GATEWAY_PORT:-8910}" --timeout-graceful-shutdown "${GATEWAY_STOP_S:-5}" "$@"

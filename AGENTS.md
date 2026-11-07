@@ -15,8 +15,8 @@ the tick and the console run from it, so nothing is edited there directly.
 
 Not concerned: what the running Guildery writes as part of its job (journal,
 `bridge/` messages, `bridge/asks.md`, `memory/`, the norms a department
-stewards, `operating/release-priorities.json`): in place, as its prompts say.
-The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
+stewards, `instance/guildery/operating/release-priorities.json`): in place, as its prompts say.
+The product repo (inklyne) has its own flow (`instance/guildery/norms/L5-quality.md`).
 
 **Director, 2026-11-02.** Worktrees live in **`.worktrees/`, inside the
 Guildery's folder** (`$GUILDERY_HOME/.worktrees/<slug>`, git-ignored), never as
@@ -27,8 +27,16 @@ uses (`git worktree remove`, never `--force` on uncommitted work). The same goes
 for every repository the Guildery works on.
 
 **Director, 2026-11-03 — the console.** Improvements concern the **console
-v2** (`console2/` and its gateway, `console2/gateway/`, `bin/console2`,
+v2** (`core/console2/` and its gateway, `core/console2/gateway/`, `bin/console2`,
 `bin/gateway`); `theme: console` and `kind: ux` mean the v2.
+
+## Layout (2026-11-07)
+- `core/` the engine: `bin/` (commands; also reachable as `bin/<name>` at the root), `src/`, `tests/`, `console2/`, `ops/`, `prompts/` (the engine's role prompts), `etc/` (its JSON: model policy, proofs, pipeline, workflows, layers, modules…), `pyproject.toml`.
+- `extensions/` voice, discord, vpn, schedule (entry points and data; the rest is still in `core/`).
+- `instance/<id>/` one instance's configuration (`instance.conf`, `departments/`, `norms/`, `constitution.md`, `operating/` overrides and its prompts…), and its git-ignored `data/` and `clones/` (`bin/data-move`).
+- `docs/` the glossary (`docs/GLOSSARY.md`, not a root file), `docs/adr/`, `docs/operating/` (architecture, runtime…).
+- At the root: `guildery.conf`, `README.md`, this file, and the link `bin`. A host also has git-ignored `runtime/`, `memory/`, `bridge/`, `operating/` (flags) until `bin/data-move` has moved the data.
+Run the tests from `core/` (`bin/test` does it).
 
 ## Procedure
 1. **Worktree**, inside the home's `.worktrees/`, one per task:
@@ -53,7 +61,7 @@ v2** (`console2/` and its gateway, `console2/gateway/`, `bin/console2`,
    setting aside only the touched files the home has modified (the home's
    other uncommitted changes, another task's or the Director's, are never
    touched); under the lock it first aligns `main` on `origin/main`, and a fresh
-   instance's home must equal `origin/main` (`bin/sync`) before its first landing, puts the console v2's build in place when `console2/` was touched
+   instance's home must equal `origin/main` (`bin/sync`) before its first landing, puts the console v2's build in place when `core/console2/` was touched
    (built before the merge, `bin/console2 build`), restarts the units that run
    the changed code (`guildery-gateway` and `guildery-console2` for the console
    v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and checks they are active,
@@ -99,4 +107,4 @@ The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `docs/GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
