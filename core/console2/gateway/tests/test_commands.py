@@ -171,6 +171,7 @@ def test_later_keeps_the_guards_of_the_other_verdicts(client, a1):
 
 def test_later_is_allowed_under_no_improve_and_off_lan_is_403(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
+    flag.parent.mkdir(exist_ok=True)
     flag.write_text("Director\n")
     assert verdict(client, A1, "later").status_code == 200 and journal_of(A1)[-1]["verdict"] == "later"   # `later` reste permis (v1)
     flag.unlink()
@@ -242,6 +243,7 @@ def test_a_building_card_cannot_be_gone_twice_but_can_be_closed(client, orchestr
 
 def test_no_improve_refuses_go_and_reframe_but_accepts_close(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
+    flag.parent.mkdir(exist_ok=True)
     flag.write_text("Director\n")
     r = verdict(client, A1, "validate")
     assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and r.json()["error"]["message"] == improve_off_msg()
@@ -392,6 +394,7 @@ def test_close_of_an_unknown_card_is_invalid(client):
 
 def test_close_is_allowed_under_no_improve(client, a1):
     flag = HOME / "operating/NO_IMPROVE"
+    flag.parent.mkdir(exist_ok=True)
     flag.write_text("Director\n")
     assert close(client, A1).status_code == 200 and journal_of(A1)[-1]["verdict"] == "close"   # `later` et `close` restent permis (v1)
     flag.unlink()
@@ -537,6 +540,7 @@ def test_an_old_identical_idea_is_not_a_duplicate(client, monkeypatch, orchestra
 
 def test_problem_is_refused_under_no_improve_without_writing(client):
     flag = HOME / "operating/NO_IMPROVE"
+    flag.parent.mkdir(exist_ok=True)
     flag.write_text("Director\n")
     r = problem(client)
     assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": improve_off_msg()}
@@ -763,6 +767,7 @@ def test_board_focus_refuses_a_bad_body(client, body, field):
 
 def test_board_focus_is_allowed_under_no_improve(client):
     flag = HOME / "operating/NO_IMPROVE"
+    flag.parent.mkdir(exist_ok=True)
     flag.write_text("pause\n")
     try:
         r = board_focus(client, focus=True)
