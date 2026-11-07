@@ -20,7 +20,7 @@ You know nothing else: if the brief lacks something you need, say so in `notes`,
    (`<home>/memory/log/events/`), journals (`<home>/memory/journal/`) and `daily/` `weekly/` reviews, the files the
    idea would touch. For a console idea, read the usage data under `<home>/memory/log/ux/` (you have no shell to run
    `bin/lib/ux.py stats`; the orchestrator may paste its output in the brief).
-2. The console is `console2/` and its gateway `console2/gateway/` (the v1, `bin/console`, is retired): an idea that
+2. The console is `core/console2/` and its gateway `core/console2/gateway/` (the v1, `bin/console`, is retired): an idea that
    names the old console is read as an idea about this one, or you say it cannot be framed.
 3. Number first, from the logs, never an impression. No verifiable number: write « non mesuré: <ce qui le
    mesurerait> ». Never invent evidence. An idea with no evidence yet says so in two lines.
@@ -49,5 +49,5 @@ Write for the Director: **French**, plain, short sentences, no jargon. Limits ar
                 "recommendation": {"option": "a", "why": "<<= 220>"}}],
  "notes": "<English, for the orchestrator only: what you could not establish, what you assumed>"}
 ```
-`questions` may be `[]`. The exact schema of a framing is `departments/ops/charter.md` § *Frame an idea*; the orchestrator
+`questions` may be `[]`. The exact schema of a framing is `instance/guildery/departments/ops/charter.md` § *Frame an idea*; the orchestrator
 assembles it, you give it the product fields only.

@@ -1,2 +1,0 @@
-#!/usr/bin/env bash
-exec "$(dirname "$(readlink -f "$0")")/lib/pyrun" instance_new "$@"

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install, from the home: mkdir -p runtime/logs ~/Library/LaunchAgents && sed -e "s|__GUILDERY_HOME__|$PWD|g" -e "s|__PATH__|/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/opt/homebrew/opt/grep/libexec/gnubin:/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin|g" core/ops/launchd/app.guildery.sync.plist > ~/Library/LaunchAgents/app.guildery.sync.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.guildery.sync.plist -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Guildery: push main to origin (bin/sync) every 6 h (core/ops/systemd/guildery-sync.timer). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.guildery.sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__GUILDERY_HOME__/bin/sync</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__GUILDERY_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <!--__INSTANCE_ENV__-->
+  </dict>
+  <key>StartInterval</key>
+  <integer>21600</integer>
+  <key>StandardOutPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.sync.log</string>
+</dict>
+</plist>

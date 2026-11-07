@@ -1,6 +1,6 @@
 ---
 name: card-prover
-description: Prover of an orchestrated Guildery card: produces the proofs its framing asks for (operating/proofs.json `how`), into a scratch folder, and writes the proof note.
+description: Prover of an orchestrated Guildery card: produces the proofs its framing asks for (core/etc/proofs.json `how`), into a scratch folder, and writes the proof note.
 tools: Read, Bash, Write, Grep, Glob
 model: sonnet
 skills: []
@@ -31,7 +31,7 @@ does not keep your directory, and a bare command would run in the home, which is
    `bin/lib/console2-shots.mjs` (it builds the console v2 in a temporary folder, serves it on 127.0.0.1 and photographs each
    screen at 390x844 and 1440x900, light theme, French; it never writes into the tree nor into `bridge/review`):
    `cd <worktree> && node bin/lib/console2-shots.mjs --screens <the screens> --side avant --ref main --bare --out <home>/runtime/cards/<id>/proofs`
-   (the screen as it was: console2/ of the `main` commit) then the same with `--side apres` and without `--ref` (as it is).
+   (the screen as it was: core/console2/ of the `main` commit) then the same with `--side apres` and without `--ref` (as it is).
    `--help` lists the screen ids; about a minute per run (install and build). `--bare` writes `<screen>[-mobile]-avant.png`
    and `-apres.png`: the deposit adds the `improve-<id>-` prefix itself, so the delivered names are
    `improve-<id>-<screen>[-mobile]-avant.png` and `-apres.png`, the pairs the card's Screens tab shows. For each screen a

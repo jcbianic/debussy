@@ -1,0 +1,27 @@
+{
+  "_doc": "The department roster as data (departments/README.md is the prose). Read by bin/console (Départements screen), bin/tick and bin/converse (conversations) and bin/committee. `signals` names what the console computes for that head from the live state. The governor is a department too: its conversation is the main chat (Discord + console), answered with core/prompts/governor.md.",
+  "departments": [
+    {"id": "governor", "name": "Maestro", "executes": "drives the releases, speaks for the Guildery", "stewards": "constitution, asks, journal",
+     "kpi": "releases moving, Director minutes/release", "signals": ["asks", "claims", "wakes", "running"]},
+    {"id": "product", "name": "Product", "executes": "Research, priorities, specs", "stewards": "L2 priorities; trace contract",
+     "kpi": "north-star movement, trace completeness", "signals": ["asks", "milestones", "todo"]},
+    {"id": "tech", "name": "Tech", "executes": "Ship", "stewards": "L4 architecture, L5 code-quality bars (LOC economy, complexity)",
+     "kpi": "revert rate, complexity trend", "signals": ["open_prs", "oversize", "fixes"]},
+    {"id": "design", "name": "Design", "executes": "Ship (UI), Research (usability)", "stewards": "a11y baseline, EN/FR parity, design system",
+     "kpi": "review time per screen, a11y baseline", "signals": ["ui_prs", "demos"]},
+    {"id": "qa", "name": "QA", "executes": "Audit (quality), gates Ship", "stewards": "Definition of Done, test strategy",
+     "kpi": "escaped-defect rate, green CI at review", "signals": ["ci_red", "fixes", "review_rounds"]},
+    {"id": "devops", "name": "DevOps", "executes": "Monitor, releases", "stewards": "CI, deploy, blue-green, uptime/MTTR",
+     "kpi": "deploy success, MTTR, uptime", "signals": ["stacks", "to_main", "errors"]},
+    {"id": "marketing", "name": "Marketing", "executes": "Market", "stewards": "positioning fidelity, framing rule",
+     "kpi": "activation from acquisition, copy compliance", "signals": []},
+    {"id": "ops", "name": "AIOps", "executes": "runs the governor, alignment ritual, the self-improvement board", "stewards": "budget/pacing, cadence, review dashboard (the console and its UX), metrics, self-improvement (framing ideas, the board)",
+     "kpi": "tokens/release, releases/week, Director minutes/release, improvements landed/week, console friction", "signals": ["improvements", "quota", "cost", "wakes", "holds", "host"]},
+    {"id": "air", "name": "AIR", "executes": "staffs every swarm", "stewards": "agent roster, model routing, spawn/retire, swarm caps",
+     "kpi": "tokens/agent-run, agent success rate", "signals": ["models", "failures", "running"]},
+    {"id": "data", "name": "Data & Analytics", "executes": "Monitor (metrics), Research (experiments)", "stewards": "north-star instrumentation, funnels/retention, metric integrity",
+     "kpi": "metric integrity", "signals": ["events"]},
+    {"id": "security", "name": "Security & Privacy", "executes": "Audit (security)", "stewards": "secrets, protected paths, GDPR export/deletion, the privacy rule",
+     "kpi": "open security findings", "signals": ["security_prs"]}
+  ]
+}

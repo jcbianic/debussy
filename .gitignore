@@ -24,11 +24,11 @@ operating/imagery/
 operating/ledger/*.jsonl
 runtime/
 /state/
+# An instance's data and clones: instance/<id>/data/ (bin/data-move), instance/<id>/clones/. Never versioned.
+instance/*/data/
+instance/*/clones/
 __pycache__/
-# The instance's configuration (guildery.conf § Instance, INSTANCE_DIR): its own
-# git repository, written by bin/instance-new, never versioned here.
-instance/
-# A home without instance/ (the Guildery): $INSTANCE_DIR/instance.conf is the
+# A home without instance/<id>/ (the Guildery): $INSTANCE_DIR/instance.conf is the
 # root one (Réglages › Installation › Instance writes it), never versioned here.
 /instance.conf
 
@@ -47,5 +47,5 @@ operating/ledger/
 bridge/conversations/
 # Demos (screenshots, videos, notes) produced for the Director.
 bridge/review/*
-# Source images the console's logo (bridge/console/logo.png, read by the gateway) was cut from.
-bridge/console/*-source.*
+# Source images the console's logo (core/console2/logo.png, read by the gateway) was cut from.
+core/console2/*-source.*

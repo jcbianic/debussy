@@ -3,17 +3,17 @@
 Author: the collective. Reader: the Director. Date: 2026-09-21.
 Status: **shape approved; four founding decisions locked (see §10).** Runtime v0
 (heartbeat, control plane, triage governor) is live on the Linux host; see
-`operating/runtime.md`. Current state and next steps: `memory/journal/2026-09-25.md`.
+`docs/operating/runtime.md`. Current state and next steps: `memory/journal/2026-09-25.md`.
 
 ---
 
 ## État actuel (2026-11-03)
 
 Ce document est le design v1 de septembre : il n'est pas réécrit. Ce qui tourne aujourd'hui :
-- le code vit dans `src/guildery/` (Python 3.14, quatre couches `api` / `service` / `repository` / `domain`) ; les scripts de `bin/` sont des lanceurs ou
-  du bash résiduel (`bin/tick` en cours de portage) : voir `operating/architecture.md` ;
-- le fonctionnement (tick, sessions, bridge, événements, secrets) est décrit par `operating/runtime.md` ;
-- la console du Directeur est la v2 (`console2/`, Nuxt 4 + passerelle FastAPI) ; la v1 (`bin/console`) est retirée (2026-11-06, `operating/ice.md`) ;
+- le code vit dans `core/src/guildery/` (Python 3.14, quatre couches `api` / `service` / `repository` / `domain`) ; les scripts de `bin/` sont des lanceurs ou
+  du bash résiduel (`bin/tick` en cours de portage) : voir `docs/operating/architecture.md` ;
+- le fonctionnement (tick, sessions, bridge, événements, secrets) est décrit par `docs/operating/runtime.md` ;
+- la console du Directeur est la v2 (`core/console2/`, Nuxt 4 + passerelle FastAPI) ; la v1 (`bin/console`) est retirée (2026-11-06, `docs/operating/ice.md`) ;
 - les règles de travail sur le code de la Guildery elle-même : `AGENTS.md`.
 
 ---
@@ -31,7 +31,7 @@ weekly token budget. It lives beside the product, never inside it:
   inklyne/   ← the product: code + GitHub Issues backlog + .kb/.debussy/.planning
 ```
 
-The Guildery is an instance of **Debussy**, the engine (`operating/runtime.md`
+The Guildery is an instance of **Debussy**, the engine (`docs/operating/runtime.md`
 § Instance); `inklyne/.debussy/` below is the product's strategy folder, not it.
 
 **Two hard constraints govern everything:** your weekly **token budget** and
@@ -192,7 +192,7 @@ bridge/
   asks.md           open decisions, batched, source for the decisions panel
 ```
 A **Discord incoming webhook** fires when a review stack is ready (chosen over
-Telegram: webhook URL only, no bot token). See `operating/orchestration.md` for
+Telegram: webhook URL only, no bot token). See `docs/operating/orchestration.md` for
 how autonomous runs, the heartbeat, and this ping are wired via launchd.
 
 ---
@@ -225,13 +225,13 @@ Mechanism:
 ```
 corp/
   README.md                 this design (entry point)
-  constitution.md           L0 — mission, values, your authority, non-negotiables
-  norms/
+  instance/guildery/constitution.md           L0 — mission, values, your authority, non-negotiables
+  instance/guildery/norms/
     L1-strategy.md          links .debussy/strategy (upstream truth)
     L2-priorities.md        ranked direction that maps onto GitHub Issues
     L4-architecture.md      links inklyne CLAUDE.md + standards
     L5-quality.md           Definition of Done + review checklist
-  departments/{product,tech,design,qa,devops,marketing,ops,air}/charter.md
+  instance/guildery/departments/{product,tech,design,qa,devops,marketing,ops,air}/charter.md
   operating/
     loop.md  swarming.md  cadence.md  budget.md  branching.md
     ledger/                 append-only session + token log
@@ -248,10 +248,10 @@ corp/
 
 ## 9. First moves (on your go)
 
-1. Write `constitution.md` + `norms/L1/L4/L5` from `.debussy` + inklyne CLAUDE.md.
+1. Write `instance/guildery/constitution.md` + `instance/guildery/norms/L1/L4/L5` from `.debussy` + inklyne CLAUDE.md.
 2. Draft `L2-priorities.md` by triaging current GitHub Issues against strategy;
    surface untraceable-but-open issues in `asks.md` for your call.
-3. Confirm operational params for `operating/orchestration.md`: **meeting
+3. Confirm operational params for `docs/operating/orchestration.md`: **meeting
    hour(s)**, heartbeat work-window, and the `yolo`+branch-protection+PAUSE
    safety posture. (Protected-path list ✓ approved; ping ✓ Discord.)
 4. Build the dashboard template + run **one dry-run session**: SHAPE a real

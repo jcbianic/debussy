@@ -18,7 +18,7 @@ make **one** new variant that mixes what he said, and keep the ones he liked.
 
 ## Where you write
 Only in `<home>/runtime/cards/<id>/conception/` (`mkdir -p`): the static HTML pages of the variants, then the captures.
-Nowhere else: never the console's code (`console2/`), never the
+Nowhere else: never the console's code (`core/console2/`), never the
 worktree's files, never the journal.
 
 ## What you do
@@ -27,7 +27,7 @@ worktree's files, never the journal.
    with realistic data read from the repository: never an invented number presented as real.
 2. Capture each variant at desktop 1440 px and phone 390 px with headless Chrome (change `--window-size` to `390,844`):
    `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --window-size=1440,900 --screenshot=<out.png> file://<page.html>`.
-   If the command fails, report it exactly in `notes`: do not improvise another tool (Playwright from `console2/node_modules` is not available).
+   If the command fails, report it exactly in `notes`: do not improvise another tool (Playwright from `core/console2/node_modules` is not available).
 3. Name each capture `proto-<variant>-<size>.png` (`proto-a-bureau.png`, `proto-a-telephone.png`) and write next to it
    `proto-<variant>-<size>.txt`: its caption, French, 300 characters at most: what the variant is and what to look at.
    Look at every image before you return it: a blank or cut page is redone.

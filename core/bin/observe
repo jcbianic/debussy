@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""observe — the Guildery's event log. Deterministic, no LLM.
+
+Diffs the state the Guildery already keeps in files (sessions, bridge messages,
+asks, PAUSE, the quota's hard stop, NO_BUILD, stacks, the drive verdict, tick.log) and, with gh, the PRs on release branches, then
+appends what changed as dated events to memory/log/events/<Paris date>.jsonl. Once an
+hour it also samples the quota (quota.sample) and the machine (host.sample, bin/lib/host.py).
+Nothing has to call it at the right moment: whoever changed the state (a
+session, the Director, a script), the next pass records it.
+
+  observe              full pass (bin/tick, every run)
+  observe --no-gh      files only (bin/tick, between two PR passes)
+  observe stats DAY [DAYS]   deterministic stats over DAYS days ending DAY (JSON)
+
+The first pass backfills sessions and messages from their own timestamps, so
+the log starts with the Guildery's history, not empty.
+Compaction (bin/compact) turns these events into daily and weekly reviews.
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent)
+sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from guildery.domain.limits import FLAG_FILES   # noqa: E402  (where each flag file lives)
+from guildery.repository.settings import Settings   # noqa: E402
+from guildery.repository.state_store import StateStore   # noqa: E402
+from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
+from guildery.domain import verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli, GithubError   # noqa: E402
+PARIS = ZoneInfo("Europe/Paris")
+RUNTIME = HOME / "runtime"
+EVENTS = HOME / "memory/log/events"
+STATE = RUNTIME / "observe.json"
+INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
+MAIL = RUNTIME / "mailboxes/governor"
+
+
+def conf(name: str) -> str:
+    return Settings.load(HOME).get(name)
+
+
+def iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def parse_ts(s: str) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=PARIS)
+    except (ValueError, AttributeError):
+        return None
+
+
+frontmatter = StateStore.frontmatter
+
+
+def ask_blocks(text: str) -> list[tuple[bool, str]]:
+    """(done, first line) of every `- [ ]` / `- [x]` entry in asks.md."""
+    out = []
+    for m in re.finditer(r"^- \[( |x)\] (.+)$", text, re.M):
+        out.append((m.group(1) == "x", m.group(2).strip()))
+    return out
+
+
+def ask_key(first_line: str) -> str:
+    # Keyed on the date and the question only: the governor appends
+    # "(answered …)" to the first line when it ticks it.
+    core = re.sub(r"\s*\(answered[^)]*\)", "", first_line)
+    return hashlib.sha1(core[:90].encode()).hexdigest()[:10]
+
+
+class Log:
+    def __init__(self):
+        self.n = 0
+        self.store = StateStore(EVENTS.parents[2])   # EVENTS = <home>/memory/log/events
+
+    def __call__(self, ts: str, kind: str, **data):
+        self.store.log(kind, when=parse_ts(ts), **data)
+        self.n += 1
+
+
+def md_files(*dirs: Path):
+    for d in dirs:
+        if d.is_dir():
+            for p in d.glob("*.md"):
+                yield p
+
+
+def observe_files(st: dict, log: Log, now: str):
+    # Sessions: start and end, with cost and duration.
+    seen, workers = st.setdefault("sessions", {}), 0   # workers: the chantiers running (host.sample)
+    for f in (RUNTIME / "sessions").glob("*.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        sid, status = s.get("id", f.stem), s.get("status")
+        workers += status == "running" and bool(s.get("worker"))
+        prev = seen.get(sid)
+        base = {"id": sid[:8], "role": s.get("role"), "model": s.get("model"),
+                **({"thread": s["thread"]} if s.get("thread") else {})}
+        if prev is None:
+            log(s.get("started_at") or now, "session.start", **base,
+                **({"resumed_from": s["resumed_from"][:8]} if s.get("resumed_from") else {}))
+        if status != "running" and prev in (None, "running"):
+            a, b = parse_ts(s.get("started_at", "")), parse_ts(s.get("ended_at", ""))
+            log(s.get("ended_at") or now, "session.end", **base, status=status,
+                cost_usd=round(s.get("cost_usd") or 0, 4), turns=s.get("turns"),
+                duration_s=int((b - a).total_seconds()) if a and b else None,
+                result=(s.get("result") or "")[:300])
+        seen[sid] = status
+
+    # Messages: Director (inbox), Guildery (outbox), agent mail (sweep, drive,
+    # digest). Keyed by name; a move to processed/ or sent/ is the same message.
+    msgs = st.setdefault("messages", {})
+    for kind, dirs in (("message.director", (INBOX, INBOX / "processed", *sorted(INBOX.glob("to-*")))),
+                       ("message.guildery", (OUTBOX, OUTBOX / "sent")),
+                       ("mail.governor", (MAIL, MAIL / "processed"))):
+        for p in md_files(*dirs):
+            key = f"{kind}:{p.name}"
+            handled = p.parent.name in ("processed", "sent")
+            prev = msgs.get(key)
+            if prev is None:
+                try:
+                    meta, body = frontmatter(p.read_text(errors="replace"))
+                except OSError:
+                    continue
+                extra = {k: meta[k] for k in ("via", "to", "from", "thread", "ask", "pr", "verdict", "proposal",
+                                              "grill", "question", "review", "finding", "release", "budget",
+                                              "departments") if k in meta}
+                frm = meta.get("from") or (body.split("\n", 1)[0][6:].strip() if body.startswith("from: ") else "")
+                if kind == "mail.governor":
+                    m = re.search(r"-(drive|digest|sweep-pr\d+-\w+)\.md$", p.name)
+                    extra["from"] = frm or (m.group(1) if m else "agent")
+                log(meta.get("at") or iso(p.stat().st_mtime), kind, file=p.name,
+                    chars=len(body), excerpt=re.sub(r"\s+", " ", body)[:160], **extra)
+            if handled and prev != "handled":
+                if prev is not None:  # seen pending before: record when it was handled
+                    log(iso(p.stat().st_mtime), kind.replace("message", "handled").replace("mail", "handled"),
+                        file=p.name)
+                msgs[key] = "handled"
+            elif prev is None:
+                msgs[key] = "pending"
+
+    # Asks: opened, answered (ticked).
+    asks = st.setdefault("asks", {})
+    try:
+        text = (HOME / "bridge/asks.md").read_text()
+    except OSError:
+        text = ""
+    for done, first in ask_blocks(text):
+        k = ask_key(first)
+        prev = asks.get(k)
+        if prev is None and not done:
+            log(now, "ask.open", key=k, text=first[:200])
+        if done and prev == "open":
+            log(now, "ask.closed", key=k, text=first[:200])
+        asks[k] = "done" if done else "open"
+
+    # Kill-switch.
+    pause = HOME / FLAG_FILES["PAUSE"]
+    on = pause.exists()
+    if on != st.get("paused", False):
+        why = pause.read_text().strip()[:200] if on else ""
+        log(iso(pause.stat().st_mtime) if on else now, "pause.on" if on else "pause.off", reason=why)
+    st["paused"] = on
+
+    # The weekly quota's hard stop (runtime/quota.hardstop, bin/tick): apart from
+    # PAUSE, so a stop the Director wanted and one the quota forced count apart.
+    hs = HOME / FLAG_FILES["HARDSTOP"]
+    on = hs.exists()
+    if on != st.get("hardstop", False):
+        why = hs.read_text().strip()[:200] if on else ""
+        log(iso(hs.stat().st_mtime) if on else now, "quota.hardstop.on" if on else "quota.hardstop.off", reason=why)
+    st["hardstop"] = on
+
+    # Usine à l'arrêt (operating/NO_BUILD): no chantier starts, conversations run.
+    nob = HOME / FLAG_FILES["NO_BUILD"]
+    on = nob.exists()
+    if on != st.get("build_off", False):
+        why = nob.read_text().strip()[:200] if on else ""
+        log(iso(nob.stat().st_mtime) if on else now, "build.off" if on else "build.on", reason=why)
+    st["build_off"] = on
+
+    # Live stacks.
+    stacks = st.setdefault("stacks", {})
+    for f in (RUNTIME / "stacks").glob("*/status.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        sig = f'{s.get("status")}|{s.get("detail", "")[:8]}'
+        if stacks.get(f.parent.name) != sig:
+            log(s.get("at") or now, "stack." + str(s.get("status")), stack=f.parent.name,
+                detail=s.get("detail", "")[:120])
+        stacks[f.parent.name] = sig
+
+    # The governor's drive verdict (runtime/drive/verdict.json, rewritten each
+    # drive): one drive.verdict per new `at`, so how long an item waits on whom
+    # can be measured (bin/lib/production.py stalls). Bounded: 30 items, why ≤ 120.
+    try:
+        v = json.loads((RUNTIME / "drive/verdict.json").read_text())
+        at = v.get("at") if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        at = None
+    if at and at != st.get("verdict_at"):
+        left = [{"item": str(r.get("item") or "")[:80], "waiting_on": str(r.get("waiting_on") or ""),
+                 "why": str(r.get("why") or "")[:120]}
+                for r in (v.get("left") if isinstance(v.get("left"), list) else []) if isinstance(r, dict)][:30]
+        log(at, "drive.verdict", at=at, wake=v.get("wake"), left=left)
+        st["verdict_at"] = at
+
+    # Tick decisions that live only in tick.log (wakes, holds, failures).
+    tick_log = RUNTIME / "logs/tick.log"
+    if tick_log.exists():
+        off = st.get("tick_off", 0)
+        size = tick_log.stat().st_size
+        if size < off:
+            off = 0
+        if st.get("tick_off") is None:
+            off = size  # no backfill of tick.log: too noisy, holds are inferable
+        with open(tick_log, errors="replace") as f:
+            f.seek(off)
+            for line in f:
+                ts, _, msg = line.strip().partition(" ")
+                if m := re.match(r"wake governor (\S+) \((.*?)\) model=(\w+)", msg):
+                    log(ts, "tick.wake", id=m.group(1)[:8], reason=m.group(2), model=m.group(3))
+                elif msg.startswith("hold:"):
+                    log(ts, "tick.hold", detail=msg[5:].strip()[:160])
+                elif msg.startswith("hard-stop"):
+                    log(ts, "tick.hardstop", detail=msg[:160])
+                elif "failed" in msg:
+                    log(ts, "tick.error", detail=msg[:200])
+            st["tick_off"] = f.tell()
+
+    # Quota, one sample per hour.
+    try:
+        u = json.loads((RUNTIME / "usage.json").read_text())
+        hour = datetime.now(PARIS).strftime("%F %H")
+        if st.get("quota_hour") != hour:
+            log(now, "quota.sample", week_pct=u["seven_day"]["utilization"],
+                five_hour_pct=u["five_hour"]["utilization"], week_resets=u["seven_day"]["resets_at"])
+            st["quota_hour"] = hour
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+    observe_host(st, log, now, workers)
+
+
+def observe_host(st: dict, log: Log, now: str, workers: int):
+    """The machine (Réglages › Machine): host()'s numbers and the chantiers running, one reading per 5 minutes in
+    runtime/host-samples.jsonl (kept 7 days), the first of each hour also the host.sample event."""
+    t = parse_ts(now).astimezone(PARIS)
+    hour = t.strftime("%F %H")
+    slot = f"{hour}:{t.minute // 5}"
+    if st.get("host_slot") == slot:
+        return
+    try:
+        import host   # here, not at the top: its import reads guildery.conf, needed once per slot
+        sample = host.sample()
+        if st.get("host_hour") != hour:
+            log(now, "host.sample", **sample, workers=workers)
+            st["host_hour"] = hour
+        st["host_slot"] = slot
+    except Exception:   # never a failed pass: a gap in the curves, tried again next pass
+        return
+    f = RUNTIME / "host-samples.jsonl"
+    try:
+        with f.open("a") as out:
+            out.write(json.dumps({"ts": now, **sample, "workers": workers}) + "\n")
+    except Exception:
+        pass
+    try:
+        with f.open() as src:
+            first = json.loads(src.readline())["ts"]
+        if parse_ts(first) < t - timedelta(days=7):
+            keep = [x for x in f.read_text().splitlines() if parse_ts(json.loads(x)["ts"]) >= t - timedelta(days=7)]
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text("\n".join(keep) + "\n")
+            os.replace(tmp, f)
+    except Exception:
+        pass
+
+
+def observe_prs(st: dict, log: Log, now: str):
+    """PRs on release branches and release → main: opened, pushed, reviewed by
+    the Guildery (verdict), merged, closed. The product's repository is
+    INKLYNE_REPO (guildery.conf, or an instance's instance.conf); empty (an
+    instance with no repository yet): no gh call."""
+    repo = conf("INKLYNE_REPO")
+    if not repo:
+        return
+    fields = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergedAt,closedAt,createdAt,additions,deletions"
+    gh = GhCli(repo)
+    try:
+        listed = gh.prs(state="all", limit=150, fields=fields)
+    except GithubError:
+        return
+    prs = st.setdefault("prs", {})
+    for p in listed:
+        rel = p["baseRefName"].startswith("release/") or p["headRefName"].startswith("release/")
+        if not rel:
+            continue
+        n = str(p["number"])
+        prev = prs.get(n)
+        base = {"pr": p["number"], "base": p["baseRefName"]}
+        if prev is None:
+            # First sight: backfill the last two weeks, record older ones silently.
+            created = parse_ts(p["createdAt"])
+            if p["state"] != "OPEN" and (not created or created < datetime.now(PARIS) - timedelta(days=14)):
+                prs[n] = {"state": p["state"], "head": p["headRefOid"]}
+                continue
+            log(p["createdAt"], "pr.opened", **base, title=p["title"][:120],
+                additions=p["additions"], deletions=p["deletions"])
+            prev = {"state": "OPEN", "head": p["headRefOid"]}
+        if p["state"] == "OPEN" and prev.get("head") != p["headRefOid"]:
+            log(now, "pr.pushed", **base, additions=p["additions"], deletions=p["deletions"])
+        if p["state"] != prev.get("state"):
+            if p["state"] == "MERGED":
+                log(p["mergedAt"] or now, "pr.merged", **base, title=p["title"][:120])
+            elif p["state"] == "CLOSED":
+                log(p["closedAt"] or now, "pr.closed", **base, title=p["title"][:120])
+        prs[n] = {"state": p["state"], "head": p["headRefOid"], "review": prev.get("review")}
+
+    # Guildery review verdicts on open release PRs (one call each, open only).
+    for n, v in prs.items():
+        if v["state"] != "OPEN":
+            continue
+        try:
+            got = VD.read_verdict(gh.pr(n, "comments").get("comments"))
+        except GithubError:
+            got = VD.Verdict()
+        line = f"{got.at}\t{got.label}" if got.posted else ""
+        # One event per review (its createdAt): states stored before improve-2026-10-03-d32 read "<at>\ttrue|false".
+        if line and line.split("\t")[0] != (v.get("review") or "").split("\t")[0]:
+            at, verdict = line.split("\t")
+            log(at, "pr.reviewed", pr=int(n), verdict=verdict)
+            v["review"] = line
+
+
+def stats(day: str, days: int = 1) -> dict:
+    """Deterministic numbers the compaction prompts start from."""
+    end = datetime.fromisoformat(day).date()
+    evs = []
+    for i in range(days):
+        f = EVENTS / f"{(end - timedelta(days=i)).isoformat()}.jsonl"
+        if f.exists():
+            evs += [json.loads(l) for l in f.read_text().splitlines() if l.strip()]
+    evs.sort(key=lambda e: e["ts"])
+    kinds = Counter(e["kind"] for e in evs)
+    ends = [e for e in evs if e["kind"] == "session.end"]
+    fam = lambda r: re.match(r"[a-z]*", r or "").group(0) or "?"
+    cost = defaultdict(float); count = Counter(); status = Counter(); dur = defaultdict(list)
+    for e in ends:
+        r = fam(e.get("role")); cost[r] += e.get("cost_usd") or 0; count[r] += 1
+        status[e.get("status")] += 1
+        if e.get("duration_s"):
+            dur[r].append(e["duration_s"])
+    wakes = Counter(re.sub(r"=\d+", "", e.get("reason", "")) for e in evs if e["kind"] == "tick.wake")
+    # Director message → first Guildery message after it.
+    latency = []
+    outs = [parse_ts(e["ts"]) for e in evs if e["kind"] == "message.guildery"]
+    for e in evs:
+        if e["kind"] == "message.director":
+            t = parse_ts(e["ts"])
+            nxt = next((o for o in outs if o and t and o >= t), None)
+            if nxt:
+                latency.append(int((nxt - t).total_seconds() // 60))
+    reviews = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed")
+    fixes = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed" and e.get("verdict") == "needs fixes")
+    based = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed" and e.get("verdict") == "blocked by base")
+    q = [e for e in evs if e["kind"] == "quota.sample"]
+    return {
+        "window": {"end": day, "days": days, "events": len(evs)},
+        "events_by_kind": dict(kinds.most_common()),
+        "sessions": {"by_family": {r: {"n": count[r], "cost_usd": round(cost[r], 2),
+                                       "median_min": round(sorted(dur[r])[len(dur[r]) // 2] / 60, 1) if dur[r] else None}
+                                   for r in sorted(count, key=lambda r: -cost[r])},
+                     "by_status": dict(status), "total_cost_usd": round(sum(cost.values()), 2),
+                     # by purpose (bin/lib/usage_split.py): events logged before improve-2026-10-03-d33
+                     # carry no thread, so their governor conversations count as auto-guidage.
+                     "by_purpose": usage_split(ends)},
+        "governor_wakes_by_reason": dict(wakes.most_common()),
+        "director": {"messages": kinds["message.director"],
+                     "reply_latency_min": {"median": sorted(latency)[len(latency) // 2] if latency else None,
+                                           "max": max(latency) if latency else None}},
+        "guildery_messages": kinds["message.guildery"],
+        "prs": {"opened": kinds["pr.opened"], "merged": kinds["pr.merged"], "closed": kinds["pr.closed"],
+                "pushes": kinds["pr.pushed"], "reviews": sum(reviews.values()),
+                "needs_fixes_by_pr": dict(fixes.most_common(10)), "blocked_by_base_by_pr": dict(based.most_common(10))},
+        "asks": {"opened": kinds["ask.open"], "closed": kinds["ask.closed"]},
+        "holds": kinds["tick.hold"], "errors": kinds["tick.error"],
+        "quota": {"week_pct_first": q[0]["week_pct"], "week_pct_last": q[-1]["week_pct"]} if q else None,
+    }
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["stats"]:
+        day = args[1] if len(args) > 1 else datetime.now(PARIS).date().isoformat()
+        print(json.dumps(stats(day, int(args[2]) if len(args) > 2 else 1), indent=1, ensure_ascii=False))
+        return
+    RUNTIME.mkdir(exist_ok=True)
+    with StateStore(RUNTIME).lock(RUNTIME / "observe.lock"):
+        try:
+            st = json.loads(STATE.read_text())
+        except (OSError, ValueError):
+            st = {}
+        log, now = Log(), datetime.now(PARIS).isoformat(timespec="seconds")
+        observe_files(st, log, now)
+        if "--no-gh" not in args:
+            try:
+                observe_prs(st, log, now)
+            except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+                log(now, "observe.error", detail=str(e)[:200])
+        StateStore(RUNTIME).write(STATE, st, indent=None)
+    if log.n and sys.stdout.isatty():
+        print(f"{log.n} events")
+
+
+if __name__ == "__main__":
+    main()

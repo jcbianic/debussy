@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "modules": [
+    {"id": "voix", "label": "Voix", "owner": "guildery",
+     "files": ["extensions/voice/voice", "extensions/voice/voice-lexicon.tsv", "core/src/guildery/domain/speakable.py", "core/src/guildery/repository/voice.py",
+              "core/src/guildery/service/voice.py", "core/console2/gateway/guildery_gateway/voice.py", "core/console2/server/gateway/relay-voice.ts",
+              "core/console2/server/api/voice", "core/console2/server/utils/voice.ts", "core/console2/app/utils/voice.ts", "core/console2/app/composables/useVoice.ts",
+              "core/console2/app/components/VoiceMic.vue", "core/console2/app/components/VoiceSpeak.vue"], "switch": null, "contract": {"install": "command:bin/voice setup", "uninstall": "command:bin/voice remove", "turn": "flag:VOICE_OFF", "configure": null, "diagnose": "command:bin/voice status", "status": "command:bin/voice status"}},
+    {"id": "discord", "label": "Discord", "owner": "guildery",
+     "files": ["extensions/discord/responder", "extensions/discord/notify"], "switch": "discord", "contract": {"install": null, "uninstall": null, "turn": "flag:DISCORD_OFF", "configure": null, "diagnose": null, "status": null}},
+    {"id": "vpn", "label": "VPN", "owner": "guildery",
+     "files": ["extensions/vpn/tls", "extensions/vpn/serve-demo"], "switch": "vpn", "contract": {"install": "command:bin/tls", "uninstall": null, "turn": "flag:REMOTE_HOLD", "configure": "conf:REMOTE_DEVICES LAN_NET", "diagnose": "file:runtime/remote.json", "status": "file:runtime/remote.json"}},
+    {"id": "gestion-horaires", "label": "Gestion horaires", "owner": "mauricio",
+     "files": [], "switch": null, "contract": {"install": null, "uninstall": null, "turn": null, "configure": null, "diagnose": null, "status": null}}
+  ]
+}

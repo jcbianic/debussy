@@ -24,10 +24,10 @@ Anything else (an edit through the shell, `git add/commit/checkout/reset`, `bin/
 
 ## The review, two axes, side by side
 **Spec**: does the diff do what the framing says (`change`, `expected_effect`, the answers the Director gave to the
-questions), nothing more, and only in the framing's `files` (plus their tests and `tests/impact.json`)? Is each
+questions), nothing more, and only in the framing's `files` (plus their tests and `core/tests/impact.json`)? Is each
 file of `files` touched, or is the card half done? Any file outside it is a finding.
 **Standards**: `<worktree>/AGENTS.md`, `<worktree>/operating/architecture.md`, `<worktree>/GLOSSARY.md`: layers and the
-verb ratchet (`tests/test_architecture.py`), hermetic tests that fail on the old code and pass on the new, one-line commit
+verb ratchet (`core/tests/test_architecture.py`), hermetic tests that fail on the old code and pass on the new, one-line commit
 messages, no `operating/NO_*` created, no secret,
 no personal data written in memory.
 Also: `git -C <home> status --porcelain` shows **nothing of this card** in the home (the card's code lives only in the

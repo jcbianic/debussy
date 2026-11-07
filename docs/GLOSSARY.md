@@ -1,0 +1,96 @@
+# Glossary
+
+The words of the Guildery, in one place. Level 0: Core, Instance, Extension, Data, Deliverable, and the Console. The rest of Debussy's glossary (framing, verdict, session, quota…) comes in later levels.
+
+Source: Debussy's `docs/GLOSSARY.md` (commit 791c1b0), checked against this repository (`core/etc/layers.json`, `core/etc/modules.json`, `docs/operating/instances.md`). Only labels and documents follow this glossary; code identifiers (`engine`, `module`, `bin/console`…) do not change.
+
+## Language
+
+**Core**:
+The context-independent part of the software: what any instance needs to run (the tick, sessions, landing, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
+_Avoid_: Engine, kernel
+
+**Extension**:
+An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `discord`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
+_Avoid_: Module, plugin, integration
+
+**Instance**:
+What configures the core for one context so that the same behaviour can be reproduced: departments and their charters, the constitution, the norms, the prompts shaped for the product, the pipeline and workflows, the extensions it enables. It is *versioned*, and it may be edited by the instance itself (a norm a department stewards is instance). The Guildery is the instance for Inklyne.
+_Avoid_: Deployment, project, fork
+
+**Data**:
+The operating state of an instance: what it needs in order to keep running and to remember. The event log, sessions, the bridge (inbox, outbox, asks, conversations), the memory, quotas and ledgers, and the settings the running system writes in place (`release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`). Whether git versions it is a storage choice, not what makes it Data.
+Test: if it is lost, the instance can rebuild itself, with a gap in its memory.
+_Avoid_: State (use it for one snapshot of Data), runtime
+
+**Deliverable**:
+What an instance produces for the Director or for the product: a report, an audit, a plan, a prototype, a decision record, a PR. It is kept because it is the result of the work, and it is versioned. A department's report is a Deliverable, not Data.
+Test: if it is lost, the instance still runs but the work is lost.
+_Avoid_: Output, artifact (reserved for the console v2 artifact store)
+
+**Console**:
+The interface through which the Director steers an instance. There may be several implementations (today the v2, `core/console2/`; the v1, `bin/console`, is retired); the word names the role, not a program. Ideally it holds no delivery logic and can be stopped without affecting work in progress.
+_Avoid_: Dashboard, back office
+
+**Console UI**:
+The front-end of a console: the v2's Nuxt app, `core/console2/app/` (the v1's `bridge/console/` was frozen on 2026-11-02 and removed on 2026-11-06).
+
+**Console server**:
+The back-end of a console: the v2's Nuxt server, `core/console2/server/` (login, CSRF, relays), in front of the gateway. The v1's was `bin/console`, which also held logic that was not interface (see *Where the console server overreached*).
+
+**Console gateway**:
+The module of the core through which a console reads the state of an instance and sends it commands: a snapshot, a stream of snapshots, a command. The v2 console speaks only to it (the v1 had none).
+_Avoid_: API, backend
+
+**Channel**:
+A means of communication between the Director and an instance. The console is a channel (`channel: console`), Discord is a channel (an extension). Both carry the Director's decisions; the console is where decisions are taken with the whole context in view.
+
+**Director**:
+The human who directs an instance. He owns intent (constitution, L0–L2).
+
+**Release**:
+A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
+
+## Where things go
+
+The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.
+
+| Path | Today | Proposed | Why |
+|---|---|---|---|
+| `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
+| `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
+| `bin/voice`, `bin/responder`, `bin/notify`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
+| `core/console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |
+| `core/tests/`, `core/ops/`, `AGENTS.md`, `docs/GLOSSARY.md` | engine | **Core** | |
+| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*`, the Discord channel |
+| `instance/guildery/departments/<id>/charter.md`, `instance/guildery/departments/roster.json`, `instance/guildery/constitution.md`, `instance/guildery/norms/` | instance | **Instance** | |
+| `core/etc/pipeline.json`, `workflows.json`, `modules.json`, `improvement-themes.json`, `grill-calibration.md` | instance | **Instance** | |
+| `core/prompts/` shaped for the product (`builder`, `shaper`, `video`, and the engine prompts with the product written in) | mixed | **Instance** around a generic Core prompt | the engine keeps a generic one when the slice moves them |
+| `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`, `auto-mode.json` | instance / engine | **Data** | written while running (the console's gateway, `bin/grill`) |
+| `core/etc/routines.json` | instance | **Instance** (catalogue) + **Data** (the Director's settings) | mixed, to split |
+| `instance/guildery/departments/{data,tech,product,design}/*` reports, audits, plans, prototypes | instance | **Deliverable** | the result of a department's work |
+| `instance/guildery/departments/product/roadmap.md` | instance | **Deliverable** (living) | Product's own document |
+| `docs/adr/` | instance (mixed) | **Core** (founding choices 0001–0005, 0009) and **Deliverable** (the Director's decisions) | to split by record |
+| `docs/adr/registre-violations.md` | instance | **Deliverable** (to confirm) | a legal register |
+| `memory/log/`, `memory/journal/`, `runtime/`, `bridge/{inbox,outbox,asks.md,conversations,…}`, `operating/ledger/` | data | **Data** | |
+
+## Where the console server overreached
+
+The v1's `bin/console` (retired 2026-11-06) was not only a console: besides serving the UI and reading state, it
+- follows a release's gates after its merge (`refresh_gates`);
+- generates release summaries with an LLM and writes them to `release-summaries.json`;
+- opens and closes Dependabot lots;
+- writes `release-priorities.json` and `routines.json`;
+- runs authentication, voice, push notifications and the installation of an instance.
+
+What was not interface left to the Core (the gateway's loops, `guildery.service`) or to an extension. The tick does not depend on the console; the console depends on files the tick writes.
+
+## What this glossary changes in the repository
+
+Needed to land it:
+- `docs/GLOSSARY.md` is added to the engine paths of `core/etc/layers.json` (every tracked file must be classified, `core/tests/test_layers.py`).
+
+Proposed, not done:
+- `layers.json` gains a `deliverable` layer and `data` stops meaning « git-ignored » (`core/tests/test_layers.py` requires it today).
+- `modules.json` gains `release-train` once its files are listed.
+- `guildery.conf` splits into core defaults and instance values.
