@@ -1,12 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
+import { WAIT_BACK_BUILD_TRIES, WAIT_BACK_TRIES, canRebuild, consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack, waitTries } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
   assert.deepEqual(servicesCommand("console2"), { kind: "services-restart", units: ["console2"] });
   for (const u of SERVICE_UNITS) assert.deepEqual(parseReleaseCommand(servicesCommand(u)), servicesCommand(u));
+});
+
+test("la commande de reconstruction : la console seule, build:true, valide pour le contrat", () => {
+  assert.deepEqual(servicesCommand("console2", true), { kind: "services-restart", units: ["console2"], build: true });
+  assert.deepEqual(parseReleaseCommand(servicesCommand("console2", true)), servicesCommand("console2", true));
+  assert.deepEqual(servicesCommand("console2", false), servicesCommand("console2"));   // pas de build:false : la passerelle le refuse
 });
 
 test("les deux unités montrées sont celles de la passerelle, la console d'abord", () => {
@@ -107,4 +113,39 @@ test("le commit de la console envoyé à la passerelle : un SHA seulement", () =
   assert.equal(consoleBuild("abc1234def"), "abc1234def");
   assert.equal(consoleBuild("dev"), undefined);
   assert.equal(consoleBuild(undefined), undefined);
+});
+
+// ── reconstruire : seulement quand le code a changé depuis le build, et que ce build est un SHA ──
+test("canRebuild : vrai seulement avec console.stale === true et un build SHA", () => {
+  const stale = (v: boolean | undefined) => ({ ...view, console: { sha: "aaaaaaa", relation: same, ...(v === undefined ? {} : { stale: v }) } });
+  assert.equal(canRebuild(stale(true), "abc1234def"), true);
+  assert.equal(canRebuild(stale(true), "dev"), false);
+  assert.equal(canRebuild(stale(true), "shots"), false);
+  assert.equal(canRebuild(stale(true), undefined), false);
+  assert.equal(canRebuild(stale(false), "abc1234def"), false);
+  assert.equal(canRebuild(stale(undefined), "abc1234def"), false);   // inconnu : pas de bouton
+  assert.equal(canRebuild({ ...view, console: undefined }, "abc1234def"), false);
+  assert.equal(canRebuild(null, "abc1234def"), false);
+});
+
+test("waitTries : 60 sondes sans reconstruction, 900 avec", () => {
+  assert.equal(WAIT_BACK_BUILD_TRIES, 900);
+  assert.equal(waitTries(false), WAIT_BACK_TRIES);
+  assert.equal(waitTries(true), WAIT_BACK_BUILD_TRIES);
+  assert.equal(waitTries(undefined), 60);
+});
+
+test("waitBack : `failed` vrai au 3e essai arrête l'attente avec \"failed\", après 3 sondes", async () => {
+  const p = probeOf([true]);   // la console n'est jamais tombée : la reconstruction a échoué, rien n'a redémarré
+  let asked = 0;
+  assert.equal(await waitBack(p.probe, p.sleep, 900, () => ++asked >= 3), "failed");
+  assert.deepEqual(p.calls, { probe: 3, sleep: 2 });
+});
+
+test("waitBack : un retour après chute reste « revenu » même avec `failed`, et `failed` faux ne change rien", async () => {
+  const p = probeOf([true, false, true]);
+  assert.equal(await waitBack(p.probe, p.sleep, 10, () => false), true);
+  assert.equal(p.calls.probe, 3);
+  const never = probeOf([true]);
+  assert.equal(await waitBack(never.probe, never.sleep, 3, () => false), false);
 });

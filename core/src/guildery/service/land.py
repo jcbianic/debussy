@@ -28,6 +28,7 @@ Never resets, never forces (`repository.checkout` refuses it). The ports: `git` 
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import sys
@@ -158,9 +159,10 @@ class Land:
             if not got:
                 raise ld.refuse(1, "lock", f"another landing held runtime/land.lock for {wait}s; rerun later")
             self._marker.running()
-            return self._locked(ld)
+            with contextlib.ExitStack() as stack:   # released on every way out of the landing
+                return self._locked(ld, stack)
 
-    def _locked(self, ld: Landing) -> int:
+    def _locked(self, ld: Landing, stack: contextlib.ExitStack) -> int:
         slug, home, g = ld.slug, self.home, self._git
         wt = self._worktree_of(slug)
         if wt is None:
@@ -225,6 +227,10 @@ class Land:
 
         # 3b. The Guildery's tests on the tree as it will land, whatever the branch touches.
         fast = self._run_tests(ld, wt, files)
+
+        # The console v2's build lock (bin/console2 rebuild holds it too): taken before 3d, held through 5, nothing merged if busy.
+        if deploy.touches_console(files) and not stack.enter_context(self._store.lock(deploy.BUILD_LOCK, wait=False)):
+            raise ld.refuse(1, "build-lock", f"a console v2 build holds {deploy.BUILD_LOCK}; nothing merged, rerun later")
 
         # 3d. The console v2's production build, before the merge.
         built = False

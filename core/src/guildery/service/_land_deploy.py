@@ -8,6 +8,7 @@ from pathlib import Path
 from guildery.service._land_ctx import Landing, Refused, Services, flat, run_merged
 from guildery.service._land_remote import ship
 
+BUILD_LOCK = "runtime/console2-build.lock"   # held by bin/console2 rebuild and by a landing that rebuilds or restarts the console v2
 _LIB = re.compile(r"bin/lib/.*")
 _MOVED = {"extensions/discord/responder": "bin/responder"}   # a unit's script that now lives in its extension
 _GATEWAY = re.compile(r"bin/gateway|console2/gateway/.*")
@@ -19,7 +20,8 @@ def _plain(files: "list[str]") -> "list[str]":
 
 
 def needs_build(files: "list[str]") -> bool:
-    """core/console2/ touched, its gateway and its docs apart."""
+    """core/console2/ touched, its gateway and its docs apart. The console's `stale` (core/console2/gateway/guildery_gateway/versions_view.py) applies the same rule to
+    git history: if one changes, change the other."""
     files = _plain(files)
     return any(f.startswith("console2/") and not f.startswith("console2/gateway/") and not f.endswith(".md") for f in files)
 
@@ -41,6 +43,11 @@ def units_for(files: "list[str]", built: bool) -> "list[str]":
     if built or gw or "bin/console2" in files:
         units.append("guildery-console2")
     return units
+
+
+def touches_console(files: "list[str]") -> bool:
+    """The landing builds or restarts the console v2 (so it takes BUILD_LOCK)."""
+    return "guildery-console2" in units_for(files, needs_build(files))
 
 
 def split_running(svc: Services, units: "list[str]") -> "tuple[list[str], list[str]]":

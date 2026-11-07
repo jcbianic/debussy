@@ -9,6 +9,12 @@
 #                         fichiers de core/console2/ (pnpm install --frozen-lockfile, pnpm build). C'est
 #                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
 #                         .output.new en place avant le restart.
+#   bin/console2 rebuild  construit CET arbre (build) puis met le résultat en place comme bin/land
+#                         (.output → .output.old, .output.new → .output), sous le verrou
+#                         runtime/console2-build.lock (pris sans attendre : déjà tenu, code 75,
+#                         rien n'est touché). L'état va dans runtime/console2-build.json
+#                         (building, puis ok ou failed avec une erreur courte, jamais la sortie de
+#                         pnpm). Un échec laisse .output intact et sort en code ≠ 0.
 # Chaque requête est admise par la passerelle (règles de la v1, voir
 # guildery.conf), puis soumise au login (formulaire /login, cookie guildery_console2 ; bin/passwd).
 # Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
@@ -43,6 +49,48 @@ build() {
   CONSOLE_OUTPUT_DIR="$out" CONSOLE_BUILD_ID="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo build)" pnpm build
   [ -f "$out/server/index.mjs" ] || { echo "console2 build: pas de core/console2/.output.new/server/index.mjs après le build" >&2; exit 1; }
   echo "console2 build: ok (core/console2/.output.new)"
+}
+
+rebuild() {
+  local run="$GUILDERY_HOME/runtime" d="$here/core/console2/.output" sha err=""
+  local state="$run/console2-build.json" at
+  mkdir -p "$run"
+  sha=$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo unknown)
+  # $1 = building | ok | failed, $2 = l'erreur (texte fixe, sans guillemet) ; écrit d'un bloc
+  write_state() {
+    at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if [ -n "${2:-}" ]; then
+      printf '{"state":"%s","sha":"%s","at":"%s","error":"%s"}\n' "$1" "$sha" "$at" "$2" >"$state.tmp"
+    else
+      printf '{"state":"%s","sha":"%s","at":"%s"}\n' "$1" "$sha" "$at" >"$state.tmp"
+    fi && mv "$state.tmp" "$state"
+  }
+  if ! command -v flock >/dev/null 2>&1; then
+    write_state failed "flock introuvable dans le PATH"
+    echo "console2 rebuild: flock introuvable dans le PATH" >&2; exit 1
+  fi
+  exec 9>"$run/console2-build.lock"
+  flock -n 9 || { echo "console2 rebuild: une reconstruction est déjà en cours" >&2; exit 75; }
+  write_state building
+  local rc=0
+  set +e
+  ( build )   # le exit et le trap EXIT de build restent dans le sous-shell
+  rc=$?
+  set -e
+  if [ $rc -ne 0 ]; then
+    command -v pnpm >/dev/null 2>&1 && err="la construction a échoué" || err="pnpm introuvable dans le PATH"
+  elif ! { rm -rf "$d.old" "$d.next" && mv "$here/core/console2/.output.new" "$d.next" \
+           && { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$d.next" "$d"; }; then
+    [ -e "$d" ] || [ ! -e "$d.old" ] || mv "$d.old" "$d"   # le service garde son build
+    err="le build n'a pas pu être mis en place"; rc=1
+  fi
+  if [ -n "$err" ]; then
+    rm -rf "$here/core/console2/.output.new" "$d.next"
+    write_state failed "$err"
+    echo "console2 rebuild: $err" >&2; exit "$rc"
+  fi
+  write_state ok
+  echo "console2 rebuild: ok (core/console2/.output)"
 }
 
 # HTTPS : CONSOLE2_TLS=off (défaut : le Directeur l'active) | auto | on. Nitro sert en TLS si NITRO_SSL_CERT ET NITRO_SSL_KEY
@@ -84,5 +132,6 @@ serve() {
 case $cmd in
   serve) serve ;;
   build) build ;;
-  *) echo "usage: bin/console2 [build]" >&2; exit 2 ;;
+  rebuild) rebuild ;;
+  *) echo "usage: bin/console2 [build|rebuild]" >&2; exit 2 ;;
 esac
