@@ -41,8 +41,8 @@ def test_get_api_roles_serves_the_12_roles_with_sources(client):
     assert "tdd" in d["skills"]
     assert [r["key"] for r in d["roles"]] == KEYS
     by = {r["key"]: r for r in d["roles"]}
-    assert set(by["build"]) == {"key", "dept", "session", "template", "boards"}
-    assert by["build"]["dept"] == "" and by["build"]["session"] is True and by["governor-ops"]["session"] is False
+    assert set(by["build"]) == {"key", "session", "template", "boards"}
+    assert by["build"]["session"] is True and by["governor-ops"]["session"] is False
     t = by["review"]["template"]
     assert t["model"] == {"value": "default", "source": "core/etc/model-policy.json", "applied": True}
     assert t["effort"]["value"] == "high" and t["modelId"].startswith("claude-")

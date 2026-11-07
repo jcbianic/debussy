@@ -168,8 +168,8 @@ const inheritBoard = (t: RoleTemplate, state: BoardRole["state"] = t.enabled.val
   const h = <V>(f: RoleField<V>): BoardRoleField<V> => ({ ...f, state: "inherit" });
   return { state, model: h(t.model), effort: h(t.effort), budget: h(t.budget), skill: h(t.skill), enabled: h(t.enabled) };
 };
-const demoRole = (key: string, dept: string | null, template: RoleTemplate, boards: Partial<Record<"tempo", Partial<BoardRole>>> = {}): RoleView => ({
-  key, dept, session: true, template,
+const demoRole = (key: string, template: RoleTemplate, boards: Partial<Record<"tempo", Partial<BoardRole>>> = {}): RoleView => ({
+  key, session: true, template,
   boards: { self: inheritBoard(template), tempo: { ...inheritBoard(template), ...boards.tempo } },
 });
 // Le board Tempo de la démo n'est pas câblé : ses surcharges sont montrées, non appliquées (comme le cœur les sert).
@@ -188,13 +188,13 @@ export const demoRoles: RolesView = {
     { id: "tempo", label: "Tempo", wired: false, why: "aucun lancement ne passe encore ce board", status: "declared-not-wired", file: "contexts/tempo.json", faults: [], summary: { fields: 2, disabled: 1, reenabled: 1 } },
   ],
   roles: [
-    demoRole("grill", "product", demoTemplate("slow", { skill: "grilling" })),
-    demoRole("shaper", null, shaperTemplate, { tempo: { state: "re", enabled: overField(true, "contexts/tempo.json") } }),
-    demoRole("build", "tech", buildTemplate, {
+    demoRole("grill", demoTemplate("slow", { skill: "grilling" })),
+    demoRole("shaper", shaperTemplate, { tempo: { state: "re", enabled: overField(true, "contexts/tempo.json") } }),
+    demoRole("build", buildTemplate, {
       tempo: { state: "off", model: noField, effort: noField, budget: noField, skill: noField, enabled: overField(false, "contexts/tempo.json") },
     }),
-    demoRole("review", "qa", reviewTemplate, { tempo: { state: "over", effort: overField("low", "contexts/tempo.json"), skill: overField("code-review", "contexts/tempo.json", false) } }),
-    demoRole("card", null, demoTemplate("default", { budget: 20, total: 60 })),
+    demoRole("review", reviewTemplate, { tempo: { state: "over", effort: overField("low", "contexts/tempo.json"), skill: overField("code-review", "contexts/tempo.json", false) } }),
+    demoRole("card", demoTemplate("default", { budget: 20, total: 60 })),
   ],
 };
 

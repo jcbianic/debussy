@@ -6,7 +6,7 @@ Le tableau est celui de `guildery.service.role_settings.RoleSettings` (les règl
 que le lancement. Ici, seulement la forme du JSON :
 
   {rev, at, permission, models: [{key, id}], skills: [nom], boards: [{id, label, wired, why, status, file, faults, summary: {fields, disabled, reenabled}}],
-   roles: [{key, dept, session, template: {model, modelId, effort, budget, alert, total, skill, enabled}, boards: {<board>: {state, model, effort, budget, skill, enabled}}}]}
+   roles: [{key, session, template: {model, modelId, effort, budget, alert, total, skill, enabled}, boards: {<board>: {state, model, effort, budget, skill, enabled}}}]}
 
 - un champ du template : `{value, source, applied}` (`applied` faux : aucun lancement ne l'applique, `value` null : « pas de valeur » est un état, `source` le dit) ;
   `alert` (les builders) et `total` (`card`) : null pour les autres rôles ;
@@ -66,7 +66,7 @@ def view(table: Table | None = None) -> dict:
     t = table or service().table()
     body = {"permission": PERMISSION, "models": [{"key": k, "id": v} for k, v in t.models.items()], "skills": list(t.skills),
             "boards": [_board(b) for b in t.boards],
-            "roles": [{"key": r.key, "dept": r.dept, "session": r.session, "template": _template(r),
+            "roles": [{"key": r.key, "session": r.session, "template": _template(r),
                        "boards": {b.id: _on_board(b.roles[i]) for b in t.boards}} for i, r in enumerate(t.roles)]}
     rev = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     return {"rev": rev, "at": now_iso(), **body}

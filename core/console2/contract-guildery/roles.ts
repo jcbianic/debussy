@@ -22,7 +22,7 @@ export type BoardRole = {
   model: BoardRoleField<string | null>; effort: BoardRoleField<string | null>; budget: BoardRoleField<number | null>;
   skill: BoardRoleField<string | null>; enabled: BoardRoleField<boolean>;
 };
-export type RoleView = { key: string; dept: string | null; session: boolean; template: RoleTemplate; boards: Record<string, BoardRole> };
+export type RoleView = { key: string; session: boolean; template: RoleTemplate; boards: Record<string, BoardRole> };
 export type RolesBoardView = {
   id: string; label: string;
   wired: boolean;                      // faux : aucun lancement ne passe encore ce board (ou il est `declared-not-wired`) : ses surcharges sont montrées, non appliquées

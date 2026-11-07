@@ -86,8 +86,7 @@ REAL = [
     ("straighten-1.3.11", None, "production"), ("rebase-1.3.11", None, "production"), ("stack-preview-overlay", None, "production"),
     ("governor", "pr-2009-20261003-024020", "production"), ("governor", "release-1.3.11-20261002-111641", "production"),
     # auto-amélioration
-    ("improve-2026-10-03-d1", None, "production"), ("dept-ops", "proposal-2026-10-03-d1", "cadrage"),
-    ("governor", "proposal-2026-10-19-d3", "inconnu"),   # ni improve-*, ni dept-ops : la carte ne le nomme pas, jamais deviné
+    ("improve-2026-10-03-d1", None, "production"), ("governor", "proposal-2026-10-19-d3", "inconnu"),   # pas improve-* : la carte ne le nomme pas, jamais deviné
     # autre → inconnu
     ("release-manager-1.4.6", None, "inconnu"), ("sync-1.4.6", None, "inconnu"), ("--help", None, "inconnu"),
 ]
@@ -100,13 +99,13 @@ def test_activity_of_real_role_thread_pairs(role, thread, expected):
 
 def test_a_finished_session_is_one_row_in_utc(client, fiches):
     fiches("k-build", "build-1948", "done", 3, 2, model="claude-sonnet-5-5", cost_usd=1.25, turns=31)
-    fiches("k-ops", "dept-ops", "done", 2.5, 2.4, thread="proposal-2026-10-03-d1", model="claude-opus-5-5", cost_usd=0.4, turns=3)
+    fiches("k-ops", "improve-2026-10-03-d1", "done", 2.5, 2.4, thread="proposal-2026-10-03-d1", model="claude-opus-5-5", cost_usd=0.4, turns=3)
     by = {r["task"]: r for r in rows(client, 1)}
     b = by["build-1948"]
     assert b == {"day": utc_z(3)[:10], "arrivedAt": utc_z(3), "context": "self", "task": "build-1948", "activity": "production",
                  "model": "claude-sonnet-5-5", "place": "local", "durationMs": 3600_000, "outcome": "ok", "costUsd": 1.25, "turns": 31}
     o = by["proposal-2026-10-03-d1"]   # le fil nomme la tâche quand il y en a un
-    assert o["activity"] == "cadrage" and o["durationMs"] == 360_000 and o["model"] == "claude-opus-5-5"
+    assert o["activity"] == "production" and o["durationMs"] == 360_000 and o["model"] == "claude-opus-5-5"
 
 
 def test_stopped_lost_failed_outcomes_and_missing_fields_stay_absent(client, fiches):
