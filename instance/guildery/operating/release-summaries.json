@@ -1,5 +1,5 @@
 {
- "_doc": "Release summaries written by bin/console (scout model). Fingerprint = the milestone's issues and PRs (number, title, state).",
+ "_doc": "Release summaries written by the Guildery's console (scout model). Fingerprint = the milestone's issues and PRs (number, title, state).",
  "releases": {
   "1.3.10": {
    "attempted_at": "2026-10-02T18:43:18+02:00",
@@ -72,17 +72,17 @@
    "error": ""
   },
   "1.6.0": {
-   "attempted_at": "2026-10-28T06:57:22+01:00",
-   "text": "Vous pouvez maintenant lire vos textes gratuitement une première fois sans utiliser votre propre IA. Vous pouvez partager votre parcours d'écriture en public avec un résumé de vos sessions, et les passages copiés entre textes gardent automatiquement leur provenance (importés ou générés). Vous pouvez vous connecter avec votre compte Reddit, et chaque import laisse une trace dans votre historique pour que vous suiviez vos ajouts.",
-   "generated_at": "2026-10-28T06:58:08+01:00",
-   "fingerprint": "623c62a5eba9f8eb",
+   "attempted_at": "2026-11-06T21:30:52+01:00",
+   "text": "La version 1.6.0 vous permet de lire vos textes sans apporter votre propre intelligence artificielle, tout en gardant une meilleure traçabilité de ce qui provient d'imports ou de colles-copié. Vous pouvez maintenant vous connecter avec Reddit, ajouter ou vérifier un email sur votre compte, et mieux suivre les versions de vos textes après chaque import ou lot d'ajouts. Votre journal d'écriture public s'améliore : le résumé est mieux organisé entre ce qui s'est passé en session et le texte final, et vous pouvez le retirer depuis vos paramètres de compte.",
+   "generated_at": "2026-11-06T20:31:18Z",
+   "fingerprint": "9673807a2c08960c",
    "error": ""
   },
   "1.4.1": {
-   "attempted_at": "2026-10-14T20:55:54+02:00",
-   "text": "En vous abonnant via Reddit pour la première fois, vous verrez désormais le prix exact et la devise de votre abonnement avant de confirmer votre achat. Cette information vous aide à vérifier le montant à payer avant de finaliser la transaction, éliminant toute surprise. Le processus d'inscription est maintenant plus transparent.",
-   "generated_at": "2026-10-14T20:56:46+02:00",
-   "fingerprint": "24060b1b4238a477",
+   "attempted_at": "2026-11-06T21:26:52+01:00",
+   "text": "Les détails de votre abonnement via Reddit sont maintenant plus clairs. Vous pouvez voir le prix et la devise exacte de votre achat directement dans l'application, ce qui vous permet de savoir précisément ce que vous avez payé. Cette information s'affiche pour votre première souscription, rendant votre expérience d'abonnement plus transparente.",
+   "generated_at": "2026-11-06T20:27:13Z",
+   "fingerprint": "70cf9be466719a7b",
    "error": ""
   },
   "1.4.2": {
@@ -135,10 +135,17 @@
    "fingerprint": "9e254bf300c2e736"
   },
   "1.5.2": {
-   "attempted_at": "2026-10-29T13:32:09+01:00",
-   "text": "Cette version améliore la clarté de nos conditions d'utilisation et du fonctionnement de votre période d'essai, surtout si vous aviez créé votre compte avant la version 1.5.1. L'application navigue désormais plus fluidement, en particulier avant que vous activiez un forfait payant. Vous bénéficierez aussi d'une meilleure stabilité générale, avec une application plus fiable au quotidien.",
-   "generated_at": "2026-10-29T13:32:40+01:00",
-   "fingerprint": "e42d2ac1fb435902",
+   "attempted_at": "2026-11-06T21:28:52+01:00",
+   "text": "L'application fonctionne maintenant de façon plus stable et plus fluide au quotidien, grâce à l'amélioration des systèmes qui gèrent votre compte et votre accès. Les conditions d'utilisation ont été mises à jour pour les comptes récemment créés. Vous profitez ainsi d'une expérience plus régulière, sans incidents ou comportements inattendus.",
+   "generated_at": "2026-11-06T20:29:18Z",
+   "fingerprint": "d6d290a3a36a681e",
+   "error": ""
+  },
+  "1.7.0": {
+   "attempted_at": "2026-11-06T21:32:52+01:00",
+   "text": "Votre parcours d'écriture est désormais un document signé et vérifiable publiquement, prouvant l'authenticité de votre travail avec une traçabilité qu'on ne peut pas contester. Quand vous supprimez une pièce ou en modifiez le contenu, vous pouvez maintenant révoquer son attestation directement depuis votre liste, ce qui garde votre parcours à jour sans perdre la preuve de votre démarche créative. L'application détecte aussi les anomalies de frappe—les vitesses déraisonnablement rapides—et les signale plutôt que de les compter, pour que votre parcours reste honnête et crédible. L'interface du parcours d'écriture a été affinée pour mieux mettre en avant ces attestations, autant dans votre tableau de bord que dans la version publique que vous partagez. Vous avez maintenant un moyen fiable de montrer le travail véritable derrière votre écriture.",
+   "generated_at": "2026-11-06T20:33:10Z",
+   "fingerprint": "d8ab995f09e71fc2",
    "error": ""
   }
  }
