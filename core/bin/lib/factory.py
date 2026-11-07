@@ -33,9 +33,11 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))   # the guildery package (src/)
 from guildery.repository.state_store import StateStore  # noqa: E402
 from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
 

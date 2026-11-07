@@ -1,6 +1,7 @@
 """PullRequests.chantiers(): the review start (bin/pr-review), the sweep (bin/sweep) and the build (bin/build), on fakes: no
 subprocess, no gh, no claude. The sweep's rules read GitHub through FakeGithub and the Guildery's marks as files."""
 import json
+from dataclasses import replace
 import sys
 import tempfile
 import unittest
@@ -15,15 +16,24 @@ from guildery.repository.github import GithubError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service._pr_config import Config  # noqa: E402
 from guildery.service.pull_requests import PullRequests  # noqa: E402
 
-from tests.guildery.test_pull_requests import config  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 READY = "## Guildery review\n**Verdict:** ready for Director\n"
 FIXES = "## Guildery review\n**Verdict:** needs fixes\n- a blocker\n"
 BLOCKED = "## Guildery review\n**Verdict:** blocked by base @ abcdef1234, attend #9\n"
 CONF = 'SWEEP_MIN_INTERVAL_MIN="5"\nDELIVERY_BASE=""\nBUILD_EFFORT="high"\nRELEASE_BRANCH="release/1.5.0"\n'
+
+
+def config(home: Path, **kw) -> Config:
+    base = Config(
+        home=home, state=home, inklyne=home / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+        runtime=home / "runtime", logs=home / "runtime/logs", inbox=home / "bridge/inbox", outbox=home / "bridge/outbox",
+        auto_paths=("frontend/tests/", "backend/tests/"), max_app_loc=200, max_total_loc=400, max_files=15,
+        catalogue=home / "core/etc/routines.json", routine_runs=home / "memory/log/routines.jsonl")
+    return replace(base, **kw)
 
 
 class Case(unittest.TestCase):
@@ -85,49 +95,6 @@ class Case(unittest.TestCase):
             (self.home / "runtime/sweep.last").unlink()
         return self.job.sweep()
 
-
-class Review(Case):
-    def test_a_review_session_is_spawned_in_the_worktree_with_its_scope(self):
-        self.pr(12, "7-fix-thing", "release/1.5.0")
-        wt = self.home / "inklyne/.claude/worktrees/7-fix-thing"
-        self.job_git(_FakeGit({}))
-        self.assertEqual(self.job.review("12", ["--force"]), 0)
-        [(argv, prompt)] = self.calls
-        self.assertEqual(argv[1:], ["spawn", "review-12", "--item", "pr-12", "--release", "release/1.5.0", "--dept", "qa",
-                                   "--item", "issue-7", "--cwd", str(wt), "--prompt-file", argv[argv.index("--prompt-file") + 1], "--force"])
-        self.assertTrue(prompt.startswith("Review inklyne PR #12 (7-fix-thing)\n\nREVIEWER PROMPT\n\n## This run\n"))
-        self.assertIn("- Release branch: release/1.5.0\n", prompt)
-        self.assertNotIn("Stack floor", prompt)
-
-    def test_a_stack_floor_is_marked_and_said_and_a_root_clears_the_mark(self):
-        self.pr(11, "6-below", "release/1.5.0")
-        self.pr(12, "7-fix-thing", "6-below")
-        self.job_git(_FakeGit({}))
-        self.assertEqual(self.job.review("12", []), 0)
-        self.assertEqual((self.home / "runtime/review-floor/pr12").read_text(), "11\n")
-        self.assertIn("- Stack floor: base 6-below is the head of open PR #11\n", self.calls[-1][1])
-        self.github._prs[1]["baseRefName"] = "auto/2026-11-03"
-        self.assertEqual(self.job.review("12", []), 0)
-        self.assertFalse((self.home / "runtime/review-floor/pr12").exists())
-        self.assertNotIn("Stack floor", self.calls[-1][1])
-
-    def test_a_worktree_that_cannot_follow_origin_is_not_reviewed(self):
-        self.pr(12, "7-fix-thing")
-        for why, code in (("7-fix-thing: cannot fetch it from origin", 2), ("7-fix-thing: the worktree and origin/7-fix-thing have diverged", 5)):
-            git = _FakeGit({})
-            git.follow = lambda branch, why=why: why
-            self.job_git(git)
-            self.assertEqual(self.job.review("12", []), code)
-            self.assertEqual(self.errs[-1], why + ": not reviewed")
-        self.assertEqual(self.calls, [])
-
-    def test_no_worktree_and_a_pr_gh_cannot_read(self):
-        self.pr(12, "7-fix-thing")
-        (self.home / "inklyne/.claude/worktrees/7-fix-thing").rmdir()
-        self.assertEqual(self.job.review("12", []), 1)
-        self.assertIn("no worktree for 7-fix-thing", self.errs[-1])
-        self.assertEqual(self.job.review("99", []), 1)
-        self.assertEqual(self.calls, [])
 
 
 

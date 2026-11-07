@@ -17,7 +17,7 @@ reported its end (ready, BLOCKED) holds nothing. The environment's push guard
 (core/etc/cloud-env-setup.sh, its `# >>> push guard` block run as is with a
 throwaway system config) refuses real pushes to main, release/* and auto/*.
 The cloud session commits on origin only: before the review (the watcher on a
-ready PR, bin/pr-review) the worktree, left at the launch commit, follows
+ready PR) the worktree, left at the launch commit, follows
 origin/<branch>, fast-forward only (improve-2026-10-23-g1); diverged, refused
 and untouched; ahead (a local builder's unpushed commits), left as is."""
 import json
@@ -374,7 +374,7 @@ class Cloud(unittest.TestCase):
         return self.git(wt, "rev-parse", "HEAD")
 
     def test_ready_pr_brings_the_worktree_to_what_the_cloud_pushed(self):
-        """The review and the verify queue read the worktree: at origin's head once the PR is ready."""
+        """The worktree is at origin's head once the PR is ready."""
         wt = self.checkout("7-fix-thing")
         launch = self.git(wt, "rev-parse", "HEAD")
         sid = self.spawn_cloud(wt).stdout.strip()
@@ -387,71 +387,6 @@ class Cloud(unittest.TestCase):
                 break
             time.sleep(0.1)
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), head)
-
-    def review_worktree(self, branch: str, base: str = "main") -> Path:
-        """A builder's worktree where bin/pr-review looks for it, its branch and base pushed; PR #12 is on it."""
-        wt = self.inklyne / ".claude/worktrees" / branch
-        self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
-        self.git(wt, "push", "-q", "origin", branch, f"main:refs/heads/{base}")
-        (self.fake / "pr-view").write_text(json.dumps({"headRefName": branch, "baseRefName": base}))
-        return wt
-
-    def test_review_refuses_a_diverged_worktree_untouched(self):
-        wt = self.review_worktree("7-fix-thing")
-        mine = self.local_commit(wt, "mine.txt")
-        self.cloud_push("7-fix-thing", "theirs.txt")
-        r = self.run_bin("pr-review", "12", "--force", "--force-unknown")
-        self.assertEqual(r.returncode, 5, r.stderr)
-        self.assertIn("7-fix-thing: the worktree and origin/7-fix-thing have diverged: not reviewed", r.stderr)
-        self.assertEqual(self.git(wt, "rev-parse", "HEAD"), mine)
-        self.assertEqual(self.git(wt, "status", "--porcelain"), "")
-        self.assertEqual(list((self.home / "runtime/sessions").glob("*.json")), [])
-
-    def test_review_leaves_a_worktree_ahead_of_origin(self):
-        """A local builder's commits not pushed yet: no refusal, nothing moved."""
-        wt = self.review_worktree("7-fix-thing")
-        mine = self.local_commit(wt, "mine.txt")
-        r = self.run_bin("pr-review", "12", "--force", "--force-unknown")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.git(wt, "rev-parse", "HEAD"), mine)
-        self.assertEqual(self.rec(r.stdout.strip().splitlines()[-1])["role"], "review-12")
-
-    def review_prompt(self, r) -> str:
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return (self.home / "runtime/sessions" / f"{r.stdout.strip().splitlines()[-1]}.prompt.md").read_text()
-
-    def test_review_of_a_stack_floor_marks_it_and_says_so(self):
-        """Base = the head of open PR #11: the prompt's This run says so, the marker holds #11."""
-        self.review_worktree("7-fix-thing", "6-below")
-        (self.fake / "heads.json").write_text(json.dumps({"6-below": [{"number": 11}]}))
-        prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
-        self.assertIn("- Stack floor: base 6-below is the head of open PR #11\n", prompt)
-        self.assertEqual((self.home / "runtime/review-floor/pr12").read_text().strip(), "11")
-
-    def test_a_release_or_auto_base_is_no_floor_and_clears_the_marker(self):
-        """A root (no open PR on its base) or an auto/* batch (its PR not even asked for): no floor."""
-        (self.fake / "heads.json").write_text(json.dumps({"auto/2026-10-26": [{"number": 30}]}))
-        marker = self.home / "runtime/review-floor/pr12"
-        for branch, base in (("7-fix-thing", "release/1.5.0"), ("8-other", "auto/2026-10-26")):
-            with self.subTest(base=base):
-                self.review_worktree(branch, base)
-                marker.parent.mkdir(parents=True, exist_ok=True)
-                marker.write_text("11\n")   # left by its review as a floor
-                (self.fake / "gh.calls").unlink(missing_ok=True)
-                prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
-                self.assertNotIn("Stack floor", prompt.split("## This run", 1)[1])
-                self.assertFalse(marker.exists())
-                lists = [c for c in (self.fake / "gh.calls").read_text().splitlines() if "pr list" in c]
-                self.assertEqual(lists, [f"pr list -R o/inklyne --head {base} --state open --limit 100 --json number"]
-                                 if base.startswith("release/") else [])
-
-    def test_gh_failing_is_no_floor(self):
-        self.review_worktree("7-fix-thing", "6-below")
-        (self.fake / "heads.json").write_text(json.dumps({"6-below": [{"number": 11}]}))
-        (self.fake / "gh-list-fails").touch()
-        prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
-        self.assertNotIn("Stack floor", prompt.split("## This run", 1)[1])
-        self.assertFalse((self.home / "runtime/review-floor/pr12").exists())
 
 
 class PushGuard(unittest.TestCase):

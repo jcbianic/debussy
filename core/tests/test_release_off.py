@@ -2,9 +2,7 @@
 version, its first line the motif. bin/guildery refuses every session of that release (the one
 its record would carry: --release, its release-* thread, --resume, the ledger), --force
 included, a conversation turn excepted and a session with no known release let through;
-bin/release-watch makes no Livraison gesture, no wake and no check pass on it;
-bin/verify asks no prefetch onto release/<v> and leaves its queued requests waiting. The
-gateway's line-set "release:<v>" is in core/console2/gateway/tests/test_release_cmd_switch.py."""
+(the release train that also honoured it is gone)."""
 import contextlib
 import io
 import json
@@ -19,16 +17,11 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from tests.gh_listed import Listed
 from tests.support import ROOT, load_script, tmp_home
 from tests.test_doctor import farm, stub
 
 sys.path.insert(0, str(ROOT / "core/src"))
-from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service._pr_config import Config  # noqa: E402
-from guildery.service.verification import Verifier  # noqa: E402
 
-RW = load_script("release-watch")
 V = "1.5.2"
 MOTIF = "on revoit le périmètre"
 WORDING = f"release {V} en pause (operating/RELEASE_OFF/{V}) : {MOTIF}"
@@ -99,117 +92,7 @@ class Spawn(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
-class ReleaseWatch(unittest.TestCase):
-    """bin/release-watch scan and check skip a release en pause."""
 
-    def setUp(self):
-        self.home = tmp_home(self)
-        rt = self.home / "runtime"
-        self.off = self.home / "operating/RELEASE_OFF"
-        for g, p in {"RUNTIME": rt, "STATE": rt / "release-watch", "VERIFY": rt / "verify",
-                     "EVENTS": self.home / "memory/log/events", "RELEASE_OFF": self.off}.items():
-            self.patch(RW, g, p)
-        self.close, self.spawn, self.box = mock.Mock(), mock.Mock(return_value=(0, "sid")), mock.Mock(return_value=[])
-        self.patch(RW, "prs_to_main", lambda: {V: {"number": 2400, "headRefOid": "a" * 40}})
-        self.patch(RW, "close", self.close)
-        self.patch(RW, "spawn", self.spawn)
-        self.patch(RW, "verify_of", lambda v: ([], []))
-        self.patch(RW, "stack_of", lambda v: None)
-        self.patch(RW, "head_release", lambda: (V, V, "a" * 40))
-        self.patch(RW.RS, "running_records", lambda: [{"role": RW.role(V)}])   # its run goes on: no wake either way
-        self.patch(RW.RS, "box_messages", self.box)
-        out = contextlib.redirect_stdout(io.StringIO())
-        self.out = out.__enter__()
-        self.addCleanup(out.__exit__, None, None, None)
-
-    def patch(self, obj, name, value):
-        p = mock.patch.object(obj, name, value)
-        p.start()
-        self.addCleanup(p.stop)
-
-    def pause(self):
-        self.off.mkdir(parents=True)
-        (self.off / V).write_text(f"{MOTIF}\n")
-
-    def test_scan_makes_no_gesture_on_a_release_en_pause(self):
-        self.pause()
-        RW.scan()
-        self.close.assert_not_called()
-        self.spawn.assert_not_called()
-        self.assertIn(f"release-watch {V}: en pause (operating/RELEASE_OFF/{V}) : {MOTIF}", self.out.getvalue())
-        (self.off / V).unlink()
-        RW.scan()
-        self.close.assert_called_once()
-
-    def test_check_passes_over_a_release_en_pause(self):
-        self.pause()
-        RW.check(dry=True)
-        self.box.assert_not_called()
-        self.assertIn(f"release-watch check {V}: en pause", self.out.getvalue())
-
-
-class HeadGit:
-    """A git whose worktrees all stand clean at one commit."""
-
-    def __init__(self, head: str):
-        self.head = head
-
-    def read(self, *args, strip=True):
-        return self.head if args[0] == "rev-parse" else ""
-
-
-class Verify(unittest.TestCase):
-    """The queue's worker (Verifier.work): a release en pause's requests wait in the queue; no prefetch onto it."""
-
-    def setUp(self):
-        root = Path(tempfile.mkdtemp(prefix="guildery-test-"))
-        self.addCleanup(shutil.rmtree, root, True)
-        v = root / "runtime/verify"
-        for d in ("queue", "results", "logs"):
-            (v / d).mkdir(parents=True)
-        self.root, self.queue, self.off = root, v / "queue", root / "operating/RELEASE_OFF"
-        self.results = v / "results"
-        self.gh_calls: list[tuple] = []
-        self.head = "c" * 40
-        self.prs = [{"number": 5, "baseRefName": f"release/{V}", "headRefName": "pr-5", "headRefOid": self.head,
-                     "isDraft": False, "mergeable": "MERGEABLE", "labels": []}]
-        (root / "inklyne/.claude/worktrees/pr-5").mkdir(parents=True)
-        cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=f"release/{V}",
-                     runtime=root / "runtime", logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
-                     auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
-        self.service = Verifier(cfg, github=Listed(self), git=lambda cwd: HeadGit(self.head), store=StateStore(root),
-                                    kick=mock.Mock())
-        self.off.mkdir(parents=True)
-        (self.off / V).write_text(f"{MOTIF}\n")
-
-    def put(self, rid: str, **req):
-        (self.queue / f"{rid}.json").write_text(json.dumps({
-            "id": rid, "sha": "d" * 40, "branch": "b", "worktree": str(self.root / "absent"), "requester": "test",
-            "requested_at": datetime.now().astimezone().isoformat(), **req}))
-
-    def answered(self) -> list[str]:
-        """The requests the worker took (an absent worktree answers `stale` at once)."""
-        return sorted(p.stem for p in self.results.glob("*.json"))
-
-    def test_its_requests_wait_in_the_queue(self):
-        self.put(f"1-release-{V}-dddddddd", release=V, mode="full", pr=None)
-        self.put("2-pr5-dddddddd", pr=5, mode="fast", base=f"release/{V}")
-        self.put("3-pr9-dddddddd", pr=9, mode="fast")
-        self.service.work("worker")
-        self.assertEqual(self.answered(), ["3-pr9-dddddddd"])
-        self.assertEqual(sorted(p.stem for p in self.queue.glob("*.json")), [f"1-release-{V}-dddddddd", "2-pr5-dddddddd"])
-        (self.off / V).unlink()
-        self.service.work("worker")
-        self.assertEqual(self.answered(), [f"1-release-{V}-dddddddd", "2-pr5-dddddddd", "3-pr9-dddddddd"])
-        self.assertEqual(list(self.queue.glob("*.json")), [])
-
-    def test_no_prefetch_onto_it(self):
-        self.service.work("auto-scan")
-        self.assertEqual([c for c in self.gh_calls if c[:2] != ("prs", "main")], [("prs", None, None, "open", None)],
-                         "its PR was not even read")
-        (self.off / V).unlink()
-        self.service.work("auto-scan")
-        self.assertIn(("pr", 5), self.gh_calls)
 
 
 if __name__ == "__main__":
