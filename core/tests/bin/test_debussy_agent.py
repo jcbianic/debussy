@@ -99,6 +99,22 @@ class Agent(unittest.TestCase):
         self.assertEqual(self.svc.calls[-1], ("wait", "run-1", 5.0))
         self.assertEqual(self.run_cli("agent", "stop")[0], 2)   # --id is required
 
+    def test_tell_is_validated_by_the_shared_request(self):
+        before = len(self.svc.calls)
+        for message in ("", "   "):
+            with self.subTest(message=message):
+                rc, out, err = self.run_cli("agent", "tell", "--id", "run-1", message)
+                self.assertEqual((rc, out, err), (2, "", "message: must not be blank\n"))
+        self.assertEqual(len(self.svc.calls), before)
+
+    def test_tell_request_is_one_shape_for_every_entry(self):
+        from guildery.service.agent_ops import Tell
+        schema = Tell.model_json_schema()
+        self.assertEqual((sorted(schema["required"]), schema["additionalProperties"]), (["id", "message"], False))
+        self.assertEqual(Tell.model_validate_json('{"id": "run-1", "message": "salut"}'), Tell(id="run-1", message="salut"))
+        with self.assertRaises(ValueError):
+            Tell.model_validate_json('{"id": "run-1", "message": "x", "oops": 1}')
+
     def test_logs_prints_the_record_and_the_stderr_tail(self):
         rc, out, _ = self.run_cli("agent", "logs", "--id", "run-1")
         self.assertEqual(rc, 0)

@@ -20,8 +20,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Mapping, Optional, Sequence, TextIO
 
+import pydantic
 import typer
 
+from guildery.service.agent_ops import Tell
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 
 from .guildery import _HEADER, _refresh_quota
@@ -142,7 +144,8 @@ def tell(
 ) -> None:
     """Say something to a session: delivered to the run that goes, or resumes the session."""
     c = _ctx(ctx)
-    t = c.svc().tell(id, " ".join(message))
+    req = Tell(id=id, message=" ".join(message))
+    t = c.svc().tell(req.id, req.message)
     c.out.write(f"{t.outcome} {t.run if t.outcome == 'resumed' else t.session}\n")
 
 
@@ -194,6 +197,9 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     except SessionError as e:
         err.write(f"{e.reason}\n")
         return e.code
+    except pydantic.ValidationError as e:   # a typed operation's rules (service/agent_ops.py), one place for every verb
+        err.write("".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg'].removeprefix('Value error, ')}\n" for x in e.errors()))
+        return 2
     except typer.Exit as e:
         return e.exit_code
     except typer.Abort:

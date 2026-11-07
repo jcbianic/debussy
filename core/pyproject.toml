@@ -4,7 +4,8 @@ version = "0.0.0"
 description = "The Guildery"
 requires-python = ">=3.14"
 dependencies = [
-    "typer>=0.15",   # debussy, the CLI (ADR 0011)
+    "typer>=0.15",      # debussy, the CLI (ADR 0011)
+    "pydantic>=2.9",    # the typed operations the CLI and the gateway share (ADR 0011 D12)
 ]
 
 [tool.uv]

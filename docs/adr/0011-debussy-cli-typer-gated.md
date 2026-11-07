@@ -93,6 +93,19 @@ two **entry layers**: `cli/` (typer: `app.py` is the root, one module per noun: 
 - `test_architecture` learns the two entry layers (today it names `api` and treats the gateway as a caller of
   the package from outside); `layers.json` is unchanged (`core/` is engine).
 
+**D12. Operations are typed once, in `service`, with pydantic.** Each verb takes a request model
+(`service/agent_ops.py`: `Tell`, frozen, `extra="forbid"`), written once and validated once; the response is
+the service's own result. `domain` stays stdlib-only. Typer does not take a pydantic model as a parameter
+(`Type not yet supported`, checked on 0.28) and does not depend on pydantic: each verb declares its options and
+builds the request (`Tell(id=id, message=...)`); the `ValidationError` becomes exit 2 and one line per fault, in
+one place (`main()`). A JSON body, for the gateway or a `--json` escape hatch for complex payloads, is the same
+model (`Tell.model_validate_json`). The verbs stay options, not JSON: simple verbs are less error-prone for an
+agent that way, and each option can be allowed on its own.
+Today's gateway is read-only and its pydantic models (`models.py`) are the front's contract views; its writes go
+through `bin/guildery <verb>` as a subprocess (e.g. `commands._tell`), which keeps a supervisor's guards. So the
+sharing starts at the CLI and the service; letting the gateway call the operations in-process is a separate
+decision, taken with those guards in mind.
+
 ## Consequences
 - One place states what each role may do in each context; adding a verb forces a policy decision.
 - Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
@@ -113,7 +126,7 @@ two **entry layers**: `cli/` (typer: `app.py` is the root, one module per noun: 
 1. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
 
 ## Plan
-1. **Foundation (done in the spike):** typer as a locked dependency (`uv sync` → `core/.venv`, which
+1. **Foundation (done in the spike; first typed operation `agent.tell`, D12):** typer as a locked dependency (`uv sync` → `core/.venv`, which
    `bin/lib/python312` prefers), `bin/debussy`, and the first group, `debussy agent spawn|ps|tell|logs|stop|wait`
    over `Sessions`. **No permission yet**: D5–D9 (the gate, the policy, the generated allowlists) are a later
    step, once the grammar has settled. Identity is still read as today (`caller_role`) and unused by `debussy`.
