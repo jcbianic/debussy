@@ -41,7 +41,7 @@ AUTH_FILE = pw_rule.FILE
 REFUSALS = {
     "host": "Nom d'hôte non admis par la console : l'ajouter à CONSOLE_HOSTS, puis redémarrer la console.",
     "csrf": "Requête de navigateur refusée : cette console ne parle qu'à son serveur (sans Origin).",
-    "closed": "Accès distant coupé : REMOTE ON sur Discord, ou « Rouvrir » depuis la console sur le LAN, le rouvre.",
+    "closed": "Accès distant coupé : « Rouvrir » depuis la console sur le LAN le rouvre.",
     "unknown": "Appareil non autorisé ({ip}) : à autoriser depuis la console du desktop, Réglages › Accès distant.",
 }
 

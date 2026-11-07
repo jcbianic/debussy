@@ -62,16 +62,16 @@ proposals AIOps writes on demand from the console usage log.
   governor, who spawns the session. AIOps never spawns or edits outside the
   framing files. AIR keeps the roster and model routing.
 
-## Department heads are reachable via Discord
+## Department heads are reachable from the console
 Each department is embodied by a **head agent** grounded in its `charter.md` +
-current state. The bridge responder (see `docs/bridge.md`) routes a mention or
-a per-dept thread to that head, which answers in-channel and logs to `bridge/`.
+current state. A message to a per-dept thread in the console reaches that head
+(`to: <dept>`), which answers in-thread and logs to `bridge/`.
 ```
 Director: "@tech why is PR #123 ~600 LOC? can we split it?"
-  responder → spawns Tech head (charter + PR diff + L5 bars) → replies in-thread,
+  tick routes it → Tech head (charter + PR diff + L5 bars) → replies in-thread,
   logs bridge/inbox + bridge/outbox
 Director: "@data how many weekly active writers last week?"
-  responder → Data head runs the north-star SQL → answers
+  tick routes it → Data head runs the north-star SQL → answers
 ```
 Heads are addressable for status, rationale, and push-back — not just the
 governor. They are also the participants in the Alignment ritual below.

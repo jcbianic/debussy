@@ -94,7 +94,7 @@ class Relocate(Case):
             if proc.startswith("301"):
                 self.assertEqual(r.code, 75)
                 self.assertIn("sessions running, nothing moved:\n301 omp --resume x", r.err)
-                self.assertIn("Pause the tick, stop guildery-responder", r.err)
+                self.assertIn("Pause the tick", r.err)
             elif proc.startswith("302"):
                 self.assertEqual(r.code, 0, "a __omp_ helper writes no transcript")
                 for p in (self.omp / "sessions", *(self.claude / "projects").iterdir()):   # undo, for the next one

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SERVICES = ("tick", "responder", "sync", "gateway", "console2")
+SERVICES = ("tick", "sync", "gateway", "console2")
 INSTANCE_MARK = "<!--__INSTANCE_ENV__-->"
 
 

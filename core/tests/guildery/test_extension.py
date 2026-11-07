@@ -34,8 +34,8 @@ NONE = {v: None for v in rules.VERBS}
 
 class State(unittest.TestCase):
     def test_the_conf_word_cuts_before_the_flag(self):
-        m = {"id": "discord", "switch": "discord", "contract": {**NONE, "turn": "flag:DISCORD_OFF"}}
-        got = rules.state(m, off={"discord"}, flags={"DISCORD_OFF"})
+        m = {"id": "vpn", "switch": "vpn", "contract": {**NONE, "turn": "flag:REMOTE_HOLD"}}
+        got = rules.state(m, off={"vpn"}, flags={"REMOTE_HOLD"})
         self.assertEqual((got["cut"], got["on"]), ("conf", False))
 
     def test_the_flag_alone_cuts(self):
@@ -68,7 +68,7 @@ class State(unittest.TestCase):
 class TheInstance(unittest.TestCase):
     def test_every_extension_of_the_instance_declares_the_contract(self):
         modules = json.loads((next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2]) / "core/etc/modules.json").read_text())["modules"]
-        self.assertEqual([m["id"] for m in modules], ["voix", "discord", "vpn", "gestion-horaires"])
+        self.assertEqual([m["id"] for m in modules], ["voix", "vpn", "gestion-horaires"])
         for m in modules:
             self.assertEqual(rules.faults(m), [], m["id"])
 

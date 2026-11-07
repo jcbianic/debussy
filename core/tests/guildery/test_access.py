@@ -102,7 +102,7 @@ class Admission(Case):
         self.rules = self.build()
         self.assertEqual(self.ask(VPN).reason, "closed")
         self.assertIsInstance(self.ask(LAN), Allowed)
-        (self.home / "guildery.conf").write_text(CONF + 'MODULES_OFF="discord"\n')
+        (self.home / "guildery.conf").write_text(CONF + 'MODULES_OFF="verify"\n')
         self.rules = self.build()
         self.assertIsInstance(self.ask(VPN), Allowed)
 

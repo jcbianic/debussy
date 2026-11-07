@@ -93,7 +93,7 @@
         "backend/app/",
         "backend/.importlinter"
       ],
-      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "by": "governor for the Director (2026-10-07 15:01Z)",
       "at": "2026-10-07T17:04:01+02:00"
     },
     {
@@ -108,7 +108,7 @@
         "frontend/app/composables/",
         "frontend/app/utils/"
       ],
-      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "by": "governor for the Director (2026-10-07 15:01Z)",
       "at": "2026-10-07T17:04:01+02:00"
     }
   ]

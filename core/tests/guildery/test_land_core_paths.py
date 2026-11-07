@@ -15,7 +15,6 @@ class CorePaths(unittest.TestCase):
         self.assertTrue(deploy.needs_build(["core/console2/app/pages/index.vue"]))   # the old spelling still counts
 
     def test_the_units_follow_the_changed_code_under_core(self):
-        self.assertEqual(deploy.units_for(["core/bin/responder"], False), ["guildery-responder"])
         self.assertEqual(deploy.units_for(["core/bin/lib/roster.py"], False), ["guildery-gateway", "guildery-console2"])
         self.assertEqual(deploy.units_for(["core/bin/console2"], False), ["guildery-console2"])
         self.assertEqual(deploy.units_for(["core/src/guildery/service/land.py"], False), [])

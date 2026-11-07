@@ -168,7 +168,7 @@ def about(subject: str, agent: str, name: str, g) -> str:
     repo, s = g("INKLYNE_REPO"), subject
     lead = ("You lead it" if agent == "product" else "You are a second voice in it: answer what you were asked")
     if s == "dept-governor":
-        return "the main chat with the Director (Discord and the console's Conversation tab): your replies are posted to Discord"
+        return "the main chat with the Director (the console's Conversation tab): your replies are shown there and pushed to his devices"
     if s.startswith("dept-"):
         return f"the Director's conversation with the {name} department"
     if s.startswith("gov-"):

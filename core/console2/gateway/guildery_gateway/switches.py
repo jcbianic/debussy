@@ -1,5 +1,5 @@
 """F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu par `guildery.service.switches.Switches` et `guildery.service.budget.Budget` (la même lecture que l'écriture), dans les mêmes
-fichiers-drapeaux que la page de la v1 (`guildery.domain.limits.FLAG_FILES` : pause, arrêt dur, orchestre, Discord, auto-amélioration, plus NO_VERIFY ;
+fichiers-drapeaux que la page de la v1 (`guildery.domain.limits.FLAG_FILES` : pause, arrêt dur, orchestre, auto-amélioration, plus NO_VERIFY ;
 operating/budget.json), et les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
 est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py (et ReleaseFlow pour la ligne d'une release) ; `commands` n'annonce que celles qui
 sont enregistrées."""
@@ -23,14 +23,14 @@ from .models import View
 from .paths import state_home
 from .release_commands import HANDLERS
 
-SwitchName = Literal["pause", "build", "discord", "verify"]
+SwitchName = Literal["pause", "build", "verify"]
 LineName = Annotated[str, StringConstraints(pattern=r"^(improve|release:.+)$")]   # improve, ou release:<version ouverte>
 SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set", "pool-set", "services-restart")
 
 
 class SwitchView(View):
     name: SwitchName
-    enabled: bool              # la chose marche (pas en pause, orchestre / Discord / Répétitions non coupés)
+    enabled: bool              # la chose marche (pas en pause, orchestre / Répétitions non coupés)
     since: str | None = None   # depuis quand elle est coupée
     text: str | None = None    # ce que la v1 a écrit dans le drapeau (qui, d'où, quand)
 

@@ -22,7 +22,7 @@ class ModuleOn(unittest.TestCase):
         return subprocess.run(["bash", "-c", script, "-", name], env=env).returncode
 
     def test_empty_list_switches_nothing_off(self):
-        for name in ("verify", "release-watch", "stacks", "discord"):
+        for name in ("verify", "release-watch", "stacks", "publish"):
             self.assertEqual(self.module_on(name, ""), 0, name)
 
     def test_listed_names_are_off(self):
@@ -36,16 +36,16 @@ class ModuleOn(unittest.TestCase):
         self.assertEqual(self.module_on("watch", "release-watch"), 0)
 
     def test_unknown_name_switches_nothing_off(self):
-        for name in ("verify", "release-watch", "stacks", "discord"):
+        for name in ("verify", "release-watch", "stacks", "publish"):
             self.assertEqual(self.module_on(name, "nope verify-x"), 0, name)
 
     def test_tabs_and_newlines_separate_names(self):
-        self.assertEqual(self.module_on("stacks", "verify\tstacks\ndiscord"), 1)
-        self.assertEqual(self.module_on("discord", "verify\tstacks\ndiscord"), 1)
+        self.assertEqual(self.module_on("stacks", "verify\tstacks\npublish"), 1)
+        self.assertEqual(self.module_on("publish", "verify\tstacks\npublish"), 1)
 
     def test_list_read_at_the_call(self):
         # An instance.conf assigning MODULES_OFF after guildery.conf counts.
-        self.assertEqual(self.module_on("discord", "", after='MODULES_OFF="discord"'), 1)
+        self.assertEqual(self.module_on("publish", "", after='MODULES_OFF="publish"'), 1)
         self.assertEqual(self.module_on("verify", "verify", after='MODULES_OFF=""'), 0)
 
 

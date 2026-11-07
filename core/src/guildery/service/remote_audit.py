@@ -1,8 +1,8 @@
-"""remote_audit: the accounting of the remote console's access: which device used it, who was refused, what the Director cut (Discord or console).
+"""remote_audit: the accounting of the remote console's access: which device used it, who was refused, what the Director cut (console).
 
     audit = RemoteAudit(store, ledger, judge, home)     # `judge()`: the access rules now (api.access.Rules): client, devices, refusal
     audit.admit(ip)      # "" when the request goes on (a remote one counts as the device's use), else why it is refused; a local client: nothing noted
-    audit.flush()        # the loop's turn: the cut or reopening done on Discord, the refusal events that are due, runtime/remote.json if it changed
+    audit.flush()        # the loop's turn: the cut or reopening, the refusal events that are due, runtime/remote.json if it changed
     audit.reload()       # at the takeover from the v1: its file is read back into this object
 
 The verdicts are the judge's, never decided here. The state of the panel (`last`, `refused`, `recent`, `hold`) is read at the start and
@@ -24,7 +24,7 @@ from guildery.service.ledger import Ledger
 __all__ = ["RemoteAudit", "Judge", "STATE"]
 
 STATE = "runtime/remote.json"   # the panel: {last, refused, recent, hold}, read at the start and at the takeover
-HOLD = limits.FLAG_FILES["REMOTE_HOLD"]   # operating/REMOTE_HOLD: the remote access cut (bin/responder sets and lifts it)
+HOLD = limits.FLAG_FILES["REMOTE_HOLD"]   # operating/REMOTE_HOLD: the remote access cut (the console sets and lifts it)
 EVENT_EVERY_S = 60              # the refusals of an address, for one reason, make one event a minute (with their count)
 RECENT = 20
 
@@ -45,7 +45,7 @@ class RemoteAudit:
     """Le compte de l'accès distant (nom, usage, refus), tenu par la passerelle : les verdicts sont ceux du juge d'accès (`judge`, `guildery.api.access.Rules` côté passerelle), le journal est
     `ledger`, le fichier du panneau `store`. `admit` note, `flush` (le tour de loops.py) journalise ce qui est dû et écrit le fichier s'il a changé.
     Les événements : remote.refused (un par adresse et raison et par minute, avec `count`), remote.cut / remote.reopen quand la coupure change
-    (`REMOTE OFF` / `REMOTE ON` sur Discord : bin/responder pose et lève REMOTE_HOLD ; ou l'interrupteur de la console)."""
+    (l'interrupteur de la console pose et lève REMOTE_HOLD)."""
 
     def __init__(self, store: StateStore, ledger: Ledger, judge: Callable[[], Judge], home: Path | str, clock: Callable[[], float] = time.time):
         self._store, self._ledger, self._judge, self._home, self._clock = store, ledger, judge, Path(home), clock
@@ -86,7 +86,7 @@ class RemoteAudit:
             return reason
 
     def flush(self) -> None:
-        """Le tour de la boucle : une coupure ou une réouverture faite sur Discord journalisée, les événements de refus dus, `runtime/remote.json` écrit s'il a changé."""
+        """Le tour de la boucle : une coupure ou une réouverture journalisée, les événements de refus dus, `runtime/remote.json` écrit s'il a changé."""
         now = self._clock()
         with self._lock:
             self._sync_hold()
@@ -119,15 +119,15 @@ class RemoteAudit:
             return None
 
     def _sync_hold(self) -> None:
-        """La coupure (REMOTE_HOLD) : un `REMOTE OFF` (ou son renouvellement) de Discord, ou la coupure de la console (son texte dit « via console »), ou un `REMOTE ON`, journalisé une fois (verrou tenu)."""
+        """La coupure (REMOTE_HOLD) : la coupure de la console (son texte dit « via console »), son renouvellement, ou la réouverture, journalisé une fois (verrou tenu)."""
         m = self._hold_mtime()
         if m and (not self.hold or self.hold.get("at") != m):
             text = self._store.read(HOLD).strip()[:200]
-            by = "console" if "via console" in text.lower() else "discord"
+            by = "console" if "via console" in text.lower() else "manual"
             self._ledger.record("remote.cut", by=by, renewed=bool(self.hold), text=text)
             self.hold, self.dirty = {"at": m, "by": by}, True
         elif not m and self.hold:
-            self._ledger.record("remote.reopen", by="discord", cut=paris_epoch(self.hold["at"]))
+            self._ledger.record("remote.reopen", by="console", cut=paris_epoch(self.hold["at"]))
             self.hold, self.dirty = None, True
 
     def _save(self) -> None:

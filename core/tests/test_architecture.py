@@ -113,7 +113,7 @@ def private_reaches(path: Path) -> list[str]:
 
 GATEWAY = ROOT / "core/console2" / "gateway" / "guildery_gateway"
 # The console v2's gateway is an `api`-tier caller of the package (core/console2/gateway/): it may import `api`, `service` and `domain`,
-# never an adapter of an external system from `repository` (gh, git, claude, Discord, the host: it asks a service, which holds the
+# never an adapter of an external system from `repository` (gh, git, claude, the host: it asks a service, which holds the
 # ports and the factory `for_tree`/`open` that builds the real ones) and never a private `_` module of a service.
 # The kernel (Director, 2026-11-03): `StateStore` and `Settings` are the two primitives the whole package is built on (the state
 # files, guildery.conf), not systems of their own: the gateway is the composition root, it builds them to hand them to the services

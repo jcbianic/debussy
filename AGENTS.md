@@ -32,7 +32,7 @@ v2** (`core/console2/` and its gateway, `core/console2/gateway/`, `bin/console2`
 
 ## Layout (2026-11-07)
 - `core/` the engine: `bin/` (commands; also reachable as `bin/<name>` at the root), `src/`, `tests/`, `console2/`, `ops/`, `prompts/` (the engine's role prompts), `etc/` (its JSON: model policy, proofs, pipeline, workflows, layers, modules…), `pyproject.toml`.
-- `extensions/` voice, discord, vpn, schedule (entry points and data; the rest is still in `core/`).
+- `extensions/` voice, vpn, schedule (entry points and data; the rest is still in `core/`).
 - `instance/<id>/` one instance's configuration (`instance.conf`, `departments/`, `norms/`, `constitution.md`, `operating/` overrides and its prompts…), and its git-ignored `data/` and `clones/` (`bin/data-move`).
 - `docs/` the glossary (`docs/GLOSSARY.md`, not a root file), `docs/adr/`, `docs/operating/` (architecture, runtime…).
 - At the root: `guildery.conf`, `README.md`, this file, and the link `bin`. A host also has git-ignored `runtime/`, `memory/`, `bridge/`, `operating/` (flags) until `bin/data-move` has moved the data.
@@ -64,7 +64,7 @@ Run the tests from `core/` (`bin/test` does it).
    instance's home must equal `origin/main` (`bin/sync`) before its first landing, puts the console v2's build in place when `core/console2/` was touched
    (built before the merge, `bin/console2 build`), restarts the units that run
    the changed code (`guildery-gateway` and `guildery-console2` for the console
-   v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and checks they are active,
+   v2 and `bin/lib/`) and checks they are active,
    then removes the worktree and the branch. The tick,
    `bin/converse` and the other `bin/` scripts pick the change up at their next
    run. Each run is a `land.ok` / `land.refused` event in `memory/log/events/`.

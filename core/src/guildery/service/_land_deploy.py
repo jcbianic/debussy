@@ -10,13 +10,12 @@ from guildery.service._land_remote import ship
 
 BUILD_LOCK = "runtime/console2-build.lock"   # held by bin/console2 rebuild and by a landing that rebuilds or restarts the console v2
 _LIB = re.compile(r"bin/lib/.*")
-_MOVED = {"extensions/discord/responder": "bin/responder"}   # a unit's script that now lives in its extension
 _GATEWAY = re.compile(r"bin/gateway|console2/gateway/.*")
 
 
 def _plain(files: "list[str]") -> "list[str]":
     """The paths as they were before the code moved under core/ (the patterns below keep naming bin/, console2/)."""
-    return [_MOVED.get(f, f[5:] if f.startswith("core/") else f) for f in files]
+    return [f[5:] if f.startswith("core/") else f for f in files]
 
 
 def needs_build(files: "list[str]") -> bool:
@@ -34,8 +33,6 @@ def units_for(files: "list[str]", built: bool) -> "list[str]":
     units, gw = [], False
     if any(_LIB.fullmatch(f) for f in files):
         gw = True
-    if "bin/responder" in files:
-        units.append("guildery-responder")
     if any(_GATEWAY.fullmatch(f) for f in files):
         gw = True
     if gw:

@@ -28,8 +28,8 @@ Each turn:
    ---
    <reply>
    ```
-   `channel: console` keeps the reply in the console; without it, it is posted
-   to Discord too. Who answered (the model) and how full this conversation is
+   `channel: console` keeps the reply in the console; without it, it is also
+   pushed to his devices. Who answered (the model) and how full this conversation is
    are added by the heartbeat: don't write them.
 3. Move each message you handled to `bridge/inbox/processed/`, one plain `mv`
    per file (no `&&` chains).

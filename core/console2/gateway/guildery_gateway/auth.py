@@ -4,7 +4,7 @@ sur guildery.conf et l'état ; les règles ne sont copiées de personne. Le cook
 appareils. La session dure CONSOLE_SESSION_H heures (6 par défaut) ; un cookie signé pour plus longtemps est refusé.
 
 Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pair loopback exigé) ; le navigateur ne voit que le cookie.
-L'avis au Directeur d'une connexion (`login_notice`) part par le canal Discord (Notify.channels de guildery.service.notify), dans un fil à part : un envoi lent ne retient pas le login.
+L'avis au Directeur d'une connexion (`login_notice`) part par Notify (guildery.service.notify : Web Push, et une ligne de journal), dans un fil à part : un envoi lent ne retient pas le login.
 """
 from __future__ import annotations
 
@@ -60,21 +60,20 @@ def _detach(fn) -> None:
 
 
 def director_channel():
-    """Le canal Discord du Directeur (ce que bin/notify poste ; Web Push exclu : l'avis ne passe que par Discord), de guildery.conf, du fichier d'environnement du bot
-    et du fichier de secrets : relu à chaque appel."""
-    return Notify.open(CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(state_home())}).channels()[0]
+    """Le canal du Directeur (ce que bin/notify envoie : Web Push, et une ligne de journal), de guildery.conf : relu à chaque appel."""
+    return Notify.open(CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(state_home())})
 
 
 def login_notice(outcome: str, ip: str, wait: int = 0) -> None:
     """Le Directeur apprend chaque login.ok distant (sans ping) et chaque blocage, une fois, au moment où il est posé (avec ping) : les connexions
-    qu'il n'a pas faites se voient. Le message part sur le canal Discord, sans que le login l'attende ni n'en échoue."""
+    qu'il n'a pas faites se voient. Le message part par Notify, sans que le login l'attende ni n'en échoue."""
     addr, remote = rules().client(ip)   # l'adresse du socket telle quelle (::ffff:a.b.c.d) : Rules la ramène à IPv4
     if outcome == "ok" and remote:
         name = rules().devices().get(addr, "")
         text = f"---\nping: false\n---\nConsole : connexion distante depuis {addr}{f' ({name})' if name else ''}."
     elif outcome == "locked":
         text = (f"Console : {rules_api.LOGIN_FAILS} logins ratés en {rules_api.LOGIN_WINDOW_S // 60} min depuis {addr}, "
-                f"cette adresse attend {-(-wait // 60)} min (login.locked). Si ce n'est pas toi : REMOTE OFF.")
+                f"cette adresse attend {-(-wait // 60)} min (login.locked). Si ce n'est pas toi : coupe l'accès distant depuis la console.")
     else:
         return
 

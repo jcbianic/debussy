@@ -131,12 +131,12 @@ class Events(Case):
 
 
 class Hold(Case):
-    def test_a_cut_made_on_discord_is_recorded_once_with_its_text(self):
-        self.hold("remote off by Director via Discord\n")
+    def test_a_cut_made_by_hand_is_recorded_once_with_its_text(self):
+        self.hold("remote off by hand\n")
         self.audit.flush()
         self.audit.flush()
-        self.assertEqual(self.ledger.events, [("remote.cut", {"by": "discord", "renewed": False, "text": "remote off by Director via Discord"})])
-        self.assertEqual(self.saved()["hold"]["by"], "discord")
+        self.assertEqual(self.ledger.events, [("remote.cut", {"by": "manual", "renewed": False, "text": "remote off by hand"})])
+        self.assertEqual(self.saved()["hold"]["by"], "manual")
 
     def test_a_cut_made_from_the_console_is_credited_to_the_console(self):
         text = "remote off by Director via console 2026-11-06T10:00:00+01:00"
@@ -158,7 +158,7 @@ class Hold(Case):
         cut = self.audit.hold["at"]
         (self.home / HOLD).unlink()
         self.audit.flush()
-        self.assertEqual(self.ledger.events[-1], ("remote.reopen", {"by": "discord", "cut": paris_epoch(cut)}))
+        self.assertEqual(self.ledger.events[-1], ("remote.reopen", {"by": "console", "cut": paris_epoch(cut)}))
         self.assertIsNone(self.audit.hold)
         self.assertIsNone(self.saved()["hold"])
 

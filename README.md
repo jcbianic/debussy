@@ -191,9 +191,9 @@ bridge/
   meetings/<date>/  rendered dashboard.html + the md it was built from
   asks.md           open decisions, batched, source for the decisions panel
 ```
-A **Discord incoming webhook** fires when a review stack is ready (chosen over
-Telegram: webhook URL only, no bot token). See `docs/operating/orchestration.md` for
-how autonomous runs, the heartbeat, and this ping are wired via launchd.
+A **Web Push** notification (`bin/notify`, `bin/push`) fires when a review stack is ready.
+See `docs/operating/orchestration.md` for how autonomous runs, the heartbeat, and this
+ping are wired via launchd.
 
 ---
 
@@ -253,7 +253,7 @@ corp/
    surface untraceable-but-open issues in `asks.md` for your call.
 3. Confirm operational params for `docs/operating/orchestration.md`: **meeting
    hour(s)**, heartbeat work-window, and the `yolo`+branch-protection+PAUSE
-   safety posture. (Protected-path list ✓ approved; ping ✓ Discord.)
+   safety posture. (Protected-path list ✓ approved; ping ✓ Web Push.)
 4. Build the dashboard template + run **one dry-run session**: SHAPE a real
    release from the top priority, stack PRs on a `release/` branch, render the
    dashboard — *without merging to main* — so you judge output quality before

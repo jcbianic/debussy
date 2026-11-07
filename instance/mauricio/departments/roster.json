@@ -1,5 +1,5 @@
 {
-  "_doc": "The department roster as data (departments/README.md is the prose). Read by bin/console (Départements screen), bin/tick and bin/converse (conversations) and bin/committee. `signals` names what the console computes for that head from the live state. The governor is a department too: its conversation is the main chat (Discord + console), answered with core/prompts/governor.md.",
+  "_doc": "The department roster as data (departments/README.md is the prose). Read by bin/console (Départements screen), bin/tick and bin/converse (conversations) and bin/committee. `signals` names what the console computes for that head from the live state. The governor is a department too: its conversation is the main chat (console), answered with core/prompts/governor.md.",
   "departments": [
     {
       "id": "governor",

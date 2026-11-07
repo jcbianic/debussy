@@ -118,7 +118,7 @@ not a delivery.
 
 ### Hard limits
 - Publish nothing outside `bridge/review/`: no YouTube, no social network, no
-  Discord upload, no GitHub comment (save the constat's one comment).
+  chat upload, no GitHub comment (save the constat's one comment).
   Publication is the Director's and Marketing's call.
 - No production, even read-only: never open a session to a production system
   (ssh, psql or any DB client, admin API, cloud CLI or console on a prod

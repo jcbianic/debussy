@@ -100,8 +100,7 @@ class Heartbeat:
 
         sessions = Sessions.for_tree(code, env, warn=warn)
         notify = Notify.open(code, env)
-        discord, push = notify.channels()
-        talk = Talk(store, settings, sessions, discord, home=home, push=push)
+        talk = Talk(store, settings, sessions, home=home, push=notify.push)
 
         def spawn(args: list):
             try:

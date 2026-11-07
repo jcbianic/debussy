@@ -6,9 +6,8 @@
                Claude projects stay where they are. Idempotent: a dir already relocated is skipped, an interrupted run resumes; run it
                again later to move the project dirs of newer worktrees.
 
-It refuses (exit 75), moving nothing, while an omp session or a Guildery Claude Code process (cwd in a guildery/inklyne dir: the Discord
-responder too) runs: a session writing during a move across partitions would lose the end of its transcript. So it never runs from a
-Guildery session: pause the tick, stop the responder, run it from a plain shell. Exit 0 done, 1 error, 75 busy (and 1 too when a path was
+It refuses (exit 75), moving nothing, while an omp session or a Guildery Claude Code process (cwd in a guildery/inklyne dir) runs: a session writing during a move across partitions would lose the end of its transcript. So it never runs from a
+Guildery session: pause the tick, run it from a plain shell. Exit 0 done, 1 error, 75 busy (and 1 too when a path was
 left alone for being a symlink to somewhere else).
 
 `run(argv) -> Answer` is rsync and ps; `proc` the folder the processes' cwd is read from (/proc: none on macOS, where a Claude process is
@@ -159,4 +158,4 @@ class Transcripts:
     def _refuse_if_busy(self, what: str) -> None:
         if busy := self._busy():
             raise _Stop(75, f"relocate-transcripts: sessions running, nothing {what}:\n" + "\n".join(busy) +
-                        "\nPause the tick, stop guildery-responder, wait for the sessions to end, run it again.")
+                        "\nPause the tick, wait for the sessions to end, run it again.")

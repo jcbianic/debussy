@@ -1,1 +1,6 @@
-../../extensions/discord/notify
+#!/usr/bin/env bash
+d=$(dirname "$0")   # as invoked: bin/<name> (the link in core/bin, or a copy in a throwaway home)
+if [ ! -x "$d/lib/pyrun" ]; then   # run in place, from extensions/: the home is up to guildery.conf
+  d=$(dirname "$(readlink -f "$0")"); until [ -f "$d/guildery.conf" ] || [ "$d" = / ]; do d=$(dirname "$d"); done; d=$d/core/bin
+fi
+exec "$d/lib/pyrun" notify "$@"
