@@ -1,5 +1,5 @@
 """bin/serve-demo's entry point: the demo files of bridge/review/ served read-only on the LAN, every request needing the
-secret token (the rules are `guildery.service.demo.Demo`'s; this is the HTTP of them).
+secret token (the rules are `guildery_vpn.demo.Demo`'s; this is the HTTP of them).
 
   bin/serve-demo                  serve (the guildery-serve-demo unit runs it): binds 0.0.0.0:8904 (DEMO_PORT); /?t=<token> sets a
                                   cookie, then links work without it
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from guildery.service.demo import Demo
+from guildery_vpn.demo import Demo
 
 USAGE = """Usage: bin/serve-demo                  serve (the guildery-serve-demo unit runs it)
        bin/serve-demo links [prefix…]  print the link of each file (those whose name starts with a prefix, if given)"""

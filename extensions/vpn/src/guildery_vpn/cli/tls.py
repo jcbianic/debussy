@@ -1,5 +1,5 @@
 """bin/tls's entry point: the console's HTTPS, a local authority and the server certificate it signs (the work is
-`guildery.service.tls.Tls`; the texts are the bash script's).
+`guildery_vpn.tls.Tls`; the texts are the bash script's).
 
   tls          create what is missing: the authority (runtime/tls/ca.key, ca.crt) and the server certificate
                (CONSOLE_TLS_CERT, CONSOLE_TLS_KEY)
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-from guildery.service.tls import Tls, TlsError
+from guildery_vpn.tls import Tls, TlsError
 
 
 def _instructions(url: str, ca_dir: Path) -> str:
