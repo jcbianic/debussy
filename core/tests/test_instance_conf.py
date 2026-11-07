@@ -17,16 +17,16 @@ sys.path.insert(0, str(ROOT / "core/src"))
 from guildery.repository.settings import Settings  # noqa: E402
 
 DEFAULTS = {
-    "INKLYNE_REPO": "jcbianic/inklyne",
-    "INKLYNE_DIR": "/media/jcbianic/FastData/jcbianic/Projets/inklyne",
-    "PRODUCT_NAME": "Inklyne",
-    "PRODUCT_PITCH": "une application d'écriture avec un coach IA",
-    "RELEASE_NOTES_URL": "https://inklyne.app/release-notes",
+    "PRODUCT_REPO": "",
+    "PRODUCT_DIR": "",
+    "PRODUCT_NAME": "",
+    "PRODUCT_PITCH": "",
+    "RELEASE_NOTES_URL": "",
     "INSTANCE_NAME": "Guildery",
     "INSTANCE_TAGLINE": "powered by Debussy",
 }
-MAURICIO = """INKLYNE_REPO="acme/mauricio"
-INKLYNE_DIR="/srv/mauricio"
+MAURICIO = """PRODUCT_REPO="acme/mauricio"
+PRODUCT_DIR="/srv/mauricio"
 PRODUCT_NAME="Mauricio"
 PRODUCT_PITCH=""
 INSTANCE_NAME="Mauricio"
@@ -39,7 +39,7 @@ class InstanceConf(unittest.TestCase):
         self.home = tmp_home(self)
         shutil.copy(ROOT / "guildery.conf", self.home / "guildery.conf")
         env = {k: v for k, v in os.environ.items()
-               if k not in ("GUILDERY_HOME", "GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "INKLYNE_DIR", "INKLYNE_REPO")}
+               if k not in ("GUILDERY_HOME", "GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "PRODUCT_DIR", "PRODUCT_REPO")}
         env.update(SECRETS_FILE=str(self.home / "no-secrets.env"), GUILDERY_CACHE=str(self.home / "cache"))
         p = mock.patch.dict(os.environ, env, clear=True)
         p.start()
@@ -74,7 +74,7 @@ class InstanceConf(unittest.TestCase):
     def test_instance_conf_overrides_and_the_console_reads_it(self):
         self.chosen(MAURICIO)
         (self.home / "instance.conf").write_text('PRODUCT_NAME="Ignored"\n')   # the root's, once an instance is chosen
-        want = dict(DEFAULTS, INKLYNE_REPO="acme/mauricio", INKLYNE_DIR="/srv/mauricio", PRODUCT_NAME="Mauricio",
+        want = dict(DEFAULTS, PRODUCT_REPO="acme/mauricio", PRODUCT_DIR="/srv/mauricio", PRODUCT_NAME="Mauricio",
                     PRODUCT_PITCH="", INSTANCE_NAME="Mauricio", INSTANCE_TAGLINE="powered by Debussy")
         self.assertEqual(self.sourced(), want)
         self.assertEqual({k: self.read().get(k) for k in DEFAULTS}, want)
@@ -85,7 +85,7 @@ class InstanceConf(unittest.TestCase):
         other.write_text('PRODUCT_NAME="Orbit"\nINSTANCE_NAME="Orbit"\n')
         os.environ["GUILDERY_INSTANCE_CONF"] = str(other)
         got = self.sourced()
-        self.assertEqual((got["PRODUCT_NAME"], got["INSTANCE_NAME"], got["INKLYNE_REPO"]), ("Orbit", "Orbit", "jcbianic/inklyne"))
+        self.assertEqual((got["PRODUCT_NAME"], got["INSTANCE_NAME"], got["PRODUCT_REPO"]), ("Orbit", "Orbit", ""))
         self.assertEqual((self.read().get("PRODUCT_NAME"), self.read().get("INSTANCE_NAME")), ("Orbit", "Orbit"))
 
 

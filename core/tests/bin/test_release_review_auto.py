@@ -116,7 +116,7 @@ class AutoPreReview(unittest.TestCase):
         for g, p in {"HOME": self.home, "AUTO_STAMP": self.home / "runtime/release-review-auto.last",
                      "ROUTINES": self.home / "memory/log/routines.jsonl"}.items():
             self.patch(RR, g, p)
-        c = mock.patch.dict(RR.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(checkout)})
+        c = mock.patch.dict(RR.C, {"PRODUCT_REPO": "o/r", "PRODUCT_DIR": str(checkout)})
         c.start()
         self.addCleanup(c.stop)
         self.spawns = []
@@ -242,7 +242,7 @@ class LotAudit(unittest.TestCase):
         for g, p in {"HOME": self.home, "AUTO_STAMP": self.home / "runtime/release-review-auto.last",
                      "ROUTINES": self.home / "memory/log/routines.jsonl"}.items():
             self.patch(RR, g, p)
-        c = mock.patch.dict(RR.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(checkout)})
+        c = mock.patch.dict(RR.C, {"PRODUCT_REPO": "o/r", "PRODUCT_DIR": str(checkout)})
         c.start()
         self.addCleanup(c.stop)
         self.spawns = []

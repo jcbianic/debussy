@@ -7,7 +7,7 @@ Runs the command in the current directory, its output shown as it comes, and exi
 with its exit code (128+N if a signal N killed it). Outside the queue: targeted runs
 stay parallel. When the command runs pytest or the full vitest suite (vitest with no
 file or path argument, `yarn test`), testrun first takes the shared test Postgres lock
-itself (/tmp/inklyne-pg-tests.lock, the one `make ci-fast` takes) and sets
+itself ($PRODUCT_PG_LOCK (default /tmp/product-pg-tests.lock), the one `make ci-fast` takes) and sets
 NODE_OPTIONS=--max-old-space-size=8192; a command that names the lock keeps its own.
 While it waits for that lock it leaves runtime/verify/waiting/<pid>, removed once it holds
 it: the queue's worker holds the next ci-fast back meanwhile (bin/verify, at most 300 s;

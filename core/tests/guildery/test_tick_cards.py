@@ -158,9 +158,9 @@ class Spawn(Cards):
 
 
 class Wired(Cards):
-    def beat(self, conf="", **kw):   # main's gate: INKLYNE_DIR a folder (the context wired by its file)
+    def beat(self, conf="", **kw):   # main's gate: PRODUCT_DIR a folder (the context wired by its file)
         (self.home / "inklyne").mkdir(exist_ok=True)
-        return super().beat(conf=f'INKLYNE_DIR="{self.home / "inklyne"}"\n{conf}', **kw)
+        return super().beat(conf=f'PRODUCT_DIR="{self.home / "inklyne"}"\n{conf}', **kw)
 
 
 class ContextPrompt(Wired):
@@ -1460,7 +1460,7 @@ class ProductCards(Cards):
         self.put("contexts/inklyne.json", {"id": "inklyne", "status": status, "test": ["true"], "branches": {"tag": "g2", "from": "release/x", "pr_target": "release/x"}})
 
     def step(self, product=None, **kw):
-        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{self.product if product is None else product}"\n', **kw)
+        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" PRODUCT_DIR="{self.product if product is None else product}"\n', **kw)
         h.step("cards")
         return h
 
@@ -1514,7 +1514,7 @@ class ProductCards(Cards):
                 self.armed(cid="d2" if product == "" else "d3", context="inklyne")
                 self.step(product=product)
                 self.assertEqual(self.opens(), [])
-                self.assertTrue(any("not started" in l and "INKLYNE_DIR" in l for l in self.cards_log()))
+                self.assertTrue(any("not started" in l and "PRODUCT_DIR" in l for l in self.cards_log()))
         missing = self.home / "nowhere"
         missing.mkdir()
         self.step(product=missing)
@@ -1565,8 +1565,8 @@ class Deliver(ProductCards):
 
     def step(self, product=None, **kw):
         product = str(self.product) if product is None else product
-        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" INKLYNE_DIR="{product}" INKLYNE_REPO="o/r"\n', **kw)
-        h._ports.product = Git(product or self.home)   # as Heartbeat.open: the code dir when INKLYNE_DIR is empty
+        h = self.beat(conf=f'INSTANCE_DIR="{self.home}" PRODUCT_DIR="{product}" PRODUCT_REPO="o/r"\n', **kw)
+        h._ports.product = Git(product or self.home)   # as Heartbeat.open: the code dir when PRODUCT_DIR is empty
         h.step("cards")
         return h
 

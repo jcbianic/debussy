@@ -186,7 +186,7 @@ class OmpRecordAfterTheSwitch(Finish):
         path = farm(self.home / "path", {"omp", "claude", "curl", "gh"})
         stub(path, "claude", f'printf "%s\\n" "$@" > "{self.home}/claude.args"; cat > "{self.home}/claude.stdin"')
         self.env |= {"PATH": str(path), "CLAUDE_CREDENTIALS": str(self.home / "none.json"),
-                     "INKLYNE_DIR": str(self.home / "absent/inklyne")}
+                     "PRODUCT_DIR": str(self.home / "absent/inklyne")}
         (self.home / "operating/PAUSE").unlink()   # the resume starts
         self.finish(agent="omp", rc="0", session="omp-s1", transcript=str(otr), thread=None, role="compact-daily",
                     cwd=str(self.home), model_role="default")

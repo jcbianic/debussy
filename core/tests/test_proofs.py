@@ -22,7 +22,7 @@ class TrackedFile(unittest.TestCase):
         _proofs_check(json.loads((ROOT / "core/etc/proofs.json").read_text()))
 
     def test_absent_or_invalid_is_refused(self):
-        t = {"id": "t", "label": "T", "for": ["inklyne"], "when": "w", "how": "h", "axes": False, "required": False}
+        t = {"id": "t", "label": "T", "for": ["product"], "when": "w", "how": "h", "axes": False, "required": False}
         base = {"version": 1, "axes": {"thème": ["clair", "sombre"]}, "defaults": {"thème": "clair"}, "types": [t]}
         self.assertEqual(_proofs_check(base), base)
         bad = [None, [], {**base, "version": 2}, {**base, "defaults": {"thème": "rouge"}},

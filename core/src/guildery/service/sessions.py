@@ -237,7 +237,7 @@ class Sessions:
         runner = ClaudeCli(settings.get("LOGS") or runtime / "logs", settings.get("CLAUDE_DIR") or Path("~/.claude").expanduser(),
                            _prices(settings, lenient=not supervised), omp_dir=omp, control=[str(code_root / "bin/guildery")] if supervised else None)
         return cls(store, settings, runner, Ledger(store, settings, home=state, git=Git(state, timeout=10)), home=state, code=code_root,
-                   host=for_platform(state) if supervised else None, github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), environ=env, warn=warn)
+                   host=for_platform(state) if supervised else None, github=GhCli(settings.get("PRODUCT_REPO"), ttl=0), environ=env, warn=warn)
 
     # ------------------------------------------------------------------ open
 

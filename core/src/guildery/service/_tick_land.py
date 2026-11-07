@@ -38,13 +38,13 @@ idle and closed). The hold and the code 4 keep their path. A card with a context
 landed: no land, no proof mail, no tell (its PR is `pr`'s), and its session is not closed here (see _tick_cards).
 
 Step 2c pr, next to land: that card, once its journal says `ready` and no run of card-<id> goes, is delivered as a PR the Director
-merges (never the tick). In the worktree card_journal.build made, <INKLYNE_DIR>/.worktrees/<branch>, on the branch of its last `build`
+merges (never the tick). In the worktree card_journal.build made, <PRODUCT_DIR>/.worktrees/<branch>, on the branch of its last `build`
 line, <id>-<tag>-<slug> (<tag> the context's branches.tag; a line naming another shape waits, said once), through the context file
 (<INSTANCE_DIR>/contexts/<context>.json): `git fetch origin <pr_target>`, `git rebase origin/<pr_target>`, the context's `test`
 (a delay at most for each command), `git push origin refs/heads/<branch>:refs/heads/<branch>` (that branch alone, never forced), `gh pr
 create --repo <repo.github> --base <pr_target> --head <branch>`. runtime/pr/<id> then says `open <id> <url>`, the card's session is told
 the URL and a later pass does nothing. It does nothing, and says why in one tick.log line (once per reason, runtime/pr.said/<id>),
-while INKLYNE_DIR is empty (never the home's git), the context is missing, `declared-not-wired`, without pr_target (or on its
+while PRODUCT_DIR is empty (never the home's git), the context is missing, `declared-not-wired`, without pr_target (or on its
 production branch), repo or test; it is skipped under --followup, NO_BUILD and NO_IMPROVE; a dry run prints the `act:` of each command a
 wired context would take (`cd <worktree> && …`) and runs and writes nothing. Every command goes through `_allowed`, a
 white list: any argv it does not name, or that an entry of the context's `never` opens, is one log line and no call. A command that
@@ -153,8 +153,8 @@ def _deliver(p: Pass, x: Ports, slug: str, owner: str | None, name: str) -> None
     c = {"base": _str(ctx, "branches", "pr_target"), "production": _str(ctx, "branches", "production"), "repo": _str(ctx, "repo", "github"),
          "test": test if isinstance(test, list) and all(isinstance(w, str) for w in test) else [],
          "never": [n for n in never if isinstance(n, str)] if isinstance(never, list) else []}
-    base, product, tag = c["base"], p.settings.get("INKLYNE_DIR") or "", _str(ctx, "branches", "tag")
-    why = ("INKLYNE_DIR is empty (the product checkout is not set)" if not product else
+    base, product, tag = c["base"], p.settings.get("PRODUCT_DIR") or "", _str(ctx, "branches", "tag")
+    why = ("PRODUCT_DIR is empty (the product checkout is not set)" if not product else
            "no such context file" if not ctx else
            f"the context {name} is declared-not-wired" if ctx.get("status") == "declared-not-wired" else
            f"the context {name} names no pr_target" if not base else
@@ -164,7 +164,7 @@ def _deliver(p: Pass, x: Ports, slug: str, owner: str | None, name: str) -> None
            f"the context {name} has no test" if not c["test"] else "")
     if why:
         return _note(p, cid, f"waits, nothing is done: {why}")
-    try:   # the branch card_journal.build cut for this card: its last `build` line (<id>-<tag>-<slug>), in <INKLYNE_DIR>/.worktrees
+    try:   # the branch card_journal.build cut for this card: its last `build` line (<id>-<tag>-<slug>), in <PRODUCT_DIR>/.worktrees
         builds = [e for e in x.cards.thread(cid) if e.get("kind") == "build"]
     except CardRefused:
         builds = []

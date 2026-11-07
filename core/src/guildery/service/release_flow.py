@@ -77,7 +77,7 @@ class ReleaseFlow:
         self._cmds = Commands(self)
         self._dialogue = Dialogue(self)
         self._prodlines = ProdLines(self)
-        product = settings.get("INKLYNE_DIR")
+        product = settings.get("PRODUCT_DIR")
         self._sync = GhSync(store, settings, github, git if git is not None else Git(product, timeout=90) if product else None, home=self._home,
                             repo=repo, sessions=self._boards.sessions, ci_runs=self._sheets.ci_runs, departments=departments, wake=wake, forget=self.forget,
                             clock=self._clock, monotonic=monotonic)
@@ -93,13 +93,13 @@ class ReleaseFlow:
     def for_tree(cls, store: StateStore, settings: Settings, sessions: Sessions, *, home: Path | str, wake: Callable[[], None],
                  gh_timeout_s: float = 30) -> "ReleaseFlow":
         """The service on the real adapters of the state `home` (the caller's `store` and `settings`, already built): the product's
-        repository (INKLYNE_REPO) by `gh` of the PATH, never cached, and its checkout (INKLYNE_DIR) by git; the policy
+        repository (PRODUCT_REPO) by `gh` of the PATH, never cached, and its checkout (PRODUCT_DIR) by git; the policy
         (core/etc/workflows.json, model-policy.json, proofs.json), the departments (the ROSTER, read again at each ask) and the
         monotonic clock are the state's own. `wake` asks the tick to run now; `sessions` is the caller's."""
         workflows = store.read("core/etc/workflows.json") or settings.operating("workflows")
         policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("core/etc/proofs.json") or settings.operating("proofs"))
         roster = lambda: (store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None) or {}   # noqa: E731  read again at each ask
-        repo = settings.get("INKLYNE_REPO")
+        repo = settings.get("PRODUCT_REPO")
         return cls(store, settings, GhCli(repo, timeout=gh_timeout_s, ttl=0), sessions, home=home, repo=repo, policy=policy,
                    departments=lambda: {d["id"] for d in roster().get("departments", []) if isinstance(d, dict) and d.get("id")},
                    wake=wake, monotonic=lambda: time.monotonic())

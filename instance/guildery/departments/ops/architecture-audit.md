@@ -321,7 +321,7 @@ comportement passe.
 - Le watcher (boucle infinie, threads).
 - Tout ce qui passe par `gh` (`refresh_gh` touche le global `CACHE` et archive au passage) ou par
   `omp`.
-- Les faits qui exigent un dépôt git à `INKLYNE_DIR`.
+- Les faits qui exigent un dépôt git à `PRODUCT_DIR`.
 - `passwd` (`getpass`).
 - Les méthodes de `Handler` : possible sur un port éphémère, mais seulement une fois l'état sorti
   des globaux.

@@ -17,7 +17,7 @@ from tests.guildery.test_heartbeat import HEAD, NOW, FakeGit  # noqa: E402
 
 CID = "2026-11-03-d1"
 SLUG = f"improve-{CID}"
-BRANCH = f"{CID}-g2-a-title"   # what card_journal.build cuts for a context card: <id>-<tag>-<title slug>, in <INKLYNE_DIR>/.worktrees/
+BRANCH = f"{CID}-g2-a-title"   # what card_journal.build cuts for a context card: <id>-<tag>-<title slug>, in <PRODUCT_DIR>/.worktrees/
 MOVED = "b" * 40
 TEST = ["bash", "-c", "set -e; make test"]
 TEMPO = {"id": "tempo", "label": "Tempo", "status": "wired", "repo": {"github": "libon/Libon-Tempo"},
@@ -134,7 +134,7 @@ class Readiness(Orchestrated):
 
 class Delivered(Orchestrated):
     """Step 2c pr: a ready card that has a context is rebased on the context's pr_target, tested, its branch alone pushed and its PR
-    opened (never merged), in the worktree the build made, <INKLYNE_DIR>/.worktrees/<id>-<tag>-<slug>; while the context is not wired it
+    opened (never merged), in the worktree the build made, <PRODUCT_DIR>/.worktrees/<id>-<tag>-<slug>; while the context is not wired it
     says why in one log line."""
     URL = "https://github.com/libon/Libon-Tempo/pull/12"
     RUN = True   # a run of card-<id> to tell
@@ -157,7 +157,7 @@ class Delivered(Orchestrated):
         self.put("contexts/tempo.json", doc)
 
     def beat(self, inklyne=True, conf="", **kw):
-        h = super().beat(**{"conf": f'INKLYNE_DIR="{self.inklyne if inklyne else ""}"\n' + conf, **kw})
+        h = super().beat(**{"conf": f'PRODUCT_DIR="{self.inklyne if inklyne else ""}"\n' + conf, **kw})
         run = h._ports.run
 
         def run_where(argv, extra=None, cwd=None, timeout=None):
@@ -198,7 +198,7 @@ class Delivered(Orchestrated):
 class Inert(Delivered):
     def test_an_unwired_context_says_why_in_one_line_and_calls_nothing(self):
         for why, kwargs, change in (
-                ("INKLYNE_DIR is empty", {"inklyne": False}, {}),
+                ("PRODUCT_DIR is empty", {"inklyne": False}, {}),
                 ("declared-not-wired", {}, {"status": "declared-not-wired"}),
                 ("no test", {}, {"test": None}),
                 ("no branch tag", {}, {"branches": {"pr_target": "staging", "production": "main"}}),

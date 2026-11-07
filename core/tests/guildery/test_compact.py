@@ -20,7 +20,7 @@ DAY = "2026-11-03"
 class Compact(Case):
     def setUp(self):
         super().setUp()
-        self.build(CONF + f'INKLYNE_DIR="{self.home}/inklyne"\nINKLYNE_REPO="o/inklyne"\nWORKTREE_KEEP_HOURS="24"\n')
+        self.build(CONF + f'PRODUCT_DIR="{self.home}/inklyne"\nPRODUCT_REPO="o/inklyne"\nWORKTREE_KEEP_HOURS="24"\n')
         for name, text in (("compact-daily", "DAILY\n"), ("compact-weekly", "WEEKLY\n"), ("production-analyst", "ANALYST\n")):
             self.put_text(f"core/prompts/{name}.md", text)
         self.out, self.err, self.ran, self.spawned = [], [], [], []

@@ -46,7 +46,7 @@ class RelayToGovernor(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF", "GUILDERY_SESSION_ID")}
         self.env.update(GUILDERY_HOME=str(h), PATH=f"{stubs}:{os.environ['PATH']}",
                         GUILDERY_CACHE=str(h / "absent/cache"), SECRETS_FILE=str(h / "absent.env"),
-                        INKLYNE_DIR=str(h / "absent/inklyne"))
+                        PRODUCT_DIR=str(h / "absent/inklyne"))
         self.outbox, self.mail = h / "bridge/outbox", h / "runtime/mailboxes/governor"
 
     def tick(self):

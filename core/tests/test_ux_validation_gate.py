@@ -90,7 +90,7 @@ class TickGate(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
         env.update(GIT_ENV, GUILDERY_HOME=str(home), PATH=f"{self.stubs}:{os.environ['PATH']}",
                    GUILDERY_CACHE=str(home / "absent/cache"), SECRETS_FILE=str(home / "absent.env"),
-                   INKLYNE_DIR=str(home / "absent/inklyne"), CLAUDE_CREDENTIALS=str(home / "absent/credentials.json"))
+                   PRODUCT_DIR=str(home / "absent/inklyne"), CLAUDE_CREDENTIALS=str(home / "absent/credentials.json"))
         (home / "core/etc/proofs.json").write_text((ROOT / "core/etc/proofs.json").read_text())
         (home / "memory/log/cards").mkdir(parents=True, exist_ok=True)   # the card's journal says ready: only that lands a branch
         (home / f"memory/log/cards/{PID}.jsonl").write_text("".join(json.dumps({"at": f"2026-11-02T10:0{i}:00+01:00", "from": who, "kind": kind, **f}) + "\n" for i, (kind, who, f) in enumerate((

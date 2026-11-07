@@ -157,7 +157,7 @@ class Compact:
         detached worktree, a branch without a PR, nor a live-*, release-*, deps-*, demo-*, constat-* or straighten-* worktree.
         `git worktree remove` without --force: a refusal is logged and skipped. The local branch stays (bin/build recreates the
         worktree from it). One line per pass."""
-        ink = Path(self._s.get("INKLYNE_DIR") or "")
+        ink = Path(self._s.get("PRODUCT_DIR") or "")
         root = ink / ".claude/worktrees"
         if not root.is_dir():
             return
@@ -165,7 +165,7 @@ class Compact:
         try:
             rows = self._gh.prs(state="all", limit=1000, fields="headRefName,headRefOid,state,mergedAt,closedAt") or []
         except GithubError:
-            self._log(f"compact worktrees skipped: cannot list the PRs of {self._s.get('INKLYNE_REPO')}")
+            self._log(f"compact worktrees skipped: cannot list the PRs of {self._s.get('PRODUCT_REPO')}")
             return
         cut = self._now() - hours * 3600
         by_branch: dict = {}

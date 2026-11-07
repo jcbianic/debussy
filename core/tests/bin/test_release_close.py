@@ -53,7 +53,7 @@ class Close(unittest.TestCase):
                      "EVENTS": self.home / "memory/log/events", "PAUSE": self.home / "operating/PAUSE",
                      "NO_VERIFY": self.home / "operating/NO_VERIFY"}.items():
             self.patch(RW, g, p)
-        c = mock.patch.dict(RW.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(self.home / "none")})
+        c = mock.patch.dict(RW.C, {"PRODUCT_REPO": "o/r", "PRODUCT_DIR": str(self.home / "none")})
         c.start()
         self.addCleanup(c.stop)
         self.calls, self.rc = self.home / "verify.calls", self.home / "verify.rc"

@@ -168,7 +168,7 @@ The same journey before and after PR <n>, side by side, held step by step.
   FR, light, unless the brief says otherwise.
 - AVANT may be the release's live stack when its `deployed` is that base head.
   Anything else is your own pair, per side: a detached worktree in your scratch
-  (`git -C $INKLYNE_DIR worktree add --detach <scratch>/<side> <commit>`), its
+  (`git -C $PRODUCT_DIR worktree add --detach <scratch>/<side> <commit>`), its
   own database on the local Postgres (`demo<n>_before`, `demo<n>_after`:
   created and dropped by you), backend and frontend started as `bin/stack`
   starts a stack (read it: migrations, frontend build, uvicorn, the Nitro

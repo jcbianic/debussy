@@ -120,7 +120,7 @@ class Cloud(unittest.TestCase):
         self.env = {**os.environ, "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "no-secrets.env"),
                     "GUILDERY_CACHE": str(h / "cache"), "CLAUDE_CREDENTIALS": str(h / "none.json"),
                     "PI_CODING_AGENT_DIR": str(h / "omp"), "TZ": "UTC", "PATH": str(self.path),
-                    "INKLYNE_DIR": str(self.product), "INKLYNE_REPO": "o/inklyne",
+                    "PRODUCT_DIR": str(self.product), "PRODUCT_REPO": "o/inklyne",
                     "FAKE_DIR": str(self.fake), "FAKE_SID": SID,
                     "CLOUD_POLL_S": "0.05", "CLOUD_TIMEOUT_S": "3600",
                     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",

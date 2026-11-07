@@ -31,7 +31,7 @@ The actions, in this order, each checking the state first (a rerun of
 --apply resumes where a failure stopped it): backup.tgz + manifest.tsv in
 runtime/rename-<from>-<to>/ (a swap: rename-<a>-<b>-swap/); the milestone's
 title (PATCH); the branch by GitHub's rename API (open PRs follow), then
-git branch -m, fetch --prune and upstream in INKLYNE_DIR; mv, never cp, of
+git branch -m, fetch --prune and upstream in PRODUCT_DIR; mv, never cp, of
 <v>.* in bridge/grills{,/judge}, bridge/release-reviews, bridge/straighten
 and runtime/sync (+ their `version` field); the threads' conversation files
 (bridge/conversations, memory/log/conversations); the header lines grill:,
@@ -79,11 +79,11 @@ import release_steps as RS   # noqa: E402
 from guildery.domain import release_model as RM   # noqa: E402
 from guildery.repository.github import GhCli   # noqa: E402
 
-C = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO"])
+C = read_conf(HOME, ["GUILDERY_HOME", "PRODUCT_DIR", "PRODUCT_REPO"])
 G = Path(C["GUILDERY_HOME"])
-REPO = C["INKLYNE_REPO"]
+REPO = C["PRODUCT_REPO"]
 GH = GhCli(REPO)
-INKLYNE = Path(C["INKLYNE_DIR"])
+PRODUCT = Path(C["PRODUCT_DIR"])
 EVENTS = G / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 STEPS = "scope|grill|review|release|straighten|unblock"   # thread ids <step>-<v>[-<stamp>]
@@ -294,14 +294,14 @@ def prs(branch: str, state: str) -> list[int]:
 
 
 def git(*args: str, check: bool = True):
-    p = subprocess.run(["git", "-C", str(INKLYNE), *args], capture_output=True, text=True)
+    p = subprocess.run(["git", "-C", str(PRODUCT), *args], capture_output=True, text=True)
     if check and p.returncode:
         raise RuntimeError(f"git {' '.join(args[:3])}: {p.stderr.strip()[:300]}")
     return p
 
 
 def has_ref(ref: str) -> bool:
-    return (INKLYNE / ".git").exists() and git("show-ref", "--verify", "--quiet", ref, check=False).returncode == 0
+    return (PRODUCT / ".git").exists() and git("show-ref", "--verify", "--quiet", ref, check=False).returncode == 0
 
 
 def rename_branch(ob: str, nb: str) -> None:
@@ -352,8 +352,8 @@ def plan(old: str, new: str, hub: dict):
                            f"the PR to main again from {nb}" if s["head_prs"] else ""),
                         lambda: rename_branch(ob, nb)))
     s["local"] = has_ref(f"refs/heads/{ob}")
-    if (INKLYNE / ".git").exists() and (s["local"] or s["branch"]):
-        acts.append(Act("checkout", f"{INKLYNE}: git branch -m {ob} {nb}, fetch --prune, upstream origin/{nb}",
+    if (PRODUCT / ".git").exists() and (s["local"] or s["branch"]):
+        acts.append(Act("checkout", f"{PRODUCT}: git branch -m {ob} {nb}, fetch --prune, upstream origin/{nb}",
                         lambda: checkout(ob, nb)))
     files = []
     for d in STEP_DIRS:
@@ -562,7 +562,7 @@ def number_for(p: str) -> str:
     hub = github()
     taken = {b.removeprefix("release/") for b in hub["branches"]} \
         | {str(m.get("title", "")).lstrip("v") for m in hub["milestones"]}
-    tags = git("tag", "-l", "v*").stdout.split() if (INKLYNE / ".git").exists() else []
+    tags = git("tag", "-l", "v*").stdout.split() if (PRODUCT / ".git").exists() else []
     return RS.next_number(RS.nature_of(p), taken, tags)
 
 

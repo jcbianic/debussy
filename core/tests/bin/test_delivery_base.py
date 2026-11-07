@@ -63,7 +63,7 @@ class Base(unittest.TestCase):
                     if k not in ("GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "DELIVERY_BASE", "INSTANCE_DIR")}
         self.env.update(GUILDERY_HOME=str(h), SECRETS_FILE=str(h / "no-secrets.env"), GUILDERY_CACHE=str(h / "cache"),
                         CLAUDE_CREDENTIALS=str(h / "none.json"), PI_CODING_AGENT_DIR=str(h / "omp"), TZ="UTC",
-                        PATH=str(self.path), INKLYNE_DIR=str(self.product), INKLYNE_REPO="o/product",
+                        PATH=str(self.path), PRODUCT_DIR=str(self.product), PRODUCT_REPO="o/product",
                         FAKE_DIR=str(self.fake), REAL_GIT=real_git, **GIT_ENV)
         self.env.pop("GUILDERY_SESSION_ID", None)
         # The host's load and CPU wait never hold a build's spawn here (guildery.conf spawn_gate: a loaded machine defers it, exit 3).
@@ -191,7 +191,7 @@ class PromptPath(Base):
     def instance(self, name="builder"):
         d = self.home / "instance/acme/operating/prompts"
         d.mkdir(parents=True)
-        (self.home / "instance/acme/instance.conf").write_text('INKLYNE_REPO="o/acme"\n')
+        (self.home / "instance/acme/instance.conf").write_text('PRODUCT_REPO="o/acme"\n')
         (d / f"{name}.md").write_text("# instance's own builder, marker-override\n")
         return d / f"{name}.md"
 

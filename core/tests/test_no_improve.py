@@ -92,7 +92,7 @@ class Compact(unittest.TestCase):
         stub(self.path, "claude", f'echo "$*" >> "{self.calls}"')
         self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "GUILDERY_CACHE": str(self.home / "cache"),
                     "SECRETS_FILE": str(self.home / "no-secrets.env"), "PATH": str(self.path), "TZ": "UTC",
-                    "INKLYNE_DIR": str(self.home / "absent/inklyne")}   # no worktree to reap, no gh
+                    "PRODUCT_DIR": str(self.home / "absent/inklyne")}   # no worktree to reap, no gh
         (self.home / "runtime/logs").mkdir(parents=True)
         # A copy of bin/compact beside a stub bin/observe: the real observe writes into its own
         # tree (runtime/, memory/log/events/), never GUILDERY_HOME, so it must not run from ROOT.

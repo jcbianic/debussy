@@ -94,7 +94,7 @@ def _sync(p: Pass, x: Ports) -> int:
     except GitError:
         return 1
     roles = [s.role for s in x.sessions.list(settle=False, status="running")]
-    repo = p.settings.get("INKLYNE_REPO")
+    repo = p.settings.get("PRODUCT_REPO")
     try:
         open_ms = {m.get("title") for m in gh.api(f"repos/{repo}/milestones?state=open&per_page=100") or []}
     except Exception:

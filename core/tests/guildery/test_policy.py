@@ -156,7 +156,7 @@ class ProofsFor(unittest.TestCase):
         return [p.id for p in REAL.proofs_for(kind)]
 
     def test_a_context_lists_its_proofs(self):
-        inklyne = self.ids("inklyne")
+        inklyne = self.ids("product")
         self.assertEqual(inklyne[0], "tests-verts")
         self.assertIn("video-avant-apres", inklyne)
         self.assertEqual(self.ids("release"), ["make-ci", "video-release", "capture-notes"])
@@ -164,7 +164,7 @@ class ProofsFor(unittest.TestCase):
         self.assertEqual(self.ids("amélioration"), ["tests-guildery", "smoke", "capture-console", "video-console"])
 
     def test_required_proofs(self):
-        self.assertEqual([p.id for p in REAL.proofs_for("inklyne") if p.required], ["tests-verts"])
+        self.assertEqual([p.id for p in REAL.proofs_for("product") if p.required], ["tests-verts"])
         self.assertEqual([p.id for p in REAL.proofs_for("amélioration") if p.required], ["tests-guildery"])
 
     def test_a_card_kind_owes_the_proofs_that_name_it(self):
@@ -173,7 +173,7 @@ class ProofsFor(unittest.TestCase):
         self.assertEqual(self.ids(""), [])
 
     def test_proofs_json_is_the_source(self):
-        by_id = {p.id: p for p in REAL.proofs_for("inklyne")}
+        by_id = {p.id: p for p in REAL.proofs_for("product")}
         self.assertTrue(by_id["tests-verts"].when.startswith("Toujours, sauf PR empilée"))   # not the console's built-in line
         self.assertIn("avant-apres.mp4", by_id["video-avant-apres"].how)
         self.assertTrue(by_id["planche"].axes)

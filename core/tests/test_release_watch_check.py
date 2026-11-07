@@ -72,7 +72,7 @@ class Collector(unittest.TestCase):
         for g, p in {"RUNTIME": rt, "STACKS": rt / "stacks", "STATE": rt / "release-watch",
                      "VERIFY": rt / "verify", "EVENTS": self.home / "memory/log/events"}.items():
             self.patch(RW, g, p)
-        c = mock.patch.dict(RW.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(self.home / "none"),
+        c = mock.patch.dict(RW.C, {"PRODUCT_REPO": "o/r", "PRODUCT_DIR": str(self.home / "none"),
                                    "DRIVE_MAX_WORKERS": "4", "RELEASE_CHECK_MIN": "5",
                                    "RELEASE_PR_STILL_MIN": "30", "RELEASE_QUIET_MIN": "15",
                                    "RELEASE_WAIT_MAX_MIN": "120"})

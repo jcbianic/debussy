@@ -91,7 +91,7 @@ from guildery.repository.state_store import StateStore   # noqa: E402
 from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR")
 AUTO_MODE = layout.where(HOME, "operating/auto-mode.json")
 PRIORITIES = layout.where(HOME, "operating/release-priorities.json")
 CALIB = layout.where(HOME, "operating/grill-calibration.md")
@@ -118,11 +118,11 @@ def start(version: str) -> str:
     msgs = RS.box_messages()
     talk = RS.conversation(msgs, f"grill-{version}")
     scope = RS.conversation(msgs, f"scope-{version}")
-    ms = RS.milestone(C["INKLYNE_REPO"], version)
+    ms = RS.milestone(C["PRODUCT_REPO"], version)
     rnd = int((prev or {}).get("round") or 0) + 1
     lines = [prompt_path(HOME, "griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Release: `{version}`, branch `release/{version}`, "
              + (f"milestone `{ms}`" if ms else "no milestone found (read its PRs)"),
              f"- Write `bridge/grills/{version}.json`: series (round) {rnd}"]
@@ -207,7 +207,7 @@ def judge(version: str, doc: dict, todo: list[str], msgs: list[dict]) -> str:
     scope = RS.conversation(msgs, f"scope-{version}")
     lines = [prompt_path(HOME, "grill-judge").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`, read only); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Release: `{version}`; the grill: `bridge/grills/{version}.json`, series (round) {rnd}",
              f"- His direction for the release: {direction(version) or '(none written)'}",
              f"- Write `bridge/grills/{version}.auto.json`: round {rnd}",
@@ -503,7 +503,7 @@ def topic_start(name: str, dept: str = "") -> str:
     rnd = int((prev or {}).get("round") or 0) + 1
     lines = [prompt_path(HOME, "topic-griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`, read only); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Topic: `{name}`, « {subj} »",
              f"- Owner: `{owner}` (you are its head)",
              f"- Write `bridge/grills/{name}.json`: series (round) {rnd}, nothing else"]

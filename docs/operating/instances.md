@@ -59,7 +59,7 @@ mixed file. It is authoritative for what belongs to the instance (§ 3).
 `bin/lib/layers.py classify <path>` gives a path's layer; `bin/lib/layers.py
 report` counts the tracked files per layer and per module, lists the
 unclassified ones and the **neutrality debt**: the engine's files that name
-the product (`PRODUCT_NAME` and `INKLYNE_REPO`, case-insensitive), with their
+the product (`PRODUCT_NAME` and `PRODUCT_REPO`, case-insensitive), with their
 number of lines (60 files, 377 lines at improve-2026-10-07-d4). Each next
 slice lowers it; the engine leaves for `jcbianic/debussy` once it is zero
 outside the modules. `core/tests/test_layers.py` (so `bin/land`) wants every
@@ -154,7 +154,7 @@ git config merge.ours.driver true            # § 3; per clone, git does not ver
 
 ## 2. `instance.conf`
 `bin/instance-new` writes it in `instance/`: `INSTANCE_NAME` and `PRODUCT_NAME` the given
-name; `INKLYNE_REPO` and `INKLYNE_DIR` from `--repo` and `--product-dir`, empty
+name; `PRODUCT_REPO` and `PRODUCT_DIR` from `--repo` and `--product-dir`, empty
 without them (no product yet); `PRODUCT_PITCH` and `RELEASE_NOTES_URL` empty;
 `MODULES_OFF="verify stacks release-watch"`.
 
@@ -162,8 +162,8 @@ without them (no product yet); `PRODUCT_PITCH` and `RELEASE_NOTES_URL` empty;
 **Instance**, on an installed instance, from the LAN or loopback only. The
 fields come prefilled with the effective values (`guildery.conf` where
 `instance.conf` says nothing): `INSTANCE_NAME` (required), `INSTANCE_TAGLINE`,
-`PRODUCT_NAME`, `PRODUCT_PITCH`, `INKLYNE_REPO` (`owner/name` or empty),
-`INKLYNE_DIR` (an existing folder, absolute, or empty), `RELEASE_NOTES_URL`,
+`PRODUCT_NAME`, `PRODUCT_PITCH`, `PRODUCT_REPO` (`owner/name` or empty),
+`PRODUCT_DIR` (an existing folder, absolute, or empty), `RELEASE_NOTES_URL`,
 and one switch per module (`MODULES_OFF`). « Enregistrer » sends the changed
 keys only (`POST /api/instance`, one install action at a time); each value is
 refused with a quote, `$`, a backquote, a backslash or a newline, as
@@ -189,7 +189,7 @@ keeps the Guildery's value in `guildery.conf`.
 
 | Key | Sets |
 |---|---|
-| `INKLYNE_DIR`, `INKLYNE_REPO` | the product's checkout and its GitHub `owner/name` (names kept for now) |
+| `PRODUCT_DIR`, `PRODUCT_REPO` | the product's checkout and its GitHub `owner/name` (names kept for now) |
 | `PRODUCT_NAME`, `PRODUCT_PITCH` | how the console's prompts named the product: « le Director de <name> (<pitch>) » (the v1's scope prompts; with the v1 retired, no prompt reads them yet) |
 | `RELEASE_NOTES_URL` | the page whose `data-version` crosses a release's `live` gate |
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |

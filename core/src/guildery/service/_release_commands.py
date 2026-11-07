@@ -297,7 +297,7 @@ class Commands:
         line = f"preuve: {m[1].strip()}".strip()[:300]
         head, *segs = [x.strip() for x in m[1].split("·")]
         ids = [x.strip().lower() for x in head.split(",")]
-        known = {p.id for p in self._o._policy.proofs_for("inklyne") if "inklyne" in p.for_}
+        known = {p.id for p in self._o._policy.proofs_for("product") if "product" in p.for_}
         if not all(ids) or len(set(ids)) != len(ids) or not set(ids) <= known:
             return None
         doc = self._o._store.read("core/etc/proofs.json")

@@ -66,7 +66,7 @@ class Prototype(unittest.TestCase):
         self.env.update(GUILDERY_HOME=str(h), SECRETS_FILE=str(h / "no-secrets.env"), GUILDERY_CACHE=str(h / "cache"),
                         CLAUDE_CREDENTIALS=str(h / "none.json"), PI_CODING_AGENT_DIR=str(h / "omp"),
                         CLAUDE_CONFIG_DIR=str(h / "claude"), TZ="UTC", PATH=str(self.path),
-                        INKLYNE_DIR=str(self.product), INKLYNE_REPO="o/product", FAKE_DIR=str(self.fake),
+                        PRODUCT_DIR=str(self.product), PRODUCT_REPO="o/product", FAKE_DIR=str(self.fake),
                         REAL_GIT=shutil.which("git"), GUILDERY_INSTANCE_CONF=str(load_conf), **GIT_ENV)
 
     def git(self, cwd: Path, *args) -> str:

@@ -26,7 +26,7 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR")
 
 
 def block(title: str, doc) -> list[str]:
@@ -87,8 +87,8 @@ def start(version: str) -> str:
     m = rel.get("merged_main") or {}
     lines = [prompt_path(HOME, "postmortem").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); its checkout, read-only: "
-             f"`git -C {C['INKLYNE_DIR']} …` (fetch is fine, nothing else that writes)",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`); its checkout, read-only: "
+             f"`git -C {C['PRODUCT_DIR']} …` (fetch is fine, nothing else that writes)",
              f"- Release: `{version}`, merged into main by #{m.get('number', '?')} on {m.get('merged', '?')}, "
              f"commit (squash) `{m.get('commit', '?')}`; milestone `{(rel.get('milestone') or {}).get('title', 'none')}`",
              f"- Archived at its merge on {rel.get('archived_at', '?')}",

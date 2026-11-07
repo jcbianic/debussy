@@ -63,7 +63,7 @@ class Publication:
         env = dict(os.environ if environ is None else environ)
         settings = Settings.load(Path(code_root), env)
         state = Path(settings.get("GUILDERY_HOME") or code_root)
-        repo = settings.get("INKLYNE_REPO")
+        repo = settings.get("PRODUCT_REPO")
         return cls(StateStore(state), settings, GhCli(repo, timeout=30, ttl=0), Ledger.for_tree(code_root, env), home=state, repo=repo)
 
     def pending(self) -> list[tuple[str, dict]]:
