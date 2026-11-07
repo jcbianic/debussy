@@ -10,7 +10,7 @@ from conftest import HOME
 from guildery.service.role_settings import RoleSettings
 
 DIR = HOME / "contexts"
-KEYS = ["shaper", "postmortem", "improve", "card", "committee", "governor-ops", "build",
+KEYS = ["shaper", "postmortem", "improve", "card", "governor-ops", "build",
         "review", "compact", "demo", "tm", "boardmaster", "dispatch"]
 
 
@@ -33,7 +33,7 @@ def roles(client):
     return r.json()
 
 
-def test_get_api_roles_serves_the_13_roles_with_sources(client):
+def test_get_api_roles_serves_the_12_roles_with_sources(client):
     d = roles(client)
     assert set(d) == {"rev", "at", "permission", "models", "skills", "boards", "roles"} and d["rev"] and d["at"]
     assert d["permission"] == "bypassPermissions"
@@ -42,14 +42,13 @@ def test_get_api_roles_serves_the_13_roles_with_sources(client):
     assert [r["key"] for r in d["roles"]] == KEYS
     by = {r["key"]: r for r in d["roles"]}
     assert set(by["build"]) == {"key", "dept", "session", "template", "boards"}
-    assert by["build"]["dept"] == "tech" and by["build"]["session"] is True and by["governor-ops"]["session"] is False
+    assert by["build"]["dept"] == "" and by["build"]["session"] is True and by["governor-ops"]["session"] is False
     t = by["review"]["template"]
     assert t["model"] == {"value": "default", "source": "core/etc/model-policy.json", "applied": True}
     assert t["effort"]["value"] == "high" and t["modelId"].startswith("claude-")
     assert t["skill"] == {"value": None, "source": "aucun skill", "applied": False}
     assert t["enabled"] == {"value": True, "source": "défaut : aucune clé enabled", "applied": True}
     assert by["compact"]["template"]["model"] == {"value": "default", "source": "défaut du moteur (sessions.py)", "applied": True}
-    assert by["committee"]["template"]["budget"]["value"] == 8 and "bin/committee" in by["committee"]["template"]["budget"]["source"]
     assert by["build"]["template"]["model"]["source"] == "guildery.conf BUILD_MODEL"
     assert by["build"]["template"]["alert"]["source"] == "guildery.conf BUILD_ALERT_USD" and by["review"]["template"]["alert"] is None
     assert by["card"]["template"]["total"]["source"] == "guildery.conf CARD_BUDGET_USD" and by["review"]["template"]["total"] is None
