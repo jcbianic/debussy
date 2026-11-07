@@ -16,8 +16,8 @@ The steps of `land(slug)`:
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. core/console2/ touched (its gateway and docs apart): `bin/console2 build` into core/console2/.output.new before the merge (3)
   4. land that one squash commit through origin (a PR GitHub squash-merges, then main is pulled) in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
-  5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (responder,
-     gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted through a PR too (origin/main, then pulled), the old
+  5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (gateway,
+     console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted through a PR too (origin/main, then pulled), the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.
   6. the worktree removed, then the branch (update-ref -d at its tip: it is not merged, only squashed)  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
      main's tip when LAND_FULL_BATCH (5) landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S (1200 s), green empties the
@@ -308,7 +308,7 @@ class Land:
                 ld.say(f"restarted {' '.join(units)}, active")
         if down:
             ld.say(f"{' '.join(down)} not running before the merge: neither restarted nor judged, restart by hand "
-                   "(bin/responder, bin/gateway, bin/console2)")
+                   "(bin/gateway, bin/console2)")
         if not stash.pop(ld.warn):
             raise ld.refuse(4, "stash-pop", f"landed, but the stash pop conflicted; stash {stash.sha} left, the home's files "
                                             "need the Director")

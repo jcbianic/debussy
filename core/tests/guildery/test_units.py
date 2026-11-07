@@ -43,8 +43,8 @@ class Linux(unittest.TestCase):
         a = u.state("guildery-compact@production.service")
         self.assertEqual((a.state, a.code), ("activating", 3))
         u, m = units("linux", quiet=True)
-        u.state("guildery-responder")
-        self.assertEqual(m.argvs, [["systemctl", "--user", "is-active", "--quiet", "guildery-responder"]])
+        u.state("guildery-tick")
+        self.assertEqual(m.argvs, [["systemctl", "--user", "is-active", "--quiet", "guildery-tick"]])
 
 
 class Darwin(unittest.TestCase):
@@ -57,11 +57,11 @@ class Darwin(unittest.TestCase):
         self.assertEqual(m.argvs, [["launchctl", "kickstart", "-k", "gui/501/app.guildery.gateway"]])
 
     def test_state_follows_the_agent_and_a_templated_unit_is_never_started(self):
-        u, _ = units("darwin", out="gui/501/app.guildery.responder = {\n\tstate = running\n}")
-        a = u.state("guildery-responder")
+        u, _ = units("darwin", out="gui/501/app.guildery.tick = {\n\tstate = running\n}")
+        a = u.state("guildery-tick")
         self.assertEqual((a.state, a.code), ("active", 0))
         u, _ = units("darwin", code=113)
-        a = u.state("guildery-responder")
+        a = u.state("guildery-tick")
         self.assertEqual((a.state, a.code), ("inactive", 3))
         u, m = units("darwin")
         self.assertEqual(u.start("guildery-compact@production.service"), 1)   # no agent: nothing ran, a failure

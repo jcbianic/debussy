@@ -6,7 +6,7 @@ instruction, the lists of guildery.conf, the time) and asks:
 
   allow(action, snapshot) -> Allowed | Refused(reason)
       may this action start (a session, a tick, a drive wake, an improve job, a
-      module's step, a Discord post, a remote login)?
+      module's step, a remote login)?
   pace(snapshot) -> Pace
       the weekly pacing on the real quota, what `bin/usage check` answers (Pace.rc).
   is_worker(role, thread, departments) -> bool
@@ -39,11 +39,10 @@ FLAG_FILES = {
     "HARDSTOP": "runtime/quota.hardstop",    # written by the tick at the weekly hard stop
     "NO_BUILD": "operating/NO_BUILD",        # no chantier (worker) starts
     "NO_IMPROVE": "operating/NO_IMPROVE",    # no self-improvement runs
-    "DISCORD_OFF": "operating/DISCORD_OFF",  # nothing is posted to Discord
     "REMOTE_HOLD": "operating/REMOTE_HOLD",  # remote console access cut
 }
 # Modules a MODULES_OFF list can switch off (guildery.conf).
-MODULES = ("verify", "release-watch", "stacks", "discord", "publish")
+MODULES = ("verify", "release-watch", "stacks", "publish")
 
 WEEK_S = 7 * 24 * 3600
 GUILDERY = "self"   # the Guildery's own board: a card's journal context '' (or anything but a plain slug) is this
@@ -112,7 +111,6 @@ class Action:
       drive     a drive wake (the governor woken for the pipeline)
       improve   a weekly compaction (name says which)
       module    a module's step (name: one of MODULES)
-      discord   a Discord post
       remote    a remote console login"""
     kind: str
     role: str = ""
@@ -257,7 +255,6 @@ _FLAG_REASONS = {
     "HARDSTOP": "quota hard-stop (runtime/quota.hardstop)",
     "NO_BUILD": "chantiers off (operating/NO_BUILD)",
     "NO_IMPROVE": "auto-amélioration en pause (operating/NO_IMPROVE)",   # + " : <motif>"
-    "DISCORD_OFF": "Discord off (operating/DISCORD_OFF)",
     "REMOTE_HOLD": "remote access cut (operating/REMOTE_HOLD)",
 }
 
@@ -395,13 +392,6 @@ def _module(a: Action, snap: Snapshot) -> Optional[Refused]:
     return None
 
 
-def _discord(a: Action, snap: Snapshot) -> Optional[Refused]:
-    r = _held(snap, "DISCORD_OFF")
-    if r:
-        return r
-    return _module(Action("module", name="discord"), snap)
-
-
 def _remote(a: Action, snap: Snapshot) -> Optional[Refused]:
     return _held(snap, "REMOTE_HOLD")
 
@@ -411,7 +401,7 @@ def _unknown_kind(a: Action, snap: Snapshot) -> Optional[Refused]:
 
 
 _RULES = {"spawn": _spawn, "tick": _tick, "drive": _drive, "improve": _improve,
-          "module": _module, "discord": _discord, "remote": _remote}
+          "module": _module, "remote": _remote}
 
 
 def _tenth(x: float) -> float:

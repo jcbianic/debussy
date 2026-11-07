@@ -11,7 +11,7 @@ The context-independent part of the software: what any instance needs to run (th
 _Avoid_: Engine, kernel
 
 **Extension**:
-An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `discord`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
+An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
@@ -43,7 +43,7 @@ The module of the core through which a console reads the state of an instance an
 _Avoid_: API, backend
 
 **Channel**:
-A means of communication between the Director and an instance. The console is a channel (`channel: console`), Discord is a channel (an extension). Both carry the Director's decisions; the console is where decisions are taken with the whole context in view.
+A means of communication between the Director and an instance. The console is the channel (`channel: console`); Web Push (`bin/notify`, `bin/push`) only tells him something is waiting there. Decisions are taken in the console, with the whole context in view.
 
 **Director**:
 The human who directs an instance. He owns intent (constitution, L0–L2).
@@ -71,10 +71,10 @@ The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The rig
 |---|---|---|---|
 | `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
 | `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
-| `bin/voice`, `bin/responder`, `bin/notify`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
+| `bin/voice`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
 | `core/console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |
 | `core/tests/`, `core/ops/`, `AGENTS.md`, `docs/GLOSSARY.md` | engine | **Core** | |
-| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*`, the Discord channel |
+| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*` |
 | `instance/guildery/departments/<id>/charter.md`, `instance/guildery/departments/roster.json`, `instance/guildery/constitution.md`, `instance/guildery/norms/` | instance | **Instance** | |
 | `core/etc/pipeline.json`, `workflows.json`, `modules.json`, `improvement-themes.json`, `grill-calibration.md` | instance | **Instance** | |
 | `core/prompts/` shaped for the product (`builder`, `shaper`, `video`, and the engine prompts with the product written in) | mixed | **Instance** around a generic Core prompt | the engine keeps a generic one when the slice moves them |

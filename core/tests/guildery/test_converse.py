@@ -38,7 +38,7 @@ class Case(tt.Case):
         self.put("memory/journal/2026-11-02.md", "# j\n")
         settings = Settings.load(self.home, {}, now=tt.NOW.timestamp())
         store = StateStore(self.home, clock=lambda: self.now)
-        talk = Talk(store, settings, self.sessions, self.channel, home=self.home, clock=lambda: self.now)
+        talk = Talk(store, settings, self.sessions, home=self.home, clock=lambda: self.now)
         self.spawned, self.said, self.rc = [], [], 0
         self.cv = Converse(talk, store, settings, self.sessions, self.spawn, home=self.home, say=self.said.append, clock=lambda: self.now)
 

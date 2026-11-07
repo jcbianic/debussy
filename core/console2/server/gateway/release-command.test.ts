@@ -108,7 +108,7 @@ test("mail-send : un destinataire, un texte non vide de 4000 au plus, un fil fac
 
 test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
   assert.deepEqual(parseReleaseCommand({ kind: "switch-set", name: "pause", enabled: false }), { kind: "switch-set", name: "pause", enabled: false });
-  for (const name of ["pause", "build", "discord", "verify"]) parseReleaseCommand({ kind: "switch-set", name, enabled: true });
+  for (const name of ["pause", "build", "verify"]) parseReleaseCommand({ kind: "switch-set", name, enabled: true });
   bad({ kind: "switch-set", name: "improve", enabled: true }, "name");
   bad({ kind: "switch-set", name: "pause" }, "enabled");
   bad({ kind: "switch-set", name: "pause", enabled: "off" }, "enabled");

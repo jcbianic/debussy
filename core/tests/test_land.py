@@ -364,17 +364,16 @@ echo "Ran $(grep -c . tests/cases) tests in 0.001s"
         (shim / "uname").chmod(0o755)
         (shim / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{self.tmp}/systemctl.log"\n'
                                         'case "$*" in *is-active*guildery-console2*) exit 3 ;; esac\n')
-        self.branch("console", {"bin/lib/note.txt": "new\n",
-                                "bin/responder": "#!/usr/bin/env python3\nprint('new')\n"})
+        self.branch("console", {"bin/lib/note.txt": "new\n"})
         r = self.land("console")
         self.assertEqual(r.returncode, 0, r.stderr)
         # the gateway follows the bin/lib change; the console2 is the one reported down
         self.assertIn("guildery-console2 not running before the merge", r.stdout)
-        self.assertIn("restarted guildery-responder guildery-gateway, active", r.stdout)
+        self.assertIn("restarted guildery-gateway, active", r.stdout)
         self.assertEqual((self.home / "bin/lib/note.txt").read_text(), "new\n")
         self.assertNotIn("Revert", self.git("log", "-1", "--format=%s"))
         calls = (self.tmp / "systemctl.log").read_text()
-        self.assertIn("restart guildery-responder", calls)
+        self.assertIn("restart guildery-gateway", calls)
         self.assertNotIn("restart guildery-console2", calls)
         self.assertEqual(self.events()[-1]["kind"], "land.ok")
 
@@ -447,14 +446,11 @@ esac
         self.assertEqual(self.land("gw2").returncode, 0)
         self.assertEqual(self.restarts()[2:], ["guildery-gateway", "guildery-console2"])
 
-    def test_a_lib_change_restarts_the_gateway_and_a_responder_change_only_itself(self):
+    def test_a_lib_change_restarts_the_gateway_and_the_console2(self):
         self.units()
         self.branch("lib", {"bin/lib/x.txt": "x\n"})
         self.assertEqual(self.land("lib").returncode, 0)
         self.assertEqual(self.restarts(), ["guildery-gateway", "guildery-console2"])
-        self.branch("resp", {"bin/responder": "#!/usr/bin/env python3\nprint('r')\n"})
-        self.assertEqual(self.land("resp").returncode, 0)
-        self.assertEqual(self.restarts()[2:], ["guildery-responder"])
 
     def test_a_gateway_not_running_is_named_not_restarted_on_a_lib_change(self):
         self.units(down=("guildery-gateway",))

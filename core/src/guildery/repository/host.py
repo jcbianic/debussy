@@ -4,12 +4,12 @@ Two real adapters, one per service manager: `Systemd` (Linux, `systemctl --user`
 `Launchd` (macOS, the agent `gui/<uid>/app.guildery.<name>`, vitals from top, vm_stat and sysctl). `for_platform`
 picks the one of the running OS. A unit is named the systemd way (`guildery-gateway.service`, `guildery-tick.service`,
 `guildery-stack@<slug>.service`); on launchd `guildery-<name>[.service]` is the agent `app.guildery.<name>`, and only
-the services bin/launchd installs (tick, responder, sync, gateway, console2) have one: a templated unit
+the services bin/launchd installs (tick, sync, gateway, console2) have one: a templated unit
 (`name@instance`) is not mapped there, it is never active and cannot be started.
 
     host = for_platform(state_home)
     host.start("guildery-tick.service")              # wake the tick, don't wait
-    down = host.restart("guildery-gateway.service", "guildery-responder.service", settle=3)   # units not active after
+    down = host.restart("guildery-gateway.service", "guildery-console2.service", settle=3)   # units not active after
     m = host.metrics()                               # cores, cpu_percent, load, mem, swap, disk
     host.stack_up("1-2-3")                           # the demonstration stack of a release
 
@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Callable, Optional, Protocol
 
 GIB = 1024 ** 3
-LAUNCHD_SERVICES = ("tick", "responder", "sync", "gateway", "console2")
+LAUNCHD_SERVICES = ("tick", "sync", "gateway", "console2")
 Run = Callable[[list], "tuple[int, str]"]   # argv -> (exit code, stdout); (1, "") when it cannot run
 
 

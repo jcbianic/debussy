@@ -1,4 +1,4 @@
-"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget ; relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh
+"""F3 : les interrupteurs (pause, orchestre, Répétitions, auto-amélioration, wake, budget ; relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh
 de la v1) sur l'état factice, par le contrat : la traduction (champs refusés en 400 avec leur nom, gestes déjà faits et arrêts en 409, doublons de 30 s, 503), le câblage des services
 (`Switches`, `Budget`, le tick par le port `Host`) et la lecture GET /api/switches. Ce que les gestes font (la pause qui lève l'arrêt dur, le worker des Répétitions, le courrier du
 drive, les règles du budget) est testé à l'interface des services : tests/guildery/test_switches.py, test_budget.py, test_budget_order.py. Jamais le vivant : aucun tick, aucun bin/usage."""
@@ -16,7 +16,7 @@ from guildery_gateway import releases as rel
 from guildery_gateway import switches
 
 OP = HOME / "operating"
-PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, NO_IMPROVE, BUDGET, RELEASE_OFF = (OP / n for n in ("PAUSE", "NO_BUILD", "NO_VERIFY", "DISCORD_OFF", "NO_IMPROVE", "budget.json", "RELEASE_OFF"))
+PAUSE, NO_BUILD, NO_VERIFY, NO_IMPROVE, BUDGET, RELEASE_OFF = (OP / n for n in ("PAUSE", "NO_BUILD", "NO_VERIFY", "NO_IMPROVE", "budget.json", "RELEASE_OFF"))
 HARDSTOP = HOME / "runtime/quota.hardstop"
 FLAGS = {"pause": "operating/PAUSE", "build": "operating/NO_BUILD", "verify": "operating/NO_VERIFY"}
 
@@ -30,7 +30,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(sw, "_gh_refresh", lambda: calls.__setitem__("gh", calls["gh"] + 1))
     yield calls
     sw._recent.clear()
-    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, OP / "REMOTE_HOLD", HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
+    for p in (PAUSE, NO_BUILD, NO_VERIFY, OP / "REMOTE_HOLD", HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
         p.unlink(missing_ok=True)
     for p in RELEASE_OFF.glob("*") if RELEASE_OFF.exists() else []:
         p.unlink()
@@ -54,13 +54,13 @@ def test_the_commands_are_served_and_announced():
 
 def test_a_fresh_state_has_everything_running():
     v = switches.view().dump()
-    assert state() == {"pause": True, "build": True, "discord": True, "verify": True}
+    assert state() == {"pause": True, "build": True, "verify": True}
     assert v["hardstop"] == {"on": False} and v["lines"] == [{"line": "improve", "label": "Auto-amélioration", "enabled": True}] and "budget" not in v
 
 
-@pytest.mark.parametrize("name", ["pause", "build", "discord", "verify"])
+@pytest.mark.parametrize("name", ["pause", "build", "verify"])
 def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
-    flag = OP / {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "verify": "NO_VERIFY"}[name]
+    flag = OP / {"pause": "PAUSE", "build": "NO_BUILD", "verify": "NO_VERIFY"}[name]
     r = cmd("switch-set", name=name, enabled=False)
     assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == name, r.json()
     assert flag.exists() and "by Director via console" in flag.read_text() and state()[name] is False
@@ -78,7 +78,7 @@ def test_the_vpn_is_cut_and_reopened_by_switch_set_without_joining_the_switches_
     assert r.status_code == 200 and r.json()["task"] == "vpn", r.json()
     assert hold.exists() and "via console" in hold.read_text()
     assert cmd("switch-set", name="vpn", enabled=False).status_code == 409   # déjà coupé
-    assert [s["name"] for s in switches.view().dump()["switches"]] == ["pause", "build", "discord", "verify"]
+    assert [s["name"] for s in switches.view().dump()["switches"]] == ["pause", "build", "verify"]
     assert cmd("switch-set", name="vpn", enabled=True).status_code == 200 and not hold.exists()
     assert cmd("switch-set", name="vpn", enabled=True).status_code == 409    # déjà ouvert
 
@@ -196,7 +196,7 @@ def test_access_and_session_are_checked_before_anything():
 
 def test_the_read_route_serves_the_view():
     r = gw().get("/api/switches")
-    assert r.status_code == 200 and [s["name"] for s in r.json()["switches"]] == ["pause", "build", "discord", "verify"]
+    assert r.status_code == 200 and [s["name"] for s in r.json()["switches"]] == ["pause", "build", "verify"]
 
 
 def line(name="improve"):

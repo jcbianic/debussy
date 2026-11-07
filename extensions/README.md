@@ -5,7 +5,6 @@ Capacités optionnelles d'une instance (`docs/operating/extensions.md`, `core/et
 | dossier | id dans `modules.json` | contenu aujourd'hui |
 |---|---|---|
 | `voice/` | `voix` | `voice` (dictée et lecture à voix haute), `voice-lexicon.tsv` |
-| `discord/` | `discord` | `notify`, `responder` |
 | `vpn/` | `vpn` | `tls`, `serve-demo` |
 | `schedule/` | `gestion-horaires` | rien encore (déclarée seulement) |
 

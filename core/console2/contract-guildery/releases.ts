@@ -169,7 +169,7 @@ export type ReleaseCommand =
   | { kind: "ask-brief"; key: string; note: string }                                          // = /api/brief (« Pas assez clair ») : la remarque faite au lecteur
   | { kind: "mail-send"; to: string; text: string; thread?: string }                          // = /api/message : au maestro (governor) ou à un département, dans un fil (le plus récent du département par défaut)
   | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string } // = /api/pr : id = la release de la PR ; changes et question veulent une note
-  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
+  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
   | { kind: "line-set"; line: LineName; enabled: boolean }                                     // = /api/improve (improve : l'auto-amélioration) ou /api/release/line (release:<version> : une release ouverte) ; enabled = elle tourne (false : arrêtée)
   | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
@@ -180,7 +180,7 @@ export type ReleaseCommand =
   | { kind: "services-restart"; units: ServiceUnit[]; build?: true };                        // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`) ; build:true (la console seule) la reconstruit d'abord
 export const SERVICE_UNITS = ["console2", "gateway"] as const;
 export type ServiceUnit = (typeof SERVICE_UNITS)[number];
-export const SWITCH_NAMES = ["pause", "build", "discord", "verify", "vpn"] as const;
+export const SWITCH_NAMES = ["pause", "build", "verify", "vpn"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
 export const RELEASE_LINE_PREFIX = "release:";
@@ -332,7 +332,7 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
     }
     case "switch-set": {
       only(["name", "enabled"]);
-      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, discord, verify ou vpn", "name");
+      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, verify ou vpn", "name");
       if (typeof c.enabled !== "boolean") throw new ContractError("enabled : true ou false", "enabled");
       return { kind, name: c.name as SwitchName, enabled: c.enabled };
     }

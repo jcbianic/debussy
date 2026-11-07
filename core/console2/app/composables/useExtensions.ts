@@ -1,6 +1,6 @@
 // Les extensions de l'instance (Réglages › Extensions) : lues au cœur (`GET /api/extensions`), jamais gardées en local. Pour la voix, l'état de
 // l'installation (`bin/voice status`, la sortie de `bin/voice setup`) ; l'installation se lance par `POST /api/voice/setup` et se suit à la relecture.
-// Discord et le VPN se coupent et se rallument par `switch-set` (le même interrupteur que Réglages › Interrupteurs) ; la voix, par `POST /api/voice/state` ; elle se désinstalle par `POST /api/voice/remove`.
+// Le VPN se coupe et se rallume par `switch-set` (le même interrupteur que Réglages › Interrupteurs) ; la voix, par `POST /api/voice/state` ; elle se désinstalle par `POST /api/voice/remove`.
 import type { Receipt } from "@contract";
 import type { ExtensionsView } from "../../contract-guildery/extensions";
 import type { SwitchName } from "../../contract-guildery/releases";
@@ -44,7 +44,7 @@ export function useExtensions() {
     }
   }
 
-  // Couper ou rallumer Discord ou le VPN : le reçu revient tel quel (un refus du cœur aussi), la page est relue dans tous les cas.
+  // Couper ou rallumer le VPN : le reçu revient tel quel (un refus du cœur aussi), la page est relue dans tous les cas.
   async function setSwitch(name: SwitchName, enabled: boolean): Promise<Receipt> {
     const { kind, ...payload } = switchCommand(name, enabled);
     return (await bus.run(kind, payload, { key: name, exclusive: true, refresh: read })) as Receipt;

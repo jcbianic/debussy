@@ -68,9 +68,7 @@ def route(p: Pass, x: Ports) -> None:
 
 
 def flush(p: Pass, x: Ports) -> None:
-    p.step("2b outbox: each bridge/outbox/*.md, oldest first, to Discord or filed")
-    if not p.module_on("discord"):
-        p.log("no discord: module off (MODULES_OFF)")
+    p.step("2b outbox: each bridge/outbox/*.md, oldest first, pushed and filed")
 
     def wake(department: str, thread: str, session: str) -> None:
         """A second voice contested Product's proposal: Product wakes in the thread for a synthesis turn, once (proposal

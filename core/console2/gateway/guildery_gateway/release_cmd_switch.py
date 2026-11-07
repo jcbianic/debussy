@@ -1,4 +1,4 @@
-"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, les lignes de
+"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Répétitions, les lignes de
 production (l'auto-amélioration et chaque release ouverte), la relance du governor, la relecture du quota et de GitHub, la consigne de budget.
 
 La passerelle ne garde ici que la traduction du contrat : la validation stricte de la commande (champs connus, types), les refus HTTP (400 un refus de
@@ -55,7 +55,7 @@ def wake_tick() -> None:
 
 
 def enabled(name: str) -> bool:
-    """La chose marche : pas de pause, orchestre / Discord / Répétitions / auto-amélioration non coupés."""
+    """La chose marche : pas de pause, orchestre / Répétitions / auto-amélioration non coupés."""
     return not switches().on(FLAG_OF[name])
 
 
@@ -99,7 +99,7 @@ def switch_set(raw: dict) -> dict:
     _only(raw, ("name", "enabled"))
     name, on = raw.get("name"), raw.get("enabled")
     if name not in SWITCHES and name != "vpn":   # le VPN : le drapeau REMOTE_HOLD, sans rejoindre la page des interrupteurs
-        raise Refused(400, refusal("invalid", "name : pause, build, discord, verify ou vpn", "name"))
+        raise Refused(400, refusal("invalid", "name : pause, build, verify ou vpn", "name"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:

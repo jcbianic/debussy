@@ -30,7 +30,7 @@ def test_the_messages_are_the_mailbox_messages(client):
     assert set(got) == {"pm-q.md", "pm-a.md", "pm-w.md", "pm-g.md", "pm-ask.md"}
     q = got["pm-q.md"]
     assert (q["from"], q["to"], q["thread"], q["message_id"], q["attachments"], q["body"], q["inbound"], q["handled"], q["via"], q["who"]) == \
-        ("director", "tech", "dept-tech-20261101-090000", "1", ["a.png", "b.png"], "**Salut** toi\nsuite", True, True, "discord", "director")
+        ("director", "tech", "dept-tech-20261101-090000", "1", ["a.png", "b.png"], "**Salut** toi\nsuite", True, True, "console", "director")
     a = got["pm-a.md"]
     assert (a["from"], a["model"], a["context"], a["inbound"], a["who"], a["body"]) == ("tech", "m1", "12", False, "guildery", "Réponse")
     assert (got["pm-w.md"]["thread"], got["pm-w.md"]["inbound"], got["pm-w.md"]["handled"]) == ("scope-9.9.9", True, False)   # la boîte d'un département : pas lu

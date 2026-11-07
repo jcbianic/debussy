@@ -1,7 +1,7 @@
 """_tick_quota — steps 3 and 4 of the heartbeat: what stops a pass, and the weekly pace (private to `heartbeat`).
 
   pause   3   the kill-switch (operating/PAUSE) and the weekly quota's hard stop (runtime/quota.hardstop): both stay until
-              the Director resumes (console « Reprendre », Discord RESUME)
+              the Director resumes (console « Reprendre »)
   build   3'  the factory switch (operating/NO_BUILD): the steps that follow run, but no release-step scan, no drive mail
   quota   4   the weekly pacing on the real quota (`Ledger.usage`): ≥ WEEKLY_HARD_PCT writes runtime/quota.hardstop and
               stops; the 5-hour window over its hold threshold holds; a quota unknown (no reading, or one over an hour
@@ -84,7 +84,7 @@ def quota(p: Pass, x: Ports) -> bool:
     if rc == 3:
         p.write(p.switches.path("HARDSTOP"), f"quota hard-stop: {pace}\n")
         _notify(p, x, f"⛔ Guildery stopped — weekly quota ≥ {hard_pct}%: nothing starts until you resume "
-                      f"(console « Reprendre », or RESUME). {pace}", "hard-stop: notify failed")
+                      f"(console « Reprendre »). {pace}", "hard-stop: notify failed")
         p.log(f"hard-stop {pace}")
         drive_state(p, x, "hard-stop", f"weekly quota ≥ {hard_pct}%", pace=pace, rc=rc)
         return True
