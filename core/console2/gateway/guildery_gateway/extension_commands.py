@@ -1,7 +1,7 @@
 """Les commandes de l'extension Guildery de POST /api/command (core/console2/contract-guildery/switches.ts : `ExtensionCommand`) : les interrupteurs et la machine.
 
 La table `HANDLERS` : `kind` -> la fonction qui valide la commande et l'exécute, et rend les champs du reçu (`task` : l'objet touché).
-Les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, quota, budget, rythme, places) sont dans switch_commands,
+Les interrupteurs (pause, orchestre, Discord, auto-amélioration, wake, quota, budget, rythme, places) sont dans switch_commands,
 `services-restart` dans services_commands.
 Un `kind` de cette extension non servi répond 501 « unsupported », sans rien écrire. `GET /api/switches` annonce `commands` (switches.py).
 """

@@ -16,7 +16,7 @@ test("chaque kind de l'extension est reconnu, les autres non", () => {
 
 test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
   assert.deepEqual(parseExtensionCommand({ kind: "switch-set", name: "pause", enabled: false }), { kind: "switch-set", name: "pause", enabled: false });
-  for (const name of ["pause", "build", "discord", "verify"]) parseExtensionCommand({ kind: "switch-set", name, enabled: true });
+  for (const name of ["pause", "build", "discord"]) parseExtensionCommand({ kind: "switch-set", name, enabled: true });
   bad({ kind: "switch-set", name: "improve", enabled: true }, "name");
   bad({ kind: "switch-set", name: "pause" }, "enabled");
   bad({ kind: "switch-set", name: "pause", enabled: "off" }, "enabled");

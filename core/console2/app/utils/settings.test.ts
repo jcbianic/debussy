@@ -35,6 +35,6 @@ test("valeur affichée : vide et absente se disent, rien d'inventé", () => {
   assert.equal(settingValueText(undefined), "—");
   assert.equal(settingValueText(8905), "8905");
   assert.equal(settingValueText(false), "non");
-  assert.equal(settingValueText(["verify", "discord"]), "verify, discord");
+  assert.equal(settingValueText(["vpn", "discord"]), "vpn, discord");
   assert.equal(settingValueText([]), "(vide)");
 });

@@ -7,7 +7,7 @@
 import { ContractError } from "../contract/contract.ts";
 
 export type ExtensionCommand =
-  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
+  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord : enabled = la chose marche (false : pause posée, orchestre coupé...)
   | { kind: "line-set"; line: LineName; enabled: boolean }                                     // = /api/improve (improve : l'auto-amélioration) ; enabled = elle tourne (false : arrêtée)
   | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
@@ -18,7 +18,7 @@ export type ExtensionCommand =
 // Les kinds du courrier (ask-answer, ask-brief, mail-send) sont dans mail.ts : la passerelle ne les sert plus.
 export const SERVICE_UNITS = ["console2", "gateway"] as const;
 export type ServiceUnit = (typeof SERVICE_UNITS)[number];
-export const SWITCH_NAMES = ["pause", "build", "discord", "verify", "vpn"] as const;
+export const SWITCH_NAMES = ["pause", "build", "discord", "vpn"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve";   // improve : l'auto-amélioration
 export const PACE_NAMES = ["pause", "play", "ff"] as const;
@@ -50,7 +50,7 @@ export function parseExtensionCommand(raw: unknown): ExtensionCommand {
   switch (kind) {
     case "switch-set": {
       only(["name", "enabled"]);
-      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, discord, verify ou vpn", "name");
+      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, discord ou vpn", "name");
       if (typeof c.enabled !== "boolean") throw new ContractError("enabled : true ou false", "enabled");
       return { kind, name: c.name as SwitchName, enabled: c.enabled };
     }
