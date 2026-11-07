@@ -858,7 +858,7 @@
    "tests/bin/test_voice_remove.py",
    "tests/guildery/test_voice.py"
   ],
-  "src/guildery/service/voice.py": ["tests/guildery/test_voice.py", "tests/test_console2_gateway.py"],
+  "extensions/voice/src/": ["tests/guildery/test_voice.py", "tests/bin/test_voice_remove.py", "tests/test_console2_gateway.py"],
   "bridge/": [
    "tests/bin/test_conversation_since.py",
    "tests/bin/test_converse_charter.py",

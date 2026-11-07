@@ -418,10 +418,10 @@ the review, still plain HTTP; the portal link stays `http://`). Either file
 missing = plain HTTP, LAN only. Off the LAN, add `-L 8905:localhost:8905` to
 the `bin/stack tunnel` command.
 **The Voix extension** (`core/etc/modules.json`, id `voix`; its files are listed there). The voice code of
-the console v2 is one module of the package, with no HTTP in it: `guildery.service.voice` (`Voice`:
+the console v2 is the extension's own package `guildery_voice` (`extensions/voice/src/`, never imported by core), with no HTTP in it: `guildery_voice.service` (`Voice`:
 `transcribe`, `speak_request`, `speak`, `warm`; `Refused` carries a status and a message, `Cut` is a
-reading that failed after its first chunk), over `guildery.repository.voice` (the two resident workers, the
-one-shot process of a reading) and `guildery.domain.speakable` (the text read aloud and the lexicon), the door
+reading that failed after its first chunk), over `guildery_voice.workers` (the two resident workers, the
+one-shot process of a reading) and `guildery_voice.speakable` (the text read aloud and the lexicon), the door
 to `bin/voice` (setup, Whisper, Piper). The gateway only does the transport:
 `POST /api/voice/transcribe|speak|warm` (same guards as `/api/command`, the BFF relays them, `features`
 names `voice` when `bin/voice` is in the code it reads), and the page has `VoiceMic` and `VoiceSpeak`.

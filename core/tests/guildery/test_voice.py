@@ -1,5 +1,5 @@
-"""Voice, the Voix extension: dictation and read-aloud (service.voice), its workers (repository.voice) and the speakable text
-(domain.speakable), against a fake bin/voice: its workers fail to start (exit 2, « not set up »), so the one-shot paths answer, as on
+"""Voice, the Voix extension: dictation and read-aloud (guildery_voice.service), its workers (guildery_voice.workers) and the speakable text
+(guildery_voice.speakable), against a fake bin/voice: its workers fail to start (exit 2, « not set up »), so the one-shot paths answer, as on
 a machine with no GPU."""
 import shutil
 import stat
@@ -12,10 +12,11 @@ from pathlib import Path
 
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
 sys.path.insert(0, str(ROOT / "core/src"))
+sys.path.insert(0, str(ROOT / "extensions/voice/src"))   # guildery_voice: the extension's package
 
-from guildery.domain.speakable import lexicon_of, pronounce, speakable  # noqa: E402
-from guildery.repository.voice import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
-from guildery.service import voice as V  # noqa: E402
+from guildery_voice.speakable import lexicon_of, pronounce, speakable  # noqa: E402
+from guildery_voice.workers import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
+from guildery_voice import service as V  # noqa: E402
 from guildery.service.switches import Switches  # noqa: E402
 
 FAKE = """#!/bin/sh

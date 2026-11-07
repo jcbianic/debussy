@@ -1,4 +1,4 @@
-"""L'extension Voix par la passerelle : /api/voice/transcribe, /warm, /speak. Le code est celui de guildery.service.voice (testé seul dans
+"""L'extension Voix par la passerelle : /api/voice/transcribe, /warm, /speak. Le code est celui de guildery_voice.service (testé seul dans
 tests/guildery/test_voice.py) : ici le transport, ses gardes (les mêmes que /api/command) et l'annonce `features: voice`. Un faux
 bin/voice dont les workers ne sont pas installés (sortie 2) : les chemins « un seul coup », comme sur une machine sans GPU."""
 import stat

@@ -528,7 +528,7 @@ async def supervision_message(request: Request) -> JSONResponse:
 
 
 # ------------------------------------------------------------------ extension Voix
-# Mêmes gardes que /api/command (guard_write), mêmes réponses que la v1 : `{error}` et le statut de guildery.service.voice.Refused. Le code est
+# Mêmes gardes que /api/command (guard_write), mêmes réponses que la v1 : `{error}` et le statut de guildery_voice.service.Refused. Le code est
 # celui du service (workers, verrous, texte lisible) ; ici, le transport seul.
 
 def voice_error(status: int, message: str) -> JSONResponse:

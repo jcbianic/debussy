@@ -1,6 +1,6 @@
 """L'extension Voix (core/etc/modules.json, id `voix`) servie par la passerelle : dictée et lecture à voix haute.
 
-Tout le code est `guildery.service.voice` (workers Whisper et Piper, verrous, texte lisible, lexique) : la passerelle n'écrit que le
+Tout le code est `guildery_voice.service` (extensions/voice/src) (workers Whisper et Piper, verrous, texte lisible, lexique) : la passerelle n'écrit que le
 transport. Le service est celui de l'état lu : voix par défaut de guildery.conf, lexique de l'instance, événements voice.* dans son journal.
 Rien d'un enregistrement ni de son texte n'est gardé ni journalisé (voice.transcribe et voice.speak ne portent que des durées).
 """
@@ -12,9 +12,9 @@ import threading
 from guildery.service.ledger import Ledger
 from guildery.service.switches import Switches
 from guildery.service.talk import Message
-from guildery.service.voice import MAX_BYTES, Cut, Refused, Voice, parse_from  # noqa: F401  (Refused et Cut : ce que la route attrape)
-from guildery.service.voice import turn as _turn
-from guildery.service.voice import uninstall  # noqa: F401  (la route de désinstallation)
+from guildery_voice.service import MAX_BYTES, Cut, Refused, Voice, parse_from  # noqa: F401  (Refused et Cut : ce que la route attrape)
+from guildery_voice.service import turn as _turn
+from guildery_voice.service import uninstall  # noqa: F401  (la route de désinstallation)
 
 from .mail import service as talk_service
 from .paths import CODE_ROOT, state_home
