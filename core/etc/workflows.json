@@ -1,46 +1,26 @@
 {
  "version": 1,
- "about": "Which conversation the governor leads and what item a role works on (proposal 2026-10-05-d25). guildery.domain.policy reads it (Policy.from_docs: a malformed file is refused, never replaced by a built-in copy). The departments are gone: every thread is the governor's, `threads` and `topic_owners` are empty. roles: ordered [regex, dept, item] rows for a session record without a scope (policy role_scope): the governor's role is the only one that names a department; a row's item is the item of the first row with an item whose regex matches, {0}, {1}… its groups. issue_gestures: the board's gestures on an « À construire » card.",
- "threads": {},
+ "about": "What item a role works on (proposal 2026-10-05-d25). guildery.domain.policy reads it (Policy.from_docs: a malformed file is refused, never replaced by a built-in copy). roles: ordered [regex, item] rows for a session record without a scope: the item of the first row whose regex matches the start of the role, {0}, {1}… its groups.",
  "roles": [
   [
    "(build|fix|demo|shots)-(\\d+)\\b",
-   null,
    "issue-{1}"
   ],
   [
    "review-(\\d+)$",
-   null,
    "pr-{0}"
   ],
   [
    "(postmortem)-(.+)$",
-   null,
    "{0}-{1}"
   ],
   [
-   "governor$",
-   "governor",
-   null
-  ],
-  [
    "brief-(.+)$",
-   null,
    "ask-{0}"
   ],
   [
-   "brief-",
-   "governor",
-   null
-  ],
-  [
    "improve-(.+)$",
-   null,
    "proposal-{0}"
   ]
- ],
- "topic_owners": [],
- "issue_gestures": {
-  "go": "governor"
- }
+ ]
 }

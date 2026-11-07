@@ -43,7 +43,7 @@ COMPACT_MODES = (("daily", 2), ("weekly", 5), ("production", 3))
 
 _WAKES = {"tm", "boardmaster"}       # Supervision.wake opens them at SUP_WAKE_USD (Settings.number, default 1)
 _NOT_A_SESSION = {"governor-ops"}   # bin/tick reads its model; no session of that role
-_NO_WORKFLOWS = {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}
+_NO_WORKFLOWS = {"version": 1, "roles": []}
 _DECIMAL = re.compile(r"\d+(\.\d+)?")
 _POLICY = "core/etc/model-policy.json"
 _WORKERS = "operating/workers.json"
@@ -60,7 +60,6 @@ class Field:
 @dataclass(frozen=True)
 class RoleSetting:
     key: str
-    dept: str                       # "" when no row of workflows.json `roles` names one
     session: bool                   # False: bin/tick reads it, no session has this role
     model: Field
     model_id: str                   # MODEL_<model> of guildery.conf, "" when unset
@@ -136,7 +135,7 @@ def _setting(key: str, entry: Model, policy: Policy, conf: Mapping[str, str], wo
     w = workers.get("build") if build and isinstance(workers.get("build"), Mapping) else {}
     model = _model(entry, conf, w, build)
     return RoleSetting(
-        key=key, dept=policy.role_scope(key + "-")[0] or "", session=key not in _NOT_A_SESSION,
+        key=key, session=key not in _NOT_A_SESSION,
         model=model, model_id=conf.get(f"MODEL_{model.value}", "") or "",
         effort=_effort(entry, conf, w, build),
         budget=_budget(key, conf, w, build),

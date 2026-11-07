@@ -358,7 +358,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
             raise SessionError(f"unknown model role: {model_role}", 2)
         text = (carry + "\n" if carry else "") + prompt
 
-        gated = not force and not cloud and limits.is_worker(role, thread, self._departments())
+        gated = not force and not cloud and limits.is_worker(role, thread)
         with (self._queue.hold() if gated else nullcontext()):
             if gated:
                 self._gate(role, prompt, queued, replay)
@@ -378,7 +378,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
             record: dict[str, Any] = {
                 "id": run_id, "role": role, "agent": "claude-cloud" if cloud else "claude", "model": "cloud" if cloud else model_id,
                 "model_role": model_role, "cwd": cwd, "title": _title(prompt), "scope": scope,
-                "worker": limits.is_worker(role, thread, self._departments()),
+                "worker": limits.is_worker(role, thread),
                 "budget_usd": budget, "status": "running", "started_at": self._now(), "pid": None,
                 "session": None if cloud else (osession or run_id), "transcript": transcript if osession else None}
             if prev is not None:
@@ -695,11 +695,6 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
             self._role_template = role_settings.template(doc, conf, workflows=self._settings.operating("workflows"))
         return self._role_template
 
-    def _departments(self) -> frozenset:
-        doc = self._store.read(self._settings.get("ROSTER")) if self._settings.get("ROSTER") else None
-        depts = doc.get("departments") if isinstance(doc, dict) else None
-        return frozenset(d["id"] for d in depts or [] if isinstance(d, dict) and d.get("id"))
-
     def _snapshot(self) -> limits.Snapshot:
         """What the limits read: the flag files, the quota (as Ledger reads it), guildery.conf's lists."""
         s = self._settings
@@ -714,8 +709,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
                             five_hour_frugal_pct=s.number("FIVE_HOUR_FRUGAL_PCT", 40), pace_until=until)
         budget = limits.Budget(week=self._level("BUDGET_WEEK"), five_hour=self._level("BUDGET_5H"))
         return limits.Snapshot(now=self._clock().timestamp(), flags=flags, quota=reading, limits=lim, budget=budget,
-                               pause_allow=tuple(s.words("PAUSE_ALLOW")), quota_unknown_allow=tuple(s.words("QUOTA_UNKNOWN_ALLOW")),
-                               departments=self._departments())
+                               pause_allow=tuple(s.words("PAUSE_ALLOW")), quota_unknown_allow=tuple(s.words("QUOTA_UNKNOWN_ALLOW")))
 
     def _level(self, prefix: str) -> Optional[limits.Level]:
         """One level of the Director's budget instruction (BUDGET_WEEK, BUDGET_5H and their _UNTIL, _CAP)."""

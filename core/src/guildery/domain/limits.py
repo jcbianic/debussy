@@ -9,7 +9,7 @@ instruction, the lists of guildery.conf, the time) and asks:
       module's step, a Discord post, a remote login)?
   pace(snapshot) -> Pace
       the weekly pacing on the real quota, what `bin/usage check` answers (Pace.rc).
-  is_worker(role, thread, departments) -> bool
+  is_worker(role, thread) -> bool
       a chantier, not the Guildery's own upkeep.
   is_supervisor(role) -> bool
       a task-master, the Board Master or a dispatcher: upkeep, paused first.
@@ -100,7 +100,6 @@ class Snapshot:
     modules_off: frozenset = frozenset()
     pause_allow: Tuple[str, ...] = ()           # role prefixes (and `thread`) a PAUSE lets through
     quota_unknown_allow: Tuple[str, ...] = ()   # same, with the quota unknown
-    departments: frozenset = frozenset()        # roster ids: a dept-<id> role is a head, not a chantier
 
 
 @dataclass(frozen=True)
@@ -187,9 +186,9 @@ def pace(snap: Snapshot) -> Pace:
     return Pace("ahead" if q.week_used > allowance else "ok", **base)
 
 
-def is_worker(role: str, thread: str, departments) -> bool:
+def is_worker(role: str, thread: str) -> bool:
     """A chantier (worker): what the drive caps; the record's `worker` (bin/guildery is_worker)."""
-    return _is_worker(role, thread, departments)
+    return _is_worker(role, thread)
 
 
 def is_supervisor(role: str) -> bool:
@@ -239,12 +238,12 @@ def _effective(snap: Snapshot) -> _Effective:
 
 # ---------------------------------------------------------------- rules, one per action kind
 
-def _is_worker(role: str, thread: str, departments) -> bool:
-    """A chantier: everything but the Guildery's upkeep (conversation turns, governor, department
-    heads, committee, briefs, compaction, improve-*, card-*). bin/guildery is_worker."""
+def _is_worker(role: str, thread: str) -> bool:
+    """A chantier: everything but the Guildery's upkeep (conversation turns, governor, the
+    governor's heads, briefs, compaction, improve-*, card-*). bin/guildery is_worker."""
     if thread or role in _UPKEEP_ROLES or role.startswith(_UPKEEP_PREFIXES) or is_supervisor(role):
         return False
-    return not (role.startswith("dept-") and role[5:] in departments)
+    return not role.startswith("dept-")
 
 
 def _listed(allow_list, role: str, thread: str) -> bool:
@@ -339,7 +338,7 @@ def _supervisor(snap: Snapshot) -> Optional[Refused]:
 def _spawn(a: Action, snap: Snapshot) -> Optional[Refused]:
     if not a.thread and is_supervisor(a.role):
         return _supervisor(snap)
-    worker = _is_worker(a.role, a.thread, snap.departments)
+    worker = _is_worker(a.role, a.thread)
     if worker:
         r = _build_off(snap)
         if r:
