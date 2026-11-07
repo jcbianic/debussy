@@ -1,0 +1,92 @@
+# ADR 0011 — `debussy`: one typer CLI, noun-verb grammar, permissions per role and context
+
+Date: 2026-11-07
+Status: Proposed
+Deciders: Director
+Amends: ADR 0009 (the control plane's `bin/guildery`, D26) — the command is renamed and regrammared; its exit codes stay.
+
+## Context
+- `bin/guildery` is the session control plane and the agents' door to a card's journal
+  (`guildery card <id> frame|ask|say|…`). It is ~730 lines of hand-dispatched argparse
+  (`core/src/guildery/api/cli/guildery.py`) and its name collides with the **instance**
+  (`instance/guildery/`, `GUILDERY_HOME`): the tool and the thing it serves share a word.
+- What an agent may do is decided in three unrelated places: the agent's `tools:` line
+  (`.claude/agents/*.md`), guards inside `CardJournal` / `Sessions` (`CardRefused`, `NO_IMPROVE`), and
+  the caller's role (`switches.caller_role`). Nothing says, in one place, « the card-po may read a
+  card's state and nothing else ».
+- The « no dependency » rule (`core/pyproject.toml`, `bin/lib/pyrun` running without a venv) was a
+  start-up optimisation, not a principle. The Director lifts it for this CLI.
+- A CLI only restricts an agent if the agent cannot go around it. An agent holding free `Bash` can edit
+  the journal files directly, whatever the CLI refuses.
+
+## Decision
+**D1. The CLI is named `debussy`.** `guildery` remains the name of the instance (and of the Python
+package, for now). `bin/debussy` is the entry point; `bin/guildery` stays as a shim that forwards to it
+until the prompts, skills and agents are migrated, then goes.
+
+**D2. It is built with typer.** First runtime dependency of the engine, pinned and locked in
+`core/pyproject.toml`. `bin/lib/pyrun` moves to a locked environment (`uv run`, or a venv under
+`runtime/`). Imports stay lazy per sub-app so a command pays only for its own domain; `typer-slim`
+(no rich) unless rich output is wanted.
+
+**D3. Grammar: `debussy <noun> <verb> [--option value]`**, one `typer.Typer()` per noun mounted on the
+root app: `debussy card state read --id X`, `debussy card say --id X …`, `debussy session ps`,
+`debussy supervise scan`. Identifiers are options (`--id`), not positionals, so verbs compose and
+policy patterns stay prefix-matchable. The old `card <id> <verb>` form is accepted by the shim only.
+
+**D4. Exit codes are unchanged** (0 done, 1 not found, 2 invalid, 3 refused, 4 unavailable/busy). Typer's
+usage errors already exit 2; domain refusals (`CardRefused`, `FlowRefused`, `SessionError`) are mapped to
+3/1/4 in one place at the root, not per command.
+
+**D5. Every command is gated, declared on the command.** A decorator states what the command is:
+`@gated(access="read"|"write", scope="card"|"none"|…)`. A root callback, before any handler runs,
+resolves the caller (D6) and asks the policy (D7). No decorator, no registration: an ungated command
+fails the test suite.
+
+**D6. The caller's identity is never an argument.** It is derived as today by `switches.caller_role`
+from `GUILDERY_SESSION_ID` and the session record the spawner wrote; the context (the card the session
+was spawned for, its phase) comes from that record too. `director` (a terminal, no session) is the
+only unrestricted caller.
+
+**D7. The policy is data**, `core/etc/permissions.json` (overridable per instance in
+`instance/<id>/operating/`), beside `model-policy.json`:
+`role → [{ "allow": "card state read", "when": { "card": "own" } }, …]`, deny by default. `when`
+narrows by context (e.g. `card: own`: only the card the session was spawned for; `phase: [...]`). The
+policy answers `permit | refuse(reason)`; a refusal is exit 3 with the reason on stderr.
+
+**D8. `--help` shows only what the caller may do.** The command tree is filtered by the policy for the
+caller, so an agent sees a short, accurate surface. `debussy permissions [--role R]` prints the effective
+policy (read-only).
+
+**D9. The tool allowlists are generated from the same policy.** A command (`debussy permissions
+allowlist --role R`) emits the `Bash(debussy …:*)` patterns for an agent's `tools:` / `--tools`, and a
+test fails when an agent file drifts from it. The CLI is the enforcement point; the allowlist keeps
+the two from disagreeing.
+
+**D10. Agents' Bash is limited to `debussy …`** (plus read-only file tools). This is what makes D5–D9
+real. Roles that need other shell commands (builders, the implementer in its worktree) keep them, and
+the policy is then a guard rail for the journal and control-plane verbs, not a sandbox; the ADR does not
+claim more for them.
+
+## Consequences
+- One place states what each role may do in each context; adding a verb forces a policy decision.
+- Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
+  (migrated noun by noun, not at once).
+- The rename touches ~90 references in ~28 files (prompts, `card-journal` skill, agents, `docs/`).
+  `bin/guildery` forwards meanwhile; a grep test lists what is left.
+- A dependency and a locked environment enter the engine: `bin/land`'s checks and `bin/test` must run
+  inside it, and a fresh host needs `uv sync` (`bin/doctor` checks it).
+- Start-up rises by typer/click's import (to be measured in the spike; budget stated before migrating).
+- Agent files change: `Bash(debussy card state read:*)`-style patterns replace both « no Bash » and
+  free `Bash` where only the journal is needed.
+
+## Open questions (for the Director)
+1. Rename the Python package `guildery` → `debussy`, or only the command? (Proposed: only the command.)
+2. Is `director` fully unrestricted, or does a destructive verb still ask for `--yes`? (Proposed: `--yes`.)
+3. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
+
+## Plan
+1. Spike (one worktree): `debussy card state read --id X`, the gate, `permissions.json` with one role
+   (card-po), the allowlist generator and its drift test; measure start-up.
+2. Migrate `card` verbs, then `session`, `supervise`, `incidents`, `postmortems`.
+3. Migrate prompts / skills / agents, remove the `bin/guildery` shim.
