@@ -17,7 +17,7 @@ from .paths import state_home
 
 
 def turn_flag(module: dict) -> str | None:
-    """Le drapeau que déclare `contract.turn` (`flag:VOICE_OFF` → `VOICE_OFF`), None si le module n'en a pas."""
+    """Le drapeau que déclare `contract.turn` (`flag:ECHO_OFF` → `ECHO_OFF`), None si le module n'en a pas."""
     contract = module.get("contract")
     turn = contract.get("turn") if isinstance(contract, dict) else None
     return turn[5:] if isinstance(turn, str) and turn.startswith("flag:") and len(turn) > 5 else None
@@ -26,8 +26,8 @@ def turn_flag(module: dict) -> str | None:
 def view() -> dict:
     """`{rev, at, extensions: [{id, label, owner, on, switchable, <clé du plugin>?, fault?}], commands, sidebar?}`. `on` : sans interrupteur, toujours ;
     sinon le module n'est ni dans MODULES_OFF ni coupé par son drapeau. `cut` (modules à interrupteur ou à drapeau) : ce qui coupe, `"conf"` (MODULES_OFF :
-    seul guildery.conf rallume, même si le drapeau tient aussi), `"flag"` (le drapeau : la console rallume) ou null. La clé d'un plugin (`voice` pour la
-    voix) : sa `view()`. `fault` : pourquoi l'extension n'a pas pu être montée. `commands` : ce que la passerelle sait déclencher."""
+    seul guildery.conf rallume, même si le drapeau tient aussi), `"flag"` (le drapeau : la console rallume) ou null. La clé d'un plugin (celle qu'il déclare, `key`) :
+    sa `view()`. `fault` : pourquoi l'extension n'a pas pu être montée. `commands` : ce que la passerelle sait déclencher."""
     off = set(settings().words("MODULES_OFF"))
     flags = Switches(state_home())
     by_id = {p.id: p for p in plugins.CURRENT.plugins}

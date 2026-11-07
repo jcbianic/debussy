@@ -418,7 +418,7 @@ the console v2 is the extension's own package `guildery_voice` (`extensions/voic
 `transcribe`, `speak_request`, `speak`, `warm`; `Refused` carries a status and a message, `Cut` is a
 reading that failed after its first chunk), over `guildery_voice.workers` (the two resident workers, the
 one-shot process of a reading) and `guildery_voice.speakable` (the text read aloud and the lexicon), the door
-to `bin/voice` (setup, Whisper, Piper). The gateway only does the transport:
+to `bin/voice` (setup, Whisper, Piper). The transport is the extension's too: `guildery_voice.gateway` (a gateway plugin, `register(ctx)`; with the extension off in `MODULES_OFF` or absent, no route is mounted and they answer 404):
 `POST /api/voice/transcribe|speak|warm` (same guards as `/api/command`, the BFF relays them, `features`
 names `voice` when `bin/voice` is in the code it reads), and the page has `VoiceMic` and `VoiceSpeak`.
 The same events (`voice.transcribe`, `voice.speak`) and the same workers' rules as below; the gateway's
@@ -426,7 +426,7 @@ process has its own resident workers, each let go of the GPU after 10 min withou
 has the plain dictation (record, stop, the text added to the draft) and the reading of a mail thread's
 messages; the live passes, the three voices' choice and the voice mode were the v1's alone and left with it.
 
-**Dictation** (proposal 2026-10-03-d52, study `instance/guildery/departments/ops/voice-study.md`):
+**Dictation** (proposal 2026-10-03-d52, study `extensions/voice/docs/voice-study.md`):
 a 🎙 in the corner of every draft textarea (`textarea[data-draft]`). Click =
 record (`MediaRecorder`, `audio/webm;codecs=opus`), click again = stop (3 min
 at most), « transcription… », then the text lands in the draft at the caret,
@@ -492,8 +492,8 @@ Audio, plain http too). One reading at a time (429 after 5 s), 300 s at most
 (504); a stream cut before its last chunk is a failed reading. The voice:
 🔊 in a conversation's header opens the three voices (Siwis, UPMC, Tom), each
 with a one-sentence sample (`{sample: true, voice}`, a fixed sentence), the
-choice kept in the browser's localStorage; default `VOICE_TTS` (guildery.conf).
-`VOICE_TTS_DEVICE=cuda` (default) or `cpu`: on cuda, `bin/voice` falls back to
+choice kept in the browser's localStorage; default `VOICE_TTS` (the voice section of the instance's `instance.conf`; `fr_FR-siwis-medium` when unset).
+`VOICE_TTS_DEVICE=cuda` (default, same section) or `cpu`: on cuda, `bin/voice` falls back to
 the CPU, saying so on stderr, when CUDA fails to load or another process holds
 more than 8 GB of the GPU. Measured 2026-10-03 (study's 1 528-character answer,
 via the console, load ~4): GPU load 1.9–2.4 s, first sentence 0.3–0.6 s, total

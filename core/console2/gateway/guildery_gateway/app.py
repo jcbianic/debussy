@@ -203,7 +203,7 @@ def consumption(days: str | None = None) -> JSONResponse:
 
 @app.get("/api/extensions")
 def extensions() -> JSONResponse:
-    """Les extensions de l'instance (extensions.py) : les modules de core/etc/modules.json, et l'état de la voix (installée, installation en cours)."""
+    """Les extensions de l'instance (extensions.py) : les modules de core/etc/modules.json, et ce que chaque extension montée dit d'elle (plugins.py)."""
     return respond(ext_mod.view())
 
 

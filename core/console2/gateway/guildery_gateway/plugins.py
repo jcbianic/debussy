@@ -4,7 +4,7 @@ Une extension qui sert des routes les met dans `extensions/<nom>/src/guildery_<n
 `load` découvre ces modules, dans l'ordre de core/etc/modules.json, et ne garde que :
   - les extensions déclarées dans modules.json (un module dont les `files` sont sous extensions/<nom>/) ;
   - qui ne sont pas coupées par MODULES_OFF de guildery.conf (par id du module, par interrupteur ou par nom de dossier) : coupée, elle n'est ni
-    importée ni montée (404) ; un drapeau (VOICE_OFF…) n'est pas une coupure de conf : l'extension reste montée et répond « coupée » elle-même ;
+    importée ni montée (404) ; un drapeau (<NOM>_OFF…) n'est pas une coupure de conf : l'extension reste montée et répond « coupée » elle-même ;
   - qui ont un gateway.py : sans lui l'extension est simplement absente, ce n'est pas une faute.
 Un import ou un `register` qui échoue, une route déjà prise (par le cœur ou par une autre extension) : l'extension n'est pas montée, l'erreur est
 une faute (`Loaded.faults`, id → texte) que GET /api/extensions montre sur sa ligne ; la passerelle ne tombe jamais.
