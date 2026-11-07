@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { WAIT_BACK_BUILD_TRIES, WAIT_BACK_TRIES, canRebuild, consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack, waitTries } from "./services.ts";
+import { WAIT_BACK_BUILD_TRIES, WAIT_BACK_TRIES, canRebuild, consoleBuild, consoleQuery, healthProbe, lag, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack, waitTries } from "./services.ts";
+import { L } from "./labels.ts";
+import type { ServicesVersions } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
@@ -148,4 +150,47 @@ test("waitBack : un retour après chute reste « revenu » même avec `failed`, 
   assert.equal(p.calls.probe, 3);
   const never = probeOf([true]);
   assert.equal(await waitBack(never.probe, never.sleep, 3, () => false), false);
+});
+
+test("la requête /api/services porte le build de la console ; sans SHA (dev, démo), aucune requête", () => {
+  assert.deepEqual(consoleQuery("abc1234def"), { console: "abc1234def" });
+  assert.equal(consoleQuery("dev"), undefined);
+  assert.equal(consoleQuery(undefined), undefined);
+});
+
+const viewOf = (o: { source?: "live" | "fetched" | "none"; local?: boolean; console?: number; gateway?: number; core?: number; sha?: boolean }): ServicesVersions => {
+  const piece = (missing: number | undefined) => ({ sha: o.sha === false ? undefined : "abc1234", relation: same, missing });
+  return {
+    remote: { sha: "def5678", source: o.source ?? "live", local: o.local ?? true },
+    gateway: piece(o.gateway), core: piece(o.core),
+    ...(o.console === undefined ? {} : { console: piece(o.console) }),
+  };
+};
+
+test("lag : sans vue, hors ligne, à jour ou en avance, la pastille reste éteinte", () => {
+  assert.equal(lag(null), null);
+  assert.equal(lag(viewOf({ source: "fetched", console: 1, gateway: 3, core: 0 })), null);
+  assert.equal(lag(viewOf({ source: "none", gateway: 3 })), null);
+  assert.equal(lag(viewOf({ console: 0, gateway: 0, core: 0 })), null);
+  const ahead = viewOf({ console: 0, gateway: 0, core: 0 });
+  ahead.core = { sha: "abc1234", relation: { kind: "ahead", count: 4 }, missing: 0 };
+  assert.equal(lag(ahead), null);
+});
+
+test("lag : le retard est le plus grand des trois, même sans la console", () => {
+  assert.deepEqual(lag(viewOf({ console: 1, gateway: 3, core: 0 })), { count: 3 });
+  assert.deepEqual(lag(viewOf({ gateway: 2, core: 5 })), { count: 5 });
+});
+
+test("lag : la pointe absente en local se dit « en retard » sans nombre, sinon rien", () => {
+  assert.deepEqual(lag(viewOf({ local: false })), { count: null });
+  assert.equal(lag(viewOf({ local: true })), null);
+  assert.equal(lag(viewOf({ local: false, sha: false })), null);
+});
+
+test("lag : les libellés de la pastille", () => {
+  assert.equal(L.services.lag(3), "3 commits de retard");
+  assert.equal(L.services.lag(1), "1 commit de retard");
+  assert.equal(L.services.lag(null), "En retard");
+  assert.ok(L.services.lagAria(3).includes("origin/main") && L.services.lagAria(3).includes("Machine"));
 });
