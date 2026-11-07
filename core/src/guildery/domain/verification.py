@@ -7,7 +7,7 @@ the pull requests and asks these.
   paused_version(req)                    the name a request is held back under when its release is en pause (RELEASE_OFF/<name>)
   mode_of(name)                          an answer's mode (fast, full, targeted) from its file name
   check_slug, parse_check_states         a check's id, and the last [STATE] of each check in a run's output
-  parse_ledger(text)                     the key=value lines of inklyne's ledger of a run
+  parse_ledger(text)                     the key=value lines of the product's ledger of a run
   history_stats(rows)                    the waits, the red rate and the top failing check over the answers the Labo lists
   auto_due, prefetch_due, review_ready   whether auto-scan / prefetch ask for a run, from the answers, the queue and gh's view of a PR
 """
@@ -55,7 +55,7 @@ def mode_of(name: str) -> str:
 
 
 def check_slug(name: str) -> str:
-    """A check's id in the ledger and logs/ci/, as inklyne's scripts/lib/progress.sh _p_slug() makes it."""
+    """A check's id in the ledger and logs/ci/, as the product's scripts/lib/progress.sh _p_slug() makes it."""
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).rstrip("-")
 
 

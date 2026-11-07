@@ -44,7 +44,7 @@ class StackRefresh(unittest.TestCase):
         for name, body in (("git", GIT), ("systemd-run", SYSTEMD_RUN), ("gh", "#!/bin/sh\nexit 1\n")):
             (s / name).write_text(body.format(s=s))
             (s / name).chmod(0o755)
-        self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "INKLYNE_DIR": str(self.home / "inklyne"),
+        self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "PRODUCT_DIR": str(self.home / "inklyne"),
                     "SECRETS_FILE": str(self.home / "absent.env"), "PATH": f"{s}:{os.environ['PATH']}"}
         self.verify = self.home / "runtime/verify"
 

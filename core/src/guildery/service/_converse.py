@@ -101,7 +101,7 @@ def now_section(now: datetime, settings: Any, journal: str, committee: bool = Fa
     g = settings.get
     paris = now.astimezone(PARIS)
     stamp = f"{now.astimezone(timezone.utc):%Y-%m-%d %H:%M} UTC · {_DAYS[paris.weekday()]} {paris:%Y-%m-%d %H:%M} Paris"
-    repo, checkout = g("INKLYNE_REPO"), g("INKLYNE_DIR")
+    repo, checkout = g("PRODUCT_REPO"), g("PRODUCT_DIR")
     if committee:
         return f"\n## Now\n{stamp} · product repo `{repo}`, checkout `{checkout}`\n"
     return (f"\n## Now\n{stamp} · release branch `{g('RELEASE_BRANCH')}` · product repo `{repo}` (`gh -R {repo} …`), checkout `{checkout}`\n"
@@ -140,7 +140,7 @@ def card_of(subject: str) -> Optional[tuple[str, str]]:
 
 
 def card_context(ref: str) -> tuple[str, str]:
-    """(production context, number) of an issue's or a PR's ref: ("", "41") for 41, ("tempo", "12") for tempo-12."""
+    """(production context, number) of an issue's or a PR's ref: ("", "41") for 41, ("prod", "12") for prod-12."""
     m = _GH_REF.fullmatch(ref)
     return (m.group(1) or "", m.group(2)) if m else ("", ref)
 
@@ -165,7 +165,7 @@ def board_of(subject: str) -> Optional[str]:
 
 def about(subject: str, agent: str, name: str, g) -> str:
     """What the conversation is about, for the agent (the `## This conversation` section)."""
-    repo, s = g("INKLYNE_REPO"), subject
+    repo, s = g("PRODUCT_REPO"), subject
     lead = ("You lead it" if agent == "product" else "You are a second voice in it: answer what you were asked")
     if s == "dept-governor":
         return "the main chat with the Director (the console's Conversation tab): your replies are shown there and pushed to his devices"

@@ -286,7 +286,7 @@ class Converse:
         redo = self._home / f"bridge/briefs/{key}.redo"
         note = redo.read_text().strip() if redo.exists() else ""
         lines = [self._prompt("director-reader").read_text(), "\n## This run",
-                 f"- GUILDERY_HOME: {self._home} (your working directory)", f"- Product repo: {self._settings.get('INKLYNE_REPO')}",
+                 f"- GUILDERY_HOME: {self._home} (your working directory)", f"- Product repo: {self._settings.get('PRODUCT_REPO')}",
                  f"- Ask key: `{key}` → write `bridge/briefs/{key}.json`", "\n## The ask, as the governor wrote it\n", ask["raw"]]
         if note:
             prev = self._tf.card(key)
@@ -333,7 +333,7 @@ class Converse:
         and labels, its last `Attend :` comment (issue, PR), its framing (proposal), its line (ask), its blocked issues (release), the
         sessions on it and the last journal lines that cite it. What cannot be read says so in one line; nothing here is a write."""
         from guildery.repository.github import GithubError
-        repo, lines = self._settings.get("INKLYNE_REPO") or "", []
+        repo, lines = self._settings.get("PRODUCT_REPO") or "", []
         if kind in ("issue", "pr"):
             ctx, ref = c.card_context(ref)
             if ctx:

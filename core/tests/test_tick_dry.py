@@ -74,7 +74,7 @@ class TickDryRun(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
         self.env.update(GUILDERY_HOME=str(h), PATH=f"{stubs}:{os.environ['PATH']}",
                         GUILDERY_CACHE=str(h / "absent/cache"),   # parent missing: nothing created
-                        SECRETS_FILE=str(h / "absent.env"), INKLYNE_DIR=str(h / "absent/inklyne"),
+                        SECRETS_FILE=str(h / "absent.env"), PRODUCT_DIR=str(h / "absent/inklyne"),
                         CLAUDE_CREDENTIALS=str(h / "absent/credentials.json"), TEST_DF_AVAIL_B=str(100 << 30))
 
     def dry(self, *args: str, **env: str) -> list[str]:

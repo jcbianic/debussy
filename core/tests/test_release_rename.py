@@ -123,7 +123,7 @@ class ReleaseRename(unittest.TestCase):
         (stubs / "gh").chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("GUILDERY_SESSION_ID", "GUILDERY_INSTANCE_CONF", "GH_FAIL")}
-        self.env.update(GUILDERY_HOME=str(h), INKLYNE_DIR=str(t / "inklyne"), INKLYNE_REPO="o/r",
+        self.env.update(GUILDERY_HOME=str(h), PRODUCT_DIR=str(t / "inklyne"), PRODUCT_REPO="o/r",
                         SECRETS_FILE=str(t / "absent.env"), GUILDERY_CACHE=str(t / "absent/cache"),
                         PATH=f"{stubs}:{os.environ['PATH']}", GH_LOG=str(t / "gh.log"),
                         GH_STATE=str(t / "gh.json"), GH_ORIGIN=str(t / "origin.git"), STACK_LOG=str(t / "stack.log"),

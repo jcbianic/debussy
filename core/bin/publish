@@ -9,7 +9,7 @@ host and runs it again.
   bin/publish scan              each archived release waiting for its packages, once per merge commit
   bin/publish <x.y.z>           decide, then publish if every rule holds (again after a refusal or a failure)
   bin/publish --check <x.y.z>   decide only: each rule's verdict, nothing published, nothing written
-                                (but the commits rule d reads, fetched into INKLYNE_DIR when missing)
+                                (but the commits rule d reads, fetched into PRODUCT_DIR when missing)
 
 Rules, all checked (every refusal is listed):
   a module   `publish` not in MODULES_OFF
@@ -22,15 +22,15 @@ Rules, all checked (every refusal is listed):
   d tree     that commit's tree is the tree of the release PR's head, a commit
              that changes the metrics ledger alone, on a parent with a green
              full `make ci` on a clean tree (logs/ci/runs/<sha>.full in a
-             worktree of INKLYNE_DIR, release_steps.ledger_facts): the only
+             worktree of PRODUCT_DIR, release_steps.ledger_facts): the only
              reason ship.sh is given SKIP_CI_GATE=1 (the squash on main never
              has a run of its own)
   e secrets  PUBLISH_SECRETS exists, a file of mode 0600 (never read)
   cmd        PUBLISH_CMD names neither deploy, ssh nor .vps.env (--skip-vps is
              added whatever it says)
 
-Every rule holding: in its own clone runtime/publish/inklyne (`git clone
---reference INKLYNE_DIR`, branch main: a worktree can't hold main, INKLYNE_DIR
+Every rule holding: in its own clone runtime/publish/product (`git clone
+--reference PRODUCT_DIR`, branch main: a worktree can't hold main, PRODUCT_DIR
 has it), main at the merge commit, the dependencies ship.sh's preflight runs on
 installed (DEPS), `.secrets` a link to PUBLISH_SECRETS, then PUBLISH_CMD with
 SKIP_CI_GATE=1 and one « y » on stdin (« Proceed with release? »), niced,
@@ -65,11 +65,11 @@ from merge_rules import conf as read_conf   # noqa: E402
 from guildery.domain import release_model as RM   # noqa: E402
 from guildery.repository.github import GhCli   # noqa: E402
 
-conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS", "STACKS",
+conf = read_conf(HOME, ["GUILDERY_HOME", "PRODUCT_DIR", "PRODUCT_REPO", "RUNTIME", "LOGS", "STACKS",
                         "MODULES_OFF", "PUBLISH_CMD", "PUBLISH_SECRETS"])
-REPO = conf["INKLYNE_REPO"]
+REPO = conf["PRODUCT_REPO"]
 GH = GhCli(REPO)
-INKLYNE = conf["INKLYNE_DIR"]
+PRODUCT = conf["PRODUCT_DIR"]
 STATE = Path(conf["RUNTIME"]) / "publish"
 LOGS = Path(conf["LOGS"])
 BUILD_LOCK = Path(conf["STACKS"]) / "build.lock"   # bin/stack's: one build at a time
@@ -98,11 +98,11 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def clone_dir() -> Path:
-    return STATE / "inklyne"
+    return STATE / "product"
 
 
 def git(*args: str, cwd=None, timeout: int = 120) -> str:
-    p = subprocess.run(["git", "-C", str(cwd or INKLYNE), *args], capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(["git", "-C", str(cwd or PRODUCT), *args], capture_output=True, text=True, timeout=timeout)
     if p.returncode:
         raise RuntimeError(f"git {args[0]}: {(p.stderr or p.stdout).strip()[:300]}")
     return p.stdout.strip()
@@ -162,8 +162,8 @@ def waiting() -> list[str]:
 
 
 def have(pr, *shas: str) -> None:
-    """The commits in INKLYNE_DIR, fetched from origin (main, the PR's head) when one is missing."""
-    if any(subprocess.run(["git", "-C", INKLYNE, "cat-file", "-e", f"{s}^{{commit}}"], capture_output=True).returncode
+    """The commits in PRODUCT_DIR, fetched from origin (main, the PR's head) when one is missing."""
+    if any(subprocess.run(["git", "-C", PRODUCT, "cat-file", "-e", f"{s}^{{commit}}"], capture_output=True).returncode
            for s in shas):
         git("fetch", "-q", "origin", "main", f"pull/{pr}/head", timeout=300)
 
@@ -180,7 +180,7 @@ def tree_rule(sha: str, pr, facts: dict) -> tuple[bool, str]:
     try:
         have(pr, sha, head)
         same = git("rev-parse", f"{sha}^{{tree}}") == git("rev-parse", f"{head}^{{tree}}")
-        L = RS.ledger_facts(INKLYNE, head)
+        L = RS.ledger_facts(PRODUCT, head)
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         return False, str(e)
     run, p = L["run"], L["parent"][:8]
@@ -190,7 +190,7 @@ def tree_rule(sha: str, pr, facts: dict) -> tuple[bool, str]:
     if not L["only_ledger"]:
         why.append(f"PR #{pr}'s head {head[:8]} changes more than {RS.METRICS_LEDGER}")
     if not run:
-        why.append(f"no full make ci on {p} (no logs/ci/runs/{p}….full in a worktree of {INKLYNE})")
+        why.append(f"no full make ci on {p} (no logs/ci/runs/{p}….full in a worktree of {PRODUCT})")
     elif run["result"] != "green":
         why.append(f"make ci {run['result'] or '?'} on {p} ({run['date']}, {run['tree']})")
     elif run["dirty"]:
@@ -299,7 +299,7 @@ def prepare(sha: str) -> Path:
     c = clone_dir()
     if not (c / ".git").exists():
         STATE.mkdir(parents=True, exist_ok=True)
-        git("clone", "-q", "--reference", INKLYNE, "--branch", "main", git("remote", "get-url", "origin"), str(c),
+        git("clone", "-q", "--reference", PRODUCT, "--branch", "main", git("remote", "get-url", "origin"), str(c),
             cwd=STATE, timeout=1800)
     git("fetch", "-q", "--prune", "origin", cwd=c, timeout=600)
     git("checkout", "-q", "-f", "-B", "main", "origin/main", cwd=c)

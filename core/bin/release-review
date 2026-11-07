@@ -59,11 +59,11 @@ from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 import auto_scope as AS   # noqa: E402  (an objective's file scope: bin/lib/auto_scope.py)
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "AUTO_PATHS")
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR", "AUTO_PATHS")
 from guildery.domain import layout   # noqa: E402
 from guildery.repository.git import Git   # noqa: E402
 from guildery.repository.github import GhCli   # noqa: E402  (src/ is on sys.path since release_steps)
-GH = GhCli(C["INKLYNE_REPO"], timeout=120)
+GH = GhCli(C["PRODUCT_REPO"], timeout=120)
 ALERT_USD = "5"
 AUTO_EVERY_MIN = 15
 AUTO_STAMP = HOME / "runtime/release-review-auto.last"
@@ -77,9 +77,9 @@ def lot_worktree(version: str, name: str) -> tuple[Path, str]:
     """RS.worktree for auto/<date>: the step's own worktree, detached at the
     branch's head, moved there at each run."""
     branch = f"auto/{LOT.fullmatch(version)[1]}"
-    Git(C["INKLYNE_DIR"]).fetch("main", branch)
-    head = Git(C["INKLYNE_DIR"]).read("rev-parse", f"origin/{branch}")
-    return Git(C["INKLYNE_DIR"]).worktree(Path(C["INKLYNE_DIR"]) / ".claude/worktrees" / name, head), head
+    Git(C["PRODUCT_DIR"]).fetch("main", branch)
+    head = Git(C["PRODUCT_DIR"]).read("rev-parse", f"origin/{branch}")
+    return Git(C["PRODUCT_DIR"]).worktree(Path(C["PRODUCT_DIR"]) / ".claude/worktrees" / name, head), head
 
 
 def lot_runs(day: str) -> list[str]:
@@ -118,9 +118,9 @@ def start(version: str, prs: list[int] | None = None, preview: tuple | None = No
         if lot:
             wt, head = lot_worktree(version, name)
         elif prs is None:
-            wt, head = RS.worktree(C["INKLYNE_DIR"], version, name)
+            wt, head = RS.worktree(C["PRODUCT_DIR"], version, name)
         else:
-            wt, head, heads, left = preview or RS.worktree_preview(C["INKLYNE_DIR"], version, name, prs)
+            wt, head, heads, left = preview or RS.worktree_preview(C["PRODUCT_DIR"], version, name, prs)
             sim = Git(wt).read("rev-parse", "HEAD")
     except RuntimeError as e:
         (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")
@@ -130,12 +130,12 @@ def start(version: str, prs: list[int] | None = None, preview: tuple | None = No
     prev = RS.read_doc(RS.REVIEWS, version, "findings")
     grill = None if lot else RS.read_doc(RS.GRILLS, version, "questions")
     rnd = int((prev or {}).get("round") or 0) + 1
-    ms = "" if lot else RS.milestone(C["INKLYNE_REPO"], version)
+    ms = "" if lot else RS.milestone(C["PRODUCT_REPO"], version)
     lines = [prompt_path(HOME, "release-reviewer").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`)",
              (f"- **Lot auto** (see *Lot auto*): `{version}`, branch `auto/{lot[1]}`, head `{head}`, no milestone; "
-              f"its PRs: `gh pr list -R {C['INKLYNE_REPO']} --base auto/{lot[1]} --state all --json number,title,body,state,mergedAt`")
+              f"its PRs: `gh pr list -R {C['PRODUCT_REPO']} --base auto/{lot[1]} --state all --json number,title,body,state,mergedAt`")
              if lot else
              f"- Release: `{version}`, branch `release/{version}`, head `{head}`, "
              + (f"milestone `{ms}`" if ms else "no milestone found (read its PRs)"),
@@ -207,8 +207,8 @@ def same_lot_content(day: str, head: str, seen: str) -> bool:
     head its last delivered audit read): the same patch-id of their diffs from
     main. Any failure (git, an object gone): False, a round."""
     try:
-        Git(C["INKLYNE_DIR"]).fetch("main", f"auto/{day}")
-        return patch_id(C["INKLYNE_DIR"], head) == patch_id(C["INKLYNE_DIR"], seen)
+        Git(C["PRODUCT_DIR"]).fetch("main", f"auto/{day}")
+        return patch_id(C["PRODUCT_DIR"], head) == patch_id(C["PRODUCT_DIR"], seen)
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"release-review-auto-{day} auto: {e}")
         return False
@@ -261,9 +261,9 @@ def auto() -> None:
         return
     AUTO_STAMP.parent.mkdir(parents=True, exist_ok=True)
     AUTO_STAMP.touch()   # before any GitHub call: a pass failing on quota waits its turn
-    repo = C["INKLYNE_REPO"]
+    repo = C["PRODUCT_REPO"]
     try:
-        out = Git(C["INKLYNE_DIR"]).read("ls-remote", "--heads", "origin", "refs/heads/release/*", "refs/heads/auto/*")
+        out = Git(C["PRODUCT_DIR"]).read("ls-remote", "--heads", "origin", "refs/heads/release/*", "refs/heads/auto/*")
         refs = {ref.removeprefix("refs/heads/"): sha for sha, ref in (line.split() for line in out.splitlines())}
         releases = {v: h for b, h in refs.items() if b.startswith("release/") and RS.VERSION.fullmatch(v := b.removeprefix("release/"))
                     and not (RS.ARCHIVES / f"{v}.release.json").exists()}
@@ -325,7 +325,7 @@ def auto() -> None:
             return
         at = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
         try:
-            preview = RS.worktree_preview(C["INKLYNE_DIR"], version, role, sorted(open_prs))
+            preview = RS.worktree_preview(C["PRODUCT_DIR"], version, role, sorted(open_prs))
             content = {"patch_id": patch_id(preview[0]), "left": sorted(preview[3]), "bodies": bodies}
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")

@@ -18,14 +18,14 @@ paths, the locks, the order (the rules are `domain/verification.py`), the slot, 
                         targeted  <ns>-targeted-<sha8>.json, a bin/testrun run
                       `profile`: the load run_profiled() measured (the queue's runs, targeted runs).
                       bin/compact deletes it after VERIFY_KEEP_DAYS
-  logs/<id>.log       a run's output: inklyne's scripts/ci.sh prints `[STATE] <check>` lines
+  logs/<id>.log       a run's output: the product's scripts/ci.sh prints `[STATE] <check>` lines
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
   queue.lock          flock around enqueue/dequeue (dedup of a commit queued twice) and front()
   waiting/<pid>       a bin/testrun waiting for the test Postgres lock (removed once it holds
                       it); the worker holds a ci-fast back while one of a live pid exists
 
-A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.<mode>
+A finished run also has the product's ledger (the result's `ledger`, logs/ci/runs/<sha>.<mode>
 in the run's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
 
 The users: `Verifier` and its collaborators (service/verification.py, `_verify_*`) hold a `VerifyQueue`; `PullRequests.run_tests`

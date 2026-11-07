@@ -49,7 +49,7 @@ class PullRequests:
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._environ = dict(environ or {})
         self._shell = shell or _vq.run_shell   # the chantiers' commands (service/_work.py)
-        self._sizer = Sizer(github=github, git=git, inklyne=config.inklyne, release_branch=config.release_branch,
+        self._sizer = Sizer(github=github, git=git, product=config.product, release_branch=config.release_branch,
                             max_app_loc=config.max_app_loc, max_total_loc=config.max_total_loc, max_files=config.max_files,
                             loc_tools=loc_tools)
         self._merger = Merger(config, github=github, store=store, clock=self._clock)
@@ -70,7 +70,7 @@ class PullRequests:
             if not lenient:
                 raise
             blank = Path("")
-            cfg = Config(home=Path(home), state=Path(home), inklyne=blank, repo="", release_branch="", runtime=blank, logs=blank,
+            cfg = Config(home=Path(home), state=Path(home), product=blank, repo="", release_branch="", runtime=blank, logs=blank,
                          inbox=blank, outbox=blank, auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0,
                          catalogue=blank, routine_runs=blank)
             return cls(cfg, github=GhCli(""), git=Git, store=StateStore(cfg.home), environ=env, say=say, conf_error=str(e))
@@ -90,7 +90,7 @@ class PullRequests:
 
     def size(self, pr: int | str | None = None, *, update: bool = False, base: str | None = None,
              repo: Path | str | None = None) -> SizeReport:
-        """How much product code PR `pr` really adds (inklyne's own categories and comment detection,
+        """How much product code PR `pr` really adds (the product's own categories and comment detection,
         caps from PR_MAX_*), as a box. `update`: upsert the box into the PR's body, under its TL;DR.
         `pr` None: the checkout `repo`'s HEAD against origin/<base> (default RELEASE_BRANCH), for a builder
         checking before pushing. GitError when git fails."""

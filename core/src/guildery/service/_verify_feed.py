@@ -1,5 +1,5 @@
 """_verify_feed: what asks the verification queue for runs by itself, as the tick's scans (`Feeder`): the make ci ledgers copied from
-inklyne's worktrees into the answers (import-full), the make ci of each open auto lot that needs one (auto-scan) and the ci-fast of a
+the product's worktrees into the answers (import-full), the make ci of each open auto lot that needs one (auto-scan) and the ci-fast of a
 release PR whose review is ready, while the lane is idle (prefetch). Whether a run is due is `domain/verification.py`'s
 (`auto_due`, `prefetch_due`, `review_ready`); the requests go in through `Admission`."""
 from __future__ import annotations
@@ -44,7 +44,7 @@ class Feeder:
         return [r for r in self._q.waiting() + [self._q.current()] if isinstance(r, dict)]
 
     def import_full(self) -> None:
-        """Copy each new make ci ledger (logs/ci/runs/<sha>.full in any worktree of inklyne) into
+        """Copy each new make ci ledger (logs/ci/runs/<sha>.full in any worktree of the product) into
         results/full-<sha>-<date>.json, so the Labo lists the Director's runs and they outlive the worktree. Its
         file's mtime is the run's end: the Labo's order, the purge's age."""
         self._q.results_dir.mkdir(parents=True, exist_ok=True)

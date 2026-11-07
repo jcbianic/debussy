@@ -46,7 +46,7 @@ class PathRule(unittest.TestCase):
                 "comments": [{"createdAt": "2026-10-05T11:00:00Z",
                               "body": "## Guildery review\nVerdict: ready for Director\n0 blockers"}]}
         gh = FakeGithub("o/inklyne", prs=[view], rest={f"repos/o/inklyne/pulls/{PR}/files": [{"filename": p, "additions": 3} for p in paths]})
-        cfg = Config(home=h, state=h, inklyne=h / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+        cfg = Config(home=h, state=h, product=h / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
                      runtime=h / "runtime", logs=h / "runtime/logs", inbox=h / "bridge/inbox", outbox=h / "bridge/outbox",
                      auto_paths=tuple(AUTO), max_app_loc=0, max_total_loc=400, max_files=15,
                      catalogue=h / "core/etc/routines.json", routine_runs=h / "memory/log/routines.jsonl")

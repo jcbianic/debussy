@@ -115,12 +115,12 @@ class Cloud(unittest.TestCase):
         (h / "norms").mkdir()
         (h / "norms/L5-quality.md").write_text("# L5 marker-of-the-norms\n")
         # inklyne: a bare origin with main, the checkout bin/build works from.
-        self.origin, self.inklyne = h / "origin.git", h / "inklyne"
+        self.origin, self.product = h / "origin.git", h / "inklyne"
         gitfix.clone_tree(gitfix.template("cloud-origin", _build_origin), h)
         self.env = {**os.environ, "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "no-secrets.env"),
                     "GUILDERY_CACHE": str(h / "cache"), "CLAUDE_CREDENTIALS": str(h / "none.json"),
                     "PI_CODING_AGENT_DIR": str(h / "omp"), "TZ": "UTC", "PATH": str(self.path),
-                    "INKLYNE_DIR": str(self.inklyne), "INKLYNE_REPO": "o/inklyne",
+                    "PRODUCT_DIR": str(self.product), "PRODUCT_REPO": "o/inklyne",
                     "FAKE_DIR": str(self.fake), "FAKE_SID": SID,
                     "CLOUD_POLL_S": "0.05", "CLOUD_TIMEOUT_S": "3600",
                     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
@@ -174,7 +174,7 @@ class Cloud(unittest.TestCase):
     def checkout(self, branch: str) -> Path:
         """A worktree of inklyne on `branch`, pushed: what bin/build hands spawn --cloud."""
         wt = self.home / "wt"
-        self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
+        self.git(self.product, "worktree", "add", "-q", "-b", branch, str(wt), "main")
         self.git(wt, "push", "-q", "origin", branch)
         return wt
 
@@ -187,7 +187,7 @@ class Cloud(unittest.TestCase):
         r = self.build()
         self.assertEqual(r.returncode, 0, r.stderr)
         sid = r.stdout.strip().splitlines()[-1]
-        wt = self.inklyne / ".claude/worktrees/7-fix-thing"
+        wt = self.product / ".claude/worktrees/7-fix-thing"
         # The branch is on GitHub at the worktree's head, cut from the auto branch.
         self.assertEqual(self.git(self.origin, "rev-parse", "refs/heads/7-fix-thing"), self.git(wt, "rev-parse", "HEAD"))
         self.assertEqual(self.git(self.origin, "rev-parse", "refs/heads/7-fix-thing"),
@@ -196,7 +196,7 @@ class Cloud(unittest.TestCase):
         self.assertEqual((self.fake / "launch.cwd").read_text().strip(), str(wt.resolve()))   # the shell's pwd: real path (/private/var on macOS)
         self.assertEqual((self.fake / "launch.flag").read_text(), "--cloud")
         prompt = (self.fake / "launch.prompt").read_text()
-        self.assertTrue(prompt.startswith("Build inklyne #7 on 7-fix-thing (frontend-dev)"))
+        self.assertTrue(prompt.startswith("Build product #7 on 7-fix-thing (frontend-dev)"))
         self.assertIn("## En cloud", prompt)
         self.assertIn("- Where: **cloud**", prompt)
         self.assertIn("marker-of-the-norms", prompt)
@@ -390,8 +390,8 @@ class Cloud(unittest.TestCase):
 
     def review_worktree(self, branch: str, base: str = "main") -> Path:
         """A builder's worktree where bin/pr-review looks for it, its branch and base pushed; PR #12 is on it."""
-        wt = self.inklyne / ".claude/worktrees" / branch
-        self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
+        wt = self.product / ".claude/worktrees" / branch
+        self.git(self.product, "worktree", "add", "-q", "-b", branch, str(wt), "main")
         self.git(wt, "push", "-q", "origin", branch, f"main:refs/heads/{base}")
         (self.fake / "pr-view").write_text(json.dumps({"headRefName": branch, "baseRefName": base}))
         return wt

@@ -29,7 +29,7 @@ l'historique, les anciens liens, le journal UX et les tests restent valides.
 
 | Mot | Pourquoi |
 |---|---|
-| Release, Cadrage, Grill, Revue, Mise au carré, Livraison | partagés avec GitHub et inklyne |
+| Release, Cadrage, Grill, Revue, Mise au carré, Livraison | partagés avec GitHub et le produit |
 | lot | les branches `auto/<date>` |
 | battement | déjà musical |
 | Directeur | le Directeur |

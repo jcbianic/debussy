@@ -18,7 +18,7 @@ class SinceAgent(unittest.TestCase):
         self.home = h = tmp_home(self)
         self.env = {k: v for k, v in os.environ.items() if k != "GUILDERY_INSTANCE_CONF"} | {
             "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "absent.env"),
-            "GUILDERY_CACHE": str(h / "absent/cache"), "INKLYNE_DIR": str(h / "absent/inklyne")}
+            "GUILDERY_CACHE": str(h / "absent/cache"), "PRODUCT_DIR": str(h / "absent/inklyne")}
         posts = [  # (file, from, body char, mtime offset from T)
             ("bridge/outbox/sent/old-gov.md", "governor", "o", -60),
             ("bridge/inbox/processed/director.md", "director", "d", 10),

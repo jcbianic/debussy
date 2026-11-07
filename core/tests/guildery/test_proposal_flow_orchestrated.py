@@ -215,10 +215,10 @@ class ContextCard(Case):
 
     def setUp(self):
         super().setUp()
-        (self.home / "clone").mkdir()   # the product checkout (INKLYNE_DIR): a context card is built there, in <id>-<tag>-<slug>
+        (self.home / "clone").mkdir()   # the product checkout (PRODUCT_DIR): a context card is built there, in <id>-<tag>-<slug>
         self.put("contexts/tempo.json", json.dumps({**TEMPO, "status": "wired", "branches": {**TEMPO["branches"], "tag": "g2"}}))
         self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
-        env = {"INSTANCE_DIR": str(self.home), "INKLYNE_DIR": str(self.home / "clone")}
+        env = {"INSTANCE_DIR": str(self.home), "PRODUCT_DIR": str(self.home / "clone")}
         self.journal = CardJournal(self.home, StateStore(self.home, clock=lambda: self.at), Settings.load(self.home, environ=env), JournalGit(),
                                    clock=lambda: self.at, environ=env, git_for=lambda checkout: ProductGit())
 

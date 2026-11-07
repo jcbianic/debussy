@@ -134,7 +134,7 @@ class Followups:
         fallback. tick.log says what it did; a start is also a review.auto event."""
         o = self._o
         rec = o._record(id)
-        root = o._settings.get("INKLYNE_DIR").rstrip("/") + "/.claude/worktrees/"
+        root = o._settings.get("PRODUCT_DIR").rstrip("/") + "/.claude/worktrees/"
         wt = (rec.get("cwd") or "").rstrip("/")
         if not wt.startswith(root) or len(wt) <= len(root):
             return
@@ -241,7 +241,7 @@ class Control:
         """`bin/spawn-drain`: start the oldest chantier waiting in runtime/spawn-queue/, if it may (see `_spawn_queue._drain`).
         `usage_rc`: `usage check`; `spawn(argv)`: `guildery spawn <argv>` (exit code, output); `say`: the dry run's lines."""
         o = self._o
-        o._queue.drain(dry=dry, usage_rc=usage_rc, spawn=spawn, github=o._github, repo=o._settings.get("INKLYNE_REPO"),
+        o._queue.drain(dry=dry, usage_rc=usage_rc, spawn=spawn, github=o._github, repo=o._settings.get("PRODUCT_REPO"),
                        say=say, sleep=sleep)
 
     def compact(self, mode: str, day: str = "", *, run: Callable[[list], "tuple[int, str]"], stdout: Callable[[list], "tuple[int, str]"],

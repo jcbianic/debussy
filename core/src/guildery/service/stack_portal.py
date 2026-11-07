@@ -124,7 +124,7 @@ class Portal:
         if stack is None:
             raise PortalError(404, "No such stack")
         if persona == "new":
-            email, name = f"director+{int(self._epoch())}@inklyne-demo.com", "New writer"
+            email, name = f"director+{int(self._epoch())}@{self._c.demo_domain}", "New writer"
         else:
             match = next((p for p in stack.personas if p[0] == persona or not persona), None)
             if match is None:

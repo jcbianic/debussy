@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le périmètre qu'un builder de contexte (Tempo…) a écrit puis déposé en s'arrêtant sur `AWAITING-VERDICT` : il ne code pas avant ton verdict.
+// Le périmètre qu'un builder de contexte (un contexte déclaré…) a écrit puis déposé en s'arrêtant sur `AWAITING-VERDICT` : il ne code pas avant ton verdict.
 // Le texte est celui de sa session (intention, critères d'acceptation, questions qu'il n'a pas pu trancher) ; Valider, Renvoyer et Rejeter sont dans
 // la barre du bas (`CardVerdict`), qui reprend la session du builder avec `approved`, `changes: <note>` ou `rejected` (via le gouverneur).
 const props = defineProps<{ scope: { session: string; since: string; text: string } }>();

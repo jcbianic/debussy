@@ -128,7 +128,7 @@ def _proof_merge(proofs: list, cat: dict) -> dict | None:
             "axes": {k: v for k, v in axes.items() if v and v != [cat["defaults"][k]]}}
 
 
-def _proof_suggest(title: str | None, files: list[str] | None, cat: dict, scope: str = "inklyne") -> list[str]:
+def _proof_suggest(title: str | None, files: list[str] | None, cat: dict, scope: str = "product") -> list[str]:
     """The catalogue's types for `scope` whose `suggest` holds for this title and these files (None: unknown, an issue's): each criterion read must hold; a
     criterion that cannot be read is skipped, and a hint with none read proposes nothing. Title types: `!type` excludes it, a plain `type` requires one."""
     m = re.match(r"\s*([A-Za-z]+)(?:\([^)]*\))?!?:", title or "")

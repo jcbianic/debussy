@@ -23,12 +23,12 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch> [--agent <id>]` (what a resumed turn missed; that agent's own posts cut at 400 characters, with the file holding the rest), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat **→ Python: `core/src/guildery/service/converse.py`.** |
 | `bin/converse` | `bin/converse <agent> <thread>`: one turn of a Director conversation, resuming the thread's previous session while it is light and recent (see *Conversations*) **→ Python: `core/src/guildery/service/converse.py`.** |
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`core/prompts/builder.md`) **→ Python: `core/src/guildery/service/_build.py`.** |
-| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`core/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under inklyne's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before. A PR whose base is the head of an open PR (not `auto/*`) is a stack floor (proposal 2026-10-28-d1): a `Stack floor` line in the prompt (its review requests no ci-fast, reads the head's ledger only) and the marker `runtime/review-floor/pr<N>` (the PR below), removed by any other review **→ Python: `core/src/guildery/service/_work.py`.** |
+| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`core/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under the product's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before. A PR whose base is the head of an open PR (not `auto/*`) is a stack floor (proposal 2026-10-28-d1): a `Stack floor` line in the prompt (its review requests no ci-fast, reads the head's ledger only) and the marker `runtime/review-floor/pr<N>` (the PR below), removed by any other review **→ Python: `core/src/guildery/service/_work.py`.** |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree **→ Python: `core/src/guildery/service/pull_requests.py` (`size`); the script is now a thin Python launcher (no `.bash`).** |
 | `bin/sweep` | run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start waiting in `runtime/spawn-queue/` with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/guildery spawn` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail. A stack floor turned root (marker `runtime/review-floor/pr<N>`, base now the release) whose head was rewritten is not carried over: sweep starts `bin/pr-review`, whose review requests the ci-fast; sweep never requests one **→ Python (no longer bash-only): `core/src/guildery/service/_work.py`.** |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). A deploy (`up`, `refresh`'s job) runs as a transient service `guildery-stack-*` with the Guildery's environment, never its starter's. See *Live stacks* **→ Python: `core/src/guildery/service/stacks.py`.** |
-| `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/inklyne` (`--reference INKLYNE_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
-| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `INKLYNE_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
+| `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/the product` (`--reference PRODUCT_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
+| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `PRODUCT_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release **→ Python: `core/src/guildery/service/stack_portal.py`.** |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots)**→ Python: `core/src/guildery/service/demo.py`.** |
 | `bin/passwd` | the console's login (the v2's; the v1 read the same file): asks the identifier (default `director`) and the password twice, hidden (never on the command line), then writes `runtime/console.auth` {user, salt, hash (PBKDF2-SHA256, 300 000 rounds), secret} at once, 0600; a new salt and secret each time, so every device logs in again; the same bytes `bin/console passwd` wrote, either reads the other's. Exit 0 set, 1 refused or given up (nothing written), 2 an argument **→ Python: `core/src/guildery/service/console_login.py`, rule `domain/password.py`; no `.bash` (ported out of `bin/console`).** |
@@ -293,7 +293,7 @@ and 3' instance-prs (its pass stays due), `bin/compact weekly` and
 `production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
 and `/api/idea` (`later` and `close` stay) and shows a header pill and a frozen
-board (`state.improve_off`). The pause concerns the Guildery board's cards only (journal context `''`, or any context that is not `[a-z0-9]+`; `limits.board_of`): an Inklyne card goes on (the tick's cards step, its `card-<id>` session, the orchestrator's journal lines, Go, reframe and arming, the Director's answers on the gateway); supervision and landing stay held for now. Not concerned: product work on inklyne, conversations,
+board (`state.improve_off`). The pause concerns the Guildery board's cards only (journal context `''`, or any context that is not `[a-z0-9]+`; `limits.board_of`): a product-context card goes on (the tick's cards step, its `card-<id>` session, the orchestrator's journal lines, Go, reframe and arming, the Director's answers on the gateway); supervision and landing stay held for now. Not concerned: product work on the product, conversations,
 governor turns, the nightly `compact daily`. The Director
 lifts it by the switch (`POST /api/improve {off: false}`) or by deleting the file
 (git-ignored, data layer).
@@ -326,7 +326,7 @@ Director tests a release from his own machine (Director 2026-09-26/27):
   `guildery.conf`, restart the portal and stack units, then run on his machine
   the command `bin/stack tunnel` prints (`ssh -N -L 8903:… -L 3200:… …`; it
   lists every stack's port, re-run after a new release appears).
-- **What:** a detached worktree `$INKLYNE_DIR/.claude/worktrees/live-<slug>` at
+- **What:** a detached worktree `$PRODUCT_DIR/.claude/worktrees/live-<slug>` at
   the branch tip, a `nuxt build` (production, like `make qa`; it gets the preview-stack badge's `NUXT_PUBLIC_PREVIEW_STACK_{BRANCH,COMMIT,CHECKLIST}`: release branch, 7-char commit, `runtime/stacks/<slug>/checklist.json` or `[]`), uvicorn without
   reload, DB `live_<release>` on the dev Postgres (`:5334`). The backend reads
   the Director's `backend/.env` for third-party keys (AI, Stripe test, Google)
@@ -632,7 +632,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   GitHub), the **ledger** (the branch head is a commit touching only
   `docs/architecture/metrics-history.md` and adding a row to it, on a parent
   with a green full `make ci` on a clean tree: `logs/ci/runs/<sha>.full` in
-  any worktree of `INKLYNE_DIR`), the **release notes**
+  any worktree of `PRODUCT_DIR`), the **release notes**
   (`frontend/content/release-notes/v<x.y.z>.md` + `.en.md` present, no commit
   changing more than docs since their last edit; « Les notes couvrent ces
   changements » records his word for those in
@@ -647,7 +647,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   `core/etc/copy-lexicon.json`, in those notes nor in the landings of its
   scope the branch changes since `main`: `bin/lib/copy_lexicon.py`; a hit is
   red with file:line, past releases' notes are not read). The console
-  fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
+  fetches the release branches into `PRODUCT_DIR` at each GitHub read. «
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
   again, re-checks, then `gh pr merge --squash --match-head-commit <head he
   saw>` (a squash, one commit in main, never a merge commit) and leaves the
@@ -707,7 +707,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   « Déposer une idée » arms one, whose session frames the idea
   (`instance/guildery/departments/ops/charter.md` § *Frame an idea* is its schema), asks in the card
   if unclear, then builds it in a worktree that the tick lands (AGENTS.md); an
-  idea for a production context (Tempo, Data) is refused, « ce board n'a pas
+  idea for a production context (declared by the instance) is refused, « ce board n'a pas
   encore de chemin orchestré », nothing written. The Director's answers
   (*Go*, *Recadrer*, *Fermer*, a reply to a question) are lines of the card's
   journal, not mail. A card stays *en cours* while its session runs or waits,
@@ -748,8 +748,8 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   beside B (scroll in sync at 100 %, « ▶ A et B » starts two videos together),
   « Superposer » wipes capture B over A. Files are served with an ETag and
   byte ranges, so switching back costs nothing and videos seek.
-- **Départements → roadmap**: a head claims an inklyne issue with
-  `gh issue edit N -R jcbianic/inklyne --add-label dept:<id>,roadmap`; its page
+- **Départements → roadmap**: a head claims a product issue with
+  `gh issue edit N -R <product repo> --add-label dept:<id>,roadmap`; its page
   lists it as à venir / en cours / livré (rules: `instance/guildery/departments/README.md` § *Roadmap claims*).
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
@@ -1014,7 +1014,7 @@ rage clicks (≥ 3 on one target within 2 s), errors, and back-and-forth
 ```bash
 bin/usage                                  # week used vs allowed, 5h window
 bin/guildery ps -a                         # what ran / is running, with cost
-bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$INKLYNE_DIR" -- "…"
+bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$PRODUCT_DIR" -- "…"
 bin/guildery stop 575b                     # id prefix is enough
 bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same Claude Code session, cwd, model
 bin/guildery tell 8cea57ea -- "…"           # the Director's way in: now, or when its run ends
@@ -1047,19 +1047,19 @@ still in the engine's tree until the next slices (`docs/operating/instances.md`
 `$INSTANCE_DIR/instance.conf` (`GUILDERY_INSTANCE_CONF` names another path)
 points the engine at an instance's product and brand; `guildery.conf` sources
 it just before the secrets, so every script and the console read it and it
-overrides any value above. Its keys: `INKLYNE_DIR` and `INKLYNE_REPO` (the
+overrides any value above. Its keys: `PRODUCT_DIR` and `PRODUCT_REPO` (the
 product's checkout and GitHub repo; names kept for now), `PRODUCT_NAME` and
 `PRODUCT_PITCH` (how the console's prompts name the product: « le Director
-d'Inklyne (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
+du produit (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
 (the page whose `data-version` marks a release live), `INSTANCE_NAME` and
 `INSTANCE_TAGLINE` (the console's brand and tab title, « Mauricio · powered by
 Debussy »; empty tagline: none). No file: the defaults in `guildery.conf`.
 
 Vocabulary. **Debussy** is the engine: the « cœur » of guildery#1, formerly
 `guildery_core` there (no code of its own yet, so no identifier is renamed).
-**Guildery** is Inklyne's instance of it, **Mauricio** the second; an instance
+**Guildery** is the first instance of it, **Mauricio** the second; an instance
 sets only `INSTANCE_NAME`, the tagline « powered by Debussy » is the default.
-`inklyne/.debussy/` is something else: the folder the former Debussy tool left
+`<product>/.debussy/` is something else: the folder the former Debussy tool left
 in the product; it does not change, stays the L1 strategy source
 (`instance/guildery/norms/L2-priorities.md`, `README.md`) and is not the engine.
 
@@ -1098,7 +1098,7 @@ an optional `roles` object that sets, for that board only, what a role runs on:
 - **Reading**: `GET /api/roles` (console v2, `core/console2/MAPPING.md` § 31) serves each
   value with its source and its state per board: inherited, overridden, disabled
   here, disabled by the template, re-enabled here. A board whose `status` is
-  `declared-not-wired` (Tempo and Data today) is shown with its overrides, never
+  `declared-not-wired` (an instance's contexts) is shown with its overrides, never
   as applied: while no launch passes a board (`LAUNCH_PASSES_BOARD` in
   `service/role_settings.py`, false), every board's overrides are `applied: false`
   with « aucun lancement ne passe encore ce board », and the page says they have no
@@ -1113,5 +1113,5 @@ the Guildery: `docs/operating/instances.md`.
   If it changes, `bin/usage` reports "unknown" and pacing stops being enforced.
 - **Governor can spawn work since 2026-09-26 09:42** (Director lifted the
   no-repo-write rule): it edits/tags PRs, merges, and spawns builder/reviewer
-  sessions in inklyne. `bin/sweep` (added same day) feeds it stalled PRs; since
+  sessions in the product. `bin/sweep` (added same day) feeds it stalled PRs; since
   2026-09-27 the drive/digest wakes make it start work and report on its own.

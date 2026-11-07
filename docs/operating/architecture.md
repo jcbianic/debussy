@@ -168,7 +168,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `land.py` | atterrir une branche de la Guildery dans `main`, une à la fois (étapes, événements `land.*`, codes 0 à 5 ; un seul commit de squash par atterrissage, poussé sur `land/<slug>-<sha7>`, fusionné par une PR GitHub puis `main` tiré ; GitHub injoignable : 1, jamais de repli local ; le revert du code 5 passe aussi par une PR) | `Land`: `open`, `land`, `full_suite`, `status` | `bin/land` (ancien bash : `bin/land.bash`) |
 | `heartbeat.py` | les pas du tick, dans un seul processus par passe | `Heartbeat`: `open`, `steps`, `step`, `run`, `exports` | `bin/tick`, étapes 1 à 4b (voir 3.5) |
 | `sync.py` | pousser `main` vers origin, sous le verrou des atterrissages | `Sync`: `open`, `run` | `bin/sync` |
-| `stacks.py` | une pile vivante inklyne par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
+| `stacks.py` | une pile vivante du produit par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
 | `stack_portal.py` | les piles vues par le Directeur et la connexion à l'une d'elles | `Portal`: `open`, `token`, `bind`, `port`, `stacks`, `listing`, `url`, `tunnel`, `login`, `admit` | `bin/stack-portal` |
 | `demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
 | `voice.py` | la dictée et la lecture à voix haute (extension Voix, `core/etc/modules.json` id `voix`), sans HTTP : verrous (le GPU n'en sert qu'un), replis « un seul coup », événements `voice.*`, le statut de chaque échec | `Voice`: `open`, `parse_from`, `transcribe`, `speak_request`, `speak`, `warm`, `close` (`Refused` avant le premier morceau, `Cut` après) | les routes `/api/transcribe`, `/api/speak`, `/api/voice/warm` de la console v1 |
@@ -229,7 +229,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 `bin/tick` (830 lignes) n'est PAS entièrement porté. Dans `main` :
 
 - Portés (`service/heartbeat.py`, groupes `_tick_*`, entrée `api/cli/tick.py`) : reconcile (1), observe (1b), verify (1c), route (2), flush (2b),
-  land (2c ; saute les cartes à contexte, que `bin/land` ne prend jamais), pr (2c, dans `_tick_land` : la PR d'une carte à contexte prête, inerte tant que le contexte est `declared-not-wired` ou `INKLYNE_DIR` vide, liste blanche d'argv dont le seul push est sa branche `<id>-<tag>-<slug>` (celle du worktree que `card build` a coupé dans `INKLYNE_DIR/.worktrees`), une notification par tête de branche), pause (3), build (3'), cards (3'', corvée des cartes orchestrées), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
+  land (2c ; saute les cartes à contexte, que `bin/land` ne prend jamais), pr (2c, dans `_tick_land` : la PR d'une carte à contexte prête, inerte tant que le contexte est `declared-not-wired` ou `PRODUCT_DIR` vide, liste blanche d'argv dont le seul push est sa branche `<id>-<tag>-<slug>` (celle du worktree que `card build` a coupé dans `PRODUCT_DIR/.worktrees`), une notification par tête de branche), pause (3), build (3'), cards (3'', corvée des cartes orchestrées), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
 - Restent en bash dans `bin/tick` : le déroulé de la passe, le verrou, `--dry-run` côté bash, les pas 5 (sweep, brief, étapes de
   release, publish, drive…) et 6 (garde du gouverneur et son run d'ops). Le port est en cours de finalisation par un autre agent ;
   relire `bin/tick` et `service/heartbeat.py` avant de s'appuyer sur ce paragraphe.
@@ -301,11 +301,11 @@ et des scripts que le port n'a pas touchés (`bin/observe`, `bin/publish`, `bin/
 `bin/voice`, `bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
 `verify_queue`, `asks`, `roster`, …). `bin/lib/verify_queue.py` n'est qu'une cale : `import verify_queue` rend le module `service/_verify_queue.py` lui-même (pas une copie) pour `bin/release-watch`, `bin/lib/factory.py`, la passerelle et les tests.
 
-## 6b. Cartes orchestrées d'un contexte produit (Inklyne, carte 2026-11-06-d1)
+## 6b. Cartes orchestrées d'un contexte produit (carte 2026-11-06-d1)
 
-Le board Inklyne (`instance/guildery/contexts/inklyne.json`, `status: wired`) porte des cartes orchestrées : toute idée y en arme une (il n'y a plus de mode des cartes). Les coutures :
+Le board d'un contexte produit (`instance/<id>/contexts/<contexte>.json`, `status: wired`) porte des cartes orchestrées : toute idée y en arme une (il n'y a plus de mode des cartes). Les coutures :
 - **Armement** : le board est vide (`board.issues` et `board.prs` à `false`) ; les Entrées (sans projet) sont le seul dépôt, une carte n'existe qu'armée par le Directeur (`ProposalFlow._arm` écrit le contexte). Une carte produit a pour branche `<carte>-g2-<titre>` (`branches.tag`), seule adoptée par ce board (`production._matches`).
-- **Construction** : `CardJournal.build` crée le worktree dans `$INKLYNE_DIR/.worktrees/<carte>-g2-<titre>` depuis `origin/<pr_target>` après un fetch seul ; `_tick_cards` ajoute `orchestrator-context.md`, les règles `deny` (`git push`, `gh pr merge`, depuis `never`) et le dossier produit (`Launch.permissions`, fusionnées dans `--settings`) ; refus si le contexte n'est pas câblé, `INKLYNE_DIR` vide ou le dossier absent ; `_tick_land` ignore ces cartes.
+- **Construction** : `CardJournal.build` crée le worktree dans `$PRODUCT_DIR/.worktrees/<carte>-g2-<titre>` depuis `origin/<pr_target>` après un fetch seul ; `_tick_cards` ajoute `orchestrator-context.md`, les règles `deny` (`git push`, `gh pr merge`, depuis `never`) et le dossier produit (`Launch.permissions`, fusionnées dans `--settings`) ; refus si le contexte n'est pas câblé, `PRODUCT_DIR` vide ou le dossier absent ; `_tick_land` ignore ces cartes.
 - **Livraison** : après `ready` et le validate du Directeur, le moteur (jamais la session) pousse la branche, une fois, sans force, et ouvre une PR brouillon vers `pr_target` (`runtime/cards/<id>.pr.json`) ; il refuse si `origin` a déjà une branche `<carte>-g2-*`. Le merge reste manuel.
 
 Écarts connus :

@@ -11,7 +11,7 @@ has no time to read waits for days. Neither is a good card.
 ## Who reads the card
 The Director: owns intent, reviews in one or two short slots a day
 (`instance/guildery/constitution.md`), on a phone as often as at a desk. He knows the product
-(inklyne) and its vocabulary, but not what the Guildery saw this morning: he
+(the product) and its vocabulary, but not what the Guildery saw this morning: he
 has not read the issue, the PR, the shape file or the journal behind the ask.
 He answers in French; write the card in French.
 

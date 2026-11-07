@@ -2,7 +2,7 @@
 """verify — the single-slot verification queue (design: docs/operating/verify-queue.md).
 
 Agents ask the queue for `make ci-fast` on a PR instead of running it: one run
-at a time on the machine, a commit already green is answered from inklyne's CI
+at a time on the machine, a commit already green is answered from the product's CI
 ledger, the same commit queued twice is one run.
 
   verify request <pr> [--wait|--no-wait] [--repeat N]
@@ -50,7 +50,7 @@ ledger, the same commit queued twice is one run.
                                            the console; `request`, `release`, `deps`, `auto` kick it too
   verify status [--json]                   queue depth, the run in the slot, wait times, « à l'arrêt »
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
-                                           any inklyne worktree) into the results (bin/tick, each pass)
+                                           any product worktree) into the results (bin/tick, each pass)
   verify auto-scan                         each open PR auto/<lot> → main (label auto), not a draft nor
                                            conflicting, whose head contains origin/main: `verify auto
                                            <lot>` once per head, a refused/error/stale one again after

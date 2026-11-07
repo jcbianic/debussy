@@ -14,7 +14,7 @@ from guildery_gateway.paths import CODE_ROOT
 
 from guildery_gateway.models import EffectiveSettingsView, SettingKeyView, SettingValueView, SettingsSchemaView
 
-GENERAL = ["INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "INKLYNE_REPO", "INKLYNE_DIR",
+GENERAL = ["INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "PRODUCT_REPO", "PRODUCT_DIR",
            "RELEASE_NOTES_URL", "ENGINE_REPO", "CONSOLE_PORT", "CONSOLE2_PORT", "CONSOLE2_TLS"]
 CONF = CODE_ROOT / "guildery.conf"
 CONTRACT = Path(__file__).resolve().parents[2] / "contract/contract/settings.ts"
@@ -86,23 +86,23 @@ def test_instance_conf_wins_at_its_last_line(client, instance_conf, monkeypatch)
                                   "editable": False, "why": "unavailable"}
     assert v["PRODUCT_NAME"]["value"] == "Mauricio" and v["PRODUCT_NAME"]["source"] == "instance.conf:3"
     assert v["CONSOLE2_TLS"]["value"] == "auto" and v["CONSOLE2_TLS"]["layer"] == "instance"
-    assert v["INKLYNE_REPO"]["layer"] == "core"
+    assert v["PRODUCT_REPO"]["layer"] == "core"
     assert client.get("/api/settings").json()["envOverrides"] == []
 
 
 def test_the_gateway_environment_counts_only_where_guildery_conf_reads_it(client, monkeypatch):
     monkeypatch.setenv("CONSOLE2_PORT", "3999")
-    monkeypatch.setenv("INKLYNE_DIR", "/srv/produit")
+    monkeypatch.setenv("PRODUCT_DIR", "/srv/produit")
     monkeypatch.setenv("CONSOLE_PORT", "")              # vide : ${CONSOLE_PORT:-…} prend la valeur de guildery.conf
     monkeypatch.setenv("INSTANCE_NAME", "Ignoré")       # INSTANCE_NAME="Guildery" ne lit pas l'environnement
     body = client.get("/api/settings").json()
     v = {x["key"]: x for x in body["values"]}
     assert v["CONSOLE2_PORT"] == {"key": "CONSOLE2_PORT", "value": 3999, "layer": "env", "source": "env CONSOLE2_PORT",
                                   "editable": False, "why": "unavailable"}
-    assert v["INKLYNE_DIR"]["value"] == "/srv/produit" and v["INKLYNE_DIR"]["layer"] == "env"
+    assert v["PRODUCT_DIR"]["value"] == "/srv/produit" and v["PRODUCT_DIR"]["layer"] == "env"
     assert v["CONSOLE_PORT"]["layer"] == "core" and str(v["CONSOLE_PORT"]["value"]) == bash_value("CONSOLE_PORT")
     assert v["INSTANCE_NAME"]["layer"] == "core" and v["INSTANCE_NAME"]["value"] == "Guildery"
-    assert body["envOverrides"] == ["INKLYNE_DIR", "CONSOLE2_PORT"]   # dans l'ordre de l'onglet
+    assert body["envOverrides"] == ["PRODUCT_DIR", "CONSOLE2_PORT"]   # dans l'ordre de l'onglet
 
 
 def test_reading_writes_nothing_in_the_state(client):

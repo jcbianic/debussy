@@ -95,7 +95,7 @@ class Review(Case):
         [(argv, prompt)] = self.calls
         self.assertEqual(argv[1:], ["spawn", "review-12", "--item", "pr-12", "--release", "release/1.5.0", "--dept", "qa",
                                    "--item", "issue-7", "--cwd", str(wt), "--prompt-file", argv[argv.index("--prompt-file") + 1], "--force"])
-        self.assertTrue(prompt.startswith("Review inklyne PR #12 (7-fix-thing)\n\nREVIEWER PROMPT\n\n## This run\n"))
+        self.assertTrue(prompt.startswith("Review product PR #12 (7-fix-thing)\n\nREVIEWER PROMPT\n\n## This run\n"))
         self.assertIn("- Release branch: release/1.5.0\n", prompt)
         self.assertNotIn("Stack floor", prompt)
 
@@ -376,7 +376,7 @@ class Build(Case):
         self.assertEqual(spawn[-4:], ["--budget", "10", "--effort", "xhigh"])
         self.assertIn("effort xhigh (label effort:large, réglage high)", self.errs)
         prompt = self.calls[-1][1]
-        self.assertTrue(prompt.startswith("Build inklyne #7 on 7-x (frontend-dev)\n\nBUILDER PROMPT\n\n## This run\n"))
+        self.assertTrue(prompt.startswith("Build product #7 on 7-x (frontend-dev)\n\nBUILDER PROMPT\n\n## This run\n"))
 
     def test_the_effort_steps_are_bounded_and_an_explicit_one_wins(self):
         self.build("7", "7-x", "dev", "--effort", "low")

@@ -16,7 +16,7 @@ from tests.guildery.test_sessions import CONF, Case  # noqa: E402
 class Drain(Case):
     def setUp(self):
         super().setUp()
-        self.build(CONF.replace('SPAWN_GAP_S="0"', 'SPAWN_GAP_S="180"') + 'INKLYNE_REPO="o/inklyne"\n')
+        self.build(CONF.replace('SPAWN_GAP_S="0"', 'SPAWN_GAP_S="180"') + 'PRODUCT_REPO="o/inklyne"\n')
         self.q = self.home / "runtime/spawn-queue"
         self.cwd = self.home / "wt"
         self.cwd.mkdir()

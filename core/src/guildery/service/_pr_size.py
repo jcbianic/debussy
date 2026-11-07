@@ -1,5 +1,5 @@
 """_pr_size: `Sizer`, the size of a product PR (private helper of service/pull_requests.py): measured on its diff (the lines of
-code inklyne's loc-history counts, not the comments), then written as the box the domain rule makes (guildery.domain.pr_size)
+code the product's loc-history counts, not the comments), then written as the box the domain rule makes (guildery.domain.pr_size)
 and put in the PR body. Takes the `Github` and `Git` ports and the caps it is given; reads nothing of `PullRequests`."""
 from __future__ import annotations
 
@@ -31,12 +31,12 @@ def _show(git: Git, rev: str, path: str) -> str:
 class Sizer:
     """How much product code a PR really adds. One verb: `size`."""
 
-    def __init__(self, *, github: Github, git: Callable[[Path | str], Git], inklyne: Path, release_branch: str,
+    def __init__(self, *, github: Github, git: Callable[[Path | str], Git], product: Path, release_branch: str,
                  max_app_loc: int, max_total_loc: int, max_files: int, loc_tools: tuple[Callable, Callable] | None = None):
-        """`git(path)`: the Git port on a checkout; `inklyne`: the product checkout (its scripts/loc-history is the
-        measure's tooling); the three caps are the box's thresholds; `loc_tools`: (classify, comment_counter) of inklyne's
+        """`git(path)`: the Git port on a checkout; `product`: the product checkout (its scripts/loc-history is the
+        measure's tooling); the three caps are the box's thresholds; `loc_tools`: (classify, comment_counter) of the product's
         scripts/loc-history, loaded on first use when not given."""
-        self._github, self._git_for, self._inklyne = github, git, inklyne
+        self._github, self._git_for, self._product = github, git, product
         self._release_branch = release_branch
         self._caps = {"max_app_loc": max_app_loc, "max_total_loc": max_total_loc, "max_files": max_files}
         self._loc_tools = loc_tools
@@ -54,7 +54,7 @@ class Sizer:
             m = self._measure(git, merge_base, "HEAD")
             return SizeReport(box_rules.box(m, **self._caps), m)
         info = self._github.pr(pr, "baseRefName,headRefOid,body")
-        git = self._git_for(self._inklyne)
+        git = self._git_for(self._product)
         git.fetch(info["baseRefName"], f"pull/{pr}/head")
         merge_base = git.read("merge-base", f"origin/{info['baseRefName']}", info["headRefOid"])
         m = self._measure(git, merge_base, info["headRefOid"])
@@ -69,8 +69,8 @@ class Sizer:
 
     def _tools(self) -> tuple[Callable, Callable]:
         if self._loc_tools is None:
-            sys.path.insert(0, str(self._inklyne / "scripts" / "loc-history"))
-            from collect_loc_history import classify   # inklyne's own, so the numbers match its report
+            sys.path.insert(0, str(self._product / "scripts" / "loc-history"))
+            from collect_loc_history import classify   # the product's own, so the numbers match its report
             from pr_metrics import _comment_counter
             self._loc_tools = (classify, _comment_counter)
         return self._loc_tools

@@ -1,4 +1,4 @@
-"""bin/ci-prep's entry point: get an inklyne worktree ready for `make ci`.
+"""bin/ci-prep's entry point: get a product worktree ready for `make ci`.
 
 Progress goes to stderr; stdout gets one JSON line {"prep": {step: ok|réparé|échec}, "failed": step|null,
 "detail": text|null}. Exit 0 ready, 1 a step failed, 2 usage.

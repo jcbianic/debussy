@@ -95,9 +95,9 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.inklyne = self.home / "inklyne"
+        self.product = self.home / "inklyne"
         self.cfg = Config(home=self.home, code=Path("/code"), stacks=self.home / "runtime/stacks", logs=self.home / "runtime/logs",
-                          runtime=self.home / "runtime", inklyne_dir=self.inklyne, inklyne_repo="owner/inklyne", host="demo.lan",
+                          runtime=self.home / "runtime", product_dir=self.product, product_repo="owner/inklyne", host="demo.lan",
                           fe_base=3200, be_base=8200, pg="postgresql://pg/x")
         self.git, self.gh, self.run, self.host, self.told, self.healthy = FakeGit(), FakeGithub(), Run(), FakeHost(), [], [True]
         self.store = StateStore(self.home, clock=lambda: NOW)
@@ -115,7 +115,7 @@ class Case(unittest.TestCase):
         d = self.cfg.stacks / rel.replace(".", "-")
         d.mkdir(parents=True, exist_ok=True)
         (d / "env").write_text(f"RELEASE={rel}\nBRANCH=release/{rel}\nINDEX=0\nFE_PORT=3200\nBE_PORT=8200\nDB=live_{rel.replace('.', '_')}\n"
-                               f"WORKTREE={self.inklyne}/.claude/worktrees/live-{rel.replace('.', '-')}\nSECRET_KEY=s\nDEBUG_SECRET=dbg\n")
+                               f"WORKTREE={self.product}/.claude/worktrees/live-{rel.replace('.', '-')}\nSECRET_KEY=s\nDEBUG_SECRET=dbg\n")
         if deployed:
             (d / "deployed").write_text(deployed + "\n")
             (d / "attempted").write_text(deployed + "\n")
@@ -183,9 +183,9 @@ class Refresh(Case):
         self.release("1.6.0", TIP)       # squash-merged: a merged release PR
         self.git.ancestors, self.gh.milestones, self.gh.merged = {"1.5.0", "1.2.0"}, ["1.5.0"], {"release/1.6.0"}
         self.stack_dir("1.2.0", deployed=TIP)
-        (self.inklyne / ".claude/worktrees/live-1-2-0").mkdir(parents=True)
+        (self.product / ".claude/worktrees/live-1-2-0").mkdir(parents=True)
         self.assertEqual(self.deploys(), ["1.5.0"])
-        self.assertEqual([c for c in self.git.calls if c[0] == "drop"], [("drop", str(self.inklyne / ".claude/worktrees/live-1-2-0"))])
+        self.assertEqual([c for c in self.git.calls if c[0] == "drop"], [("drop", str(self.product / ".claude/worktrees/live-1-2-0"))])
         self.assertFalse((self.cfg.stacks / "1-2-0").exists())
         self.assertIn("Live stack 1.2.0 removed", self.told[0])
         self.assertTrue(self.told[0].startswith("---\nping: false\n---\n"))
@@ -242,7 +242,7 @@ class Up(Case):
     def setUp(self):
         super().setUp()
         self.release(REL, TIP)
-        wt = self.inklyne / f".claude/worktrees/live-{REL.replace('.', '-')}"
+        wt = self.product / f".claude/worktrees/live-{REL.replace('.', '-')}"
         (wt / "frontend/.output").mkdir(parents=True)
         (wt / "frontend/.output/index.mjs").write_text("x")
 
@@ -258,9 +258,9 @@ class Up(Case):
         self.assertEqual(json.loads((d / "status.json").read_text())["status"], "up")
         self.assertEqual(json.loads((d / "status.json").read_text())["detail"], f"{TIP[:8]} Add the thing")
         self.assertTrue((d / "output/index.mjs").exists())
-        self.assertEqual((d / "personas").read_text().splitlines()[0], "app-fr|demo-app-fr@inklyne-demo.com|App demo fr")
+        self.assertEqual((d / "personas").read_text().splitlines()[0], "app-fr|demo-app-fr@demo.example|App demo fr")
         self.assertEqual(len((d / "personas").read_text().splitlines()), 4)
-        self.assertIn(("worktree", str(self.inklyne / ".claude/worktrees/live-1-3-14"), TIP, True), self.git.calls)
+        self.assertIn(("worktree", str(self.product / ".claude/worktrees/live-1-3-14"), TIP, True), self.git.calls)
         self.assertEqual(self.host.calls, [("restart", (UNIT,), 0)])
         self.assertIn("is up at", self.told[0])
         self.assertTrue(any(a[:2] == ["nice", "-n"] for a in self.run.argvs()))
@@ -370,7 +370,7 @@ class RunUnit(Case):
 class DownAndRemove(Case):
     def test_down_stops_the_unit_and_says_stopped_rm_drops_everything(self):
         d = self.stack_dir(deployed=TIP)
-        (self.inklyne / ".claude/worktrees/live-1-3-14").mkdir(parents=True)
+        (self.product / ".claude/worktrees/live-1-3-14").mkdir(parents=True)
         r = self.stacks().down(f"release/{REL}")
         self.assertEqual((r.out, self.run.argvs("systemctl")), (f"{REL}: stopped\n", [["systemctl", "--user", "stop", UNIT]]))
         self.assertEqual(json.loads((d / "status.json").read_text())["status"], "stopped")
@@ -420,7 +420,7 @@ class Login(Case):
         p.login("1-3-14", "")
         self.assertEqual(self.posts[1][1]["email"], "demo-app-fr@inklyne-demo.com")
         p.login("1-3-14", "new")
-        self.assertEqual(self.posts[2][1], {"email": "director+1700000000@inklyne-demo.com", "name": "New writer"})
+        self.assertEqual(self.posts[2][1], {"email": "director+1700000000@demo.example", "name": "New writer"})
 
     def test_refusals_carry_their_status(self):
         p = self.portal(post=self.post)

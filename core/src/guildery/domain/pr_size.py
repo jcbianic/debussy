@@ -1,10 +1,10 @@
 """pr_size: the size box of a product PR, and its place in the PR body.
 
-Pure rules, no I/O. The service measures the diff (`service/_pr_size.py`: git, inklyne's own line classification); this
+Pure rules, no I/O. The service measures the diff (`service/_pr_size.py`: git, the product's own line classification); this
 module says what the numbers mean against the caps and how they are written. `measured` is
 {rows: {backend, frontend, mcp, app_other, tests, docs, tooling: [added, removed]}, app: [a, d], total: [a, d], files}.
 
-Public interface: box, upsert, changed_numbers; constants APP_ROWS (the rows that count as app code, by inklyne's
+Public interface: box, upsert, changed_numbers; constants APP_ROWS (the rows that count as app code, by the product's
 category), TEST_CATEGORIES.
 """
 from __future__ import annotations

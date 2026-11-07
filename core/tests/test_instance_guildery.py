@@ -42,7 +42,7 @@ class GuilderyInstance(unittest.TestCase):
 
     def test_name_product_and_own_ports(self):
         name, product, repo, inst, roster, c2, gw = self.conf(
-            "INSTANCE_NAME", "PRODUCT_NAME", "INKLYNE_REPO", "INSTANCE_DIR", "ROSTER", "CONSOLE2_PORT", "GATEWAY_PORT")
+            "INSTANCE_NAME", "PRODUCT_NAME", "PRODUCT_REPO", "INSTANCE_DIR", "ROSTER", "CONSOLE2_PORT", "GATEWAY_PORT")
         self.assertEqual((name, product, repo), ("Guildery", "Inklyne", "jcbianic/inklyne"))
         self.assertEqual(inst, f"{self.home}/instance/guildery")
         # no department of its own: the engine's roster applies

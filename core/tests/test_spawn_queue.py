@@ -38,7 +38,7 @@ class SpawnQueue(unittest.TestCase):
         self.env.update(GUILDERY_HOME=str(h), GUILDERY_INSTANCE_CONF=str(conf), PATH=str(self.path), TZ="UTC",
                         SECRETS_FILE=str(h / "absent.env"), GUILDERY_CACHE=str(h / "cache"),
                         CLAUDE_CREDENTIALS=str(h / "absent/credentials.json"), PI_CODING_AGENT_DIR=str(h / "omp"),
-                        INKLYNE_DIR=str(h / "absent/inklyne"))
+                        PRODUCT_DIR=str(h / "absent/inklyne"))
         self.queue = h / "runtime/spawn-queue"
         # A chantier started a minute ago: review-7's start waits in the queue.
         self.last_start(60)

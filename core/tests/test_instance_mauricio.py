@@ -32,8 +32,8 @@ class Mauricio(unittest.TestCase):
 
     def test_name_roster_modules(self):
         name, product, inst, roster, off, repo, pdir, base = self.conf(
-            "INSTANCE_NAME", "PRODUCT_NAME", "INSTANCE_DIR", "ROSTER", "MODULES_OFF", "INKLYNE_REPO",
-            "INKLYNE_DIR", "DELIVERY_BASE")
+            "INSTANCE_NAME", "PRODUCT_NAME", "INSTANCE_DIR", "ROSTER", "MODULES_OFF", "PRODUCT_REPO",
+            "PRODUCT_DIR", "DELIVERY_BASE")
         self.assertEqual((name, product, repo), ("Mauricio", "Libon Tempo", "libon/Libon-Tempo"))
         # Delivery is direct onto staging, and the checkout is the instance's own product's, never the
         # engine's default one (guildery.conf sets that default before instance.conf is read).

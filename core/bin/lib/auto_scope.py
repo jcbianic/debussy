@@ -57,7 +57,7 @@ def clean_scope(raw) -> list[str]:
         if len(e) > ENTRY_MAX or re.search(r"[\s\\*?\[\]]", e):
             raise ValueError(f"périmètre : « {e[:60]} » n'est pas un chemin (pas d'espace, de joker ni de \\, {ENTRY_MAX} caractères au plus)")
         if e.startswith("/") or any(s in ("", ".", "..") for s in e.removesuffix("/").split("/")):
-            raise ValueError(f"périmètre : « {e} » doit être relatif à la racine d'inklyne (ni / au début, ni . ou .., ni //)")
+            raise ValueError(f"périmètre : « {e} » doit être relatif à la racine du produit (ni / au début, ni . ou .., ni //)")
         if PROTECTED.search(e):
             raise ValueError(f"périmètre : « {e} » est un chemin protégé (L5 : auth, facturation, migrations, infra, prompts IA), jamais en auto")
         out.append(e)

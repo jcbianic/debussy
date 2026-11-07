@@ -88,7 +88,7 @@ class LockWait(unittest.TestCase):
     def service(self, **tuning) -> Verifier:
         t = Tuning(**{"run_timeout_s": {"fast": 2, "full": 2}, "lock_wait_max_s": 30, "kill_grace_s": 1, "pg_lock": self.lock,
                       "root_free_gib": lambda: 100.0, **tuning})
-        cfg = Config(home=self.root, state=self.root, inklyne=self.root / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
+        cfg = Config(home=self.root, state=self.root, product=self.root / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
                      runtime=self.root / "runtime", logs=self.root / "runtime/logs", inbox=self.root, outbox=self.root, auto_paths=(),
                      max_app_loc=0, max_total_loc=0, max_files=0, catalogue=self.root / "c.json", routine_runs=self.root / "r.jsonl",
                      tuning=t)

@@ -51,7 +51,7 @@ class Facts:
 
     def igit(self, *args: str) -> str:
         if self._o._git is None:
-            raise GitError("INKLYNE_DIR n'est pas réglé : pas de dépôt local")
+            raise GitError("PRODUCT_DIR n'est pas réglé : pas de dépôt local")
         return self._o._git.read(*args, strip=False)
 
     def _lexicon(self) -> dict:

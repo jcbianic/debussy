@@ -44,7 +44,7 @@ from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 import release_sync          # noqa: E402
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR")
 TRIED: dict = {}   # {version: release_sync result} of this scan, not done: start() spawns on it
 
 
@@ -57,7 +57,7 @@ def scripted(version: str, wt: Path, head: str) -> dict:
     """release_sync on the release's worktree; done: its request removed (and
     the wall); the last session's wall met again: status "wall", its request
     removed too, no session."""
-    res = release_sync.sync(version, head, wt=wt, checkout=C["INKLYNE_DIR"], repo=C["INKLYNE_REPO"])
+    res = release_sync.sync(version, head, wt=wt, checkout=C["PRODUCT_DIR"], repo=C["PRODUCT_REPO"])
     if res["status"] == "done":
         (RS.STRAIGHTEN / f"{version}.request").unlink(missing_ok=True)
         (RS.STRAIGHTEN / f"{version}.failed").unlink(missing_ok=True)
@@ -80,7 +80,7 @@ def scan_scripted() -> None:
         if not RS.VERSION.fullmatch(v) or not is_sync(v) or {f"straighten-{v}", f"sync-{v}"} & busy:
             continue
         try:
-            wt, head = RS.worktree(C["INKLYNE_DIR"], v, f"straighten-{v}")
+            wt, head = RS.worktree(C["PRODUCT_DIR"], v, f"straighten-{v}")
             res = scripted(v, wt, head)
         except RuntimeError as e:   # start() meets it again and says so
             print(f"sync-{v}: script: {e}")
@@ -99,7 +99,7 @@ def start(version: str) -> str:
     if busy:   # their worktree is shared: the request waits for the next tick
         raise RuntimeError(f"waits: {', '.join(sorted(busy))} running in its worktree")
     try:
-        wt, head = RS.worktree(C["INKLYNE_DIR"], version, f"straighten-{version}")
+        wt, head = RS.worktree(C["PRODUCT_DIR"], version, f"straighten-{version}")
     except RuntimeError as e:
         (RS.STRAIGHTEN / f"{version}.failed").write_text(str(e)[:500] + "\n")
         req.unlink(missing_ok=True)
@@ -112,7 +112,7 @@ def start(version: str) -> str:
     talk = RS.conversation(msgs, f"straighten-{version}")
     lines = [prompt_path(HOME, "straightener").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)"]
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`)"]
     br = RS.branch(version)
     lot = RS.AUTO_LOT.fullmatch(version)
     if sync:
@@ -120,7 +120,7 @@ def start(version: str) -> str:
         lines += ["- Mode: **sync** (remise à jour seulement, § Mode sync): bin/tick asked, `main` moved",
                   (f"- Auto lot: `{version}`, branch `{br}`, no milestone, head `{head}` (your `old`)" if lot else
                    f"- Release: `{version}`, branch `{br}`, head `{head}` (your `old`)"),
-                  f"- Product checkout: {C['INKLYNE_DIR']} (the PRs' worktrees: `.claude/worktrees/<branch>`)",
+                  f"- Product checkout: {C['PRODUCT_DIR']} (the PRs' worktrees: `.claude/worktrees/<branch>`)",
                   f"- Your worktree (working directory): {wt}",
                   f"- Write `{RS.STRAIGHTEN}/{version}.sync.json` (absolute: your working directory is the worktree)",
                   f"- The script tried first (bin/lib/release_sync.py) and stopped ({script['status']}): "
@@ -133,7 +133,7 @@ def start(version: str) -> str:
             checks = None
         prev = RS.read_doc(RS.STRAIGHTEN, version, "done")
         review = RS.read_doc(RS.REVIEWS, version, "findings")
-        ms = None if lot else RS.milestone(C["INKLYNE_REPO"], version)
+        ms = None if lot else RS.milestone(C["PRODUCT_REPO"], version)
         lines += [(f"- Auto lot: `{version}`, branch `{br}`, head `{head}`, no milestone" if lot else
                    f"- Release: `{version}`, branch `{br}`, head `{head}`, "
                    + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)")),

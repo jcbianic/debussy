@@ -78,7 +78,7 @@ class Conf(unittest.TestCase):
     def test_the_instances_conf_overrides_the_engines(self):
         s = Settings.load(ROOT, {**os.environ, "GUILDERY_INSTANCE": "mauricio", "GUILDERY_HOME": str(ROOT)})
         self.assertEqual(s.get("INSTANCE_DIR"), str(ROOT / "instance/mauricio"))
-        self.assertEqual(s.get("INKLYNE_REPO"), "libon/Libon-Tempo")
+        self.assertEqual(s.get("PRODUCT_REPO"), "libon/Libon-Tempo")
         self.assertEqual(s.get("DELIVERY_BASE"), "staging")
         self.assertEqual(s.words("MODULES_OFF")[:2], ["verify", "stacks"])
 

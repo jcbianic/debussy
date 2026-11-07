@@ -24,7 +24,7 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 
 def config(home: Path, **kw) -> Config:
     base = Config(
-        home=home, state=home, inklyne=home / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+        home=home, state=home, product=home / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
         runtime=home / "runtime", logs=home / "runtime/logs", inbox=home / "bridge/inbox", outbox=home / "bridge/outbox",
         auto_paths=("frontend/tests/", "backend/tests/"), max_app_loc=200, max_total_loc=400, max_files=15,
         catalogue=home / "core/etc/routines.json", routine_runs=home / "memory/log/routines.jsonl")
@@ -356,7 +356,7 @@ class Verify(Case):
         cases = {"dirty": (lambda: self.service().verify("request", "5"), "is dirty"),
                  "mode": (lambda: self.service().verify("request", "5", mode="full"), "mode full is refused"),
                  "no pr": (lambda: self.service().verify("request", "99"), "cannot resolve PR #99"),
-                 "no wt": (lambda: self.service(config=config(self.home, inklyne=self.home / "elsewhere")).verify("request", "5"), "no worktree for feat-x")}
+                 "no wt": (lambda: self.service(config=config(self.home, product=self.home / "elsewhere")).verify("request", "5"), "no worktree for feat-x")}
         for what, (ask, words) in cases.items():
             with self.subTest(what), self.assertRaises(Refused) as cm:
                 ask()

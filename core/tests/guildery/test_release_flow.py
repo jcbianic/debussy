@@ -25,7 +25,7 @@ from guildery.service.sessions import Sessions  # noqa: E402
 
 V = "1.6.0"
 WORKFLOWS = {"version": 1, "threads": {"grill": {"lead": "product", "holds": True, "voices": []}}, "roles": [], "topic_owners": [], "issue_gestures": {}}
-PROOFS = {"version": 1, "types": [{"id": "tests-verts", "for": ["inklyne"]}, {"id": "capture", "for": ["inklyne"], "axes": True}, {"id": "notes", "for": ["notes"]}]}
+PROOFS = {"version": 1, "types": [{"id": "tests-verts", "for": ["product"]}, {"id": "capture", "for": ["product"], "axes": True}, {"id": "notes", "for": ["notes"]}]}
 QUESTIONS = {"questions": [
     {"id": "q1", "theme": "portee", "owner": "design", "stakes": "high", "question": "Q ?", "approach": "faire",
      "options": [{"key": "A", "label": "Oui", "effect": "e"}], "recommendation": {"key": "A", "text": "parce que"}}]}
@@ -58,7 +58,7 @@ class Case(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
         self.live, self.github, self.clock, self.woken, self.mono = FakeLive(), FakeGithub("o/r"), Clock(), [], [100.0]
-        self.put("guildery.conf", 'INKLYNE_DIR="/work/inklyne"\n')
+        self.put("guildery.conf", 'PRODUCT_DIR="/work/inklyne"\n')
         settings, store = Settings.load(self.home, {}), StateStore(self.home)
         policy = Policy.from_docs(WORKFLOWS, None, PROOFS)
         sessions = Sessions(store, settings, FakeAgent(), Ledger(store, settings, home=self.home, clock=self.clock), home=self.home, policy=policy, clock=self.clock)

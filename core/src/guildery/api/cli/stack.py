@@ -1,4 +1,4 @@
-"""bin/stack's entry point: one live inklyne stack per open release/* branch (the work is `guildery.service.stacks.Stacks`, the
+"""bin/stack's entry point: one live product stack per open release/* branch (the work is `guildery.service.stacks.Stacks`, the
 listing and the portal link `guildery.service.stack_portal.Portal`; the arguments, texts and exit codes are the bash script's).
 
   stack ls                  every stack: release, URL, commit, status
@@ -23,7 +23,7 @@ from typing import Optional, Sequence
 from guildery.service.stack_portal import Portal
 from guildery.service.stacks import Result, Stacks
 
-HELP = """stack — one live inklyne stack per open release/* branch, reachable from the
+HELP = """stack — one live product stack per open release/* branch, reachable from the
 Director's machine, so he tests a release without asking for captures
 (Director 2026-09-26/27). The portal logs him in and switches releases.
 

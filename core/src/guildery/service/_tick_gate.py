@@ -129,7 +129,7 @@ def _prompt(p: Pass, x: Ports, path: Path) -> None:
     cv = x.converse
     text = (persona.read_text(errors="replace")
             + f"\n## Now\n{now.astimezone(timezone.utc).strftime('%F %H:%M')} UTC · {now.astimezone(PARIS).strftime('%a %F %H:%M')} Paris\n"
-            + f"- Release branch: `{g('RELEASE_BRANCH')}` · product repo: `{g('INKLYNE_REPO')}` (`gh -R {g('INKLYNE_REPO')} …`), checkout `{g('INKLYNE_DIR')}`\n"
+            + f"- Release branch: `{g('RELEASE_BRANCH')}` · product repo: `{g('PRODUCT_REPO')}` (`gh -R {g('PRODUCT_REPO')} …`), checkout `{g('PRODUCT_DIR')}`\n"
             + f"- Latest journal: `{latest}`\n"
             + "\n## Main chat so far (oldest first, already answered)\n\n"
             + cv.history(cv.current("dept-governor"), last=12)
