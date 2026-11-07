@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diagnosisAgent, voiceDiagnosis, SETUP_LOG } from "./voiceDiagnosis.ts";
-import { MAIL_TEXT_MAX } from "../../contract-guildery/releases.ts";
+import { MAIL_TEXT_MAX } from "../../contract-guildery/mail.ts";
 import type { VoiceExtView } from "../../contract-guildery/extensions.ts";
 
 const failed: VoiceExtView = { dir: "/g/runtime/voice", dictation: false, reading: false, gpu: "pas de GPU NVIDIA (nvidia-smi absent)", setup: { state: "failed", tail: ["error: Failed to build `nvidia-cublas-cu12`", "voice-setup: exit 1"] } };

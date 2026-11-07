@@ -1,11 +1,11 @@
 // Réglages › Extensions : les gestes qu'une ligne offre. Pur (aucun navigateur), testé ; le panneau n'en décide rien, il affiche.
 import type { ExtensionCommand, ExtensionView, VoiceExtView } from "../../contract-guildery/extensions";
-import type { ReleaseCommand } from "../../contract-guildery/releases";
+import type { ExtensionCommand } from "../../contract-guildery/switches";
 import { SWITCHES, switchCommand } from "./switches.ts";
 
 export type RowActions = {
   // Couper ou rallumer (`switch-set`) : `enabled` est l'état voulu, `label` le mot du bouton, `command` ce que la passerelle reçoit, `confirm` ce que la confirmation dit (seulement pour une coupure qui en demande une).
-  switch?: { enabled: boolean; label: string; command: ReleaseCommand; confirm?: string };
+  switch?: { enabled: boolean; label: string; command: ExtensionCommand; confirm?: string };
   // Couper ou rallumer la voix (`voice-state`) : `enabled` est l'état voulu, `label` le mot du bouton. Pas de confirmation : rien n'est effacé.
   voice?: { enabled: boolean; label: string };
   // Désinstaller la voix (`voice-remove`) : `label` le mot du bouton, `confirm` ce que la confirmation dit (le dossier et plusieurs Go effacés).

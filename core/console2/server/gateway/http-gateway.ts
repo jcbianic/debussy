@@ -2,7 +2,8 @@
 // Il valide tout ce qui arrive (parseSnapshot) : un cœur d'une autre version de contrat est refusé, pas deviné.
 // Le cœur exige un Host 127.0.0.1:<port> et aucun en-tête Origin : l'URL de base doit donc être en 127.0.0.1.
 import { parseSnapshot, type ArtifactFile, type CardDetailView, type Command, type ConsumptionRow, type EffectiveSettingsView, type HostView, type Receipt, type SessionDetailView, type SessionThreadView, type SessionView, type SettingsHistoryEntry, type SettingsSchemaView, type Snapshot } from "../../contract/contract.ts";
-import type { ReleaseCommand } from "../../contract-guildery/releases.ts";
+import type { MailCommand } from "../../contract-guildery/mail.ts";
+import type { ExtensionCommand } from "../../contract-guildery/switches.ts";
 import { Unsupported, routeMissing } from "./errors.ts";
 import { createLinkLog, type LinkLog } from "./linklog.ts";
 import { RELAYED_HEADERS, type ArtifactRelay, type RelayingGateway, type StreamOptions } from "./artifact.ts";
@@ -168,7 +169,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
       return body as SessionThreadView;
     },
 
-    async send(command: Command | ReleaseCommand, context: SendContext = {}) {
+    async send(command: Command | ExtensionCommand | MailCommand, context: SendContext = {}) {
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (context.clientIp) headers[CLIENT_IP_HEADER] = context.clientIp;
       if (context.session) headers[SESSION_HEADER] = context.session;

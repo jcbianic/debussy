@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
+import { parseExtensionCommand } from "../../contract-guildery/switches.ts";
 import { PACES, PACE_ORDER, SWITCHES, pacePick, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, poolCommand, poolGauge, poolStep, switchCommand } from "./switches.ts";
 
 const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
@@ -18,7 +18,7 @@ test("seuls la pause, l'orchestre et les Répétitions se confirment (comme la p
 });
 
 test("la commande d'un interrupteur est valide pour le contrat", () => {
-  for (const n of SWITCH_ORDER) for (const on of [true, false]) assert.deepEqual(parseReleaseCommand(switchCommand(n, on)), switchCommand(n, on));
+  for (const n of SWITCH_ORDER) for (const on of [true, false]) assert.deepEqual(parseExtensionCommand(switchCommand(n, on)), switchCommand(n, on));
 });
 
 test("heure de Paris <-> ISO, été comme hiver", () => {
@@ -40,7 +40,7 @@ test("une échéance est exigée hors normal", () => {
 test("le plafond ne va qu'avec économe, le pool qu'avec tout consommer, le tout valide pour le contrat", () => {
   const r = budgetCommand(form({ week: { mode: "burn", until: "2026-12-01T12:00", cap: "50" }, fiveHour: { mode: "frugal", until: "2026-12-01T12:00", cap: "120" }, maxWorkers: "30", note: " go " }));
   assert.ok("command" in r);
-  const c = parseReleaseCommand(r.command);
+  const c = parseExtensionCommand(r.command);
   assert.deepEqual(c, { kind: "budget-set", week: { mode: "burn", until: "2026-12-01T11:00:00.000Z" }, fiveHour: { mode: "frugal", until: "2026-12-01T11:00:00.000Z", capPct: 99 }, maxWorkers: 24, note: "go" });
   const none = budgetCommand(form({ fiveHour: { mode: "frugal", until: "2026-12-01T12:00", cap: "" }, maxWorkers: "5" }));
   assert.ok("command" in none);
@@ -57,8 +57,8 @@ test("le formulaire part de la consigne en vigueur ; un niveau expiré revient �
 
 // Le sélecteur du header (proposition 2026-11-02-d1).
 test("pace-set : pause, play ou ff, rien d'autre", () => {
-  for (const p of PACE_ORDER) assert.deepEqual(parseReleaseCommand(paceCommand(p)), { kind: "pace-set", pace: p });
-  for (const bad of [{ kind: "pace-set" }, { kind: "pace-set", pace: "custom" }, { kind: "pace-set", pace: "ff", x: 1 }]) assert.throws(() => parseReleaseCommand(bad));
+  for (const p of PACE_ORDER) assert.deepEqual(parseExtensionCommand(paceCommand(p)), { kind: "pace-set", pace: p });
+  for (const bad of [{ kind: "pace-set" }, { kind: "pace-set", pace: "custom" }, { kind: "pace-set", pace: "ff", x: 1 }]) assert.throws(() => parseExtensionCommand(bad));
 });
 
 test("seules Pause et Avance rapide se confirment", () => {
@@ -119,5 +119,5 @@ test("les places d'auto-amélioration : un pas borné de 0 à pool - 1, sinon ri
 
 test("la commande des places est valide pour le contrat", () => {
   assert.deepEqual(poolCommand(6), { kind: "pool-set", improve: 6 });
-  assert.deepEqual(parseReleaseCommand(poolCommand(6)), poolCommand(6));
+  assert.deepEqual(parseExtensionCommand(poolCommand(6)), poolCommand(6));
 });

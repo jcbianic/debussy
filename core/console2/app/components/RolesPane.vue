@@ -39,7 +39,7 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
 
     <section class="intro">
       <h2>Rôles et modèles</h2>
-      <p class="lead">Un <b>profil de session est un rôle</b> du moteur (<span class="mono">build</span>, <span class="mono">review</span>, <span class="mono">grill</span>…) : il fixe le modèle, l'effort, le budget et le skill de chaque session lancée sous ce nom. Lecture seule : l'instance est le <b>template</b> ; chaque board en hérite ou le surcharge, ou désactive le rôle.</p>
+      <p class="lead">Un <b>profil de session est un rôle</b> du moteur (<span class="mono">build</span>, <span class="mono">review</span>, <span class="mono">shaper</span>…) : il fixe le modèle, l'effort, le budget et le skill de chaque session lancée sous ce nom. Lecture seule : l'instance est le <b>template</b> ; chaque board en hérite ou le surcharge, ou désactive le rôle.</p>
       <div v-if="view" class="perm"><span class="chip soft">Permission</span><code>{{ view.permission }}</code><span>pour les {{ view.roles.length }} rôles, sans exception.</span></div>
     </section>
 

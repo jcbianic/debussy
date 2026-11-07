@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExtensionView, VoiceExtView } from "../../contract-guildery/extensions.ts";
-import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
+import { parseExtensionCommand } from "../../contract-guildery/switches.ts";
 import { rowActions, setupShown } from "./extensions.ts";
 import { switchCommand } from "./switches.ts";
 
@@ -59,7 +59,7 @@ test("rowActions : le VPN coupé par MODULES_OFF n'offre rien et dit où le leve
 });
 
 test("la commande switch-set du VPN passe le contrat", () => {
-  assert.deepEqual(parseReleaseCommand(switchCommand("vpn", false)), { kind: "switch-set", name: "vpn", enabled: false });
+  assert.deepEqual(parseExtensionCommand(switchCommand("vpn", false)), { kind: "switch-set", name: "vpn", enabled: false });
 });
 
 const voix = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "voix", label: "Voix", owner: "guildery", on: true, switchable: true, cut: null, ...over });

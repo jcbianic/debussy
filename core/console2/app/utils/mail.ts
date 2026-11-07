@@ -1,9 +1,8 @@
-import { ASK_BRIEF_MAX, ASK_NOTE_MAX, MAIL_TEXT_MAX, type AskChoice, type ReleaseCommand } from "../../contract-guildery/releases.ts";
-import type { AskView, MailThreadRow, MailThreadView, Recipient } from "../../contract-guildery/mail.ts";
+import { ASK_BRIEF_MAX, ASK_NOTE_MAX, MAIL_TEXT_MAX, type AskChoice, type AskView, type MailCommand, type MailThreadRow, type MailThreadView, type Recipient } from "../../contract-guildery/mail.ts";
 import type { Message, Thread } from "../data/types.ts";
 
 type Say = { noteRequired: string; tooLong: string; empty?: string };
-export type Build<K extends ReleaseCommand["kind"]> = { ok: true; command: Extract<ReleaseCommand, { kind: K }> } | { ok: false; error: string };
+export type Build<K extends MailCommand["kind"]> = { ok: true; command: Extract<MailCommand, { kind: K }> } | { ok: false; error: string };
 
 // Le choix « Autre / recadrer » veut une note ; les autres l'acceptent (comme la v1).
 export const askNeedsNote = (choice: AskChoice) => choice === "other";

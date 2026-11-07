@@ -2,7 +2,7 @@
 // (`GET /api/switches`) jamais gardé en local ; chaque geste est une commande (`POST /api/command`), puis l'état est relu. Rien n'est simulé :
 // sans cœur, ou sur un cœur qui ne les sert pas, la page le dit.
 import type { Receipt } from "@contract";
-import type { ReleaseCommand, ReleaseCommandKind, SwitchesView } from "../../contract-guildery/releases";
+import type { ExtensionCommand, ExtensionCommandKind, SwitchesView } from "../../contract-guildery/switches";
 
 export const SWITCHES_POLL_MS = 15_000;
 
@@ -13,7 +13,7 @@ export function useSwitches() {
   const error = useState("switches-error", () => "");
   const busy = bus.state.busy;
   const live = computed(() => gw.live.value);
-  const can = (kind: ReleaseCommandKind) => live.value && (view.value?.commands ?? []).includes(kind);
+  const can = (kind: ExtensionCommandKind) => live.value && (view.value?.commands ?? []).includes(kind);
 
   async function read() {
     if (!live.value) return;
@@ -26,7 +26,7 @@ export function useSwitches() {
   }
 
   // Un geste : `key` désigne le bouton occupé ; le reçu revient tel quel (un refus du cœur aussi), l'état est relu dans tous les cas.
-  async function act(key: string, command: ReleaseCommand): Promise<Receipt> {
+  async function act(key: string, command: ExtensionCommand): Promise<Receipt> {
     const { kind, ...payload } = command;
     return (await bus.run(kind, payload, { key, exclusive: true, refresh: read })) as Receipt;
   }

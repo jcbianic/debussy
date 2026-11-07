@@ -1,4 +1,4 @@
-import type { BudgetMode, LineName, PaceName, PaceView, PoolView, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
+import type { BudgetMode, LineName, PaceName, PaceView, PoolView, ExtensionCommand, SwitchesView, SwitchName } from "../../contract-guildery/switches";
 
 // Les interrupteurs de la v1 (Réglages › Interrupteurs), leurs libellés et ce qui demande une confirmation : la page de la v1 (bridge/console/app.js
 // togglePause, toggleBuild, toggleVerify, toggleDiscord) confirme avant de couper la pause, l'orchestre et les Répétitions, pas Discord ; la ligne VPN des Extensions confirme sa coupure.
@@ -31,7 +31,7 @@ export function buildHalt(view: Pick<SwitchesView, "switches"> | null | undefine
 }
 
 // La commande d'un interrupteur : `enabled` dit l'état voulu. « Reprendre » (pause) reste offert tant que l'arrêt dur dure.
-export const switchCommand = (name: SwitchName, enabled: boolean): ReleaseCommand => ({ kind: "switch-set", name, enabled });
+export const switchCommand = (name: SwitchName, enabled: boolean): ExtensionCommand => ({ kind: "switch-set", name, enabled });
 
 // Le sélecteur du header (proposition 2026-11-02-d1) : Pause · Lecture · Avance rapide, un geste sur PAUSE et operating/budget.json (`pace-set`).
 // Pause et Avance rapide se confirment (Avance rapide peut vider le quota de la semaine) ; Lecture part tout de suite.
@@ -45,7 +45,7 @@ export const PACES: Record<PaceName, PaceMeta> = {
 };
 export const PACE_ORDER: PaceName[] = ["pause", "play", "ff"];
 export const PACE_CUSTOM = "Consigne de budget sur mesure (Réglages › Interrupteurs) : choisis un rythme pour la remplacer.";
-export const paceCommand = (pace: PaceName): ReleaseCommand => ({ kind: "pace-set", pace });
+export const paceCommand = (pace: PaceName): ExtensionCommand => ({ kind: "pace-set", pace });
 // Un clic sur un segment : « ask » ouvre la confirmation (Pause, Avance rapide), « send » part tout de suite (Lecture) ; le segment en vigueur
 // et un clic pendant un envoi ne font rien (le sélecteur est alors grisé, data-busy).
 export function pacePick(p: PaceName, now: PaceView, sending: boolean): "ask" | "send" | null {
@@ -63,19 +63,14 @@ export function paceTitle(p: PaceName, view: Pick<SwitchesView, "switches" | "ha
   return PACES[p].hint;
 }
 
-// Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme. `improve` a ses mots ; une release (`release:<version>`) a les siens.
+// Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme. `improve` a ses mots.
 export const LINES: Record<"improve", Omit<SwitchMeta, "label">> = {
   improve: { on: "En marche : les améliorations démarrent et atterrissent.", off: "À l'arrêt : aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent.",
     cut: "Arrêter l'auto-amélioration", resume: "Relancer l'auto-amélioration",
     confirm: "Arrêter l'auto-amélioration ? Aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent." },
 };
-export const RELEASE_LINE_META: Omit<SwitchMeta, "label"> = {
-  on: "En marche : ses sessions démarrent, ses étapes avancent.", off: "En pause : aucune session de cette release ne démarre, ses étapes et sa livraison attendent ; ses conversations continuent.",
-  cut: "Mettre en pause", resume: "Relancer",
-  confirm: "Mettre cette release en pause ? Aucune session ne démarre, ses étapes et sa livraison attendent (les sessions en cours finissent) ; ses conversations continuent.",
-};
-export const lineMeta = (line: LineName): Omit<SwitchMeta, "label"> => (line === "improve" ? LINES.improve : RELEASE_LINE_META);
-export const lineCommand = (line: LineName, enabled: boolean): ReleaseCommand => ({ kind: "line-set", line, enabled });
+export const lineMeta = (line: LineName): Omit<SwitchMeta, "label"> => LINES[line];
+export const lineCommand = (line: LineName, enabled: boolean): ExtensionCommand => ({ kind: "line-set", line, enabled });
 
 // ── la consigne de budget (formulaire) ──
 export const BUDGET_LEVELS = [{ key: "week", label: "Semaine" }, { key: "fiveHour", label: "Fenêtre de 5 h" }] as const;
@@ -104,7 +99,7 @@ export const isoToParis = (iso: string): string =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(" ", "T");
 
 // Le formulaire -> la commande ; une erreur dite en français quand une échéance manque (la v1 : « Choisis une échéance pour … »).
-export function budgetCommand(f: BudgetForm): { command: ReleaseCommand } | { error: string } {
+export function budgetCommand(f: BudgetForm): { command: ExtensionCommand } | { error: string } {
   const out: Record<string, unknown> = { kind: "budget-set" };
   let burn = false;
   for (const { key, label } of BUDGET_LEVELS) {
@@ -117,7 +112,7 @@ export function budgetCommand(f: BudgetForm): { command: ReleaseCommand } | { er
   }
   if (burn && /^\d+$/.test(f.maxWorkers.trim())) out.maxWorkers = Math.max(1, Math.min(24, Number(f.maxWorkers.trim())));
   if (f.note.trim()) out.note = f.note.trim();
-  return { command: out as ReleaseCommand };
+  return { command: out as ExtensionCommand };
 }
 
 // Le formulaire au départ : ce qui est en vigueur (un niveau expiré compte pour normal), sinon l'échéance par défaut du niveau.
@@ -134,5 +129,5 @@ export const poolStep = (pool: Pick<PoolView, "max" | "improve">, delta: 1 | -1)
   const next = pool.improve + delta;
   return next < 0 || next > pool.max - 1 ? null : next;
 };
-export const poolCommand = (improve: number): ReleaseCommand => ({ kind: "pool-set", improve });
+export const poolCommand = (improve: number): ExtensionCommand => ({ kind: "pool-set", improve });
 export const poolGauge = (pool: Pick<PoolView, "improve" | "running">): boolean[] => Array.from({ length: pool.improve }, (_, i) => i < pool.running);

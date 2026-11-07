@@ -3,7 +3,7 @@
 // atterrissage tourne (landingBlock : la passerelle refuse de toute façon en 409, ici on explique) ; après le reçu, la page se recharge dès que /api/health répond de nouveau.
 // Absent d'un cœur qui ne sert pas la commande (useSwitches().can). Le calcul est dans utils/services.ts.
 import type { Receipt } from "@contract";
-import type { ServiceUnit } from "../../contract-guildery/releases";
+import type { ServiceUnit } from "../../contract-guildery/switches";
 const { can, act, busy } = useSwitches();
 const { cards } = useConsole();
 const gw = useGateway();

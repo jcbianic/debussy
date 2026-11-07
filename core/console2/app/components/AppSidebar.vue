@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // La barre latérale : un présentateur. Ce qu'elle lit et fait en fond est dans composables/useSidebarOrchestrator.
-const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout, collapsed, route, running, relHereId, relShown, relToggle, relRunning, flow, cur, curBoard, nextShown, scrollTop, waitingTotal, on, inControl, inSettings, section, secHere, secIn, secShown, secToggle, secDot, secWaiting } = useSidebarOrchestrator();
+const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout, collapsed, route, running, flow, cur, curBoard, nextShown, scrollTop, waitingTotal, on, inControl, inSettings, section, secHere, secIn, secShown, secToggle, secDot, secWaiting } = useSidebarOrchestrator();
 </script>
 
 <template>
@@ -76,21 +76,7 @@ const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout,
           <span v-else-if="l.badge" class="badge" :data-tone="l.tone"><span aria-hidden="true">{{ l.badge }}</span><span class="sr-only">{{ l.hint }}</span></span>
         </component>
       </UTooltip>
-      <UTooltip v-if="l.fold && !collapsed" :text="relShown ? L.sidebar.hideReleases : L.sidebar.showReleases" :content="{ side: 'right' }">
-        <button type="button" class="fold sub" :aria-label="relShown ? L.sidebar.hideReleases : L.sidebar.showReleases" :aria-expanded="relShown" aria-controls="rail-releases" @click="relToggle">
-          <UIcon name="i-lucide-chevron-down" class="size-4 chev" :data-open="relShown || undefined" />
-        </button>
-      </UTooltip>
       </div>
-      <ul v-if="l.fold && relShown && !collapsed" id="rail-releases" class="kids">
-        <li v-for="r in relRunning" :key="r.id">
-          <NuxtLink :to="`/releases/${encodeURIComponent(r.id)}`" class="child" :aria-current="relHereId === r.id ? 'page' : undefined">
-            <code>{{ r.version }}</code><span class="sep" aria-hidden="true">·</span><span class="tt">{{ r.title }}</span>
-            <span v-if="r.waiting" class="badge" data-tone="human"><span aria-hidden="true">{{ r.waiting }}</span><span class="sr-only">{{ L.sidebar.releaseToYou(r.version, r.waiting) }}</span></span>
-          </NuxtLink>
-        </li>
-        <li v-if="!relRunning.length" class="child none">{{ L.sidebar.noRunningRelease }}</li>
-      </ul>
       <NuxtLink v-if="cur && curBoard === l.to && !collapsed" :to="`/board/tasks/${cur.task}`" class="child" :aria-label="L.sidebar.openCard(cur.task, cur.title)" @click.prevent="scrollTop(`/board/tasks/${cur.task}`)">
         <ContextChip :context="cur.context" size="sm" /><code>{{ cur.task }}</code><span class="tt">{{ cur.title }}</span>
       </NuxtLink>

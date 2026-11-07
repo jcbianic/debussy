@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Receipt } from "@contract";
-import type { LineView, ReleaseCommand } from "../../../contract-guildery/releases";
+import type { LineView, ExtensionCommand } from "../../../contract-guildery/switches";
 import { BUDGET_CHOICES, BUDGET_LEVELS, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, lineCommand, lineMeta, switchCommand, type BudgetForm } from "~/utils/switches";
 
 const { gw } = useConsole();
@@ -13,7 +13,7 @@ const asking = ref<string>("");
 const halt = computed(() => (view.value ? haltOf(view.value) : null));
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
-async function run(key: string, command: ReleaseCommand, ok: string) {
+async function run(key: string, command: ExtensionCommand, ok: string) {
   asking.value = "";
   const r: Receipt = await act(key, command);
   toast.add(r.ok ? { title: ok, icon: "i-lucide-check", color: "success" } : { title: L.switches.failed, description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
@@ -118,8 +118,6 @@ async function applyBudget() {
           <UButton :label="L.switches.wake" icon="i-lucide-alarm-clock" color="neutral" variant="outline" size="sm" :disabled="!can('wake') || !!halt" :loading="busy.wake" @click="run('wake', { kind: 'wake' }, L.switches.done)" /></div>
         <div class="field"><div class="fl"><b>{{ L.switches.quota }}</b><small>{{ L.switches.quotaHint }}</small></div>
           <UButton :label="L.switches.quota" icon="i-lucide-gauge" color="neutral" variant="outline" size="sm" :disabled="!can('quota-reread')" :loading="busy.quota" @click="run('quota', { kind: 'quota-reread' }, L.switches.done)" /></div>
-        <div class="field"><div class="fl"><b>{{ L.switches.gh }}</b><small>{{ L.switches.ghHint }}</small></div>
-          <UButton :label="L.switches.gh" icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm" :disabled="!can('gh-refresh')" :loading="busy.gh" @click="run('gh', { kind: 'gh-refresh' }, L.switches.done)" /></div>
       </section>
 
       <section v-if="form" class="sec" aria-label="Consigne de budget" @input.capture="touched = true" @click.capture="touched = true">
