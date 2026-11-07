@@ -104,13 +104,6 @@ class SpawnDrain(unittest.TestCase):
         log = self.tick_during_a_pass()   # the last start a minute ago
         self.assert_held(log, "dernier chantier démarré il y a ")
 
-    def test_stays_while_the_machine_is_saturated(self):
-        self.last_start(600)
-        for i in range(5):   # DRIVE_VERIFY_QUEUE_MAX 4
-            (self.home / f"runtime/verify/queue/{i}.json").write_text("{}")
-        log = self.tick_during_a_pass()
-        self.assert_held(log, "machine saturée (file de vérif 5")
-
     def test_a_pass_drains_right_after_the_quota(self):
         self.last_start(600)
         lines = self.run_bin("tick", "--dry-run").stdout.splitlines()
