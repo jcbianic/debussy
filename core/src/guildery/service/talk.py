@@ -47,11 +47,6 @@ THREAD_RE = re.compile(r"[a-z]+-[\w.\-]{1,60}")
 _STAMP_SUFFIX = re.compile(r"-\d{8}-\d{6}$")
 _OBJECTION_THREAD = re.compile(r"scope-.*|grill-[0-9].*")
 _RELAY_REPLY_TO = re.compile(r"[0-9]{8}T[0-9]{6}-governor-")
-BUILTIN_THREADS = {
-    "scope": {"lead": "product", "holds": True}, "grill": {"lead": "product", "holds": True},
-    "grill-topic": {"lead": "owner"}, "proposal": {"lead": "ops"}, "dept": {"lead": "owner"},
-    "committee": {"lead": "committee"},
-}
 
 
 class TalkError(ValueError):
@@ -237,8 +232,6 @@ class Talk:
             if not THREAD_RE.fullmatch(thread):
                 raise TalkError("fil invalide")
             head["thread"] = thread
-            if to == "governor" and (lead := self._holder(_subject(thread))):
-                head["to"] = lead
             if _subject(thread) != "dept-governor":
                 head["channel"] = "console"
         if release:
@@ -549,28 +542,8 @@ class Talk:
 
     # --- conversations (bin/console thread_index) and who leads them (core/etc/workflows.json)
 
-    def _threads_conf(self) -> dict:
-        doc = self._settings.operating("workflows")
-        t = doc.get("threads") if isinstance(doc, dict) and doc.get("version") == 1 else None
-        ok = isinstance(t, dict) and all(isinstance(k, dict) and isinstance(k.get("lead"), str) and k["lead"]
-                                         and isinstance(k.get("holds", False), bool) for k in t.values())
-        return t if ok else BUILTIN_THREADS
-
-    def _lead(self, subject: str) -> str:
-        conf = self._threads_conf()
-        p = max((p for p in conf if subject.startswith(p + "-")), key=len, default="")
-        lead = conf.get(p, {}).get("lead") or "governor"
-        if lead != "owner":
-            return lead
-        return "governor" if p == "grill-topic" else subject[len(p) + 1:]
-
-    def _holder(self, subject: str) -> str:
-        conf = self._threads_conf()
-        p = max((p for p in conf if subject.startswith(p + "-")), key=len, default="")
-        return self._lead(subject) if conf.get(p, {}).get("holds") else ""
-
     def _agent(self, subject: str, to: str = "") -> str:
-        return self._holder(subject) or to or self._lead(subject)
+        return to or "governor"
 
     def _threads(self, msgs: list[Message]) -> tuple:
         idx: dict[str, dict] = {}

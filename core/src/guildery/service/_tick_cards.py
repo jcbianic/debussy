@@ -425,7 +425,7 @@ def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -
     prompt = _prompt(p, cid, j, template)
     if prompt is None:   # a context the prompt cannot be built for: never the Self prompt in its place (_prompt said why)
         return False
-    charter = Charter(cwd=str(p.home), items=(f"proposal-{cid}",), dept="ops", run_budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20),
+    charter = Charter(cwd=str(p.home), items=(f"proposal-{cid}",), run_budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20),
                       board=limits.board_of(j.context), **extra)
     try:
         sent = x.identities.send(role, prompt, sender="engine", charter=charter, key="start")

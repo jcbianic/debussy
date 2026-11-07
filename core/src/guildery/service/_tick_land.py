@@ -310,7 +310,7 @@ def _rebase(p: Pass, x: Ports, slug: str, head: str) -> bool:
     if not wt.is_dir() or n >= REBASE_TRIES:
         return False
     try:
-        x.sessions.open(f"card-rebase-{cid}", REBASE, cwd=str(wt), dept="ops", budget_usd=REBASE_USD)
+        x.sessions.open(f"card-rebase-{cid}", REBASE, cwd=str(wt), budget_usd=REBASE_USD)
     except SessionError as e:
         if e.code != 3:
             p.log(f"land: rebase {slug} not started ({e.code}): {e.reason}")

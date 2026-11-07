@@ -137,7 +137,7 @@ def _build(ch: Chantiers, argv: list) -> int:
                 + DEPS_RUN.format(INKLYNE_REPO=repo, branch=branch, month=month) + "\n"
                 + (cloud_tail() if where != "local" else ""))
         return ch.with_prompt(text, lambda f: ch._call([str(ch.bin / "guildery"), "spawn", f"deps-{month}", "--item", f"deps-{month}",
-                                                       "--dept", "tech", "--cwd", str(wt), "--prompt-file", str(f), *cloud, *rest]))
+                                                       "--cwd", str(wt), "--prompt-file", str(f), *cloud, *rest]))
 
     if len(argv) < 3:
         raise _Stop(1, ["issue number required", "branch required", "specialist required"][len(argv)])
@@ -230,5 +230,5 @@ def _build(ch: Chantiers, argv: list) -> int:
     if where != "local":
         text += cloud_tail()
     return ch.with_prompt(text, lambda f: ch._call([str(ch.bin / "guildery"), "spawn", f"build-{issue}", "--item", f"issue-{issue}",
-                                                   "--release", release, "--dept", "tech", "--cwd", str(wt), "--prompt-file", str(f),
+                                                   "--release", release, "--cwd", str(wt), "--prompt-file", str(f),
                                                    *cloud, *spawn_opts]))

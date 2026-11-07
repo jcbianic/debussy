@@ -83,7 +83,7 @@ class Compact:
             self.err("usage: compact daily|weekly|production [YYYY-MM-DD]")
             return 2
         prompt, out, model, budget, tools = self._compose(mode, day)
-        argv = ["spawn", f"compact-{mode}", "--dept", "ops", "--force", "--model", model, "--budget", str(budget),
+        argv = ["spawn", f"compact-{mode}", "--force", "--model", model, "--budget", str(budget),
                 *(["--tools", tools] if tools else []), "--prompt-file", str(prompt)]
         code, said = self._spawn(argv)
         if code:

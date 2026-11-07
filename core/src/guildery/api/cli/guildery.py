@@ -102,7 +102,6 @@ guildery spawn <role> [opts] -- <prompt…>
                                        pr-<n>, issue-<n>, release-<v>, ask-<key>,
                                        proposal-<id>; a --thread's subject is one
     --release V                        the release it works for (v1.3.10)
-    --dept ID                          the department it acts for (roster id)
                                        Item, release and department are the
                                        session's scope, kept in its record (the
                                        ledger the console reads); --resume
@@ -569,7 +568,7 @@ def _spawn(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) 
     if role.startswith("-"):
         raise _Usage("refusing to spawn: role must not start with '-'")
     o: dict = dict(model="", effort="", cwd="", pfile="", budget=None, alert=None, tools=None, force=False, force_unknown=False,
-                   resume="", thread="", release="", dept="", queued="", cloud=False)
+                   resume="", thread="", release="", queued="", cloud=False)
     items: list = []
     replay: list = []   # the options a queued start replays (bin/tick, bin/spawn-drain)
 
@@ -619,7 +618,7 @@ def _spawn(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) 
         elif a == "--release":
             v = value(i); o["release"] = v.removeprefix("release/"); replay += [a, v]
         elif a == "--dept":
-            o["dept"] = value(i); replay += [a, o["dept"]]
+            value(i)   # ignored: the departments are gone (a spawn queued before then may still carry it)
         elif a == "--queued":
             o["queued"] = value(i)
         elif a == "--cloud":
@@ -640,7 +639,7 @@ def _spawn(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) 
         prompt = " ".join(words)
     _refresh_quota(code_root, env)
     s = svc.open(role, prompt, cwd=o["cwd"], model=o["model"], effort=o["effort"], budget_usd=o["budget"], alert_usd=o["alert"],
-                 tools=o["tools"], thread=o["thread"], items=tuple(items), release=o["release"], dept=o["dept"], resume=o["resume"],
+                 tools=o["tools"], thread=o["thread"], items=tuple(items), release=o["release"], resume=o["resume"],
                  force=o["force"], force_unknown=o["force_unknown"], cloud=o["cloud"], queued=o["queued"], replay=tuple(replay))
     out.write(s.id + "\n")
     return 0

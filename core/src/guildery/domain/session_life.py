@@ -22,7 +22,7 @@ CONTINUITIES = ("resume", "fresh", "ephemeral")
 IDENTITIES = "memory/log/identities"          # the identity files (relative to the home)
 CLOSED = IDENTITIES + "/closed"
 LOCKS = "runtime/identities"                  # the locks and the inboxes of before the first run
-FROZEN = ("cwd", "items", "release", "dept", "context", "where", "senders", "memo")
+FROZEN = ("cwd", "items", "release", "context", "where", "senders", "memo")
 EVOLVING = ("model", "effort", "tools", "run_budget_usd", "alert_usd", "total_usd", "permissions")
 KEYS_KEPT = 64                                # the idempotence keys an identity remembers
 PATHS = ("tell", "open", "deliver")
@@ -62,7 +62,6 @@ class Charter:
     cwd: str = ""
     items: tuple[str, ...] = ()
     release: str = ""
-    dept: str = ""
     context: str = ""
     board: str = ""   # the product board the runs work for (limits.board_of): NO_IMPROVE holds only the Guildery's
     where: str = "local"

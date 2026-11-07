@@ -205,7 +205,7 @@ class Converse:
         if why:
             self._say(f"converse {agent} {thread}: fresh session ({why})")
         # --force: the Director is waiting on this answer.
-        args = ["spawn", role, "--thread", thread, "--dept", agent, *(["--resume", prev.id] if prev else []), "--force",
+        args = ["spawn", role, "--thread", thread, *(["--resume", prev.id] if prev else []), "--force",
                 "--model", mrole, *(["--effort", effort] if effort else []), "--budget", budget, "--prompt-file", str(prompt)]
         r = self._spawn(args)
         return Turn(True, r.rc, r.out, r.err, str(prompt), prev.id if prev else "", why)
@@ -271,7 +271,7 @@ class Converse:
         prompt = self._runtime / f"briefs/{key}.prompt.md"
         self._write(prompt, "\n".join(lines) + "\n")
         try:
-            r = self._spawn(["spawn", f"brief-{key}", "--item", f"ask-{key}", "--dept", "governor", "--model", "default", "--effort", "high",
+            r = self._spawn(["spawn", f"brief-{key}", "--item", f"ask-{key}", "--model", "default", "--effort", "high",
                              "--budget", "1", "--prompt-file", str(prompt)])
         finally:
             prompt.unlink(missing_ok=True)

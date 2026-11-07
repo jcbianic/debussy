@@ -243,7 +243,7 @@ class Sessions:
 
     def open(self, role: str, prompt: str, *, cwd: str = "", model: str = "", effort: str = "",
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
-             thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
+             thread: str = "", items: tuple = (), release: str = "", resume: str = "",
              force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
 replay: Sequence[str] = (), context: str = "", permissions: dict | None = None, resident: str = "",
              identity: str = "", board: str = "") -> Session:
@@ -302,14 +302,14 @@ replay: Sequence[str] = (), context: str = "", permissions: dict | None = None, 
                 # its worktree and branch are made here, the session started from them (_improve_cloud).
                 cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
-            return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
+            return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release,
 prev, force, cloud, queued, replay, mark, context, role_board, permissions, resident, identity, board)
         except BaseException:
             if mark is not None:
                 mark.unlink(missing_ok=True)
             raise
 
-    def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
+    def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release,
 prev, force, cloud, queued, replay, mark, context, role_board, permissions=None, resident="", identity="", board="") -> Session:
         permissions = permissions or (prev or {}).get("permissions")
         template = self._template()
@@ -364,7 +364,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
                 self._gate(role, prompt, queued, replay)
             if not prompt.strip():
                 raise SessionError("empty prompt", 2)
-            scope = self._scope(prev, thread, items, release, dept)
+            scope = self._scope(prev, thread, items, release)
             rel = scope.get("release") or self._release_of(scope)
             lane = rel.replace("/", "-") if rel.startswith(("auto/", "deps/")) else rel
             if lane and not thread and _LANE.fullmatch(lane) and (self._home / "operating/RELEASE_OFF" / lane).is_file():
@@ -720,8 +720,8 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
         cap = self._settings.get(prefix + "_CAP").strip()
         return limits.Level(mode, until, float(cap) if cap.isdigit() else None)
 
-    def _scope(self, prev: Optional[dict], thread: str, items: tuple, release: str, dept: str) -> dict:
-        """What the session works on: what was declared, the thread's subject (a department's own chat
+    def _scope(self, prev: Optional[dict], thread: str, items: tuple, release: str) -> dict:
+        """What the session works on: what was declared, the thread's subject (the governor's own chat
         is no item), then what the resumed session had."""
         its = list(items)
         subj = _TICK_SUFFIX.sub("", thread)
@@ -730,7 +730,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
         release = release.removeprefix("release/")
         if subj.startswith("release-") and not release:
             release = subj[len("release-"):]
-        scope = {k: v for k, v in (("items", sorted(set(its))), ("release", release), ("dept", dept)) if v not in ("", [])}
+        scope = {k: v for k, v in (("items", sorted(set(its))), ("release", release)) if v not in ("", [])}
         if prev is not None:
             p = prev.get("scope") if isinstance(prev.get("scope"), dict) else {}
             merged = {**p, **scope, "items": sorted(set(p.get("items") or []) | set(scope.get("items") or []))}

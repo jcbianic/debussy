@@ -383,7 +383,7 @@ class Identities:
         c = ident.charter
         try:
             s = self._s.open(ident.role, "".join(parts), cwd=c.cwd, model=c.model, effort=c.effort, budget_usd=c.run_budget_usd,
-                             alert_usd=c.alert_usd, tools=c.tools, thread=ident.thread, items=c.items, release=c.release, dept=c.dept,
+                             alert_usd=c.alert_usd, tools=c.tools, thread=ident.thread, items=c.items, release=c.release,
                              context=c.context, board=c.board, permissions=c.permissions, force=awaited, identity=ident.name)
         except SessionError as e:
             if not e.cause:
@@ -458,8 +458,7 @@ class Identities:
             recs = self._records(name)
             last = max(recs, key=lambda s: (s.started_at, s.id)) if recs else None
             scope = last.scope if last else {}
-            charter = Charter(cwd=last.cwd if last else "", items=tuple(scope.get("items") or ()), release=str(scope.get("release") or ""),
-                              dept=str(scope.get("dept") or ""))
+            charter = Charter(cwd=last.cwd if last else "", items=tuple(scope.get("items") or ()), release=str(scope.get("release") or ""))
         sessions, gens = [], []
         for r in sorted(runs, key=lambda r: (r.started_at, r.id)):
             if r.session not in sessions:

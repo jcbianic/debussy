@@ -96,7 +96,7 @@ def gate(p: Pass, x: Ports) -> bool:
     snapshot = p.runtime / "governor.pending"
     names = sorted(f.name for f in mailbox.glob("*.md") if f.is_file()) if mailbox.is_dir() else []
     p.write(snapshot, "".join(f"{n}\n" for n in names))
-    argv = ["spawn", "governor", "--dept", "governor", "--force", "--model", model, *(["--effort", effort] if effort else []),
+    argv = ["spawn", "governor", "--force", "--model", model, *(["--effort", effort] if effort else []),
             "--prompt-file", str(prompt)]
     sid = ""
     if p.dry:

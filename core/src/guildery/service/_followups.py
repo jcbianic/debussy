@@ -280,8 +280,8 @@ class Control:
         rec = o._dir / f"{sid or 'none'}.json"
         if rec.is_file():
             r = o._store.read(rec) or {}
-            frm = "governor" if r.get("role") == "governor" else ((r.get("scope") or {}).get("dept") or "?")
-        if to not in o._departments():
+            frm = "governor" if r.get("role") == "governor" else "?"
+        if to != "governor":   # the only agent left on the roster
             raise SessionError(f"unknown agent: {to}", 2)
         if to == frm:
             raise SessionError("refused: a message to yourself", 2)

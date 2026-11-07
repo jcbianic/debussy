@@ -411,7 +411,7 @@ class SupervisorVerbs:
         if not tree.is_dir():
             raise _Refused(f"rebase: {c.card} has no worktree (.worktrees/improve-{c.card}) to rebase")
         try:
-            run = self._sessions.open(role, _tick_land.REBASE, cwd=str(tree), dept="ops", budget_usd=_tick_land.REBASE_USD)
+            run = self._sessions.open(role, _tick_land.REBASE, cwd=str(tree), budget_usd=_tick_land.REBASE_USD)
         except SessionError as e:
             if e.code == 3:
                 raise _Refused(f"rebase: {e.reason}") from e
