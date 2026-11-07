@@ -51,6 +51,14 @@ The human who directs an instance. He owns intent (constitution, L0–L2).
 **Release**:
 A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
 
+**Lane**:
+A body of work on one board that has its own coherence and gates: a *release* or a big *feature* coordinating several subjects. It is not a loose set of cards. The Director opens it and sets its scope (a statement and its cards); the Board Master may open one only when the Director asks. A lane has a stable id independent of any version, a free title, a kind (`release` or `feature`), and the states `scoped → designed → active → validated → merged | abandoned`, plus a *paused* flag that is not a state. A card is in at most one lane (lane-less cards are normal), and a lane belongs to exactly one board. A feature lane has a *destination*: the trunk, or one release lane (one level only); a release lane has none. A release lane carries a stable bump kind (major, minor, patch); its version is derived from the order of the lanes and recomputes when that order changes, and is final only once merged. Same thing as what the domain-model work called a swim lane.
+_Avoid_: Swim lane; do not confuse with the card DAG roles (`card_dag.LANES`), which are another thing.
+
+**Lane master**:
+The supervisor of a lane: it makes sure the lane advances and judges and coordinates its cards, and proposes scope changes to the Director through an ask without ever editing the scope itself. It sits between the Taskmaster (cards) and the Board Master (board) in the ladder of supervisors; all of them talk to the Director, and the Director to them.
+_Avoid_: Release manager
+
 ## Where things go
 
 The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.
