@@ -1,6 +1,7 @@
 """L'extension Voix par la passerelle : /api/voice/transcribe, /warm, /speak. Le code est celui de guildery_voice.service (testé seul dans
 tests/guildery/test_voice.py) : ici le transport, ses gardes (les mêmes que /api/command) et l'annonce `features: voice`. Un faux
 bin/voice dont les workers ne sont pas installés (sortie 2) : les chemins « un seul coup », comme sur une machine sans GPU."""
+import dataclasses
 import stat
 
 import pytest
@@ -9,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from guildery.service.switches import Switches
 from guildery.service.talk import Message
-from guildery_gateway import auth, voice
+from guildery_gateway import auth
+from guildery_voice import gateway as voice
 from guildery_gateway.app import app
 
 FAKE = """#!/bin/sh
@@ -99,7 +101,7 @@ def test_speak_reads_the_guildery_message_on_disk_never_the_pages_text(monkeypat
     def msg(file, who, body):
         return Message(file=file, who=who, handled=True, inbound=who == "director", mtime=0.0, at="", thread="t", to="", sender="", body=body, attachments=())
     msgs = [msg("m.md", "guildery", "# Titre\n\nBonjour **Jean**."), msg("d.md", "director", "pas de lui")]
-    monkeypatch.setattr(voice, "talk_service", lambda: type("T", (), {"messages": lambda self: msgs})())
+    monkeypatch.setattr(voice, "_ctx", dataclasses.replace(voice.ctx(), talk=lambda: type("T", (), {"messages": lambda self: msgs})()))
     assert voice.message_body("t", "m.md") == msgs[0].body
     assert voice.message_body("t", "d.md") is None   # un message du Directeur n'est pas lu
     assert voice.message_body("autre", "m.md") is None

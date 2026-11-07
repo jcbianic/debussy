@@ -16,7 +16,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "../../src", "../../../extensions/voice/src"]
+pythonpath = [".", "../../src", "../../../extensions/voice/src", "../../../extensions/vpn/src"]
 addopts = "-p no:cacheprovider"
 
 [tool.uv]

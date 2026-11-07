@@ -25,7 +25,6 @@ from . import consumption as cons_mod
 from . import dag as dag_mod
 from . import switches as switches_mod
 from . import versions_view as versions_mod
-from . import voice as voice_mod
 from . import detail as detail_mod
 from . import extensions as ext_mod
 from . import host as host_mod
@@ -44,8 +43,12 @@ from . import supervision as sup_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import settings as settings_mod
+from . import plugins
 from . import stream
-from .paths import state_home
+from guildery.service.ledger import Ledger
+from guildery.service.switches import Switches
+
+from .paths import CODE_ROOT, state_home
 from .state import SOURCE, logo
 
 @asynccontextmanager
@@ -527,125 +530,12 @@ async def supervision_message(request: Request) -> JSONResponse:
         return respond(r.receipt, r.status)
 
 
-# ------------------------------------------------------------------ extension Voix
-# Mêmes gardes que /api/command (guard_write), mêmes réponses que la v1 : `{error}` et le statut de guildery_voice.service.Refused. Le code est
-# celui du service (workers, verrous, texte lisible) ; ici, le transport seul.
-
-def voice_error(status: int, message: str) -> JSONResponse:
-    return respond({"error": message}, status)
-
-
-async def voice_json(request: Request, limit: int = 4000):
-    """Le corps JSON d'un POST voix (objet, {} si vide), après les gardes. None s'il est illisible. Refused (reçu) sinon."""
-    await guard_write(request)
-    raw = await read_body(request, limit, f"requête trop grande ({limit} octets au plus)")
-    try:
-        return json.loads(raw or b"{}")
-    except ValueError:
-        return None
-
-
-@app.post("/api/voice/transcribe")
-async def voice_transcribe(request: Request, partial: str = "") -> Response:
-    """L'enregistrement (webm/opus de MediaRecorder) en corps : `{text}` pour le brouillon, jamais envoyé de lui-même ; ?partial=1&from=<s> :
-    `{segments, audio_s}` de l'enregistrement jusqu'ici (dictée en direct). Pas de Content-Type imposé : c'est de l'audio."""
-    voice = voice_mod.service()
-    is_partial = partial == "1"
-    from_s = voice_mod.parse_from(is_partial, request.query_params.get("from", "0"))
-    try:
-        await guard_write(request, content_type=None)
-        if from_s < 0:
-            return voice_error(400, "from illisible")
-        audio = await read_body(request, voice_mod.MAX_BYTES, "enregistrement trop gros (4 Mo au plus)")
-        return respond(await run_in_threadpool(voice.transcribe, audio, is_partial, from_s))
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
-
-
-@app.post("/api/voice/warm")
-async def voice_warm(request: Request) -> Response:
-    """Le worker de lecture réveillé (voix {voice?}), sans l'attendre : 204 tout de suite."""
-    voice = voice_mod.service()
-    try:
-        d = await voice_json(request)
-        await run_in_threadpool(voice.warm, d.get("voice") if isinstance(d, dict) else "")
-        return Response(status_code=204)
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
-
-
-@app.post("/api/voice/speak")
-async def voice_speak(request: Request) -> Response:
-    """{thread, message, voice?} ou {sample: true, voice?} : un WAV en flux, une phrase après l'autre. Le message est relu sur le disque
-    de la console, jamais un texte de la page. Une lecture qui échoue après son premier morceau coupe le flux (la page le voit échouer)."""
-    voice = voice_mod.service()
-    try:
-        d = await voice_json(request)
-        voice_, sample, text = await run_in_threadpool(voice.speak_request, d, voice_mod.message_body)
-        chunks = await run_in_threadpool(voice.speak, voice_, text, sample)
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
-
-    async def stream():
-        # Fermer le flux (page partie, flux coupé) ferme le générateur : le worker vide ses trames restantes (Voice.speak).
-        try:
-            while (data := await run_in_threadpool(next, chunks, None)) is not None:
-                yield data
-        finally:
-            await run_in_threadpool(chunks.close)
-    return StreamingResponse(stream(), media_type="audio/wav", headers={"cache-control": "no-store", "x-content-type-options": "nosniff"})
-
-
-@app.post("/api/voice/state")
-async def voice_state(request: Request) -> Response:
-    """{enabled: bool} : coupe la voix (faux) ou la rallume (vrai). Le drapeau VOICE_OFF (rien n'est désinstallé), les workers fermés ; 409 si elle
-    l'est déjà ; 400 si `enabled` n'est pas un booléen ; 503 si le disque refuse le drapeau. L'état se lit sur GET /api/extensions et dans `features` (« voice »)."""
-    try:
-        d = await voice_json(request)
-        if not isinstance(d, dict) or not isinstance(d.get("enabled"), bool):
-            return voice_error(400, "enabled doit être vrai ou faux")
-        await run_in_threadpool(voice_mod.turn, d["enabled"])
-        await run_in_threadpool(SOURCE.fresh)   # l'annonce « voice » de /api/state suit tout de suite
-        return respond({"ok": True, "enabled": d["enabled"]})
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
-    except OSError as e:   # le disque refuse le drapeau : rien n'a changé
-        return voice_error(503, f"écriture impossible dans l'état de Guildery : {e.strerror or e}")
-
-
-@app.post("/api/voice/setup")
-async def voice_setup(request: Request) -> Response:
-    """Lance `bin/voice setup` en arrière-plan (le venv, Whisper et les trois voix : plusieurs Go). 202 ; 409 si elle tourne déjà ou si la voix
-    est installée. L'état se lit sur GET /api/extensions."""
-    voice = voice_mod.service()
-    try:
-        await voice_json(request)
-        await run_in_threadpool(voice.install)
-        return respond({"ok": True}, 202)
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
-
-
-@app.post("/api/voice/remove")
-async def voice_remove(request: Request) -> Response:
-    """Désinstalle la voix : `bin/voice remove` supprime ce que l'installation a mis sous son dossier (plusieurs Go : le venv, les modèles,
-    les voix). 200 {ok, removed} ; 409 pendant l'installation, une dictée ou une lecture, ou si un autre bin/voice tourne."""
-    voice = voice_mod.service()
-    try:
-        await voice_json(request)
-        out = await run_in_threadpool(voice_mod.uninstall, voice)
-        return respond({"ok": True, "removed": out.get("removed", [])})
-    except commands.Refused as r:
-        return voice_error(r.status, r.receipt["error"]["message"])
-    except voice_mod.Refused as r:
-        return voice_error(r.status, r.msg)
+# ------------------------------------------------------------------ extensions
+# Les extensions qui servent des routes (extensions/<nom>/src/guildery_<nom>/gateway.py) se déclarent à plugins.py : le cœur ne les nomme pas.
+# Montées en dernier, après les gardes qu'on leur remet ; une extension absente, coupée (MODULES_OFF) ou cassée n'a pas de routes (404).
+plugins.CURRENT = plugins.load(
+    plugins.Ctx(code_root=CODE_ROOT, state_home=state_home, guard_write=guard_write, read_body=read_body, respond=respond, refused=commands.Refused,
+                talk=mail_mod.service, ledger=Ledger, switches=Switches, refresh=SOURCE.fresh),
+    reserved={(m, r.path) for r in app.routes for m in (getattr(r, "methods", None) or ())})
+for _p in plugins.CURRENT.plugins:
+    app.include_router(_p.router)
