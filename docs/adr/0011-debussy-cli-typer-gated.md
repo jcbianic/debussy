@@ -76,6 +76,23 @@ real. Roles that need other shell commands (builders, the implementer in its wor
 the policy is then a guard rail for the journal and control-plane verbs, not a sandbox; the ADR does not
 claim more for them.
 
+**D11. Layout: one core, two thin entry points.** After the rename, `core/src/debussy/` holds
+`domain/` (pure rules and frozen dataclasses: `Session`, cards, limits), `service/` (the use cases:
+`Sessions`, `CardJournal`…), `repository/` (the ports and their adapters: files, git, `gh`, `claude`), and
+two **entry layers**: `cli/` (typer: `app.py` is the root, one module per noun: `agent.py`, `card.py`…) and
+`gateway/` (FastAPI: `app.py`, one router per resource, `access.py`, the HTTP admission now in `api/`).
+`api/` disappears: the name said « entry point » and now collides with the HTTP API.
+- `cli` and `gateway` import `service` and `domain`, never `repository` (the gateway's existing ratchet
+  stays), never a private `_` module of a service, and never each other.
+- What both need is already shared where it belongs: the rules and the types in `domain`, the behaviour in
+  `service`. Each entry maps them at its own edge (typer options in, text or JSON out; FastAPI
+  request and response models). No third « schemas » layer until a mapping is really written twice.
+- `gateway/` brings fastapi and uvicorn: they become an optional group of the one `core/pyproject.toml`
+  (`uv sync --group gateway`) and one lock, in place of `core/console2/gateway/pyproject.toml`. The Nuxt
+  front stays in `core/console2/`. Moving the gateway into the package is its own landing, after the rename.
+- `test_architecture` learns the two entry layers (today it names `api` and treats the gateway as a caller of
+  the package from outside); `layers.json` is unchanged (`core/` is engine).
+
 ## Consequences
 - One place states what each role may do in each context; adding a verb forces a policy decision.
 - Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
@@ -104,4 +121,5 @@ claim more for them.
    are still `bin/guildery spawn`'s until `bin/spawn-drain` speaks debussy.
 3. Rename in one landing: `bin/guildery` → removed, package `guildery` → `debussy`, prompts / skills / agents / docs,
    the grep test. Verbs not yet ported to typer are mounted as-is under their noun until migrated.
-4. The gate and the policy (D5–D9).
+4. Move the gateway into the package (D11), one lock, `api/` removed.
+5. The gate and the policy (D5–D9).
