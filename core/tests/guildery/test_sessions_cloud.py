@@ -19,7 +19,7 @@ COMMENTS = "repos/o/inklyne/issues/7/comments?since=2026-11-03T12:00:00Z&per_pag
 class CloudCase(Case):
     def setUp(self):
         super().setUp()
-        self.build(CONF + 'PRODUCT_REPO="o/inklyne"\nCLOUD_POLL_S="120" CLOUD_TIMEOUT_S="600"\nINKLYNE_DIR="/inklyne"\n')
+        self.build(CONF + 'PRODUCT_REPO="o/inklyne"\nCLOUD_POLL_S="120" CLOUD_TIMEOUT_S="600"\nPRODUCT_DIR="/inklyne"\n')
         self.branches["/wt"] = FakeGit("7-fix")
 
     def start(self, **kw):
