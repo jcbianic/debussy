@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // La barre latérale : un présentateur. Ce qu'elle lit et fait en fond est dans composables/useSidebarOrchestrator.
-const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout, collapsed, route, running, relHereId, relShown, relToggle, relRunning, flow, cur, curBoard, nextShown, scrollTop, waitingTotal, on, inControl, inSettings, section, secHere, secIn, secShown, secToggle, secDot, secWaiting } = useSidebarOrchestrator();
+const { openNewTask, cardId, gw, contexts, name, toggle, nav, logout, collapsed, route, running, relHereId, relShown, relToggle, relRunning, flow, cur, curBoard, nextShown, scrollTop, waitingTotal, on, inControl, inSettings, section, secHere, secIn, secShown, secToggle, secDot, secWaiting } = useSidebarOrchestrator();
+// Résolu ici, dans le .vue : Nuxt ne transforme pas `resolveComponent` dans un composable .ts (NuxtLink n'est pas global), qui rendait un <nuxtlink> sans href.
+const NuxtLinkC = resolveComponent("NuxtLink");
 </script>
 
 <template>
