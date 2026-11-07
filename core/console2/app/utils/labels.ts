@@ -429,7 +429,11 @@ export const L = {
       gateway: "La console sera indisponible quelques secondes ; la page se rechargera. Les boucles en arrière-plan de la passerelle se mettent en pause ces quelques secondes." } as Record<string, string>,
     landing: (card: string) => `Un atterrissage est en cours (${card}) : un redémarrage le couperait. Attends qu'il finisse.`,
     done: (unit: string) => `${unit} redémarrée`, back: "La page se recharge…", failed: "Redémarrage refusé",
-    notBack: "Le service n'a pas répondu à temps : recharge la page dans un instant." },
+    notBack: "Le service n'a pas répondu à temps : recharge la page dans un instant.",
+    // Reconstruire la console (commande `services-restart` avec build:true) quand son code a changé depuis son build.
+    stale: "Le code de la console a changé depuis son build.", rebuild: "Reconstruire et redémarrer", rebuilding: "Reconstruction…",
+    rebuildConfirm: "La console est reconstruite à partir de ce checkout, puis redémarrée seulement si la reconstruction réussit. Cela peut prendre quelques minutes ; la page se rechargera.",
+    rebuildFailed: "La reconstruction a échoué : la console n'a pas été redémarrée." },
   switches: { page: "Interrupteurs", intro: "Les drapeaux de operating/ que la boucle lit : le geste écrit le même fichier que la console de la v1.",
     demo: "Cette console n'est pas branchée à un cœur : il n'y a pas d'interrupteurs à montrer.", unsupported: "Ce cœur ne sert pas les interrupteurs.", loading: "Lecture des interrupteurs…",
     readFailed: (m: string) => `Les interrupteurs ne sont pas lisibles : ${m}`, since: (t: string) => `depuis ${t}`, confirm: "Confirmer", cancel: "Annuler", working: "…", done: "Fait.",

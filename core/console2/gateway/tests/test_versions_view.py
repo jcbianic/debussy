@@ -67,8 +67,9 @@ def calls(monkeypatch) -> list[tuple]:
 def test_everything_on_the_remote_tip_is_up_to_date(world):
     v = vv.view(console=world.first[:7]).dump()
     assert v["remote"] == {"sha": world.first[:7], "source": "live"}
-    for piece in ("console", "gateway", "core"):
+    for piece in ("gateway", "core"):
         assert v[piece] == {"sha": world.first[:7], "relation": {"kind": "same"}}
+    assert v["console"] == {"sha": world.first[:7], "relation": {"kind": "same"}, "stale": False}
 
 
 def test_local_commits_not_pushed_put_the_core_ahead_and_leave_the_gateway_on_its_commit(world):
@@ -192,5 +193,69 @@ def test_a_console_build_that_is_not_a_commit_is_ignored(world):
 def test_the_route_serves_the_view_read_only(world, client):
     r = client.get("/api/services", params={"console": world.first[:7]})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert r.json()["console"] == {"sha": world.first[:7], "relation": {"kind": "same"}}
+    assert r.json()["console"] == {"sha": world.first[:7], "relation": {"kind": "same"}, "stale": False}
     assert client.post("/api/services").status_code == 405
+
+
+# ── console.stale et build : le build de la console est-il en retard sur son code ? (la règle de needs_build de bin/land) ──
+def commit_at(repo: Path, path: str) -> str:
+    f = repo / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(path)
+    git(repo, "add", path)
+    git(repo, "commit", "-q", "-m", path)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def stale(world, console: str | None):
+    return vv.view(console=console).dump().get("console", {}).get("stale", "absent")
+
+
+def test_a_console_commit_after_the_build_makes_it_stale(world):
+    built = commit_at(world.home, "core/console2/app/a.vue")
+    assert stale(world, built[:7]) is False
+    commit_at(world.home, "core/console2/app/b.vue")
+    assert stale(world, built[:7]) is True
+
+
+@pytest.mark.parametrize("path", ["core/console2/gateway/guildery_gateway/x.py", "core/console2/README.md", "core/console2/app/notes.md", "core/src/guildery/x.py"])
+def test_commits_that_need_no_build_leave_the_console_fresh(world, path):
+    built = commit_at(world.home, "core/console2/app/a.vue")
+    commit_at(world.home, path)
+    assert stale(world, built[:7]) is False
+
+
+def test_an_unknown_or_non_ancestor_build_is_unknown_not_false(world):
+    commit_at(world.home, "core/console2/app/a.vue")
+    git(world.home, "checkout", "-q", "-b", "side", world.first)
+    side = commit_at(world.home, "core/console2/app/side.vue")
+    git(world.home, "checkout", "-q", "main")
+    assert "stale" not in vv.view(console=side[:7]).dump()["console"]   # sur une autre branche : pas un ancêtre de HEAD
+    assert "stale" not in vv.view(console="deadbeef").dump().get("console", {})   # sha inconnu
+    assert "console" not in vv.view(console="dev").dump()                        # buildId de dev : pas un sha
+
+
+def test_the_view_does_not_say_stale_for_the_gateway_nor_the_core(world):
+    commit_at(world.home, "core/console2/app/a.vue")
+    v = vv.view(console=world.first[:7]).dump()
+    assert "stale" not in v["gateway"] and "stale" not in v["core"]
+
+
+def write_build(world, text: str) -> None:
+    f = world.home / "runtime/console2-build.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+
+
+def test_build_is_the_state_json_as_written(world):
+    write_build(world, '{"state":"failed","sha":"abc1234","at":"2026-11-07T10:00:00Z","error":"la reconstruction a échoué"}')
+    assert vv.view().dump()["build"] == {"state": "failed", "sha": "abc1234", "at": "2026-11-07T10:00:00Z", "error": "la reconstruction a échoué"}
+    write_build(world, '{"state":"ok","sha":"abc1234","at":"2026-11-07T10:00:00Z"}')
+    assert vv.view().dump()["build"] == {"state": "ok", "sha": "abc1234", "at": "2026-11-07T10:00:00Z"}
+
+
+@pytest.mark.parametrize("text", [None, "", "{pas du json", "[]", '{"state":"inconnu"}'])
+def test_build_is_absent_when_the_json_is_missing_or_unreadable(world, text):
+    if text is not None:
+        write_build(world, text)
+    assert "build" not in vv.view().dump()

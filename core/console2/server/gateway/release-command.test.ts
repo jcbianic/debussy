@@ -175,4 +175,9 @@ test("services-restart : un sous-ensemble sans doublon de console2 et gateway (t
   bad({ kind: "services-restart", units: ["console2", "console2"] }, "units");
   bad({ kind: "services-restart", units: "console2" }, "units");
   bad({ kind: "services-restart", units: ["gateway"], now: true }, "now");
+  assert.deepEqual(parseReleaseCommand({ kind: "services-restart", units: ["console2"], build: true }), { kind: "services-restart", units: ["console2"], build: true });
+  bad({ kind: "services-restart", units: ["gateway"], build: true }, "build");
+  bad({ kind: "services-restart", units: ["console2", "gateway"], build: true }, "build");
+  bad({ kind: "services-restart", units: ["console2"], build: false }, "build");
+  bad({ kind: "services-restart", units: ["console2"], build: "x" }, "build");
 });

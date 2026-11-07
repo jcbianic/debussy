@@ -5,8 +5,9 @@ import { L } from "./labels.ts";
 
 // ── ce sur quoi chaque pièce tourne, face à la pointe de origin/main (GET /api/services, passerelle versions_view.py) ──
 export type Relation = { kind: "same" | "ahead" | "behind" | "unknown"; count?: number };
-export type Commit = { sha?: string; relation: Relation };
-export type ServicesVersions = { remote: { sha?: string; source: "live" | "fetched" | "none" }; gateway: Commit; core: Commit; console?: Commit };
+export type Commit = { sha?: string; relation: Relation; stale?: boolean };   // stale : du code de console2/ a changé depuis le build (absent : inconnu)
+export type BuildState = { state: "building" | "ok" | "failed"; sha: string; at: string; error?: string };   // runtime/console2-build.json
+export type ServicesVersions = { remote: { sha?: string; source: "live" | "fetched" | "none" }; gateway: Commit; core: Commit; console?: Commit; build?: BuildState };
 export type ServiceRow = { key: "console2" | "gateway" | "core"; unit: ServiceUnit | undefined; commit: string | null; relation: string | null };
 
 const SHA = /^[0-9a-f]{7,40}$/;
@@ -32,7 +33,10 @@ export function serviceRows(view: ServicesVersions | null, buildId: string | und
   ];
 }
 
-export const servicesCommand = (unit: ServiceUnit): ReleaseCommand => ({ kind: "services-restart", units: [unit] });
+export const servicesCommand = (unit: ServiceUnit, build?: boolean): ReleaseCommand => ({ kind: "services-restart", units: [unit], ...(build ? { build: true as const } : {}) });
+
+// « Reconstruire et redémarrer » : seulement quand la passerelle dit le code de la console changé depuis son build (stale === true, jamais deviné) et que ce build est un SHA (pas « dev »).
+export const canRebuild = (view: ServicesVersions | null | undefined, buildId: string | undefined): boolean => view?.console?.stale === true && consoleBuild(buildId) !== undefined;
 
 type Landing = { task: string; title?: string; landing?: { phase: "queued" | "running" } };
 
@@ -52,10 +56,14 @@ export const healthProbe = <T extends { ok?: boolean; reason?: string } | null |
 
 export const WAIT_BACK_MS = 1000;
 export const WAIT_BACK_TRIES = 60;
+export const WAIT_BACK_BUILD_TRIES = 900;   // une reconstruction dure des minutes : 15 min d'attente
+
+export const waitTries = (build?: boolean): number => (build ? WAIT_BACK_BUILD_TRIES : WAIT_BACK_TRIES);
 
 // Le service est « revenu » quand la sonde a échoué (il est tombé) puis répond de nouveau : tant qu'elle répond sans avoir échoué, la relance n'a pas commencé
-// (elle part une seconde après le reçu). Faux après `tries` essais sans ce retour. La sonde et l'attente sont injectées : aucun minuteur ici.
-export async function waitBack(probe: () => Promise<unknown>, sleep: (ms: number) => Promise<void>, tries: number = WAIT_BACK_TRIES): Promise<boolean> {
+// (elle part une seconde après le reçu). Faux après `tries` essais sans ce retour. `failed` (la reconstruction a échoué : build.state === "failed", rien ne redémarre)
+// arrête l'attente avec « failed » dès qu'il est vrai, sauf si le service est déjà revenu. La sonde et l'attente sont injectées : aucun minuteur ici.
+export async function waitBack(probe: () => Promise<unknown>, sleep: (ms: number) => Promise<void>, tries: number = WAIT_BACK_TRIES, failed?: () => boolean): Promise<boolean | "failed"> {
   let down = false;
   for (let i = 0; i < tries; i++) {
     try {
@@ -64,6 +72,7 @@ export async function waitBack(probe: () => Promise<unknown>, sleep: (ms: number
     } catch {
       down = true;
     }
+    if (failed?.()) return "failed";
     if (i < tries - 1) await sleep(WAIT_BACK_MS);
   }
   return false;

@@ -8,12 +8,19 @@
              ouvrir la page n'attend jamais le réseau). Sans réponse (panne, délai) : la ref locale refs/remotes/origin/main, `source: "fetched"` (le dernier
              fetch, pas le direct) ; ni l'une ni l'autre : `source: "none"`.
 
+`console.stale` dit si le build de la console est en retard sur son code : vrai quand HEAD (le checkout de l'état) porte, depuis le commit du build (son ancêtre),
+au moins un commit qui touche `core/console2/` hors `core/console2/gateway/` et hors `*.md` (`git rev-list --count <build>..HEAD -- core/console2 ':(exclude)core/console2/gateway'
+':(exclude)*.md'`) ; faux sinon ; absent quand on ne sait pas (buildId « dev » ou autre qu'un sha, sha inconnu du dépôt, build qui n'est pas un ancêtre de HEAD).
+C'est la règle de `needs_build` de bin/land (core/src/guildery/service/_land_deploy.py), qui décide de reconstruire à l'atterrissage : si l'une change, l'autre aussi.
+`build` est le contenu de runtime/console2-build.json ({state, sha, at[, error]}, écrit par `bin/console2 rebuild`), tel quel ; absent ou illisible : absent.
+
 La relation de chaque commit avec la pointe se lit aux objets locaux seulement (jamais le réseau) : `same`, `ahead` (la pointe est un ancêtre : N commits en avance,
 l'état normal ici, les atterrissages ne sont pas poussés), `behind` (le commit est un ancêtre de la pointe, dont l'objet est connu : N en retard), sinon `unknown`.
 Lecture seule : aucun fetch, aucune écriture.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -41,6 +48,7 @@ class RelationView(View):
 class CommitView(View):
     sha: str | None = None   # 7 caractères ; absent hors d'un dépôt git
     relation: RelationView
+    stale: bool | None = None   # la console seulement : son build est en retard sur son code (voir plus haut) ; None : inconnu
 
 
 class RemoteView(View):
@@ -48,11 +56,19 @@ class RemoteView(View):
     source: Literal["live", "fetched", "none"]   # live : ls-remote ; fetched : le dernier fetch (ref locale) ; none : ni l'un ni l'autre
 
 
+class BuildView(View):
+    state: Literal["building", "ok", "failed"]
+    sha: str
+    at: str
+    error: str | None = None
+
+
 class ServicesVersionsView(View):
     remote: RemoteView
     gateway: CommitView
     core: CommitView
     console: CommitView | None = None   # absent quand la console n'a pas dit de quel commit elle est faite
+    build: BuildView | None = None      # runtime/console2-build.json ; absent quand il manque ou ne se lit pas
 
 
 def _git(home: Path, *args: str, timeout: float = GIT_TIMEOUT_S, env: dict[str, str] | None = None) -> subprocess.CompletedProcess | None:
@@ -107,6 +123,22 @@ def relation(home: Path, running: str | None, tip: str | None) -> RelationView:
         if _is_ancestor(home, old, new) and (n := _count(home, old, new)):
             return RelationView(kind=kind, count=n)
     return RelationView(kind="unknown")
+
+
+def _stale(home: Path, build: str) -> bool | None:
+    """Vrai si le code de la console a bougé depuis son build (règle de needs_build, bin/land) ; None si le build n'est pas un ancêtre connu de HEAD."""
+    sha, head = _commit(home, build), _capture(home)
+    if not sha or not head or not _is_ancestor(home, sha, head):
+        return None
+    n = _out(home, "rev-list", "--count", f"{sha}..{head}", "--", "core/console2", ":(exclude)core/console2/gateway", ":(exclude)*.md")
+    return int(n) > 0 if n and n.isdigit() else None
+
+
+def _build_state(home: Path) -> BuildView | None:
+    try:
+        return BuildView.model_validate(json.loads((home / "runtime/console2-build.json").read_text()))
+    except (OSError, ValueError):   # absent, illisible, pas du json, forme inattendue (ValidationError en est une)
+        return None
 
 
 # ── la pointe de origin/main : lue hors de la requête, gardée ──
@@ -173,4 +205,5 @@ def view(console: str | None = None) -> ServicesVersionsView:
         remote=RemoteView(sha=tip[:7] if tip else None, source=source),   # type: ignore[arg-type]
         gateway=_piece(home, GATEWAY_COMMIT, tip),
         core=_piece(home, _capture(home), tip),
-        console=_piece(home, console, tip) if console and HASH.fullmatch(console) else None)
+        console=_piece(home, console, tip).model_copy(update={"stale": _stale(home, console)}) if console and HASH.fullmatch(console) else None,
+        build=_build_state(home))

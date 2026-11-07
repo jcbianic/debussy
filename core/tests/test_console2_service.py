@@ -3,6 +3,8 @@ well formed and in the spirit of guildery-tick.service; bin/console2 serves the 
 build, loopback unless the Director opens it, and never builds at start. node and pnpm are
 stand-ins that record their environment: nothing is started, nothing installed."""
 import configparser
+import fcntl
+import json
 import os
 import re
 import shutil
@@ -127,6 +129,85 @@ class Launcher(unittest.TestCase):
 
     def test_an_unknown_command_is_a_usage_error(self):
         self.assertEqual(self.run_console2("dev").returncode, 2)
+
+class Rebuild(unittest.TestCase):
+    """bin/console2 rebuild: build, swap like bin/land's put_build, say it in runtime/console2-build.json."""
+
+    run_console2 = Launcher.run_console2   # the same stand-in tree, not its tests
+    build_present = Launcher.build_present
+
+    def setUp(self):
+        Launcher.setUp(self)
+        env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        subprocess.run(["git", "-C", str(self.tmp), "commit", "-q", "--allow-empty", "-m", "c"],
+                       check=True, env=dict(os.environ, **env))
+        self.sha = subprocess.run(["git", "-C", str(self.tmp), "rev-parse", "--short", "HEAD"],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+
+    def good_pnpm(self):
+        (self.tmp / "shim/pnpm").write_text(
+            '#!/bin/sh\ncase "$1" in build) mkdir -p "$CONSOLE_OUTPUT_DIR/server" && echo new > "$CONSOLE_OUTPUT_DIR/server/index.mjs";; esac\n')
+
+    def state(self):
+        return json.loads((self.tmp / "runtime/console2-build.json").read_text())
+
+    def served(self):
+        return (self.tmp / "core/console2/.output/server/index.mjs").read_bytes()
+
+    @unittest.skipUnless(shutil.which("flock"), "flock(1) missing")
+    def test_a_good_build_replaces_the_output_and_keeps_the_old_one_beside(self):
+        self.build_present()
+        self.good_pnpm()
+        r = self.run_console2("rebuild")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.served(), b"new\n")
+        self.assertTrue((self.tmp / "core/console2/.output.old/server/index.mjs").exists())
+        self.assertFalse((self.tmp / "core/console2/.output.new").exists())
+        st = self.state()
+        self.assertEqual((st["state"], st["sha"]), ("ok", self.sha))
+        self.assertTrue(st["at"])
+
+    @unittest.skipUnless(shutil.which("flock"), "flock(1) missing")
+    def test_a_build_that_produces_nothing_leaves_the_output_untouched_and_says_why_briefly(self):
+        self.build_present()
+        (self.tmp / "core/console2/.output/server/index.mjs").write_bytes(b"old\x00bytes")
+        r = self.run_console2("rebuild")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.served(), b"old\x00bytes")
+        self.assertFalse((self.tmp / "core/console2/.output.old").exists())
+        self.assertFalse((self.tmp / "core/console2/.output.new").exists())
+        st = self.state()
+        self.assertEqual((st["state"], st["sha"]), ("failed", self.sha))
+        self.assertTrue(0 < len(st["error"]) < 120)
+        self.assertNotIn("pnpm install", st["error"])   # never the raw output of pnpm
+
+    @unittest.skipUnless(shutil.which("flock"), "flock(1) missing")
+    def test_a_held_lock_refuses_at_once_and_builds_nothing(self):
+        self.build_present()
+        (self.tmp / "runtime").mkdir(exist_ok=True)
+        with open(self.tmp / "runtime/console2-build.lock", "w") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            r = self.run_console2("rebuild")
+        self.assertEqual(r.returncode, 75)
+        self.assertFalse((self.tmp / "pnpm.log").exists())
+        self.assertTrue((self.tmp / "core/console2/.output/server/index.mjs").exists())
+        self.assertFalse((self.tmp / "core/console2/.output.old").exists())
+
+    @unittest.skipUnless(shutil.which("flock"), "flock(1) missing")
+    def test_without_pnpm_it_fails_with_the_output_intact(self):
+        self.build_present()
+        tools = self.tmp / "tools"
+        tools.mkdir()
+        for name in ("env", "bash", "git", "tar", "mktemp", "flock", "date", "mkdir", "mv", "rm", "dirname",
+                     "readlink", "cat", "grep", "tr", "sed"):
+            if shutil.which(name):
+                (tools / name).symlink_to(shutil.which(name))
+        r = self.run_console2("rebuild", PATH=str(tools))
+        self.assertEqual(r.returncode, 1)
+        self.assertTrue((self.tmp / "core/console2/.output/server/index.mjs").exists())
+        self.assertFalse((self.tmp / "core/console2/.output.old").exists())
+        self.assertEqual(self.state()["state"], "failed")
+
 
 class Https(unittest.TestCase):
     """H1: HTTPS is a switch (CONSOLE2_TLS, off as delivered); the PEM goes to node's environment, never to stderr."""

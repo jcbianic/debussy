@@ -309,6 +309,19 @@ class ExitCodes(LandCase):
             self.assertEqual(self.land_obj().land("b"), 1)
         self.assertEqual(self.refusal()["reason"], "lock")
 
+    def test_1b_the_build_lock_held_refuses_a_console_landing_only(self):
+        import fcntl
+        (self.home / "runtime").mkdir(exist_ok=True)
+        self.branch("c", {"bin/console2": "#!/bin/sh\n"})
+        self.branch("b", {"lib.txt": "x\n"})
+        main, origin = self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")
+        with open(self.home / "runtime/console2-build.lock", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.assertEqual(self.land_obj().land("c"), 1, self.err.getvalue())
+            self.assertEqual(self.refusal()["reason"], "build-lock")
+            self.assertEqual((self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")), (main, origin))
+            self.assertEqual(self.land_obj().land("b"), 0, self.err.getvalue())
+
     def test_2_a_rebase_conflict_is_aborted_and_listed(self):
         wt = self.branch("clash", {"lib.txt": "branch\nmiddle\nend\n"})
         (self.home / "lib.txt").write_text("main\nmiddle\nend\n")

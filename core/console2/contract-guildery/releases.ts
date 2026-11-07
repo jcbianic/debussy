@@ -177,7 +177,7 @@ export type ReleaseCommand =
   | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string } // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
   | { kind: "pace-set"; pace: PaceName }                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
   | { kind: "pool-set"; improve: number }                                                    // les places d'auto-amélioration (IMPROVE_MAX, operating/workers.json) : un entier de 0 à pool - 1
-  | { kind: "services-restart"; units: ServiceUnit[] };                                      // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`)
+  | { kind: "services-restart"; units: ServiceUnit[]; build?: true };                        // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`) ; build:true (la console seule) la reconstruit d'abord
 export const SERVICE_UNITS = ["console2", "gateway"] as const;
 export type ServiceUnit = (typeof SERVICE_UNITS)[number];
 export const SWITCH_NAMES = ["pause", "build", "discord", "verify", "vpn"] as const;
@@ -378,14 +378,15 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       return { kind, improve: c.improve };
     }
     case "services-restart": {
-      only(["units"]);
+      only(["units", "build"]);
       if (!Array.isArray(c.units) || c.units.length === 0) throw new ContractError("units : console2 et/ou gateway", "units");
       for (const u of c.units) {
         if (u === "tick") throw new ContractError("units : le tick se réveille par « Réveiller » (wake), il ne redémarre pas", "units");
         if (!(SERVICE_UNITS as readonly unknown[]).includes(u)) throw new ContractError("units : console2 et/ou gateway", "units");
       }
       if (new Set(c.units).size !== c.units.length) throw new ContractError("units : sans doublon", "units");
-      return { kind, units: c.units as ServiceUnit[] };
+      if ("build" in c && (c.build !== true || c.units.length !== 1 || c.units[0] !== "console2")) throw new ContractError("build : seulement true, et seulement avec units [console2]", "build");
+      return { kind, units: c.units as ServiceUnit[], ...("build" in c ? { build: true as const } : {}) };
     }
     case "pace-set": {
       only(["pace"]);
