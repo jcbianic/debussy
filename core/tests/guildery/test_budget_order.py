@@ -126,7 +126,7 @@ class Read(unittest.TestCase):
 class Transition(unittest.TestCase):
     def test_a_gesture_already_made_is_only_its_sentence(self):
         t = sw.transition("build", False, running=False, hardstop=False)
-        self.assertEqual((t.already, t.lift_hardstop, t.wake_tick, t.kick_verify), (sw.ALREADY[("build", False)], False, False, False))
+        self.assertEqual((t.already, t.lift_hardstop, t.wake_tick), (sw.ALREADY[("build", False)], False, False))
 
     def test_resuming_the_pause_acts_while_the_hard_stop_lasts(self):
         t = sw.transition("pause", True, running=True, hardstop=True)
@@ -134,9 +134,9 @@ class Transition(unittest.TestCase):
         self.assertNotEqual(sw.transition("pause", True, running=True, hardstop=False).already, "")
 
     def test_what_each_gesture_means(self):
-        effects = {(n, on): (t.lift_hardstop, t.wake_tick, t.kick_verify) for n in sw.FLAG_OF for on in (True, False)
+        effects = {(n, on): (t.lift_hardstop, t.wake_tick) for n in sw.FLAG_OF for on in (True, False)
                    for t in [sw.transition(n, on, running=not on, hardstop=False)]}
-        self.assertEqual({k: v for k, v in effects.items() if any(v)}, {("pause", True): (True, True, False), ("verify", True): (False, False, True)})
+        self.assertEqual({k: v for k, v in effects.items() if any(v)}, {("pause", True): (True, True)})
 
     def test_every_gesture_has_its_sentences(self):
         for name in sw.FLAG_OF:

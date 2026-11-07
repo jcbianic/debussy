@@ -105,9 +105,9 @@ class Gate(Case):
 
     def test_the_machine_must_keep_up(self):
         self.last_start(600)
-        cases = {"load": (Load(14.0, 4, False, None), "file de vérif 0, charge 3.5/cœur"),
+        cases = {"load": (Load(14.0, 4, False, None), "charge 3.5/cœur"),
                  "unreadable load": (Load(None, 4, False, None), "charge ?/cœur"),
-                 "cpu pressure": (Load(1.0, 4, True, 80.0), "file de vérif 0, charge 0.2/cœur, attente CPU 80 %"),
+                 "cpu pressure": (Load(1.0, 4, True, 80.0), "charge 0.2/cœur, attente CPU 80 %"),
                  "unreadable pressure": (Load(1.0, 4, True, None), "attente CPU ? %")}
         for name, (load, said) in cases.items():
             with self.subTest(name):
@@ -118,25 +118,6 @@ class Gate(Case):
         self.host._load = Load(1.0, 4, True, 10.0)
         self.assertTrue(self.svc.open("build-8", "x").running)
 
-    def test_the_verify_queue_counts_unless_it_is_stopped_or_the_role_adds_nothing(self):
-        self.last_start(600)
-        for i in range(5):
-            self.put(f"runtime/verify/queue/{i}.json", {})
-        self.assertIn("machine saturée (file de vérif 5, charge 0.0/cœur)", str(self.refused()))
-        self.drain()
-        self.assertTrue(self.svc.open("shaper-1", "x").running)     # VERIFY_FREE_ROLES
-        self.now += timedelta(seconds=200)
-        self.put("operating/NO_VERIFY", "")
-        self.assertTrue(self.svc.open("build-8", "x").running)      # a stopped queue that grows uses no CPU
-        self.now += timedelta(seconds=200)
-        self.host._load = Load(99.0, 4)
-        self.assertIn("file de vérif à l'arrêt, charge 24.8/cœur", str(self.refused("build-9")))
-
-
-    def test_a_verify_queue_never_created_is_an_empty_one_not_an_unknown_one(self):
-        self.last_start(600)
-        shutil.rmtree(self.home / "runtime/verify", ignore_errors=True)   # the verify module is off: the folder was never made
-        self.assertTrue(self.svc.open("build-8", "x").running)
 
 
 class Pool(Case):

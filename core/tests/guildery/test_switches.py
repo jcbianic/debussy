@@ -99,15 +99,15 @@ class TurnTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.home = Path(self._tmp.name)
-        self.host, self.kicks = FakeHost(), []
-        self.sw = Switches(self.home, host=self.host, kick_verify=lambda: self.kicks.append(1), clock=lambda: NOW)
+        self.host = FakeHost()
+        self.sw = Switches(self.home, host=self.host, clock=lambda: NOW)
 
     def tree(self):
         return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*") if p.is_file())
 
     def test_a_switch_is_cut_and_restored_like_the_v1_page_does(self):
         for name, rel in (("pause", "operating/PAUSE"), ("build", "operating/NO_BUILD"), ("discord", "operating/DISCORD_OFF"),
-                          ("verify", "operating/NO_VERIFY"), ("improve", "operating/NO_IMPROVE")):
+                          ("improve", "operating/NO_IMPROVE")):
             with self.subTest(name):
                 flag = self.home / rel
                 self.sw.turn(name, False)
@@ -122,7 +122,7 @@ class TurnTest(unittest.TestCase):
 
     def test_the_sentences_of_a_gesture_already_made(self):
         for name, on, text in (("pause", True, "déjà en marche : rien n'est en pause"), ("build", True, "l'orchestre est déjà en marche"),
-                               ("discord", True, "Discord est déjà allumé"), ("verify", True, "les Répétitions sont déjà en marche"),
+                               ("discord", True, "Discord est déjà allumé"),
                                ("improve", True, "l'auto-amélioration est déjà en marche")):
             with self.assertRaises(Already) as caught:
                 self.sw.turn(name, on)
@@ -160,15 +160,6 @@ class TurnTest(unittest.TestCase):
         self.sw.turn("pause", True)
         self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])
 
-    def test_only_the_repetitions_coming_back_start_a_worker(self):
-        self.sw.turn("verify", False)
-        self.assertEqual(self.kicks, [])
-        self.sw.turn("verify", True)
-        self.assertEqual(self.kicks, [1])
-        for name in ("build", "discord", "improve"):
-            self.sw.turn(name, False)
-            self.sw.turn(name, True)
-        self.assertEqual(self.kicks, [1])
 
     def test_an_unknown_switch_is_a_value_error(self):
         with self.assertRaises(ValueError):
@@ -239,12 +230,6 @@ class TurnTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "l'accès distant est déjà ouvert")
         self.assertNotIn("vpn", rules.SWITCHES)
 
-    def test_the_flag_of_the_verify_worker_reads_like_the_others(self):
-        self.sw.turn("verify", False)
-        self.assertTrue(self.sw.on("NO_VERIFY"))
-        self.assertIn("répétitions off", self.sw.held("NO_VERIFY").motif)
-        self.assertNotIn("NO_VERIFY", self.sw.flags())   # the limits' snapshot does not know it
-
 
 
 class SupervisorCaller(unittest.TestCase):
@@ -306,7 +291,7 @@ class SupervisorCaller(unittest.TestCase):
         self.assertEqual(caller_role(self.home, env, _Conf(SESSIONS=str(state / "sessions"))), "boardmaster")
 
     def test_a_supervisor_cannot_turn_a_switch(self):
-        sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
+        sw = Switches(self.home, host=FakeHost(), clock=lambda: NOW, environ={"GUILDERY_SESSION_ID": "S-tm"})
         for name, on in (("improve", True), ("improve", False), ("pause", False), ("build", False)):
             with self.subTest(name=name, on=on), self.assertRaises(Forbidden):
                 sw.turn(name, on)
@@ -314,7 +299,7 @@ class SupervisorCaller(unittest.TestCase):
 
     def test_a_card_session_and_no_session_turn_as_before(self):
         for env in ({"GUILDERY_SESSION_ID": "S-card"}, {}):
-            sw = Switches(self.home, host=FakeHost(), kick_verify=lambda: None, clock=lambda: NOW, environ=env)
+            sw = Switches(self.home, host=FakeHost(), clock=lambda: NOW, environ=env)
             sw.turn("build", False)
             sw.turn("build", True)
 

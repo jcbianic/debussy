@@ -40,7 +40,7 @@ from guildery.service._tick_pass import STOP, Pass, Ports
 __all__ = ["Heartbeat", "STOP"]
 
 _STEPS: dict[str, Callable] = {
-    "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, 
+    "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe,
     "route": _tick_messages.route, "flush": _tick_messages.flush,
     "land": _tick_land.land, "pr": _tick_land.pr,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
@@ -138,6 +138,9 @@ class Heartbeat:
 
         def drain(**kw) -> None:
             sessions.control.drain(**kw)
+
+        from guildery.repository.git import Git
+        from guildery.repository.github import GhCli
 
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
                       notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,

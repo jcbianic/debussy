@@ -150,12 +150,11 @@ class Watch(CloudCase):
         self.assertEqual(self.branches["/wt"].followed, ["7-fix"])
         self.assertEqual(self.mails(), [])   # it reported its end: nothing left open
 
-    def test_a_worktree_that_cannot_follow_origin_is_left_to_the_sweep(self):
+    def test_a_worktree_that_cannot_follow_origin_is_said_in_the_log(self):
         self.github.rest[PULLS] = [{"number": 12, "draft": False, "labels": [{"name": "pr:ready-for-review"}]}]
         self.branches["/wt"] = FakeGit("7-fix", why="7-fix: the worktree and origin/7-fix have diverged")
         self.run_watch()
-        self.assertIn("review.auto: build", (self.home / "runtime/logs/tick.log").read_text())
-        self.assertIn("diverged: no review, left to bin/sweep", (self.home / "runtime/logs/tick.log").read_text())
+        self.assertIn("diverged", (self.home / "runtime/logs/tick.log").read_text())
 
     def test_a_label_missing_keeps_polling_and_a_blocked_comment_ends_it_with_its_text(self):
         self.github.rest[PULLS] = [{"number": 12, "draft": True, "labels": [{"name": "pr:in-progress"}]}]

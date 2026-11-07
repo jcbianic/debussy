@@ -12,9 +12,9 @@ class Pyrun(unittest.TestCase):
         return subprocess.run([PYRUN, *args], capture_output=True, text=True, timeout=60)
 
     def test_it_runs_a_cli_module_under_the_pinned_python_and_returns_its_exit_code(self):
-        r = self.run_it("pr_size", "--help")
+        r = self.run_it("usage", "--help")
         self.assertIn(r.returncode, (0, 2), r.stderr)
-        self.assertIn("pr-size", r.stdout + r.stderr)
+        self.assertIn("usage", r.stdout + r.stderr)
 
     def test_an_unknown_command_is_an_import_error_not_a_silent_success(self):
         r = self.run_it("no_such_command")

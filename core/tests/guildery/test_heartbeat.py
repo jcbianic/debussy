@@ -94,9 +94,8 @@ class Beat(Case):
         self.git_ = FakeGit()
         self.conv = FakeConverse()
         self.due_runs = []
-        self.runs, self.bg, self.notices, self.verified, self.woken, self.drained = [], [], [], [], [], []
+        self.runs, self.bg, self.notices, self.woken, self.drained = [], [], [], [], []
         self.run_answer, self.notify_ok, self.report = (0, "landed\n"), True, UsageReport({"x": 1}, 0, "10 % utilisés")
-        self.verify_rc = 0
         self.put("departments/roster.json", ROSTER)
         for d in ("bridge/inbox/processed", "bridge/outbox/sent", "runtime/mailboxes/governor", "runtime/logs"):
             (self.home / d).mkdir(parents=True, exist_ok=True)
@@ -118,10 +117,6 @@ class Beat(Case):
             self.runs.append((argv, extra))
             return self.run_answer
 
-        def verify(task):
-            self.verified.append(task)
-            return self.verify_rc
-
         def notify(text):
             self.notices.append(text)
             return self.notify_ok
@@ -131,7 +126,7 @@ class Beat(Case):
             return ""
 
         ports = Ports(sessions=self.svc, talk=talk, converse=self.conv, git=self.git_, run=run,
-                      background=lambda argv, log: self.bg.append((argv, log)), verify=verify, notify=notify,
+                      background=lambda argv, log: self.bg.append((argv, log)), notify=notify,
                       usage=lambda: self.report, wake=wake, drain=lambda **kw: self.drained.append(kw))
         ports.identities = Identities(self.svc, self.store, settings, home=self.home, clock=lambda: self.now)
         return Heartbeat(p, ports)
@@ -183,18 +178,6 @@ class Observe(Beat):
                                             "    act: touch -d @<tick> runtime/observe-gh.last", f"    act: nohup bin/observe &"])
         self.assertEqual((self.bg, (self.home / "runtime/observe-gh.last").exists()), ([], False))
 
-
-class Verify(Beat):
-    def test_the_three_jobs_run_and_a_failure_is_one_line(self):
-        self.verify_rc = 1
-        self.beat().step("verify")
-        self.assertEqual(self.verified, ["kick", "import-full", "auto-scan"])
-        self.assertEqual(self.log(), ["verify kick failed (see verify.log)", "verify import-full failed (see verify.log)",
-                                      "verify auto-scan failed (see verify.log)"])
-
-    def test_the_module_off_runs_nothing(self):
-        self.beat(conf='MODULES_OFF="verify"\n').step("verify")
-        self.assertEqual((self.verified, self.log()), ([], ["no verify: module off (MODULES_OFF)"]))
 
 
 class Route(Beat):
@@ -564,18 +547,16 @@ class Spawn(Beat):
 class Run(Beat):
     def test_a_step_that_crashes_is_a_log_line_and_the_next_one_runs(self):
         hb = self.beat()
-        self.git_.read = None   # land crashes on its first git read... and verify still runs
+        self.git_.read = None   # land crashes on its first git read... and route still runs
         self.session("r1", "improve-x", "", NOW, status="done")
         self.git_.heads["improve-x"] = HEAD
-        self.assertFalse(hb.run(["land", "verify"]))
+        self.assertFalse(hb.run(["land", "route"]))
         self.assertTrue(self.log()[0].startswith("land step failed: "))
-        self.assertEqual(self.verified, ["kick", "import-full", "auto-scan"])
 
     def test_the_run_stops_at_the_first_step_that_ends_the_pass(self):
         self.put("operating/PAUSE", "x\n")
         hb = self.beat()
-        self.assertTrue(hb.run(["pause", "build", "verify"]))
-        self.assertEqual(self.verified, [])
+        self.assertTrue(hb.run(["pause", "build", "route"]))
 
     def test_the_step_clock_tells_a_slow_step_at_the_next_one(self):
         hb = self.beat()

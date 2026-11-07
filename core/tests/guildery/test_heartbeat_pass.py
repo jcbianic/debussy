@@ -112,15 +112,6 @@ class Chores(Pass):
         self.assertEqual(len(self.mails()), 1)
 
 
-class Release(Pass):
-    def test_stacks_refresh_and_module_off(self):
-        h = self.beat()
-        h._ports.stacks = lambda: NS(code=2, out="", err="boom\n")
-        h.step("stacks")
-        self.assertEqual(self.log(), ["stack refresh failed rc=2"])
-        self.beat(conf='MODULES_OFF="stacks"\n').step("stacks")
-        self.assertEqual(self.log()[-1], "no stacks: module off (MODULES_OFF)")
-
 
 class Drive(Pass):
     def ready(self, rc="0", **env):
@@ -139,7 +130,6 @@ class Drive(Pass):
         body = self.mails()["drive.md"]
         self.assertTrue(body.startswith("from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\nSnapshot (bash, "))
         self.assertIn("\nOpen PRs on release and auto branches:\n", body)
-        self.assertIn("\nLive stacks:\n    1.0.0 up", body)
         state = (self.home / "runtime/drive")
         self.assertEqual(int((state / "drive.last").stat().st_mtime), int(NOW.timestamp()))
         h = self.ready(tick_at=int(NOW.timestamp()) + 60)
@@ -341,7 +331,7 @@ class Tick(Pass):
         h = self.beat(dry=True)
         self.assertEqual(h.tick(), 0)
         ids = [l.split()[0] for l in self.dry_lines() if l and not l.startswith(" ")]
-        self.assertEqual(ids[:8], ["1", "1b", "1c", "2", "2b", "2c", "2c", "3"])   # land, pr
+        self.assertEqual(ids[:8], ["1", "1b", "2", "2b", "2c", "2c", "3"])   # land, pr
         self.assertNotIn("improve-queue", "\n".join(self.dry_lines()))
         self.assertEqual(ids[-1], "3")
         self.assertEqual(self.dry_lines()[0], "    act: mkdir -p logs" if False else self.dry_lines()[0])

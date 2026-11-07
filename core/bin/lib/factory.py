@@ -28,7 +28,6 @@ else starts. Sources, all files:
   runtime/mailboxes/governor and its processed/, the inbox's messages `to:` an
   agent from another agent, and the boxes nobody reads (runtime/mailboxes/<x>
   but governor's: `bin/guildery send <x>` without --thread), flagged orphan.
-- runtime/verify/: the verification queue (bin/verify): depth, the run in the slot, waits.
 """
 import json
 import os
@@ -37,7 +36,6 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-import verify_queue as VQ   # bin/lib/verify_queue.py: the single-slot verification queue (puts src/ on sys.path)
 from guildery.repository.state_store import StateStore  # noqa: E402
 from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
 
@@ -412,7 +410,7 @@ def queues(mail: Path, inbox: Path, runtime: Path) -> dict:
         boxes.append({"agent": agent, "count": len(files), "oldest": _iso(files[0].stat().st_mtime),
                       "stuck": sum(1 for f in files if str(f) in spawned),   # a turn ran and left them unfiled
                       "items": [_mail_item(f) for f in files[:5]]})
-    return {"governor": [_mail_item(p) for p in gov], "inbox": boxes, "verify": VQ.snapshot(runtime)}
+    return {"governor": [_mail_item(p) for p in gov], "inbox": boxes}
 
 
 SID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")   # a session record id

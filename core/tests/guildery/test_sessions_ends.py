@@ -132,52 +132,6 @@ class Ends(Case):
         self.assertEqual(self.svc.control.deliver(s.id).outcome, "queued")   # the resume's run goes: it stays
         self.assertEqual(len(list((self.home / f"runtime/tell/{s.id}").glob("*.md"))), 1)
 
-    # ------------------------------------------------------------------ the review of a builder
-
-    def builder(self, branch="7-fix", **rec):
-        s = self.svc.open("build-7", "go", cwd=f"/inklyne/.claude/worktrees/{branch}", force=True)
-        self.github._prs[:] = [{"number": 12, "state": "OPEN", "headRefName": branch, "baseRefName": "release/1.5",
-                                "commits": [{"committedDate": "2026-11-03T10:00:00Z"}], "comments": []}]
-        self.shell_answers["pr-review"] = (0, "starting\nabcdef1234567890\n")
-        return s
-
-    def notes(self):
-        return (self.home / "runtime/logs/tick.log").read_text().splitlines() if (self.home / "runtime/logs/tick.log").exists() else []
-
-    def test_a_builder_done_gets_its_pr_reviewed_now(self):
-        s = self.builder()
-        self.finish(s, result="ok")
-        self.assertEqual(self.shells, [[str(self.home / "bin/pr-review"), "12"]])
-        self.assertIn("review.auto: build " + s.id[:8] + " (7-fix): PR #12 unreviewed since 2026-11-03T10:00:00Z: bin/pr-review 12 → review-12 abcdef12", self.notes()[-1])
-        [ev] = [json.loads(l) for l in (self.home / "memory/log/events/2026-11-03.jsonl").read_text().splitlines()]
-        self.assertEqual((ev["kind"], ev["pr"], ev["branch"], ev["build"], ev["session"], ev["commit_at"]),
-                         ("review.auto", 12, "7-fix", s.id, "abcdef1234567890", "2026-11-03T10:00:00Z"))
-
-    def test_it_starts_nothing_when_the_pr_is_reviewed_the_cap_is_full_or_gh_fails(self):
-        s = self.builder()
-        self.github._prs[0]["comments"] = [{"body": "## Guildery review\nok", "createdAt": "2026-11-03T11:00:00Z"}]
-        self.finish(s)
-        self.assertIn("PR #12 already reviewed since its last commit", self.notes()[-1])
-        s = self.builder()
-        self.github.fail = "boom"
-        self.finish(s)
-        self.assertIn("gh pr list failed, left to bin/sweep", self.notes()[-1])
-        self.github.fail = ""
-        s = self.builder()
-        self.github._prs[0]["baseRefName"] = "main"
-        self.finish(s)
-        self.assertIn("no open PR onto release/*", self.notes()[-1])
-        self.assertEqual([c for c in self.shells if c[0].endswith("pr-review")], [])
-        s = self.builder()
-        self.shell_answers["pr-review"] = (3, "refused: PAUSE\n")
-        self.finish(s)
-        self.assertIn("bin/pr-review 12 refused, left to bin/sweep: refused: PAUSE", self.notes()[-1])
-
-    def test_a_worktree_outside_bin_builds_is_none_of_its_business(self):
-        s = self.svc.open("build-7", "go", cwd="/elsewhere", force=True)
-        self.finish(s)
-        self.assertEqual(self.shells, [])
-
     # ------------------------------------------------------------------ the watcher next to claude
 
     def test_the_watcher_learns_the_transcript_and_alerts_once_while_claude_lives(self):

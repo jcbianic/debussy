@@ -183,8 +183,8 @@ class TickDryRun(unittest.TestCase):
             with self.subTest(how=how):
                 lines = self.dry(*args, **env)
                 self.assertEqual(self.steps(lines),
-                                 ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
-                                  "5", "5a", "5b", "5c", "6"])
+                                 ["1", "1b", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
+                                  "5", "5a", "5c", "6"])
                 text = "\n".join(lines)
                 # What the state calls for, printed: the route, the filing, the
                 # turn, the wake.
@@ -391,8 +391,8 @@ class TickDryRun(unittest.TestCase):
         for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c pr: skipped (operating/NO_IMPROVE)"):
             self.assertIn(step, lines)
         self.assertNotIn("improve-queue", text)
-        self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
-                                             "5", "5a", "5b", "5c", "6"])   # the rest of the tick goes on
+        self.assertEqual(self.steps(lines), ["1", "1b", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
+                                             "5", "5a", "5c", "6"])   # the rest of the tick goes on
 
     def ops_run_model(self, policy: dict | None, used: float = 10) -> str:
         """The --model of step 6's ops run, the console's governor default at slow,
