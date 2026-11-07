@@ -61,7 +61,7 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 ITEM = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$", re.I)   # contract.ts ITEM (une question, une option)
 _answer_lock = threading.Lock()   # la garde « déjà répondue » et l'écriture, d'un tenant : un double clic n'écrit qu'une fois
 
-# Les refus de act() de la v1 sont des ValueError dont le message est celui de la v1 (affiché tel quel) : les commandes `release-*` passent encore par elle.
+# Les refus de act() de la v1 sont des ValueError dont le message est celui de la v1 (affiché tel quel).
 V1_REFUSALS = (   # (début du message, code, champ)
     ("amélioration introuvable", "invalid", "task"),
     ("une note est requise", "invalid", "note"),

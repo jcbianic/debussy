@@ -10,8 +10,8 @@ from conftest import HOME
 from guildery.service.role_settings import RoleSettings
 
 DIR = HOME / "contexts"
-KEYS = ["grill", "grill-judge", "shaper", "release-review", "postmortem", "improve", "card", "committee", "governor-ops", "build",
-        "review", "straighten", "compact", "demo", "tm", "boardmaster", "dispatch"]
+KEYS = ["shaper", "postmortem", "improve", "card", "committee", "governor-ops", "build",
+        "review", "compact", "demo", "tm", "boardmaster", "dispatch"]
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +33,7 @@ def roles(client):
     return r.json()
 
 
-def test_get_api_roles_serves_the_17_roles_with_sources(client):
+def test_get_api_roles_serves_the_13_roles_with_sources(client):
     d = roles(client)
     assert set(d) == {"rev", "at", "permission", "models", "skills", "boards", "roles"} and d["rev"] and d["at"]
     assert d["permission"] == "bypassPermissions"

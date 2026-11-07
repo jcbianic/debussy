@@ -2,7 +2,8 @@
 import { parseSnapshot, type Command, type CommandKind, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
 import { getCurrentInstance, isReactive, markRaw, toRaw } from "vue";
 
-import type { ReleaseCommand } from "../../contract-guildery/releases";
+import type { MailCommand } from "../../contract-guildery/mail";
+import type { ExtensionCommand } from "../../contract-guildery/switches";
 import { isDelta, reconcile } from "../../wire/delta";
 import { hasFeature, providesFeature } from "../utils/features";
 import { applyPending, createOptimistic, type Pending } from "../utils/optimistic";
@@ -96,7 +97,7 @@ export function useGateway() {
     }
   }
 
-  async function post(command: Command | ReleaseCommand): Promise<Receipt> {
+  async function post(command: Command | ExtensionCommand | MailCommand): Promise<Receipt> {
     try {
       // Le BFF répond toujours par un reçu, même pour un refus (400, 409, 501, 503).
       return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
@@ -119,7 +120,7 @@ export function useGateway() {
   });
   const sending = (task: string) => pending.value.some((p) => p.task === task);
 
-  async function send(command: Command | ReleaseCommand): Promise<Receipt> {
+  async function send(command: Command | ExtensionCommand | MailCommand): Promise<Receipt> {
     if (command.kind === "verdict" && optimistic) return optimistic.run(command.task, command.verdict, command.note, () => post(command));
     return post(command);
   }

@@ -1,6 +1,6 @@
 // Instance › Machine › Services : les gestes de redémarrage de la console v2 et de la passerelle (commande `services-restart`). Le calcul est ici, hors de Nuxt, pour être testé.
 // La passerelle protège (409 pendant un atterrissage, 409 au second clic) ; le front n'explique que.
-import type { ReleaseCommand, ServiceUnit } from "../../contract-guildery/releases.ts";
+import type { ExtensionCommand, ServiceUnit } from "../../contract-guildery/switches.ts";
 import { L } from "./labels.ts";
 
 // ── ce sur quoi chaque pièce tourne, face à la pointe de origin/main (GET /api/services, passerelle versions_view.py) ──
@@ -32,7 +32,7 @@ export function serviceRows(view: ServicesVersions | null, buildId: string | und
   ];
 }
 
-export const servicesCommand = (unit: ServiceUnit): ReleaseCommand => ({ kind: "services-restart", units: [unit] });
+export const servicesCommand = (unit: ServiceUnit): ExtensionCommand => ({ kind: "services-restart", units: [unit] });
 
 type Landing = { task: string; title?: string; landing?: { phase: "queued" | "running" } };
 

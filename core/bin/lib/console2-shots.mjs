@@ -4,7 +4,7 @@
 // visual_of and its _SHOT: bridge/review/improve-<id>-<screen>[-mobile]-avant|apres.<ext>).
 //
 //   node bin/lib/console2-shots.mjs --screens <id,id> --side avant|apres --card <id> [--out DIR] [--widths 390x844,1440x900]
-//        [--core URL] [--port N] [--video] [--task ID] [--release ID] [--session ID] [--root DIR] [--ref REF] [--built DIR]
+//        [--core URL] [--port N] [--video] [--task ID] [--session ID] [--root DIR] [--ref REF] [--built DIR]
 //        [--keep] [--bare] [--dry-run] [--json]
 //   node bin/lib/console2-shots.mjs --help        the options and the screens
 //
@@ -27,7 +27,7 @@
 // Data: without --core the console runs on its simulated data (core/console2/server/gateway/mock-gateway.ts, app/data/*): enough to
 // prove a layout, a component or a text, NOT a rule that depends on real data (a count, a filter on the real board). With
 // --core http://127.0.0.1:<port> it talks to a gateway already running (bin/gateway, e.g. on a throwaway home); the screens
-// that take an id (carte, release, session) then need it given (--task, --release, --session). A console that sends you to
+// that take an id (carte, session) then need it given (--task, --session). A console that sends you to
 // /login is reported, never photographed: CONSOLE2_SESSION=<the guildery_console2 cookie> gives it a session.
 //
 // Playwright: none in the repository, nothing installed. Searched, in order: PLAYWRIGHT_CORE (a playwright-core or playwright
@@ -54,10 +54,9 @@ const CODE = (() => {   // the home: up to guildery.conf (this file may sit in c
 const log = (...a) => console.error("console2-shots:", ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The ids a route takes, and the simulated value each has (app/data/mock.ts, app/data/releases.ts).
+// The ids a route takes, and the simulated value each has (app/data/mock.ts).
 export const PARAMS = {
   task: { flag: "--task", mock: "si-0141", what: "l'id d'une carte" },
-  release: { flag: "--release", mock: "r2", what: "l'id d'une release" },
   session: { flag: "--session", mock: "s-8841", what: "l'id d'une session" },
 };
 
@@ -68,8 +67,6 @@ export const SCREENS = {
   board: { route: "/board/production", page: "board/[kind].vue", label: "Board de production" },
   "board-self": { route: "/board/self", page: "board/[kind].vue", label: "Board de la Guildery (self)" },
   carte: { route: "/board/tasks/{task}", page: "board/tasks/[id].vue", label: "Détail d'une carte (--task)" },
-  releases: { route: "/releases", page: "releases/index.vue", label: "Releases" },
-  release: { route: "/releases/{release}", page: "releases/[id]/index.vue", label: "Une release, sa première porte en attente (--release)" },
   controle: { route: "/control", page: "control/index.vue", label: "Panneau de contrôle, temps réel" },
   couts: { route: "/control/couts", page: "control/couts.vue", label: "Coûts & modèles" },
   echecs: { route: "/control/echecs", page: "control/echecs.vue", label: "Échecs" },
@@ -453,7 +450,7 @@ function help() {
 
   node bin/lib/console2-shots.mjs --screens <id,id> --side avant|apres --card <id> [--out DIR]
        [--widths ${DEFAULT_WIDTHS}] [--core http://127.0.0.1:PORT] [--port N] [--video]
-       [--task ID] [--release ID] [--session ID] [--root DIR] [--ref REF] [--built DIR] [--keep] [--bare] [--dry-run] [--json]
+       [--task ID] [--session ID] [--root DIR] [--ref REF] [--built DIR] [--keep] [--bare] [--dry-run] [--json]
 
 Écrit improve-<card>-<écran>[-mobile]-<avant|apres>.png dans --out (défaut ${path.join(os.tmpdir(), "console2-shots", "<card>-<side>")}),
 jamais dans bridge/review. Mobile : une largeur < ${MOBILE_MAX} px (suffixe -mobile) ; bureau : sans suffixe. Thème clair, fr.

@@ -3,7 +3,7 @@
 Le fichier dit le titre de la section, son icône et ses liens ; un lien vise le board d'un contexte de production déclaré
 (`{"label", "context"}` -> `/board/production?context=<id>`) ou une page de la console (`{"label", "to": "/…"}`). La passerelle le sert dans
 `GET /api/extensions` (`sidebar`, `contract-guildery/extensions.ts`) et l'annonce par `features` (`sidebar`, state.py). Sans fichier, ou
-s'il est invalide, rien n'est servi ni annoncé : la barre reste celle d'avant (« Releases »). Un lien vers un contexte qui n'est pas déclaré
+s'il est invalide, rien n'est servi ni annoncé : la barre reste celle par défaut. Un lien vers un contexte qui n'est pas déclaré
 est écarté (il ouvrirait un board non filtré) ; s'il ne reste aucun lien, le fichier ne vaut rien. Chaque refus est dit une fois par
 version du fichier dans le journal (`sidebar what=…`).
 """

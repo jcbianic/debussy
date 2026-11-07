@@ -1,4 +1,4 @@
-// Le relais BFF des interrupteurs (extension Guildery, contract-guildery/releases.ts `SwitchesView`) : logique pure, sans Nitro, pour être testée.
+// Le relais BFF des interrupteurs (extension Guildery, contract-guildery/switches.ts `SwitchesView`) : logique pure, sans Nitro, pour être testée.
 // Rien n'est simulé : sans cœur (démo), 404 ; un cœur qui ne les sert pas répond 404 lui-même ; s'il ne répond pas, 502.
 import { relayUrl, type Relayed } from "./relay.ts";
 

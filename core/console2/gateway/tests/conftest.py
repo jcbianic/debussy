@@ -225,10 +225,10 @@ def no_leftover_remote_audit():
 
 @pytest.fixture(autouse=True)
 def no_real_tick(monkeypatch):
-    """Jamais le vrai tick : le Host de la passerelle (release_cmd_switch.host(), d'où part `wake_tick`) est un faux, ses appels dans `.calls`."""
+    """Jamais le vrai tick : le Host de la passerelle (switch_commands.host(), d'où part `wake_tick`) est un faux, ses appels dans `.calls`."""
     from guildery.repository.host_fake import FakeHost
-    from guildery_gateway import release_cmd_switch
-    monkeypatch.setattr(release_cmd_switch, "HOST", FakeHost())
+    from guildery_gateway import switch_commands
+    monkeypatch.setattr(switch_commands, "HOST", FakeHost())
 
 
 @pytest.fixture(autouse=True)

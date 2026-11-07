@@ -1,4 +1,4 @@
-"""L'application FastAPI. Elle écrit par POST /api/command (commands.py, release_commands.py) et, avec GATEWAY_LOOPS=auto et la v1 arrêtée, par les
+"""L'application FastAPI. Elle écrit par POST /api/command (commands.py, extension_commands.py) et, avec GATEWAY_LOOPS=auto et la v1 arrêtée, par les
 boucles de fond de la v1 (loops.py : accès distant, GitHub, archives, quota, portes, résumés).
 Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes d'erreur)."""
 from __future__ import annotations
@@ -20,7 +20,7 @@ from . import access as access_mod
 from . import auth as auth_mod
 from . import board_files as board_files_mod
 from . import commands
-from . import release_commands as rc_mod
+from . import extension_commands as extcmd_mod
 from . import consumption as cons_mod
 from . import dag as dag_mod
 from . import switches as switches_mod
@@ -37,7 +37,6 @@ from . import production as prod_mod
 from . import roles as roles_mod
 from . import media as media_mod
 from . import presence as presence_mod
-from . import releases as rel_mod
 from . import incidents as inc_mod
 from . import postmortems as pm_mod
 from . import supervision as sup_mod
@@ -274,47 +273,6 @@ def settings_schema() -> JSONResponse:
     return respond(settings_mod.schema().dump())
 
 
-@app.get("/api/releases")
-def releases() -> JSONResponse:
-    """Les releases du produit (releases.py, extension Guildery) : lues dans le cache GitHub de la v1, sans appel réseau."""
-    if not rel_mod.available():
-        return respond(NOT_FOUND, 404)
-    return respond(rel_mod.listing().dump())
-
-
-@app.get("/api/release/{ident}")
-def release(ident: str) -> JSONResponse:
-    body = rel_mod.detail(ident) if rel_mod.available() else None
-    return respond(body.dump()) if body else respond(NOT_FOUND, 404)
-
-
-def _release_pr(n: str) -> int | None:
-    return int(n) if n.isdigit() and len(n) <= 6 else None
-
-
-@app.get("/api/release/{ident}/pr/{n}")
-def release_pr(ident: str, n: str) -> JSONResponse:
-    num = _release_pr(n)
-    body = rel_mod.pull_detail(ident, num) if num is not None and rel_mod.available() else None
-    return respond(body.dump()) if body else respond(NOT_FOUND, 404)
-
-
-@app.get("/api/release/{ident}/pr/{n}/diff")
-def release_pr_diff(ident: str, n: str, ctx: str = "3") -> JSONResponse:
-    """Le diff d'une PR de la release (`pr_diff` de la v1 : le checkout local du produit). ctx hors 3|fn|all : 400, comme la v1."""
-    num = _release_pr(n)
-    if num is None or not rel_mod.available():
-        return respond(NOT_FOUND, 404)
-    if ctx not in rel_mod.DIFF_CTX:
-        return respond({"ok": False, "error": {"code": "invalid", "message": "ctx : 3, fn ou all", "field": "ctx"}}, 400)
-    d = rel_mod.pull_diff(ident, num, ctx)
-    if d is None:
-        return respond(NOT_FOUND, 404)
-    if "error" in d:
-        return respond({"ok": False, "error": {"code": "invalid", "message": str(d["error"])}}, 404)
-    return respond(d)
-
-
 @app.get("/api/mail")
 def mail() -> JSONResponse:
     """Le courrier du Directeur (mail.py) : asks ouvertes et fermées, conversations, destinataires, commandes servies. Lecture seule."""
@@ -447,8 +405,8 @@ async def command(request: Request) -> JSONResponse:
         body = await read_body(request)
         raw = commands.decode(body)
         kind = raw.get("kind")
-        if rc_mod.is_release(kind):
-            fields = await run_in_threadpool(rc_mod.dispatch, raw)
+        if extcmd_mod.is_extension(kind):
+            fields = await run_in_threadpool(extcmd_mod.dispatch, raw)
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, **fields, "rev": snap.rev})
         if kind == "problem":

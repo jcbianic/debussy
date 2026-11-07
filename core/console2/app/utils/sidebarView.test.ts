@@ -1,32 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pathIsOn, releaseIdOfPath, runningReleases, sectionLinkHere, sectionWaiting } from "./sidebarView.ts";
-import type { Release } from "./releases.ts";
+import { pathIsOn, sectionLinkHere, sectionWaiting } from "./sidebarView.ts";
 
 test("pathIsOn : sur la page ou sous elle, jamais sur un préfixe de nom", () => {
   assert.equal(pathIsOn("/control", "/control"), true);
   assert.equal(pathIsOn("/control/supervision", "/control"), true);
   assert.equal(pathIsOn("/controls", "/control"), false);
   assert.equal(pathIsOn("/", "/control"), false);
-});
-
-test("releaseIdOfPath : l'id décodé de /releases/<id>, rien ailleurs", () => {
-  assert.equal(releaseIdOfPath("/releases/v1.2"), "v1.2");
-  assert.equal(releaseIdOfPath("/releases/a%20b/plan"), "a b");
-  assert.equal(releaseIdOfPath("/releases"), null);
-  assert.equal(releaseIdOfPath("/board/self"), null);
-});
-
-const rel = (id: string, over: Partial<Release> = {}): Release => ({ id, title: `T${id}`, version: undefined, merged: false, startedAt: "2026-11-01", ...over }) as unknown as Release;
-
-test("runningReleases : seulement celles qui ont démarré sans être fusionnées, par version croissante, version lue au cœur d'abord", () => {
-  const releases = [rel("b", { version: "0.10.0" }), rel("a", { version: "0.9.0" }), rel("done", { merged: true }), rel("idle", { startedAt: undefined }), rel("c")];
-  const rows = runningReleases(releases, { c: "0.2.0" }, (r) => (r.id === "a" ? [1, 2] : []));
-  assert.deepEqual(rows.map((r) => [r.id, r.version, r.waiting]), [["c", "0.2.0", 0], ["a", "0.9.0", 2], ["b", "0.10.0", 0]]);
-});
-
-test("runningReleases : sans version, l'id sert de version", () => {
-  assert.equal(runningReleases([rel("x")], {}, () => [])[0]!.version, "x");
 });
 
 test("sectionLinkHere : un lien de contexte est ici sur le board de production filtré, un lien de page sur sa page", () => {

@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SERVICE_UNITS, parseReleaseCommand } from "../../contract-guildery/releases.ts";
+import { SERVICE_UNITS, parseExtensionCommand } from "../../contract-guildery/switches.ts";
 import { consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
   assert.deepEqual(servicesCommand("console2"), { kind: "services-restart", units: ["console2"] });
-  for (const u of SERVICE_UNITS) assert.deepEqual(parseReleaseCommand(servicesCommand(u)), servicesCommand(u));
+  for (const u of SERVICE_UNITS) assert.deepEqual(parseExtensionCommand(servicesCommand(u)), servicesCommand(u));
 });
 
 test("les deux unités montrées sont celles de la passerelle, la console d'abord", () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SwitchesView } from "../../contract-guildery/releases";
+import type { SwitchesView } from "../../contract-guildery/switches";
 const route = useRoute();
 const dock = useChatDock();
 const { gw, vThreads, card, agentsSwitch } = useConsole();

@@ -81,7 +81,7 @@ test("SCREENS: each id is a name _SHOT reads back, each route a page of core/con
   })(pages);
   const ids = Object.keys(S.SCREENS);
   assert.ok(ids.length >= 10);
-  for (const want of ["accueil", "board", "carte", "releases", "supervision", "incidents", "quota", "reglages"]) assert.ok(ids.includes(want), want);
+  for (const want of ["accueil", "board", "carte", "supervision", "incidents", "quota", "reglages"]) assert.ok(ids.includes(want), want);
   for (const [id, s] of Object.entries(S.SCREENS)) {
     assert.match(id, /^[a-z0-9][a-z0-9-]*$/, id);
     assert.doesNotMatch(id, /-(mobile|desktop|avant|apres)$/, id);

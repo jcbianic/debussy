@@ -1,7 +1,7 @@
 // Le relais BFF, en un seul module : le navigateur ne parle qu'à la console, qui relaie le cœur (la passerelle Python) sans rien décider.
 // Deux entrées, une seule forme de réponse (`Relayed`) et une seule façon de dire une panne ou une route absente :
 //  - `relay(read, missing)` : par le seam `ConsoleGateway` (hôte, sessions, consommation, réglages) ;
-//  - `relayUrl(base, path, doFetch, notFound)` : par une URL du cœur (releases, courrier, interrupteurs).
+//  - `relayUrl(base, path, doFetch, notFound)` : par une URL du cœur (courrier, interrupteurs).
 // Logique pure (sans Nitro) pour être testée ; les routes `server/api/**` n'en sont que la peau.
 import type { ConsoleGateway } from "../../contract/contract.ts";
 import { Unsupported, routeMissing, unreachable } from "./errors.ts";

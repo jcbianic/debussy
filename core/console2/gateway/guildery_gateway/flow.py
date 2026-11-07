@@ -21,9 +21,9 @@ _flow: ProposalFlow | None = None
 
 def wake() -> None:
     """Réveille le tick (l'enveloppe unique du réveil : launchctl kickstart ou systemctl --user start guildery-tick.service).
-    Celui du Host de la passerelle (release_cmd_switch)."""
-    from . import release_cmd_switch   # à l'appel : release_cmd_switch importe des modules qui importent celui-ci
-    release_cmd_switch.wake_tick()
+    Celui du Host de la passerelle (switch_commands)."""
+    from . import switch_commands   # à l'appel : switch_commands importe des modules qui importent celui-ci
+    switch_commands.wake_tick()
 
 
 def get() -> ProposalFlow:

@@ -1,5 +1,4 @@
-"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget ; relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh
-de la v1) sur l'état factice, par le contrat : la traduction (champs refusés en 400 avec leur nom, gestes déjà faits et arrêts en 409, doublons de 30 s, 503), le câblage des services
+"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget ; relecture du quota : bin/usage) sur l'état factice, par le contrat : la traduction (champs refusés en 400 avec leur nom, gestes déjà faits et arrêts en 409, doublons de 30 s, 503), le câblage des services
 (`Switches`, `Budget`, le tick par le port `Host`) et la lecture GET /api/switches. Ce que les gestes font (la pause qui lève l'arrêt dur, le worker des Répétitions, le courrier du
 drive, les règles du budget) est testé à l'interface des services : tests/guildery/test_switches.py, test_budget.py, test_budget_order.py. Jamais le vivant : aucun tick, aucun bin/usage."""
 import json
@@ -11,12 +10,11 @@ from test_commands import gw, post, restore, signed_in, tree  # noqa: F401
 
 from guildery.repository.host_fake import FakeHost
 
-from guildery_gateway import release_cmd_switch as sw
-from guildery_gateway import releases as rel
+from guildery_gateway import switch_commands as sw
 from guildery_gateway import switches
 
 OP = HOME / "operating"
-PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, NO_IMPROVE, BUDGET, RELEASE_OFF = (OP / n for n in ("PAUSE", "NO_BUILD", "NO_VERIFY", "DISCORD_OFF", "NO_IMPROVE", "budget.json", "RELEASE_OFF"))
+PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, NO_IMPROVE, BUDGET = (OP / n for n in ("PAUSE", "NO_BUILD", "NO_VERIFY", "DISCORD_OFF", "NO_IMPROVE", "budget.json"))
 HARDSTOP = HOME / "runtime/quota.hardstop"
 FLAGS = {"pause": "operating/PAUSE", "build": "operating/NO_BUILD", "verify": "operating/NO_VERIFY"}
 
@@ -24,17 +22,13 @@ FLAGS = {"pause": "operating/PAUSE", "build": "operating/NO_BUILD", "verify": "o
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     sw._recent.clear()
-    calls = {"quota": 0, "gh": 0}
+    calls = {"quota": 0}
     monkeypatch.setattr(sw, "HOST", FakeHost())
     monkeypatch.setattr(sw, "_usage_refresh", lambda: calls.__setitem__("quota", calls["quota"] + 1))
-    monkeypatch.setattr(sw, "_gh_refresh", lambda: calls.__setitem__("gh", calls["gh"] + 1))
     yield calls
     sw._recent.clear()
-    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, OP / "REMOTE_HOLD", HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
+    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, OP / "REMOTE_HOLD", HARDSTOP, BUDGET, NO_IMPROVE, *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
         p.unlink(missing_ok=True)
-    for p in RELEASE_OFF.glob("*") if RELEASE_OFF.exists() else []:
-        p.unlink()
-    rel.forget()
 
 
 def cmd(kind, **kw):
@@ -46,9 +40,9 @@ def state():
 
 
 def test_the_commands_are_served_and_announced():
-    from guildery_gateway import release_commands as rc
+    from guildery_gateway import extension_commands as rc
     for k in switches.SWITCH_KINDS:
-        assert k in rc.HANDLERS and k in rel.listing().dump()["commands"]
+        assert k in rc.HANDLERS
     assert switches.view().dump()["commands"] == list(switches.SWITCH_KINDS)
 
 
@@ -112,9 +106,6 @@ def test_wake_is_refused_while_halted_and_writes_nothing():
 def test_the_rereads_are_done_once_per_window(fresh):
     assert cmd("quota-reread").status_code == 200 and fresh["quota"] == 1
     assert cmd("quota-reread").status_code == 409 and fresh["quota"] == 1
-    assert cmd("gh-refresh").status_code == 200 and fresh["gh"] == 1
-    assert cmd("gh-refresh").status_code == 409 and fresh["gh"] == 1
-    assert cmd("gh-refresh", x=1).status_code == 400
 
 
 def test_a_failing_quota_read_is_unavailable(monkeypatch):
@@ -233,49 +224,3 @@ def test_invalid_line_commands_are_refused_without_writing(raw, field):
     before = tree()
     r = cmd("line-set", **raw)
     assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
-
-
-# ── la ligne d'une release (2026-10-31-d17) : operating/RELEASE_OFF/<version>, par l'acte /api/release/line de la v1 ──
-def open_releases(*versions, **lots):
-    """Le cache GitHub de la v1 avec ces versions ouvertes ; `lots` : version -> kind (auto, deps)."""
-    rows = [{"branch": f"release/{v}", "version": v} for v in versions] + [{"branch": f"release/{v}", "version": v, "kind": k} for v, k in lots.items()]
-    put("runtime/console-gh.json", json.dumps({"gh": rows, "newrel": None, "roadmap": None, "deps": [], "gh_at": 1}))
-    rel.forget()
-
-
-def test_a_release_line_is_paused_and_resumed_by_the_v1_act():
-    open_releases("1.5.2")
-    flag = RELEASE_OFF / "1.5.2"
-    assert line("release:1.5.2") == {"line": "release:1.5.2", "label": "Release 1.5.2", "enabled": True}
-    r = cmd("line-set", line="release:1.5.2", enabled=False)
-    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == "release:1.5.2", r.json()
-    assert flag.read_text().startswith("release 1.5.2 en pause par le Director via la console ") and not NO_IMPROVE.exists()
-    got = line("release:1.5.2")
-    assert got["enabled"] is False and got["since"] and got["text"].startswith("release 1.5.2 en pause par le Director") and line()["enabled"] is True
-    before = tree()
-    r = cmd("line-set", line="release:1.5.2", enabled=False)   # déjà en pause : rien n'est réécrit
-    assert r.status_code == 409 and r.json()["error"]["message"] == "la release 1.5.2 est déjà en pause" and tree() == before
-    assert cmd("line-set", line="release:1.5.2", enabled=True).status_code == 200
-    assert not flag.exists() and line("release:1.5.2")["enabled"] is True
-    r = cmd("line-set", line="release:1.5.2", enabled=True)
-    assert r.status_code == 409 and r.json()["error"]["message"] == "la release 1.5.2 tourne déjà"
-
-
-def test_an_unknown_or_merged_release_is_refused_without_writing():
-    open_releases("1.5.2")
-    before = tree()
-    for v in ("1.4.0", "../1.5.2", "1.5"):
-        r = cmd("line-set", line=f"release:{v}", enabled=False)
-        assert r.status_code == 400 and r.json()["error"]["field"] == "line" and "release:<version ouverte>" in r.json()["error"]["message"]
-    assert tree() == before and not (RELEASE_OFF / "1.4.0").exists()
-
-
-def test_the_lines_list_every_open_version_and_name_the_lots():
-    open_releases("1.5.2", **{"auto-2026-10-31": "auto", "deps-2026-10": "deps"})
-    put("operating/RELEASE_OFF/auto-2026-10-31", "lot en pause\n")   # posé ailleurs : son motif se lit, la console le relance
-    got = {x["line"]: x for x in switches.view().dump()["lines"]}
-    assert list(got) == ["improve", "release:1.5.2", "release:auto-2026-10-31", "release:deps-2026-10"]
-    assert got["release:1.5.2"]["label"] == "Release 1.5.2" and got["release:deps-2026-10"]["label"] == "Lot deps-2026-10"
-    assert got["release:auto-2026-10-31"]["enabled"] is False and got["release:auto-2026-10-31"]["text"] == "lot en pause"
-    assert cmd("line-set", line="release:auto-2026-10-31", enabled=True).status_code == 200
-    assert not (HOME / "operating/RELEASE_OFF/auto-2026-10-31").exists()

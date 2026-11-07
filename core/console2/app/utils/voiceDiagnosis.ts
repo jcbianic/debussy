@@ -1,7 +1,7 @@
 // Le premier message d'une conversation de diagnostic de la voix (Réglages › Extensions › « Diagnostiquer avec un agent ») : ce que la page
 // sait (l'état de `bin/voice status`, la sortie de l'installation) et ce qu'on attend de l'agent. Pur, testé.
 import type { VoiceExtView } from "../../contract-guildery/extensions.ts";
-import { MAIL_TEXT_MAX } from "../../contract-guildery/releases.ts";
+import { MAIL_TEXT_MAX } from "../../contract-guildery/mail.ts";
 
 const SETUP = { idle: "jamais lancée", running: "en cours", done: "terminée", failed: "en échec" } as const;
 export const SETUP_LOG = "runtime/logs/voice-setup.log";   // où la passerelle garde la sortie de `bin/voice setup`

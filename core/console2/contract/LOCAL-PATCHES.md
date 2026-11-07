@@ -262,7 +262,7 @@ Fichier : `console2/contract/contract.ts` (première ligne, `AnswerInput`, `MAX_
 Fichier : `console2/contract/contract/card.ts` (en-tête, `CardView.blocked`). Additif : un champ facultatif de plus.
 Raison : une carte d'auto-amélioration sans session (Go donné, cadrage d'une carte orchestrée) alors que le pool d'auto-amélioration est plein n'est pas « calée » : elle attend
 une place. `blocked.reason` le dit (« en attente d'une place : pool d'auto-amélioration plein (3/3) ») ; `blocked.pool` (`running` / `max`, le compte du motif) fait offrir,
-sur la fiche, le geste qui règle le nombre de places (`pool-set`, `contract-guildery/releases.ts`). Dérivé des faits (pid vivants de runtime/pool/improve/, chantiers en cours),
+sur la fiche, le geste qui règle le nombre de places (`pool-set`, `contract-guildery/switches.ts`). Dérivé des faits (pid vivants de runtime/pool/improve/, chantiers en cours),
 jamais du journal d'erreurs.
 
 ```diff

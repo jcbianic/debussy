@@ -1,6 +1,6 @@
 import type { Receipt } from "@contract";
 import type { MailThreadView, MailView } from "../../contract-guildery/mail";
-import type { ReleaseCommand, ReleaseCommandKind } from "../../contract-guildery/releases";
+import type { MailCommand, MailCommandKind } from "../../contract-guildery/mail";
 import { waitingAsks } from "~/utils/mail";
 import { refusal } from "~/utils/refusal";
 
@@ -17,7 +17,7 @@ export function useMail() {
   const busy = computed(() => bus.state.busy.value.mail === true);
 
   const available = computed(() => gw.live.value && served.value);
-  const can = (kind: ReleaseCommandKind) => available.value && (view.value?.commands ?? []).includes(kind);
+  const can = (kind: MailCommandKind) => available.value && (view.value?.commands ?? []).includes(kind);
   const waiting = computed(() => waitingAsks(view.value?.asks.open ?? []));
 
   async function refresh() {
@@ -40,7 +40,7 @@ export function useMail() {
   }
 
   // Une commande du courrier au cœur (le BFF répond toujours par un reçu). Le courrier est relu ensuite, réussie ou non.
-  async function send(command: ReleaseCommand, thread?: string): Promise<Receipt> {
+  async function send(command: MailCommand, thread?: string): Promise<Receipt> {
     const { kind, ...payload } = command;
     return (await bus.run(kind, payload, { key: "mail", refresh: () => Promise.all([refresh(), thread ? loadThread(thread) : Promise.resolve()]) })) as Receipt;
   }

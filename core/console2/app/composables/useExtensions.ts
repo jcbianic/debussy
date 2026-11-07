@@ -3,7 +3,7 @@
 // Discord et le VPN se coupent et se rallument par `switch-set` (le même interrupteur que Réglages › Interrupteurs) ; la voix, par `POST /api/voice/state` ; elle se désinstalle par `POST /api/voice/remove`.
 import type { Receipt } from "@contract";
 import type { ExtensionsView } from "../../contract-guildery/extensions";
-import type { SwitchName } from "../../contract-guildery/releases";
+import type { SwitchName } from "../../contract-guildery/switches";
 import { switchCommand } from "../utils/switches";
 import { voiceFailure } from "../utils/voice";
 

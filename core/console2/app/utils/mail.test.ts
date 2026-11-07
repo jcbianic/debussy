@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newThreadId, deptSubject, answerCommand, askOptions, briefCommand, briefState, sendCommand, toMessages, toThread, waitingAsks } from "./mail.ts";
-import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
+import { parseMailCommand } from "../../contract-guildery/mail.ts";
 
 const say = { noteRequired: "note requise", tooLong: "trop long", empty: "vide" };
 const key = "13bd15dea3";
@@ -10,7 +10,7 @@ test("une réponse à une ask est un ask-answer que le contrat accepte ; « Autr
   const b = answerCommand(key, "B", " plutôt non ", say);
   assert.ok(b.ok);
   assert.deepEqual(b.command, { kind: "ask-answer", key, choice: "B", note: "plutôt non" });
-  assert.deepEqual(parseReleaseCommand(b.command), b.command);
+  assert.deepEqual(parseMailCommand(b.command), b.command);
   assert.deepEqual(answerCommand(key, "later", "", say), { ok: true, command: { kind: "ask-answer", key, choice: "later" } });
   assert.deepEqual(answerCommand(key, "other", "  ", say), { ok: false, error: "note requise" });
   assert.deepEqual(answerCommand(key, "A", "x".repeat(3001), say), { ok: false, error: "trop long" });
@@ -19,7 +19,7 @@ test("une réponse à une ask est un ask-answer que le contrat accepte ; « Autr
 test("« Pas assez clair » veut une remarque bornée", () => {
   const b = briefCommand(key, " il manque le coût ", say);
   assert.ok(b.ok);
-  assert.deepEqual(parseReleaseCommand(b.command), b.command);
+  assert.deepEqual(parseMailCommand(b.command), b.command);
   assert.deepEqual(briefCommand(key, " ", say), { ok: false, error: "note requise" });
   assert.deepEqual(briefCommand(key, "x".repeat(2001), say), { ok: false, error: "trop long" });
 });
@@ -28,7 +28,7 @@ test("un message est un mail-send rogné, avec son fil s'il est choisi ; vide ou
   const b = sendCommand("product", "  Salut ", "dept-product-20261001-101500", say);
   assert.ok(b.ok);
   assert.deepEqual(b.command, { kind: "mail-send", to: "product", text: "Salut", thread: "dept-product-20261001-101500" });
-  assert.deepEqual(parseReleaseCommand(b.command), b.command);
+  assert.deepEqual(parseMailCommand(b.command), b.command);
   const nothread = sendCommand("governor", "t", undefined, say);
   assert.ok(nothread.ok && !("thread" in nothread.command));
   assert.deepEqual(sendCommand("product", " ", undefined, say), { ok: false, error: "vide" });
@@ -55,7 +55,7 @@ test("une nouvelle conversation est horodatée à Paris et acceptée par le cont
   assert.equal(id, "dept-product-20261031-122027");
   const b = sendCommand("product", "t", id, { noteRequired: "", tooLong: "" });
   assert.ok(b.ok);
-  assert.deepEqual(parseReleaseCommand(b.command), b.command);
+  assert.deepEqual(parseMailCommand(b.command), b.command);
 });
 
 const people = { recipients: [{ id: "governor", name: "Maestro" }, { id: "product", name: "Produit" }], me: "Toi" };

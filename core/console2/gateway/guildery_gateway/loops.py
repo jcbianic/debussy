@@ -1,7 +1,6 @@
 """Les tâches de fond de la console (celles du `watcher()` de la v1, retirée), tenues par la passerelle.
 
-Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `ReleaseFlow.refresh`. Un seul audit,
-un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée. Les décisions (qui tient la main, quelles tâches, leurs périodes)
+Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus. Aucune règle n'est recopiée. Les décisions (qui tient la main, quelles tâches, leurs périodes)
 sont celles de `guildery.service.watcher.Watcher` (règles : `guildery.domain.watch`) ; ce module garde les threads, l'horloge et le branchement des tâches.
 
 Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
@@ -10,8 +9,7 @@ Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
   était inactive) ; deux passerelles sur le même état ne dupliquent pas l'archive (flock `runtime/archive.lock`).
 
 Tâches, chacune dans son thread pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
-remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = Ledger.usage (ce que fait bin/usage) ; summaries = relsum_auto et gates = refresh_gates
-(release_summaries.py : un appel de modèle par une session ; release_gates.py : les portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
+remote = Audit.flush ; pace = Ledger.usage (ce que fait bin/usage). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
 """
@@ -27,12 +25,8 @@ from guildery.domain import watch
 from guildery.domain.moment import z_epoch
 from guildery.service.watcher import Watcher
 
-from . import access, journal, releases
-from . import sessions as sessions_gw
-from .paths import CODE_ROOT, state_home
+from . import access, journal
 from .quota import ledger
-from .release_gates import Gates
-from .release_summaries import Summaries
 
 TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour)
 
@@ -60,50 +54,13 @@ def _takeover() -> None:
     access.audit().reload()
 
 
-def _gh() -> None:
-    """Une lecture de GitHub (ReleaseFlow.refresh : releases, lots, feuille de route, archive des fusionnées, cache runtime/console-gh.json). Une lecture en cours
-    (celle de ship-merge, d'« Actualiser ») rend la suivante muette ; l'erreur de GitHub est celle du cache (`gh_error`), pas celle de la boucle."""
-    releases.refresh(wait=False)
-
-
-_services: dict[str, tuple[Gates, Summaries]] = {}   # un couple par état lu : le verrou d'une passe et les versions en cours y vivent
-_services_lock = threading.Lock()
-
-
-def _build() -> tuple[Gates, Summaries]:
-    env = {**os.environ, "GUILDERY_HOME": str(state_home())}
-    return Gates.for_tree(CODE_ROOT, env), Summaries.for_tree(CODE_ROOT, env, sessions=sessions_gw.service)
-
-
-def _service() -> tuple[Gates, Summaries]:
-    with _services_lock:
-        key = str(state_home())
-        if key not in _services:
-            _services[key] = _build()
-        return _services[key]
-
-
-def _summaries() -> None:
-    """Les résumés de release (un appel au modèle, par une session), sous les règles de lancement d'une session : ni en pause, ni en mode frugal, ni
-    au-dessus du rythme de la semaine. Sur le cache que ReleaseFlow vient d'écrire."""
-    _service()[1].auto()
-    releases.forget()
-
-
 def _pace() -> None:
     """Le quota : ce que `bin/usage` fait (Ledger.usage, le cache runtime/usage.json relu au réseau quand il est périmé), que quota.py lit (Snapshot.quota)."""
     ledger().usage(fetch=True)
 
 
-def _gates() -> None:
-    """Les portes d'une release fusionnée : une passe quand l'une est ouverte (release_gates.Gates)."""
-    if _service()[0].refresh():
-        releases.forget()
-
-
 def default_tasks() -> dict[str, Task]:
-    return {"remote": Task(_remote_tick), "gh": Task(_gh, threaded=True), "summaries": Task(_summaries, threaded=True),
-            "pace": Task(_pace, threaded=True), "gates": Task(_gates, threaded=True)}
+    return {"remote": Task(_remote_tick), "pace": Task(_pace, threaded=True)}
 
 
 class Loops:

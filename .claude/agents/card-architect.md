@@ -31,7 +31,7 @@ The brief gives the card id, the Director's idea (verbatim), perhaps the product
    `<home>/operating/modules.json`; else `instance`.
 6. Proof: choose the types from `<home>/operating/proofs.json` whose `for` holds `amélioration`, each by its `when`
    (`tests-guildery` is always due). `kind: ux` always holds `capture-console`, with the screens it touches (the ids of
-   `bin/lib/console2-shots.mjs --screens`: accueil, board, board-self, carte, releases, release, controle, couts, echecs, supervision, incidents, conversations, reglages, machine, quota, interrupteurs, session).
+   `bin/lib/console2-shots.mjs --screens`: accueil, board, board-self, carte, controle, couts, echecs, supervision, incidents, conversations, reglages, machine, quota, interrupteurs, session).
 7. Say what could break and how it would be noticed.
 
 ## Product context

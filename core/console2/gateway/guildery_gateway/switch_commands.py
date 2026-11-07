@@ -1,12 +1,11 @@
-"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, les lignes de
-production (l'auto-amélioration et chaque release ouverte), la relance du governor, la relecture du quota et de GitHub, la consigne de budget.
+"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/switches.ts) : pause, orchestre, Discord, Répétitions, les lignes de
+production (l'auto-amélioration), la relance du governor, la relecture du quota, la consigne de budget.
 
 La passerelle ne garde ici que la traduction du contrat : la validation stricte de la commande (champs connus, types), les refus HTTP (400 un refus de
 valeur, 409 un geste déjà fait ou un doublon, 503 un disque ou un réseau qui refuse), et la garde de doublons de 30 s des gestes sans état (wake,
 relectures, budget identique : le double clic). Ce que les gestes font est `guildery.service.switches.Switches` (les drapeaux de operating/ : écriture
 atomique, la pause qui lève l'arrêt dur du quota, le worker des Répétitions, le tick par le port `Host`), `guildery.service.budget.Budget` (operating/budget.json
-et la consigne au governor) et les règles `guildery.domain.switches` et `guildery.domain.budget_order`. La relecture de GitHub reste l'acte `/api/refresh`
-de la v1 (le cache des releases) ; celle du quota, `bin/usage refresh`. L'arrêt dur du quota (`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait
+et la consigne au governor) et les règles `guildery.domain.switches` et `guildery.domain.budget_order`. Celle du quota est `bin/usage refresh`. L'arrêt dur du quota (`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait
 pas non plus) : il se lit (switches.py), et « Reprendre » le lève avec la pause.
 """
 from __future__ import annotations
@@ -24,7 +23,7 @@ from guildery.repository.state_store import StateStore
 from guildery.service.budget import Budget
 from guildery.service.switches import Already, Halted, Switches
 
-from . import conf, mail, pool, releases
+from . import conf, mail, pool
 from .paths import state_home
 from .commands import Refused, refusal
 DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
@@ -50,7 +49,7 @@ def _wake() -> None:
 
 
 def wake_tick() -> None:
-    """Le tick maintenant, pour les autres modules de la passerelle (releases, flow, loops) : le même Host que les interrupteurs."""
+    """Le tick maintenant, pour les autres modules de la passerelle (flow, loops) : le même Host que les interrupteurs."""
     _wake()
 
 
@@ -109,11 +108,11 @@ def switch_set(raw: dict) -> dict:
 
 def line_set(raw: dict) -> dict:
     """Arrêter ou relancer l'auto-amélioration : le même geste que les interrupteurs (refus « déjà … » sans écriture, puis l'acte de la v1).
-    Les lignes `release:<version>` sont celles d'une release : ReleaseFlow (release_commands.line_set les lui envoie)."""
+"""
     _only(raw, ("line", "enabled"))
     line, on = raw.get("line"), raw.get("enabled")
     if line not in LINES:
-        raise Refused(400, refusal("invalid", "line : improve ou release:<version ouverte>", "line"))
+        raise Refused(400, refusal("invalid", "line : improve", "line"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
@@ -145,11 +144,6 @@ def _refresh(task: str, label: str, run: Callable[[], None]) -> Callable[[dict],
             _recent[(task,)] = time.monotonic()
         return {"task": task}
     return handle
-
-
-def _gh_refresh() -> None:
-    """La relecture de GitHub : ReleaseFlow.refresh (le cache des releases), en fil détaché ; une lecture déjà en cours la laisse muette, comme dans la v1."""
-    threading.Thread(target=lambda: releases.refresh(wait=False), daemon=True).start()
 
 
 def budget_set(raw: dict) -> dict:
@@ -262,5 +256,4 @@ def _set_pace(to: str) -> None:
 HANDLERS: dict[str, Callable[[dict], dict]] = {
     "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set, "pace-set": pace_set, "pool-set": pool_set,
     "quota-reread": _refresh("quota-reread", "la lecture du quota", lambda: _usage_refresh()),
-    "gh-refresh": _refresh("gh-refresh", "la relecture de GitHub", lambda: _gh_refresh()),
 }

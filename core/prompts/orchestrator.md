@@ -134,7 +134,7 @@ Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HO
 `{{GUILDERY_HOME}}/core/etc/improvement-themes.json`; `scope`; `proof` chosen from
 `{{GUILDERY_HOME}}/core/etc/proofs.json` (the types whose `for` holds `amélioration`, each by its `when`; `tests-guildery`
 always; a **`ux` card always holds `capture-console`** with its `screens`, ids of `bin/lib/console2-shots.mjs --screens`:
-accueil, board, board-self, carte, releases, release, controle, couts, echecs, supervision, incidents, conversations, reglages, machine, quota, interrupteurs, session); `files` the exact files the change touches;
+accueil, board, board-self, carte, controle, couts, echecs, supervision, incidents, conversations, reglages, machine, quota, interrupteurs, session); `files` the exact files the change touches;
 texts in **French**, one line each, numbers first, within the limits of the charter. No verifiable
 number: « non mesuré: … ». Never invent evidence.
 

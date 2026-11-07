@@ -6,7 +6,7 @@
 // La bulle de confirmation est ANCRÉE au sélecteur (#anchor), jamais déclenchée par lui : en déclencheur (slot par défaut), le clic d'un segment
 // ouvrait la bulle puis le clic du déclencheur la refermait aussitôt (open = !open, après le rendu) ; aucun pace-set ne partait (2026-11-04-d25).
 import type { Receipt } from "@contract";
-import type { PaceName } from "../../contract-guildery/releases";
+import type { PaceName } from "../../contract-guildery/switches";
 import { PACES, PACE_CUSTOM, PACE_ORDER, haltOf, paceCommand, pacePick, paceTitle } from "~/utils/switches";
 
 const { view, busy, act, can } = useSwitches();

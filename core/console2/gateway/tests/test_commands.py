@@ -37,9 +37,9 @@ def restore():
 @pytest.fixture()
 def wakes(monkeypatch):
     """wake_tick() lance guildery-tick.service par le Host de la passerelle : ici, il compte seulement."""
-    from guildery_gateway import release_cmd_switch
+    from guildery_gateway import switch_commands
     calls = []
-    monkeypatch.setattr(release_cmd_switch, "_wake", lambda: calls.append(1))
+    monkeypatch.setattr(switch_commands, "_wake", lambda: calls.append(1))
     return calls
 
 

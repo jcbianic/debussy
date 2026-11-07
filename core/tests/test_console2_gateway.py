@@ -39,7 +39,7 @@ class Console2Gateway(unittest.TestCase):
         except (OSError, RuntimeError, subprocess.SubprocessError) as e:
             self.skipTest("environnement uv non installable (Python 3.14 / paquets / réseau) : %s" % e)
         files = sorted(p.relative_to(GATEWAY).as_posix() for p in (GATEWAY / "tests").glob("test_*.py"))
-        # round-robin sur la liste triée : les fichiers lents (test_loops_g2, test_release_cmd_*) se répartissent
+        # round-robin sur la liste triée : les fichiers lents (test_loops_g2, test_switch_commands) se répartissent
         shards = [files[i::SHARDS] for i in range(SHARDS) if files[i::SHARDS]]
 
         def run(shard):
