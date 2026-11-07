@@ -51,8 +51,10 @@ fails the test suite.
 
 **D6. The caller's identity is never an argument.** It is derived as today by `switches.caller_role`
 from `GUILDERY_SESSION_ID` and the session record the spawner wrote; the context (the card the session
-was spawned for, its phase) comes from that record too. `director` (a terminal, no session) is the
-only unrestricted caller.
+was spawned for, its phase) comes from that record too. **The Director does not use this CLI**
+(he works through the console), so there is no unrestricted caller: a call with no session record (a bare
+terminal, today's `director`) or with a session that has none (today's `manual`) is refused, exit 3. Every
+caller is an agent role, and every verb is in the policy for the roles that need it.
 
 **D7. The policy is data**, `core/etc/permissions.json` (overridable per instance in
 `instance/<id>/operating/`), beside `model-policy.json`:
@@ -90,8 +92,8 @@ claim more for them.
   free `Bash` where only the journal is needed.
 
 ## Open questions (for the Director)
-1. Is `director` fully unrestricted, or does a destructive verb still ask for `--yes`? (Proposed: `--yes`.)
-2. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
+(Settled: the Director is not a caller of `debussy`, so no `--yes` and no unrestricted role.)
+1. Do per-instance overrides of the policy add rules only, or may they loosen the engine's? (Proposed: add only.)
 
 ## Plan
 1. Spike (one worktree): `debussy card state read --id X`, the gate, `permissions.json` with one role
