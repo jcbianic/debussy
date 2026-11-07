@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2]) / "core/src"))
 from guildery.domain import extension as rules  # noqa: E402
 
-FULL = {"install": "command:bin/voice setup", "uninstall": None, "turn": "flag:VOICE_OFF",
+FULL = {"install": "command:bin/echo setup", "uninstall": None, "turn": "flag:ECHO_OFF",
         "configure": "conf:A B", "diagnose": None, "status": "file:runtime/x.json"}
 
 
@@ -39,13 +39,13 @@ class State(unittest.TestCase):
         self.assertEqual((got["cut"], got["on"]), ("conf", False))
 
     def test_the_flag_alone_cuts(self):
-        m = {"id": "voix", "files": ["bin/voice"], "switch": None, "contract": {**NONE, "turn": "flag:VOICE_OFF"}}
-        got = rules.state(m, off=set(), flags={"VOICE_OFF"})
+        m = {"id": "echo", "files": ["bin/echo"], "switch": None, "contract": {**NONE, "turn": "flag:ECHO_OFF"}}
+        got = rules.state(m, off=set(), flags={"ECHO_OFF"})
         self.assertEqual((got["cut"], got["on"]), ("flag", False))
         self.assertEqual((rules.state(m, off=set(), flags=set())["cut"], rules.state(m, off=set(), flags=set())["on"]), (None, True))
 
     def test_nothing_cuts_an_extension_without_a_turn_verb(self):
-        got = rules.state({"id": "x", "files": ["x"], "switch": None, "contract": NONE}, off={"y"}, flags={"VOICE_OFF"})
+        got = rules.state({"id": "x", "files": ["x"], "switch": None, "contract": NONE}, off={"y"}, flags={"ECHO_OFF"})
         self.assertEqual((got["on"], got["cut"]), (True, None))
 
     def test_health_is_ok_or_the_faults(self):
@@ -56,7 +56,7 @@ class State(unittest.TestCase):
     def test_an_extension_with_no_file_is_not_installed_and_so_not_on(self):
         got = rules.state({"id": "gestion-horaires", "files": [], "switch": None, "contract": NONE}, off=set(), flags=set())
         self.assertEqual((got["installed"], got["on"]), (False, False))
-        got = rules.state({"id": "voix", "files": ["bin/voice"], "switch": None, "contract": NONE}, off=set(), flags=set())
+        got = rules.state({"id": "echo", "files": ["bin/echo"], "switch": None, "contract": NONE}, off=set(), flags=set())
         self.assertEqual((got["installed"], got["on"]), (True, True))
 
     def test_an_undeclared_module_says_so(self):

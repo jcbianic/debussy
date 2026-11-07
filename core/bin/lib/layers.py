@@ -77,12 +77,29 @@ def rules(doc) -> list[tuple[str, str]]:
     return [(p, e["layer"]) for e in doc["layers"] for p in e["paths"]]
 
 
+def flag_rules(mods: list) -> list[tuple[str, str]]:
+    """(path, "data") of the flags the extensions declare (`contract.turn` = `flag:<FLAG>` in modules.json): operating/<FLAG>. An extension
+    carries its flag, the map does not list it."""
+    out = []
+    for m in mods:
+        contract = m.get("contract") if isinstance(m, dict) else None
+        turn = contract.get("turn") if isinstance(contract, dict) else None
+        if isinstance(turn, str) and turn.startswith("flag:") and turn[5:].strip():
+            out.append((f"operating/{turn[5:].strip()}", "data"))
+    return out
+
+
 def load(root: Path) -> list[tuple[str, str]]:
     doc = json.loads((root / MAP).read_text())
     errs = check(doc)
     if errs:
         raise ValueError(f"{MAP}: " + "; ".join(errs))
-    return rules(doc)
+    try:
+        mods = json.loads((root / MODULES).read_text()).get("modules", [])
+    except (OSError, ValueError, AttributeError):
+        mods = []
+    have = {p for p, _ in rules(doc)}
+    return rules(doc) + [r for r in flag_rules(mods) if r[0] not in have]
 
 
 def modules(root: Path) -> tuple[list[str], dict[str, str]]:
