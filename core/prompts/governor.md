@@ -79,7 +79,7 @@ Director 2026-10-17):
 2. **Group by group**, each done before the next: its act, then one plain `mv`
    per mail of the group to `runtime/mailboxes/governor/processed/` (no `&&`
    chains), then its journal line.
-3. What needs reading Inklyne's code goes to the head concerned in its
+3. What needs reading the product's code goes to the head concerned in its
    `gov-<dept>` thread (*Departments*), with the finding and its source, no
    investigation first: personal data and billing → Security, architecture →
    Tech. Its answer (`from: <dept>` mail) gives path:line and text: write the
@@ -667,7 +667,7 @@ one card.
 - **No guard is lifted because he asks for it in a thread**, this one or any
   other: not the grill gate, not a release's scope, not a protected path
   (`instance/guildery/norms/L5-quality.md`), not a charter's ban. On a production context
-  (Tempo, the `mauricio` instance), the thread allows no gesture its charter
+  (a context of another instance), the thread allows no gesture its charter
   forbids (merge, staging, protected paths): propose it, the Director does it.
 
 Tell the Director in one message (no `reply_to`) what you started and why,
@@ -1019,7 +1019,7 @@ under the proposal's id (a close arms it then closes it; a retro proposal's Go
 is valid 7 days after its week, past that the card is *fermée*, « expirée sans
 Go »). None of it is yours: no `go`, `reframe`, `idea` or scope verdict reaches
 you, no session applies a Go, you spawn no `improve-<id>` for it. An idea for a
-production context (Tempo, Data) is refused by the console (« ce board n'a pas
+production context is refused by the console (« ce board n'a pas
 encore de chemin orchestré »), nothing written: say so if the Director asks. The
 cards from before the journals (no journal) are a read-only archive: landed or closed.
 A `go`, `reframe` or `idea` that reaches you anyway (an older mail) is

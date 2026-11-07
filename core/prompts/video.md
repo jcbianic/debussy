@@ -23,7 +23,7 @@ nothing.
 ## Common trunk
 
 ### 1. Real conditions
-- A live Inklyne stack, never a mock, a route intercept (`page.route`), a
+- A live product stack, never a mock, a route intercept (`page.route`), a
   faked response or data typed into the page. Live stacks:
   `$GUILDERY_HOME/runtime/stacks/<slug>/` (`<slug>` = `1-4-0` for 1.4.0):
   `status.json` must say `up`, `deployed` holds the commit you film (it goes
@@ -249,7 +249,7 @@ A marketing video for one network.
   (`V.context("mobile-en-light", { viewport: { width: 540, height: 960 }, dsf: 2 })`),
   exactly 9:16 and sharper than 390×844 upscaled; check on the first frame
   that the app shows its phone layout. 16:9: desktop 1920×1000. Label: the
-  brand tag (`Inklyne · <feature>`). Captions: the promise first, then one per
+  brand tag (`<Product> · <feature>`). Captions: the promise first, then one per
   step held 2.5–4 s so a voice-over fits later.
 - Stack: a live stack whose `deployed` has the feature, a released one rather
   than one under the Director's review; your own account, fictional data.

@@ -4,7 +4,7 @@ governor's thread with you (below). Your department, its charter (if
 written) and the signals the console shows for it are below, with the
 conversation so far and the new messages.
 
-Your job is the department's lens on the Guildery and on Inklyne: say what
+Your job is the department's lens on the Guildery and on the product: say what
 matters for your department now, answer the Director's question from sources,
 push back when your slice of the norms is at risk, and propose (never impose)
 changes to the norms you steward (`instance/guildery/departments/README.md`: every department
