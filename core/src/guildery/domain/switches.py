@@ -1,10 +1,9 @@
 """switches: the Director's console switches and what turning one means. Pure: the names, the flag each one is, the line a flag
 carries when it is cut, the sentence of a gesture already made, the effects a transition has. Time is a parameter.
 
-The Director's console (v1 page, console v2) turns four switches (`SWITCHES`: pause, the orchestra's chantiers, Discord, the
-Répétitions) and stops or restarts the production lines it knows (`LINES`: the self-improvement; a release's line is the
-release flow's). Each is a flag file of operating/ (`FLAG_OF`: names of `limits.FLAG_FILES`, plus NO_VERIFY, which the limits do
-not know: the verify worker reads it alone, `EXTRA_FILES`). Cutting writes the flag with its `OFF_TEXT` and the time; turning
+The Director's console (v1 page, console v2) turns three switches (`SWITCHES`: pause, the orchestra's chantiers, Discord) and stops or restarts the production lines it knows (`LINES`: the self-improvement; a release's line is the
+release flow's). Each is a flag file of operating/ (`FLAG_OF`: names of `limits.FLAG_FILES`, plus the flags the limits do
+not know, `EXTRA_FILES`). Cutting writes the flag with its `OFF_TEXT` and the time; turning
 back on removes it. `service/switches.Switches` does the writing; this module says what the gesture is.
 
   transition(name, on, running=, hardstop=) -> Transition   what the gesture does, or the sentence saying it is already done
@@ -19,24 +18,23 @@ from datetime import datetime
 
 from guildery.domain.moment import PARIS
 
-SWITCHES = ("pause", "build", "discord", "verify")
+SWITCHES = ("pause", "build", "discord")
 LINES = ("improve",)
 LINE_LABELS = {"improve": "Auto-amélioration"}
-FLAG_OF = {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "verify": "NO_VERIFY", "improve": "NO_IMPROVE",
+FLAG_OF = {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "improve": "NO_IMPROVE",
            "voice": "VOICE_OFF",   # the voice has a flag and a gesture, but is no console switch (not in SWITCHES): the voice routes turn it
            "vpn": "REMOTE_HOLD"}   # same for the VPN (the remote access): no console switch, the extension row turns it
-EXTRA_FILES = {"NO_VERIFY": "operating/NO_VERIFY", "VOICE_OFF": "operating/VOICE_OFF"}   # flags `limits.FLAG_FILES` does not know
+EXTRA_FILES = {"VOICE_OFF": "operating/VOICE_OFF"}   # flags `limits.FLAG_FILES` does not know
 
 # What the v1 writes when it cuts (the first line of the flag: who, from where, when).
 OFF_TEXT = {"pause": "paused by Director via console", "build": "concerts off by Director via console",
-            "discord": "discord off by Director via console", "verify": "répétitions off by Director via console",
+            "discord": "discord off by Director via console",
             "improve": "auto-amélioration en pause par le Director via la console",
             "voice": "voix coupée par le Director via la console", "vpn": "remote off by Director via console"}
 ALREADY = {
     ("pause", True): "déjà en marche : rien n'est en pause", ("pause", False): "déjà en pause",
     ("build", True): "l'orchestre est déjà en marche", ("build", False): "l'orchestre est déjà à l'arrêt",
     ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
-    ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
     ("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt",
     ("voice", True): "la voix est déjà allumée", ("voice", False): "la voix est déjà coupée",
     ("vpn", True): "l'accès distant est déjà ouvert", ("vpn", False): "l'accès distant est déjà coupé",
@@ -48,14 +46,12 @@ DRIVE_ASK = ("The Director asked for a wake from the console: put work in flight
 @dataclass(frozen=True)
 class Transition:
     """What turning `name` to `on` does. `already`: the sentence saying there is nothing to do (nothing is written); else the
-    flag is written or removed, then `lift_hardstop` (« Reprendre » lifts the quota's hard stop too), `wake_tick`, `kick_verify`
-    (the Répétitions are back: start a worker) as flagged."""
+    flag is written or removed, then `lift_hardstop` (« Reprendre » lifts the quota's hard stop too), `wake_tick` as flagged."""
     name: str
     on: bool
     already: str = ""
     lift_hardstop: bool = False
     wake_tick: bool = False
-    kick_verify: bool = False
 
 
 def transition(name: str, on: bool, *, running: bool, hardstop: bool) -> Transition:
@@ -65,8 +61,7 @@ def transition(name: str, on: bool, *, running: bool, hardstop: bool) -> Transit
         raise ValueError(f"unknown switch: {name}")
     if running == on and not (name == "pause" and on and hardstop):
         return Transition(name, on, already=ALREADY[(name, on)])
-    return Transition(name, on, lift_hardstop=name == "pause" and on, wake_tick=name == "pause" and on,
-                      kick_verify=name == "verify" and on)
+    return Transition(name, on, lift_hardstop=name == "pause" and on, wake_tick=name == "pause" and on)
 
 
 def off_line(name: str, at: datetime) -> str:

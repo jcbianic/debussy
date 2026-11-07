@@ -145,7 +145,7 @@ class Forbidden(RuntimeError):
 
 class Switches:
     def __init__(self, home: Path | str, settings=None, runtime: Path | str | None = None, *, host: Host | None = None,
-                 kick_verify: Callable[[], None] | None = None, clock: Callable[[], datetime] | None = None,
+                 clock: Callable[[], datetime] | None = None,
                  environ: Mapping[str, str] | None = None):
         """`environ`: the caller's environment, for `turn`'s guard (default: this process's)."""
         self._home = Path(home)
@@ -154,7 +154,7 @@ class Switches:
         self._runtime = Path(runtime) if runtime is not None else None
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._store = StateStore(self._home, self._clock)
-        self._host, self._kick = host, kick_verify or self._kick_worker
+        self._host = host
 
     def _tick_host(self) -> Host:
         if self._host is None:
@@ -217,8 +217,6 @@ class Switches:
             self.path("HARDSTOP").unlink(missing_ok=True)   # « Reprendre » lifts the quota's hard stop too (bin/tick laid it)
         if t.wake_tick:
             self.wake(drive=False)
-        if t.kick_verify:
-            self._kick()
 
     def wake(self, drive: bool = True) -> None:
         """The tick now, by its service, without waiting (the Host never raises). `drive`: the governor first gets the mail the
@@ -229,17 +227,6 @@ class Switches:
                 raise Halted(rules.halted_text(why))
             self._store.post("governor", "drive", rules.DRIVE_ASK, "drive")
         self._tick_host().start(TICK)
-
-    def _kick_worker(self) -> None:
-        """`bin/verify kick`, detached, when the Répétitions come back: the worker in a service of its own, with the Guildery's
-        environment; one already alive: nothing starts. A launch that fails is no error of the write (the next tick kicks again)."""
-        try:
-            log = self._home / "runtime/logs/verify.log"
-            log.parent.mkdir(parents=True, exist_ok=True)
-            with open(log, "a") as out:
-                subprocess.Popen([str(self._home / "bin/verify"), "kick"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
-        except OSError:
-            pass
 
 
 def _first_line(text: str) -> str:

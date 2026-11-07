@@ -208,6 +208,4 @@ class Cloud:
         if ready and cur.get("status") == "done":
             err = o._git(cur["cwd"]).follow(branch)
             if err:
-                o._followups.log(f"review.auto: build {id[:8]} ({branch}): {err}: no review, left to bin/sweep")
-            else:
-                o._followups.auto_review(id)
+                o._followups.log(f"build {id[:8]} ({branch}): {err}")

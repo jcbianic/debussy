@@ -1,7 +1,5 @@
 """_work: the chantiers' own jobs on a product PR, reached through `PullRequests.chantiers()`.
 
-  review(pr, spawn_opts)   bin/pr-review: one reviewer session on a builder's PR, in its worktree (the worktree follows
-                           origin first; a stack floor is marked in runtime/review-floor/pr<N>)
   build(argv)              bin/build: a worktree on a release branch and a builder session (see `_build.py`)
 
 """
@@ -86,54 +84,3 @@ class Chantiers:
         return build(self, argv)
 
     # ------------------------------------------------------------------ pr-review
-
-    def review(self, pr: str, spawn_opts: list) -> int:
-        """bin/pr-review. 0 started (the session id on stdout); 1 no worktree, or gh could not say; 2 the fetch failed,
-        5 the worktree diverged from origin or cannot fast-forward (`<why>: not reviewed`), the worktree untouched;
-        else `guildery spawn`'s own code. A stack floor (the base is the head of an open PR): runtime/review-floor/pr<N>
-        holds the PR below, for the sweep, and the prompt says so; auto/* is no floor, nor is anything when gh fails."""
-        cfg = self._cfg
-        try:
-            view = self._gh.pr(pr, "headRefName,baseRefName")
-            branch, base = view["headRefName"], view["baseRefName"]
-        except (GithubError, KeyError, TypeError) as e:
-            self.err(str(e))
-            return 1
-        floor = ""
-        if not base.startswith("auto/"):
-            try:
-                floor = str(next(iter(self._gh.prs(head=base, state="open", fields="number") or []), {}).get("number") or "")
-            except GithubError:
-                floor = ""
-        marker = self.runtime / "review-floor" / f"pr{pr}"
-        if floor:
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.write_text(floor + "\n")
-        else:
-            marker.unlink(missing_ok=True)
-        issue = branch.split("-")[0]
-        wt = self.worktrees / branch
-        if not wt.is_dir():
-            self.err(f"no worktree for {branch} at {wt}")
-            return 1
-        git = Git(wt)
-        try:
-            git.fetch(base)
-        except GitError as e:
-            self.err((e.stderr or str(e)).strip())
-            return e.returncode or 1
-        why = git.follow(branch)
-        if why:
-            self.err(f"{why}: not reviewed")
-            return 2 if why.endswith("cannot fetch it from origin") else 5
-        home = self._s.get("GUILDERY_HOME") or str(cfg.state)
-        text = f"Review inklyne PR #{pr} ({branch})\n\n" + self.prompt_path("reviewer").read_text(encoding="utf-8", errors="replace")
-        text += (f"\n## This run\n- GUILDERY_HOME: {home}\n- PR: #{pr} ({cfg.repo})\n- Issue: #{issue}\n"
-                 f"- Branch: {branch} (worktree: {wt})\n- Release branch: {base}\n")
-        if floor:
-            text += f"- Stack floor: base {base} is the head of open PR #{floor}\n"
-        scope = ["--item", f"pr-{pr}", "--release", base, "--dept", "qa"]
-        if issue.isdigit():
-            scope += ["--item", f"issue-{issue}"]
-        return self.with_prompt(text, lambda f: self._call(
-            [str(self.bin / "guildery"), "spawn", f"review-{pr}", *scope, "--cwd", str(wt), "--prompt-file", str(f), *spawn_opts]))

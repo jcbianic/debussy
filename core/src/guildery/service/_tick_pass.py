@@ -205,7 +205,7 @@ def frontmatter(path: Path) -> Mapping[str, str]:
 class Ports:
     """What the steps call, each one a service already ported or the door to a script that is not (see `Heartbeat.open`).
     `run(argv, env, cwd, timeout)`: (exit code, stdout + stderr) of a command (124 past its `timeout` seconds); `background(argv, log)`: start one detached, its stderr
-    appended to `log`; `verify(task)`: bin/verify's `work`; `notify(text)`: bin/notify; `usage()`: bin/usage's report;
+    appended to `log`; `notify(text)`: bin/notify; `usage()`: bin/usage's report;
     `wake(department, thread, session, text)`: `guildery send <department> --thread <thread> <text>` from that session
     (a refusal raises SessionError); `drain(**kw)`: bin/spawn-drain."""
     sessions: Any
@@ -214,7 +214,6 @@ class Ports:
     git: Any
     run: Callable[..., "tuple[int, str]"]
     background: Callable[[list, Path], None]
-    verify: Callable[[str], int]
     notify: Callable[[str], bool]
     usage: Callable[[], Any]
     wake: Callable[[str, str, str, str], str]
@@ -223,8 +222,6 @@ class Ports:
     github: Any = None                  # the product repository's Github port (ttl 0)
     inklyne: Any = None                 # a Git on the product checkout (INKLYNE_DIR)
     cards: Any = None                   # CardJournal of the home: the orchestrated cards' journals (step 3'' cards)
-    stacks: Callable[[], Any] = None     # Stacks.refresh(): a Result (code, out, err)
-    stack_listing: Callable[[], str] = None   # Portal.listing()
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
     supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)
     custody: Any = None                 # Custody of the home: the task-masters' registry, settled each pass (step 3''' supervise)

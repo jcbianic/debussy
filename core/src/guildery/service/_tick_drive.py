@@ -114,14 +114,6 @@ def snapshot_body(p: Pass, x: Ports, workers: int, pace: str) -> str:
     asks = p.home / "bridge/asks.md"
     n = str(sum(1 for line in asks.read_text(errors="replace").split("\n") if line.startswith("- [ ]"))) if asks.exists() else ""
     out.append(f"\nOpen asks for the Director: {n} (bridge/asks.md)\n")
-    out.append("\nLive stacks:\n")
-    if p.dry:
-        p.act(p.bin / "stack", "ls")
-    else:
-        try:
-            out += [f"    {line}\n" for line in x.stack_listing().split("\n") if line != ""]
-        except Exception:
-            pass
     return "".join(out).rstrip("\n")
 
 

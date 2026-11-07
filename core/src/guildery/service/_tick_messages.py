@@ -1,9 +1,8 @@
-"""_tick_messages — steps 1 to 2b of the heartbeat: the registry's truth, the event log, the verification queue, and the
+"""_tick_messages — steps 1 to 2b of the heartbeat: the registry's truth, the event log, and the
 Director's words in and out (private to `heartbeat`).
 
   reconcile   1   the sessions whose process died are `lost`
   observe     1b  bin/observe in the background, its PR pass every SWEEP_MIN_INTERVAL_MIN minutes
-  verify      1c  the verification queue: a worker for what waits, the make ci ledgers read back, the auto lots' scan
   route       2   bridge/inbox/*.md to the box of the agent each is for (`Talk.route`)
   flush       2b  bridge/outbox/*.md stamped and sent (`Talk.flush`); an objection in a cadrage wakes Product
 """
@@ -36,30 +35,6 @@ def observe(p: Pass, x: Ports) -> None:
     if p.dry:
         return p.act(*argv, "&")
     x.background(argv, p.logs / "observe.log")
-
-
-def verify(p: Pass, x: Ports) -> None:
-    if not p.module_on("verify"):
-        p.step("1c verify: module off")
-        return p.log("no verify: module off (MODULES_OFF)")
-    p.step("1c verify: module on")
-    for task in ("kick", "import-full", "auto-scan"):
-        if p.dry:
-            p.act(p.bin / "verify", task)
-            continue
-        try:
-            rc = x.verify(task)
-        except Exception as e:   # a failing queue never stops the tick
-            rc = 1
-            _verify_log(p, f"{task}: {e}")
-        if rc:
-            p.log(f"verify {task} failed (see verify.log)")
-
-
-def _verify_log(p: Pass, text: str) -> None:
-    p.logs.mkdir(parents=True, exist_ok=True)
-    with open(p.logs / "verify.log", "a", encoding="utf-8") as f:
-        f.write(f"{p.iso()} [verify] {text}\n")
 
 
 def route(p: Pass, x: Ports) -> None:

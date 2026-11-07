@@ -13,7 +13,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
   exports()                                 what the bash that follows needs: `pace`, `rc`, `quota_unknown`, `no_build`,
                                             as shell assignments
 
-The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, verify 1c, route 2, flush 2b),
+The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, route 2, flush 2b),
 `_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_supervise` (supervise 3''': their classes, episodes and
 incidents), `_tick_land` (land 2c, pr 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
 4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
@@ -33,14 +33,14 @@ from typing import Callable, Mapping, TextIO
 
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate, _tick_land, _tick_messages, _tick_quota, _tick_release,
+from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate, _tick_land, _tick_messages, _tick_quota,
                               _tick_supervise, _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
 __all__ = ["Heartbeat", "STOP"]
 
 _STEPS: dict[str, Callable] = {
-    "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, "verify": _tick_messages.verify,
+    "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, 
     "route": _tick_messages.route, "flush": _tick_messages.flush,
     "land": _tick_land.land, "pr": _tick_land.pr,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
@@ -48,13 +48,13 @@ _STEPS: dict[str, Callable] = {
     "supervise": _tick_supervise.supervise,
     "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
     "disk": _tick_chores.disk, "brief": _tick_chores.brief,
-    "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
+    "drive": _tick_drive.drive,
     "dispatch-again": _tick_turns.dispatch_again, "gate": _tick_gate.gate,
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "pr", "pause", "build", "cards", "supervise",
-        "quota", "spawn-queue", "dispatch", "follow", "disk", "brief", "stacks", "drive",
+PASS = ("reconcile", "observe", "route", "flush", "land", "pr", "pause", "build", "cards", "supervise",
+        "quota", "spawn-queue", "dispatch", "follow", "disk", "brief", "drive",
         "dispatch-again", "gate")
 
 
@@ -120,15 +120,6 @@ class Heartbeat:
                 prs.append(PullRequests.open(code, env))
             return prs[0]
 
-        def verify(task: str) -> int:
-            from guildery.service.verification import Verifier
-
-            def say(tag: str, text: str) -> None:
-                p.logs.mkdir(parents=True, exist_ok=True)
-                with open(p.logs / "verify.log", "a", encoding="utf-8") as f:
-                    f.write((f"{p.iso()} [verify] {text}" if tag == "verify" else f"verify: refused: {text}") + "\n")
-            return Verifier.open(code, env, say=say).work(task)
-
         def child(argv: list) -> "tuple[int, str, str]":
             try:
                 r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", env=env)
@@ -141,17 +132,6 @@ class Heartbeat:
             from guildery.service.card_journal import CardJournal
             return CardJournal(home, store, settings, _git(home))
 
-        def stacks():
-            from guildery.service.stacks import Stacks
-            return Stacks.open(code, env).refresh()
-
-        def stack_listing() -> str:
-            from guildery.service.stack_portal import Portal
-            return Portal.open(code, env).listing()
-
-        from guildery.repository.git import Git
-        from guildery.repository.github import GhCli
-
         def wake(department: str, thread: str, session: str, text: str) -> str:
             as_session = Sessions.for_tree(code, {**env, "GUILDERY_SESSION_ID": session})
             return as_session.control.send(department, text, thread=thread, ppid=os.getppid(), pid=os.getpid())
@@ -160,10 +140,9 @@ class Heartbeat:
             sessions.control.drain(**kw)
 
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
-                      verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
+                      notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
-                      cards=cards_journal(), stacks=stacks,
-                      stack_listing=stack_listing, child=child)
+                      cards=cards_journal(), child=child)
         from guildery.service.supervision import Supervision
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
         from guildery.service.custody import Custody, slots_of

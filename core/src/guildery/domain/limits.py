@@ -43,7 +43,7 @@ FLAG_FILES = {
     "REMOTE_HOLD": "operating/REMOTE_HOLD",  # remote console access cut
 }
 # Modules a MODULES_OFF list can switch off (guildery.conf).
-MODULES = ("verify", "release-watch", "stacks", "discord", "publish")
+MODULES = ("discord",)
 
 WEEK_S = 7 * 24 * 3600
 GUILDERY = "self"   # the Guildery's own board: a card's journal context '' (or anything but a plain slug) is this

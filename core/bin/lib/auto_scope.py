@@ -22,7 +22,7 @@ from pathlib import Path
 
 HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent.parent)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))   # the guildery package (src/)
-from guildery.service._pr_merge import PROTECTED, _allowed, _objective, _routine_of, _scope, _under   # noqa: E402,F401
+from guildery.service._auto_scope import PROTECTED, _allowed, _objective, _routine_of, _scope, _under   # noqa: E402,F401
 
 # The objectives (bin/console routines_save), under INSTANCE_DIR as guildery.conf
 # § Instance sets it: the home.

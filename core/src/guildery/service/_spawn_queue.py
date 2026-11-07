@@ -9,9 +9,8 @@ pool of improve-* and card-* sessions (what Sessions.open asks before it writes 
   and --force skip that, and --force the gate too. One check at a time (runtime/spawn-queue.lock, held until the
   record is written). A cloud chantier loads no CPU here: neither the gap, the machine nor the queue holds it.
 
-  The machine keeps up (DRIVE_VERIFY_QUEUE_MAX, DRIVE_LOAD_PER_CORE_MAX, DRIVE_CPU_WAIT_MAX): the verify queue's
-  depth (not counted while operating/NO_VERIFY, nor for a VERIFY_FREE_ROLES role), the load per core and the CPU
-  pressure, read through the Host port; one unreadable reading holds (fail safe).
+  The machine keeps up (DRIVE_LOAD_PER_CORE_MAX, DRIVE_CPU_WAIT_MAX): the load per core and the CPU pressure, read
+  through the Host port; one unreadable reading holds (fail safe).
 
   The global pool (proposal 2026-10-06-d24): an improve-*, a resume included, starts if m < IMPROVE_MAX and
   w + m < POOL_MAX (m: improve-* running, as the markers runtime/pool/improve/<pid> say, a dead pid ignored;
@@ -90,32 +89,19 @@ class SpawnQueue:
         return f"machine saturée ({sat})" if sat else ""
 
     def saturation(self, role: str = "") -> str:
-        """Why the machine does not keep up (« file de vérif N, charge X/cœur, attente CPU N % »), "" when it
+        """Why the machine does not keep up (« charge X/cœur, attente CPU N % »), "" when it
         does (or when no Host is given: nothing to read)."""
         if self._host is None:
             return ""
         s = self._settings
-        off = ""
-        if (self._home / "operating/NO_VERIFY").exists():
-            off = "à l'arrêt"
-        elif role:
-            off = next((f"ignorée ({p})" for p in s.words("VERIFY_FREE_ROLES") if role.startswith(p)), "")
-        qdir = self._runtime / "verify" / "queue"
-        try:
-            q: Optional[int] = len([p for p in qdir.iterdir() if p.is_file() and p.suffix == ".json"])
-        except FileNotFoundError:
-            q = 0   # no verify queue was ever created (module off): nothing waits; an unreadable one stays unknown (fail safe)
-        except OSError:
-            q = None
         ld = self._host.load()
-        qmax, lmax, pmax = s.get("DRIVE_VERIFY_QUEUE_MAX"), s.get("DRIVE_LOAD_PER_CORE_MAX"), s.get("DRIVE_CPU_WAIT_MAX")
+        lmax, pmax = s.get("DRIVE_LOAD_PER_CORE_MAX"), s.get("DRIVE_CPU_WAIT_MAX")
         per = f"{ld.load1 / ld.cores:.1f}" if ld.load1 is not None and ld.cores and ld.cores > 0 else "?"
         w = "" if not ld.psi else (f"{ld.cpu_wait:.0f}" if ld.cpu_wait is not None else "?")
-        q_over = off == "" and (q is None or not _DIGITS.fullmatch(qmax) or q > int(qmax))
         load_over = per == "?" or not _NUM.fullmatch(lmax) or (ld.load1 or 0) > float(lmax) * (ld.cores or 1)
         cpu_over = ld.psi and (ld.cpu_wait is None or not _NUM.fullmatch(pmax) or ld.cpu_wait > float(pmax))
-        if q_over or load_over or cpu_over:
-            return f"file de vérif {off or ('?' if q is None else q)}, charge {per}/cœur" + (f", attente CPU {w} %" if ld.psi else "")
+        if load_over or cpu_over:
+            return f"charge {per}/cœur" + (f", attente CPU {w} %" if ld.psi else "")
         return ""
 
     # ------------------------------------------------------------------ the queue
