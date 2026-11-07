@@ -49,7 +49,7 @@ export function notWiredNote(view: RolesView): string | null {
 
 export type RoleDot = { board: string; label: string; state: BoardRoleState; glyph: string; title: string };
 export type RoleRow = {
-  key: string; dept: string | null; enabled: boolean; model: string; effort: string; skill: { text: string; none: boolean };
+  key: string; enabled: boolean; model: string; effort: string; skill: { text: string; none: boolean };
   dots: RoleDot[];
 };
 export type RoleTier = { key: string | null; id: string; label: string; rows: RoleRow[] };
@@ -61,7 +61,7 @@ const skillText = (v: string | null) => v ?? "aucun skill";
 function rowOf(role: RoleView, boards: RolesBoardView[]): RoleRow {
   const t = role.template;
   return {
-    key: role.key, dept: role.dept, enabled: t.enabled.value, model: modelText(t.model.value), effort: effortText(t.effort.value),
+    key: role.key, enabled: t.enabled.value, model: modelText(t.model.value), effort: effortText(t.effort.value),
     skill: { text: skillText(t.skill.value), none: t.skill.value === null },
     dots: boards.map((b) => { const state = atBoard(role, b).state; return { board: b.id, label: b.label, state, glyph: stateGlyph(state), title: `${b.label} : ${STATE_LABELS[state]}` }; }),
   };
@@ -89,7 +89,7 @@ export type DetailCell = {
 };
 export type DetailColumn = { id: string; label: string; status: "instance" | "câblé" | "non câblé" };
 export type DetailRow = { field: RoleFieldKey; label: string; cells: DetailCell[] };
-export type RoleDetail = { key: string; dept: string | null; model: string; columns: DetailColumn[]; rows: DetailRow[]; meaning: { board: string; label: string; text: string }[] };
+export type RoleDetail = { key: string; model: string; columns: DetailColumn[]; rows: DetailRow[]; meaning: { board: string; label: string; text: string }[] };
 
 const FIELD_LABELS: Record<RoleFieldKey, string> = { model: "Modèle", effort: "Effort", budget: "Budget", skill: "Skill", enabled: "Actif" };
 const FIELDS = Object.keys(FIELD_LABELS) as RoleFieldKey[];
@@ -141,7 +141,7 @@ export function roleDetail(view: RolesView, key: string): RoleDetail | null {
       : "Suit le template, aucun champ surchargé.";
     return { board: b.id, label: b.label, text };
   });
-  return { key, dept: role.dept, model: modelText(t.model.value), columns, rows, meaning };
+  return { key, model: modelText(t.model.value), columns, rows, meaning };
 }
 
 function overText(on: BoardRole, board: RolesBoardView): string {

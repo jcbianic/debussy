@@ -48,8 +48,6 @@ def activity(role: str | None, thread: str | None) -> str:
     if poste == "auto-amélioration":
         if role.startswith("improve-"):
             return "production"
-        if role == "dept-ops" and thread.startswith("proposal-"):
-            return "cadrage"
     return UNKNOWN   # « autre », et une session d'auto-amélioration que la règle ne nomme pas (governor sur proposal-*)
 
 

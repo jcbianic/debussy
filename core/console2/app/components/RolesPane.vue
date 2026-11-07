@@ -80,7 +80,7 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
           <template v-for="t in tiers" :key="t.label">
             <div class="tg2">{{ t.label }}<span v-if="t.id" class="id">{{ t.id }}</span></div>
             <button v-for="r in t.rows" :key="r.key" type="button" class="lr" :class="{ sel: r.key === selected, ioff: !r.enabled }" :aria-pressed="r.key === selected" @click="picked = r.key">
-              <span class="nm"><b>{{ r.key }}</b><small>{{ r.dept ?? "—" }}{{ r.enabled ? "" : " · désactivé par le template" }}</small></span>
+              <span class="nm"><b>{{ r.key }}</b><small v-if="!r.enabled">désactivé par le template</small></span>
               <span class="sk"><span class="skill" :class="{ none: r.skill.none }"><i v-if="!r.skill.none" />{{ r.skill.text }}</span></span>
               <span class="me">{{ r.model }} · {{ r.effort }}</span>
               <span class="dots" :style="cols"><i v-for="d in r.dots" :key="d.board" class="d" :class="d.state" :title="d.title" role="img" :aria-label="d.title">{{ d.glyph }}</i></span>
@@ -90,7 +90,7 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
 
         <aside v-if="detail && selectedRole" class="det" aria-label="Détail du rôle">
           <div class="dh">
-            <div class="t"><b>{{ detail.key }}</b><span v-if="detail.dept" class="chip soft">{{ detail.dept }}</span><span class="chip">modèle {{ detail.model }}</span></div>
+            <div class="t"><b>{{ detail.key }}</b><span class="chip">modèle {{ detail.model }}</span></div>
             <small>{{ selectedRole.session ? "Résolution champ par champ : le template, puis chaque board." : "Pas une session : son modèle est lu par bin/tick. Résolution champ par champ : le template, puis chaque board." }}</small>
           </div>
           <div class="rt"><div class="rg">
@@ -122,7 +122,7 @@ const CELL_CLASS: Record<CellKind, string> = { template: "tpl", inherit: "inh", 
       <div class="foot">
         <span>Au lancement : <span class="mono">--model</span> / <span class="mono">--effort</span> d'abord, puis le lanceur (budget), puis la surcharge du board (seulement si un lancement passe ce board), puis le template (<code>workers.json</code> pour build, <code>guildery.conf</code>, <code>core/etc/model-policy.json</code>). Le skill n'est pas appliqué : il est validé et affiché, rien de plus.</span>
         <span v-if="notWired">{{ notWired }}</span>
-        <span>Hors liste : <span class="mono">governor</span> et <span class="mono">dept-*</span> n'ont pas de clé de rôle : leur modèle n'est pas réglé ici. <span class="mono">—</span> : aucun département déclaré dans core/etc/workflows.json.</span>
+        <span>Hors liste : <span class="mono">governor</span> et <span class="mono">dept-*</span> n'ont pas de clé de rôle : leur modèle n'est pas réglé ici.</span>
       </div>
     </template>
   </section>

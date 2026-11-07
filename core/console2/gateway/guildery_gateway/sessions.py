@@ -124,7 +124,7 @@ _FIELDS = ("id", "role", "status", "model", "model_id", "cost_usd", "turns", "st
 
 def records() -> list[dict]:
     """Les enregistrements de session, récents d'abord, tels que la v1 les rend (`sessions()`) : les champs listés, `result` borné à 700,
-    `scope` (celui de l'enregistrement, sinon ce que le rôle et le fil disent : items, dept), `worker` et `queued` (les messages que
+    `scope` (celui de l'enregistrement, sinon ce que le rôle et le fil disent : items), `worker` et `queued` (les messages que
     `bin/guildery tell` retient). Sans rien régler (`settle=False`)."""
     home = state_home()
     svc = service()
@@ -143,24 +143,22 @@ def records() -> list[dict]:
 
 
 def _policy(home: Path) -> Policy:
-    """La politique de core/etc/workflows.json ; sans lui (ou mal formé), aucun rôle ne nomme de département ni d'item."""
+    """La politique de core/etc/workflows.json ; sans lui (ou mal formé), aucun rôle ne nomme d'item."""
     doc = Settings.load(home).operating("workflows")
     try:
-        return Policy.from_docs(doc if isinstance(doc, dict) else {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}})
+        return Policy.from_docs(doc if isinstance(doc, dict) else {"version": 1, "roles": []})
     except ValueError:
-        return Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}})
+        return Policy.from_docs({"version": 1, "roles": []})
 
 
 def _scope_of(r: dict, policy: Policy) -> dict:
     """`scope_of` de la v1 : le périmètre enregistré, complété par le fil (son sujet, hors dept-*) et par les rôles de workflows.json."""
     sc = dict(r.get("scope") or {})
     role, thread = r.get("role") or "", r.get("thread") or ""
-    dept, item = policy.role_scope(role)
+    item = policy.item_for(role)
     if not sc.get("items"):
         subj = _TICK.sub("", thread)
         sc["items"] = [subj] if subj and not subj.startswith("dept-") else ([item] if item else [])
-    if not sc.get("dept"):
-        sc["dept"] = dept
     return sc
 
 

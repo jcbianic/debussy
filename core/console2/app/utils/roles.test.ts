@@ -9,27 +9,27 @@ const inh = <V>(f: RoleField<V>): BoardRoleField<V> => ({ ...f, state: "inherit"
 const over = <V>(value: V, file: string, applied = true): BoardRoleField<V> => ({ value, source: `surchargé · ${file}`, state: "over", applied });
 const gone: BoardRoleField<null> = { value: null, source: "sans objet", state: "na", applied: false };
 
-function role(key: string, dept: string | null, model: string, o: { enabled?: boolean; budget?: number; extra?: Partial<RoleView["template"]> } = {}): RoleView {
+function role(key: string, model: string, o: { enabled?: boolean; budget?: number; extra?: Partial<RoleView["template"]> } = {}): RoleView {
   const template = {
     model: fld(model), modelId: `claude-${model}-5`, effort: fld("high"), budget: fld(o.budget ?? 5, "guildery.conf SESSION_BUDGET_USD"), alert: null, total: null,
     skill: fld(null, "aucun skill", false), enabled: fld(o.enabled ?? true, "défaut : aucune clé enabled"), ...o.extra,
   };
   const same = (state: BoardRole["state"]): BoardRole => ({ state, model: inh(template.model), effort: inh(template.effort), budget: inh(template.budget), skill: inh(template.skill), enabled: inh(template.enabled) });
-  return { key, dept, session: true, template, boards: { self: same(template.enabled.value ? "inherit" : "offInh"), tempo: same(template.enabled.value ? "inherit" : "offInh"), data: same(template.enabled.value ? "inherit" : "offInh"), broken: same("inherit") } };
+  return { key, session: true, template, boards: { self: same(template.enabled.value ? "inherit" : "offInh"), tempo: same(template.enabled.value ? "inherit" : "offInh"), data: same(template.enabled.value ? "inherit" : "offInh"), broken: same("inherit") } };
 }
 
-const build = role("build", "tech", "default", { budget: 30, extra: { alert: fld(10, "guildery.conf BUILD_ALERT_USD") } });
+const build = role("build", "default", { budget: 30, extra: { alert: fld(10, "guildery.conf BUILD_ALERT_USD") } });
 build.boards.data = {
   state: "off", model: gone, effort: gone, budget: gone, skill: gone, enabled: { value: false, source: "surchargé · contexts/data.json", state: "over", applied: true },
 };
-const review = role("review", "qa", "default");
+const review = role("review", "default");
 review.boards.data = { ...review.boards.data!, state: "over", model: over("scout", "contexts/data.json", false), skill: over("tdd", "contexts/data.json", false) };
 review.boards.tempo = { ...review.boards.tempo!, state: "over", effort: over("low", "contexts/tempo.json", false) };
 review.boards.broken = { ...review.boards.broken!, state: "over", model: over("scout", "contexts/broken.json") };   // un board en faute : le cœur n'aurait rien surchargé, le modèle de vue ne s'y fie pas
-const grill = role("grill", "product", "slow");
-const shaper = role("shaper", null, "slow", { enabled: false });
+const grill = role("grill", "slow");
+const shaper = role("shaper", "slow", { enabled: false });
 shaper.boards.data = { ...shaper.boards.data!, state: "re", enabled: { value: true, source: "surchargé · contexts/data.json", state: "over", applied: true } };
-const card = role("card", null, "default", { budget: 20, extra: { total: fld(60, "guildery.conf CARD_BUDGET_USD") } });
+const card = role("card", "default", { budget: 20, extra: { total: fld(60, "guildery.conf CARD_BUDGET_USD") } });
 
 const board = (id: string, label: string, o: Partial<RolesBoardView> = {}): RolesBoardView =>
   ({ id, label, wired: true, why: null, status: null, file: "", faults: [], summary: { fields: 0, disabled: 0, reenabled: 0 }, ...o });
@@ -74,7 +74,7 @@ test("le filtre « Écarts au template seulement » ne garde que les rôles over
 });
 
 test("le filtre garde un rôle désactivé seulement par le template quand aucun board ne le change : ce n'est pas un écart", () => {
-  const only = { ...view, roles: [role("shaper", null, "slow", { enabled: false })] };
+  const only = { ...view, roles: [role("shaper", "slow", { enabled: false })] };
   assert.deepEqual(roleTiers(only, true), []);
 });
 
