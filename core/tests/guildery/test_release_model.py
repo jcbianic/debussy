@@ -55,70 +55,10 @@ class ReleaseOfBranch(unittest.TestCase):
                 self.assertEqual(r.name if r else None, want)
 
 
-class NextSteps(unittest.TestCase):
-    def test_table(self):
-        D = M.DEFAULT_STEPS
-        for cfg, want in [
-            ({"release_steps": ["grill", "sync"]}, ("grill", "sync")),
-            ({"release_steps": []}, ()),
-            ({}, D), (None, D), ([], D), ("x", D),
-            ({"release_steps": "grill"}, D), ({"release_steps": ["grill", 3]}, D),
-        ]:
-            with self.subTest(cfg=cfg):
-                self.assertEqual(M.next_steps(cfg), want)
-
-    def test_the_shipped_pipeline_file(self):
-        cfg = json.loads((ROOT / "core/etc/pipeline.json").read_text())
-        self.assertEqual(M.next_steps(cfg), M.DEFAULT_STEPS)
-
 
 MERGED = {"merged_main": {"merged": True}}
 
 
-class GateState(unittest.TestCase):
-    def test_gates_followed(self):
-        for cfg, want in [
-            ({"gates": ["merged", "live"]}, ("merged", "live")), ({"gates": ["merged"]}, ("merged",)),
-            ({}, M.GATES_ALL), (None, M.GATES_ALL),
-            ({"gates": ["live", "merged"]}, M.GATES_ALL),    # `merged` first
-            ({"gates": ["merged", "merged"]}, M.GATES_ALL),  # each once
-            ({"gates": ["merged", "deployed"]}, M.GATES_ALL),  # known ids only
-            ({"gates": []}, M.GATES_ALL), ({"gates": "merged"}, M.GATES_ALL),
-        ]:
-            with self.subTest(cfg=cfg):
-                self.assertEqual(M.gate_state(cfg, MERGED).gates, want)
-
-    def test_open_gates(self):
-        for rec, want in [
-            ({}, ()),                                               # not merged into main
-            ({"merged_main": {"merged": False}}, ()),
-            ({**MERGED, "kind": "auto"}, ()), ({**MERGED, "kind": "deps"}, ()),   # a lot has no gates
-            (MERGED, M.GATES_ALL),                                  # no `gates` yet: all open
-            ({**MERGED, "gates": {"merged": 1, "packages": 1}}, ("published", "live")),
-            ({**MERGED, "gates": {k: 1 for k in M.GATES_ALL}}, ()),
-            ({**MERGED, "gates": {"merged": 1, "packages": 1, "published": 1}, "gates_backfilled": True}, ()),
-            ({**MERGED, "gates": {"merged": 1}, "gates_backfilled": True}, ("packages", "published")),
-        ]:
-            with self.subTest(rec=rec):
-                s = M.gate_state({}, rec)
-                self.assertEqual((s.open, s.pending), (want, bool(want)))
-
-    def test_only_followed_gates_count(self):
-        s = M.gate_state({"gates": ["merged", "packages"]}, {**MERGED, "gates": {"merged": 1}})
-        self.assertEqual(s.open, ("packages",))
-
-
-class Order(unittest.TestCase):
-    def test_numbers_then_lots_by_digits_then_provisional(self):
-        names = ["patch-bb", "1.10.0", "1.2.3", "mineure-aa", "2.0.0", "1.2.10"]
-        self.assertEqual(M.order(names), ["1.2.3", "1.2.10", "1.10.0", "2.0.0", "mineure-aa", "patch-bb"])
-
-    def test_provisional_by_launch_date_then_name(self):
-        got = M.order([("patch-bb", "2026-10-02"), ("mineure-aa", "2026-10-03"), ("1.0.0", ""), ("majeure-cc", "2026-10-02")])
-        self.assertEqual(got, ["1.0.0", "majeure-cc", "patch-bb", "mineure-aa"])
-
-    def test_lots_sort_like_the_consoles_version_key(self):
-        self.assertEqual(M.order(["1.0.0", "auto-2026-10-26", "0.9.0"]), ["0.9.0", "auto-2026-10-26", "1.0.0"])   # as bin/console version_key: `auto` reads as 0
 
 
 if __name__ == "__main__":

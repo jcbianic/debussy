@@ -52,16 +52,13 @@ class Pass(hb.Beat):
         self.gh = x.github = FakeGithub("o/r")
         self.ink = x.inklyne = FakeInklyne()
         self.calls = []
-        x.merge = lambda pr: self.merged
         x.stacks = lambda: NS(code=0, out="", err="")
         x.stack_listing = lambda: "1.0.0 up\n"
-        x.sweep = lambda: 0
         x.child = self.child
         x.run = self.run_stub(x.run)
         x.sessions.saturation = lambda role="": self.saturated
         return h
 
-    merged = NS(status="merged", base="release/1.0.0", sha="abcdef0123456789", reasons=(), error="")
     child_answer = (0, "", "")   # the spawn's
     watch_answer = (0, "", "")   # launch_watch's
 
@@ -85,51 +82,6 @@ class Pass(hb.Beat):
 
 class Chores(Pass):
 
-    def approve(self, name="ap.md", **meta):
-        m = {"verdict": "approve", "pr": "12", "thread": "t1", "message_id": "m1", **meta}
-        head = "".join(f"{k}: {v}\n" for k, v in m.items())
-        self.put(f"bridge/inbox/to-governor/{name}", f"---\n{head}---\nok\n")
-
-    def test_an_approve_is_merged_once_replied_and_filed(self):
-        self.approve(channel="console")
-        self.beat().step("release-merge")
-        [reply] = list((self.home / "bridge/outbox").glob("*-release-merge-12.md"))
-        self.assertEqual(reply.read_text(), "---\nfrom: governor\nthread: t1\nreply_to: m1\nmodel: bin/release-merge\nchannel: console\n---\n"
-                                            "#12 intégrée dans release/1.0.0 (abcdef01).\n")
-        self.assertTrue((self.home / "bridge/inbox/processed/ap.md").exists())
-        self.assertEqual(self.log(), ["release-merge: #12 merged into release/1.0.0 (abcdef01), ap.md processed"])
-
-    def test_a_refusal_stays_for_the_governor_and_is_not_tried_again(self):
-        self.approve()
-        self.merged = NS(status="refused", base="release/1.0.0", sha="", reasons=("ci-fast red",), error="")
-        self.beat().step("release-merge")
-        self.assertEqual((self.home / "runtime/release-merge.tried").read_text(), "ap.md\n")
-        self.merged = Pass.merged
-        self.beat().step("release-merge")   # tried already: the governor's
-        self.assertTrue((self.home / "bridge/inbox/to-governor/ap.md").exists())
-        self.assertEqual(self.log(), ["release-merge: #12 left to the governor (exit 1): refused #12 → release/1.0.0: ci-fast red"])
-        self.approve("b.md", pr="13")
-        (self.home / "bridge/inbox/to-governor/ap.md").write_text("---\nverdict: approve\npr: 12\n---\nNote : attends\n")
-        self.approve("c.md", pr="14")
-        self.put("runtime/release-merge.tried", "c.md\n")
-        h = self.beat(dry=True)
-        h.step("release-merge")
-        self.assertEqual(self.dry_lines()[0], "3' release-merge: 1 approve(s) for bin/release-merge, 1 refused already (the governor's)")
-
-    def test_a_failed_publication_is_told_once(self):
-        self.put("runtime/publish/1.0.0.json", {"version": "1.0.0", "status": "failed", "at": "t1", "sha": "abcdef0123", "reasons": ["a", "b"], "tail": ["l1"]})
-        self.beat().step("publish")
-        self.beat().step("publish")
-        [(name, text)] = self.mails().items()
-        self.assertEqual(name, "publish-1.0.0.md")
-        self.assertTrue(text.endswith("[@publish] publication 1.0.0 : failed sur abcdef01 : a ; b\n\nFin du log (runtime/logs/publish.log) :\n```\nl1\n```\n"))
-        self.assertEqual(len(self.bg), 2)
-        self.assertEqual(self.bg[0][0], ["nohup", str(self.home / "bin/publish"), "scan"])
-
-
-    def test_publish_module_off(self):
-        self.beat(conf='MODULES_OFF="publish"\n').step("publish")
-        self.assertEqual(self.log(), ["no publish: module off (MODULES_OFF)"])
 
     def test_the_followup_goes_on_only_for_mail_that_came_meanwhile(self):
         self.put("runtime/mailboxes/governor/20261006T100000-sweep.md", "x")
@@ -159,71 +111,8 @@ class Chores(Pass):
         self.beat().step("disk")
         self.assertEqual(len(self.mails()), 1)
 
-    def test_a_failing_sweep_and_brief_are_log_lines(self):
-        h = self.beat()
-        h._ports.sweep = lambda: 3
-        h.step("sweep")
-        self.assertEqual(self.log(), ["sweep failed rc=3"])
-
 
 class Release(Pass):
-    def test_the_steps_come_from_the_pipeline_and_a_missing_or_unknown_one_is_a_line(self):
-        self.put("core/etc/pipeline.json", {"release_steps": ["grill", "bogus", "postmortem"]})
-        (self.home / "bin").mkdir(exist_ok=True)
-        g = self.home / "bin/grill"
-        g.write_text("#!/bin/sh\n")
-        g.chmod(0o755)
-        self.run_answer = (0, "scanned\n")
-        self.beat().step("release-steps")
-        self.assertEqual(self.log(), ["unknown release step 'bogus', skipped (core/etc/pipeline.json)",
-                                      "release step postmortem: no script bin/postmortem, skipped (core/etc/pipeline.json)"])
-        self.assertEqual(self.runs[0][0], [str(g), "scan"])
-
-    def test_no_build_and_delivery_mode_skip_the_train(self):
-        h = self.beat(dry=True)
-        h._p.export(no_build=1)
-        h.step("release-steps")
-        self.assertEqual(self.dry_lines(), ["5a' release steps: skipped (operating/NO_BUILD)", "    log: build off: release-step scans skipped (operating/NO_BUILD)"])
-
-    def sync(self):
-        self.put("core/etc/pipeline.json", {"release_steps": ["sync"]})
-        self.ink.refs = ["refs/remotes/origin/release/1.0.0"]
-        self.beat().step("release-steps")
-
-    def test_an_open_release_behind_main_gets_one_sync_request_per_head(self):
-        h = self.beat()
-        self.put("core/etc/pipeline.json", {"release_steps": ["sync"]})
-        self.ink.refs = ["refs/remotes/origin/release/1.0.0"]
-        self.gh.rest["repos/o/r/milestones?state=open&per_page=100"] = [{"title": "1.0.0"}]
-        h.step("release-steps")
-        self.assertEqual((self.home / "bridge/straighten/1.0.0.request").read_text(), "sync\n")
-        self.assertEqual((self.home / "runtime/sync/1.0.0.main").read_text().strip(), "m" * 40)
-        self.assertEqual(self.log(), [f"sync: release/1.0.0 behind main {'m' * 8}, requested"])
-        (self.home / "bridge/straighten/1.0.0.request").unlink()
-        self.beat().step("release-steps")   # the same head of main: nothing again
-        self.assertFalse((self.home / "bridge/straighten/1.0.0.request").exists())
-
-    def test_a_release_up_to_date_merged_or_paused_is_left_alone(self):
-        self.put("core/etc/pipeline.json", {"release_steps": ["sync"]})
-        h = self.beat()
-        self.ink.refs = ["refs/remotes/origin/release/1.0.0"]
-        self.ink.anc = {("m" * 40, "refs/remotes/origin/release/1.0.0")}
-        h.step("release-steps")
-        self.ink.anc = set()
-        self.gh._prs = [{"number": 5, "baseRefName": "main", "headRefName": "release/1.0.0", "state": "MERGED"}]
-        self.beat().step("release-steps")
-        self.gh._prs = []
-        self.put("operating/RELEASE_OFF/1.0.0", "")
-        self.beat().step("release-steps")
-        self.assertFalse((self.home / "bridge/straighten/1.0.0.request").exists())
-
-    def test_an_auto_lot_with_an_open_pr_follows_main_too(self):
-        self.put("core/etc/pipeline.json", {"release_steps": ["sync"]})
-        h = self.beat()
-        self.gh._prs = [{"number": 7, "baseRefName": "main", "headRefName": "auto/2026-11-06", "labels": [{"name": "auto"}], "state": "OPEN"}]
-        h.step("release-steps")
-        self.assertEqual((self.home / "bridge/straighten/auto-2026-11-06.request").read_text(), "sync\n")
-
     def test_stacks_refresh_and_module_off(self):
         h = self.beat()
         h._ports.stacks = lambda: NS(code=2, out="", err="boom\n")

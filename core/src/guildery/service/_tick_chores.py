@@ -55,6 +55,9 @@ def follow(p: Pass, x: Ports) -> bool:
     return False
 
 
+_DF = ["df", "-B1", "--output=avail", "/"]
+
+
 def free_gib(x: Ports) -> str:
     """Whole GiB free on /, rounded down; "" when df does not say."""
     code, out = x.run(_DF, None)

@@ -1,16 +1,13 @@
-"""release_model: what a release is called, which steps and gates it goes through.
+"""release_model: what a release branch is called, and the step of a PR on the board.
 
-Pure rules, no I/O: the pipeline config (core/etc/pipeline.json, already
-parsed) comes in as a parameter.
+Pure rules, no I/O. (The release train, with its steps and gates, is gone.)
 
 A release's name is a version `x.y.z`, a provisional name `<nature>-<word>`
 (`patch-banniere`, numbered at the Livraison), or an auto lot's key
 `auto-<date>[-<n>]`. A topic grill's `topic-<slug>` is none of them. Its branch
 is `release/<name>` (`auto/<date>[-<n>]` for a lot).
 
-Public interface: parse_name, release_of_branch, next_steps, gate_state, order, pr_stage, pr_facts.
-The compiled patterns are exported as constants for the callers that still
-match names themselves (bin/lib/release_steps re-exports them).
+Public interface: parse_name, release_of_branch, pr_stage, pr_facts.
 """
 from __future__ import annotations
 
@@ -28,9 +25,6 @@ AUTO_LOT = re.compile(r"auto-(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 # Any release name: never a topic grill's name nor an option (`--help`).
 VERSION = re.compile(r"\d+\.\d+\.\d+|auto-\d{4}-\d{2}-\d{2}(?:-\d+)?|(?:patch|mineure|majeure)-" + _WORD)
 
-DEFAULT_STEPS = ("grill", "release-review", "sync", "straighten", "release-watch", "postmortem")
-GATES_ALL = ("merged", "packages", "published", "live")
-_LOT_KINDS = ("auto", "deps")   # the archive kinds that are lots, not a version
 
 
 @dataclass(frozen=True)
@@ -75,58 +69,6 @@ def release_of_branch(ref: str) -> ReleaseName | None:
         return None
     r = parse_name(name[len("release/"):])
     return r if r and r.kind in ("version", "provisional") else None
-
-
-def next_steps(pipeline) -> tuple[str, ...]:
-    """The steps bin/tick runs once per tick, in order: `release_steps` of the
-    parsed pipeline file when it is an object holding a list of strings (an
-    empty list skips the step), else DEFAULT_STEPS."""
-    steps = pipeline.get("release_steps") if isinstance(pipeline, dict) else None
-    if isinstance(steps, list) and all(isinstance(s, str) for s in steps):
-        return tuple(steps)
-    return DEFAULT_STEPS
-
-
-@dataclass(frozen=True)
-class GateState:
-    gates: tuple[str, ...]   # the gates followed, `merged` first
-    open: tuple[str, ...]    # the followed gates not crossed yet (empty: nothing waits)
-
-    @property
-    def pending(self) -> bool:
-        return bool(self.open)
-
-
-def gate_state(pipeline, record: dict) -> GateState:
-    """The gates a release crosses after its merge into main. `pipeline` is the
-    parsed pipeline file: its `gates` are followed when all are in `known`, each
-    once, `merged` first; else GATES_ALL. `record` is the release's archive: a
-    lot (kind auto) or one not merged into main waits for nothing; a record
-    with no `gates` yet has all of them open; a backfilled record never waits
-    for `live`."""
-    g = pipeline.get("gates") if isinstance(pipeline, dict) else None
-    ok = (isinstance(g, list) and all(isinstance(k, str) and k in GATES_ALL for k in g)
-          and len(set(g)) == len(g) and g[:1] == ["merged"])
-    gates = tuple(g) if ok else tuple(GATES_ALL)
-    if record.get("kind") in _LOT_KINDS or not (record.get("merged_main") or {}).get("merged"):
-        return GateState(gates, ())
-    crossed = record.get("gates")
-    if crossed is None:
-        return GateState(gates, gates)
-    return GateState(gates, tuple(k for k in gates
-                                  if not crossed.get(k) and not (k == "live" and record.get("gates_backfilled"))))
-
-
-def order(releases) -> list[str]:
-    """The board's order. `releases`: names, or (name, launched ISO date) pairs.
-    Versions and lots by their numbers (a lot's date digits), then the provisional
-    names by launch date, then name."""
-    def key(item):
-        v, launched = (item, "") if isinstance(item, str) else item
-        if PROVISIONAL.fullmatch(v):
-            return (1, [], launched, v)
-        return (0, [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)], "", "")
-    return [i if isinstance(i, str) else i[0] for i in sorted(releases, key=key)]
 
 
 # ---------------------------------------------------------------- a PR's step on the board

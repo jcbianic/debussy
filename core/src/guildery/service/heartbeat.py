@@ -162,7 +162,7 @@ class Heartbeat:
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
                       verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
-                      cards=cards_journal(), merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
+                      cards=cards_journal(), stacks=stacks,
                       stack_listing=stack_listing, child=child)
         from guildery.service.supervision import Supervision
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)

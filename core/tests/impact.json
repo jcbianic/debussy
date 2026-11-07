@@ -14,7 +14,6 @@
   "tests/support.py",
   "tests/paths.py",
   "tests/__init__.py",
-  "tests/*/__init__.py",
   "guildery.conf",
   "bin/lib/python312"
  ],
@@ -47,7 +46,6 @@
    "tests/lib/test_verify_queue.py",
    "tests/lib/test_verify_targeted_grace.py",
    "tests/test_release_off.py",
-   "tests/test_release_watch_check.py",
    "tests/test_verify_front.py",
    "tests/test_verify_prefetch.py"
   ],
@@ -66,7 +64,6 @@
    "tests/lib/test_verify_queue.py",
    "tests/lib/test_verify_targeted_grace.py",
    "tests/test_release_off.py",
-   "tests/test_release_watch_check.py",
    "tests/test_verify_front.py",
    "tests/test_verify_prefetch.py"
   ],
@@ -85,13 +82,11 @@
    "tests/lib/test_verify_queue.py",
    "tests/lib/test_verify_targeted_grace.py",
    "tests/test_release_off.py",
-   "tests/test_release_watch_check.py",
    "tests/test_verify_front.py",
    "tests/test_verify_prefetch.py"
   ],
   "src/guildery/service/pull_requests.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -107,7 +102,6 @@
   ],
   "src/guildery/service/_pr_*.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -123,7 +117,6 @@
   ],
   "src/guildery/service/_work.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -139,7 +132,6 @@
   ],
   "src/guildery/service/_build.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -163,7 +155,6 @@
   ],
   "src/guildery/domain/pr_*.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -218,7 +209,7 @@
   "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_supervise_wiring.py", "tests/test_architecture.py"],
   "tests/spike/aside_fork.py": ["tests/test_spike_aside.py"],
-  "tests/gitfix.py": ["tests/bin/test_build_cloud.py", "tests/guildery/test_git.py", "tests/guildery/test_land.py", "tests/lib/test_release_sync.py", "tests/test_land.py"],
+  "tests/gitfix.py": ["tests/bin/test_build_cloud.py", "tests/guildery/test_git.py", "tests/guildery/test_land.py", "tests/test_land.py"],
   "src/guildery/repository/agent_runner.py": ["tests/guildery/test_agent_runner.py", "tests/guildery/test_sessions.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/side_ask.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/side_ask_fake.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py"],
@@ -234,7 +225,6 @@
   "src/guildery/api/cli/land.py": ["tests/guildery/test_land.py", "tests/test_land.py", "tests/test_architecture.py"],
   "src/guildery/domain/testrun.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_lock_wait.py",
@@ -282,9 +272,7 @@
    "tests/bin/test_build_cloud.py",
    "tests/bin/test_delivery_base.py",
    "tests/bin/test_spawn_tools.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/bin/test_verify_heal.py",
-   "tests/lib/test_release_sync.py",
    "tests/test_factory_host.py",
    "tests/test_release_off.py",
    "tests/test_verify_prefetch.py"
@@ -306,9 +294,7 @@
   ],
   "bin/conversation": [
    "tests/bin/test_conversation_since.py",
-   "tests/bin/test_release_close.py",
-   "tests/test_gov_threads.py",
-   "tests/test_release_watch_check.py"
+   "tests/test_gov_threads.py"
   ],
   "bin/converse": [
    "tests/bin/test_converse_charter.py",
@@ -323,7 +309,6 @@
    "tests/test_land.py"
   ],
   "bin/grill": [
-   "tests/lib/test_release_steps.py"
   ],
   "bin/guildery": [
    "tests/bin/test_build_cloud.py",
@@ -331,7 +316,6 @@
    "tests/bin/test_guildery_send.py",
    "tests/bin/test_guildery_usage.py",
    "tests/bin/test_spawn_tools.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/test_cut_turn.py",
    "tests/test_doctor.py",
    "tests/test_no_improve.py",
@@ -354,20 +338,14 @@
    "tests/test_launchd.py"
   ],
   "bin/lib/asks.py": [
-   "tests/bin/test_release_close.py",
    "tests/lib/test_asks.py",
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_improvement_themes.py",
    "tests/test_instance_conf.py",
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
-   "tests/test_release_watch_check.py",
    "tests/test_svc.py",
    "tests/test_ux_validation_gate.py",
    "tests/test_workflows.py"
@@ -376,9 +354,6 @@
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_build_cloud.py",
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_review_auto.py",
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_improvement_themes.py",
@@ -386,9 +361,7 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
    "tests/test_spawn_drain.py",
    "tests/test_svc.py",
@@ -402,8 +375,6 @@
    "tests/test_tick_dry.py"
   ],
   "bin/lib/copy_lexicon.py": [
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_copy_lexicon.py",
    "tests/test_improvement_themes.py",
@@ -411,8 +382,6 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
    "tests/test_svc.py",
    "tests/test_ux_validation_gate.py",
@@ -421,19 +390,13 @@
   "bin/lib/factory.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
-   "tests/bin/test_release_review_auto.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/lib/test_factory.py",
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_roster.py",
    "tests/lib/test_verify_targeted_grace.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_console2_gateway.py",
    "tests/test_console2_node.py",
@@ -446,13 +409,8 @@
    "tests/test_launchd.py",
    "tests/test_layers.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_spawn_drain.py",
    "tests/test_svc.py",
    "tests/test_tick_dry.py",
@@ -469,7 +427,6 @@
    "tests/bin/test_guildery_send.py",
    "tests/bin/test_guildery_usage.py",
    "tests/bin/test_spawn_tools.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/test_cut_turn.py",
    "tests/test_doctor.py",
    "tests/test_no_improve.py",
@@ -483,8 +440,6 @@
   ],
   "bin/lib/host.py": [
    "tests/lib/test_host.py",
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_doctor.py",
    "tests/test_gov_threads.py",
@@ -493,8 +448,6 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
    "tests/test_svc.py",
    "tests/test_ux_validation_gate.py",
@@ -502,11 +455,9 @@
   ],
   "bin/lib/launch_watch.py": [
    "tests/lib/test_launch_watch.py",
-   "tests/lib/test_release_steps.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_launchd.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
    "tests/test_spawn_drain.py",
    "tests/test_tick_dry.py",
@@ -517,9 +468,6 @@
   ],
   "bin/lib/merge_rules.py": [
    "tests/bin/test_auto_merge.py",
-   "tests/bin/test_release_merge.py",
-   "tests/test_publish.py",
-   "tests/test_release_rename.py",
    "tests/test_verify_prefetch.py"
   ],
   "bin/lib/plumbing.py": [
@@ -536,24 +484,19 @@
    "tests/bin/test_guildery_ps.py",
    "tests/bin/test_guildery_send.py",
    "tests/bin/test_guildery_usage.py",
-   "tests/bin/test_release_close.py",
    "tests/bin/test_spawn_tools.py",
    "tests/bin/test_stack_unit.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/lib/test_reap.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_verify_targeted_grace.py",
    "tests/test_cut_turn.py",
    "tests/test_doctor.py",
    "tests/test_gov_threads.py",
    "tests/test_no_improve.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_spawn_drain.py",
    "tests/test_spawn_queue.py",
    "tests/test_stack_want.py",
@@ -565,17 +508,11 @@
   "bin/lib/release_steps.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
-   "tests/bin/test_release_review_auto.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_verify_targeted_grace.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_improvement_themes.py",
@@ -583,13 +520,8 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_spawn_drain.py",
    "tests/test_svc.py",
    "tests/test_tick_dry.py",
@@ -600,12 +532,9 @@
    "tests/test_workflows.py"
   ],
   "bin/lib/release_sync.py": [
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_launchd.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
    "tests/test_spawn_drain.py",
    "tests/test_tick_dry.py",
@@ -614,19 +543,13 @@
   "bin/lib/roster.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
-   "tests/bin/test_release_review_auto.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/lib/test_factory.py",
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_roster.py",
    "tests/lib/test_verify_targeted_grace.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_console2_gateway.py",
    "tests/test_console2_node.py",
@@ -639,13 +562,8 @@
    "tests/test_launchd.py",
    "tests/test_layers.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_spawn_drain.py",
    "tests/test_svc.py",
    "tests/test_tick_dry.py",
@@ -657,8 +575,6 @@
   ],
   "bin/lib/svc": [
    "tests/lib/test_production.py",
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_console2_gateway.py",
    "tests/test_console2_node.py",
@@ -668,8 +584,6 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_python312.py",
    "tests/test_release_off.py",
    "tests/test_svc.py",
@@ -677,9 +591,7 @@
    "tests/test_workflows.py"
   ],
   "bin/lib/usage_split.py": [
-   "tests/lib/test_release_steps.py",
    "tests/lib/test_usage_split.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_improvement_themes.py",
@@ -687,25 +599,19 @@
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
    "tests/test_svc.py",
    "tests/test_ux_validation_gate.py",
    "tests/test_workflows.py"
   ],
   "bin/lib/ux.py": [
-   "tests/lib/test_release_steps.py",
    "tests/lib/test_ux.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_improvement_themes.py",
    "tests/test_instance_conf.py",
    "tests/test_land.py",
    "tests/test_launchd.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
-   "tests/test_proofs.py",
    "tests/test_release_off.py",
    "tests/test_svc.py",
    "tests/test_ux_validation_gate.py",
@@ -715,21 +621,15 @@
   "bin/lib/verify_queue.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
-   "tests/bin/test_release_review_auto.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/lib/test_factory.py",
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_roster.py",
    "tests/lib/test_testrun_hold.py",
    "tests/lib/test_verify_queue.py",
    "tests/lib/test_verify_targeted_grace.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_auto_lots.py",
    "tests/test_console2_gateway.py",
    "tests/test_console2_node.py",
@@ -742,13 +642,8 @@
    "tests/test_launchd.py",
    "tests/test_layers.py",
    "tests/test_no_improve.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_spawn_drain.py",
    "tests/test_svc.py",
    "tests/test_tick_dry.py",
@@ -767,28 +662,20 @@
    "tests/test_no_improve.py"
   ],
   "bin/pr-review": [
-   "tests/bin/test_build_cloud.py",
-   "tests/bin/test_sweep_stalled.py"
+   "tests/bin/test_build_cloud.py"
   ],
   "bin/pr-size": [
-   "tests/bin/test_sweep_stalled.py"
   ],
   "bin/publish": [
-   "tests/test_publish.py"
   ],
   "bin/release-merge": [
-   "tests/bin/test_release_merge.py"
   ],
   "bin/release-rename": [
-   "tests/test_release_rename.py"
   ],
   "bin/release-review": [
-   "tests/bin/test_release_review_auto.py"
   ],
   "bin/release-watch": [
-   "tests/bin/test_release_close.py",
-   "tests/test_release_off.py",
-   "tests/test_release_watch_check.py"
+   "tests/test_release_off.py"
   ],
   "extensions/discord/responder": [
    "tests/test_land.py",
@@ -803,16 +690,12 @@
   ],
   "bin/stack": [
    "tests/bin/test_stack_unit.py",
-   "tests/test_release_rename.py",
    "tests/test_stack_want.py"
   ],
   "bin/straighten": [
-   "tests/lib/test_release_steps.py",
-   "tests/lib/test_release_sync.py"
   ],
   "bin/sweep": [
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/test_verify_prefetch.py"
   ],
   "bin/testrun": [
@@ -820,11 +703,9 @@
    "tests/lib/test_verify_targeted_grace.py"
   ],
   "bin/tick": [
-   "tests/lib/test_release_steps.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
    "tests/test_launchd.py",
-   "tests/test_pipeline.py",
    "tests/test_plumbing.py",
    "tests/test_spawn_drain.py",
    "tests/test_tick_dry.py",
@@ -839,16 +720,13 @@
   ],
   "bin/verify": [
    "tests/bin/test_delivery_base.py",
-   "tests/bin/test_release_close.py",
    "tests/bin/test_verify_auto_scan.py",
    "tests/bin/test_verify_heal.py",
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
-   "tests/lib/test_release_sync.py",
    "tests/lib/test_verify_targeted_grace.py",
    "tests/test_gov_threads.py",
    "tests/test_release_off.py",
-   "tests/test_release_watch_check.py",
    "tests/test_verify_front.py",
    "tests/test_verify_off.py",
    "tests/test_verify_prefetch.py"
@@ -865,21 +743,13 @@
    "tests/bin/test_converse_resume.py",
    "tests/bin/test_delivery_base.py",
    "tests/bin/test_guildery_send.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
    "tests/bin/test_serve_demo.py",
    "tests/lib/test_factory.py",
-   "tests/lib/test_release_steps.py",
-   "tests/test_auto_lot_closes.py",
    "tests/test_cut_turn.py",
    "tests/test_gov_threads.py",
    "tests/test_land.py",
    "tests/test_no_improve.py",
    "tests/test_plumbing.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_tick_dry.py",
    "tests/test_ux_validation_gate.py"
   ],
@@ -902,7 +772,6 @@
    "tests/bin/test_converse_charter.py",
    "tests/bin/test_converse_resume.py",
    "tests/bin/test_guildery_send.py",
-   "tests/lib/test_release_steps.py",
    "tests/lib/test_roster.py",
    "tests/test_auto_lots.py",
    "tests/test_gov_threads.py",
@@ -915,8 +784,6 @@
    "tests/test_ux_validation_gate.py"
   ],
   "docs/": [
-   "tests/test_proofs.py",
-   "tests/test_publish.py"
   ],
   "instance/": [
    "tests/bin/test_delivery_base.py",
@@ -930,20 +797,11 @@
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_converse_charter.py",
    "tests/bin/test_converse_resume.py",
-   "tests/bin/test_release_close.py",
-   "tests/bin/test_release_merge.py",
-   "tests/bin/test_release_review_auto.py",
-   "tests/bin/test_sweep_stalled.py",
    "tests/lib/test_reap.py",
-   "tests/lib/test_release_sync.py",
    "tests/test_improvement_themes.py",
    "tests/test_land.py",
    "tests/test_no_improve.py",
-   "tests/test_proofs.py",
-   "tests/test_publish.py",
    "tests/test_release_off.py",
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py",
    "tests/test_tick_dry.py",
    "tests/test_ux_validation_gate.py"
   ],
@@ -980,7 +838,6 @@
    "tests/guildery/test_extension.py"
   ],
   "core/etc/pipeline.json": [
-   "tests/test_pipeline.py"
   ],
   "core/prompts/builder.md": [
    "tests/bin/test_delivery_base.py"
@@ -999,7 +856,6 @@
    "tests/test_tick_dry.py"
   ],
   "core/prompts/release-reviewer.md": [
-   "tests/bin/test_release_review_auto.py"
   ],
   "core/prompts/responder.md": [
    "tests/test_svc.py"
@@ -1008,15 +864,11 @@
    "tests/bin/test_delivery_base.py"
   ],
   "core/etc/proofs.json": [
-   "tests/test_proofs.py",
    "tests/test_ux_validation_gate.py"
   ],
   "instance/guildery/operating/release-moves.json": [
-   "tests/test_release_rename.py",
-   "tests/test_release_watch_check.py"
   ],
   "instance/guildery/operating/release-summaries.json": [
-   "tests/test_release_rename.py"
   ],
   "core/etc/routines.json": [
    "tests/bin/test_auto_merge.py",

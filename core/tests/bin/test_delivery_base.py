@@ -157,28 +157,6 @@ class DeliveryBuild(Base):
         self.assertEqual(self.git(self.origin, "rev-parse", "refs/heads/auto/2026-10-26"),
                          self.git(self.origin, "rev-parse", "refs/heads/main"))
         self.assertNotIn("Delivery base", self.prompt())
-        self.fake_calls_reset()
-        r = self.build()    # RELEASE_BRANCH, the grill gate first, as ever
-        self.assertEqual(r.returncode, 4, r.stderr)
-
-
-class DeliverySweep(Base):
-    def sweep(self, **env):
-        (self.home / "runtime/logs").mkdir(parents=True, exist_ok=True)
-        return subprocess.run([str(ROOT / "bin/sweep")], capture_output=True, text=True,
-                              env={**self.env, **env}, timeout=60)
-
-    def test_delivery_mode_writes_nothing_on_github(self):
-        r = self.sweep(DELIVERY_BASE="staging")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("delivery mode: sweep skipped", r.stdout)
-        self.assertEqual(self.calls("gh.calls"), [])
-        self.assertFalse((self.home / "runtime/sweep.last").exists())
-
-    def test_without_delivery_base_sweep_runs_as_before(self):
-        self.sweep()
-        self.assertTrue((self.home / "runtime/sweep.last").exists())   # the pass started (its stamp)
-        self.assertTrue(self.calls("gh.calls"))                         # and looked at GitHub
 
 
 class PromptPath(Base):

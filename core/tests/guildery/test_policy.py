@@ -44,8 +44,7 @@ class ModelFor(unittest.TestCase):
 
     def test_real_model_policy(self):
         for role, expected in [
-            ("grill-topic-x", Model("slow", "high")), ("grill-judge", Model("slow", "high")), ("shaper", Model("slow", "high")),
-            ("release-review-1.3.10", Model("slow", "max")), ("improve-2026-10-08-d1", Model("default", "high")),
+            ("shaper", Model("slow", "high")), ("improve-2026-10-08-d1", Model("default", "high")),
             ("review-34", Model("default", "high")), ("demo-3", Model("default", "low")),
             ("committee", Model("slow")), ("governor-ops", Model("default")), ("compact-weekly", Model(None, "high")),
         ]:
@@ -76,15 +75,15 @@ class ModelFor(unittest.TestCase):
 class DeptFor(unittest.TestCase):
     def test_the_lead_of_a_thread(self):   # tests/test_workflows.py THREADS, "no `to`" column
         for thread, lead in [
-            ("scope-1.3.10", "product"), ("grill-1.3.10", "product"), ("grill-topic-x", "governor"),
+            ("scope-1.3.10", "product"),
             ("proposal-x", "ops"), ("dept-tech", "tech"), ("committee-2026-10-05", "committee"), ("issue-12", "governor"),
         ]:
             with self.subTest(thread=thread):
                 self.assertEqual(REAL.dept_for(thread), lead)
 
-    def test_longest_prefix_wins(self):   # grill-topic- before grill-
+    def test_a_thread_with_no_prefix_row_is_the_governor_s(self):   # the grill threads are gone
         self.assertEqual(REAL.dept_for("grill-topic-y"), "governor")
-        self.assertEqual(REAL.dept_for("grill-1.3.10"), "product")
+        self.assertEqual(REAL.dept_for("grill-1.3.10"), "governor")
 
     def test_a_second_conversation_on_the_same_subject_has_the_same_lead(self):
         self.assertEqual(REAL.dept_for("dept-qa-20261102-101500"), "qa")
@@ -123,9 +122,8 @@ class DeptFor(unittest.TestCase):
 
 
 class HolderFor(unittest.TestCase):
-    def test_a_cadrage_and_a_grill_are_held_by_their_lead_whoever_spoke_first(self):
+    def test_a_cadrage_is_held_by_its_lead_whoever_spoke_first(self):
         self.assertEqual(REAL.holder_for("scope-1.3.10"), "product")
-        self.assertEqual(REAL.holder_for("grill-1.3.10-20261102-101500"), "product")
 
     def test_a_conversation_that_holds_nothing_has_no_holder(self):
         self.assertEqual(REAL.holder_for("dept-qa"), "")
@@ -137,9 +135,7 @@ class RoleScope(unittest.TestCase):
     def test_the_roles_of_tests_test_workflows(self):   # role: (item, dept) for a record without scope nor thread
         for role, (items, dept) in {
             "build-12": (["issue-12"], "tech"), "review-34": (["pr-34"], "qa"), "improve-x": (["proposal-x"], "ops"),
-            "grill-1.3.10": (["grill-1.3.10"], "product"), "grill-topic-x": (["grill-topic-x"], "product"),
-            "release-review-1.3.10": (["review-1.3.10"], "qa"), "demo-3": (["issue-3"], None),
-            "straighten-1.3.10": (["straighten-1.3.10"], "devops"), "postmortem-1.3.10": (["postmortem-1.3.10"], "ops"),
+            "demo-3": (["issue-3"], None), "postmortem-1.3.10": (["postmortem-1.3.10"], "ops"),
             "brief-ab12": (["ask-ab12"], "governor"), "compact-x": ([], "ops"), "governor": ([], "governor"),
             "dept-tech": ([], "tech"), "build-foo": ([], "tech"), "improve-": ([], "ops"),
         }.items():

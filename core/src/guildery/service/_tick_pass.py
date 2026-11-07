@@ -223,7 +223,6 @@ class Ports:
     github: Any = None                  # the product repository's Github port (ttl 0)
     inklyne: Any = None                 # a Git on the product checkout (INKLYNE_DIR)
     cards: Any = None                   # CardJournal of the home: the orchestrated cards' journals (step 3'' cards)
-    merge: Callable[[int], Any] = None   # PullRequests.merge(pr, into="release"): a MergeResult
     stacks: Callable[[], Any] = None     # Stacks.refresh(): a Result (code, out, err)
     stack_listing: Callable[[], str] = None   # Portal.listing()
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed

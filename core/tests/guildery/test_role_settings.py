@@ -33,18 +33,18 @@ def by_key(policy=POLICY, conf=CONF, workers=None):
 
 
 class Listing(unittest.TestCase):
-    def test_the_template_lists_the_17_model_policy_keys_in_file_order(self):
+    def test_the_template_lists_the_13_model_policy_keys_in_file_order(self):
         real = json.loads((ROOT / "core/etc" / "model-policy.json").read_text())
         roles = rs.template(real, CONF).roles
         self.assertEqual([r.key for r in roles],
-                         ["grill", "grill-judge", "shaper", "release-review", "postmortem", "improve", "card",
-                          "committee", "governor-ops", "build", "review", "straighten", "compact", "demo", "tm", "boardmaster", "dispatch"])
+                         ["shaper", "postmortem", "improve", "card",
+                          "committee", "governor-ops", "build", "review", "compact", "demo", "tm", "boardmaster", "dispatch"])
 
     def test_a_role_carries_its_department_and_the_id_of_its_model(self):
         r = by_key()
-        self.assertEqual((r["grill"].dept, r["grill"].model.value, r["grill"].model_id), ("product", "slow", "claude-opus-5-5"))
+        self.assertEqual((r["grill"].dept, r["grill"].model.value, r["grill"].model_id), ("", "slow", "claude-opus-5-5"))   # no row of workflows.json `roles` names a department any more
         self.assertEqual((r["build"].dept, r["build"].model_id), ("tech", "claude-sonnet-5-5"))
-        self.assertEqual((r["review"].dept, r["straighten"].dept, r["compact"].dept), ("qa", "devops", "ops"))
+        self.assertEqual((r["review"].dept, r["compact"].dept), ("qa", "ops"))
         self.assertEqual(r["committee"].dept, "")   # no row of workflows.json `roles` names one
 
     def test_for_role_takes_the_longest_key_and_a_role_without_key_runs_on_the_engines_defaults(self):
@@ -110,8 +110,7 @@ class Budget(unittest.TestCase):
         pol = dict(POLICY, improve={"model": "default"})
         r = by_key(pol)
         self.assertEqual((r["improve"].budget.value, r["improve"].budget.source), (5, "guildery.conf SESSION_BUDGET_USD"))
-        for key, usd, script in [("committee", 8, "bin/committee"), ("grill", 6, "bin/grill"),
-                                 ("straighten", 2, "bin/straighten")]:
+        for key, usd, script in [("committee", 8, "bin/committee")]:
             with self.subTest(role=key):
                 self.assertEqual((r[key].budget.value, r[key].budget.source, r[key].budget.applied),
                                  (usd, f"lanceur {script} (--budget {usd})", True))
@@ -203,7 +202,7 @@ class BoardLayer(unittest.TestCase):
                 self.assertEqual(f.state, "inherit")
         g = roles["grill"]
         self.assertEqual((g.model.value, g.model.source), ("slow", "core/etc/model-policy.json"))
-        self.assertEqual((g.effort.value, g.budget.value), ("high", 6))
+        self.assertEqual((g.effort.value, g.budget.value), ("high", 5))
 
     def test_a_field_override_wins_and_names_its_file(self):
         _, roles = on_board({"roles": {"review": {"model": "scout", "effort": "low", "budget_usd": 3.5}}})

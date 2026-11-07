@@ -1,8 +1,0 @@
-{
- "_doc": "Grill mode per release (Director 2026-10-03, bin/grill). A release absent here is in shadow: the grill judge (core/prompts/grill-judge.md) writes bridge/grills/<x.y.z>.auto.json and nothing is posted, the Director answers. {\"<x.y.z>\": {\"mode\": \"auto\", \"rounds\": N, \"at\": ISO}}: bin/grill posts the judge's non-escalated answers in the grill's conversation (from: grill-judge, its reason in the body) and asks the next series until round N (≤ 3). Only `bin/grill auto <x.y.z> [N]` writes it, at the Director's request (refused without a direction in operating/release-priorities.json); `bin/grill auto <x.y.z> off` goes back to shadow. Never on by default.",
- "1.3.13": {
-  "mode": "auto",
-  "rounds": 1,
-  "at": "2026-10-03T09:40:36Z"
- }
-}

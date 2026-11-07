@@ -184,27 +184,17 @@ class TickDryRun(unittest.TestCase):
                 lines = self.dry(*args, **env)
                 self.assertEqual(self.steps(lines),
                                  ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
-                                  "5", "5a", "5a'", "5b", "5c", "6"])
+                                  "5", "5a", "5b", "5c", "6"])
                 text = "\n".join(lines)
                 # What the state calls for, printed: the route, the filing, the
-                # turn, the wake; the release sync needs GitHub.
+                # turn, the wake.
                 self.assertIn("act: mv bridge/inbox/hello.md bridge/inbox/to-governor/", text)
                 self.assertIn("act: mv bridge/outbox/reply.md bridge/outbox/sent/", text)
                 self.assertIn("act: bin/converse governor dept-governor", text)
                 self.assertIn("act: bin/guildery spawn governor", text)
-                self.assertIn("5a' sync: non évalué : dépend de gh", text)
                 calls = self.calls.read_text() if self.calls.exists() else ""
                 self.assertNotIn("push", calls)   # step 2c pr: the PR of a context card is neither pushed nor opened by a dry run
                 self.assertNotIn("gh pr", calls)
-
-    def test_delivery_mode_runs_no_release_step(self):
-        # DELIVERY_BASE (an instance that delivers straight onto a branch): no release train, so no
-        # release step is scanned (grill, release-review, sync, straighten, release-watch, postmortem).
-        text = "\n".join(self.dry("--dry-run", DELIVERY_BASE="staging"))
-        self.assertIn("5a' release steps: skipped (delivery mode: DELIVERY_BASE=staging", text)
-        self.assertNotIn("5a' sync", text)
-        # Unset, the steps are asked as before.
-        self.assertIn("5a' sync: non évalué : dépend de gh", "\n".join(self.dry("--dry-run")))
 
     def turns_at_4b(self) -> list[str]:
         """The governor's turns step 4b starts, with a second thread waiting
@@ -402,7 +392,7 @@ class TickDryRun(unittest.TestCase):
             self.assertIn(step, lines)
         self.assertNotIn("improve-queue", text)
         self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",
-                                             "5", "5a", "5a'", "5b", "5c", "6"])   # the rest of the tick goes on
+                                             "5", "5a", "5b", "5c", "6"])   # the rest of the tick goes on
 
     def ops_run_model(self, policy: dict | None, used: float = 10) -> str:
         """The --model of step 6's ops run, the console's governor default at slow,
