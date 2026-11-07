@@ -55,4 +55,4 @@ Texts the Director will read on the card are in **French**, plain, short. Limits
  "technical_questions": ["<a choice only the Director can settle, English, one line; [] if none>"],
  "notes": "<English, for the orchestrator: seams, existing code to reuse, tests to add, what you could not check>"}
 ```
-The schema of the whole framing is `instance/guildery/departments/ops/charter.md` § *Frame an idea*; the orchestrator assembles it.
+The schema of the whole framing is `docs/operating/card-framing.md` § *Frame an idea*; the orchestrator assembles it.

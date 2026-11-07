@@ -104,7 +104,7 @@ Give them the page of `armed` as context for what « cette page » means, never 
 Each Director's answer is copied verbatim into the brief (question id, option label or his text) of the sub-agent whose
 reply raised that question: sub-agents have no session, nothing is sent to them directly, the orchestrator is the only relay.
 
-Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HOME}}/instance/guildery/departments/ops/charter.md`
+Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HOME}}/docs/operating/card-framing.md`
 § *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process` (the only kind of a Tempo card in this version);
 `scope` `instance` (never `core`, never `module:<id>`); `theme` = the closest id of
 `{{GUILDERY_HOME}}/core/etc/improvement-themes.json` (the framing is refused without one: choose by each theme's `scope`);

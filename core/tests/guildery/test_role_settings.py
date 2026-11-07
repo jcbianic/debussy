@@ -33,18 +33,18 @@ def by_key(policy=POLICY, conf=CONF, workers=None):
 
 
 class Listing(unittest.TestCase):
-    def test_the_template_lists_the_13_model_policy_keys_in_file_order(self):
+    def test_the_template_lists_the_12_model_policy_keys_in_file_order(self):
         real = json.loads((ROOT / "core/etc" / "model-policy.json").read_text())
         roles = rs.template(real, CONF).roles
         self.assertEqual([r.key for r in roles],
                          ["shaper", "postmortem", "improve", "card",
-                          "committee", "governor-ops", "build", "review", "compact", "demo", "tm", "boardmaster", "dispatch"])
+                          "governor-ops", "build", "review", "compact", "demo", "tm", "boardmaster", "dispatch"])
 
     def test_a_role_carries_its_department_and_the_id_of_its_model(self):
         r = by_key()
         self.assertEqual((r["grill"].dept, r["grill"].model.value, r["grill"].model_id), ("", "slow", "claude-opus-5-5"))   # no row of workflows.json `roles` names a department any more
-        self.assertEqual((r["build"].dept, r["build"].model_id), ("tech", "claude-sonnet-5-5"))
-        self.assertEqual((r["review"].dept, r["compact"].dept), ("qa", "ops"))
+        self.assertEqual((r["build"].dept, r["build"].model_id), ("", "claude-sonnet-5-5"))
+        self.assertEqual((r["review"].dept, r["compact"].dept), ("", ""))
         self.assertEqual(r["committee"].dept, "")   # no row of workflows.json `roles` names one
 
     def test_for_role_takes_the_longest_key_and_a_role_without_key_runs_on_the_engines_defaults(self):
@@ -110,10 +110,6 @@ class Budget(unittest.TestCase):
         pol = dict(POLICY, improve={"model": "default"})
         r = by_key(pol)
         self.assertEqual((r["improve"].budget.value, r["improve"].budget.source), (5, "guildery.conf SESSION_BUDGET_USD"))
-        for key, usd, script in [("committee", 8, "bin/committee")]:
-            with self.subTest(role=key):
-                self.assertEqual((r[key].budget.value, r[key].budget.source, r[key].budget.applied),
-                                 (usd, f"lanceur {script} (--budget {usd})", True))
 
     def test_the_card_run_budget_and_the_card_total_come_from_the_conf(self):
         c = by_key()["card"]
@@ -166,17 +162,12 @@ class SkillAndEnabled(unittest.TestCase):
 
 
 class Launchers(unittest.TestCase):
-    def test_launcher_literals_still_hold(self):
-        flag = re.compile(r"--budget[\"']?,?\s*[\"']?(\d+)")
-        for key, (script, usd) in rs.LAUNCHERS.items():
-            with self.subTest(role=key):
-                found = {int(n) for n in flag.findall((ROOT / rs.LAUNCHER_SOURCES.get(script, script)).read_text())}
-                self.assertIn(usd, found)
+    def test_compact_modes_keep_their_budgets(self):
         modes = (ROOT / "core/src/guildery/service/_compact.py").read_text()
         for mode, usd in [("daily", 2), ("weekly", 5), ("production", 3)]:
             with self.subTest(compact=mode):
                 self.assertRegex(modes, rf'"(default|slow)", {usd}\b')
-        self.assertEqual(rs.LAUNCHERS["committee"], ("bin/committee", 8))
+        self.assertEqual(rs.LAUNCHERS, {})   # no script imposes a budget any more
 
 
 SKILLS = {"tdd", "code-review", "analyse-guidee"}
@@ -215,9 +206,8 @@ class BoardLayer(unittest.TestCase):
         self.assertEqual((roles["grill"].state, roles["grill"].model.value), ("inherit", "slow"))
 
     def test_an_override_the_launch_does_not_apply_says_so(self):
-        _, roles = on_board({"roles": {"committee": {"budget_usd": 3}, "review": {"skill": "tdd"},
+        _, roles = on_board({"roles": {"review": {"skill": "tdd"},
                                        "governor-ops": {"model": "scout"}}})
-        self.assertEqual((roles["committee"].budget.value, roles["committee"].budget.applied), (3, False))   # --budget 8 wins
         self.assertEqual((roles["review"].skill.value, roles["review"].skill.state, roles["review"].skill.applied),
                          ("tdd", "over", False))
         self.assertFalse(roles["governor-ops"].model.applied)   # no session of that role

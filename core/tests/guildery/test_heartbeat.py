@@ -513,13 +513,6 @@ class Dispatch(Beat):
         self.assertIn("boom", (self.home / "runtime/logs/tick.log").read_text())
         self.assertTrue((self.home / "runtime/to-product.spawned").read_text().strip())
 
-    def test_a_committee_runs_one_convocation_at_a_time(self):
-        self.box("committee", "c1", "x", 100)
-        self.box("committee", "c2", "x", 50)
-        self.beat().step("dispatch")
-        self.assertEqual(self.conv.committees, ["c1.md"])
-        self.assertEqual(self.log(), ["committee c1.md → cafe0000"])
-
     def test_the_dry_run_lists_the_turns_with_their_acts(self):
         self.box("governor", "t1", "dept-governor")
         self.beat(dry=True).step("dispatch")

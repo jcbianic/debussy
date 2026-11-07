@@ -4,7 +4,7 @@
   spawn-queue  4   the oldest chantier `guildery spawn` held, started if it may (`Control.drain`, bin/spawn-drain's rules)
   dispatch     4b  per department, one turn at a time, on the conversation with the oldest waiting message; the governor,
                    up to GOVERNOR_TURNS_MAX turns at once on distinct threads, oldest waiting message first, none while its
-                   ops wake runs (proposal 2026-10-07-d5); steering committees one at a time. The turn's end re-runs the
+                   ops wake runs (proposal 2026-10-07-d5). The turn's end re-runs the
                    tick (--followup) for the next one. The Director waits on these, so they run even ahead of pace.
 
 A turn that ended without filing its messages is not relaunched on the same ones every tick (no hot loop): the messages a
@@ -67,13 +67,7 @@ def _dispatch(p: Pass, x: Ports, cap: int) -> None:
         p.touch(seen)
         taken = set(seen.read_text().splitlines()) if seen.exists() else set()
         waiting = [f for f in _by_age(messages) if str(f) not in taken]
-        if agent == "committee":
-            if "committee" in running or not waiting:
-                continue
-            first = waiting[0]
-            _committee(p, x, first)
-            _remember(p, seen, first)
-        elif agent == "governor":
+        if agent == "governor":
             # Its running sessions, one thread each (the empty one: the ops wake).
             busy = [str(s.raw.get("thread") or "") for s in x.sessions.list(settle=False, status="running") if s.role == "governor"]
             if "" in busy:
@@ -125,23 +119,6 @@ def _converse(x: Ports, agent: str, thread: str) -> "tuple[int, str, str]":
     except Exception as e:   # a turn that cannot start never stops the tick
         return 1, "", f"converse: {e}\n"
     return t.rc, t.out, t.err
-
-
-def _committee(p: Pass, x: Ports, first: Path) -> None:
-    if p.dry:
-        p.act(p.bin / "committee", first)
-        return p.log(f"committee {first.name} → ")
-    try:
-        r = x.converse.committee(first)
-        rc, out, err = r.rc, r.out, r.err
-    except Exception as e:
-        rc, out, err = 1, "", f"committee: {e}\n"
-    if err:
-        p.append_log(err)
-    if rc == 0:
-        p.log(f"committee {first.name} → {out.rstrip(chr(10))}")
-    else:
-        p.log(f"committee {first.name} failed rc={rc}")
 
 
 def _remember(p: Pass, seen: Path, first: Path) -> None:

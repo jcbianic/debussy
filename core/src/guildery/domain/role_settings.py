@@ -37,8 +37,8 @@ CONF_KEYS = ("MODEL_scout", "MODEL_default", "MODEL_slow", "SESSION_BUDGET_USD",
 
 # The launchers that start a role with their own `--budget`: role key -> (script, USD). A test reads each script
 # (LAUNCHER_SOURCES says where the number lives when the script is only a pyrun shim) and checks the number is still there; bin/compact's budget depends on the mode (COMPACT_MODES, in service/_compact.py).
-LAUNCHERS = {"committee": ("bin/committee", 8)}
-LAUNCHER_SOURCES = {"bin/committee": "core/src/guildery/service/converse.py"}
+LAUNCHERS: dict[str, tuple[str, int]] = {}
+LAUNCHER_SOURCES: dict[str, str] = {}
 COMPACT_MODES = (("daily", 2), ("weekly", 5), ("production", 3))
 
 _WAKES = {"tm", "boardmaster"}       # Supervision.wake opens them at SUP_WAKE_USD (Settings.number, default 1)

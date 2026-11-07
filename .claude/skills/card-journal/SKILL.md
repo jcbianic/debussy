@@ -129,7 +129,7 @@ H/bin/guildery card ID thread
 ## The framing, `frame --file`
 
 One JSON document with **exactly one proposal**, whose `id` is the card id. The exact schema, the fields, their limits and
-the rules of each field are in **`H/departments/ops/charter.md` § *Frame an idea*** (read it): `kind` (`process|ux`),
+the rules of each field are in **`H/docs/operating/card-framing.md` § *Frame an idea*** (read it): `kind` (`process|ux`),
 `title` (≤ 80), `problem` (≤ 300), `evidence` (2 to 4 lines ≤ 220), `change` (≤ 400), `files`, `expected_effect` (≤ 200),
 `size`, `risk` (≤ 250), `theme` (an id of `core/etc/improvement-themes.json`), `scope` (`instance|core|module:<id>`),
 `proof` (`{"types": […], "screens": […]}`, types from `core/etc/proofs.json`), optional `series`, `questions`.

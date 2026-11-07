@@ -57,7 +57,7 @@ class Table(unittest.TestCase):
         self.put("data.json", context("Data", "declared-not-wired", {
             "review": {"model": "scout", "skill": "code-review"}, "build": {"enabled": False}}))
         t = self.table()
-        self.assertEqual(len(t.roles), 13)
+        self.assertEqual(len(t.roles), 12)
         self.assertEqual([b.id for b in t.boards], ["self", "data", "tempo"])
         self.assertEqual([b.wired for b in t.boards], [True, False, False])
         self.assertEqual(t.skills, ("code-review", "tdd"))
@@ -82,14 +82,14 @@ class Table(unittest.TestCase):
         self.assertEqual((review.model.value, review.model.source), ("scout", "surchargé · contexts/open.json"))   # still read and shown
 
     def test_once_a_launch_passes_boards_only_a_declared_not_wired_one_stays_without_effect(self):
-        self.put("open.json", context("Open", None, {"review": {"model": "scout", "skill": "tdd"}, "committee": {"budget_usd": 3}}))
+        self.put("open.json", context("Open", None, {"review": {"model": "scout", "skill": "tdd"}}))
         self.put("data.json", context("Data", "declared-not-wired", {"review": {"model": "scout"}}))
         with mock.patch.object(service, "LAUNCH_PASSES_BOARD", True):
             boards = {b.id: b for b in self.table().boards}
         self.assertEqual([(b.wired, b.why) for b in (boards["self"], boards["open"])], [(True, None)] * 2)
         self.assertEqual((boards["data"].wired, boards["data"].why), (False, "board déclaré non câblé (status declared-not-wired)"))
         on = {r.key: r for r in boards["open"].roles}
-        self.assertEqual((on["review"].model.applied, on["review"].skill.applied, on["committee"].budget.applied), (True, False, False))
+        self.assertEqual((on["review"].model.applied, on["review"].skill.applied), (True, False))
         self.assertEqual({r.key: r for r in boards["data"].roles}["review"].model.applied, False)
 
     def test_self_has_no_file_and_equals_the_template(self):

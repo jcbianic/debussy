@@ -43,9 +43,8 @@ class Mauricio(unittest.TestCase):
         self.assertEqual(inst, f"{self.home}/instance/mauricio")
         self.assertEqual(roster, f"{self.home}/instance/mauricio/departments/roster.json")
         self.assertTrue(off.split())
-        self.assertEqual([d["id"] for d in json.load(open(roster))["departments"]], ["governor", "ops"])   # ops: AIOps frames the ideas of the board
+        self.assertEqual([d["id"] for d in json.load(open(roster))["departments"]], ["governor"])   # the other departments are gone
         self.assertTrue((self.home / "instance/mauricio/departments/governor/charter.md").is_file())
-        self.assertTrue((self.home / "instance/mauricio/departments/ops/charter.md").is_file())   # its own: the engine's is the product's
 
     def test_no_product_name_in_the_instance(self):
         for p in SRC.rglob("*"):

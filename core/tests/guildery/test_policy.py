@@ -46,7 +46,7 @@ class ModelFor(unittest.TestCase):
         for role, expected in [
             ("shaper", Model("slow", "high")), ("improve-2026-10-08-d1", Model("default", "high")),
             ("review-34", Model("default", "high")), ("demo-3", Model("default", "low")),
-            ("committee", Model("slow")), ("governor-ops", Model("default")), ("compact-weekly", Model(None, "high")),
+            ("governor-ops", Model("default")), ("compact-weekly", Model(None, "high")),
         ]:
             with self.subTest(role=role):
                 self.assertEqual(REAL.model_for(role), expected)
@@ -75,8 +75,8 @@ class ModelFor(unittest.TestCase):
 class DeptFor(unittest.TestCase):
     def test_the_lead_of_a_thread(self):   # tests/test_workflows.py THREADS, "no `to`" column
         for thread, lead in [
-            ("scope-1.3.10", "product"),
-            ("proposal-x", "ops"), ("dept-tech", "tech"), ("committee-2026-10-05", "committee"), ("issue-12", "governor"),
+            ("scope-1.3.10", "governor"),
+            ("proposal-x", "governor"), ("dept-tech", "governor"), ("committee-2026-10-05", "governor"), ("issue-12", "governor"),
         ]:
             with self.subTest(thread=thread):
                 self.assertEqual(REAL.dept_for(thread), lead)
@@ -86,15 +86,15 @@ class DeptFor(unittest.TestCase):
         self.assertEqual(REAL.dept_for("grill-1.3.10"), "governor")
 
     def test_a_second_conversation_on_the_same_subject_has_the_same_lead(self):
-        self.assertEqual(REAL.dept_for("dept-qa-20261102-101500"), "qa")
-        self.assertEqual(REAL.dept_for("scope-1.3.10-20261102-101500"), "product")
+        self.assertEqual(REAL.dept_for("dept-qa-20261102-101500"), "governor")
+        self.assertEqual(REAL.dept_for("scope-1.3.10-20261102-101500"), "governor")
 
     def test_no_thread_the_governor(self):
         self.assertEqual(REAL.dept_for(""), "governor")
         self.assertEqual(REAL.dept_for("scope"), "governor")   # the bare prefix is no thread: `<prefix>-` is needed
 
     def test_voices(self):
-        self.assertEqual(REAL.voices_for("scope-1.3.10"), ("product", "tech", "qa", "marketing"))
+        self.assertEqual(REAL.voices_for("scope-1.3.10"), ())
         self.assertEqual(REAL.voices_for("dept-tech"), ())
         self.assertEqual(REAL.voices_for("nothing-1"), ())
 
@@ -107,9 +107,9 @@ class DeptFor(unittest.TestCase):
         self.assertEqual(p.voices_for("a-b-1"), ("y",))
 
     def test_topic_owners_and_gestures_are_the_files(self):
-        self.assertEqual(REAL.topic_owners, ("product", "tech"))
+        self.assertEqual(REAL.topic_owners, ())
         self.assertEqual(REAL.issue_gestures["go"], "governor")
-        self.assertEqual(set(REAL.issue_gestures), {"go", "reframe", "capture", "mockup"})
+        self.assertEqual(set(REAL.issue_gestures), {"go"})
 
     def test_malformed_workflows_raise(self):
         for bad in [{}, {"version": 2}, {"version": 1, "threads": []},
@@ -123,7 +123,7 @@ class DeptFor(unittest.TestCase):
 
 class HolderFor(unittest.TestCase):
     def test_a_cadrage_is_held_by_its_lead_whoever_spoke_first(self):
-        self.assertEqual(REAL.holder_for("scope-1.3.10"), "product")
+        self.assertEqual(REAL.holder_for("scope-1.3.10"), "")
 
     def test_a_conversation_that_holds_nothing_has_no_holder(self):
         self.assertEqual(REAL.holder_for("dept-qa"), "")
@@ -134,17 +134,17 @@ class HolderFor(unittest.TestCase):
 class RoleScope(unittest.TestCase):
     def test_the_roles_of_tests_test_workflows(self):   # role: (item, dept) for a record without scope nor thread
         for role, (items, dept) in {
-            "build-12": (["issue-12"], "tech"), "review-34": (["pr-34"], "qa"), "improve-x": (["proposal-x"], "ops"),
-            "demo-3": (["issue-3"], None), "postmortem-1.3.10": (["postmortem-1.3.10"], "ops"),
-            "brief-ab12": (["ask-ab12"], "governor"), "compact-x": ([], "ops"), "governor": ([], "governor"),
-            "dept-tech": ([], "tech"), "build-foo": ([], "tech"), "improve-": ([], "ops"),
+            "build-12": (["issue-12"], None), "review-34": (["pr-34"], None), "improve-x": (["proposal-x"], None),
+            "demo-3": (["issue-3"], None), "postmortem-1.3.10": (["postmortem-1.3.10"], None),
+            "brief-ab12": (["ask-ab12"], "governor"), "compact-x": ([], None), "governor": ([], "governor"),
+            "dept-tech": ([], "tech"), "build-foo": ([], None), "improve-": ([], None),
         }.items():
             with self.subTest(role=role):
                 self.assertEqual(REAL.role_scope(role), (dept, items[0] if items else None))
 
     def test_a_row_is_matched_from_the_start_of_the_role(self):
         self.assertEqual(REAL.role_scope("rebuild-12"), (None, None))
-        self.assertEqual(REAL.role_scope("fix-7"), ("tech", "issue-7"))
+        self.assertEqual(REAL.role_scope("fix-7"), (None, "issue-7"))
 
 
 class ProofsFor(unittest.TestCase):

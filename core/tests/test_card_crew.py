@@ -146,7 +146,7 @@ class Orchestrator(unittest.TestCase):
     def test_the_rules_are_there(self):
         for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/guildery spawn", "card-po", "card-architect", "card-planner",
                        "card-implementer", "card-reviewer", "card-prover", "core/console2/", "improve-{{CARD_ID}}", "end the run",
-                       "departments/ops/charter.md", "core/etc/proofs.json", "core/etc/improvement-themes.json", "AGENTS.md",
+                       "docs/operating/card-framing.md", "core/etc/proofs.json", "core/etc/improvement-themes.json", "AGENTS.md",
                        "every `answer` entry after your last entry", "act on them together, once", "ONE reframe",
                        "copied verbatim into the brief", "the orchestrator is the only relay", "never repeats an answered id"):
             self.assertIn(needle, self.text, needle)
@@ -311,7 +311,7 @@ class Skill(unittest.TestCase):
             self.assertIn(f"card ID {v}", text, v)
         for code in "01234":
             self.assertIn(f"**{code}**", text, code)
-        for needle in ("departments/ops/charter.md", "improve-ID.md", "-avant.png", "-apres.png"):
+        for needle in ("docs/operating/card-framing.md", "improve-ID.md", "-avant.png", "-apres.png"):
             self.assertIn(needle, text, needle)
 
     def test_it_documents_the_conception_topic_and_that_protos_are_no_proofs(self):

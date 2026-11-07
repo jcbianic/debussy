@@ -1,4 +1,4 @@
-"""departments/ops/cycle-de-vie-carte.md says what the tick does with a stopped orchestrated run: resumed once by a retry that
+"""docs/operating/cycle-de-vie-carte.md says what the tick does with a stopped orchestrated run: resumed once by a retry that
 names it (« Relancer », a supervisor's `retry` or `stop`), never on its own (review 2 Q5, after round 1's SUP-3)."""
 import unittest
 
@@ -7,7 +7,7 @@ from tests.support import ROOT
 
 class StoppedRun(unittest.TestCase):
     def setUp(self):
-        self.text = " ".join((ROOT / "instance/guildery/departments/ops/cycle-de-vie-carte.md").read_text().split())
+        self.text = " ".join((ROOT / "docs/operating/cycle-de-vie-carte.md").read_text().split())
 
     def test_a_stopped_run_is_resumed_once_by_a_retry_that_names_it(self):
         self.assertNotIn("un run `stopped` n'est jamais relancé", self.text)
@@ -31,11 +31,11 @@ class OneOrchestratedPath(unittest.TestCase):
     def test_the_card_journal_skill_names_no_classic_refusal(self):
         self.assertNotIn("classic", _words(".claude/skills/card-journal/SKILL.md"))
 
-    def test_the_charter_no_longer_frames_the_ideas_of_the_board(self):
-        text = _words("instance/guildery/departments/ops/charter.md")
+    def test_the_framing_doc_no_longer_frames_the_ideas_of_the_board(self):
+        text = _words("docs/operating/card-framing.md")
         for gone in ("card_mode", "classic", "A message `to: ops`, `thread: proposal-<id>`, `idea: <id>`"):
             self.assertNotIn(gone, text)
-        self.assertIn("An idea of the board never reaches AIOps", text)
+        self.assertIn("An idea of the board is framed by its card", text)
 
     def test_a_retro_or_production_proposal_go_arms_a_card(self):
         for path in ("core/prompts/compact-weekly.md", "core/prompts/production-analyst.md"):
@@ -48,18 +48,18 @@ class OneOrchestratedPathDocs(unittest.TestCase):
     """The docs say « un seul chemin, orchestré ; contextes de production refusés ; archives en lecture seule »."""
 
     def test_the_card_lifecycle_has_no_card_mode_nor_classic_path(self):
-        text = _words("instance/guildery/departments/ops/cycle-de-vie-carte.md")
+        text = _words("docs/operating/cycle-de-vie-carte.md")
         for gone in ("card-mode", "card_mode", "classic", "improve-queue", "FRAMING_AUTO_TRIES"):
             self.assertNotIn(gone, text.lower() if gone == "classic" else text)
 
     def test_the_card_lifecycle_names_the_single_path_the_refusal_and_the_archive(self):
-        text = _words("instance/guildery/departments/ops/cycle-de-vie-carte.md")
+        text = _words("docs/operating/cycle-de-vie-carte.md")
         self.assertIn("un seul chemin, orchestré", text)
         self.assertIn("ce board n'a pas encore de chemin orchestré", text)
         self.assertIn("archives en lecture seule", text)
 
     def test_the_plumbing_docs_no_longer_know_the_card_mode_nor_the_improve_queue(self):
-        for path in ("docs/operating/architecture.md", "docs/operating/runtime.md", "instance/guildery/departments/ops/plomberie.md"):
+        for path in ("docs/operating/architecture.md", "docs/operating/runtime.md", "docs/operating/plomberie.md"):
             text = _words(path)
             for gone in ("improve-queue", "card-mode", "card_mode", "board_mode"):
                 self.assertNotIn(gone, text, path)

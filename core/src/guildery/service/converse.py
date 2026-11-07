@@ -1,6 +1,6 @@
 """converse: the conversation turns of the agents, and what they read.
 
-One place for bin/conversation, bin/converse, bin/committee and bin/brief:
+One place for bin/conversation, bin/converse and bin/brief:
 
   current(subject)                    the conversation of a subject to write in (`conversation --current`)
   history(thread, last=, since=, agent=)
@@ -10,7 +10,6 @@ One place for bin/conversation, bin/converse, bin/committee and bin/brief:
   pending()                           the agent mail waiting for the governor's ops run, in full
   turn(agent, thread)                 one turn of a Director conversation: the prompt (the previous session
                                       resumed while it is light and recent), then `bin/guildery spawn`
-  committee(convocation)              a steering committee the Director convened: the chair's prompt, then spawn
   brief(key="")                       the Director's reader on the open asks without a card (`brief scan`), or one
 
 The files are the ones bin/tick and `Talk` write (bridge/inbox/to-<agent>/, outbox, conversations/, runtime/
@@ -210,30 +209,6 @@ class Converse:
                 "--model", mrole, *(["--effort", effort] if effort else []), "--budget", budget, "--prompt-file", str(prompt)]
         r = self._spawn(args)
         return Turn(True, r.rc, r.out, r.err, str(prompt), prev.id if prev else "", why)
-
-    # ------------------------------------------------------------- committee
-
-    def committee(self, convocation: Path | str) -> Spawned:
-        """Run the steering committee of a convocation (a file of bridge/inbox/to-committee/): `departments:` (ids,
-        comma-separated, or `all`) and the topic. One chair session (slow) runs a subagent per department."""
-        f = Path(convocation).resolve()
-        text = f.read_text(errors="replace")
-        depts = next((re.sub(r"^departments:[ \t]*", "", ln) for ln in text.split("\n") if ln.startswith("departments:")), "")
-        rows = self._departments()
-        if (depts or "all") == "all":
-            ids = [d["id"] for d in rows if d.get("id") != "governor"]
-        else:
-            ids = [i for i in depts.replace(" ", "").split(",") if i]
-        signals = self._read(self._runtime / "signals.json")
-        parts = [self._prompt("committee").read_text(errors="replace"), c.now_section(self._clock(), self._settings, "", committee=True),
-                 f"\n## Convocation (`{c.relative(f, self._home.resolve())}`)\n{text}", "\n## Invited departments\n"]
-        for i in ids:
-            row = next((d for d in rows if d.get("id") == i), None)
-            parts.append(f"\n### {i}\n```json\n{c.jq_pretty(row) + chr(10) if row is not None else ''}```\nSignals:\n```json\n"
-                         f"{c.signals_of(signals, i)}\n```\n")
-        prompt = self._runtime / f"committee-{f.name.removesuffix('.md')}.prompt.md"
-        self._write(prompt, "".join(parts))
-        return self._spawn(["spawn", "committee", "--force", "--budget", "8", "--prompt-file", str(prompt)])
 
     # ----------------------------------------------------------------- brief
 

@@ -49,5 +49,5 @@ Write for the Director: **French**, plain, short sentences, no jargon. Limits ar
                 "recommendation": {"option": "a", "why": "<<= 220>"}}],
  "notes": "<English, for the orchestrator only: what you could not establish, what you assumed>"}
 ```
-`questions` may be `[]`. The exact schema of a framing is `instance/guildery/departments/ops/charter.md` § *Frame an idea*; the orchestrator
+`questions` may be `[]`. The exact schema of a framing is `docs/operating/card-framing.md` § *Frame an idea*; the orchestrator
 assembles it, you give it the product fields only.

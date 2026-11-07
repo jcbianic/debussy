@@ -21,7 +21,7 @@
   {"layer": "engine", "paths": ["guildery.conf"],
    "note": "mixed: the engine's settings and the Guildery's own values (the product's checkout and repository, PRODUCT_*, RELEASE_NOTES_URL, the Discord channel) until slice 4 moves them to its instance.conf"},
   {"layer": "engine", "paths": [
-    "core/etc/proofs.json", "core/prompts/department.md",
+    "core/etc/proofs.json",
     "core/prompts/reviewer.md"],
    "note": "mixed: engine files with the product's shape written in (its repository in gh commands, its docs and CLAUDE.md, its proof kind); counted in the debt until the instance supplies it"},
   {"layer": "engine", "paths": [

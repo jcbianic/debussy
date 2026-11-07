@@ -285,28 +285,6 @@ class UnblockCard(Case):
         self.assertEqual(card_of("unblock-card-release-1.4.0"), ("release", "1.4.0"))
 
 
-class Committee(Case):
-    def test_the_chair_gets_the_convocation_and_the_rows_of_the_invited(self):
-        self.put("runtime/signals.json", {"tech": {"x": 1}})
-        conv = self.msg("bridge/inbox/to-committee/c1.md", {"thread": "committee-1", "departments": "tech, ops"}, "Sujet")
-        r = self.cv.committee(conv)
-        p = (self.home / "runtime/committee-c1.prompt.md").read_text()
-        self.assertTrue(p.startswith("PROMPT committee\n\n## Now\n"), p)
-        self.assertIn("## Convocation (`bridge/inbox/to-committee/c1.md`)\n---\nthread: committee-1", p)
-        self.assertIn('### tech\n```json\n{\n  "id": "tech",\n  "name": "Tech"\n}\n```\nSignals:\n```json\n{\n  "x": 1\n}\n```', p)
-        self.assertIn('### ops\n```json\n{\n  "id": "ops"', p)
-        self.assertNotIn("### product", p)
-        self.assertEqual(self.spawned, [["spawn", "committee", "--force", "--budget", "8", "--prompt-file", str(self.home / "runtime/committee-c1.prompt.md")]])
-        self.assertEqual(r.out, "sess-1\n")
-
-    def test_all_means_every_department_but_the_governor(self):
-        conv = self.msg("bridge/inbox/to-committee/c2.md", {"thread": "committee-2", "departments": "all"}, "Sujet")
-        self.cv.committee(conv)
-        p = (self.home / "runtime/committee-c2.prompt.md").read_text()
-        for d in ("product", "tech", "ops"):
-            self.assertIn(f"### {d}\n", p)
-        self.assertNotIn("### governor", p)
-
 
 class Brief(Case):
     ASKS = "- [ ] 2026-11-03 Quel jalon ? — options: A) 1.2 / B) 1.3 — context: urgent\n"
