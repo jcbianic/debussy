@@ -4,7 +4,7 @@ import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
 import { rowActions, setupShown } from "~/utils/extensions";
 import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
-// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord et le VPN se coupent et se rallument sur leur ligne ; la voix dit
+// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Le VPN se coupe et se rallument sur leur ligne ; la voix dit
 // ce qui est installé, lance son installation ou la désinstalle (après confirmation), et se coupe et se rallume (rien n'est effacé).
 const { view, error, canInstall, installing, switching, removing, busy, install, setSwitch, setVoice, removeVoice } = useExtensions();
 const toast = useToast();
@@ -58,7 +58,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 
 <template>
   <section class="sec" aria-label="Extensions">
-    <p class="lead">Les extensions de cette instance. Discord et l'accès distant (VPN) se coupent et se rallument ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se désinstalle, se coupe et se rallume ici.</p>
+    <p class="lead">Les extensions de cette instance. L'accès distant (VPN) se coupe et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se désinstalle, se coupe et se rallume ici.</p>
     <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
     <p v-else-if="!view" class="lead">Lecture des extensions…</p>
     <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">

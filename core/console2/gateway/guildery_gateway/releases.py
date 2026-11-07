@@ -72,7 +72,7 @@ def _mtime(p: Path) -> float:
 # ── le service ──
 
 def _settings() -> Settings:
-    """guildery.conf du code, évalué pour l'état (comme flow.py) : INKLYNE_REPO, INKLYNE_DIR, INSTANCE_DIR, ROSTER."""
+    """guildery.conf du code, évalué pour l'état (comme flow.py) : PRODUCT_REPO, PRODUCT_DIR, INSTANCE_DIR, ROSTER."""
     return conf.settings()
 
 

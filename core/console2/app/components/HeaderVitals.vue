@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Quota et machine : toujours visibles à droite du header, détail au clic. Seuils : alerte 70 %, danger 90 %.
-// Chaque pastille n'existe que si le cœur fournit l'information.
+// Chaque pastille n'existe que si le cœur fournit l'information. Une troisième, « N commits de retard », n'apparaît que lorsque l'instance est en retard sur origin/main (lag) ; elle mène à Machine.
 const { gw, system, pressure, quotaBusy, refreshQuota } = useConsole();
 // Sur un cœur, la pastille Machine relit l'échantillon (toutes les 10 s, onglet visible) ; en démo, rien n'est lu.
 useHost();
+const { view: versions } = useServicesVersions();
+const behind = computed(() => lag(versions.value));
 const toast = useToast();
 const q = computed(() => system.value.quota);
 const a = computed(() => system.value.account);
@@ -21,6 +23,9 @@ async function probe() {
 
 <template>
   <div class="vitals">
+    <NuxtLink v-if="behind" to="/instance/machine" class="chip late" data-lvl="warn" :aria-label="L.services.lagAria(behind.count)">
+      <UIcon name="i-lucide-git-pull-request-arrow" class="size-4" /><span class="num">{{ L.services.lag(behind.count) }}</span><b v-if="behind.count !== null" class="n">{{ behind.count }}</b>
+    </NuxtLink>
     <UPopover v-if="q" :content="{ align: 'end' }">
       <button type="button" class="chip" :data-lvl="qLvl" :aria-label="L.quota.chip(qText.join(' et '))">
         <UIcon name="i-lucide-gauge" class="size-4" />
@@ -63,6 +68,8 @@ async function probe() {
 <style scoped>
 .vitals { display: flex; align-items: center; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px var(--sk-font-mono); cursor: pointer; }
+.chip { white-space: nowrap; }
+.chip.late { text-decoration: none; } .chip .n { display: none; }
 .chip b { font-weight: 600; color: var(--sk-ink); }
 .chip:hover { border-color: var(--sk-line2); }
 .chip[data-lvl="warn"] { border-color: color-mix(in oklab, var(--sk-warn) 60%, var(--sk-line)); } .chip[data-lvl="warn"] :deep(svg), .chip[data-lvl="warn"] b { color: var(--sk-warn); }
@@ -77,6 +84,6 @@ async function probe() {
 .err { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 .press { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 600; } .press i { width: 8px; height: 8px; border-radius: 99px; background: var(--sk-ok); }
 .press[data-lvl="warn"] { color: var(--sk-warn); } .press[data-lvl="warn"] i { background: var(--sk-warn); } .press[data-lvl="critical"] { color: var(--sk-bad); } .press[data-lvl="critical"] i { background: var(--sk-bad); }
-@media (max-width: 1180px) { .chip[data-lvl="ok"] .num { display: none; } .chip { padding: 0 8px; } }
+@media (max-width: 1180px) { .chip[data-lvl="ok"] .num, .chip.late .num { display: none; } .chip.late .n { display: inline; } .chip { padding: 0 8px; } }
 .sens { margin: 6px 0 0; font-size: 12px; color: var(--sk-ink3); }
 </style>

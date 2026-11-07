@@ -35,7 +35,7 @@ from guildery.service._gh_lots import Lots
 from guildery.service._gh_releases import Releases
 
 
-PROOF_FOR = ("inklyne", "amélioration", "release", "notes")
+PROOF_FOR = ("product", "amélioration", "release", "notes")
 
 
 NO_PROOFS = {"version": 1, "axes": {}, "defaults": {}, "types": []}   # no usable core/etc/proofs.json: nothing is asked for

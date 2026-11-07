@@ -22,8 +22,8 @@ from guildery.service.sessions import Sessions  # noqa: E402
 
 V = "1.6.0"
 PROOFS = {"version": 1, "axes": {"thème": ["clair", "sombre"]}, "defaults": {"thème": "clair"}, "types": [
-    {"id": "tests-verts", "label": "Tests", "for": ["inklyne"], "required": True, "axes": False, "when": "always", "how": "ci"},
-    {"id": "planche", "label": "Planche", "for": ["inklyne"], "required": False, "axes": True, "when": "ui", "how": "shots",
+    {"id": "tests-verts", "label": "Tests", "for": ["product"], "required": True, "axes": False, "when": "always", "how": "ci"},
+    {"id": "planche", "label": "Planche", "for": ["product"], "required": False, "axes": True, "when": "ui", "how": "shots",
      "suggest": {"paths": ["frontend/"], "title_types": ["!test"]}}]}
 CLOCK = datetime(2026, 11, 3, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -92,7 +92,7 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-        (self.home / "guildery.conf").write_text('INKLYNE_DIR="/work/inklyne"\n')
+        (self.home / "guildery.conf").write_text('PRODUCT_DIR="/work/inklyne"\n')
         self.put("core/etc/proofs.json", PROOFS)
         self.github, self.git, self.woken = Gh("o/r"), Checkout(), []
         settings, store = Settings.load(self.home, {}), StateStore(self.home)

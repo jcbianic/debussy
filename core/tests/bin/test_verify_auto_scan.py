@@ -59,7 +59,7 @@ class AutoDue(unittest.TestCase):
         row = {"number": 2208, "baseRefName": "main", "headRefName": f"auto/{LOT}", "headRefOid": HEAD, "isDraft": False,
                "mergeable": "MERGEABLE", "labels": [{"name": "auto"}]} | pr
         h = self.home
-        cfg = Config(home=h, state=h, inklyne=h / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
+        cfg = Config(home=h, state=h, product=h / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
                      runtime=h / "runtime", logs=h / "runtime/logs", inbox=h / "bridge/inbox", outbox=h / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=h / "c.json", routine_runs=h / "r.jsonl",
                      tuning=Tuning(auto_full_retry_min=RETRY_MIN))

@@ -49,8 +49,8 @@ class Case(unittest.TestCase):
         self.sessions = Sessions(store, settings, FakeAgent(), Ledger(store, settings, home=self.home, clock=lambda: self.now),
                                  home=self.home, policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}, {}),
                                  clock=lambda: self.now)
-        self.channel, self.push = FakeChannel(), FakeChannel()
-        self.talk = Talk(store, settings, self.sessions, self.channel, home=self.home, push=self.push, clock=lambda: self.now)
+        self.push = FakeChannel()
+        self.talk = Talk(store, settings, self.sessions, home=self.home, push=self.push, clock=lambda: self.now)
 
     def put(self, rel, doc, at: datetime | None = None):
         p = self.home / rel
@@ -158,15 +158,6 @@ class Route(Case):
         self.assertIn("thread: dept-tech-20261103-130000", self.text("bridge/inbox/to-tech/a.md"))
         self.assertEqual(list((self.home / "bridge/outbox").glob("*.md")), [])
 
-    def test_a_message_written_on_discord_turns_it_back_on(self):
-        off = self.put("operating/DISCORD_OFF", "pause")
-        self.msg("bridge/inbox/a.md", {"from": "director", "via": "console"})
-        self.talk.route()
-        self.assertTrue(off.exists())
-        self.msg("bridge/inbox/b.md", {"from": "director", "via": "discord"})
-        self.talk.route()
-        self.assertFalse(off.exists())
-
     def test_a_department_asking_another_is_routed_with_its_thread(self):
         self.msg("bridge/inbox/a.md", {"from": "qa", "to": "tech", "thread": "scope-1.2.0"})
         self.assertEqual([(r.to, r.thread) for r in self.talk.route()], [("tech", "scope-1.2.0")])
@@ -183,11 +174,10 @@ class Flush(Case):
         self.session("s-other", "dept-product", "dept-tech", NOW - timedelta(minutes=30), model_id="other")
         self.reply("r.md", {"from": "tech", "thread": "dept-tech"})
         out = self.talk.flush()
-        self.assertEqual([(d.file, d.how) for d in out.deliveries], [("r.md", "discord")])
+        self.assertEqual([(d.file, d.how) for d in out.deliveries], [("r.md", "filed")])
         sent = (self.home / "bridge/outbox/sent/r.md").read_text()
         meta, _ = StateStore.frontmatter(sent)
         self.assertEqual((meta["session"], meta["model"], meta["effort"], meta["context"]), ("s-new", "claude-opus-5-5", "high", "25"))
-        self.assertEqual(self.channel.sent, [sent])
         self.assertEqual(self.push.sent, [sent])
         self.assertFalse((self.home / "bridge/outbox/r.md").exists())
 
@@ -202,36 +192,16 @@ class Flush(Case):
         self.reply("a.md", {"from": "tech", "thread": "pr-1", "model": "m"}, at=NOW)
         self.reply("b.md", {"from": "tech", "thread": "pr-1", "model": "m"}, at=NOW - timedelta(hours=1))
         self.talk.flush()
-        self.assertEqual([re.search(r"^from", s, re.M) and s.count("\n") for s in self.channel.sent], [6, 6])
-        self.assertIn("thread: pr-1", self.channel.sent[0])
+        self.assertEqual([re.search(r"^from", s, re.M) and s.count("\n") for s in self.push.sent], [6, 6])
+        self.assertIn("thread: pr-1", self.push.sent[0])
         self.assertEqual([d.file for d in self.talk.flush().deliveries], [])
 
     def test_a_console_thread_stays_in_the_console(self):
         self.reply("r.md", {"from": "tech", "thread": "pr-1", "channel": "console", "model": "m"})
         out = self.talk.flush()
         self.assertEqual([d.how for d in out.deliveries], ["console"])
-        self.assertEqual((self.channel.sent, self.push.sent), ([], []))
+        self.assertEqual(self.push.sent, [])
         self.assertTrue((self.home / "bridge/outbox/sent/r.md").is_file())
-
-    def test_discord_off_files_the_reply_after_the_push(self):
-        self.put("operating/DISCORD_OFF", "x")
-        self.reply("r.md", {"from": "tech", "thread": "pr-1", "model": "m"})
-        self.assertEqual([d.how for d in self.talk.flush().deliveries], ["off"])
-        self.assertEqual((len(self.push.sent), self.channel.sent), (1, []))
-
-    def test_the_discord_module_off_is_the_same(self):
-        self.put("guildery.conf", 'MODULES_OFF="verify discord"\n')
-        talk = Talk(StateStore(self.home), Settings.load(self.home, {}), self.sessions, self.channel, home=self.home)
-        self.reply("r.md", {"from": "tech", "thread": "pr-1", "model": "m"})
-        self.assertEqual([d.how for d in talk.flush().deliveries], ["off"])
-
-    def test_a_refusing_channel_keeps_the_reply_for_the_next_flush(self):
-        self.channel.fail = True
-        self.reply("r.md", {"from": "tech", "thread": "pr-1", "model": "m"})
-        self.assertEqual([d.how for d in self.talk.flush().deliveries], ["kept"])
-        self.assertTrue((self.home / "bridge/outbox/r.md").exists())
-        self.channel.fail = False
-        self.assertEqual([d.how for d in self.talk.flush().deliveries], ["discord"])
 
     def test_a_departments_answer_to_the_governor_is_copied_to_its_mailbox_once(self):
         self.reply("r.md", {"from": "tech", "thread": "gov-tech", "model": "m"}, body="fait")
@@ -243,7 +213,7 @@ class Flush(Case):
         self.assertEqual(meta, {"from": "tech", "thread": "gov-tech", "reply": "bridge/outbox/sent/r.md", "at": "2026-11-03T13:00:00+01:00"})
         self.assertEqual(body, "[@tech] réponse dans `gov-tech` :\n\nfait\n")
         self.assertEqual(StateStore.frontmatter(self.text("bridge/outbox/sent/r.md"))[0]["relayed"], "governor")
-        self.channel.fail = True   # a reply that is tried again is not copied twice
+        # a reply that is tried again is not copied twice
         self.reply("r2.md", {"from": "tech", "thread": "gov-tech", "model": "m", "relayed": "governor"})
         self.assertEqual(self.talk.flush().relayed, ())
 
@@ -285,7 +255,7 @@ class Read(Case):
                           ("c.md", "guildery", False, True, "dept-governor"), ("d.md", "director", False, True, "proposal-i1")])
         d = m[0].as_dict()
         self.assertEqual((d["at"], d["via"], d["message_id"], d["attachments"], d["body"], d["from"], d["to"]),
-                         ("2026-11-03T11:00:00+01:00", "discord", "m1", ["x.png", "y.png"], "q", "director", "tech"))
+                         ("2026-11-03T11:00:00+01:00", "console", "m1", ["x.png", "y.png"], "q", "director", "tech"))
         self.assertEqual(m[1].as_dict()["via"], "")
         self.assertEqual(set(d), {"file", "who", "handled", "mtime", "inbound", "at", "via", "message_id", "reply_to", "ask", "pr", "verdict", "proof", "grill",
                                   "topic", "question", "review", "finding", "scope", "covers", "proposal", "answer", "idea", "screen_context", "screen_context_drawer",

@@ -346,7 +346,7 @@ class Dialogue:
             if st.get("archived"):   # writing in it takes it out of the archives (sendConv of the page)
                 self._o._store.write(f"bridge/conversations/{th}.json", {k: v for k, v in st.items() if v and k not in ("archived", "archive_after_summary")})
             meta = {"to": (self._o._policy.holder_for(th) or to) if to == "governor" else to, "thread": th}
-            if _subject(th) != "dept-governor":   # the governor's main chat is the Discord one; every other conversation stays in the console
+            if _subject(th) != "dept-governor":   # the governor's main chat is the one that is pushed to his devices; every other conversation stays in the console
                 meta["channel"] = "console"
             return self._o._cmds.post(meta, text)
         return {"task": self._mailed(("mail-send", to, thread or "", text), send)}

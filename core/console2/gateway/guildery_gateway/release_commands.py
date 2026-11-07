@@ -3,7 +3,7 @@
 La table `HANDLERS` : `kind` -> la fonction qui valide la commande et l'exécute, et rend les champs du reçu (`task` : l'objet touché).
 Les kinds de `guildery.service.release_flow.KINDS` (plan, nouvelle release, grill, revue, ligne d'une release, verdict sur une PR, fusion,
 courrier : `ask-*`, `mail-send`) sont des méthodes de ReleaseFlow : ce module ne fait que les nommer et traduire leurs refus
-(releases.flow_command). Les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, quota, GitHub, budget) passent encore
+(releases.flow_command). Les interrupteurs (pause, orchestre, Répétitions, auto-amélioration, wake, quota, GitHub, budget) passent encore
 par les actes de la v1, en processus (release_cmd_switch).
 `ReleasesView.commands` annonce `list(HANDLERS)`, jamais plus (releases.served, posé ici).
 
@@ -52,7 +52,7 @@ def line_set(raw: dict) -> dict:
 # Le registre : kind -> méthode de ReleaseFlow, ou handler des interrupteurs (acte de la v1).
 HANDLERS: dict[str, Handler] = {k: _flow(k) for k in FLOW_KINDS if k != "line-set"}
 HANDLERS["line-set"] = line_set
-HANDLERS.update({k: h for k, h in release_cmd_switch.HANDLERS.items() if k != "line-set"})   # F3 : pause, orchestre, Discord, Répétitions, wake, relectures, budget
+HANDLERS.update({k: h for k, h in release_cmd_switch.HANDLERS.items() if k != "line-set"})   # F3 : pause, orchestre, Répétitions, wake, relectures, budget
 HANDLERS.update(release_cmd_services.HANDLERS)   # services-restart : la console v2 et la passerelle
 releases.served = lambda: list(HANDLERS)
 

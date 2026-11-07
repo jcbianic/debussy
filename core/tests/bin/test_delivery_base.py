@@ -52,18 +52,18 @@ class Base(unittest.TestCase):
             (h / "core/prompts" / p).write_text((ROOT / "core/prompts" / p).read_text())
         (h / "norms").mkdir()
         (h / "norms/L5-quality.md").write_text("# L5\n")
-        self.origin, self.inklyne = h / "origin.git", h / "inklyne"
+        self.origin, self.product = h / "origin.git", h / "inklyne"
         self.git(h, "init", "-q", "--bare", "-b", "main", str(self.origin))
-        self.git(h, "clone", "-q", str(self.origin), str(self.inklyne))
-        (self.inklyne / "README").write_text("product\n")
-        self.git(self.inklyne, "add", "README")
-        self.git(self.inklyne, "commit", "-qm", "init")
-        self.git(self.inklyne, "push", "-q", "origin", "main")
+        self.git(h, "clone", "-q", str(self.origin), str(self.product))
+        (self.product / "README").write_text("product\n")
+        self.git(self.product, "add", "README")
+        self.git(self.product, "commit", "-qm", "init")
+        self.git(self.product, "push", "-q", "origin", "main")
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "DELIVERY_BASE", "INSTANCE_DIR")}
         self.env.update(GUILDERY_HOME=str(h), SECRETS_FILE=str(h / "no-secrets.env"), GUILDERY_CACHE=str(h / "cache"),
                         CLAUDE_CREDENTIALS=str(h / "none.json"), PI_CODING_AGENT_DIR=str(h / "omp"), TZ="UTC",
-                        PATH=str(self.path), INKLYNE_DIR=str(self.inklyne), INKLYNE_REPO="o/product",
+                        PATH=str(self.path), PRODUCT_DIR=str(self.product), PRODUCT_REPO="o/product",
                         FAKE_DIR=str(self.fake), REAL_GIT=real_git, **GIT_ENV)
         self.env.pop("GUILDERY_SESSION_ID", None)
         # The host's load and CPU wait never hold a build's spawn here (guildery.conf spawn_gate: a loaded machine defers it, exit 3).
@@ -76,13 +76,13 @@ class Base(unittest.TestCase):
 
     def push_branch(self, name: str) -> str:
         """A branch of the product's origin, made as its own team would (outside the logged git)."""
-        self.git(self.inklyne, "checkout", "-q", "-b", name, "main")
-        (self.inklyne / f"{name}.txt").write_text(name)
-        self.git(self.inklyne, "add", ".")
-        self.git(self.inklyne, "commit", "-qm", name)
-        self.git(self.inklyne, "push", "-q", "origin", name)
-        sha = self.git(self.inklyne, "rev-parse", "HEAD")
-        self.git(self.inklyne, "checkout", "-q", "main")
+        self.git(self.product, "checkout", "-q", "-b", name, "main")
+        (self.product / f"{name}.txt").write_text(name)
+        self.git(self.product, "add", ".")
+        self.git(self.product, "commit", "-qm", name)
+        self.git(self.product, "push", "-q", "origin", name)
+        sha = self.git(self.product, "rev-parse", "HEAD")
+        self.git(self.product, "checkout", "-q", "main")
         return sha
 
     def build(self, *extra, **env):
@@ -109,7 +109,7 @@ class DeliveryBuild(Base):
         self.fake_calls_reset()
         r = self.build(DELIVERY_BASE="staging")
         self.assertEqual(r.returncode, 0, r.stderr)
-        wt = self.inklyne / ".claude/worktrees/7-fix-thing"
+        wt = self.product / ".claude/worktrees/7-fix-thing"
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), sha)           # cut from origin/staging
         self.assertEqual(self.git(wt, "rev-parse", "--abbrev-ref", "HEAD"), "7-fix-thing")   # work branch named as before
         calls = self.calls()
@@ -128,13 +128,13 @@ class DeliveryBuild(Base):
         self.assertIn("origin/staging is absent", r.stderr)
         self.assertFalse([c for c in self.calls() if " push" in f" {c}"])
         self.assertEqual(self.git(self.origin, "branch", "--list", "staging"), "")
-        self.assertFalse((self.inklyne / ".claude/worktrees/7-fix-thing").exists())
+        self.assertFalse((self.product / ".claude/worktrees/7-fix-thing").exists())
 
     def test_explicit_release_equal_to_base_is_taken_as_is(self):
         sha = self.push_branch("staging")
         r = self.build("--release", "staging", DELIVERY_BASE="staging")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.git(self.inklyne / ".claude/worktrees/7-fix-thing", "rev-parse", "HEAD"), sha)
+        self.assertEqual(self.git(self.product / ".claude/worktrees/7-fix-thing", "rev-parse", "HEAD"), sha)
 
     def test_other_bases_are_refused_in_delivery_mode_without_any_push(self):
         # In delivery mode the release train's path (cut release/* or auto/* from origin/main and
@@ -146,7 +146,7 @@ class DeliveryBuild(Base):
             self.assertIn("delivery mode (staging): refusing", r.stderr)
             self.assertFalse([c for c in self.calls() if " push" in f" {c}"], (rel, self.calls()))
             self.assertEqual(self.git(self.origin, "branch", "--list", "release/*", "auto/*"), "", rel)
-            self.assertFalse((self.inklyne / ".claude/worktrees/7-fix-thing").exists(), rel)
+            self.assertFalse((self.product / ".claude/worktrees/7-fix-thing").exists(), rel)
 
     def test_base_not_set_behaves_as_before(self):
         r = self.build("--release", "auto/2026-10-26")
@@ -191,7 +191,7 @@ class PromptPath(Base):
     def instance(self, name="builder"):
         d = self.home / "instance/acme/operating/prompts"
         d.mkdir(parents=True)
-        (self.home / "instance/acme/instance.conf").write_text('INKLYNE_REPO="o/acme"\n')
+        (self.home / "instance/acme/instance.conf").write_text('PRODUCT_REPO="o/acme"\n')
         (d / f"{name}.md").write_text("# instance's own builder, marker-override\n")
         return d / f"{name}.md"
 

@@ -45,16 +45,16 @@ answer, the next series is asked without waiting for him. `grill calib`
 measures the judge against his answers (and his re-answers in auto).
 
 The topic grill (Director 2026-10-03, core/prompts/topic-griller.md):
-one feature of inklyne put to the Director as questions (what it is for, how
+one feature of the product put to the Director as questions (what it is for, how
 it is thought out and built, where the code and the docs disagree), held by
 its owner department, Product or Tech. Its name is `topic-<slug>`, never a
 release version (RS.TOPIC, RS.VERSION): no build gate, no judge, no auto
 mode. The console's « Grill sur un sujet » writes bridge/grills/
 topic-<slug>.subject.json (subject, owner) and topic-<slug>.request (his
 note); a session (role grill-topic-<slug>, --dept <owner>, read-only on
-inklyne) writes bridge/grills/topic-<slug>.json. His answers are console
+the product) writes bridge/grills/topic-<slug>.json. His answers are console
 messages `topic:` + `question:` in thread grill-topic-<slug>, to the owner,
-which applies them, then has the governor open the inklyne PR that rewrites
+which applies them, then has the governor open the product PR that rewrites
 the feature's durable doc (department.md *Grill thématique*).
 
 Each question the Director hasn't answered must read on its own (Director
@@ -91,7 +91,7 @@ from guildery.repository.state_store import StateStore   # noqa: E402
 from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR")
 AUTO_MODE = layout.where(HOME, "operating/auto-mode.json")
 PRIORITIES = layout.where(HOME, "operating/release-priorities.json")
 CALIB = layout.where(HOME, "operating/grill-calibration.md")
@@ -118,11 +118,11 @@ def start(version: str) -> str:
     msgs = RS.box_messages()
     talk = RS.conversation(msgs, f"grill-{version}")
     scope = RS.conversation(msgs, f"scope-{version}")
-    ms = RS.milestone(C["INKLYNE_REPO"], version)
+    ms = RS.milestone(C["PRODUCT_REPO"], version)
     rnd = int((prev or {}).get("round") or 0) + 1
     lines = [prompt_path(HOME, "griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Release: `{version}`, branch `release/{version}`, "
              + (f"milestone `{ms}`" if ms else "no milestone found (read its PRs)"),
              f"- Write `bridge/grills/{version}.json`: series (round) {rnd}"]
@@ -207,7 +207,7 @@ def judge(version: str, doc: dict, todo: list[str], msgs: list[dict]) -> str:
     scope = RS.conversation(msgs, f"scope-{version}")
     lines = [prompt_path(HOME, "grill-judge").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`, read only); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Release: `{version}`; the grill: `bridge/grills/{version}.json`, series (round) {rnd}",
              f"- His direction for the release: {direction(version) or '(none written)'}",
              f"- Write `bridge/grills/{version}.auto.json`: round {rnd}",
@@ -485,7 +485,7 @@ def calib(versions: list[str]) -> int:
 
 def topic_start(name: str, dept: str = "") -> str:
     """One series of a topic grill: the owner department's session, read-only
-    on inklyne, that writes bridge/grills/<name>.json. Never a release: no
+    on the product, that writes bridge/grills/<name>.json. Never a release: no
     --release, no gate, no judge. dept (`grill topic --dept`) sets the owner."""
     about_p, req = RS.GRILLS / f"{name}.subject.json", RS.GRILLS / f"{name}.request"
     about, prev = read_json(about_p), RS.read_doc(RS.GRILLS, name, "questions")
@@ -503,7 +503,7 @@ def topic_start(name: str, dept: str = "") -> str:
     rnd = int((prev or {}).get("round") or 0) + 1
     lines = [prompt_path(HOME, "topic-griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Product repo: {C['PRODUCT_REPO']} (`gh -R {C['PRODUCT_REPO']} …`, read only); the Director's checkout, read only: {C['PRODUCT_DIR']}",
              f"- Topic: `{name}`, « {subj} »",
              f"- Owner: `{owner}` (you are its head)",
              f"- Write `bridge/grills/{name}.json`: series (round) {rnd}, nothing else"]

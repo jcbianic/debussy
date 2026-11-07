@@ -309,6 +309,19 @@ class ExitCodes(LandCase):
             self.assertEqual(self.land_obj().land("b"), 1)
         self.assertEqual(self.refusal()["reason"], "lock")
 
+    def test_1b_the_build_lock_held_refuses_a_console_landing_only(self):
+        import fcntl
+        (self.home / "runtime").mkdir(exist_ok=True)
+        self.branch("c", {"bin/console2": "#!/bin/sh\n"})
+        self.branch("b", {"lib.txt": "x\n"})
+        main, origin = self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")
+        with open(self.home / "runtime/console2-build.lock", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.assertEqual(self.land_obj().land("c"), 1, self.err.getvalue())
+            self.assertEqual(self.refusal()["reason"], "build-lock")
+            self.assertEqual((self.git("rev-parse", "main"), self.git("rev-parse", "origin/main")), (main, origin))
+            self.assertEqual(self.land_obj().land("b"), 0, self.err.getvalue())
+
     def test_2_a_rebase_conflict_is_aborted_and_listed(self):
         wt = self.branch("clash", {"lib.txt": "branch\nmiddle\nend\n"})
         (self.home / "lib.txt").write_text("main\nmiddle\nend\n")
@@ -364,20 +377,20 @@ class ExitCodes(LandCase):
         self.assertEqual(self.git("stash", "list"), "")
 
     def test_5_a_unit_inactive_after_the_restart_reverts_the_landing_and_restarts_again(self):
-        self.services = FakeServices(broken=["guildery-responder"])
+        self.services = FakeServices(broken=["guildery-gateway"])
         # An old author date: the squash commit must never hash like the branch's own commit (same second, same tree, parent
         # and subject), which would make the branch an ancestor of main once landed.
         with mock.patch.dict(os.environ, {"GIT_AUTHOR_DATE": "2020-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"}):
-            wt = self.branch("r", {"bin/responder": "#!/usr/bin/env python3\nprint(1)\n"})
+            wt = self.branch("r", {"bin/gateway": "#!/usr/bin/env bash\ntrue\n"})
         self.assertEqual(self.land_obj().land("r"), 5, self.err.getvalue())
         self.assertIn("Revert r landing", self.git("log", "-1", "--format=%s", "origin/main"))   # the revert went through a PR
         self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "origin/main"))   # no local commit
         self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt), "r")   # the worktree is back on its branch
-        self.assertFalse((self.home / "bin/responder").exists())
-        self.assertEqual(self.services.restarted, ["guildery-responder", "guildery-responder"])
+        self.assertFalse((self.home / "bin/gateway").exists())
+        self.assertEqual(self.services.restarted, ["guildery-gateway", "guildery-console2", "guildery-gateway", "guildery-console2"])
         ev = self.refusal()
-        self.assertEqual((ev["reason"], ev["landed"], ev["restarted"]), ("inactive", False, ["guildery-responder"]))
-        self.assertIn("guildery-responder inactive after restart", ev["detail"])
+        self.assertEqual((ev["reason"], ev["landed"], ev["restarted"]), ("inactive", False, ["guildery-gateway", "guildery-console2"]))
+        self.assertIn("guildery-gateway inactive after restart", ev["detail"])
         self.assertTrue(wt.exists())   # worktree and branch stay
         self.assertIn("rebase --reapply-cherry-picks main", ev["detail"])
         self.assertNotIn("git revert", ev["detail"])
@@ -385,7 +398,7 @@ class ExitCodes(LandCase):
         main = self.git("rev-list", "--reverse", "main")
         self.services = FakeServices()
         self.assertEqual(self.land_obj().land("r"), 0, self.err.getvalue())
-        self.assertTrue((self.home / "bin/responder").exists())
+        self.assertTrue((self.home / "bin/gateway").exists())
         subjects = self.git("log", "--reverse", "--format=%s", f"{main.splitlines()[0]}..main").splitlines()
         self.assertEqual(len(subjects), 3, subjects)
         self.assertEqual(subjects[0], "change")
@@ -394,11 +407,11 @@ class ExitCodes(LandCase):
 
     def test_units_follow_the_files_and_a_unit_not_running_is_named_not_restarted(self):
         self.services = FakeServices(down=["guildery-gateway"])
-        self.branch("u", {"bin/lib/x.txt": "x\n", "bin/responder": "#!/usr/bin/env python3\n"})
+        self.branch("u", {"bin/lib/x.txt": "x\n", "bin/gateway": "#!/usr/bin/env bash\n"})
         self.assertEqual(self.land_obj().land("u"), 0, self.err.getvalue())
-        self.assertEqual(self.services.restarted, ["guildery-responder", "guildery-console2"])
+        self.assertEqual(self.services.restarted, ["guildery-console2"])
         self.assertIn("guildery-gateway not running before the merge", self.out.getvalue())
-        self.assertEqual(self.events()[-1]["restarted"], ["guildery-responder", "guildery-console2"])
+        self.assertEqual(self.events()[-1]["restarted"], ["guildery-console2"])
 
 
 class Restamp(LandCase):

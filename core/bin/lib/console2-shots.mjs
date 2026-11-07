@@ -31,7 +31,7 @@
 // /login is reported, never photographed: CONSOLE2_SESSION=<the guildery_console2 cookie> gives it a session.
 //
 // Playwright: none in the repository, nothing installed. Searched, in order: PLAYWRIGHT_CORE (a playwright-core or playwright
-// package folder), each NODE_PATH folder, the product stack's playwright-core (INKLYNE_DIR/frontend and runtime/stacks/*'s
+// package folder), each NODE_PATH folder, the product stack's playwright-core (PRODUCT_DIR/frontend and runtime/stacks/*'s
 // WORKTREE, as bin/lib/video.mjs's playwright(stack)), the global node_modules. The browser: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
 // else /opt/pw-browsers/chromium, else Playwright's own under PLAYWRIGHT_BROWSERS_PATH (guildery.conf's). Nothing found: an
 // error that says what to do, exit 1, never a fake success.
@@ -229,7 +229,7 @@ export function findPlaywright({ env, exists, resolveFrom, stackDirs = [], globa
 // ------------------------------------------------------------------ the real run (server, browser)
 
 function conf(root) {
-  const names = ["GUILDERY_HOME", "INKLYNE_DIR", "PLAYWRIGHT_BROWSERS_PATH"];
+  const names = ["GUILDERY_HOME", "PRODUCT_DIR", "PLAYWRIGHT_BROWSERS_PATH"];
   try {
     const out = execFileSync("bash", ["-c", `. "$1/guildery.conf" >/dev/null 2>&1; ` + names.map((n) => `printf '%s\\0' "$${n}"`).join("; "), "_", root],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10000 }).split("\0");
@@ -243,7 +243,7 @@ function realSearch(root) {
   const c = conf(root);
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH && c.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(c.PLAYWRIGHT_BROWSERS_PATH)) process.env.PLAYWRIGHT_BROWSERS_PATH = c.PLAYWRIGHT_BROWSERS_PATH;
   const stackDirs = [];
-  if (c.INKLYNE_DIR) stackDirs.push(path.join(c.INKLYNE_DIR, "frontend"));
+  if (c.PRODUCT_DIR) stackDirs.push(path.join(c.PRODUCT_DIR, "frontend"));
   for (const home of [...new Set([c.GUILDERY_HOME, root].filter(Boolean))]) {
     let slugs = [];
     try { slugs = fs.readdirSync(path.join(home, "runtime/stacks")); } catch { /* no stack */ }

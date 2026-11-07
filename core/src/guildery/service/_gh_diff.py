@@ -72,7 +72,7 @@ class Diff:
         if not tg:
             return {"error": f"PR #{n} : ni tête ni commit de merge connus (la prochaine lecture GitHub les apporte)"}
         if self._o._git is None:
-            return {"error": "INKLYNE_DIR n'est pas réglé : pas de dépôt local où lire le diff"}
+            return {"error": "PRODUCT_DIR n'est pas réglé : pas de dépôt local où lire le diff"}
         key = (n, tg["sha"], ctx)
         if key in self._o._diffs:
             return self._o._diffs[key]

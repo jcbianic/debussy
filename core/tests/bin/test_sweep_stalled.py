@@ -82,7 +82,7 @@ class SweepStalled(unittest.TestCase):
         self.wt.mkdir(parents=True)
         self.env = {k: v for k, v in os.environ.items() if k not in ("GUILDERY_HOME", "GUILDERY_INSTANCE_CONF")} | {
             "PATH": f"{self.fake / 'path'}:{os.environ['PATH']}", "FAKE_DIR": str(self.fake),
-            "INKLYNE_DIR": str(h / "inklyne"), "INKLYNE_REPO": "o/r",
+            "PRODUCT_DIR": str(h / "inklyne"), "PRODUCT_REPO": "o/r",
             "SECRETS_FILE": str(h / "absent.env"), "GUILDERY_CACHE": str(h / "absent/cache")}
 
     def state(self, comments: list, draft=False, labels=(), head="a" * 40, base="release/1.5.0",

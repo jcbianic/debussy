@@ -251,7 +251,7 @@ class Run(Case):
         super().setUp()
         self.wt = FakeWorktrees(self.root)
         self.tuning = Tuning(root_free_gib=lambda: 100.0, yield_max_s=60, poll_s=1, run_timeout_s={"fast": 11, "full": 22})
-        self.cfg = Config(home=self.root, state=self.root, inklyne=self.root / "inklyne", repo="o/r", release_branch="release/1.0.0",
+        self.cfg = Config(home=self.root, state=self.root, product=self.root / "inklyne", repo="o/r", release_branch="release/1.0.0",
                           runtime=self.root / "runtime", logs=self.root / "runtime/logs", inbox=self.root, outbox=self.root, auto_paths=(),
                           max_app_loc=0, max_total_loc=0, max_files=0, catalogue=self.root / "c", routine_runs=self.root / "r",
                           tuning=self.tuning)

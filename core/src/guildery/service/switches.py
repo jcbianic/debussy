@@ -1,6 +1,6 @@
 """switches: the flag files, read and written in one place.
 
-A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, DISCORD_OFF, REMOTE_HOLD; and NO_VERIFY, which
+A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, REMOTE_HOLD; and NO_VERIFY, which
 the verify worker reads alone). Every caller used to redo the existence test, the guildery.conf path override (PAUSE_FILE,
 HARDSTOP_FILE), the motif (the file's first non-empty line) and the refusal text. They ask here instead:
 

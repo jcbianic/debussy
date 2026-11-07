@@ -12,7 +12,7 @@ import re
 import shlex
 
 _SHELL_OPS = {"&&", "||", ";", "|", "&"}
-_VITEST_SCRIPTS = {"test", "test:coverage"}   # inklyne frontend/package.json: `vitest run …`
+_VITEST_SCRIPTS = {"test", "test:coverage"}   # product frontend/package.json: `vitest run …`
 _PACKAGE_RUNNERS = {"yarn", "npm", "pnpm", "run"}
 # An argument that picks test files: a path, or a file name (`Foo.spec.ts`, `bar.test.js`, `x.vue`).
 _FILE_ARG = re.compile(r"/|\.(spec|test)\.|\.(m?[jt]sx?|vue)$")

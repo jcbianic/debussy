@@ -16,8 +16,8 @@ The steps of `land(slug)`:
      worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. core/console2/ touched (its gateway and docs apart): `bin/console2 build` into core/console2/.output.new before the merge (3)
   4. land that one squash commit through origin (a PR GitHub squash-merges, then main is pulled) in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
-  5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (responder,
-     gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted through a PR too (origin/main, then pulled), the old
+  5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (gateway,
+     console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted through a PR too (origin/main, then pulled), the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.
   6. the worktree removed, then the branch (update-ref -d at its tip: it is not merged, only squashed)  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
      main's tip when LAND_FULL_BATCH (5) landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S (1200 s), green empties the
@@ -28,6 +28,7 @@ Never resets, never forces (`repository.checkout` refuses it). The ports: `git` 
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import sys
@@ -158,9 +159,10 @@ class Land:
             if not got:
                 raise ld.refuse(1, "lock", f"another landing held runtime/land.lock for {wait}s; rerun later")
             self._marker.running()
-            return self._locked(ld)
+            with contextlib.ExitStack() as stack:   # released on every way out of the landing
+                return self._locked(ld, stack)
 
-    def _locked(self, ld: Landing) -> int:
+    def _locked(self, ld: Landing, stack: contextlib.ExitStack) -> int:
         slug, home, g = ld.slug, self.home, self._git
         wt = self._worktree_of(slug)
         if wt is None:
@@ -225,6 +227,10 @@ class Land:
 
         # 3b. The Guildery's tests on the tree as it will land, whatever the branch touches.
         fast = self._run_tests(ld, wt, files)
+
+        # The console v2's build lock (bin/console2 rebuild holds it too): taken before 3d, held through 5, nothing merged if busy.
+        if deploy.touches_console(files) and not stack.enter_context(self._store.lock(deploy.BUILD_LOCK, wait=False)):
+            raise ld.refuse(1, "build-lock", f"a console v2 build holds {deploy.BUILD_LOCK}; nothing merged, rerun later")
 
         # 3d. The console v2's production build, before the merge.
         built = False
@@ -302,7 +308,7 @@ class Land:
                 ld.say(f"restarted {' '.join(units)}, active")
         if down:
             ld.say(f"{' '.join(down)} not running before the merge: neither restarted nor judged, restart by hand "
-                   "(bin/responder, bin/gateway, bin/console2)")
+                   "(bin/gateway, bin/console2)")
         if not stash.pop(ld.warn):
             raise ld.refuse(4, "stash-pop", f"landed, but the stash pop conflicted; stash {stash.sha} left, the home's files "
                                             "need the Director")

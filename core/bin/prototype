@@ -6,7 +6,7 @@
 #   bin/prototype rm <x.y.z> <issue#|sujet>
 #   bin/prototype 1.5.1 1987
 #   bin/prototype 1.5.1 "barre d'outils de l'éditeur" --note "plus dense sur mobile"
-# The worktree $INKLYNE_DIR/.claude/worktrees/prototype/<v>-<key> on the throwaway branch
+# The worktree $PRODUCT_DIR/.claude/worktrees/prototype/<v>-<key> on the throwaway branch
 # prototype/<v>-<key> (key: issue-<N>, or the subject's slug), cut from origin/release/<x.y.z>
 # (fetched, never cut nor pushed: absent, exit 3), then a session `prototype-<v>-<key>`
 # (--dept product --release release/<x.y.z>, --item issue-<N> for an issue) from it, following
@@ -71,7 +71,7 @@ else
 fi
 vs=$(printf '%s' "$v" | tr -c 'A-Za-z0-9.\n' '-')
 name="$vs-$key" branch="prototype/$vs-$key" role="prototype-$vs-$key"
-wt="$INKLYNE_DIR/.claude/worktrees/$branch"
+wt="$PRODUCT_DIR/.claude/worktrees/$branch"
 manifest="$GUILDERY_HOME/bridge/review/prototype-$name.json"
 
 if [ "$cmd" = rm ]; then
@@ -84,22 +84,22 @@ if [ "$cmd" = rm ]; then
       [ ! -f "$a" ] || [ -n "$(git -C "$wt" ls-files "${a#"$wt"/}")" ] || rm -f "$a"
     done
   fi
-  git -C "$INKLYNE_DIR" worktree remove "$wt"
+  git -C "$PRODUCT_DIR" worktree remove "$wt"
   echo "removed $wt; branch $branch kept"
   exit 0
 fi
 
 round=next
 if [ ! -d "$wt" ]; then
-  git -C "$INKLYNE_DIR" fetch -q origin "$base" 2>/dev/null ||
+  git -C "$PRODUCT_DIR" fetch -q origin "$base" 2>/dev/null ||
     die "origin/$base is absent: bin/prototype never cuts nor pushes it" 3
-  if git -C "$INKLYNE_DIR" rev-parse -q --verify "refs/heads/$branch" >/dev/null; then
-    git -C "$INKLYNE_DIR" worktree add -q "$wt" "$branch"   # its worktree was removed: the branch goes on
+  if git -C "$PRODUCT_DIR" rev-parse -q --verify "refs/heads/$branch" >/dev/null; then
+    git -C "$PRODUCT_DIR" worktree add -q "$wt" "$branch"   # its worktree was removed: the branch goes on
   else
-    git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$base"
+    git -C "$PRODUCT_DIR" worktree add -q -b "$branch" "$wt" "origin/$base"
     round=first
   fi
-  git -C "$INKLYNE_DIR" config "branch.$branch.pushRemote" no-push
+  git -C "$PRODUCT_DIR" config "branch.$branch.pushRemote" no-push
 fi
 [ -f "$manifest" ] || round=first
 
@@ -129,14 +129,14 @@ prompt=$(mktemp)
 trap 'rm -f "$prompt"' EXIT
 {
   if [ -n "$issue" ]; then
-    printf 'Prototype inklyne #%s for the cadrage of %s\n\n' "$issue" "$release"
+    printf 'Prototype product #%s for the cadrage of %s\n\n' "$issue" "$release"
   else
     printf 'Prototype « %s » for the cadrage of %s\n\n' "$subject" "$release"
   fi
   cat "$(prompt_path prototype)"
-  printf '\n## This run\n- GUILDERY_HOME: %s\n- Repository: %s (checkout %s)\n' "$GUILDERY_HOME" "$INKLYNE_REPO" "$INKLYNE_DIR"
+  printf '\n## This run\n- GUILDERY_HOME: %s\n- Repository: %s (checkout %s)\n' "$GUILDERY_HOME" "$PRODUCT_REPO" "$PRODUCT_DIR"
   if [ -n "$issue" ]; then
-    printf -- '- Question: issue #%s (`gh issue view %s -R %s --comments`)\n' "$issue" "$issue" "$INKLYNE_REPO"
+    printf -- '- Question: issue #%s (`gh issue view %s -R %s --comments`)\n' "$issue" "$issue" "$PRODUCT_REPO"
     printf -- '- Captures: `%s/bridge/review/issue-%s-proto-<K>-<slug>.png` (and `-mobile.png`)\n' "$GUILDERY_HOME" "$issue"
   else
     printf -- '- Question: the subject « %s » (no issue)\n' "$subject"

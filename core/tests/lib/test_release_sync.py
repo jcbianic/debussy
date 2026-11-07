@@ -513,7 +513,7 @@ class Wall(Origin):
         super().setUp()
         self.st = load_straighten()
         self.spawned = []
-        for target, attr, val in ((self.st, "C", {"INKLYNE_DIR": str(self.checkout), "INKLYNE_REPO": "o/r"}),
+        for target, attr, val in ((self.st, "C", {"PRODUCT_DIR": str(self.checkout), "PRODUCT_REPO": "o/r"}),
                                   (self.st, "TRIED", {}),
                                   (RS, "spawn", lambda d, v, role, prompt, opts: (self.spawned.append(role),
                                                                                 (d / f"{v}.request").unlink(missing_ok=True),

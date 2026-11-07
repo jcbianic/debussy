@@ -758,7 +758,7 @@
    "tests/test_verify_prefetch.py",
    "tests/test_workflows.py"
   ],
-  "extensions/discord/notify": [
+  "bin/notify": [
    "tests/test_tick_dry.py"
   ],
   "bin/observe": [
@@ -789,10 +789,6 @@
    "tests/bin/test_release_close.py",
    "tests/test_release_off.py",
    "tests/test_release_watch_check.py"
-  ],
-  "extensions/discord/responder": [
-   "tests/test_land.py",
-   "tests/test_svc.py"
   ],
   "extensions/vpn/serve-demo": [
    "tests/bin/test_serve_demo.py"
@@ -1000,9 +996,6 @@
   ],
   "core/prompts/release-reviewer.md": [
    "tests/bin/test_release_review_auto.py"
-  ],
-  "core/prompts/responder.md": [
-   "tests/test_svc.py"
   ],
   "core/prompts/reviewer.md": [
    "tests/bin/test_delivery_base.py"

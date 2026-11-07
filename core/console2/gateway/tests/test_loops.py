@@ -121,20 +121,20 @@ def takeover():
     return lp, clock
 
 
-def test_a_cut_made_on_discord_is_logged_once_and_state_is_saved(remote):
+def test_a_cut_made_from_the_console_is_logged_once_and_state_is_saved(remote):
     REMOTE_HOLD.parent.mkdir(exist_ok=True)
-    REMOTE_HOLD.write_text("remote off by Director via Discord\n")   # REMOTE OFF
+    REMOTE_HOLD.write_text("remote off by Director via console\n")   # la coupure de la console
     before = len(events("remote.cut"))
     lp, clock = takeover()
-    assert len(events("remote.cut")) == before + 1 and events("remote.cut")[-1]["by"] == "discord"
-    assert STATE.exists() and json.loads(STATE.read_text())["hold"]["by"] == "discord"
+    assert len(events("remote.cut")) == before + 1 and events("remote.cut")[-1]["by"] == "console"
+    assert STATE.exists() and json.loads(STATE.read_text())["hold"]["by"] == "console"
     assert remote.admit(TEL) == "closed"
     clock.t += 2
     lp.step(); clock.t += 2; lp.step()
     assert len(events("remote.cut")) == before + 1     # une seule fois
     REMOTE_HOLD.unlink()   # REMOTE ON
     clock.t += 2; lp.step()
-    assert events("remote.reopen")[-1]["by"] == "discord" and remote.admit(TEL) == ""
+    assert events("remote.reopen")[-1]["by"] == "console" and remote.admit(TEL) == ""
 
 
 def test_a_device_in_use_is_saved_by_the_loop(remote):

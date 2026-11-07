@@ -221,7 +221,7 @@ class Ports:
     drain: Callable[..., None]
     state: dict = field(default_factory=dict)   # what one step tells the next (the quota's rc)
     github: Any = None                  # the product repository's Github port (ttl 0)
-    inklyne: Any = None                 # a Git on the product checkout (INKLYNE_DIR)
+    product: Any = None                 # a Git on the product checkout (PRODUCT_DIR)
     cards: Any = None                   # CardJournal of the home: the orchestrated cards' journals (step 3'' cards)
     merge: Callable[[int], Any] = None   # PullRequests.merge(pr, into="release"): a MergeResult
     stacks: Callable[[], Any] = None     # Stacks.refresh(): a Result (code, out, err)

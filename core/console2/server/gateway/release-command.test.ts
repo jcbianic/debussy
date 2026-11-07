@@ -108,7 +108,7 @@ test("mail-send : un destinataire, un texte non vide de 4000 au plus, un fil fac
 
 test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
   assert.deepEqual(parseReleaseCommand({ kind: "switch-set", name: "pause", enabled: false }), { kind: "switch-set", name: "pause", enabled: false });
-  for (const name of ["pause", "build", "discord", "verify"]) parseReleaseCommand({ kind: "switch-set", name, enabled: true });
+  for (const name of ["pause", "build", "verify"]) parseReleaseCommand({ kind: "switch-set", name, enabled: true });
   bad({ kind: "switch-set", name: "improve", enabled: true }, "name");
   bad({ kind: "switch-set", name: "pause" }, "enabled");
   bad({ kind: "switch-set", name: "pause", enabled: "off" }, "enabled");
@@ -175,4 +175,9 @@ test("services-restart : un sous-ensemble sans doublon de console2 et gateway (t
   bad({ kind: "services-restart", units: ["console2", "console2"] }, "units");
   bad({ kind: "services-restart", units: "console2" }, "units");
   bad({ kind: "services-restart", units: ["gateway"], now: true }, "now");
+  assert.deepEqual(parseReleaseCommand({ kind: "services-restart", units: ["console2"], build: true }), { kind: "services-restart", units: ["console2"], build: true });
+  bad({ kind: "services-restart", units: ["gateway"], build: true }, "build");
+  bad({ kind: "services-restart", units: ["console2", "gateway"], build: true }, "build");
+  bad({ kind: "services-restart", units: ["console2"], build: false }, "build");
+  bad({ kind: "services-restart", units: ["console2"], build: "x" }, "build");
 });

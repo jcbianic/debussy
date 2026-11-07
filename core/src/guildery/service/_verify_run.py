@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Every pytest and full vitest on the machine takes it: they share the test Postgres.
-PG_LOCK = "/tmp/inklyne-pg-tests.lock"
+PG_LOCK = os.environ.get("PRODUCT_PG_LOCK") or "/tmp/product-pg-tests.lock"   # the product's own test Postgres lock (its `make ci-fast` takes it): PRODUCT_PG_LOCK names it
 POLL_S = 3          # run_profiled's sampling period once a run is past its first seconds
 KILL_GRACE_S = 5    # SIGTERM → SIGKILL when a run is cut short
 GIB = 1024 ** 3

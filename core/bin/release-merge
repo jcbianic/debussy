@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""release-merge — squash-merge one inklyne PR the Director approved (console
+"""release-merge — squash-merge one product PR the Director approved (console
 « Approuver », `verdict: approve`) into its release/<x.y.z> branch, only when
 every mechanical rule holds; anything else stays the governor's (proposal
 2026-10-08-d15). bin/tick runs it on each approve waiting in his box, before

@@ -118,7 +118,7 @@ class LaunchdTest(unittest.TestCase):
         h = Launchd(run=c, uid=1)
         self.assertTrue(h.is_active("guildery-gateway"))
         self.assertFalse(h.is_active("guildery-sync.service"))
-        self.assertFalse(h.is_active("guildery-responder.service"))   # not loaded
+        self.assertFalse(h.is_active("guildery-tick.service"))   # not loaded
 
     def test_a_templated_unit_is_not_mapped(self):
         c = Cmds({"launchctl": (0, "state = running\n")})
@@ -148,8 +148,8 @@ class FakeHostTest(unittest.TestCase):
         self.assertIsInstance(for_platform(platform="linux"), Systemd)
 
     def test_the_fake_follows_the_port(self):
-        f = FakeHost(up=["guildery-responder.service"], broken=["guildery-gateway.service"])
-        self.assertEqual(f.restart("guildery-responder.service", "guildery-gateway.service", settle=3), ["guildery-gateway.service"])
+        f = FakeHost(up=["guildery-tick.service"], broken=["guildery-gateway.service"])
+        self.assertEqual(f.restart("guildery-tick.service", "guildery-gateway.service", settle=3), ["guildery-gateway.service"])
         self.assertTrue(f.start("guildery-tick.service") and f.is_active("guildery-tick.service"))
         f.up.add("guildery-stack@1-2.service")
         self.assertTrue(f.stack_up("1.2"))

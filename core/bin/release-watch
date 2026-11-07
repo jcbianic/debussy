@@ -116,9 +116,9 @@ from guildery.repository.git import Git, GitError   # noqa: E402
 from guildery.repository.github import GhCli, GithubError   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
-C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS",
+C = RS.conf("PRODUCT_REPO", "PRODUCT_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS",
             "RELEASE_CHECK_MIN", "RELEASE_PR_STILL_MIN", "RELEASE_QUIET_MIN", "RELEASE_WAIT_MAX_MIN")
-GH = GhCli(C["INKLYNE_REPO"])
+GH = GhCli(C["PRODUCT_REPO"])
 RUNTIME, STACKS = Path(C["RUNTIME"]), Path(C["STACKS"])
 STATE = RUNTIME / "release-watch"
 VERIFY = VQ.vdir(RUNTIME)
@@ -227,8 +227,8 @@ def facts(v: str, pr: dict, why: list[str], results: list[dict], pending: list[d
     head = pr.get("headRefOid") or ""
     lines = [f"\n## This wake ({now:%Y-%m-%d %H:%M} UTC · {now.astimezone(ZoneInfo('Europe/Paris')):%a %Y-%m-%d %H:%M} Paris)",
              *(f"- Why: {w}" for w in why),
-             f"- Release `{v}`, branch `release/{v}`, head `{head}`; product repo `{C['INKLYNE_REPO']}` "
-             f"(`gh -R {C['INKLYNE_REPO']} …`), checkout `{C['INKLYNE_DIR']}`",
+             f"- Release `{v}`, branch `release/{v}`, head `{head}`; product repo `{C['PRODUCT_REPO']}` "
+             f"(`gh -R {C['PRODUCT_REPO']} …`), checkout `{C['PRODUCT_DIR']}`",
              f"- PR to main: #{pr.get('number')} {pr.get('url')} (draft: {str(pr.get('isDraft')).lower()}, "
              f"mergeable: {pr.get('mergeable')}, review decision: {pr.get('reviewDecision') or 'none'})",
              f"- GUILDERY_HOME: `{HOME}`",
@@ -306,7 +306,7 @@ def close_results(v: str) -> tuple[list[dict], list[dict]]:
 def behind_main(head: str) -> bool | None:
     """Whether origin/main has commits the head lacks (the tick's sync fetched both); None: git can't say."""
     try:
-        Git(C["INKLYNE_DIR"], timeout=60).read("merge-base", "--is-ancestor", "origin/main", head)
+        Git(C["PRODUCT_DIR"], timeout=60).read("merge-base", "--is-ancestor", "origin/main", head)
     except GitError as e:
         return {1: True}.get(e.returncode)
     return False
@@ -315,10 +315,10 @@ def behind_main(head: str) -> bool | None:
 def close_facts(v: str, pr: dict | None, head: str, msgs: list[dict]) -> dict:
     """What release_steps.close_next reads, from GitHub, the product's checkout,
     the release's step documents and the verify queue."""
-    repo = C["INKLYNE_REPO"]
+    repo = C["PRODUCT_REPO"]
     onto = ask(GH.prs, base=f"release/{v}", fields="number")
     try:
-        notes = RS.notes_after(head, v, C["INKLYNE_DIR"])
+        notes = RS.notes_after(head, v, C["PRODUCT_DIR"])
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         notes = {"error": str(e)[:200]}
     left = RS.notes_left(v, notes.get("after") or [])
@@ -527,7 +527,7 @@ def epoch(iso) -> float | None:
 def release_refs() -> dict:
     """{x.y.z or provisional name: head sha} of the product's origin/release/* (bin/tick's release sync fetches them)."""
     try:
-        out = Git(C["INKLYNE_DIR"]).read("for-each-ref", "--format=%(refname:strip=4) %(objectname)", "refs/remotes/origin/release/")
+        out = Git(C["PRODUCT_DIR"]).read("for-each-ref", "--format=%(refname:strip=4) %(objectname)", "refs/remotes/origin/release/")
     except RuntimeError as e:
         print(f"release-watch check: {e}")
         return {}
@@ -539,7 +539,7 @@ def head_release() -> tuple[str, str, str] | None:
     milestone open, not archived), the provisional names after the numbers, the
     oldest launched first (their milestone's creation), as (version, milestone
     title, branch head); None when there is none or gh fails."""
-    ms = ask(GH.api, f"repos/{C['INKLYNE_REPO']}/milestones?state=open&per_page=100")
+    ms = ask(GH.api, f"repos/{C['PRODUCT_REPO']}/milestones?state=open&per_page=100")
     if not isinstance(ms, list):
         return None
     ms = [m for m in ms if isinstance(m, dict) and m.get("title")]
@@ -591,7 +591,7 @@ def silence(s: dict, now: float) -> int:
 def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now: float) -> dict | None:
     """The release's state as the collector sees it; None when gh fails, the
     read of a PR release-moves.json files under the release included."""
-    repo, br = C["INKLYNE_REPO"], f"release/{v}"
+    repo, br = C["PRODUCT_REPO"], f"release/{v}"
     issues = ask(GH.issues, milestone=title, limit=500, fields="number,title,labels")
     # 40 at most: with commits and their authors, 50 PRs pass GraphQL's 500,000-node limit.
     prs = ask(GH.prs, base=br, limit=40,
@@ -770,8 +770,8 @@ def check_facts(snap: dict, found: dict, new: list[str], due: list[str], pr: dic
                                                           if due else [])
     lines = [f"\n## This wake ({at:%Y-%m-%d %H:%M} UTC · {at.astimezone(PARIS):%a %Y-%m-%d %H:%M} Paris)",
              f"- Why: the collector's findings (`bin/release-watch check`): {'; '.join(why)}",
-             f"- Release `{v}`, branch `release/{v}`, head `{snap['head']}`; product repo `{C['INKLYNE_REPO']}` "
-             f"(`gh -R {C['INKLYNE_REPO']} …`), checkout `{C['INKLYNE_DIR']}`",
+             f"- Release `{v}`, branch `release/{v}`, head `{snap['head']}`; product repo `{C['PRODUCT_REPO']}` "
+             f"(`gh -R {C['PRODUCT_REPO']} …`), checkout `{C['PRODUCT_DIR']}`",
              "- PR to main: " + (f"#{pr.get('number')} {pr.get('url')}" if pr else "none open"),
              f"- Chantiers running: {snap['workers']}/{snap['cap']}",
              f"- GUILDERY_HOME: `{HOME}`",

@@ -34,7 +34,7 @@ class Hold(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="testrun-hold-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.lock = str(self.tmp / "pg.lock")
-        cfg = Config(home=self.tmp, state=self.tmp, inklyne=self.tmp, repo="", release_branch="", runtime=self.tmp / "runtime",
+        cfg = Config(home=self.tmp, state=self.tmp, product=self.tmp, repo="", release_branch="", runtime=self.tmp / "runtime",
                      logs=self.tmp / "logs", inbox=self.tmp, outbox=self.tmp, auto_paths=(), max_app_loc=0, max_total_loc=0,
                      max_files=0, catalogue=self.tmp, routine_runs=self.tmp,
                      tuning=Tuning(pg_lock=self.lock, kill_grace_s=1, hold_max_s=2))

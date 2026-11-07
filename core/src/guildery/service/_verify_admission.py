@@ -26,7 +26,7 @@ class Admission:
     def fast(self, base: dict, wt: Path) -> tuple[str, dict | None]:
         """One ci-fast of base["sha"] in `wt` (base: the request's pr, branch, worktree, sha, mode, requester,
         requested_at): (id, None) once queued, or merged into the request of the same commit already queued or
-        running (its id); (id, its answer) when inklyne's ledger has the commit green already: a `ledger` result
+        running (its id); (id, its answer) when the product's ledger has the commit green already: a `ledger` result
         written, nothing queued."""
         pr, sha = base["pr"], base["sha"]
         rid = f"{self._ns()}-pr{pr}-{sha[:8]}"

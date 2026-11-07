@@ -169,7 +169,7 @@ export type ReleaseCommand =
   | { kind: "ask-brief"; key: string; note: string }                                          // = /api/brief (« Pas assez clair ») : la remarque faite au lecteur
   | { kind: "mail-send"; to: string; text: string; thread?: string }                          // = /api/message : au maestro (governor) ou à un département, dans un fil (le plus récent du département par défaut)
   | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string } // = /api/pr : id = la release de la PR ; changes et question veulent une note
-  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
+  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
   | { kind: "line-set"; line: LineName; enabled: boolean }                                     // = /api/improve (improve : l'auto-amélioration) ou /api/release/line (release:<version> : une release ouverte) ; enabled = elle tourne (false : arrêtée)
   | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
@@ -177,10 +177,10 @@ export type ReleaseCommand =
   | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string } // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
   | { kind: "pace-set"; pace: PaceName }                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
   | { kind: "pool-set"; improve: number }                                                    // les places d'auto-amélioration (IMPROVE_MAX, operating/workers.json) : un entier de 0 à pool - 1
-  | { kind: "services-restart"; units: ServiceUnit[] };                                      // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`)
+  | { kind: "services-restart"; units: ServiceUnit[]; build?: true };                        // redémarrer la console v2 et/ou la passerelle : un sous-ensemble sans doublon de SERVICE_UNITS (le tick se réveille par `wake`) ; build:true (la console seule) la reconstruit d'abord
 export const SERVICE_UNITS = ["console2", "gateway"] as const;
 export type ServiceUnit = (typeof SERVICE_UNITS)[number];
-export const SWITCH_NAMES = ["pause", "build", "discord", "verify", "vpn"] as const;
+export const SWITCH_NAMES = ["pause", "build", "verify", "vpn"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
 export const RELEASE_LINE_PREFIX = "release:";
@@ -332,7 +332,7 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
     }
     case "switch-set": {
       only(["name", "enabled"]);
-      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, discord, verify ou vpn", "name");
+      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, verify ou vpn", "name");
       if (typeof c.enabled !== "boolean") throw new ContractError("enabled : true ou false", "enabled");
       return { kind, name: c.name as SwitchName, enabled: c.enabled };
     }
@@ -378,14 +378,15 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       return { kind, improve: c.improve };
     }
     case "services-restart": {
-      only(["units"]);
+      only(["units", "build"]);
       if (!Array.isArray(c.units) || c.units.length === 0) throw new ContractError("units : console2 et/ou gateway", "units");
       for (const u of c.units) {
         if (u === "tick") throw new ContractError("units : le tick se réveille par « Réveiller » (wake), il ne redémarre pas", "units");
         if (!(SERVICE_UNITS as readonly unknown[]).includes(u)) throw new ContractError("units : console2 et/ou gateway", "units");
       }
       if (new Set(c.units).size !== c.units.length) throw new ContractError("units : sans doublon", "units");
-      return { kind, units: c.units as ServiceUnit[] };
+      if ("build" in c && (c.build !== true || c.units.length !== 1 || c.units[0] !== "console2")) throw new ContractError("build : seulement true, et seulement avec units [console2]", "build");
+      return { kind, units: c.units as ServiceUnit[], ...("build" in c ? { build: true as const } : {}) };
     }
     case "pace-set": {
       only(["pace"]);

@@ -44,7 +44,7 @@ class Config:
     (the flag files operating/NO_VERIFY, operating/RELEASE_OFF/<v>)."""
     home: Path
     state: Path
-    inklyne: Path
+    product: Path
     repo: str
     release_branch: str
     runtime: Path
@@ -65,8 +65,8 @@ class Config:
         get = settings.get
         instance = home
         return cls(
-            home=home, state=Path(get("GUILDERY_HOME") or home), inklyne=Path(get("INKLYNE_DIR")),
-            repo=get("INKLYNE_REPO"), release_branch=get("RELEASE_BRANCH"),
+            home=home, state=Path(get("GUILDERY_HOME") or home), product=Path(get("PRODUCT_DIR")),
+            repo=get("PRODUCT_REPO"), release_branch=get("RELEASE_BRANCH"),
             runtime=Path(get("RUNTIME")), logs=Path(get("LOGS")), inbox=Path(get("INBOX")), outbox=Path(get("OUTBOX")),
             auto_paths=tuple(get("AUTO_PATHS").split()),
             max_app_loc=int(settings.number("PR_MAX_APP_LOC", 0)), max_total_loc=int(settings.number("PR_MAX_TOTAL_LOC", 0)),

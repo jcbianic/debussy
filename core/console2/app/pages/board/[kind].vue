@@ -10,7 +10,7 @@ import type { BoardWhereView, ProductionContextView } from "../../../contract-gu
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
 const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes, mailLive } = useConsole();
-// Le contexte dans l'URL (`?context=tempo`, un lien de la section de la barre, MAPPING.md § 27) : le board de production s'ouvre filtré sur lui,
+// Le contexte dans l'URL (`?context=<id>`, un lien de la section de la barre, MAPPING.md § 27) : le board de production s'ouvre filtré sur lui,
 // dès que le snapshot le connaît, et à chaque lien suivi ; changé au sélecteur, l'URL le suit, un rechargement garde le même board.
 const router = useRouter();
 watch([() => route.query.context, contexts], ([q, list]) => {

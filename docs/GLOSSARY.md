@@ -11,7 +11,7 @@ The context-independent part of the software: what any instance needs to run (th
 _Avoid_: Engine, kernel
 
 **Extension**:
-An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `discord`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
+An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
 _Avoid_: Module, plugin, integration
 
 **Instance**:
@@ -43,7 +43,7 @@ The module of the core through which a console reads the state of an instance an
 _Avoid_: API, backend
 
 **Channel**:
-A means of communication between the Director and an instance. The console is a channel (`channel: console`), Discord is a channel (an extension). Both carry the Director's decisions; the console is where decisions are taken with the whole context in view.
+A means of communication between the Director and an instance. The console is the channel (`channel: console`); Web Push (`bin/notify`, `bin/push`) only tells him something is waiting there. Decisions are taken in the console, with the whole context in view.
 
 **Director**:
 The human who directs an instance. He owns intent (constitution, L0–L2).
@@ -63,6 +63,14 @@ _Avoid_: Release branch (a release lane's branch is not named after its version)
 The supervisor of a lane: it makes sure the lane advances and judges and coordinates its cards, and proposes scope changes to the Director through an ask without ever editing the scope itself. It sits between the Taskmaster (cards) and the Board Master (board) in the ladder of supervisors; all of them talk to the Director, and the Director to them.
 _Avoid_: Release manager
 
+**Context**:
+A level of configuration that a more specific level inherits and may override downward. The new sense (design `departments/ops/swimlanes.md`, proposal 2026-11-06-d19, nothing built yet): board > swimlane > task master > card, each level inheriting from the wider and overriding downward, as the `roles` block of a board already resolves inherited / overridden / disabled (`core/src/guildery/domain/role_settings.py`). The older uses stay as they are: a board's `contexts/<id>.json` file (« the context of a board »; the journal's `context` field names that board, `''` being self), and the *production context* cards (`core/prompts/orchestrator-context.md` overlays the card prompt for a board that has a context).
+_Avoid_: Using « context » alone for a swimlane or for a board's file: say which level.
+
+**Swimlane**:
+A context between a board and its task masters: it carries themes, a budget and a delivery branch `release/x.y.z`, and is opened and closed with its release. A board has one or several (self: one, implicit, to be confirmed by the Director; Inklyne: one per release in flight). A swimlane master prepares its scope, budget and grouped phases; the Director validates each of its four gates (scope, grouped framing, construction, landing), and the merge of the delivery branch stays his, by hand. Not a department. Not built: the word is the design's, the UI word (swimlane or *couloir*) is a later Director call.
+_Avoid_: Lane (taken twice in the code: `lanesOf` / `phaseLanesOf` in `core/console2/app/utils/boardModel.ts` are theme and phase groups of cards, and `LANES` in `core/src/guildery/domain/card_dag.py` are a card's sub-agent lanes, none of them a swimlane), Release for the lane itself (a Release is the product's branch; a swimlane is the context that carries it)
+
 ## Where things go
 
 The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.
@@ -71,10 +79,10 @@ The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The rig
 |---|---|---|---|
 | `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
 | `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
-| `bin/voice`, `bin/responder`, `bin/notify`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
+| `bin/voice`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
 | `core/console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |
 | `core/tests/`, `core/ops/`, `AGENTS.md`, `docs/GLOSSARY.md` | engine | **Core** | |
-| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*`, the Discord channel |
+| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*` |
 | `instance/guildery/departments/<id>/charter.md`, `instance/guildery/departments/roster.json`, `instance/guildery/constitution.md`, `instance/guildery/norms/` | instance | **Instance** | |
 | `core/etc/pipeline.json`, `workflows.json`, `modules.json`, `improvement-themes.json`, `grill-calibration.md` | instance | **Instance** | |
 | `core/prompts/` shaped for the product (`builder`, `shaper`, `video`, and the engine prompts with the product written in) | mixed | **Instance** around a generic Core prompt | the engine keeps a generic one when the slice moves them |

@@ -55,7 +55,7 @@ _AUTO_RE = re.compile(r"\d{4}-\d{2}-\d{2}(-\d+)?")
 class Verification:
     """What `verify` answers. `queued`: the receipt of a request left in the queue ({id, status: queued, depth,
     sha, result} or, for a series, {ids, status, repeat, depth, sha, results}); `answers`: the final answers
-    (the queue's result files; one per run of a series; a ledger answer when inklyne already had the commit
+    (the queue's result files; one per run of a series; a ledger answer when the product already had the commit
     green; for kind prep the summary {prep, failed, detail}). Both empty never happens."""
     kind: str
     queued: dict | None = None
@@ -97,7 +97,7 @@ class Verifier:
         self._no_verify = config.state / "operating/NO_VERIFY"
         release_off = config.state / "operating/RELEASE_OFF"
         self._queue = VerifyQueue(config.runtime, store, log=self._log)
-        self._wt = Worktrees(config.inklyne, git=git, github=github, store=store, shell=shell or _vq.run_shell, environ=self._environ,
+        self._wt = Worktrees(config.product, git=git, github=github, store=store, shell=shell or _vq.run_shell, environ=self._environ,
                              cache_env=dict(cache_env or {}), min_free_gib=config.tuning.min_free_gib, say=self._say)
         self._admission = Admission(self._queue, self._wt, environ=self._environ, log=self._log)
         self._worker = Worker(config, self._queue, self._wt, environ=self._environ, no_verify=self._no_verify, release_off=release_off,
@@ -118,7 +118,7 @@ class Verifier:
 
     def verify(self, kind: str, key: str, *, wait: bool = False, repeat: int | None = None, mode: str = "fast") -> Verification:
         """Ask for a verification, queued in the single-slot queue (one run at a time on the machine, the same
-        commit queued twice is one run, a commit already green in inklyne's ledger is answered from it).
+        commit queued twice is one run, a commit already green in the product's ledger is answered from it).
         kind request: the ci-fast of PR `key` (its worktree's HEAD; `repeat` N: N runs of that commit in a row,
         never answered from the ledger nor merged with another request; a `mode` other than fast is refused).
         kind release: the final make ci of release `key` (x.y.z) once no PR is open onto release/<key>, in its
@@ -160,7 +160,7 @@ class Verifier:
         flock on slot.lock makes any number of starts harmless; none taken while operating/NO_VERIFY exists
         (the run in the slot finishes), nor a request of a release en pause. kick: start a worker unless one
         is alive, as a transient service of the user manager (see _kick_worker). import-full: copy each new
-        make ci ledger of any inklyne worktree into the results. auto-scan: queue the make ci of each open
+        make ci ledger of any product worktree into the results. auto-scan: queue the make ci of each open
         auto/<lot> PR to main that needs one, then, the lane idle, the ci-fast of one release PR whose review is
         ready (prefetch). Returns 0, or 1 when GitHub or git could not be read (said through `say`)."""
         if task == "worker":

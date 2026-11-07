@@ -277,7 +277,7 @@ the absolute worktree and home paths, the slice or the question, the Director's 
 
 After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then `say update`:
-« prête, le tick la lande » (and what changed, in one line). End. A card whose `armed` entry carries a `context` (Tempo) is not landed:
+« prête, le tick la lande » (and what changed, in one line). End. A card whose `armed` entry carries a `context` (production context) is not landed:
 say « prête, le tick ouvre la PR vers <la base du contexte>, le Directeur la fusionne » instead.
 
 ## 9. After `ready`: landing
@@ -294,7 +294,7 @@ Then `ready` again and `say update` (what failed and what you did). For a `ux` c
 validation may ask him to validate again: say it in the `update`. A `4` or a `hold` is the maestro's and the Director's:
 `say update` that it waits, and end. Never run `bin/land` yourself.
 
-**A card with a `context`** (Tempo) has no `bin/land`: after `ready` the tick rebases the card's branch (`<id>-<tag>-<slug>`, in the worktree `card build` printed) on the context's
+**A card with a `context`** (production context) has no `bin/land`: after `ready` the tick rebases the card's branch (`<id>-<tag>-<slug>`, in the worktree `card build` printed) on the context's
 base, runs the context's test, pushes that one branch and opens the PR to the base; the Director merges it on GitHub. A conflict or a red test come back
 to you by a message « Engine relay » (the PR itself is told the same way): `card-implementer` fixes it **in the card's worktree**
 (rebase on the base and resolve, or fix the test, test first, commit), then `ready` again and `say update`. You never push, never open or

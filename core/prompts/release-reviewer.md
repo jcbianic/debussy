@@ -26,7 +26,7 @@ names is yours too: add it, measure there, remove it.
 ## Read
 1. `$GUILDERY_HOME/instance/guildery/constitution.md`, `instance/guildery/norms/L2-priorities.md` (what the
    release is for), `instance/guildery/norms/L5-quality.md` (Definition of Done, ratchets),
-   inklyne `.claude/CLAUDE.md` (+ `backend/`, `frontend/CLAUDE.md`) and the
+   the product's `.claude/CLAUDE.md` (+ `backend/`, `frontend/CLAUDE.md`) and the
    strategy it serves (`.debussy/strategy/`: vision, personas A1–A4, the
    framing rule), `docs/architecture/` for the domains the release touches.
 2. What was decided for it: the grill (`$GUILDERY_HOME/bridge/grills/<x.y.z>.json`
@@ -67,7 +67,7 @@ names is yours too: add it, measure there, remove it.
   origin/main):docs/architecture/metrics-history.md`), never to the `Δ vs
   <last tag>` row: a release merged untagged would hand its gains to the next
   as credit. Say in `metrics` whether app code entered `main` after that top
-  row was measured (then the comparison is approximate). Once inklyne has
+  row was measured (then the comparison is approximate). Once the product has
   `make metrics-ratchet` (#2367), use it. Any + on CCN>15, BE>600L or
   FE>500L is a `blocker` finding naming the functions and files, unless the
   Director already accepted it; no row since the release's last app change:

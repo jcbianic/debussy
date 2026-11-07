@@ -1,7 +1,7 @@
 """bin/publish (improve-2026-10-08-d22): a release merged into main is published
 by script (ship.sh --skip-vps) only when every rule holds; anything else is
 refused with every reason. Real git repositories in a temp dir stand for
-origin and INKLYNE_DIR; gh is stubbed and ship.sh is a stub committed in the
+origin and PRODUCT_DIR; gh is stubbed and ship.sh is a stub committed in the
 fake product that records how it was called: nothing reaches GitHub, the
 registry or a VPS, and no secret is read."""
 import io
@@ -42,7 +42,7 @@ class Publish(unittest.TestCase):
         self.home = h = tmp_home(self)
         self.tmp = t = Path(tempfile.mkdtemp(prefix="guildery-publish-"))
         self.addCleanup(shutil.rmtree, t, True)
-        # origin, and the product's checkout INKLYNE_DIR with main and a release branch.
+        # origin, and the product's checkout PRODUCT_DIR with main and a release branch.
         self.origin, self.ink = t / "origin.git", t / "inklyne"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.ink)], check=True)
@@ -78,7 +78,7 @@ class Publish(unittest.TestCase):
         self.record = t / "ship.calls"
         self.github = FakeGithub("o/inklyne", prs=[{"number": PR, "headRefOid": self.head}],
                                  rest={"repos/o/inklyne/releases?per_page=100": []})
-        for g, val in (("INKLYNE", str(ink)), ("REPO", "o/inklyne"), ("STATE", h / "runtime/publish"),
+        for g, val in (("PRODUCT", str(ink)), ("REPO", "o/inklyne"), ("STATE", h / "runtime/publish"),
                        ("LOGS", h / "runtime/logs"), ("BUILD_LOCK", h / "runtime/stacks/build.lock"),
                        ("EVENTS", h / "memory/log/events"), ("MODULES_OFF", []), ("SECRETS", self.secrets),
                        ("PUBLISH_CMD", "infra/scripts/ship.sh v{v} --skip-vps --skip-notes"),

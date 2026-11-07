@@ -19,8 +19,8 @@ import tests.guildery.test_talk as tt  # noqa: E402
 CONF = '''MODEL_default="claude-sonnet-5-5"
 SESSION_BUDGET_USD="5"
 DEPT_BUDGET_USD="3"
-INKLYNE_REPO="o/inklyne"
-INKLYNE_DIR="/x/inklyne"
+PRODUCT_REPO="o/inklyne"
+PRODUCT_DIR="/x/inklyne"
 RELEASE_BRANCH="release/1.0"
 CLAUDE_DIR="{home}/claude"
 CONVERSE_RESUME_MAX_TOKENS="150000"
@@ -38,7 +38,7 @@ class Case(tt.Case):
         self.put("memory/journal/2026-11-02.md", "# j\n")
         settings = Settings.load(self.home, {}, now=tt.NOW.timestamp())
         store = StateStore(self.home, clock=lambda: self.now)
-        talk = Talk(store, settings, self.sessions, self.channel, home=self.home, clock=lambda: self.now)
+        talk = Talk(store, settings, self.sessions, home=self.home, clock=lambda: self.now)
         self.spawned, self.said, self.rc = [], [], 0
         self.cv = Converse(talk, store, settings, self.sessions, self.spawn, home=self.home, say=self.said.append, clock=lambda: self.now)
 

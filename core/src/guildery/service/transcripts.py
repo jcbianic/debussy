@@ -1,14 +1,13 @@
 """transcripts: move the Guildery's session transcripts off the system partition, once (proposal 2026-10-03-d31).
 
-  relocate()   copy omp's sessions dir (all of it the Guildery's) and Claude Code's guildery*/inklyne* project dirs to
+  relocate()   copy omp's sessions dir (all of it the Guildery's) and Claude Code's guildery*/<product>* project dirs to
                <cache>/transcripts with rsync -a, check every file arrived identical (checksums), then replace each original with a
                symlink to its copy: the paths bin/guildery, bin/converse and bin/lib/factory.py read do not change. The Director's other
                Claude projects stay where they are. Idempotent: a dir already relocated is skipped, an interrupted run resumes; run it
                again later to move the project dirs of newer worktrees.
 
-It refuses (exit 75), moving nothing, while an omp session or a Guildery Claude Code process (cwd in a guildery/inklyne dir: the Discord
-responder too) runs: a session writing during a move across partitions would lose the end of its transcript. So it never runs from a
-Guildery session: pause the tick, stop the responder, run it from a plain shell. Exit 0 done, 1 error, 75 busy (and 1 too when a path was
+It refuses (exit 75), moving nothing, while an omp session or a Guildery Claude Code process (cwd in a guildery/<product> dir) runs: a session writing during a move across partitions would lose the end of its transcript. So it never runs from a
+Guildery session: pause the tick, run it from a plain shell. Exit 0 done, 1 error, 75 busy (and 1 too when a path was
 left alone for being a symlink to somewhere else).
 
 `run(argv) -> Answer` is rsync and ps; `proc` the folder the processes' cwd is read from (/proc: none on macOS, where a Claude process is
@@ -40,9 +39,10 @@ class _Stop(Exception):
         self.code = code
 
 
-def ours(slug: str) -> bool:
-    """A Claude project slug of the Guildery's: its path (every `/` and `.` a `-`) holds -guildery or -inklyne."""
-    return "-guildery" in slug or "-inklyne" in slug
+def ours(slug: str, product: str = "") -> bool:
+    """A Claude project slug of the Guildery's: its path (every `/` and `.` a `-`) holds -guildery or -<product>, the name of the
+    product checkout's folder (PRODUCT_DIR) when there is one."""
+    return "-guildery" in slug or bool(product and f"-{product}" in slug)
 
 
 class Transcripts:
@@ -53,11 +53,12 @@ class Transcripts:
         env = os.environ if environ is None else environ
         user = Path(env.get("HOME") or Path.home())
         return cls(env.get("PI_CODING_AGENT_DIR") or user / ".omp/agent", env.get("CLAUDE_CONFIG_DIR") or user / ".claude",
-                   Settings.load(home, environ).get("GUILDERY_CACHE"))
+                   (s := Settings.load(home, environ)).get("GUILDERY_CACHE"), product=Path(s.get("PRODUCT_DIR") or "").name)
 
     def __init__(self, omp_dir: Path | str, claude_dir: Path | str, cache: Path | str, *, run: Callable = command.run,
-                 proc: Path | str = "/proc", pid: int | None = None, which: Callable[[str], "str | None"] = shutil.which):
+                 proc: Path | str = "/proc", pid: int | None = None, which: Callable[[str], "str | None"] = shutil.which, product: str = ""):
         self._omp, self._claude, self._cache = Path(omp_dir), Path(claude_dir), Path(cache)
+        self._product = product
         self._run, self._proc, self._pid, self._which = run, Path(proc), os.getpid() if pid is None else pid, which
 
     def relocate(self) -> Result:
@@ -79,7 +80,7 @@ class Transcripts:
         # Source -> copy pairs, and what each pair needs.
         pairs = [(self._omp / "sessions", dest / "omp-sessions")]
         for d in sorted((self._claude / "projects").glob("*/")):
-            if d.name and ours(d.name):
+            if d.name and ours(d.name, self._product):
                 pairs.append((d, dest / "claude-projects" / d.name))
         todo: "list[tuple[Path, Path]]" = []
         done: "list[tuple[Path, Path]]" = []
@@ -152,11 +153,11 @@ class Transcripts:
                     cwd = os.readlink(self._proc / pid / "cwd")
                 except OSError:
                     cwd = ""
-                if not cwd or ours(cwd.replace("/", "-").replace(".", "-")):
+                if not cwd or ours(cwd.replace("/", "-").replace(".", "-"), self._product):
                     found.append(f"{pid} claude (cwd {cwd or 'unknown'})")
         return found
 
     def _refuse_if_busy(self, what: str) -> None:
         if busy := self._busy():
             raise _Stop(75, f"relocate-transcripts: sessions running, nothing {what}:\n" + "\n".join(busy) +
-                        "\nPause the tick, stop guildery-responder, wait for the sessions to end, run it again.")
+                        "\nPause the tick, wait for the sessions to end, run it again.")

@@ -12,7 +12,7 @@ const failure = ref("");
 // La page d'où s'ouvre la modale, jointe à la tâche pour Self ; `close` ne la vide pas, pour qu'un envoi refusé qui rouvre la modale la garde.
 const from = ref("");
 const canSend = computed(() => gw.can("problem"));
-// Où naît la tâche : un contexte de production déclaré par l'instance (Tempo…), ou Self (l'auto-amélioration du Guildery). Des onglets à
+// Où naît la tâche : un contexte de production déclaré par l'instance, ou Self (l'auto-amélioration du Guildery). Des onglets à
 // leur couleur, Self d'abord ; ⌥1, ⌥2, ⌥3 les choisissent, la modale ouverte (même dans la zone de texte).
 const prod = computed(() => contexts.value.filter((c) => c.id !== "self"));
 const target = ref("self");

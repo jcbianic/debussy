@@ -18,9 +18,9 @@ from guildery.service._usage import UsageReport  # noqa: E402
 from tests.guildery import test_heartbeat as hb  # noqa: E402
 from tests.guildery.test_sessions import NOW  # noqa: E402
 
-DRIVE = ('INKLYNE_REPO="o/r" DIGEST_HOURS="13 21" DRIVE_EVERY_MIN="4" AUTO_MODE="always" AUTO_MIN_LOST_PCT="10" AUTO_MIN_BEHIND_PCT="3" '
+DRIVE = ('PRODUCT_REPO="o/r" DIGEST_HOURS="13 21" DRIVE_EVERY_MIN="4" AUTO_MODE="always" AUTO_MIN_LOST_PCT="10" AUTO_MIN_BEHIND_PCT="3" '
          'AUTO_MAX="1" AUTO_IDLE_KEEP="1" AUTO_LOT_MAX_PRS="40" MIN_FREE_GIB="0" AUTO_PATHS="tests/" DISK_WARN_GIB="12" '
-         'DRIVE_MAX_WORKERS="5" RELEASE_BRANCH="release/1.0.0" INKLYNE_DIR="/x"\n')
+         'DRIVE_MAX_WORKERS="5" RELEASE_BRANCH="release/1.0.0" PRODUCT_DIR="/x"\n')
 
 
 class FakeInklyne:
@@ -50,7 +50,7 @@ class Pass(hb.Beat):
         h = super().beat(**kw)
         x = h._ports
         self.gh = x.github = FakeGithub("o/r")
-        self.ink = x.inklyne = FakeInklyne()
+        self.ink = x.product = FakeInklyne()
         self.calls = []
         x.merge = lambda pr: self.merged
         x.stacks = lambda: NS(code=0, out="", err="")

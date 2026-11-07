@@ -9,7 +9,7 @@ end of this prompt.
 
 ## Read first
 1. `$GUILDERY_HOME/instance/guildery/norms/L5-quality.md`: the Definition of Done and the review card.
-2. inklyne `.claude/CLAUDE.md` (plus `backend/` / `frontend/CLAUDE.md` for the
+2. the product's `.claude/CLAUDE.md` (plus `backend/` / `frontend/CLAUDE.md` for the
    side the PR touches), and the branch scope `.scopes/scope-<branch>.md`.
 3. The issue and the PR: `gh issue view <N> --json title,body,comments`,
    `gh pr view <PR> --json title,body,labels,baseRefName`, and
@@ -66,7 +66,7 @@ end of this prompt.
 - **Red because of the base.** The gate is still red, so the PR is not ready
   (green required, no flake accepted). But when every failure is in a spec the
   diff does not touch (`git diff --name-only origin/<release branch>...HEAD`)
-  and, if a ledger has the base's head (`logs/ci/runs/<sha>.fast` in an inklyne
+  and, if a ledger has the base's head (`logs/ci/runs/<sha>.fast` in a product
   worktree, or a `$GUILDERY_HOME/runtime/verify/results/` answer for that sha),
   it was red there too, the builder has nothing to fix: the verdict is
   `blocked by base`, not `needs fixes`. Base head: `git ls-remote origin

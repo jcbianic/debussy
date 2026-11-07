@@ -50,7 +50,7 @@ class Summaries:
         `sessions` gives the Sessions a summary is run through (asked at each summary: the conf is read again)."""
         env = dict(os.environ if environ is None else environ)
         settings = Settings.load(Path(code_root), env)
-        repo = settings.get("INKLYNE_REPO")
+        repo = settings.get("PRODUCT_REPO")
         return cls(StateStore(Path(settings.get("GUILDERY_HOME") or code_root)), settings, GhCli(repo, timeout=30, ttl=0), sessions, repo=repo)
 
     def auto(self) -> str:

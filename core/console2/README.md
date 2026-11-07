@@ -50,7 +50,7 @@ le login : une session de `CONSOLE_SESSION_H` heures (6 par défaut), la même q
 **Comment un appareil VPN obtient l'accès** : (1) l'autoriser une fois, depuis la console v1 sur le LAN, Réglages › Accès distant
 (ou `REMOTE_DEVICES` dans `guildery.conf`, ou `operating/remote-devices.json`) ; (2) ouvrir
 `http://<nom ou IP de la machine>:3150` et se connecter. Le nom utilisé doit être dans la liste d'hôtes de la v1. La coupure
-d'urgence : `REMOTE OFF` sur Discord ou « Couper » (v1) ; tant qu'elle dure, 403 « Accès distant coupé », jusqu'à `REMOTE ON`
+d'urgence : « Couper » (v1) ; tant qu'elle dure, 403 « Accès distant coupé », jusqu'à « Rouvrir »
 ou « Rouvrir » (console v1 sur le LAN).
 
 **HTTPS (interrupteur `CONSOLE2_TLS`, `off` à la livraison).** `on` : `bin/console2` lit `CONSOLE_TLS_CERT` et `CONSOLE_TLS_KEY` (ceux de `bin/tls`), pose
@@ -128,7 +128,7 @@ Un mauvais build servi à la main : `mv core/console2/.output core/console2/.out
 && systemctl --user restart guildery-console2`. Un mauvais landing se reverte comme les autres (`git revert`), le
 landing suivant reconstruit.
 
-macOS : pas d'équivalent launchd (`core/ops/launchd/` n'a que tick, console, responder, sync, voir `MAPPING.md` § 15) ; sur
+macOS : pas d'équivalent launchd (`core/ops/launchd/` n'a que tick, console, sync, voir `MAPPING.md` § 15) ; sur
 un Mac, `bin/gateway` et `bin/console2` se lancent à la main, `bin/land` les voit « non démarrés » (`bin/lib/svc`) et
 ne les juge pas.
 

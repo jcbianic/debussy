@@ -277,7 +277,7 @@ class Sheet:
         runs = self.ci_runs(rel["branch"])
         prio = (self._o._store.read("operating/release-priorities.json") or {}).get("releases") or {}
         return rel | {"priority": {"text": (prio.get(v) or {}).get("text", ""), "updated_at": (prio.get(v) or {}).get("updated_at")}, **views,
-                      "ship": _ship_view(rel, views, running, self._notes_left(rel), self._o._settings.get("INKLYNE_DIR"), now),
+                      "ship": _ship_view(rel, views, running, self._notes_left(rel), self._o._settings.get("PRODUCT_DIR"), now),
                       "ci_runs": runs, "ci_requested": self._ci_requested(rel, runs), "facts": facts, "opened_at": self._opened_at(v, rel, msgs, rs)}
 
     @staticmethod

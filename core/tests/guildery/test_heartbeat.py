@@ -105,8 +105,8 @@ class Beat(Case):
     def beat(self, *, dry=False, followup=False, conf: str = "", tick_at: int | None = None) -> Heartbeat:
         self.build(BASE + conf)
         settings = Settings.load(self.home, {}, now=NOW.timestamp())
-        self.channel, self.push = FakeChannel(), FakeChannel()
-        talk = Talk(self.store, settings, self.svc, self.channel, home=self.home, push=self.push, clock=lambda: self.now)
+        self.push = FakeChannel()
+        talk = Talk(self.store, settings, self.svc, home=self.home, push=self.push, clock=lambda: self.now)
         p = Pass(home=self.home, code=self.home, bin_dir=self.home / "bin", settings=settings, store=self.store, out=self.out,
                  tick_at=int(NOW.timestamp()) if tick_at is None else tick_at, dry=dry, followup=followup, clock=lambda: self.now)
         self.pass_ = p
@@ -218,19 +218,13 @@ class Flush(Beat):
         self.put(f"bridge/outbox/{name}", f"---\n{head}---\nOK\n")
         os.utime(self.home / f"bridge/outbox/{name}", (NOW.timestamp(), NOW.timestamp()))
 
-    def test_a_console_reply_is_filed_and_a_discord_one_sent(self):
+    def test_a_console_reply_is_filed_and_any_other_pushed_then_filed(self):
         self.reply("a.md", **{"from": "governor", "thread": "dept-governor", "channel": "console"})
         self.reply("b.md", **{"from": "governor", "thread": "dept-governor"})
         self.beat().step("flush")
         self.assertEqual(sorted(p.name for p in (self.home / "bridge/outbox/sent").glob("*.md")), ["a.md", "b.md"])
-        self.assertEqual(len(self.channel.sent), 1)
-        self.assertEqual(sorted(self.log()), ["filed a.md (console thread)", "sent b.md"])
-
-    def test_discord_module_off_is_said_and_the_reply_filed(self):
-        self.reply("b.md", **{"from": "governor", "thread": "dept-governor"})
-        self.beat(conf='MODULES_OFF="discord"\n').step("flush")
-        self.assertEqual(self.log(), ["no discord: module off (MODULES_OFF)", "filed b.md (discord off)"])
-        self.assertEqual((len(self.channel.sent), len(self.push.sent)), (0, 1))
+        self.assertEqual(len(self.push.sent), 1)
+        self.assertEqual(sorted(self.log()), ["filed a.md (console thread)", "filed b.md"])
 
     def test_an_objection_wakes_product_from_the_voices_session_and_a_refusal_is_logged(self):
         self.session("s-voice", "dept-qa", "scope-1.0.0", NOW - timedelta(hours=1), scope={"dept": "qa"})
@@ -246,8 +240,8 @@ class Flush(Beat):
         self.beat(dry=True).step("flush")
         text = self.out.getvalue()
         self.assertIn("    act: env GUILDERY_SESSION_ID=s-voice bin/guildery send product --thread scope-1.0.0 qa conteste", text)
-        self.assertIn("    act: bin/notify\n    act: mv bridge/outbox/b.md bridge/outbox/sent/\n    log: sent b.md", text)
-        self.assertEqual((self.woken, self.channel.sent, len(list((self.home / "bridge/outbox").glob("*.md")))), ([], [], 2))
+        self.assertIn("    act: bin/push\n    act: mv bridge/outbox/b.md bridge/outbox/sent/\n    log: filed b.md", text)
+        self.assertEqual((self.woken, self.push.sent, len(list((self.home / "bridge/outbox").glob("*.md")))), ([], [], 2))
 
 
 class Land(Beat):

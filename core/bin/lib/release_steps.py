@@ -214,7 +214,7 @@ def shape_verdicts() -> dict:
 def open_issues(version: str):
     """The open issues of a release's milestone, None if GitHub can't say."""
     def read():
-        repo = conf("INKLYNE_REPO")["INKLYNE_REPO"]
+        repo = conf("PRODUCT_REPO")["PRODUCT_REPO"]
         title = milestone(repo, version) if repo else ""
         if not title:
             return None

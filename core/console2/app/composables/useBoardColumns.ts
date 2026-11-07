@@ -1,7 +1,7 @@
 import { needsHuman } from "~/utils/home";
 import type { Card, Context, Step } from "~/data/types";
 
-// Les deux boards : l'auto-amélioration (Self, toujours entier) et la production (Tempo…, filtrée par le contexte), en colonnes
+// Les deux boards : l'auto-amélioration (Self, toujours entier) et la production (un contexte…, filtrée par le contexte), en colonnes
 // par étape. Les cartes repliées en une ligne : choix par carte, sinon densité du board.
 // Les deux boards ont la même forme (mêmes colonnes empilées, mêmes cartes) ; seules les étapes diffèrent : la production prend celles du
 // workflow de son contexte (ses libellés), ou, sans contexte choisi, celles qu'emploie au moins un contexte de production. Un cœur qui ne

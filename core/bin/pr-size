@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """pr-size — how much product code a PR really adds, as a box for its body.
 
-  bin/pr-size <pr>             print the box for inklyne PR <pr>
+  bin/pr-size <pr>             print the box for product PR <pr>
   bin/pr-size <pr> --update    and upsert it into the PR body (bin/sweep runs this)
   bin/pr-size --local [base]   the current worktree's HEAD vs origin/<base>
                                (default: RELEASE_BRANCH): builders check before pushing
 
 "App code" = added lines in product code that are neither tests, docs,
 tooling, lockfiles, comments nor blank. Categories and comment detection are
-inklyne's own (scripts/loc-history: the loc-history report and `make
+the product's own (scripts/loc-history: the loc-history report and `make
 pr-metrics`), so the numbers match what the product repo reports. Caps come
 from guildery.conf (PR_MAX_*), the same ones norms/L5-quality.md states.
 

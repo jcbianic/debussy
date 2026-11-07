@@ -16,11 +16,11 @@ export type RowActions = {
   note?: string;
 };
 
-// Les modules que la console coupe : Discord (l'interrupteur de domain/switches.SWITCHES, le même que Réglages › Interrupteurs), le VPN (le drapeau
+// Les modules que la console coupe : le VPN (le drapeau
 // REMOTE_HOLD, `switch-set` « vpn », sa coupure se confirme) et la voix (le drapeau VOICE_OFF, `voice-state`).
 export function rowActions(row: ExtensionView, commands: readonly ExtensionCommand[]): RowActions {
   if (row.id === "voix") return voiceActions(row, commands);
-  const name = row.id === "discord" || row.id === "vpn" ? row.id : null;
+  const name = row.id === "vpn" ? row.id : null;
   if (!name || !commands.includes("switch-set")) return {};
   if (row.cut === "conf") return { note: "Coupée par MODULES_OFF dans guildery.conf : seul ce fichier la rallume." };
   const enabled = row.cut === "flag";

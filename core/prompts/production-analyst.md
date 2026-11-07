@@ -140,7 +140,7 @@ exit 1 prints the fields to shorten: shorten them and run it again.
 - **Never the budget reserve** of `instance/guildery/constitution.md` (« a reserve is held for
   post-feedback iteration »), nor the quota's hard stop or 5-hour hold
   thresholds as a way to spend more: using the week better means spreading the
-  work, not burning the reserve. Never touch the product repo (inklyne), never
+  work, not burning the reserve. Never touch the product repo, never
   widen the Guildery's permissions.
 - **Earned by numbers.** Each lever cites the stats of these 7 days and names
   the number that should move, so the next pass can tell whether it worked.
