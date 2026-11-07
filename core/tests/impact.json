@@ -859,10 +859,10 @@
   ],
   "extensions/voice/voice": [
    "tests/test_layers.py",
-   "tests/bin/test_voice_remove.py",
-   "tests/guildery/test_voice.py"
+   "extensions/voice/tests/test_voice_remove.py",
+   "extensions/voice/tests/test_voice.py"
   ],
-  "extensions/voice/src/": ["tests/guildery/test_voice.py", "tests/bin/test_voice_remove.py", "tests/test_console2_gateway.py"],
+  "extensions/voice/src/": ["extensions/voice/tests/test_voice.py", "extensions/voice/tests/test_voice_remove.py", "tests/test_console2_gateway.py"],
   "bridge/": [
    "tests/bin/test_conversation_since.py",
    "tests/bin/test_converse_charter.py",

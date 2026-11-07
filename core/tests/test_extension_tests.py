@@ -10,7 +10,6 @@ from tests.support import ROOT
 
 # module id → why its tests are not (yet) in extensions/<name>/tests/
 EXEMPT = {
-    "voix": "its tests are still in core/tests (test_voice.py and the gateway's test_voice.py), they move with the voice extension's own pass",
 }
 
 
