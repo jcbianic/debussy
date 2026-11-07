@@ -126,21 +126,26 @@ def test_paused_improvement_refuses_the_answer(client):
     assert r.status_code == 409 and "NO_IMPROVE" in r.json()["error"]["message"] and written() == [] and len(journal_lines()) == 2
 
 
-def test_an_inklyne_orchestrated_card_takes_the_answer_and_the_message_under_no_improve(client, wakes, events_kept):   # noqa: F811
-    orchestrated_card("inklyne")
+def in_context(context, task=Q1):
+    """La carte armée par `client` passe dans le contexte `context` (arm() n'arme que celle du Guildery)."""
+    f = HOME / f"memory/log/cards/{task}.jsonl"
+    f.write_text(f.read_text().replace('"context": ""', f'"context": "{context}"', 1))
+
+
+def test_an_inklyne_card_takes_the_answer_and_the_message_under_no_improve(client):
+    in_context("inklyne")
     put("operating/NO_IMPROVE", "en pause\n")
-    assert orchestrated_answer(client, optionId="cadrage").status_code == 200
-    assert post(client, {"kind": "answers", "task": QO, "answers": [{"question": "ordre", "text": "en bas"}]}).status_code == 200
-    assert post(client, {"kind": "message", "task": QO, "text": "bonjour"}).status_code == 200
+    assert answer(client, optionId="cadrage").status_code == 200
+    assert post(client, {"kind": "answers", "task": Q1, "answers": [{"question": "ordre", "text": "en bas"}]}).status_code == 200
+    assert post(client, {"kind": "message", "task": Q1, "text": "bonjour"}).status_code == 200
     assert [x["kind"] for x in journal_lines()[-3:]] == ["answer"] * 3
 
 
-def test_a_guildery_orchestrated_card_stays_held_under_no_improve(client, wakes, events_kept):   # noqa: F811
-    orchestrated_card()
+def test_a_guildery_card_stays_held_under_no_improve(client):
     put("operating/NO_IMPROVE", "en pause\n")
     before = journal_lines()
-    for body in ({"kind": "answer", "task": QO, "question": "portee", "optionId": "cadrage"}, {"kind": "message", "task": QO, "text": "bonjour"},
-                 {"kind": "answers", "task": QO, "answers": [{"question": "ordre", "text": "en bas"}]}):
+    for body in ({"kind": "answer", "task": Q1, "question": "portee", "optionId": "cadrage"}, {"kind": "message", "task": Q1, "text": "bonjour"},
+                 {"kind": "answers", "task": Q1, "answers": [{"question": "ordre", "text": "en bas"}]}):
         r = post(client, body)
         assert r.status_code == 409 and "NO_IMPROVE" in r.json()["error"]["message"], body
     assert journal_lines() == before
