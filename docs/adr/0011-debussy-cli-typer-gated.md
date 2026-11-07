@@ -21,8 +21,9 @@ Amends: ADR 0009 (the control plane's `bin/guildery`, D26) — the command is re
 
 ## Decision
 **D1. The CLI is named `debussy`.** `guildery` remains the name of the instance (and of the Python
-package, for now). `bin/debussy` is the entry point; `bin/guildery` stays as a shim that forwards to it
-until the prompts, skills and agents are migrated, then goes.
+package, for now). `guildery` is no longer a command: `bin/guildery` is removed, with no forwarding shim.
+`bin/debussy` is the entry point, and the prompts, skills, agents and docs that name the old command are
+rewritten in the same landing, so no agent is left calling a command that does not exist.
 
 **D2. It is built with typer.** First runtime dependency of the engine, pinned and locked in
 `core/pyproject.toml`. `bin/lib/pyrun` moves to a locked environment (`uv run`, or a venv under
@@ -32,7 +33,7 @@ until the prompts, skills and agents are migrated, then goes.
 **D3. Grammar: `debussy <noun> <verb> [--option value]`**, one `typer.Typer()` per noun mounted on the
 root app: `debussy card state read --id X`, `debussy card say --id X …`, `debussy session ps`,
 `debussy supervise scan`. Identifiers are options (`--id`), not positionals, so verbs compose and
-policy patterns stay prefix-matchable. The old `card <id> <verb>` form is accepted by the shim only.
+policy patterns stay prefix-matchable. The old `card <id> <verb>` form is dropped with the old command.
 
 **D4. Exit codes are unchanged** (0 done, 1 not found, 2 invalid, 3 refused, 4 unavailable/busy). Typer's
 usage errors already exit 2; domain refusals (`CardRefused`, `FlowRefused`, `SessionError`) are mapped to
@@ -72,8 +73,9 @@ claim more for them.
 - One place states what each role may do in each context; adding a verb forces a policy decision.
 - Help, completion and option validation come from typer; ~730 lines of manual dispatch go away
   (migrated noun by noun, not at once).
-- The rename touches ~90 references in ~28 files (prompts, `card-journal` skill, agents, `docs/`).
-  `bin/guildery` forwards meanwhile; a grep test lists what is left.
+- The rename touches ~90 references in ~28 files (prompts, `card-journal` skill, agents, `docs/`) and
+  lands at once, a grep test failing on any remaining `guildery <verb>` invocation. Cards in flight
+  when it lands are resumed with the new prompts; the Director picks a quiet moment.
 - A dependency and a locked environment enter the engine: `bin/land`'s checks and `bin/test` must run
   inside it, and a fresh host needs `uv sync` (`bin/doctor` checks it).
 - Start-up rises by typer/click's import (to be measured in the spike; budget stated before migrating).
@@ -89,4 +91,5 @@ claim more for them.
 1. Spike (one worktree): `debussy card state read --id X`, the gate, `permissions.json` with one role
    (card-po), the allowlist generator and its drift test; measure start-up.
 2. Migrate `card` verbs, then `session`, `supervise`, `incidents`, `postmortems`.
-3. Migrate prompts / skills / agents, remove the `bin/guildery` shim.
+3. Rename in one landing: `bin/guildery` → `bin/debussy`, prompts / skills / agents / docs, the grep test.
+   Verbs not yet ported to typer are mounted as-is under their noun until migrated.
