@@ -92,12 +92,12 @@ class Post(Case):
         self.talk.post("b")
         self.assertEqual(sorted(f.name for f in (self.home / "bridge/inbox").glob("*.md")), ["20261103T120000-1-director.md", "20261103T120000-director.md"])
 
-    def test_the_main_chat_is_not_private_and_a_cadrage_goes_to_its_lead(self):
+    def test_the_main_chat_is_not_private_and_a_cadrage_goes_to_the_governor(self):
         self.talk.post("x", thread="dept-governor")
         self.talk.post("y", thread="scope-1.2.0")
         metas = [StateStore.frontmatter(f.read_text())[0] for f in sorted((self.home / "bridge/inbox").glob("*.md"), key=lambda f: f.name[::-1])]
         self.assertNotIn("channel", metas[0])
-        self.assertEqual((metas[1]["to"], metas[1]["channel"]), ("product", "console"))
+        self.assertEqual((metas[1]["to"], metas[1]["channel"]), ("governor", "console"))
 
     def test_what_is_refused(self):
         for kw, why in ((dict(text=" "), "vide"), (dict(text="x", to="nobody"), "destinataire"), (dict(text="x", thread="Bad thread"), "fil")):
@@ -301,9 +301,9 @@ class Read(Case):
         self.assertIsNone(self.talk.thread("pr-404"))
         self.assertIsNone(self.talk.thread("../etc"))
 
-    def test_the_lead_of_a_cadrage_holds_it_whoever_spoke_first(self):
+    def test_a_conversation_belongs_to_whoever_its_first_message_was_for(self):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "scope-1.2.0"}, "q")
-        self.assertEqual(self.talk.thread("scope-1.2.0").agent, "product")
+        self.assertEqual(self.talk.thread("scope-1.2.0").agent, "tech")
 
     def test_the_conversations_most_recent_first_with_their_turns(self):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "dept-tech"}, "**Salut** toi\nsuite", at=NOW - timedelta(hours=3))

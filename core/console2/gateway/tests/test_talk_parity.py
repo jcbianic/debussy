@@ -44,7 +44,7 @@ def test_the_conversations_are_the_thread_index(client):
     assert (t.subject, t.agent, t.count, t.running, t.answered, t.title, t.archived) == \
         ("dept-tech", "tech", 2, False, True, "Salut toi", "2026-11-02T10:00:00+01:00")   # la question et sa réponse ; archivée par son fichier
     t = got["scope-9.9.9"]
-    assert (t.subject, t.agent, t.count, t.answered, t.archived) == ("scope-9.9.9", "product", 1, False, "")
+    assert (t.subject, t.agent, t.count, t.answered, t.archived) == ("scope-9.9.9", "tech", 1, False, "")
     t = got["ask-abcdef0123"]
     assert (t.agent, t.count, t.answered, t.title) == ("governor", 1, False, "A")
 
