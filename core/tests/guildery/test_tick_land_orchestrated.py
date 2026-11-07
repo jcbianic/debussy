@@ -425,14 +425,13 @@ class NoRun(Delivered):
         self.assertEqual(list(self.mails()), [f"pr-{CID}-{HEAD[:12]}.md"])
         self.assertIn("tests", next(iter(self.mails().values())))
 
-    def test_the_board_master_hears_it_when_it_holds_the_escalations(self):
+    def test_a_board_without_a_board_master_goes_to_the_governor_even_when_the_boardmaster_holds_the_escalations(self):
         self.fails(*TEST)
         h = self.beat(conf='SUP_BM="on" SUP_BM_ACTS="talk"\n')
         h._ports.supervision = Supervision(self.home, self.store, self.svc._settings, h._ports.cards, self.svc, clock=lambda: self.now)
         h.step("pr")
         inbox = sorted((self.home / "runtime/supervision/inbox/boardmaster").glob("*.md"))
-        self.assertEqual((self.mails(), len(inbox)), ({}, 1))
-        self.assertIn(f"card {CID}", inbox[0].read_text())
+        self.assertEqual((list(self.mails()), len(inbox)), ([f"pr-{CID}-{HEAD[:12]}.md"], 0))
 
 
 class Said(Orchestrated):

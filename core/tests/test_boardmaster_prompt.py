@@ -13,6 +13,26 @@ from guildery.domain.supervise_caps import BM, RULES  # noqa: E402
 from guildery.service import supervision  # noqa: E402
 
 PROMPT = ROOT / "core/prompts/boardmaster.md"
+CONTEXT = ROOT / "core/prompts/boardmaster-context.md"
+
+
+class ContextPrompt(unittest.TestCase):
+    """core/prompts/boardmaster-context.md: appended after boardmaster.md in the prompt of boardmaster-inklyne only."""
+    def setUp(self):
+        self.text = CONTEXT.read_text()
+
+    def test_it_is_the_file_the_wake_appends(self):
+        self.assertEqual(ROOT / supervision.CONTEXT_PROMPT["boardmaster"], CONTEXT)
+
+    def test_it_says_inklyne_cards_only_and_the_draft_pr(self):
+        for needle in ("Inklyne", "PR brouillon", "push", "merge"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
+    def test_it_names_board_master_verbs_only_and_adds_none(self):
+        named = set(re.findall(r"supervise ([a-z-]+)", self.text))
+        self.assertLessEqual(named, {v for v, r in RULES.items() if BM in r.who})
+        self.assertNotIn("{{", self.text)
 
 
 class BoardmasterPrompt(unittest.TestCase):

@@ -990,6 +990,7 @@
   "core/prompts/taskmaster-context.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   "core/prompts/taskmaster.md": ["tests/test_taskmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   "core/prompts/boardmaster.md": ["tests/test_boardmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
+  "core/prompts/boardmaster-context.md": ["tests/test_boardmaster_prompt.py", "tests/guildery/test_supervisor_runtime.py"],
   ".claude/agents/": ["tests/test_card_crew.py"],
   ".claude/skills/card-journal/": ["tests/test_card_crew.py"],
   "core/prompts/governor.md": [

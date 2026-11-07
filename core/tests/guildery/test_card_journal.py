@@ -520,6 +520,10 @@ class SessionSigner(unittest.TestCase):
         self.session("bm-1", "boardmaster")
         self.assertEqual(self.note("bm-1")["by"], "boardmaster")
 
+    def test_the_inklyne_board_master_signs_its_own_role(self):
+        self.session("bm-2", "boardmaster-inklyne")
+        self.assertEqual(self.note("bm-2")["by"], "boardmaster-inklyne")
+
     def test_no_session_an_unknown_one_or_another_role_is_refused(self):
         self.session("card-d1-1", "card-d1")
         self.session("tm-1", "tm-self-1")   # a task-master, no registry yet: the card is in no custody

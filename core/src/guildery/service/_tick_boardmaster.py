@@ -1,25 +1,27 @@
 """_tick_boardmaster — the Board Master's wake in step 3''' supervise (SUP-13, design § 11, § 12; private to `_tick_supervise`).
 
-After the task-masters, each pass (the Board Master holds the self board only: the cards and task-masters of another board are left out):
-  liveness    the Board Master's last wake (runtime/supervision/wakes/boardmaster.json, whoever started it, whatever SUP_BM),
+After the task-masters, each pass, for each Board Master of BM_BOARDS (boardmaster holds the self board, boardmaster-inklyne the Inklyne
+board: the cards, task-masters and incidents of another board are left out; <bm> below is its role, each has its own files):
+  liveness    the Board Master's last wake (runtime/supervision/wakes/<bm>.json, whoever started it, whatever SUP_BM),
               once ended, counted once: done or stopped commits its pending digest, settles its inbox
-              (Supervision.settle; stopped hands the escalations it listed to the governor first, _tick_escalate.hand_over) and clears runtime/supervision/boardmaster-down.json; failed, lost or over-budget counts one
+              (Supervision.settle; stopped hands the escalations it listed to the governor first, _tick_escalate.hand_over) and clears runtime/supervision/<bm>-down.json; failed, lost or over-budget counts one
               failure (the same change is tried again at the next pass); the 2nd in a row is one incident.board
-              supervisor-failed (instance boardmaster) and boardmaster-down.json {since, failures, run, status}, then
+              supervisor-failed (instance <bm>, board its own) and <bm>-down.json {since, failures, run, status}, then
               SUP_FAIL_BACKOFF_MIN of hold. Nothing is posted to its own inbox. Its cost is added to the day (display only).
-  wake        SUP_BM: off (default) nobody; dry a `supervise: would wake boardmaster (<reason>)` line in tick.log and the brief in
-              runtime/supervision/briefs/boardmaster.md, taken as judged (said once per digest, an inbox included); on one
+  wake        SUP_BM: off (default) nobody; dry a `supervise: would wake <bm> (<reason>)` line in tick.log and the brief in
+              runtime/supervision/briefs/<bm>.md, taken as judged (said once per digest, an inbox included); on one
               Supervision.wake when guildery.domain.boardmaster_wake.decide says so (the board changed and the last wake is
               SUP_BM_EVERY_MIN old, or its inbox holds a message). A wake held by Supervision.wake's gate (NO_IMPROVE, PAUSE,
               the day's cap, SUP_CONCURRENT, busy) saves nothing and is tried again next pass.
-  postmortem  SUP-17, ahead of the digest's decision: under SUP_BM=on and SUP_PM_BM=llm, the oldest roll-up waiting at `facts`
+  postmortem  (boardmaster only: the roll-up is not a board's) SUP-17, ahead of the digest's decision: under SUP_BM=on and SUP_PM_BM=llm, the oldest roll-up waiting at `facts`
               (guildery.service._tick_postmortem) gets one wake (reason postmortem, its brief `## Post-mortem`: the roll-up and
               the verb `supervise postmortem`) while it has tries left; its end is counted by the liveness above.
 
-  runtime/supervision/boardmaster.json   {digest, at, run, status, counted, pending: {digest}, failures, last_failure_at,
+  runtime/supervision/<bm>.json   {digest, at, run, status, counted, pending: {digest}, failures, last_failure_at,
                                          day: {date, wakes, cost_usd}, incidents_error}: the tick is its only writer
-  runtime/supervision/boardmaster-down.json   {since, failures, run, status}: the console's « Board Master en panne »
-A dry run (--dry-run) prints `act: wake boardmaster (<reason>)` and writes nothing.
+  runtime/supervision/<bm>-down.json   {since, failures, run, status}: the console's « Board Master en panne »
+The step line's tail names each Board Master but a non-self one that is idle. A dry run (--dry-run) prints `act: wake <bm> (<reason>)`
+and writes nothing.
 """
 from __future__ import annotations
 
@@ -34,13 +36,12 @@ from guildery.service import _tick_postmortem
 from guildery.service._tick_pass import Pass, Ports
 
 BM = "boardmaster"
-STATE = "runtime/supervision/boardmaster.json"
-WAKE = "runtime/supervision/wakes/boardmaster.json"
-DOWN = "runtime/supervision/boardmaster-down.json"
-INBOX = "runtime/supervision/inbox/boardmaster"
-BRIEF = "runtime/supervision/briefs/boardmaster.md"
+STATE = "runtime/supervision/{}.json"
+WAKE = "runtime/supervision/wakes/{}.json"
+DOWN = "runtime/supervision/{}-down.json"
+INBOX = "runtime/supervision/inbox/{}"
+BRIEF = "runtime/supervision/briefs/{}.md"
 CARDS = "runtime/supervision/cards"
-BOARD = "runtime/supervision/board.json"
 MEMO = "memory/log/supervision/{}.md"
 
 
@@ -51,25 +52,31 @@ def _mode(p: Pass) -> str:
 
 
 def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
-    """The Board Master of this pass: its liveness, then (SUP_BM dry or on) its wake. The step line's tail, "" when off."""
+    """The Board Masters of this pass, each its liveness, then (SUP_BM dry or on) its wake. The step line's tail, "" when off."""
+    tails = [(bm, _one(p, x, bm, supervise_caps.board_of(bm), scans, now, seen)) for bm in map(supervise_caps.bm_of, supervise_caps.BM_BOARDS)]
+    return ", ".join(t for bm, t in tails if t and (bm == BM or not t.endswith(" idle")))
+
+
+def _one(p: Pass, x: Ports, bm: str, board: str, scans: dict, now: datetime, seen) -> str:
+    """The Board Master `bm` of `board`: the module's doc."""
     mode = _mode(p)
     if x.supervision is None:
         return ""
-    doc = p.store.read(p.home / STATE)
+    doc = p.store.read(p.home / STATE.format(bm))
     doc = dict(doc) if isinstance(doc, dict) else {}
-    running = _liveness(p, x, doc, now)
+    running = _liveness(p, x, bm, board, doc, now)
     if mode == "off":
         return ""
-    if mode == "on" and not running and (said := _postmortem(p, x, doc, now)):
+    if bm == BM and mode == "on" and not running and (said := _postmortem(p, x, doc, now)):
         return said
-    scans = {cid: s for cid, s in scans.items() if s.board == "self"}   # the Board Master holds the self board only
+    scans = {cid: s for cid, s in scans.items() if s.board == board}   # a Board Master holds its own board only
     live = {cid: s for cid, s in scans.items() if s.card_class.cls != "closed"}
     rows = sorted((cid, s.card_class.cls) for cid, s in live.items())
-    inbox = _names(p)
-    incidents = _incidents(p, x, doc)
+    inbox = _names(p, bm)
+    incidents = _incidents(p, x, doc, bm, board)
     last = next((i.episode for i in reversed(incidents) if i.episode), "")
     recent = any(i.at is not None and i.at >= now - timedelta(hours=24) for i in incidents)
-    registry = _registry(x)
+    registry = _registry(x, board)
     held_s = p.settings.number("SUP_HELD_MIN", 60) * 60
     held = [cid for cid, s in scans.items() if s.card_class.cls == "held" and s.card_class.since is not None
             and (now - s.card_class.since).total_seconds() >= held_s]
@@ -79,36 +86,36 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
                                 every_s=p.settings.number("SUP_BM_EVERY_MIN", 60) * 60,
                                 backoff_s=p.settings.number("SUP_FAIL_BACKOFF_MIN", 60) * 60, what=boardmaster_wake.headline(rows))
     if d.held:
-        return f"boardmaster held ({d.held})"
+        return f"{bm} held ({d.held})"
     if not d.wake:
-        return "boardmaster running" if running else "boardmaster idle"
+        return f"{bm} running" if running else f"{bm} idle"
     if mode == "dry" and d.digest == doc.get("digest"):   # already said (the inbox names are in the digest): no loop on an inbox
-        return "boardmaster idle"
+        return f"{bm} idle"
     if p.dry:
-        p.act("wake", BM, f"({d.reason})")
-        return "boardmaster would wake" if mode == "dry" else "boardmaster woken"
-    text = _brief(p, x, [boardmaster_wake.Row(cid, s.card_class.cls, s.card_class.since, episodes.step_id(s.signals, now),
+        p.act("wake", bm, f"({d.reason})")
+        return f"{bm} would wake" if mode == "dry" else f"{bm} woken"
+    text = _brief(p, x, bm, board, scans, [boardmaster_wake.Row(cid, s.card_class.cls, s.card_class.since, episodes.step_id(s.signals, now),
                                               s.card_class.judgment, s.signals.held_why) for cid, s in sorted(live.items())],
                   incidents, now, seen)
     if mode == "dry":   # said and kept for the Director to read, taken as judged: the next change waits the interval
-        p.log(f"supervise: would wake {BM} ({d.reason})")
-        p.write(p.home / BRIEF, f"## Wake {BM} · {_iso(now)} · reason: {d.reason}\n{text}")
-        p.write(p.home / STATE, {**doc, "digest": d.digest, "at": _iso(now)})
-        return "boardmaster would wake"
-    w = x.supervision.wake(BM, d.reason, text)
+        p.log(f"supervise: would wake {bm} ({d.reason})")
+        p.write(p.home / BRIEF.format(bm), f"## Wake {bm} · {_iso(now)} · reason: {d.reason}\n{text}")
+        p.write(p.home / STATE.format(bm), {**doc, "digest": d.digest, "at": _iso(now)})
+        return f"{bm} would wake"
+    w = x.supervision.wake(bm, d.reason, text)
     if w.status == "opened":
         day = _day(doc, now)
         day["wakes"] += 1
-        p.write(p.home / STATE, {**doc, "pending": {"digest": d.digest}, "run": w.run, "at": _iso(now), "status": "running",
-                                 "counted": False, "day": day})
-        return "boardmaster woken"
+        p.write(p.home / STATE.format(bm), {**doc, "pending": {"digest": d.digest}, "run": w.run, "at": _iso(now), "status": "running",
+                                            "counted": False, "day": day})
+        return f"{bm} woken"
     if w.status == "held":
-        return f"boardmaster held ({w.cause})"
+        return f"{bm} held ({w.cause})"
     if w.status == "failed":
-        _failed_launch(p, doc, w.reason, now)
-        return "boardmaster failed"
-    p.log(f"supervise: wake of {BM} {w.status} ({w.reason})")
-    return f"boardmaster {w.status}"
+        _failed_launch(p, doc, w.reason, now, bm, board)
+        return f"{bm} failed"
+    p.log(f"supervise: wake of {bm} {w.status} ({w.reason})")
+    return f"{bm} {w.status}"
 
 
 POSTMORTEM = """## Post-mortem
@@ -148,19 +155,19 @@ def _postmortem(p: Pass, x: Ports, doc: dict, now: datetime) -> str:
         _tick_postmortem.count_wake(p, report["id"], w.run, now)
         day = _day(doc, now)
         day["wakes"] += 1
-        p.write(p.home / STATE, {**doc, "run": w.run, "at": _iso(now), "status": "running", "counted": False, "day": day})
+        p.write(p.home / STATE.format(BM), {**doc, "run": w.run, "at": _iso(now), "status": "running", "counted": False, "day": day})
         return f"boardmaster woken (postmortem {report['id']})"
     if w.status == "failed":
         _tick_postmortem.count_wake(p, report["id"], "", now)
-        _failed_launch(p, doc, w.reason, now)
+        _failed_launch(p, doc, w.reason, now, BM, "self")
         return "boardmaster failed"
     return f"boardmaster held ({w.cause})"
 
 
-def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:
-    """The Board Master's last wake (wakes/boardmaster.json's run, whoever started it): True while it runs. Once it ended and was
+def _liveness(p: Pass, x: Ports, bm: str, board: str, doc: dict, now: datetime) -> bool:
+    """The Board Master `bm`'s last wake (wakes/<bm>.json's run, whoever started it): True while it runs. Once it ended and was
     not counted yet: counted (the module's doc), `doc` updated in place and written. A dry run counts nothing."""
-    wf = p.store.read(p.home / WAKE)
+    wf = p.store.read(p.home / WAKE.format(bm))
     run_id = wf.get("run") if isinstance(wf, dict) else None
     if not isinstance(run_id, str) or not run_id:
         return False
@@ -178,36 +185,37 @@ def _liveness(p: Pass, x: Ports, doc: dict, now: datetime) -> bool:
         if isinstance(pending, dict) and isinstance(pending.get("digest"), str):
             doc["digest"] = pending["digest"]
         doc["failures"] = 0
-        if (p.home / DOWN).exists():
-            p.remove(p.home / DOWN)
+        if (p.home / DOWN.format(bm)).exists():
+            p.remove(p.home / DOWN.format(bm))
     elif status in custody.FAIL_STATUSES:
         doc["failures"], doc["last_failure_at"] = int(doc.get("failures") or 0) + 1, _iso(now)
     day = _day(doc, now)
     day["cost_usd"] = round(day["cost_usd"] + (rec.cost_usd or 0.0), 4)
     doc.update({"run": run_id, "status": status, "counted": True, "day": day})
-    p.write(p.home / STATE, doc)
+    p.write(p.home / STATE.format(bm), doc)
     if status in custody.FAIL_STATUSES and doc["failures"] == boardmaster_wake.FAILURES:
-        _say_failed(p, doc, run_id, status, now)   # said before the inbox is settled: settle may raise
+        _say_failed(p, doc, run_id, status, now, bm, board)   # said before the inbox is settled: settle may raise
     if status == "stopped" and isinstance(wf.get("inbox"), list) and not wf.get("settled"):
-        _tick_escalate.hand_over(p, wf["inbox"])   # stopped: its escalations go to the governor, settle moves the rest
-    x.supervision.settle(BM)
+        _tick_escalate.hand_over(p, wf["inbox"], bm)   # stopped: its escalations go to the governor, settle moves the rest
+    x.supervision.settle(bm)
     return False
 
 
-def _failed_launch(p: Pass, doc: dict, reason: str, now: datetime) -> None:
+def _failed_launch(p: Pass, doc: dict, reason: str, now: datetime, bm: str, board: str) -> None:
     """The wake did not start: one failure, counted like a failed run."""
-    p.log(f"supervise: wake of {BM} failed ({reason})")
+    p.log(f"supervise: wake of {bm} failed ({reason})")
     doc["failures"], doc["last_failure_at"] = int(doc.get("failures") or 0) + 1, _iso(now)
-    p.write(p.home / STATE, doc)
+    p.write(p.home / STATE.format(bm), doc)
     if doc["failures"] == boardmaster_wake.FAILURES:
-        _say_failed(p, doc, "", "failed", now)
+        _say_failed(p, doc, "", "failed", now, bm, board)
 
 
-def _say_failed(p: Pass, doc: dict, run: str, status: str, now: datetime) -> None:
+def _say_failed(p: Pass, doc: dict, run: str, status: str, now: datetime, bm: str, board: str) -> None:
     """The Board Master just failed twice in a row: one incident.board and the console's flag (nobody to post to: it is the
     one who would read it)."""
-    p.store.log("incident.board", when=now, cause="supervisor-failed", instance=BM, failures=doc["failures"], run=run, status=status)
-    p.write(p.home / DOWN, {"since": _iso(now), "failures": doc["failures"], "run": run, "status": status})
+    p.store.log("incident.board", when=now, cause="supervisor-failed", instance=bm, board=board, failures=doc["failures"], run=run,
+                status=status)
+    p.write(p.home / DOWN.format(bm), {"since": _iso(now), "failures": doc["failures"], "run": run, "status": status})
 
 
 def _day(doc: dict, now: datetime) -> dict:
@@ -219,31 +227,34 @@ def _day(doc: dict, now: datetime) -> dict:
     return {"date": date, "wakes": 0, "cost_usd": 0.0}
 
 
-def _brief(p: Pass, x: Ports, rows: list, incidents: list, now: datetime, seen) -> str:
+def _brief(p: Pass, x: Ports, bm: str, board: str, cards, rows: list, incidents: list, now: datetime, seen) -> str:
     """boardmaster_wake.brief on what the tick gathers: the closed episodes of 7 days, the open ones (runtime/supervision/cards/),
-    the registry and the task-masters' memos, its last report (board.json), the families' spend of the day, its proposals, the
+    the registry and the task-masters' memos of its board, its last report (supervision.board_report), the families' spend of the day, its proposals, the
     sealed task-master post-mortems no roll-up covers yet (SUP-17)."""
     open_ = []
     for f in _glob(p.home / CARDS, "*.json"):
+        if f.stem not in cards:   # `cards`: the ids of this board's scans
+            continue
         doc = p.store.read(f)
         open_ += list(episodes.load(doc.get("episodes")).values()) if isinstance(doc, dict) else []
     reg = Registry()
     if x.custody is not None:
         try:
             reg = x.custody.registry()
-            reg = Registry(tuple(i for i in reg.instances if i.board == "self"))
+            reg = Registry(tuple(i for i in reg.instances if i.board == board))
         except Exception:
             pass
-    memos = {i.id: _read(p.home / MEMO.format(i.id)) for i in reg.instances if i.retired_at is None and i.board == "self"}
-    board = p.store.read(p.home / BOARD)
-    board = board if isinstance(board, dict) else {}
-    report = (str(board.get("report") or ""), _at(board.get("report_at"))) if board.get("report") else None
+    memos = {i.id: _read(p.home / MEMO.format(i.id)) for i in reg.instances if i.retired_at is None and i.board == board}
+    doc = p.store.read(p.home / supervision.board_report(bm))
+    doc = doc if isinstance(doc, dict) else {}
+    report = (str(doc.get("report") or ""), _at(doc.get("report_at"))) if doc.get("report") else None
     runs = [(r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in x.sessions.list(settle=False)]
-    costs = {fam: (supervise_caps.spent(fam, runs, seen.actions(), now=now, tz=PARIS), p.settings.number(cap, 0))
-             for fam, cap in (("tm-self", "SUP_TM_DAY_USD"), (BM, "SUP_BM_DAY_USD"))}
+    costs = {fam: (supervise_caps.spent(fam, runs, seen.actions(), now=now, tz=PARIS),
+                   p.settings.number(cap, 0) if cap else supervise_caps.day_cap(fam, p.settings.number))
+             for fam, cap in ((f"tm-{board}", "SUP_TM_DAY_USD"), (bm, None))}
     every = int(p.settings.number("SUP_PM_EVERY_TM", 5) or 5)
     return boardmaster_wake.brief(rows, incidents, open_, reg, memos, report, costs, _proposals(p, x), now,
-                                  acts_flag=_acts_flag(p), actions=seen.actions(), postmortems=_uncovered(p, x), every=every)
+                                  acts_flag=_acts_flag(p), actions=seen.actions(), postmortems=_uncovered(p, x) if bm == BM else [], every=every)
 
 
 def _uncovered(p: Pass, x: Ports) -> list[dict]:
@@ -282,24 +293,25 @@ def _proposals(p: Pass, x: Ports) -> list[dict]:
     return lines
 
 
-def _incidents(p: Pass, x: Ports, doc: dict) -> list:
+def _incidents(p: Pass, x: Ports, doc: dict, bm: str, board: str) -> list:
     """The incidents of 7 days; [] when unreadable, said once per distinct error (`incidents_error` in the state, cleared once
-    readable again): the digest's last episode is then "", which can wake the Board Master on a board that did not change."""
+    readable again): the digest's last episode is then "", which can wake the Board Master on a board that did not change.
+    Only the incidents of `board` (Incident.board, "self" when none says): each Board Master reads its own."""
     try:
-        out = x.supervision.incidents(7)
+        out = [i for i in x.supervision.incidents(7) if i.board == board]
     except Exception as e:
         why = f"{type(e).__name__}: {e}"[:200]
         if doc.get("incidents_error") != why:
-            p.log(f"supervise: {BM} incidents unreadable, read as none ({why})")
+            p.log(f"supervise: {bm} incidents unreadable, read as none ({why})")
             doc["incidents_error"] = why
-            p.write(p.home / STATE, doc)
+            p.write(p.home / STATE.format(bm), doc)
         return []
     if doc.pop("incidents_error", None) is not None:
-        p.write(p.home / STATE, doc)
+        p.write(p.home / STATE.format(bm), doc)
     return out
 
 
-def _registry(x: Ports) -> list[tuple[str, int, int, bool]]:
+def _registry(x: Ports, board: str) -> list[tuple[str, int, int, bool]]:
     if x.custody is None:
         return []
     try:
@@ -307,12 +319,12 @@ def _registry(x: Ports) -> list[tuple[str, int, int, bool]]:
     except Exception:
         return []
     return [(i.id, sum(1 for s in i.slots if s.ended_at is None), i.failures, i.retired_at is not None)
-            for i in instances if i.board == "self"]
+            for i in instances if i.board == board]
 
 
-def _names(p: Pass) -> list[str]:
+def _names(p: Pass, bm: str) -> list[str]:
     try:
-        return sorted(f.name for f in (p.home / INBOX).glob("*.md"))
+        return sorted(f.name for f in (p.home / INBOX.format(bm)).glob("*.md"))
     except OSError:
         return []
 

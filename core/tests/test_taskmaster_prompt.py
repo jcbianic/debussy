@@ -22,12 +22,18 @@ class ContextPrompt(unittest.TestCase):
         self.text = CONTEXT.read_text()
 
     def test_it_is_the_file_the_wake_appends(self):
-        self.assertEqual(ROOT / supervision.CONTEXT_PROMPT, CONTEXT)
+        self.assertEqual(ROOT / supervision.CONTEXT_PROMPT["tm"], CONTEXT)
 
     def test_it_says_the_delivery_is_a_draft_pr_and_what_is_refused(self):
         for needle in ("PR brouillon", "push", "merge", "rebase", "reland", "escalate"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
+
+    def test_escalate_works_and_goes_to_the_board_s_board_master(self):
+        text = " ".join(self.text.split())
+        self.assertNotIn("no Board Master holds your board yet", text)
+        self.assertNotIn("`supervise escalate` is refused", text)
+        self.assertIn("boardmaster-inklyne", text)
 
     def test_it_names_task_master_verbs_only(self):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))

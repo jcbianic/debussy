@@ -77,7 +77,8 @@ def supervise(p: Pass, x: Ports) -> None:
     scans = {s.card_class.card: s for s in sup.scan()} if sup is not None else {}
     kept = {f.stem for f in _glob(p.home / CARDS)}
     idle = not scans and not kept
-    if idle and not _glob(p.home / WAKES_DIR) and not _names(p.home / INBOX.format("boardmaster")) and not _waiting(p, x):
+    if (idle and not _glob(p.home / WAKES_DIR) and not _waiting(p, x)
+            and not any(_names(p.home / INBOX.format(supervise_caps.bm_of(b))) for b in supervise_caps.BM_BOARDS)):
         return p.step(f"{STEP}: no orchestrated card")
     now = p.clock()
     th = Thresholds.of(p.settings.number)
@@ -256,7 +257,7 @@ def _stop_residents(p: Pass, x: Ports, *, flag: str = "", seen: "_Seen | None" =
 def _at_cap(p: Pass, role: str, runs: list, x: Ports, seen: "_Seen", now: datetime) -> bool:
     """Whether the day's spend of `role`'s family (the records at run_usd, the ledger's costs) has reached its cap."""
     family = supervise_caps.family_of(role)
-    cap = p.settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
+    cap = supervise_caps.day_cap(family, p.settings.number)
     spent = supervise_caps.spent(family, ((r.role, r.started_at, run_usd(x.sessions, r)) for r in runs), seen.actions(), now=now, tz=PARIS)
     return spent >= cap
 
@@ -285,10 +286,13 @@ def hung(p: Pass, x: Ports, now: datetime) -> None:
 
 
 def _say_failed(p: Pass, x: Ports, inst, run: str, status: str, failures: int, now: datetime) -> None:
-    """The instance just failed twice in a row: one incident.board, and the Board Master told (it may reassign its cards)."""
-    p.store.log("incident.board", when=now, cause="supervisor-failed", instance=inst.id, failures=failures, run=run, status=status)
+    """The instance just failed twice in a row: one incident.board (of its board), and its board's Board Master told (it may reassign its cards)."""
+    p.store.log("incident.board", when=now, cause="supervisor-failed", instance=inst.id, board=inst.board, failures=failures, run=run,
+                status=status)
+    if inst.board not in supervise_caps.BM_BOARDS:   # no Board Master to tell
+        return
     cards = ", ".join(s.card for s in inst.slots if s.ended_at is None) or "none"
-    x.supervision.post("boardmaster", f"{inst.id}: {failures} wakes failed in a row (the last: run {run or '-'}, {status}). "
+    x.supervision.post(supervise_caps.bm_of(inst.board), f"{inst.id}: {failures} wakes failed in a row (the last: run {run or '-'}, {status}). "
                                       f"Its cards: {cards}. It is held {p.settings.number('SUP_FAIL_BACKOFF_MIN', 60):g} min, "
                                       f"then tried once more; `supervise reassign <card> --to new` moves a card to a fresh one.",
                        sender="tick")

@@ -13,23 +13,24 @@ and the supervisors' runtime (SUP-7, design § 8.3-8.5).
 
 `wake` is the one entry point to a supervisor's session, whoever calls it (the tick's step, `bin/guildery supervise wake`, a
 future dispatcher session): the guards and the caps hold inside it, so no caller can skip them. A wake is one turn, capped at
-SUP_WAKE_USD, on Read and Bash, of `tm-<board>-<n>` or `boardmaster`.
+SUP_WAKE_USD, on Read and Bash, of `tm-<board>-<n>` or of a Board Master (`boardmaster` for the self board,
+`boardmaster-<board>` for a board of supervise_caps.BM_BOARDS: inklyne).
 
 A task-master is ONE session for its whole life: each wake resumes the Claude session of its last run (`Sessions.open(resume=)`,
 a new record `resumed_from` the last, the same transcript), so the transcript is its memory and the prompt of a resumed turn is
 only the news (the wake's header, the inbox, the cards in custody, the end line). It starts a fresh session, whose prompt is the
 whole contract below, when it has none yet, when its last run did not end `done` or `stopped` (a failed, lost or over-budget
 run, or one the tick stopped as hung: its transcript is not trusted), when the context of its last run is SUP_TM_CTX_MAX_PCT %
-full or more (the memo carries it over), or when the resume itself does not start. The Board Master stays one fresh session
+full or more (the memo carries it over), or when the resume itself does not start. A Board Master stays one fresh session
 per wake. A fresh prompt is the role prompt (core/prompts/taskmaster.md or boardmaster.md; a short fallback prompt if the
-file is missing), then for a task-master of a board other than self core/prompts/taskmaster-context.md (a one-line
-fallback), and the brief of the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the
+file is missing), then for a task-master of a board other than self core/prompts/taskmaster-context.md and for the Board Master of such a board
+core/prompts/boardmaster-context.md (a one-line fallback each), and the brief of the wake contract (§ 8.4): the reason, the memo (memory/log/supervision/<instance>.md), the
 inbox, the cards in custody (the caller's `brief`) and the verbs. runtime/supervision/wakes/<instance>.json names its last run.
 
 The gate of a wake, in order (design § 8.5): NO_IMPROVE and PAUSE (held, nothing said); the family's spend of the Paris day
 (tm-<board>-<n> and dispatch-<board> are family tm-<board>, capped together at SUP_TM_DAY_USD; boardmaster alone at
-SUP_BM_DAY_USD): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; when that plus the wake's
-SUP_WAKE_USD goes over the cap, held, and one incident.board {cause: supervisor-capped, family, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
+SUP_BM_DAY_USD; boardmaster-inklyne alone at SUP_BM_INKLYNE_DAY_USD, supervise_caps.day_cap): the ended records' cost_usd, the running ones' budget_usd and the ledger's cost_usd; when that plus the wake's
+SUP_WAKE_USD goes over the cap, held, and one incident.board {cause: supervisor-capped, family, board, spent, cap} a Paris day; then SUP_CONCURRENT supervisor runs
 at once; then a run of the same instance going; then the limits of Sessions.open (supervisors are paused first). The
 gate and the open hold runtime/supervision/wake.lock: two wakes at once never both pass it.
 
@@ -89,16 +90,19 @@ MEMO = "memory/log/supervision/{}.md"
 ASIDES = "memory/log/supervision/asides.jsonl"   # the supervisors' side questions and their answers (SUP-10)
 PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
 ROLE_PROMPTS = {"tm": "core/prompts/taskmaster.md", "boardmaster": "core/prompts/boardmaster.md"}
-CONTEXT_PROMPT = "core/prompts/taskmaster-context.md"   # appended after the role prompt of a task-master of a product board
-_STUB_CONTEXT = ("Your board is a product board: delivery is a draft PR (« PR brouillon ») opened by the engine, never a push or "
-                 "a merge by anyone; rebase, reland and escalate are refused.")
+CONTEXT_PROMPT = {"tm": "core/prompts/taskmaster-context.md", "boardmaster": "core/prompts/boardmaster-context.md"}
+# appended after the role prompt of a supervisor of a product board (a task-master's, or boardmaster-<board>)
+_STUB_CONTEXT = {"tm": ("Your board is a product board: delivery is a draft PR (« PR brouillon ») opened by the engine, never a push or "
+                        "a merge by anyone; rebase and reland are refused."),
+                 "boardmaster": ("Your board is a product board: you judge its cards only; delivery is a draft PR (« PR brouillon ») "
+                                 "opened by the engine, never a push or a merge by anyone.")}
 WAKE_TOOLS = "Read,Bash"
 TM_DIR = SUP + "/tm"
 CTX_MAX_PCT = 85    # SUP_TM_CTX_MAX_PCT: the context fill from which a task-master's session is rotated (0: never)
 NEWS = ("(no card changed since your last wake: the message in your inbox is the news; "
         "`bin/guildery supervise look <card>` shows any card of yours)")   # the brief of a wake that only delivers a message
 BOARD_HEADER = "## The board"   # the Board Master's brief opens with it (SUP-13), where a task-master's says « ## Cards in custody »
-_INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster")
+_INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+|boardmaster(-[a-z0-9]+)?")   # and a kind_of: boardmaster-<board> of BM_BOARDS only
 _SENDER = re.compile(r"[A-Za-z0-9._-]{1,60}")
 _STUB_PROMPT = """[FALLBACK ROLE PROMPT: this supervisor's role prompt (core/prompts/taskmaster.md or boardmaster.md) is missing.]
 You are {instance}, a supervisor of the Guildery's orchestrated cards, woken for one short session. Read the brief below and
@@ -225,8 +229,8 @@ class Supervision:
         SUP_WAKE is not `on`, the instance is no live task-master, its inbox is empty; then every gate of a wake holds. A wake
         already running leaves the message for the next one (it is not among the files that wake showed, so the tick wakes the
         instance again once it ended)."""
-        if not _INSTANCE.fullmatch(instance or ""):
-            raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster)")
+        if not _INSTANCE.fullmatch(instance or "") or not supervise_caps.kind_of(instance):
+            raise ValueError(f"not a supervisor to wake: {instance!r} (tm-<board>-<n> or boardmaster[-<board>])")
         if deliver:
             held = self._undeliverable(instance)
             if held is not None:
@@ -246,7 +250,7 @@ class Supervision:
     def _gate_and_open(self, instance: str, reason: str, brief: str, by: str, now: datetime) -> Wake:
         runs = self._sessions.list()
         family = supervise_caps.family_of(instance)
-        cap = self._settings.number("SUP_BM_DAY_USD" if family == "boardmaster" else "SUP_TM_DAY_USD", 0)
+        cap = supervise_caps.day_cap(family, self._settings.number)
         budget = self._settings.number("SUP_WAKE_USD", 1)
         spent = self._spent(family, runs, now)
         if spent + budget > cap:   # the wake's own budget counts, as an aside's does
@@ -489,7 +493,7 @@ class Supervision:
         for e in self._events(now):
             if e.get("kind") == "incident.board" and e.get("cause") == "supervisor-capped" and e.get("family") == family:
                 return
-        self._store.log("incident.board", when=now, cause="supervisor-capped", family=family, spent=spent, cap=cap)
+        self._store.log("incident.board", when=now, cause="supervisor-capped", family=family, board=family.partition("-")[2] or "self", spent=spent, cap=cap)
 
     def _inbox(self, role: str) -> list[Path]:
         folder = self._home / INBOX.format(role)
@@ -506,8 +510,8 @@ class Supervision:
                               *turn[2:]]) + "\n"
         role = _read(self._home / ROLE_PROMPTS[kind]) or _STUB_PROMPT.format(instance=instance)
         memo = quoted(_read(self._home / MEMO.format(instance))) or "(none yet)"   # quoted: never an inbox line (review 2 Q1)
-        if kind == "tm" and supervise_caps.board_of(instance) != "self":
-            role += "\n" + (_read(self._home / CONTEXT_PROMPT) or _STUB_CONTEXT)
+        if supervise_caps.board_of(instance) != "self":
+            role += "\n" + (_read(self._home / CONTEXT_PROMPT[kind]) or _STUB_CONTEXT[kind])
         parts = [role.rstrip("\n"), "", "## Memo (your previous sessions)", memo, "## Your verbs and caps", _VERBS[kind],
                  *self._turn(instance, reason, brief, now, inbox, budget)]
         return "\n".join(parts) + "\n"
@@ -654,8 +658,8 @@ def landed_cards(home: Path | str, cards: set[str], since: str = "") -> set[str]
 
 
 def _role(role: str) -> None:
-    if not _INSTANCE.fullmatch(role or ""):
-        raise ValueError(f"not a supervisor: {role!r} (tm-<board>-<n> or boardmaster)")
+    if not _INSTANCE.fullmatch(role or "") or not supervise_caps.kind_of(role):
+        raise ValueError(f"not a supervisor: {role!r} (tm-<board>-<n> or boardmaster[-<board>])")
 
 
 def _body(kind: str, brief: str) -> list[str]:
@@ -740,8 +744,13 @@ def context_pct(record: Mapping) -> int | None:
     return int(tokens * 100 // window)
 
 
+def board_report(bm: str) -> str:
+    """The file of a Board Master's report: runtime/supervision/board.json for boardmaster, board-<board>.json for the others."""
+    return f"{SUP}/board.json" if bm == "boardmaster" else f"{SUP}/board-{supervise_caps.board_of(bm)}.json"
+
+
 def _kind(instance: str) -> str:
-    return "boardmaster" if instance == "boardmaster" else "tm"
+    return "boardmaster" if supervise_caps.kind_of(instance) == "boardmaster" else "tm"
 
 
 def _iso(t: datetime) -> str:

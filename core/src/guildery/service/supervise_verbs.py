@@ -39,7 +39,7 @@ zeroes the tries and resumes the run it names); stop (under the card's lock, the
 Sessions.stop and a .retry naming it, the tick resumes it once); reland (clears runtime/land/improve-<id> when it holds an exit 4,
 under the card's lock: the tick lands again, nothing runs); grant (CARD_RUN_BUDGET_USD more in
 runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
-(runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply), message (a file
+(runtime/supervision/board.json report and report_at; board-inklyne.json for boardmaster-inklyne, which holds the Inklyne cards only as boardmaster holds the self ones), tell-director (a line of its outbox, Supervision.reply), message (a file
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
 expected_effect} for the self board, SUP-13: refused under PAUSE, its evidence >= 2 incident episodes of the cause in 7 days and
 no open Board Master card on it, supervise_caps.evidence_refusal; only the ids those incidents back kept, supervise_caps.cited; dropped through the `ideas` port, ProposalFlow.idea on the
@@ -79,11 +79,10 @@ from guildery.service.postmortems import DIR as PM_DIR, PostmortemRefused, Postm
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
 from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, LAND, MEMO, PROPOSALS, SUP, WAKE_LOCK, WAKES, Scan, Supervision,
-                                          landed_cards, proposals, run_usd)
+                                          board_report, landed_cards, proposals, run_usd)
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = VERBS_LOCK   # runtime/supervision/verbs.lock: the tick reads a .retry under it too
-BOARD = "runtime/supervision/board.json"
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`
@@ -207,7 +206,7 @@ class SupervisorVerbs:
             if scan is None:
                 return self._refuse(by, c, ctx, f"{c.card}: no live orchestrated card")
             ctx.update(run=c.run or scan.signals.run_id, episode=self._episode(scan.card_class))
-            holder = self._custody.holder(c.card) if kind == supervise_caps.TM else (who if scan.board == "self" else None)
+            holder = self._custody.holder(c.card) if kind == supervise_caps.TM else (who if scan.board == supervise_caps.board_of(who) else None)
             if holder != who:
                 return self._refuse(by, c, ctx, f"{c.card}: not in {who}'s custody ({holder or 'no one'} holds it)")
         effect = lambda: getattr(self, "_" + c.verb.replace("-", "_"))(c, who, scan)   # noqa: E731
@@ -374,7 +373,7 @@ class SupervisorVerbs:
         return f"postmortem {id} judged ({PM_DIR}/{id}.md)\n{dropped}", id, None
 
     def _escalate(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
-        path = self._sup.post("boardmaster", c.text.strip(), sender=who)
+        path = self._sup.post(supervise_caps.bm_of(supervise_caps.board_of(who)), c.text.strip(), sender=who)
         mode = (self._settings.get("SUP_BM") or "off").strip()
         if mode != "on":   # its inbox waits unread: the task-master must know its note on the card is the only signal
             return (f"escalated to the Board Master's inbox ({path.name}), but the Board Master is off (SUP_BM={mode}): nobody reads "
@@ -483,12 +482,12 @@ class SupervisorVerbs:
         return f"reassign {c.card}: held by {dst}\n", f"to {dst}", None
 
     def _report(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
-        """runtime/supervision/board.json's report and report_at (the console shows it), its other keys kept."""
-        path = self._home / BOARD
+        """The Board Master's report and report_at in its board file (board_report: board.json, board-inklyne.json), its other keys kept."""
+        path = self._home / board_report(who)
         doc = self._store.read(path)
         doc = doc if isinstance(doc, dict) else {}
         self._store.write(path, {**doc, "report": c.text.strip(), "report_at": self._clock().astimezone(PARIS).isoformat(timespec="seconds")})
-        return f"report {BOARD}\n", "", None
+        return f"report {board_report(who)}\n", "", None
 
     def _reply(self, c: Call, who: str, scan: None) -> tuple[str, str, float | None]:
         """A task-master's answer to the Director: a line of its outbox, only after a message of his newer than its last reply."""
@@ -536,8 +535,8 @@ class SupervisorVerbs:
         live = {i.id for i in self._custody.registry().instances if i.retired_at is None}
         if c.to not in live:
             raise _Refused(f"message: {c.to} is no live task-master ({', '.join(sorted(live)) or 'none'})")
-        if supervise_caps.board_of(c.to) not in supervise_caps.BM_BOARDS:
-            raise _Refused(f"message: no Board Master for board {supervise_caps.board_of(c.to)}: {c.to} is not its to talk to")
+        if supervise_caps.board_of(c.to) != supervise_caps.board_of(who):
+            raise _Refused(f"message: {c.to} is of board {supervise_caps.board_of(c.to)}, not {who}'s ({supervise_caps.board_of(who)}): not its to talk to")
         path = self._sup.post(c.to, c.text.strip(), sender=who)
         return f"told {c.to} ({path.name})\n", path.name, None
 
@@ -548,7 +547,7 @@ class SupervisorVerbs:
         a pending aside's reservation included (supervise_caps.spent)."""
         usd = self._settings.number("SUP_ASIDE_USD", 0.5)
         family = supervise_caps.family_of(who)
-        cap = self._settings.number("SUP_BM_DAY_USD" if family == supervise_caps.BM else "SUP_TM_DAY_USD", 0)
+        cap = supervise_caps.day_cap(family, self._settings.number)
         runs = ((r.role, r.started_at, run_usd(self._sessions, r)) for r in self._sessions.list(settle=False))
         spent = supervise_caps.spent(family, runs, self._ledger(), now=self._clock(), tz=PARIS)
         if spent + usd > cap:

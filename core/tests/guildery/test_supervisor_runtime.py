@@ -165,6 +165,28 @@ class WakeOpens(Sup):
         self.assertEqual(w.status, "opened")
         self.assertIn("product board", self.prompt())
 
+    def test_the_inklyne_board_master_gets_its_context_prompt_after_boardmaster_md_the_self_one_does_not(self):
+        self.put("core/prompts/boardmaster.md", "You are the Board Master.\n")
+        self.put("core/prompts/boardmaster-context.md", "## Your board is Inklyne\nOnly its cards.\n")
+        self.wake("boardmaster-inklyne")
+        self.wake("boardmaster")
+        ink, own = self.prompt(0), self.prompt(1)
+        self.assertTrue(ink.startswith("You are the Board Master.\n"))
+        self.assertLess(ink.index("You are the Board Master."), ink.index("## Your board is Inklyne"))
+        self.assertLess(ink.index("Only its cards."), ink.index("## Memo"))
+        self.assertNotIn("Inklyne", own)
+        self.assertIn("bin/guildery supervise reassign ", ink)
+
+    def test_a_missing_board_master_context_prompt_is_a_stub_never_a_refusal(self):
+        self.put("core/prompts/boardmaster.md", "You are the Board Master.\n")
+        w = self.wake("boardmaster-inklyne")
+        self.assertEqual(w.status, "opened")
+        self.assertIn("product board", self.prompt())
+
+    def test_a_board_master_of_a_board_without_one_is_no_supervisor(self):
+        with self.assertRaises(ValueError):
+            self.wake("boardmaster-tempo")
+
     def test_the_board_master_is_a_fresh_session_each_wake(self):
         first = self.wake("boardmaster")
         self.end(self.svc.list()[0], cost=0.1)
@@ -376,6 +398,9 @@ class Caps(Sup):
     share family tm-<board> (SUP_TM_DAY_USD 5); boardmaster is apart (SUP_BM_DAY_USD 6)."""
     n = 0
 
+    def build_conf(self, extra):
+        self.build(SUP_CONF + extra + "\n")
+
     def spent(self, role, cost, at="2026-11-03T10:00:00+01:00", status="done"):
         self.n += 1
         self.put(f"runtime/sessions/old{self.n}.json", {"id": f"old{self.n}", "role": role, "agent": "claude", "model": "m", "status": status,
@@ -427,6 +452,19 @@ class Caps(Sup):
         self.assertEqual(w.cause, "capped")
         [e] = [e for e in self.capped() if e["family"] == "boardmaster"]
         self.assertEqual((e["spent"], e["cap"]), (6.0, 6.0))
+
+    def test_the_inklyne_board_master_is_capped_apart_at_its_own_cap_then_the_board_master_s(self):
+        self.spent("boardmaster", 5.0)
+        self.spent("boardmaster-inklyne", 2.5)
+        self.build_conf('SUP_BM_INKLYNE_DAY_USD="3"')
+        self.assertEqual(self.wake("boardmaster-inklyne").cause, "capped")   # 2.5 + the wake's 1 > 3
+        [e] = [e for e in self.capped() if e["family"] == "boardmaster-inklyne"]
+        self.assertEqual((e["spent"], e["cap"], e["board"]), (2.5, 3.0, "inklyne"))   # its incident is the Inklyne board's
+        self.assertEqual(self.wake("boardmaster").status, "opened")   # 5.0 + 1 of 6: its own cap, untouched by the other's spend
+
+    def test_without_its_own_key_the_inklyne_board_master_has_the_board_master_s_cap(self):
+        self.spent("boardmaster-inklyne", 4.5)
+        self.assertEqual(self.wake("boardmaster-inklyne").status, "opened")   # 4.5 + 1 <= 6
 
     def test_another_day_s_spend_does_not_count(self):
         self.spent("tm-self-1", 9.0, at="2026-11-02T23:59:00+01:00")

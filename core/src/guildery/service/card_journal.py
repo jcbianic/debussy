@@ -30,7 +30,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from ..domain import card_log, framing, limits
+from ..domain import card_log, framing, limits, supervise_caps
 from ..domain.card_log import Journal
 from ..domain.moment import PARIS
 from ..repository.git import Git, GitError
@@ -72,8 +72,8 @@ def _session_signer(home: Path, store: StateStore, environ: Mapping[str, str]) -
             return None
         rec = store.read(f"{SESSIONS_DIR}/{sid}.json")
         role = rec.get("role") if isinstance(rec, dict) else None
-        if role == "boardmaster":
-            return "boardmaster"
+        if isinstance(role, str) and supervise_caps.kind_of(role) == supervise_caps.BM:
+            return role
         if isinstance(role, str) and role.startswith("tm-") and _in_custody(home, store, role, cid):
             return role
         return None

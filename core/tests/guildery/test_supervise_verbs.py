@@ -78,7 +78,7 @@ class Verbs(Sup):
 
     def signer(self, env, cid):
         role = self.record(env["GUILDERY_SESSION_ID"])["role"]
-        return role if role == "boardmaster" or Custody(self.home, self.store).holder(cid) == role else None
+        return role if role.startswith("boardmaster") or Custody(self.home, self.store).holder(cid) == role else None
 
     def call(self, verb, environ=None, **kw):
         return self.verbs(environ).call(Call(verb, **kw))
@@ -1148,7 +1148,7 @@ class BoardMasterActs(Verbs):
 
 
 class ProductBoard(Verbs):
-    """An Inklyne card (journal context "inklyne") is held by tm-inklyne-1: a product card, no Board Master for its board."""
+    """An Inklyne card (journal context "inklyne") is held by tm-inklyne-1: a product card, its Board Master is boardmaster-inklyne."""
     acts = "talk"
 
     def setUp(self):
@@ -1172,13 +1172,56 @@ class ProductBoard(Verbs):
         self.assertFalse(told.exists())
         self.assertTrue((self.home / "runtime/land/improve-i1").exists())
 
-    def test_its_task_master_cannot_escalate_to_a_board_master_that_does_not_exist(self):
-        self.assertIn("no Board Master for board inklyne", self.refused("escalate", self.ink, text="i1 bloquée").reason)
+    def test_its_task_master_escalates_to_the_inklyne_board_master_not_the_self_one(self):
+        self.assertEqual(self.call("escalate", self.ink, text="i1 bloquée").code, 0)
+        self.assertEqual(len(list((self.home / "runtime/supervision/inbox/boardmaster-inklyne").glob("*.md"))), 1)
+        self.assertFalse((self.home / "runtime/supervision/inbox/boardmaster").exists())
+
+    def test_a_task_master_of_a_board_without_a_board_master_cannot_escalate(self):
+        self.registry("tm-tempo-1", "t1")
+        tempo = self.caller("S-tempo", "tm-tempo-1")
+        self.assertIn("no Board Master for board tempo", self.refused("escalate", tempo, text="t1 bloquée").reason)
         self.assertFalse((self.home / "runtime/supervision/inbox/boardmaster").exists())
 
     def test_the_board_master_holds_the_self_board_only(self):
         self.assertIn("custody", self.refused("look", self.bm, card="i1").reason)
         self.assertIn("tm-inklyne-1", self.refused("message", self.bm, to="tm-inklyne-1", text="x").reason)
+
+
+class InklyneBoardMaster(ProductBoard):
+    """boardmaster-inklyne holds the Inklyne board only (a card whose journal context is inklyne), as boardmaster holds the self one:
+    look, note, reassign on i1, message to tm-inklyne-N, a report of its own (board-inklyne.json), the day cap of its own."""
+    acts = "on"
+
+    def setUp(self):
+        super().setUp()
+        self.bmi = self.caller("S-bmi", "boardmaster-inklyne")
+
+    def test_it_looks_notes_and_reassigns_an_inklyne_card_and_signs_its_own_name(self):
+        self.assertEqual(self.call("look", self.bmi, card="i1").code, 0)
+        self.assertEqual(self.call("note", self.bmi, card="i1", topic="flag", text="x").code, 0)
+        self.assertEqual(json.loads((self.home / "memory/log/cards/i1.jsonl").read_text().splitlines()[-1])["by"], "boardmaster-inklyne")
+        self.assertEqual(self.call("reassign", self.bmi, card="i1", to="new").code, 0)
+
+    def test_a_self_card_is_not_in_its_custody_and_a_self_task_master_is_not_its_to_message(self):
+        self.card("c1")
+        self.assertIn("custody", self.refused("look", self.bmi, card="c1").reason)
+        self.assertIn("custody", self.refused("reassign", self.bmi, card="c1", to="new").reason)
+        self.assertIn("tm-self-1", self.refused("message", self.bmi, to="tm-self-1", text="x").reason)
+        self.assertEqual(self.call("message", self.bmi, to="tm-inklyne-1", text="x").code, 0)
+
+    def test_the_self_board_master_stays_out_of_the_inklyne_card(self):
+        self.assertIn("custody", self.refused("reassign", self.bm, card="i1", to="new").reason)
+
+    def test_its_report_is_board_inklyne_json_and_board_json_is_untouched(self):
+        self.put("runtime/supervision/board.json", {"last_digest": "abc"})
+        self.assertEqual(self.call("report", self.bmi, text="1 carte Inklyne.").code, 0)
+        self.assertEqual(json.loads((self.home / "runtime/supervision/board-inklyne.json").read_text())["report"], "1 carte Inklyne.")
+        self.assertEqual(json.loads((self.home / "runtime/supervision/board.json").read_text()), {"last_digest": "abc"})
+
+    def test_an_aside_is_held_by_its_own_day_cap(self):
+        self.build(runtime.SUP_CONF + 'SUP_BM_ACTS="on" SUP_BM_INKLYNE_DAY_USD="0.4" SUP_ASIDE_USD="0.5"\n')
+        self.assertIn("would pass the cap", self.refused("aside", self.bmi, card="i1", text="pourquoi ?").reason)
 
 
 class Propose(Verbs):
@@ -1230,6 +1273,12 @@ class Propose(Verbs):
         self.assertEqual({k: line[k] for k in ("card", "cause", "episodes", "title")},
                          {"card": "2026-11-03-d1", "cause": "run-silent", "episodes": [a, b], "title": "Borner bin/test (run-silent)"})
         self.assertEqual(self.results()[-1], ("propose", "ok"))
+
+    def test_the_inklyne_board_master_proposes_to_the_self_board_s_ideas_like_the_board_master(self):
+        bmi = self.caller("S-bmi", "boardmaster-inklyne")
+        a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")
+        self.assertEqual(self.call("propose", bmi, text=self.doc(a, b)).code, 0)
+        self.assertEqual(len(self.proposed), 1)
 
     def test_invented_or_foreign_evidence_is_dropped_from_the_idea_and_the_line(self):
         a, b = self.incident("c9:run-silent:1"), self.incident("c9:run-silent:2")

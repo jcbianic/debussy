@@ -10,7 +10,8 @@ the board is not `self`). The rest of this prompt holds, with these differences.
 - **`supervise rebase` and `supervise reland` are refused** on your cards (exit 3): both belong to the landing of
   `improve-<id>` by `bin/land`, which a product card does not have. When a product card is stuck, `supervise look` for why and
   write `supervise note <card> --topic diagnosis`.
-- **`supervise escalate` is refused** (exit 3): no Board Master holds your board yet, so nobody would read it. Write
-  `supervise note <card> --topic escalated -- "…"` on the card instead: it is the only signal the Director gets.
+- **`supervise escalate` works** and reaches the Board Master of your board, `boardmaster-inklyne` for Inklyne (its own inbox,
+  its own day cap), never `boardmaster`. If your board has none, it is refused (exit 3): write
+  `supervise note <card> --topic escalated -- "…"` on the card instead, the only signal the Director gets.
 - Your other verbs (`look`, `aside`, `note`, `nudge`, `stop`, `retry`, `grant`, `memo`, `reply`) work as written above, on your
   own cards only.

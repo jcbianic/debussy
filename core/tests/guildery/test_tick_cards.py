@@ -1291,6 +1291,52 @@ class Routed(RoutedCase):
                 self.assertIn("cards: d1 card-blocked, told to the governor", self.cards_log())
 
 
+class RoutedInklyne(RoutedCase):
+    """SUP-14 per board: an escalation follows its card's board (journal context): inklyne to boardmaster-inklyne's inbox, self to
+    boardmaster's; a board with no Board Master, or whose own is down, to the governor."""
+
+    def inbox(self, bm):
+        d = self.home / f"runtime/supervision/inbox/{bm}"
+        return sorted(d.glob("*.md")) if d.is_dir() else []
+
+    def blocked_card(self, cid, context=""):
+        self.armed(cid, context=context)
+        self.put_run(cid, id=f"r{cid}", status="running")
+        self.line(cid, "blocked", why="no network")
+
+    def test_a_blocked_inklyne_card_is_one_message_to_the_inklyne_board_master_only(self):
+        self.blocked_card("i1", "inklyne")
+        self.step()
+        self.step()
+        self.assertEqual((len(self.inbox("boardmaster-inklyne")), self.inbox("boardmaster"), self.mails()), (1, [], {}))
+        self.assertIn("cards: i1 card-blocked, told to the boardmaster-inklyne", self.cards_log())
+
+    def test_a_card_of_a_board_with_no_board_master_goes_to_the_governor(self):
+        self.blocked_card("t1", "tempo")
+        self.step()
+        self.assertEqual((self.inbox("boardmaster"), self.inbox("boardmaster-inklyne"), list(self.mails())), ([], [], ["card-blocked-t1.md"]))
+
+    def test_the_inklyne_board_master_down_sends_only_its_cards_to_the_governor(self):
+        self.put("runtime/supervision/boardmaster-inklyne-down.json", {"since": "x", "failures": 2})
+        self.blocked_card("d1")
+        self.blocked_card("i1", "inklyne")
+        self.step()
+        self.assertEqual((len(self.inbox("boardmaster")), self.inbox("boardmaster-inklyne"), list(self.mails())),
+                         (1, [], ["card-blocked-i1.md"]))
+
+    def test_an_inklyne_escalation_unread_past_the_delay_is_forwarded_from_its_own_inbox(self):
+        self.blocked_card("i1", "inklyne")
+        self.step()
+        [f] = self.inbox("boardmaster-inklyne")
+        self.now += timedelta(minutes=31)
+        self.step()
+        [(name, text)] = self.mails().items()
+        self.assertEqual(name, "card-blocked-i1.md")
+        self.assertIn("forwarded: boardmaster", text)
+        self.assertEqual(self.inbox("boardmaster-inklyne"), [])
+        self.assertTrue((f.parent / "forwarded" / f.name).is_file())
+
+
 class Forwarded(RoutedCase):
     """SUP-14: an escalation pending in the Board Master's inbox goes back to the governor, its mail as it was plus a
     `forwarded: boardmaster` line, and the file to inbox/boardmaster/forwarded/, when the route flips back to the governor or

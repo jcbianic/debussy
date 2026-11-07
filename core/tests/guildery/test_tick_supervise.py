@@ -606,6 +606,23 @@ class Liveness(WakeCase):
         self.tick(34, dry=True)
         self.assertTrue(self.lines()[0].endswith(", 0 woken, 1 held"), self.lines())
 
+    def test_an_inklyne_task_master_failing_twice_tells_the_inklyne_board_master_not_boardmaster(self):
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="Fix the product", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+        stream = self.home / f"runtime/logs/{self.svc.open('card-i1', 'build i1').id}.jsonl"
+        stream.write_text("{}\n")
+        os.utime(stream, (self.now.timestamp(), self.now.timestamp()))
+        self.tick(0)
+        ink = lambda: [l for l, _ in self.agent.launches if self.record(l.id)["role"] == "tm-inklyne-1"]   # noqa: E731
+        for minute in (21, 22):
+            self.tick(minute)
+            self.agent.finish(ink()[-1].id, rc=1, error=True)
+            self.svc.wait(ink()[-1].id)
+        self.tick(23)
+        [e] = [e for e in self.boards() if e["instance"] == "tm-inklyne-1"]
+        self.assertEqual((e["failures"], e["board"]), (2, "inklyne"))
+        self.assertEqual((len(self.inbox("boardmaster-inklyne")), self.inbox("boardmaster")), (1, []))
+
     def test_a_crash_right_after_a_failure_is_counted_does_not_count_it_twice(self):
         from unittest import mock
         self.tick(0)
@@ -823,7 +840,7 @@ class BoardMaster(BoardMasterCase):
         for k, error in enumerate([OSError("disk"), OSError("disk"), OSError("disk"), ValueError("bad line")]):
             with mock.patch.object(Supervision, "incidents", side_effect=error):
                 self.tick(k)
-        said = [l for l in self.log() if "incidents unreadable" in l]
+        said = [l for l in self.log() if "boardmaster incidents unreadable" in l]   # each Board Master says its own
         self.assertEqual(len(said), 2, said)
         self.assertIn("OSError: disk", said[0])
         self.assertIn("ValueError: bad line", said[1])
@@ -836,6 +853,46 @@ class BoardMaster(BoardMasterCase):
         for h in range(24):
             self.tick(h * 60)
         self.assertEqual((self.bms(), self.state()), ([], None))
+
+
+class InklyneBoardMaster(BoardMasterCase):
+    """SUP_BM on: i1 (context inklyne) wakes boardmaster-inklyne on its own state and files, apart from boardmaster's."""
+
+    def setUp(self):
+        super().setUp()
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="Fix the product", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+
+    def wakes_of(self, role):
+        return [launch for launch, _ in self.agent.launches if self.record(launch.id)["role"] == role]
+
+    def events(self, kind):
+        out = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            out += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == kind]
+        return out
+
+    def test_it_wakes_on_its_own_cards_with_its_own_state_while_boardmaster_wakes_on_its_own(self):
+        self.tick(0)
+        [mine] = self.wakes_of("boardmaster-inklyne")
+        [theirs] = self.bms()
+        self.assertIn("i1", mine.prompt_file.read_text())
+        self.assertNotIn("d1", mine.prompt_file.read_text())
+        self.assertNotIn("i1", theirs.prompt_file.read_text())
+        doc = json.loads((self.home / "runtime/supervision/boardmaster-inklyne.json").read_text())
+        self.assertEqual((doc["run"], doc["status"]), (mine.id, "running"))
+        self.assertEqual(self.state()["run"], theirs.id)
+
+    def test_two_failures_raise_its_own_incident_and_down_flag_not_boardmaster_s(self):
+        self.tick(0)
+        for minute in (0, 1):
+            self.agent.finish(self.wakes_of("boardmaster-inklyne")[-1].id, rc=1, error=True)
+            self.svc.wait(self.wakes_of("boardmaster-inklyne")[-1].id)
+            self.tick(minute + 1)
+        [e] = [e for e in self.events("incident.board") if e.get("instance") == "boardmaster-inklyne"]
+        self.assertEqual((e["cause"], e["failures"], e["board"]), ("supervisor-failed", 2, "inklyne"))
+        self.assertTrue((self.home / "runtime/supervision/boardmaster-inklyne-down.json").exists())
+        self.assertFalse((self.home / "runtime/supervision/boardmaster-down.json").exists())
 
 
 class BoardMasterLiveness(BoardMasterCase):
@@ -946,6 +1003,17 @@ class BoardMasterNoCard(BoardMasterCase):
         self.assertIn("reason: urgent: inbox (1)", launch.prompt_file.read_text())
 
 
+class InklyneInboxNoCard(BoardMasterCase):
+    def test_a_message_to_the_inklyne_board_master_wakes_it_with_no_orchestrated_card_at_all(self):
+        (self.home / "memory/log/cards/d1.jsonl").unlink()
+        self.tick(0)
+        self.beat(conf=WAKE_CONF.format(self.mode))._ports.supervision.post("boardmaster-inklyne", "Director: how is Inklyne?", sender="director")
+        for k in range(1, 4):
+            self.tick(k)
+        [launch] = [l for l, _ in self.agent.launches if self.record(l.id)["role"] == "boardmaster-inklyne"]
+        self.assertIn("reason: urgent: inbox (1)", launch.prompt_file.read_text())
+
+
 class BoardMasterDry(BoardMasterCase):
     bm = "dry"
 
@@ -984,7 +1052,37 @@ class BoardMasterDry(BoardMasterCase):
         path.write_text(json.dumps({**doc, "failures": 1}))   # tm-inklyne-1 changes, and i1 closes
         self.line("i1", "answer", "director", verdict="close")
         self.tick(61)
-        self.assertEqual(len([l for l in self.log() if "would wake" in l]), 1)
+        self.assertEqual(len([l for l in self.log() if "would wake boardmaster (" in l]), 1)
+
+    def test_the_inklyne_board_master_has_its_own_brief_with_its_cards_and_task_master_only(self):
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="Fix the product", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+        self.tick(0)
+        self.assertIn("supervise: would wake boardmaster-inklyne (changed: 1 live)", self.log())
+        brief = (self.home / "runtime/supervision/briefs/boardmaster-inklyne.md").read_text()
+        self.assertTrue(brief.startswith("## Wake boardmaster-inklyne · "), brief)
+        self.assertIn("i1", brief)
+        self.assertIn("tm-inklyne-1", brief)
+        self.assertNotIn("d1", brief)
+        self.assertNotIn("tm-self-1", brief)
+        self.assertIn("boardmaster-inklyne 0/", brief)
+        self.assertNotIn("i1", (self.home / "runtime/supervision/briefs/boardmaster.md").read_text())
+
+    def test_each_board_master_s_open_episodes_are_its_own_board_s(self):
+        self.line("i1", "armed", "engine", mode="orchestrated", idea="Fix the product", context="inklyne")
+        self.line("i1", "answer", "director", verdict="go")
+        stream = self.home / f"runtime/logs/{self.svc.open('card-i1', 'build i1').id}.jsonl"
+        stream.write_text("{}\n")
+        os.utime(stream, (self.now.timestamp(), self.now.timestamp()))
+        self.tick(0)
+        self.now = self.t0 + timedelta(minutes=61)   # both runs silent since t0 (no stream touched): one open run-silent episode each
+        self.go(conf=WAKE_CONF.format(self.mode) + BM_CONF.format(self.bm))
+        own = (self.home / "runtime/supervision/briefs/boardmaster.md").read_text()
+        ink = (self.home / "runtime/supervision/briefs/boardmaster-inklyne.md").read_text()
+        self.assertIn("d1 run-silent since", own)
+        self.assertNotIn("i1 run-silent", own)
+        self.assertIn("i1 run-silent since", ink)
+        self.assertNotIn("d1 run-silent", ink)
 
     def test_an_inbox_message_is_said_once_not_every_tick(self):
         self.tick(0)

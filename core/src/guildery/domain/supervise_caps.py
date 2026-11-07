@@ -7,7 +7,9 @@
     RULES[verb]           the Rule: who, the classes, the caps, the text limit, the arguments it needs
     kind_of(role)         tm for a tm-<board>-<n>, boardmaster for the Board Master, "" for any other role
     board_of(role)        the board of a tm-<board>-<n> (self for the Board Master), "" for any other role
-    family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), boardmaster
+    bm_of(board)          the Board Master's role of a board: boardmaster (self), boardmaster-<board>
+    family_of(role)       whose daily cap a role spends: tm-<board> (its task-masters and dispatch-<board>), a Board Master (itself)
+    day_cap(family, number)   that family's daily cap in USD (SUP_TM_DAY_USD, SUP_BM_DAY_USD, SUP_BM_<BOARD>_DAY_USD)
     spent(family, runs, lines, now=…, tz=…)   what a family spent in the Paris day of `now` (runs and ledger costs)
     settled(lines)        the ledger's lines without the pending ones a final line (same `hold`) superseded
     aside_tier(flag, agent=…, …)   fork or digest: which tier an aside takes (SUP_ASIDE_FORK and the card's last run)
@@ -62,7 +64,7 @@ or a budget):
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, tzinfo
@@ -76,7 +78,7 @@ PENDING = "pending"   # a ledger line's result while its verb's turn runs (an as
 NUDGE = ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving")
 REBASE = ("blocked", "restarts-spent", "land-stuck", "stopped")   # the classes with no run to wait for: the card's branch is free to rebase
 _WHO = {TM: "a task-master", BM: "the Board Master"}
-BM_BOARDS = ("self",)   # the boards that have a Board Master
+BM_BOARDS = ("self", "inklyne")   # the boards that have a Board Master: boardmaster (self), boardmaster-<board> (the others)
 
 
 @dataclass(frozen=True)
@@ -143,9 +145,15 @@ def acts_refusal(verb: str, kind: str, flag: str) -> str:
     return f"{verb}: held by SUP_BM_ACTS={flag} (the Board Master's {verb} needs {need}; its acts stay off until SUP-14)"
 
 
+def bm_of(board: str) -> str:
+    """The Board Master's role of `board`: boardmaster for self, boardmaster-<board> for another."""
+    return BM if board == "self" else f"{BM}-{board}"
+
+
 def kind_of(role: str) -> str:
-    """tm for a task-master's role (tm-<board>-<n>), boardmaster for the Board Master, "" for any other."""
-    if role == BM:
+    """tm for a task-master's role (tm-<board>-<n>), boardmaster for a Board Master's (boardmaster, boardmaster-<board> of
+    BM_BOARDS), "" for any other."""
+    if role in map(bm_of, BM_BOARDS):
         return BM
     if role.startswith("tm-") and role.count("-") >= 2:
         return TM
@@ -153,21 +161,30 @@ def kind_of(role: str) -> str:
 
 
 def board_of(role: str) -> str:
-    """The board of a task-master's role (tm-<board>-<n>), "self" for the Board Master, "" for any other."""
-    if role == BM:
-        return "self"
+    """The board of a task-master's role (tm-<board>-<n>) or a Board Master's (boardmaster: self), "" for any other."""
+    if kind_of(role) == BM:
+        return role.removeprefix(BM).removeprefix("-") or "self"
     return role[3:].rsplit("-", 1)[0] if kind_of(role) == TM else ""
 
 
 def family_of(role: str) -> str:
-    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, boardmaster -> boardmaster, else ""."""
-    if role == BM:
+    """Whose daily cap a role spends: tm-<board>-<n> and dispatch-<board> -> tm-<board>, a Board Master -> itself, else ""."""
+    if kind_of(role) == BM:
         return role
     if role.startswith("dispatch-") and len(role) > len("dispatch-"):
         return "tm-" + role[len("dispatch-"):]
     if role.startswith("tm-") and role.count("-") >= 2:
         return role.rsplit("-", 1)[0]
     return ""
+
+
+def day_cap(family: str, number: Callable[[str, float], float]) -> float:
+    """The daily cap of `family` in USD: SUP_TM_DAY_USD for a tm-<board>, SUP_BM_DAY_USD for boardmaster, SUP_BM_<BOARD>_DAY_USD
+    for boardmaster-<board> (the Board Master's when unset); `number(key, default)` reads the settings."""
+    if kind_of(family) != BM:
+        return number("SUP_TM_DAY_USD", 0)
+    board = board_of(family)
+    return number("SUP_BM_DAY_USD", 0) if board == "self" else number(f"SUP_BM_{board.upper()}_DAY_USD", number("SUP_BM_DAY_USD", 0))
 
 
 def spent(family: str, runs: Iterable[tuple[str, str, float]], lines: Iterable[dict], *, now: datetime, tz: tzinfo) -> float:

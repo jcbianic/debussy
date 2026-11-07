@@ -31,9 +31,10 @@ def refusal(verb, lines=(), kind="tm", cls="moving", by="tm-self-1", card="c1", 
 
 class Boards(unittest.TestCase):
     def test_board_of_a_role(self):
-        self.assertEqual([supervise_caps.board_of(r) for r in ("tm-self-1", "tm-inklyne-12", "boardmaster", "dispatch-self", "")],
-                         ["self", "inklyne", "self", "", ""])
-        self.assertEqual(supervise_caps.BM_BOARDS, ("self",))
+        self.assertEqual([supervise_caps.board_of(r) for r in ("tm-self-1", "tm-inklyne-12", "boardmaster", "boardmaster-inklyne", "dispatch-self", "")],
+                         ["self", "inklyne", "self", "inklyne", "", ""])
+        self.assertEqual(supervise_caps.BM_BOARDS, ("self", "inklyne"))
+        self.assertEqual([supervise_caps.bm_of(b) for b in ("self", "inklyne")], ["boardmaster", "boardmaster-inklyne"])
 
     def test_rebase_and_reland_are_refused_on_a_product_card_naming_the_draft_pr(self):
         for verb, cls in (("rebase", supervise_caps.REBASE[0]), ("reland", "land-stuck")):
@@ -49,8 +50,9 @@ class Boards(unittest.TestCase):
             self.assertEqual(refusal(verb, by="tm-inklyne-1", card_board="inklyne"), "")
 
     def test_escalate_by_a_board_without_a_board_master_is_refused_saying_so(self):
-        self.assertIn("no Board Master for board inklyne", refusal("escalate", cls="", by="tm-inklyne-1"))
+        self.assertIn("no Board Master for board tempo", refusal("escalate", cls="", by="tm-tempo-1"))
         self.assertEqual(refusal("escalate", cls="", by="tm-self-1"), "")
+        self.assertEqual(refusal("escalate", cls="", by="tm-inklyne-1"), "")
 
 
 class Roles(unittest.TestCase):
@@ -74,8 +76,8 @@ class Roles(unittest.TestCase):
         self.assertNotEqual(refusal("look", kind="dispatch"), "")
 
     def test_kind_of_a_role(self):
-        self.assertEqual([supervise_caps.kind_of(r) for r in ("tm-self-1", "boardmaster", "dispatch-self", "", "card-c1")],
-                         ["tm", "boardmaster", "", "", ""])
+        self.assertEqual([supervise_caps.kind_of(r) for r in ("tm-self-1", "boardmaster", "boardmaster-inklyne", "boardmaster-tempo", "dispatch-self", "", "card-c1")],
+                         ["tm", "boardmaster", "boardmaster", "", "", "", ""])
 
     def test_the_default_episode_is_the_card_its_class_and_key(self):
         c = CardClass("c1", "run-silent", "R7", None, True)
@@ -250,8 +252,15 @@ class Spend(unittest.TestCase):
     """family_of and spent: whose daily cap a role spends, and what that family spent in a Paris day (pure)."""
 
     def test_the_family_of_a_role(self):
-        self.assertEqual([supervise_caps.family_of(r) for r in ("tm-self-1", "dispatch-self", "boardmaster", "card-c1", "tm-")],
-                         ["tm-self", "tm-self", "boardmaster", "", ""])
+        self.assertEqual([supervise_caps.family_of(r) for r in ("tm-self-1", "dispatch-self", "boardmaster", "boardmaster-inklyne", "card-c1", "tm-")],
+                         ["tm-self", "tm-self", "boardmaster", "boardmaster-inklyne", "", ""])
+
+    def test_the_day_cap_of_a_family(self):
+        def cap(family, **conf):
+            return supervise_caps.day_cap(family, lambda key, default: conf.get(key, default))
+        conf = {"SUP_TM_DAY_USD": 5, "SUP_BM_DAY_USD": 6, "SUP_BM_INKLYNE_DAY_USD": 3}
+        self.assertEqual([cap(f, **conf) for f in ("tm-self", "tm-inklyne", "boardmaster", "boardmaster-inklyne")], [5, 5, 6, 3])
+        self.assertEqual(cap("boardmaster-inklyne", SUP_BM_DAY_USD=4), 4)   # no key of its own: the Board Master's
 
     def test_the_spend_of_a_paris_day_is_the_runs_and_the_ledger_s_costs(self):
         runs = [("tm-self-1", "2026-11-05T09:00:00+01:00", 1.0), ("dispatch-self", "2026-11-05T00:30:00+01:00", 0.25),
