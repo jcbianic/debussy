@@ -3,8 +3,6 @@
   "about": "Who leads which conversation and which department a role belongs to (proposal 2026-10-05-d25). guildery.domain.policy reads it (Policy.from_docs: a malformed file is refused, never replaced by a built-in copy). threads: per thread prefix (a subject '<prefix>-…', the longest prefix wins: grill-topic before grill), lead = the department that answers when the first message named no one (a departments/roster.json id, 'committee', or 'owner': the department a dept-<id> names; for a topic grill, its owner, on the page the one its bridge/grills/<name>.subject.json names, else the first of topic_owners, else the governor), holds = the lead answers even when the first message went to another voice (a message sent to the governor in it goes to the lead), voices = who can speak in it besides the departments that already did (the page's voice picker and « @<id> »). roles: ordered [regex, dept, item] rows for a session record without a scope (policy role_scope): a role's department is the dept of the first row with a dept whose regex matches its start, its item the item of the first row with an item whose regex matches, {0}, {1}… its groups. topic_owners: the departments that hold topic grills (bin/grill keeps its own copy). issue_gestures: the board's gestures on an « À construire » card, each to its department.",
   "threads": {
     "scope": {"lead": "product", "holds": true, "voices": ["product", "tech", "qa", "marketing"]},
-    "grill": {"lead": "product", "holds": true, "voices": ["product", "tech", "qa", "design", "security", "marketing"]},
-    "grill-topic": {"lead": "owner", "voices": ["product", "tech", "qa", "design", "security", "marketing"]},
     "proposal": {"lead": "ops", "voices": []},
     "dept": {"lead": "owner", "voices": []},
     "committee": {"lead": "committee", "voices": []}
@@ -14,11 +12,7 @@
     ["(build|fix)-", "tech", null],
     ["review-(\\d+)$", null, "pr-{0}"],
     ["review-", "qa", null],
-    ["release-review-(.+)$", null, "review-{0}"],
-    ["release-review-", "qa", null],
-    ["(grill|straighten|postmortem)-(.+)$", null, "{0}-{1}"],
-    ["grill-", "product", null],
-    ["straighten-", "devops", null],
+    ["(postmortem)-(.+)$", null, "{0}-{1}"],
     ["governor$", "governor", null],
     ["brief-(.+)$", null, "ask-{0}"],
     ["brief-", "governor", null],

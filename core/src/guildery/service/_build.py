@@ -7,13 +7,12 @@
 Effort (improve-2026-10-05-d5): without --effort in the spawn opts, from the issue's effort:* label against the console's
 BUILD_EFFORT (E) on low<medium<high<xhigh<max: effort:small one step below E, effort:medium or no label (gh failing
 included) E, effort:large/epic one step above, bounded to low and max. A --effort given here wins. Not for --deps.
-Delivery mode (DELIVERY_BASE): --release defaults to it, it alone is taken without the release/ prefix, no grill gate, and
+Delivery mode (DELIVERY_BASE): --release defaults to it, it alone is taken without the release/ prefix, and
 the Guildery only fetches origin/<base>: absent, exit 3, never created nor pushed. Otherwise --release defaults to
-RELEASE_BRANCH; a release branch that doesn't exist yet is cut from origin/main and pushed (the Guildery owns release/*),
-refused while the release's grill hasn't passed (bin/grill gate: exit 4). auto/<date>[-<n>]: cut from origin/main the same
-way, no grill gate; --routine <id> (auto/* only) names the objective of core/etc/routines.json whose file scope the
+RELEASE_BRANCH; a release branch that doesn't exist yet is cut from origin/main and pushed (the Guildery owns release/*). auto/<date>[-<n>]: cut from origin/main the same
+way; --routine <id> (auto/* only) names the objective of core/etc/routines.json whose file scope the
 builder may touch besides AUTO_PATHS. --deps <YYYY-MM>: the open Dependabot frontend/backend PRs onto main, taken together
-on deps/<YYYY-MM>, no grill gate; session deps-<YYYY-MM>.
+on deps/<YYYY-MM>; session deps-<YYYY-MM>.
 Where (operating/workers.json build.where): `cloud` or `local` (absent or another value: local). In the cloud the
 worktree is only the launch point: its branch is pushed (on a relaunch it follows what the cloud session pushed,
 fast-forward only), `guildery spawn --cloud` starts the session from it, and the prompt carries norms/L5-quality.md.
@@ -58,7 +57,7 @@ class _Stop(Exception):
 
 def build(ch: Chantiers, argv: list) -> int:
     """The exit code of bin/build: `guildery spawn`'s own once the worktree is there; 1 a missing argument, 2 a bad option,
-    3 nothing to build (delivery base absent, no Dependabot PR, gh failing), 4 the grill comes first, 5 the cloud branch
+    3 nothing to build (delivery base absent, no Dependabot PR, gh failing), 5 the cloud branch
     cannot follow origin."""
     try:
         return _build(ch, list(argv))
@@ -179,9 +178,6 @@ def _build(ch: Chantiers, argv: list) -> int:
             raise _Stop(2, f"no objective `{routine}` in {cfg.catalogue}")
         scope = " ".join(_scope(objective))
     wt = ch.worktrees / branch
-    if not release.startswith("auto/") and not delivery:
-        if ch._call([str(ch.bin / "grill"), "gate", release]) != 0:
-            raise _Stop(4, f"refusing to build #{issue} on {release}: its grill comes first")
     if delivery:
         # The delivery base is the product's: fetched, never created nor pushed.
         if sh("fetch", "-q", "origin", release)[0]:

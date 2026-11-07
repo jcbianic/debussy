@@ -1,14 +1,7 @@
 """_tick_chores — the steps between the kill-switch and the drive that need no agent (private to `heartbeat`).
 
-  release-merge 3'  each approve waiting in the governor's box (`verdict: approve` + `pr:`) goes to the release merge first
-                    (proposal 2026-10-08-d15): merged, one reply in its thread and the message to processed/; refused or
-                    error, it stays for the governor's turn, one try per message (runtime/release-merge.tried)
-  publish       3'  a release merged into main gets its images, its tag and its GitHub release as a draft by script
-                    (`bin/publish scan`, in the background); what it refused or failed and the governor was not told is one
-                    mail, `[@publish] publication <x.y.z> : …`. Module `publish`
   follow        4c  after the turns: a quota unknown stops here; a --followup goes on to a full tick only if agent mail
                     arrived while the governor ran (runtime/governor.pending is the mail it was woken for)
-  sweep         5   bin/sweep: the stalled work of the open PRs becomes mail (dedup'd per trigger)
   disk          5   under DISK_WARN_GIB free GiB on /, one `from: disk` mail to the governor per 24 h (nothing is purged here)
   brief         5a  bin/brief scan: a reader session for each new open ask (the Director's decision cards)
 """
@@ -45,92 +38,6 @@ def _body(path: Path) -> str:
 
 
 
-def release_merge(p: Pass, x: Ports) -> None:
-    box = p.inbox / "to-governor"
-    tried, taken = p.runtime / "release-merge.tried", p.runtime / "to-governor.spawned"
-    tried_names, taken_paths = set(_lines(tried)), set(_lines(taken))
-    todo: list[Path] = []
-    keep: list[str] = []
-    for f in sorted(box.glob("*.md")):
-        meta = frontmatter(f)
-        if meta.get("verdict") != "approve" or not re.fullmatch(r"[0-9]+", meta.get("pr", "")):
-            continue
-        if f.name in tried_names:
-            keep.append(f.name)
-            continue
-        if any(line.startswith("Note : ") for line in _body(f).split("\n")):
-            continue
-        if str(f) in taken_paths:
-            continue
-        todo.append(f)
-    p.step(f"3' release-merge: {len(todo)} approve(s) for bin/release-merge, {len(keep)} refused already (the governor's)")
-    for f in todo:
-        meta = frontmatter(f)
-        pr = meta["pr"]
-        if p.dry:
-            p.act(p.bin / "release-merge", pr)
-            keep.append(f.name)
-            continue
-        try:
-            r = x.merge(int(pr))
-            status, base, sha, reasons, error = r.status, r.base, r.sha, r.reasons, r.error
-        except Exception as e:
-            status, base, sha, reasons, error = "error", "", "", (), str(e)
-        if status == "error":
-            code, last = 2, error or ""
-        elif status == "refused":
-            code, last = 1, f"refused #{pr} → {base}: " + "; ".join(reasons)
-        else:
-            code, last = 0, f"merged #{pr} → {base} ({sha[:8]})"
-        if code == 0 and status not in ("holds",):
-            ch = meta.get("channel", "")
-            stamp = p.clock().astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
-            p.write(p.outbox / f"{stamp}-release-merge-{pr}.md",
-                    f"---\nfrom: governor\nthread: {meta.get('thread', '')}\nreply_to: {meta.get('message_id', '')}\nmodel: bin/release-merge\n"
-                    + (f"channel: {ch}\n" if ch else "") + f"---\n#{pr} intégrée dans {base} ({sha[:8]}).\n")
-            p.move(f, p.inbox / "processed")
-            p.log(f"release-merge: #{pr} merged into {base} ({sha[:8]}), {f.name} processed")
-        else:
-            keep.append(f.name)
-            p.log(f"release-merge: #{pr} left to the governor (exit {code}): {last}")
-    if keep:
-        p.write(tried, "".join(f"{n}\n" for n in keep))
-    elif tried.exists():
-        p.remove(tried)
-
-
-def publish(p: Pass, x: Ports) -> None:
-    if not p.module_on("publish"):
-        p.step("3' publish: module off")
-        return p.log("no publish: module off (MODULES_OFF)")
-    p.step("3' publish: module on")
-    d = p.runtime / "publish"
-    for st in sorted(d.glob("*.json")):
-        try:
-            doc = json.loads(st.read_text())
-            v, status, at = str(doc.get("version") or ""), str(doc.get("status") or ""), str(doc.get("at") or "")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if status not in ("refused", "failed"):
-            continue
-        told = d / f"{v}.told"
-        if (told.read_text().rstrip("\n") if told.exists() else "") == at:
-            continue
-        text = (f"---\nfrom: publish\nrelease: {v}\nat: {p.iso()}\n---\n"
-                f"[@publish] publication {doc.get('version')} : {doc.get('status')} sur {(doc.get('sha') or '')[:8]} : "
-                f"{' ; '.join(str(r) for r in (doc.get('reasons') or []))}")
-        tail = doc.get("tail") or []
-        if tail:
-            text += "\n\nFin du log (runtime/logs/publish.log) :\n```\n" + "\n".join(str(t) for t in tail) + "\n```"
-        p.post("governor", f"publish-{v}", text + "\n")
-        p.write(told, f"{at}\n")
-        p.log(f"publish: {v} {status}, told to the governor")
-    argv = ["nohup", str(p.bin / "publish"), "scan"]
-    if p.dry:
-        return p.act(*argv, "&")
-    x.background(argv, p.logs / "publish.log")
-
-
 def follow(p: Pass, x: Ports) -> bool:
     """4c. True when the pass ends here."""
     if p.var("quota_unknown"):
@@ -146,22 +53,6 @@ def follow(p: Pass, x: Ports) -> bool:
         p.step("4c followup: new agent mail: full tick")
         p.log("followup: new agent mail while the governor ran")
     return False
-
-
-def sweep(p: Pass, x: Ports) -> None:
-    p.step("5 sweep: always")
-    if p.dry:
-        return p.act(p.bin / "sweep")
-    try:
-        rc = x.sweep()
-    except Exception as e:
-        p.append_log(f"sweep: {e}")
-        rc = 1
-    if rc:
-        p.log(f"sweep failed rc={rc}")
-
-
-_DF = ["df", "-B1", "--output=avail", "/"]
 
 
 def free_gib(x: Ports) -> str:

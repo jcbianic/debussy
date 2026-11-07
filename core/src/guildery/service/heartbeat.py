@@ -45,17 +45,16 @@ _STEPS: dict[str, Callable] = {
     "land": _tick_land.land, "pr": _tick_land.pr,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
     "cards": _tick_cards.cards,
-    "supervise": _tick_supervise.supervise, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
+    "supervise": _tick_supervise.supervise,
     "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
-    "sweep": _tick_chores.sweep, "disk": _tick_chores.disk, "brief": _tick_chores.brief,
-    "release-steps": _tick_release.release_steps, "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
+    "disk": _tick_chores.disk, "brief": _tick_chores.brief,
+    "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
     "dispatch-again": _tick_turns.dispatch_again, "gate": _tick_gate.gate,
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
 PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "pr", "pause", "build", "cards", "supervise",
-        "release-merge",
-        "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
+        "quota", "spawn-queue", "dispatch", "follow", "disk", "brief", "stacks", "drive",
         "dispatch-again", "gate")
 
 
@@ -137,11 +136,6 @@ class Heartbeat:
                 return 127, "", str(e)
             return r.returncode, r.stdout, r.stderr
 
-        def sweep() -> int:
-            def inherited(argv: list) -> int:
-                return subprocess.run(argv, env=env).returncode
-            return get_prs().chantiers(call=inherited, out=lambda t: (p.out.write(t + "\n"), p.out.flush()), err=p.append_log).sweep()
-
 
         def cards_journal():
             from guildery.service.card_journal import CardJournal
@@ -169,7 +163,7 @@ class Heartbeat:
                       verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
                       cards=cards_journal(), merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
-                      stack_listing=stack_listing, sweep=sweep, child=child)
+                      stack_listing=stack_listing, child=child)
         from guildery.service.supervision import Supervision
         ports.supervision = Supervision(home, store, settings, ports.cards, sessions, clock=p.clock)
         from guildery.service.custody import Custody, slots_of

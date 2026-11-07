@@ -4,15 +4,15 @@
  "layers": [
   {"layer": "data", "paths": [
     "runtime/", "memory/log/", "memory/journal/",
-    "bridge/inbox/", "bridge/outbox/", "bridge/asks.md", "bridge/briefs/", "bridge/grills/",
-    "bridge/release-reviews/", "bridge/straighten/", "bridge/archives/", "bridge/meetings/",
+    "bridge/inbox/", "bridge/outbox/", "bridge/asks.md", "bridge/briefs/",
+    "bridge/archives/", "bridge/meetings/",
     "bridge/conversations/",
     "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/DISCORD_OFF", "operating/VOICE_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
     "state/", "instance/*/data/", "instance/*/clones/", "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
     "operating/production.json", "operating/skin.json", "operating/imagery/"]},
   {"layer": "instance", "paths": [
     "instance/",
-    "core/etc/routines.json", "core/etc/workflows.json", "core/etc/pipeline.json",
+    "core/etc/routines.json", "core/etc/workflows.json",
     "core/etc/improvement-themes.json", "core/etc/modules.json"]},
   {"layer": "instance", "paths": ["README.md", "docs/adr/"],
    "note": "mixed: the Guildery's design and its decisions record the engine's founding choices too (heartbeat, runtime, postures); the slice that moves them leaves the engine its own README and ADRs"},
@@ -21,8 +21,8 @@
   {"layer": "engine", "paths": ["guildery.conf"],
    "note": "mixed: the engine's settings and the Guildery's own values (the product's checkout and repository, PRODUCT_*, RELEASE_NOTES_URL, the Discord channel) until slice 4 moves them to its instance.conf"},
   {"layer": "engine", "paths": [
-    "core/etc/proofs.json", "core/prompts/department.md", "core/prompts/topic-griller.md",
-    "core/prompts/reviewer.md", "core/prompts/release-reviewer.md"],
+    "core/etc/proofs.json", "core/prompts/department.md",
+    "core/prompts/reviewer.md"],
    "note": "mixed: engine files with the product's shape written in (its repository in gh commands, its docs and CLAUDE.md, its proof kind); counted in the debt until the instance supplies it"},
   {"layer": "engine", "paths": [
     "core/", "extensions/", "bin", "docs/",
