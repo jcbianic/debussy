@@ -10,7 +10,8 @@ import type { ServicesVersions } from "../utils/services";
 const { can, act, busy } = useSwitches();
 const { cards } = useConsole();
 const gw = useGateway();
-const { view: versions } = useServicesVersions();
+const { view: versions, read: readVersions } = useServicesVersions({ poll: false });
+onMounted(readVersions);
 const buildId = useRuntimeConfig().public.buildId as string | undefined;
 const rows = computed(() => serviceRows(versions.value, buildId));
 const rebuildable = computed(() => canRebuild(versions.value, buildId));
@@ -23,9 +24,9 @@ const restarting = ref(false);
 const rebuilding = ref(false);
 const open = computed({ get: () => asking.value !== null, set: (v: boolean) => { if (!v) { asking.value = null; askingBuild.value = false; } } });
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-// Le sondage de useServicesVersions est d'une minute : pendant l'attente d'une reconstruction on relit la vue à chaque essai (une panne laisse la dernière vue).
+// Le sondage de useServicesVersions est de 10 minutes : pendant l'attente d'une reconstruction on relit la vue à chaque essai (une panne laisse la dernière vue) ; avec le build de la console, sinon la passerelle ne dit plus rien de `console.stale`.
 async function reread() {
-  try { versions.value = await gw.get<ServicesVersions>("/api/services"); } catch { /* garde la dernière vue */ }
+  try { versions.value = await gw.get<ServicesVersions>("/api/services", consoleQuery(buildId)); } catch { /* garde la dernière vue */ }
 }
 function ask(unit: ServiceUnit, build = false) { askingBuild.value = build; asking.value = unit; }
 async function restart() {

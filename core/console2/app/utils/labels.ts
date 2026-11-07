@@ -420,7 +420,10 @@ export const L = {
   // Instance › Machine › Services : redémarrer la console v2 et la passerelle (commande `services-restart`). Le tick se réveille par « Réveiller le governor » (switches.wake).
   services: { title: "Services", intro: "Le commit sur lequel tourne chaque pièce, face au dernier commit disponible sur le distant ; redémarrer la console ou la passerelle sans passer par un terminal.",
     runsOn: "Tourne sur", latest: "Dernier commit disponible", remoteHint: "origin/main", unknown: "inconnu", lastFetch: "(dernier fetch)", unavailable: "indisponible",
-    same: "à jour", ahead: (n: number) => `en avance de ${n}`, behind: (n: number) => `en retard de ${n}`, gap: "écart inconnu", restart: "Redémarrer", cancel: "Annuler", working: "Redémarrage…",
+    same: "à jour", ahead: (n: number) => `en avance de ${n}`, behind: (n: number) => `en retard de ${n}`, gap: "écart inconnu",
+    lag: (n: number | null) => (n === null ? "En retard" : `${n} ${plural(n, "commit", "commits")} de retard`),
+    lagAria: (n: number | null) => `${n === null ? "Instance en retard" : `Instance en retard de ${n} ${plural(n, "commit", "commits")}`} sur origin/main. Ouvrir Machine`,
+    restart: "Redémarrer", cancel: "Annuler", working: "Redémarrage…",
     unit: { console2: "Console", gateway: "Passerelle", core: "Cœur et tick" } as Record<string, string>,
     unitHint: { console2: "La console web (Nuxt).", gateway: "La passerelle Python entre la console et Guildery.",
       core: "Le code du checkout, relu à chaque passage du tick : « Réveiller le governor » (Interrupteurs) le relance, il n'y a rien à redémarrer." } as Record<string, string>,
