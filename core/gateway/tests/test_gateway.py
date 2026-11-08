@@ -1,3 +1,5 @@
+import time
+
 from fastapi.testclient import TestClient
 
 from debussy.kernel.caller import Caller
@@ -288,7 +290,7 @@ def test_update_check_lists_the_versions_published_above_the_running_one(world):
     c = client(world)
     assert c.get("/instance/update").json()["up_to_date"] is True
     world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
-    j = c.get("/instance/update").json()
+    j = c.get("/instance/update", params={"fresh": True}).json()
     assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
 
 
@@ -329,3 +331,30 @@ def test_bare_there_is_no_instance_to_keep(world):
     c = client(world)
     assert c.post("/instance/session", json={"text": "x"}).status_code == 404
     assert c.post("/instance/restart").status_code == 404
+
+
+def test_update_gives_the_last_check_and_a_fresh_one_on_demand(world):
+    c = client(world)
+    world.published[:] = ["0.1.0"]
+    assert c.get("/instance/update").json()["behind"] == ["0.1.0"]  # nothing known yet: checked now
+    world.published[:] = ["0.1.0", "0.2.0"]
+    assert c.get("/instance/update").json()["behind"] == ["0.1.0"]  # the last check, as the gateway keeps it
+    assert c.get("/instance/update", params={"fresh": True}).json()["behind"] == ["0.1.0", "0.2.0"]
+
+
+def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(world, caplog):
+    world.published[:] = ["0.3.0"]
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0.02)):
+        for _ in range(100):
+            if world.instance._updates.last is not None:
+                break
+            time.sleep(0.02)
+    assert world.instance._updates.last is not None and world.instance._updates.last.latest == "0.3.0"
+
+    world.upstream_down = True
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0.02)):
+        for _ in range(100):
+            if "the update check failed" in caplog.text:
+                break
+            time.sleep(0.02)
+    assert "the update check failed" in caplog.text and world.instance._updates.last.latest == "0.3.0"  # the last check stays

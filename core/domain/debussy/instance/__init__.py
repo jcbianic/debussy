@@ -6,6 +6,7 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper = wire(settings, sessions)         # `Debussy.instance`, wired by `debussy.build`
     keeper.about()                            # which Debussy runs, for which instance
     keeper.check()                            # the versions of Debussy published above the running one
+    keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
     keeper.state(); keeper.tell(text, caller); keeper.restart(caller)
                                               # the instance's session (role `instance`) and the restart (`<runtime>/RESTART`)
     create(folder, name, product, settings, dev=False)
