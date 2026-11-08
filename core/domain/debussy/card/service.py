@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.board import Boards
+from debussy.board import Boards, checked_id, checked_state
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry
 from debussy.card.store import CardStore
@@ -38,6 +38,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import checked_title
 from debussy.session import Sessions
 
 
@@ -49,7 +50,9 @@ class Cards:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewCard, caller: Caller = DIRECTOR) -> CardView:
-        title, board, state = d.checked(req.title, req.board, req.state)
+        title = checked_title(req.title, required=True)
+        board = checked_id(req.board) if req.board.strip() else ""
+        state = checked_state(req.state) if req.state.strip() else ""
         with self._lock, self._store.transaction():
             if board:
                 first = self._boards.first(board)
@@ -66,7 +69,7 @@ class Cards:
             return CardView.of(c)
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
-        state = d.word(to)
+        state = checked_state(to)
         with self._lock, self._store.transaction():
             c = self._need(key)
             if c.state != state:

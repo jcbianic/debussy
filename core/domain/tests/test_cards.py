@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from debussy.board import NewBoard
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -17,6 +18,12 @@ def kind_of(fn):
     with pytest.raises(DomainError) as e:
         fn()
     return e.value.kind, e.value.code
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value
 
 
 # ---- create
@@ -60,10 +67,30 @@ def test_the_title_is_one_line_trimmed(world):
         NewCard(title="")
 
 
-def test_a_board_and_a_state_are_words(world):
-    assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "BOARD")
-    assert kind_of(lambda: card(world, state="en cours")) == (Kind.INVALID, "STATE")
+def test_a_title_is_the_same_rule_for_a_card_as_for_a_session(world):
+    world.sessions.tell(Tell(name="alpha", text="x", start=Start()))
+    for bad in ("deux\nlignes", "x" * 121):
+        mine, sessions = refusal(lambda b=bad: card(world, b)), refusal(lambda b=bad: world.sessions.annotate("alpha", b))
+        assert (mine.kind, mine.code, mine.why) == (sessions.kind, sessions.code, sessions.why) == (mine.kind, "TITLE", mine.why)
+    assert refusal(lambda: card(world, "   ")).why != refusal(lambda: card(world, "x" * 121)).why  # empty is another mistake
+
+
+def test_a_card_names_its_board_in_the_boards_words(world):
+    too_long = "b" * 41  # longer than a board's id may be: no board can ever bear it
+    board_says = refusal(lambda: world.boards.create(NewBoard(id=too_long, name="B")))
+    mine = refusal(lambda: card(world, board=too_long))
+    assert (mine.kind, mine.code, mine.why) == (board_says.kind, board_says.code, board_says.why) == (Kind.INVALID, "ID", board_says.why)
+    assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "ID")
     assert world.cards.list().total == 0  # nothing was written
+
+
+def test_a_state_is_a_boards_word_on_no_board_too(world):
+    c = card(world)
+    for bad in ("en cours", "x" * 41, "a.b"):  # a board's id may hold a dot, a state may not
+        assert kind_of(lambda b=bad: card(world, state=b)) == (Kind.INVALID, "STATE")
+        assert refusal(lambda b=bad: card(world, state=b)).why == refusal(lambda b=bad: world.cards.set_state(str(c.id), b)).why
+    assert card(world, state="x" * 40).state == "x" * 40
+    assert world.cards.list().total == 2
 
 
 # ---- get

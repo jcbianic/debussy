@@ -15,6 +15,7 @@ another brick, an extension):
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
     boards.first("livraison"); boards.admit("livraison", "todo", "doing")    # what the Card brick asks
     boards.moves("livraison", "todo")            # each other state, and why a card at todo may not enter it now (empty: it may)
+    checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     boards.sync()                                # the engine's pass over the boards' folder
 
     wire(ledger, settings, sessions)    the brick on the ledger and on the instance's `boards/` folder, beside the Session brick
@@ -26,7 +27,7 @@ service.py (`Boards`), views.py (what crosses the interface). Refusals are `kern
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE
+from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, checked_id, checked_state
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1
 from debussy.board.views import (
@@ -79,5 +80,7 @@ __all__ = [
     "StateView",
     "Synced",
     "Unloaded",
+    "checked_id",
+    "checked_state",
     "wire",
 ]

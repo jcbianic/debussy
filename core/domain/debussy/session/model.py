@@ -32,15 +32,10 @@ STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE
 OWN_OWNERS = ("director", "session", "external")
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-TITLE_MAX = 120  # a title is a few words on one line
 
 
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
-
-
-def valid_title(title: str) -> bool:
-    return len(title) <= TITLE_MAX and "\n" not in title and "\r" not in title
 
 
 @dataclass(frozen=True)
