@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_SKIN, SKINS, isSkin, skinOr } from "./skins.ts";
+import { DEFAULT_SKIN, MODES, SKINS, isSkin, modeOr, skinOr } from "./skins.ts";
 
 test("every skin has an id and a label, and the default is one of them", () => {
   assert.ok(SKINS.length >= 2);
@@ -18,4 +18,11 @@ test("an unknown remembered value falls back to the default skin", () => {
   assert.equal(skinOr("partition"), "partition");
   assert.equal(skinOr("gone"), DEFAULT_SKIN);
   assert.equal(skinOr(null), DEFAULT_SKIN);
+});
+
+test("the mode is the system's, light or dark; anything else is the system's", () => {
+  assert.deepEqual(MODES.map((m) => m.id), ["system", "light", "dark"]);
+  assert.equal(modeOr("dark"), "dark");
+  assert.equal(modeOr("sepia"), "system");
+  assert.equal(modeOr(undefined), "system");
 });
