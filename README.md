@@ -16,59 +16,99 @@ That is why the engine stays small and knows no workflow: what a step means, who
 the people who use it, written as data they can change. The engine provides what that needs: sessions that agents run in, and
 a way to see them, talk to them and stop them.
 
-## This branch
+## Run it
 
-**`v5`** is the clean base the project is rebuilt on, brick by brick: first the session, then the card, then the board.
+Debussy needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 22 with pnpm, and Claude Code (`claude`) on the machine. Every
+command runs from `core/`:
 
-> **All work starts from `v5`**, not from `main`: branch off `v5`, open the pull request against `v5`. `main` still holds the
-> previous engine (the tick, the cards, the v2 console) and a first session module (PR #130, ADR 0011–0013); neither is carried
-> over as it is.
+```bash
+cd core && uv sync          # once: the three Python packages and the `debussy` command
+```
+
+```bash
+uv run debussy start        # everything: the ledger and its migrations, the gateway :3151, the console :3150 (http://127.0.0.1:3150)
+```
+
+```bash
+uv run debussy stop         # from another terminal: stops what `start` started, as Ctrl-C does
+```
+
+```bash
+uv run debussy update       # with Debussy stopped: git pull, uv sync, the console's dependencies and build
+```
+
+```bash
+uv run debussy test         # every check to pass before pushing: lint, imports, types, tests, the console's, end to end
+```
+
+`debussy start` runs until Ctrl-C or `debussy stop`. It installs and builds the console the first time, and again when the gateway's
+address changes. A second `start` is refused while one is up. If the gateway or the console dies, `start` stops the other and exits 1.
+Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload), `--build` (rebuild the console), `--no-console`
+(the gateway alone), `--init-only` (the ledger, then stop), `--gateway-port`, `--console-port`.
+
+`debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. The next `start` applies the
+ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
+runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
+
+## Sessions
+
+A **session** is a Claude Code session. It has an **id**, a **name** (what callers use), an **owner** (who it works for, fixed at
+creation: the director, a session, a card, a board, or *external*), a **requester** (who asked for it), a **role**, a **thread** (*fil*:
+the line of work it belongs to), a folder, a model, an effort and a cost. Each time it is told something it runs once more: that is
+a **run**.
+
+```bash
+uv run debussy session tell --name demo --create --cwd . --thread fil-1 [--role reviewer] [--owner card:12] "bonjour"
+```
+
+```bash
+uv run debussy session show --name demo --wait 60 --steps 5
+```
+
+```bash
+uv run debussy session list [--owner card:12] [--role reviewer] [--thread fil-1] [-a]
+```
+
+```bash
+uv run debussy session stop --name demo [--reason "wrong track"]
+```
+
+```bash
+uv run debussy session archive --name demo [--reason "done"]
+```
+
+`tell` is the one act. It **starts** a session (a new name needs `--create` or a start option), **resumes** it, **queues** the
+message (a run is going: the next run reads it), or **holds** it (no free capacity: the engine delivers it later). `stop` interrupts
+the live run and keeps its reason; the session stays, and a message wakes it. `archive` takes it out of the default lists and frees
+its name; a message to its id still wakes it. Inside a session (`DEBUSSY_SESSION_ID`), `debussy whoami` says which one it is. Exit
+codes: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate (`operating/PAUSE`).
+
+The console shows the same thing in one page, **Sessions**: every session (id, owner, role, thread, folder, model, cost, start) with
+search and filters, a form to create one, and a page per session to read the exchange, send a message, stop the run or archive the
+session.
 
 ## What is here
 
 | | |
 |---|---|
-| `core/` | Debussy: one domain so far, **Session**, with three layers: the CLI (`debussy`), the gateway (HTTP) and the console (Nuxt). Start with [`core/README.md`](core/README.md). |
-| `extensions/` | The intent of the three extensions (voice, vpn, schedule) and the template for a new one (intent sheet and code skeleton). No extension code yet. |
+| `core/` | Debussy: a domain made of **bricks** (one today, Session; Card and Board next) and the three edges that serve it: the CLI (`debussy`), the gateway (HTTP) and the console (Nuxt). See [`core/README.md`](core/README.md). |
+| `extensions/` | The intent of the three planned extensions (voice, vpn, schedule) and the template for a new one. No extension code yet. |
 | `instance/` | One folder per instance (`guildery` for Inklyne, `mauricio` for Libon Tempo), a README each: what an instance is, and what it holds, is being redefined. `instance/*/data/` and `clones/` are never versioned. |
-| `docs/` | The glossary, the ADRs, and the design notes that rethink sessions, cards and the engine (below). |
+| `docs/` | The glossary, the decisions (ADRs) and the design notes. |
 
-## The session domain
+## Contributing
 
-A **session** is a Claude Code session: an **id**, a **name** (what callers use), an **owner** (who created it: the director,
-another session, the engine), a **thread** (*fil*: the line of work it belongs to), a folder, a model, a cost. Each time it is told
-something it runs once more: a **run**. `tell` is the one act that starts, resumes, queues or holds, as the session's state asks.
-
-```bash
-cd core && uv sync
-uv run debussy start                   # everything: ledger and migrations, gateway :3151, console :3150 (Ctrl-C stops it)
-uv run debussy session tell --name demo --create --cwd . --thread fil-1 "bonjour"
-uv run debussy session list            # the open sessions; -a for the closed ones too
-```
-
-`debussy start` creates the ledger and applies its migrations, installs and builds the console when needed, starts the gateway and
-the console, waits until both answer, and stops them together. `--dev` runs the console with hot reload, `--init-only` stops after the
-ledger, `--no-console` runs the gateway alone.
-
-The console has one page, **Sessions**: the index of every session (id, owner, thread, folder, model, cost, start; search and
-filters), a form to create one, and a detail page to read the exchange, send a message, stop the run or close the session.
-
-## Tests
-
-Every piece has tests; run them before pushing.
-
-```bash
-cd core && uv run pytest                                       # domain, ledger, runner, service, CLI, gateway
-cd core/console && pnpm test && pnpm exec nuxt typecheck       # the console's logic and types
-cd core/console && pnpm e2e                                   # `debussy start`, then the console in a browser, with a fake claude
-```
+**`v5`** is the clean base the project is rebuilt on, brick by brick: first the session, then the card, then the board. Branch off
+`v5` and open the pull request against `v5`. `main` holds the previous engine and is not carried over. Run `debussy test` before you
+push. [`AGENTS.md`](AGENTS.md) says how to work on the repository, for agents and people.
 
 ## Reading the design
 
-- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the words (session, run, card, thread, owner…). The source of the vocabulary.
-- [`docs/adr/`](docs/adr/): decisions. **0011** the `debussy` CLI, **0012** the session ledger, **0013** the session module.
+- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the words (session, run, brick, card, thread, owner…). The source of the vocabulary.
+- [`docs/adr/`](docs/adr/): the decisions. **0011** the `debussy` CLI, **0012** the ledger, **0013** the session module, **0014** the
+  layout of `core/` (bricks and edges, and how to add a brick).
 - [`docs/operating/session-module.md`](docs/operating/session-module.md) and [`architecture.md`](docs/operating/architecture.md):
-  the design notes that rethink sessions, cards and the layers. They describe the former engine and what it should become; read
-  them for the concepts, and check the code in `core/` for what exists.
-- `instance/guildery/departments/ops/` on `main`: studies on the card's life cycle and the swimlanes.
-- [`AGENTS.md`](AGENTS.md): how to work on this repository (agents and people).
+  the design notes that rethink sessions, cards and the layers. They describe the former engine and what it should become: read
+  them for the concepts, and the code in `core/` for what exists.
+- [`docs/research/`](docs/research/): the research notes the Session, Card and Board work rests on.
+- `instance/guildery/departments/ops/` on `main`: studies of the card's life cycle and the swimlanes.

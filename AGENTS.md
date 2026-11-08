@@ -13,7 +13,7 @@ Board next) and three **edges** that serve it: the CLI, the gateway, the console
     core/domain/debussy/session/        the Session brick: model.py, gates.py (pure) · store.py, runner.py + _supervise.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks), `init_ledger`
-    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (+ stack.py), common.py (exit codes), app.py
+    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (start, stop; + stack.py), checkout.py (update, test), common.py (exit codes), app.py
     core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
     core/console/app/                   the shell: layout, sidebar, header, components/base/ (reused by every brick), ALL the CSS (assets/css/)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
@@ -61,16 +61,18 @@ relays the gateway; its pages orchestrate, its components present.
 ## Check before you push
 
 ```bash
-cd core && uv run ruff check && uv run ruff format --check && uv run lint-imports && uv run mypy && uv run pytest --cov
-cd core/console && pnpm lint && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
+cd core && uv run debussy test
 ```
 
-`ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `checks`): `uv run ruff check`, `uv run ruff
+format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm exec
+nuxt typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
 `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
-`claude` (`console/e2e/fake-claude.py`) and a real browser. To run Debussy by hand: `cd core && uv run debussy start`. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
+`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand: `cd core && uv run debussy start`, and
+`uv run debussy stop` from another terminal. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
 
