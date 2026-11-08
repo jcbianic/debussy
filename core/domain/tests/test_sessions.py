@@ -364,3 +364,75 @@ def test_no_effort_is_the_claude_default(world):
 def test_an_unknown_effort_is_a_validation_error():
     with pytest.raises(ValidationError):
         Start.model_validate({"effort": "enormous"})
+
+
+# ---- get(full=True): what the runs did, added up
+
+
+def test_get_is_light_unless_asked_for_the_full_trace(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.call(t.run, "Read", "/w/a.py")
+    d = world.sessions.get("alpha")
+    assert d.runs[0].tools == [] and d.changes == [] and d.context is None
+
+
+def test_get_full_gives_each_run_its_tools_and_the_session_what_they_add_up_to(world):
+    t1 = tell(world, "alpha", "un", START)
+    world.agent.init(t1.run, mode="bypassPermissions", servers=(("github", "connected"),))
+    world.agent.say(t1.run, "je lis")
+    world.agent.call(t1.run, "Skill", "tdd", skill="tdd")
+    world.agent.call(t1.run, "Read", "/w/a.py", output="42 lignes")
+    world.agent.edit(t1.run, "/w/a.py", "x = 1\n", "x = 2\n")
+    world.agent.usage(t1.run, used=50_000, window=200_000)
+    world.agent.finish(t1.run, result="fait", cost=0.5)
+    world.sessions.sweep()
+    t2 = tell(world, "alpha", "deux")
+    world.agent.call(t2.run, "mcp__github__get_me", "x")
+    world.agent.edit(t2.run, "/w/new.py", "", "a\nb\n")
+    world.agent.usage(t2.run, used=80_000, window=200_000)
+
+    d = world.sessions.get("alpha", full=True)
+    assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
+    assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
+    assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
+        "/w/a.py": ("edit", 1, 1, 1),
+        "/w/new.py": ("write", 2, 0, 2),
+    }
+    assert [(s.name, s.count, s.runs) for s in d.skills] == [("tdd", 1, [1])]
+    assert [(c.name, c.status, c.calls) for c in d.connectors] == [("github", "connected", 1)]
+    assert (
+        d.access is not None
+        and d.access.mode == "bypassPermissions"
+        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "mcp__github__get_me": 1}
+    )
+    assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
+
+
+def test_get_full_of_a_session_with_no_run_is_empty(world):
+    d = world.sessions.get(tell(world, "", "x", Start(cwd="/w")).name, full=True)
+    assert d.changes == [] and d.skills == [] and d.context is None
+
+
+def test_get_full_says_where_the_session_works(world, tmp_path):
+    import subprocess
+
+    def git(where, *cmd):
+        subprocess.run(["git", "-C", str(where), *cmd], check=True)
+
+    repo = tmp_path / "proj"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "feature")  # a branch with no commit yet
+    git(repo, "remote", "add", "origin", "https://github.com/jcbianic/guildery.git")
+    tell(world, "alpha", "x", Start(cwd=str(repo)))
+    w = world.sessions.get("alpha", full=True).workspace
+    assert w is not None and (w.repo, w.branch, w.cwd, w.linked) == ("jcbianic/guildery", "feature", str(repo), False)
+
+    git(repo, "-c", "user.email=a@b", "-c", "user.name=n", "commit", "-q", "--allow-empty", "-m", "i")
+    wt = tmp_path / "wt"
+    git(repo, "worktree", "add", "-q", str(wt), "-b", "other")
+    tell(world, "gamma", "x", Start(cwd=str(wt)))
+    w = world.sessions.get("gamma", full=True).workspace
+    assert w is not None and (w.branch, w.linked) == ("other", True)
+
+    tell(world, "beta", "x", Start(cwd="/not/a/repo"))
+    assert world.sessions.get("beta", full=True).workspace.repo == ""

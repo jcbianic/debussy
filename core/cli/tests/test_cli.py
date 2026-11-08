@@ -330,3 +330,16 @@ def test_tell_creates_a_session_without_a_name_and_with_an_effort(world, monkeyp
 
 def test_tell_with_an_unknown_effort_is_exit_2(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "x", "--create", "--effort", "enormous").exit_code == 2
+
+
+def test_show_full_prints_where_it_works_what_it_changed_and_the_context(world, monkeypatch):
+    t = start(world, cwd="/w")
+    world.agent.call(t.run, "Skill", "tdd", skill="tdd")
+    world.agent.edit(t.run, "/w/a.py", "x\n", "y\nz\n")
+    world.agent.usage(t.run, used=100_000, window=200_000)
+    plain = invoke(world, monkeypatch, "session", "show", "--name", "alpha").output
+    assert "changes" not in plain and "context" not in plain
+    out = invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full").output
+    assert "/w/a.py" in out and "+2 -1" in out and "tdd" in out and "context 100000/200000 (50%)" in out
+    as_json = json.loads(invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full", "--json").output)
+    assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"

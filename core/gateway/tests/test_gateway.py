@@ -170,3 +170,17 @@ def test_main_serves_on_the_gateway_port(monkeypatch):
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
     app.main()
     assert seen == {"host": "127.0.0.1", "port": 4123}
+
+
+def test_detail_is_light_unless_full_is_asked(world):
+    c = client(world)
+    run = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).json()["run"]
+    world.agent.call(run, "Read", "/w/a.py", output="42 lignes")
+    world.agent.edit(run, "/w/a.py", "x\n", "y\n")
+    world.agent.usage(run, used=1000, window=200_000)
+    light = c.get("/sessions/alpha").json()
+    assert light["runs"][0]["tools"] == [] and light["changes"] == [] and light["context"] is None
+    full = c.get("/sessions/alpha", params={"full": True}).json()
+    assert full["runs"][0]["tools"][0]["name"] == "Read" and full["runs"][0]["tools"][0]["output"] == "42 lignes"
+    assert full["changes"][0]["path"] == "/w/a.py" and (full["changes"][0]["added"], full["changes"][0]["removed"]) == (1, 1)
+    assert full["context"] == {"used": 1000, "window": 200_000} and full["workspace"]["cwd"] == "/w"

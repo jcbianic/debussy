@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from debussy.session import model as d
 from debussy.session.model import Effort, Listed, Message, MessageState, Run, RunStatus, SessionStatus
+from debussy.session.trace import Digest, Trace
+from debussy.session.workspace import Workspace
 
 
 class Start(BaseModel):
@@ -36,6 +38,13 @@ class Tell(BaseModel):
     start: Start | None = None
 
 
+class ToolView(BaseModel):
+    name: str
+    arg: str = ""
+    output: str = ""
+    ok: bool = True
+
+
 class RunView(BaseModel):
     id: str
     n: int
@@ -46,9 +55,11 @@ class RunView(BaseModel):
     turns: int | None = None
     result: str = ""
     stop_reason: str = ""
+    says: list[str] = []  # in `get(full=True)` only: what the run said on the way, and the tools it called
+    tools: list[ToolView] = []
 
     @classmethod
-    def of(cls, r: Run) -> RunView:
+    def of(cls, r: Run, trace: Trace | None = None) -> RunView:
         return cls(
             id=r.id,
             n=r.n,
@@ -59,6 +70,8 @@ class RunView(BaseModel):
             turns=r.turns,
             result=r.result,
             stop_reason=r.stop_reason,
+            says=list(trace.says) if trace else [],
+            tools=[ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok) for c in trace.calls] if trace else [],
         )
 
 
@@ -123,11 +136,80 @@ class SessionView(BaseModel):
         )
 
 
+class WorkspaceView(BaseModel):
+    repo: str = ""
+    branch: str = ""
+    cwd: str = ""
+    linked: bool = False
+
+
+class ChangeView(BaseModel):
+    path: str
+    kind: str  # edit | write
+    added: int
+    removed: int
+    run: int
+    diff: list[str]
+
+
+class SkillView(BaseModel):
+    name: str
+    count: int
+    runs: list[int]
+
+
+class ConnectorView(BaseModel):
+    name: str
+    status: str
+    calls: int
+
+
+class ToolCount(BaseModel):
+    name: str
+    uses: int
+
+
+class AccessView(BaseModel):
+    mode: str
+    tools: list[ToolCount]
+
+
+class ContextView(BaseModel):
+    used: int
+    window: int
+
+
 class Detail(BaseModel):
     session: SessionView
     runs: list[RunView]
     messages: list[MessageView]
     steps: list[StepView] = []
+    # `get(full=True)` only: where it works, what its runs did and added up to (the files changed, the skills, the tools, the connectors,
+    # the permission mode, how full the context is)
+    workspace: WorkspaceView | None = None
+    changes: list[ChangeView] = []
+    skills: list[SkillView] = []
+    connectors: list[ConnectorView] = []
+    access: AccessView | None = None
+    context: ContextView | None = None
+
+    @classmethod
+    def traced(cls, base: Detail, workspace: Workspace, digest: Digest) -> Detail:
+        """`base` with the full trace: the workspace and what the runs add up to."""
+        return base.model_copy(
+            update={
+                "workspace": WorkspaceView(repo=workspace.repo, branch=workspace.branch, cwd=workspace.cwd, linked=workspace.linked),
+                "changes": [
+                    ChangeView(path=c.path, kind=c.kind, added=c.add, removed=c.dele, run=c.run, diff=list(c.diff)) for c in digest.changes
+                ],
+                "skills": [SkillView(name=s.name, count=s.count, runs=list(s.runs)) for s in digest.skills],
+                "connectors": [ConnectorView(name=c.name, status=c.status, calls=c.calls) for c in digest.connectors],
+                "access": AccessView(mode=digest.mode, tools=[ToolCount(name=n, uses=u) for n, u in digest.tools])
+                if digest.mode or digest.tools
+                else None,
+                "context": ContextView(used=digest.usage.used, window=digest.usage.window) if digest.usage.used else None,
+            }
+        )
 
 
 class Capacity(BaseModel):

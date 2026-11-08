@@ -7,6 +7,7 @@ import pytest
 
 from debussy.session._supervise import supervise
 from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
+from debussy.session.trace import Edit
 
 STREAM = [
     {"type": "system", "subtype": "init"},
@@ -21,7 +22,7 @@ STREAM = [
 def test_read_stream(tmp_path):
     p = tmp_path / "r.jsonl"
     p.write_text("\n".join(json.dumps(e) for e in STREAM) + "\nnot json\n")
-    summary, steps = read_stream(p)
+    summary, steps, _ = read_stream(p)
     assert (summary.cost, summary.turns, summary.result, summary.error) == (0.12, 2, "fini", False)
     assert [s.kind for s in steps] == ["say", "tool"]
 
@@ -41,7 +42,7 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
 
 
 def test_read_stream_of_a_missing_file_is_empty(tmp_path):
-    summary, steps = read_stream(tmp_path / "none.jsonl")
+    summary, steps, _ = read_stream(tmp_path / "none.jsonl")
     assert (summary.cost, summary.result, steps) == (None, "", [])
 
 
@@ -178,3 +179,89 @@ def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
             break
         time.sleep(0.1)
     assert not after.observe(ref).alive and not after.observe(Ref("r", None, "s")).alive
+
+
+TRACED = [
+    {
+        "type": "system",
+        "subtype": "init",
+        "cwd": "/w",
+        "model": "claude-opus",
+        "permissionMode": "bypassPermissions",
+        "tools": ["Read", "Edit"],
+        "mcp_servers": [{"name": "github", "status": "connected"}],
+    },
+    {
+        "type": "assistant",
+        "message": {
+            "content": [
+                {"type": "text", "text": "je lis"},
+                {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/w/a.py"}},
+            ],
+            "usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "cache_creation_input_tokens": 0, "output_tokens": 5},
+        },
+    },
+    {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "42 lignes", "is_error": False}]}},
+    {
+        "type": "assistant",
+        "message": {
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "t2",
+                    "name": "Edit",
+                    "input": {"file_path": "/w/a.py", "old_string": "x = 1\n", "new_string": "x = 2\n"},
+                },
+                {"type": "tool_use", "id": "t3", "name": "Skill", "input": {"skill": "tdd", "args": ""}},
+                {"type": "tool_use", "id": "t4", "name": "Write", "input": {"file_path": "/w/b.py", "content": "a\nb\n"}},
+            ],
+            "usage": {"input_tokens": 20, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10, "output_tokens": 30},
+        },
+    },
+    {
+        "type": "user",
+        "message": {
+            "content": [{"type": "tool_result", "tool_use_id": "t2", "content": [{"type": "text", "text": "édité"}], "is_error": True}]
+        },
+    },
+    {
+        "type": "result",
+        "total_cost_usd": 0.5,
+        "num_turns": 3,
+        "is_error": False,
+        "result": "ok",
+        "modelUsage": {"claude-opus": {"contextWindow": 1000000}},
+    },
+]
+
+
+def test_read_stream_traces_the_tools_their_outputs_the_edits_the_skills_and_the_context(tmp_path):
+    p = tmp_path / "r.jsonl"
+    p.write_text("\n".join(json.dumps(e) for e in TRACED) + "\n")
+    _, _, trace = read_stream(p)
+    assert trace.says == ("je lis",)
+    assert [(c.name, c.ok, c.output) for c in trace.calls] == [
+        ("Read", True, "42 lignes"),
+        ("Edit", False, "édité"),
+        ("Skill", True, ""),
+        ("Write", True, ""),
+    ]
+    assert trace.calls[0].arg == "/w/a.py" and trace.calls[2].skill == "tdd"
+    assert trace.edits == (Edit("/w/a.py", "x = 1\n", "x = 2\n"), Edit("/w/b.py", "", "a\nb\n"))
+    assert (trace.init.mode, trace.init.model, trace.init.tools, trace.init.servers) == (
+        "bypassPermissions",
+        "claude-opus",
+        ("Read", "Edit"),
+        (("github", "connected"),),
+    )
+    assert (trace.usage.used, trace.usage.window) == (20 + 100 + 10 + 30, 1_000_000)  # the last turn: what the context holds
+
+
+def test_a_tool_output_is_cut(tmp_path):
+    p = tmp_path / "r.jsonl"
+    events = [
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "cat big"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "x" * 10_000}]}},
+    ]
+    p.write_text("\n".join(json.dumps(e) for e in events))
+    assert len(read_stream(p)[2].calls[0].output) == 2000

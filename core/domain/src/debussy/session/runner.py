@@ -25,7 +25,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from debussy.session.trace import Call, Edit, Init, Trace, Usage
+
 STEP_TEXT_MAX = 2000
+OUTPUT_MAX = 2000  # what one tool answered, kept
+ARG_MAX = 300
 SUPERVISOR = Path(__file__).with_name("_supervise.py")
 
 
@@ -74,6 +78,7 @@ class Events:
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
     transcript: str | None = None
+    trace: Trace = field(default_factory=Trace)
 
 
 class LaunchError(Exception):
@@ -113,13 +118,14 @@ class ClaudeLocal:
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         proc = self._procs.get(ref.run)
         alive = proc.poll() is None if proc is not None else _alive(ref.pid)
-        summary, all_steps = read_stream(self._logs / f"{ref.run}.jsonl")
+        summary, all_steps, trace = read_stream(self._logs / f"{ref.run}.jsonl")
         return Events(
             alive=alive,
             exit_code=self._exit_code(ref.run),
             summary=summary,
             steps=tuple(all_steps[-steps:]) if steps else (),
             transcript=self._transcript(ref.session),
+            trace=trace,
         )
 
     def kill(self, ref: Ref) -> None:
@@ -194,13 +200,23 @@ def _alive(pid: int | None) -> bool:
     return True
 
 
-def read_stream(path: Path) -> tuple[Summary, list[Step]]:
-    """What a run's stream-json says: its summary (the `result` event) and its steps (what it said, which tools it called)."""
-    summary, steps = Summary(), list[Step]()
+def read_stream(path: Path) -> tuple[Summary, list[Step], Trace]:
+    """What a run's stream-json says: its summary (the `result` event), its steps (what it said, which tools it called) and its trace
+    (the tools with their outputs, the edits, the skills, how it was set up, how full its context was)."""
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:
-        return summary, steps
+        return Summary(), [], Trace()
+    return parse_stream(lines)
+
+
+def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], Trace]:
+    summary, steps = Summary(), list[Step]()
+    says: list[str] = []
+    calls: list[Call] = []
+    edits: list[Edit] = []
+    where: dict[str, int] = {}  # tool_use id -> index in calls, to attach the tool's result
+    init, used, window = Init(), 0, 0
     for line in lines:
         try:
             ev = json.loads(line)
@@ -208,14 +224,79 @@ def read_stream(path: Path) -> tuple[Summary, list[Step]]:
             continue
         if not isinstance(ev, dict):
             continue
-        if ev.get("type") == "assistant":
-            for block in (ev.get("message") or {}).get("content") or []:
+        kind = ev.get("type")
+        if kind == "system" and ev.get("subtype") == "init":
+            servers = tuple((str(m.get("name", "?")), str(m.get("status", ""))) for m in ev.get("mcp_servers") or [] if isinstance(m, dict))
+            init = Init(
+                mode=str(ev.get("permissionMode") or ""),
+                model=str(ev.get("model") or ""),
+                tools=tuple(str(t) for t in ev.get("tools") or []),
+                servers=servers,
+            )
+        elif kind == "assistant":
+            message = ev.get("message") or {}
+            for block in message.get("content") or []:
                 if block.get("type") == "text" and block.get("text", "").strip():
-                    steps.append(Step("say", block["text"].strip()[:STEP_TEXT_MAX]))
+                    text = block["text"].strip()
+                    steps.append(Step("say", text[:STEP_TEXT_MAX]))
+                    says.append(text[:STEP_TEXT_MAX])
                 elif block.get("type") == "tool_use":
-                    steps.append(Step("tool", f"{block.get('name', '?')} {json.dumps(block.get('input', {}), ensure_ascii=False)}"[:300]))
-        elif ev.get("type") == "result":
+                    name, given = str(block.get("name", "?")), block.get("input") or {}
+                    steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"[:ARG_MAX]))
+                    where[str(block.get("id", ""))] = len(calls)
+                    calls.append(Call(name, _arg(name, given), skill=str(given.get("skill", "")) if name == "Skill" else ""))
+                    edits += _edits(name, given)
+            usage = message.get("usage") or {}
+            if usage:
+                used = sum(
+                    int(usage.get(k) or 0)
+                    for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+                )
+        elif kind == "user":
+            for block in (ev.get("message") or {}).get("content") or []:
+                if (
+                    isinstance(block, dict)
+                    and block.get("type") == "tool_result"
+                    and (i := where.get(str(block.get("tool_use_id", "")))) is not None
+                ):
+                    c = calls[i]
+                    calls[i] = Call(c.name, c.arg, _text(block.get("content"))[:OUTPUT_MAX], not block.get("is_error"), c.skill)
+        elif kind == "result":
             summary = Summary(
                 cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")), result=str(ev.get("result") or "")
             )
-    return summary, steps
+            models = ev.get("modelUsage") or {}
+            window = max((int(m.get("contextWindow") or 0) for m in models.values() if isinstance(m, dict)), default=0)
+    return summary, steps, Trace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window))
+
+
+def _arg(name: str, given: dict[str, Any]) -> str:
+    """The short line of what a tool was given: the file, the command, the pattern; else its input as JSON."""
+    for key in ("file_path", "path", "command", "pattern", "skill", "url", "query"):
+        if given.get(key):
+            return str(given[key])[:ARG_MAX]
+    return json.dumps(given, ensure_ascii=False)[:ARG_MAX] if given else ""
+
+
+def _text(content: Any) -> str:
+    """A tool result's content: a string, or a list of text blocks."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return ""
+
+
+def _edits(name: str, given: dict[str, Any]) -> list[Edit]:
+    path = str(given.get("file_path") or "")
+    if not path:
+        return []
+    if name == "Edit":
+        return [Edit(path, str(given.get("old_string", "")), str(given.get("new_string", "")))]
+    if name == "MultiEdit":
+        return [
+            Edit(path, str(e.get("old_string", "")), str(e.get("new_string", ""))) for e in given.get("edits") or [] if isinstance(e, dict)
+        ]
+    if name == "Write":
+        return [Edit(path, "", str(given.get("content", "")))]
+    return []
