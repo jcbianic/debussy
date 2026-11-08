@@ -26,6 +26,7 @@ def fresh(monkeypatch, restore):   # après `restore` : le journal d'événement
     before = set(tree())
     logs = {p: p.read_bytes() for p in (HOME / "memory/log/events").glob("*.jsonl")}
     USAGE.parent.mkdir(parents=True, exist_ok=True)
+    PAUSE.parent.mkdir(parents=True, exist_ok=True)   # operating/: another test of the shard used to make it
     USAGE.write_text(json.dumps({"seven_day": {"utilization": 40, "resets_at": WEEK_RESET.isoformat()},
                                  "five_hour": {"utilization": 10, "resets_at": FIVE_RESET.isoformat()}}))
     yield

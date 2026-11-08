@@ -295,7 +295,7 @@ class ProposalFlow:
             raise FlowRefused("invalid", "contexte inconnu", "context")
         if not ctx.repos:
             return ContextRead((), ())
-        steps = {s.id for s in ctx.steps}
+        steps = {"delivering" if s.id == "landing" else s.id for s in ctx.steps}   # a context file may still declare the old id
         since = (self._clock().astimezone(timezone.utc) - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%d")
         out: list[ExternalCard] = []
         prs: list[Pr] = []
@@ -770,7 +770,7 @@ class ProposalFlow:
     def _scan(self, path: Path) -> dict[str, list[dict]]:
         found: dict[str, list[dict]] = {}
         for line in (self._store.read(path) or "").splitlines():
-            if '"land.' not in line:
+            if '"land.' not in line and '"card.delivered"' not in line:   # the old lander's events and the delivered one
                 continue
             try:
                 e = json.loads(line)

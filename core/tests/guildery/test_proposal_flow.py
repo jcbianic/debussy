@@ -135,6 +135,13 @@ class Board(Case):
         self.assertEqual(c["land"], {"at": ago(minutes=20), "commits": ["abc"], "checks": ["tests: 5 (1.0 s)"]})
         self.assertEqual((c.verdicts, c["run"]), (set(), None))
 
+    def test_a_card_delivered_by_its_agent_reads_livree_from_the_card_delivered_event(self):
+        self.proposal("a2", files=["departments/x/study.md"])
+        self.answer("a2", "go", at=ago(hours=3))
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "card.delivered", "card": "a2", "slug": "improve-a2", "ref": "abc1234"}) + "\n")
+        c = self.card("a2")
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("delivered", "livrée", "delivered", ago(minutes=20)))
+
     def test_a_landed_card_leaves_the_board_after_thirty_days_unless_it_is_a_study(self):
         self.proposal("old")
         self.put("memory/log/events/2026-09-24.jsonl", json.dumps({"ts": (NOW - timedelta(days=40)).isoformat(), "kind": "land.ok", "slug": "improve-old"}) + "\n")
@@ -360,6 +367,16 @@ class Contexts(Case):
             self.assertEqual([c.id for c in self.flow.contexts()], ["tempo"])
         self.assertEqual([w for w, _ in self.warned], ["context-ignored", "context-ignored", "train-ignored"])
         self.assertEqual(self.warned[1][1]["why"], "id invalide")
+
+    def test_a_context_file_that_still_declares_the_old_landing_step_keeps_its_prs(self):
+        old = json.loads(json.dumps(TEMPO).replace('"delivering"', '"landing"'))
+        self.declare(old)
+        self.gh.rest["repos/acme/shop/issues?state=open&per_page=60"] = []
+        self.gh._prs += [{"number": 8, "title": "PR ouverte", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=5),
+                          "url": "https://github.com/acme/shop/pull/8", "headRefName": "d1-x"}]
+        r = self.flow.read_context("tempo")
+        self.assertEqual([(c.number, c.step) for c in r.cards], [(8, "delivering")])
+        self.assertEqual([(p.task, p.head, p.step) for p in r.prs], [("gh-8", "d1-x", "delivering")])   # not dropped for lack of the new id
 
     def test_read_context_lists_issues_and_prs_and_keeps_the_last_14_days(self):
         self.declare()

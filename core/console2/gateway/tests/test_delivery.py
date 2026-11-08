@@ -32,7 +32,7 @@ def cards():
     EVENTS.write_text("\n".join([
         ev("land.refused", K1, 470, reason="conflict", detail="rebase on main conflicts in: bin/tick", commits=[], files=[], checks=[]),
         ev("land.refused", K2, 370, reason="test", detail="bin/test failed", commits=["abc1234"], checks=[]),
-        ev("land.ok", K2, 360, by="card", ref="def5678"),
+        ev("card.delivered", K2, 360, card=K2, ref="def5678"),
         ev("land.held", K3, 270, reason="protected", detail="touches protected paths", commits=["aaa0001"], checks=[]),
     ]) + "\n")
     delivery.forget()
