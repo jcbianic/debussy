@@ -3,21 +3,19 @@ the gateway serves them as JSON, the console reads them through the types genera
 is a `pydantic.ValidationError` (the edges make it exit 2, HTTP 422), before the brick is reached.
 
 A party (an owner, a requester, a message's sender) is two fields everywhere, `x` and `x_name`: its key, what a link follows and a
-filter matches (`model.key`: a session by its id, `director`, `ticket:12`…), and what a person reads (`model.shown`)."""
+filter matches (`kernel.caller.key`: a session by its id, `director`, `ticket:12`…), and what a person reads (`shown`)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session import tree as t
-from debussy.session.model import Effort, Listed, Message, MessageState, Run, RunStatus, SessionStatus
-from debussy.session.trace import Digest, RunTrace
-from debussy.session.workspace import Workspace
+from debussy.session.model import Effort, Listed, Message, MessageState, RunStatus, SessionStatus
 
 
 class Start(BaseModel):
@@ -63,20 +61,6 @@ class RunView(View):
     result: str = ""
     stop_reason: str = ""
 
-    @classmethod
-    def of(cls, r: Run) -> RunView:
-        return cls(
-            id=r.id,
-            n=r.n,
-            status=r.status,
-            started_at=r.started_at,
-            ended_at=r.ended_at,
-            cost_usd=r.cost_usd,
-            turns=r.turns,
-            result=r.result,
-            stop_reason=r.stop_reason,
-        )
-
 
 class MessageView(View):
     id: int | None
@@ -89,7 +73,7 @@ class MessageView(View):
 
     @classmethod
     def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
-        return cls(id=m.id, at=m.at, sender=d.key(m.by), sender_name=d.shown(m.by, names), body=m.body, state=m.state, run=m.run)
+        return cls(id=m.id, at=m.at, sender=key(m.by), sender_name=shown(m.by, names), body=m.body, state=m.state, run=m.run)
 
 
 class StepView(View):
@@ -129,10 +113,10 @@ class SessionView(View):
             status=s.status,
             started_at=s.started_at,
             ended_at=s.ended_at,
-            owner=d.key(s.owner),
-            owner_name=d.shown(s.owner, {s.owner.ref: x.owner_name} if x.owner_name else {}),
-            requester=d.key(s.requester),
-            requester_name=d.shown(s.requester, {s.requester.ref: x.requester_name} if x.requester_name else {}),
+            owner=key(s.owner),
+            owner_name=shown(s.owner, {s.owner.ref: x.owner_name} if x.owner_name else {}),
+            requester=key(s.requester),
+            requester_name=shown(s.requester, {s.requester.ref: x.requester_name} if x.requester_name else {}),
             role=s.role,
             title=s.title,
             thread=s.thread,
@@ -156,10 +140,10 @@ class Detail(View):
 
 
 class WorkspaceView(View):
-    repo: str = ""
+    repo: str = ""  # owner/name when the remote is a GitHub-like URL, else the URL
     branch: str = ""
     cwd: str = ""
-    linked: bool = False
+    linked: bool = False  # the folder is a linked worktree of a repository whose main checkout is elsewhere
 
 
 class ChangeView(View):
@@ -219,34 +203,6 @@ class Trace(View):
     connectors: list[ConnectorView] = []
     access: AccessView | None = None
     context: ContextView | None = None
-
-    @classmethod
-    def of(cls, session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Workspace, digest: Digest) -> Trace:
-        return cls(
-            session=session,
-            runs=[
-                TracedRun(
-                    id=r.id,
-                    n=r.n,
-                    says=list(rt.says),
-                    tools=[ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok) for c in rt.calls],
-                )
-                for r, rt in runs
-            ],
-            workspace=WorkspaceView(repo=workspace.repo, branch=workspace.branch, cwd=workspace.cwd, linked=workspace.linked),
-            changes=[
-                ChangeView(
-                    path=c.path, kind="write" if c.kind == "write" else "edit", added=c.add, removed=c.dele, run=c.run, diff=list(c.diff)
-                )
-                for c in digest.changes
-            ],
-            skills=[SkillView(name=s.name, count=s.count, runs=list(s.runs)) for s in digest.skills],
-            connectors=[ConnectorView(name=c.name, status=c.status, calls=c.calls) for c in digest.connectors],
-            access=AccessView(mode=digest.mode, tools=[ToolCount(name=n, uses=u) for n, u in digest.tools])
-            if digest.mode or digest.tools
-            else None,
-            context=ContextView(used=digest.usage.used, window=digest.usage.window) if digest.usage.used else None,
-        )
 
 
 class Capacity(View):
@@ -375,60 +331,3 @@ class Tree(View):
     messages: list[TreeMessage]
     links: list[TreeLink]
     partial: bool = False
-
-    @classmethod
-    def of(cls, f: t.Family) -> Tree:
-        return cls(
-            root=f.root,
-            focus=f.focus,
-            sessions=[
-                TreeNode(
-                    id=b.entry.id,
-                    name=b.entry.name,
-                    title=b.entry.title,
-                    role=b.entry.role,
-                    status=b.entry.status,
-                    archived=b.entry.archived,
-                    owner=b.owner,
-                    owner_name=b.owner_name,
-                    depth=b.depth,
-                    started_at=b.entry.started_at,
-                    ended_at=b.entry.ended_at,
-                    cost_usd=b.entry.cost_usd,
-                    runs=[
-                        TreeRun(n=r.n, status=r.status, started_at=r.started_at, ended_at=r.ended_at, cost_usd=r.cost_usd, result=r.result)
-                        for r in b.runs
-                    ],
-                    link=b.link,
-                )
-                for b in f.branches
-            ],
-            messages=[
-                TreeMessage(
-                    id=x.message.id or 0,
-                    at=x.message.at,
-                    sender=x.sender,
-                    sender_name=x.sender_name,
-                    sender_run=x.sender_run,
-                    session=x.message.session,
-                    run=x.run,
-                    state=x.message.state,
-                    delivered_at=x.message.delivered_at,
-                    body=x.message.body,
-                    link=x.link,
-                )
-                for x in f.said
-            ],
-            links=[
-                TreeLink(
-                    owner=k.owner,
-                    session=k.session,
-                    steps=[TreeLinkStep(at=x.at, message=x.message, run=x.run) for x in k.steps],
-                    down=k.down,
-                    up=k.up,
-                    results=k.results,
-                )
-                for k in f.links
-            ],
-            partial=f.partial,
-        )
