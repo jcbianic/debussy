@@ -197,7 +197,7 @@ test("an archived session is woken by a message, and stays archived", async () =
   await page.waitForURL("**/sessions/demo");
   await page.fill("[data-test=message]", "réveille-toi");
   await page.click("button:has-text('Envoyer')");
-  await page.getByText("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
+  await said("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
