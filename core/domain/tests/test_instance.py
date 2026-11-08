@@ -133,3 +133,15 @@ def test_init_needs_a_name_and_a_product(tmp_path, name, product):
     with pytest.raises(DomainError) as e:
         init(tmp_path, name, product, debussy="0.0.0", upstream="u")
     assert e.value.kind == Kind.INVALID and not (tmp_path / FILE).exists()
+
+
+def test_a_dev_instance_pins_debussy_s_checkout_and_needs_no_tag(tmp_path):
+    made = init(tmp_path / "dev", "Debussy dev", "jcbianic/debussy", debussy="0.0.0", upstream="u", checkout=Path("/src/debussy"))
+    pin = tomllib.loads((tmp_path / "dev" / "pyproject.toml").read_text())
+    assert pin["tool"]["uv"]["sources"]["debussy-cli"] == {"path": "/src/debussy/core/cli", "editable": True}
+    assert made.instance.id == "debussy-dev" and "git pull" in (tmp_path / "dev" / "pyproject.toml").read_text()
+
+
+def test_about_says_when_debussy_runs_from_a_checkout():
+    assert about(None, checkout=Path("/src/debussy")).checkout == Path("/src/debussy")
+    assert about(None).checkout is None

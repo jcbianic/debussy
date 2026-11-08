@@ -11,11 +11,14 @@ owns it, and its definition is a versioned file of its repository, not a table o
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
-    init(folder, name, product, debussy=…, upstream=…)
+    init(folder, name, product, debussy=…, upstream=…, checkout=None)
                          a new instance: its `debussy.toml` (id from the name, version 0.1.0) and, unless one is there, a
-                         `pyproject.toml` that pins the running Debussy (`debussy-cli` from `upstream`, tag v<debussy>); EXISTS
-                         when one is defined there already
-    about(instance)      `About`: the version of Debussy that runs (its package's) and the instance, or None when it runs bare"""
+                         `pyproject.toml` that pins the running Debussy (`debussy-cli` from `upstream`, tag v<debussy>), or, for a
+                         dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no tag); EXISTS when one
+                         is defined there already
+    about(instance, checkout)
+                         `About`: the version of Debussy that runs (its package's), the checkout it runs from (None: installed),
+                         and the instance, or None when it runs bare"""
 
 from __future__ import annotations
 
@@ -57,6 +60,7 @@ class About(BaseModel):
     """What runs: Debussy's version, and the instance it runs for (None: Debussy runs bare, as for its own tests)."""
 
     debussy: str
+    checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
     instance: Instance | None
 
 
@@ -104,7 +108,7 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
 
 
-def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str) -> Created:
+def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str, checkout: Path | None = None) -> Created:
     if (folder / FILE).exists():
         raise invalid("EXISTS", f"{folder / FILE}: an instance is defined there already")
     if not (id_ := slug(name)):
@@ -119,9 +123,14 @@ def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str) 
     )
     files = [FILE]
     if not (folder / "pyproject.toml").exists():
-        source = f'{{ git = {q(upstream)}, tag = {q("v" + debussy)}, subdirectory = "core/cli" }}'
+        if checkout is None:
+            source = f'{{ git = {q(upstream)}, tag = {q("v" + debussy)}, subdirectory = "core/cli" }}'
+            how = f"The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below."
+        else:
+            source = f"{{ path = {q(str(checkout / 'core' / 'cli'))}, editable = true }}"
+            how = f"A dev instance: it runs Debussy from its checkout, {checkout}; `git pull` there updates it, with no tag."
         (folder / "pyproject.toml").write_text(
-            f"# The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below.\n"
+            f"# {how}\n"
             f'[project]\nname = {q(id_)}\nversion = {q(FIRST_VERSION)}\nrequires-python = ">=3.14"\ndependencies = ["debussy-cli"]\n\n'
             f"[tool.uv]\npackage = false\n\n[tool.uv.sources]\ndebussy-cli = {source}\n"
         )
@@ -133,5 +142,5 @@ def debussy_version() -> str:
     return version("debussy")
 
 
-def about(instance: Instance | None) -> About:
-    return About(debussy=debussy_version(), instance=instance)
+def about(instance: Instance | None, checkout: Path | None = None) -> About:
+    return About(debussy=debussy_version(), checkout=checkout, instance=instance)

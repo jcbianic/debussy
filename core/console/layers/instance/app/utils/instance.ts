@@ -4,8 +4,8 @@ import type { Tone } from "~/utils/tone";
 
 /** La définition d'une instance (son `debussy.toml`). */
 export interface Instance { folder: string; id: string; name: string; version: string; icon: string | null; product: string | null }
-/** Ce qui tourne : la version de Debussy, et l'instance (null : Debussy tourne nu). */
-export interface About { debussy: string; instance: Instance | null }
+/** Ce qui tourne : la version de Debussy, le checkout d'où il tourne (null : installé), et l'instance (null : Debussy tourne nu). */
+export interface About { debussy: string; checkout?: string | null; instance: Instance | null }
 /** Les versions de Debussy publiées au-dessus de celle qui tourne. */
 export interface UpdateCheck { running: string; latest: string | null; behind: string[]; up_to_date: boolean; source: string; checked_at: string }
 
@@ -13,15 +13,18 @@ export interface Fact { label: string; value: string; mono?: boolean }
 
 /** Les faits de ce qui tourne, dans l'ordre où on les lit. */
 export function aboutFacts(a: About): Fact[] {
-  const debussy = { label: "Debussy", value: a.debussy, mono: true };
-  if (!a.instance) return [{ label: "Instance", value: "aucune : Debussy tourne nu (pas de debussy.toml)" }, debussy];
+  const debussy = [
+    { label: "Debussy", value: a.debussy, mono: true },
+    ...(a.checkout ? [{ label: "Checkout de Debussy", value: a.checkout, mono: true }] : []),
+  ];
+  if (!a.instance) return [{ label: "Instance", value: "aucune : Debussy tourne nu (pas de debussy.toml)" }, ...debussy];
   const i = a.instance;
   return [
     { label: "Instance", value: i.name },
     { label: "Identifiant", value: i.id, mono: true },
     { label: "Product", value: i.product ?? "", mono: true },
     { label: "Version de l'instance", value: i.version, mono: true },
-    debussy,
+    ...debussy,
     { label: "Dossier", value: i.folder, mono: true },
   ];
 }

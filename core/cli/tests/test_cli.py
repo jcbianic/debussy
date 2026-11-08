@@ -695,7 +695,7 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatc
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(monkeypatch, tmp_path):
     assert bare(monkeypatch, tmp_path, "instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
-    r = bare(monkeypatch, tmp_path, "instance", "init", tty=True, input="\nacme/app\n")
+    r = bare(monkeypatch, tmp_path, "instance", "init", tty=True, input="\nacme/app\n\n")
     assert r.exit_code == 0 and "instance work (work) created" in r.output  # the folder's name, by default
 
 
@@ -711,7 +711,7 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(monkeypatch,
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(monkeypatch, tmp_path):
-    r = bare(monkeypatch, tmp_path, "start", tty=True, input="y\nDémo\nacme/app\n")
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="y\nDémo\nacme/app\n\n")
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
@@ -731,7 +731,7 @@ def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypat
 
 def test_start_says_first_which_debussy_runs_and_for_which_instance(monkeypatch, tmp_path):
     r = start_cmd(monkeypatch, tmp_path, FakeStack())
-    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy 0.0.0 for demo ({tmp_path / 'demo'})"
+    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy 0.0.0 (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
 
 
 def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(monkeypatch, tmp_path):
@@ -751,8 +751,31 @@ def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_
     r = bare(monkeypatch, tmp_path, *args)  # nobody to ask: no repository in a folder that holds files
     assert r.exit_code == 0 and ".git" not in r.output and not (work / ".git").exists()
     (work / "debussy.toml").unlink()
-    r = bare(monkeypatch, tmp_path, *args, tty=True, input="n\n")
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\nn\n")  # not a dev instance, then no repository
     assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
     (work / "debussy.toml").unlink()
-    r = bare(monkeypatch, tmp_path, *args, tty=True, input="y\n")
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\ny\n")
     assert r.exit_code == 0 and (work / ".git").is_dir()
+
+
+def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
+    pin = (tmp_path / "work" / "pyproject.toml").read_text()
+    assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
+    assert (
+        "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
+    )
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
+    assert 'tag = "v0.0.0"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+
+
+def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path):
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
+    monkeypatch.setattr(wiring, "interactive", lambda: False)
+    r = run.invoke(debussy.app, ["instance", "init", "--name", "Dev", "--product", "a/b", "--dev"])
+    assert r.exit_code == 2 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()

@@ -8,6 +8,9 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
 test("the facts say which instance runs, its version and Debussy's", () => {
   const i = { folder: "/m", id: "mauricio", name: "Mauricio", version: "0.2.0", icon: null, product: "libon/Libon-Tempo" };
   assert.deepEqual(aboutFacts({ debussy: "0.1.0", instance: i }).map((f) => f.value), ["Mauricio", "mauricio", "libon/Libon-Tempo", "0.2.0", "0.1.0", "/m"]);
+  const dev = aboutFacts({ debussy: "0.1.0", checkout: "/src/debussy", instance: i });
+  assert.deepEqual(dev.map((f) => f.label).slice(4, 6), ["Debussy", "Checkout de Debussy"]);   // a dev instance says where Debussy runs from
+  assert.equal(dev[5]!.value, "/src/debussy");
   const bare = aboutFacts({ debussy: "0.1.0", instance: null });
   assert.match(bare[0]!.value, /tourne nu/);
   assert.equal(bare[1]!.value, "0.1.0");

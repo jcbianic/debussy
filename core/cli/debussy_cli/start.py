@@ -49,7 +49,8 @@ def start(
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
     i = settings.instance
-    typer.echo(f"debussy {debussy_version()} for {i.id} ({i.folder})" if i else f"debussy {debussy_version()}")
+    runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
+    typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
     ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:

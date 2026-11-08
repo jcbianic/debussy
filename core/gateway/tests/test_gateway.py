@@ -257,8 +257,10 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
+    assert client(world).get("/instance").json() == {"debussy": "0.0.0", "checkout": None, "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    d = Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i, checkout=tmp_path / "src")
+    assert TestClient(create_app(d, sweep_every=0)).get("/instance").json()["checkout"] == str(tmp_path / "src")
     j = (
         TestClient(create_app(Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i), sweep_every=0))
         .get("/instance")

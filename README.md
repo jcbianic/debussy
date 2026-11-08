@@ -56,8 +56,16 @@ Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload
 none, it offers on a terminal to create one in that folder: its name and its **Product**, the repository it moves forward
 (`owner/name`). In a folder that already holds files the answer it assumes is no, and a git repository is made only in a new or
 empty folder, or when you say yes. Its first line says which Debussy runs, for which instance. The same, without starting: `debussy instance init [--name N] [--product OWNER/NAME] [--folder D]`. Debussy's
-checkout holds no instance: to run Debussy from it, start in an instance's folder (`mkdir ../demo && cd ../demo && uv run --project
-<checkout>/core debussy start`) or set `DEBUSSY_INSTANCE`.
+checkout holds no instance. To work on Debussy, give it a **dev instance**: an instance that runs Debussy from your checkout, so a
+`git pull` there updates it, with no tag (its Product is Debussy itself, or whatever you work on):
+
+```bash
+mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core debussy instance init --dev --name "Debussy dev" --product jcbianic/debussy
+```
+
+```bash
+uv sync && uv run debussy start      # in ../debussy-dev: the checkout's code, its console rebuilt whenever its sources change
+```
 
 An instance is a repository of its own (ADR 0015): its `debussy.toml`, and Debussy as a dependency pinned to a version, which
 `instance init` writes in its `pyproject.toml`. Debussy is
