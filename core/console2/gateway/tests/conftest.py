@@ -14,6 +14,9 @@ HOME = Path(tempfile.mkdtemp(prefix="gateway-state-"))
 os.environ["GUILDERY_STATE_HOME"] = str(HOME)
 os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+# Le registre des sessions (memory/log/sessions.sqlite) hors du HOME factice : les tests comparent l'arbre de ce HOME avant et après, et la passerelle
+# écrit le registre quand elle règle un run.
+os.environ["SESSIONS_DB"] = str(Path(tempfile.mkdtemp(prefix="gateway-ledger-")) / "sessions.sqlite")
 # Les sous-processus des tests importent la passerelle, qui importe le paquet guildery (src/) : comme bin/gateway, src/ est sur le PYTHONPATH.
 os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[3]) / "core/src"), os.environ.get("PYTHONPATH", "")]))
 # Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour les sous-processus ; sans eux, un tour des boucles

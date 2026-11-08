@@ -130,6 +130,18 @@ class Ledger(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ledger.list(cost_usd="1")
 
+    def test_a_late_write_never_overwrites_a_newer_state(self):
+        self.make()
+        self.ledger.settle_run(ORCH, "R1", "failed", cost_usd=0.1, result="mort aussitôt")   # settled before the spawner's start
+        self.assertEqual(self.ledger.start_run(ORCH, "R1", pid=9).status, "failed")          # the start is then a no-op
+        self.assertEqual(self.ledger.get("S1").status, "failed")
+        self.ledger.settle_run(ORCH, "R1", "stopped")                                          # a stop of a finished run
+        self.ledger.settle_run(ORCH, "R1", "lost")
+        (run,) = self.ledger.runs("S1")
+        self.assertEqual((run.status, run.result, run.cost_usd, run.pid), ("failed", "mort aussitôt", 0.1, None))
+        self.assertEqual([e[0] for e in self.events()], ["session.create", "run.settle"])   # and the trail has no phantom write
+        self.ledger.open_run(ORCH, "S1", "R2")   # the session is free again: it never stayed `running`
+
     def test_a_run_is_found_by_its_id_to_reach_its_session(self):
         self.make()
         self.ledger.settle_run(ORCH, "R1", "done")
@@ -142,6 +154,26 @@ class Ledger(unittest.TestCase):
         self.assertEqual(Caller().kind, "unknown")
         with self.assertRaises(ValueError):
             Caller("director")
+
+
+class Opening(unittest.TestCase):
+    def test_several_processes_opening_a_new_file_at_once_all_get_the_schema(self):
+        import threading
+        with tempfile.TemporaryDirectory() as tmp:
+            path, errors, gate = Path(tmp) / "s.sqlite", [], threading.Barrier(6)
+
+            def open_it():
+                try:
+                    gate.wait()
+                    SqliteSessionStore(path)
+                except Exception as e:   # noqa: BLE001
+                    errors.append(repr(e))
+            threads = [threading.Thread(target=open_it) for _ in range(6)]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+            self.assertEqual(errors, [])
+            with sqlite3.connect(path) as raw:
+                self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], 1)
 
 
 class OnDisk(unittest.TestCase):

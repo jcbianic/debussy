@@ -46,6 +46,13 @@ class RawVerbs(Sup):
                 self.assertIn(f"debussy session {argv[1]}", err)
         self.assertEqual(self.record(self.victim.id)["status"], "running")
 
+    def test_the_help_of_a_guarded_verb_is_no_act(self):
+        for verb in ("start", "resume", "stop", "reconcile"):
+            with self.subTest(verb=verb):
+                code, out, err = self.cli("session", verb, "--help", sid="S-tm")
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("Usage", out)
+
     def test_a_supervisor_found_by_its_ancestors_is_3(self):
         """The environment is the caller's to unset or forge: its ancestors are not."""
         code, out, err = self.cli("session", "stop", "--id", self.victim.id, ancestors=["S-tm"])

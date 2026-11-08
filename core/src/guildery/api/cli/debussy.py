@@ -32,7 +32,7 @@ from typing import Annotated, Callable, Iterable, Mapping, Optional, Sequence, T
 import pydantic
 import typer
 
-from guildery.domain.session_ledger import SessionEntry
+from guildery.domain.session_ledger import KINDS, RUN_STATUSES, SessionEntry
 from guildery.service.agent_ops import Spawn, Tell
 from guildery.service.session_ledger import SessionLedger
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
@@ -56,6 +56,7 @@ class Ctx:
     sessions: Optional[Sessions] = None
     ancestors: Optional[Callable[[], Iterable[str]]] = None   # the caller's ancestor session ids; a test's, else /proc
     reader: Optional[SessionLedger] = None
+    argv: tuple = ()   # the words of the call, as given: the guard looks for a help flag in them
 
     def svc(self) -> Sessions:
         if self.sessions is None:
@@ -83,7 +84,7 @@ def _guard(ctx: typer.Context) -> None:
     """Before any `session` verb runs: refuse a supervisor's session (tm-*, boardmaster, dispatch-*) the verbs it must go around
     `bin/guildery supervise` for."""
     c, verb = _ctx(ctx), ctx.invoked_subcommand
-    if verb in NOT_A_SUPERVISOR_S:
+    if verb in NOT_A_SUPERVISOR_S and not any(a in ("-h", "--help") for a in c.argv):   # the help of a verb is no act
         why = supervisor_refusal(verb, [], c.home, c.environ, command=f"debussy session {verb}", guarded=NOT_A_SUPERVISOR_S,
                                  ancestors=c.ancestors)
         if why:
@@ -215,6 +216,9 @@ def list_(
 ) -> None:
     """The sessions of the ledger, newest first: the active ones, or all with -a."""
     c = _ctx(ctx)
+    for name, value, allowed in (("status", status, RUN_STATUSES), ("kind", kind, KINDS)):
+        if value and value not in allowed:
+            raise SessionError(f"--{name}: one of {'|'.join(allowed)}, not {value}", 2)
     ledger = c.ledger()
     eq = {k: v for k, v in (("role", role), ("kind", kind), ("requester_session", requester), ("context", context)) if v}
     if status or every:
@@ -303,7 +307,10 @@ def logs(ctx: typer.Context, id: Id) -> None:
 def stop(ctx: typer.Context, id: Id) -> None:
     """Stop a session's latest run."""
     c = _ctx(ctx)
-    c.out.write(f"stopped {c.svc().stop(_target(c, id)).id}\n")
+    svc, target = c.svc(), _target(c, id)
+    if (now := svc.output(target, steps=0, settle=False).session).status != "running":   # the run files say, whatever the ledger does
+        raise SessionError(f"{id}: no run going (the latest, {now.id[:8]}, is {now.status})", 1)
+    c.out.write(f"stopped {svc.stop(target).id}\n")
 
 
 @session.command()
@@ -334,8 +341,8 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
          ancestors: Callable[[], Iterable[str]] | None = None) -> int:
     """Run `debussy` on `argv` and return its exit code (the control plane's, see the module doc)."""
     out, err = out or sys.stdout, err or sys.stderr
-    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions, ancestors, ledger)
     argv = list(argv) or ["--help"]   # a bare `debussy` is the help (click's no_args_is_help exits 2)
+    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions, ancestors, ledger, tuple(argv))
     try:
         # typer prints its help and usage errors on click's streams: point them at ours for the call.
         with _streams(out, err):

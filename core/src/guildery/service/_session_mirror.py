@@ -21,7 +21,7 @@ class SessionMirror:
     def __init__(self, owner: "Sessions"):
         self._o = owner
         self._ledger: Optional[SessionLedger] = None
-        self._broken = False
+        self._warned = False
 
     def opened(self, rec: dict, prev: Optional[dict]) -> None:
         """A run is on record: its session is created, or (a resume) gets its next run."""
@@ -52,22 +52,22 @@ class SessionMirror:
     # ------------------------------------------------------------------ internal
 
     def _do(self, write) -> None:
-        if self._broken:
-            return
         try:
             if self._ledger is None:
-                self._ledger = SessionLedger.for_tree(self._o._home, clock=self._o._clock)
+                self._ledger = SessionLedger.for_tree(self._o._home, clock=self._o._clock, db=self._o._settings.get("SESSIONS_DB"))
             write(self._ledger)
         except LedgerError:
             pass   # a run or session the ledger does not hold (from before it), or one it already holds: nothing to mirror
-        except Exception as e:   # the ledger is a mirror for now: never in the way, said once
-            self._broken = True
-            self._o._warn(f"session ledger not written ({type(e).__name__}: {e})")
+        except Exception as e:   # the ledger is a mirror for now: never in the way; said once, tried again at the next write
+            if not self._warned:
+                self._warned = True
+                self._o._warn(f"session ledger not written ({type(e).__name__}: {e})")
 
     def _caller(self) -> Caller:
         """Who is asking, as declared by the environment (never checked): the session the caller runs in, else unknown."""
         sid = self._o._environ.get("GUILDERY_SESSION_ID") or ""
         if not sid:
             return Caller()
-        rec = self._o._store.read(self._o._file(sid))
-        return Caller("session", session=sid, role=(rec.get("role") or "") if isinstance(rec, dict) else "")
+        rec = self._o._store.read(self._o._file(sid))   # GUILDERY_SESSION_ID names a run: its record says its session
+        rec = rec if isinstance(rec, dict) else {}
+        return Caller("session", session=rec.get("session") or sid, role=rec.get("role") or "")

@@ -36,13 +36,15 @@ class SessionLedger:
 
     @classmethod
     def for_tree(cls, home: Path | str, environ: Optional[Mapping[str, str]] = None, *, readonly: bool = False,
-                 clock: Optional[Callable[[], datetime]] = None) -> "SessionLedger":
+                 clock: Optional[Callable[[], datetime]] = None, db: str = "") -> "SessionLedger":
         """The ledger of a tree. `home` is the state's own folder, unless `environ` is given: then it is the code tree and the
-        state is where its guildery.conf says (GUILDERY_HOME), as for `Sessions.for_tree`. `readonly`: a reader (an absent
-        file is an empty ledger)."""
+        state is where its guildery.conf says (GUILDERY_HOME), as for `Sessions.for_tree`. `db`, or the setting SESSIONS_DB
+        (like SESSIONS and LOGS for the run files), moves the file from `<state>/memory/log/sessions.sqlite`. `readonly`: a
+        reader (an absent file is an empty ledger)."""
         if environ is not None:
-            home = Settings.load(Path(home), dict(environ)).get("GUILDERY_HOME") or home
-        return cls(SqliteSessionStore(Path(home) / d.SESSIONS_DB, readonly=readonly), clock)
+            settings = Settings.load(Path(home), dict(environ))
+            home, db = settings.get("GUILDERY_HOME") or home, db or settings.get("SESSIONS_DB")
+        return cls(SqliteSessionStore(db or Path(home) / d.SESSIONS_DB, readonly=readonly), clock)
 
     def create(self, caller: Caller, *, id: str, run_id: str, role: str, kind: str = "", worker: bool = False, backend: str = "claude",
                cwd: str = "", model: str = "", title: str = "", context: str = "", board: str = "", release: str = "", dept: str = "",
@@ -80,9 +82,12 @@ class SessionLedger:
         return run
 
     def start_run(self, caller: Caller, run_id: str, *, pid: Optional[int] = None, transcript: Optional[str] = None) -> Run:
-        """The run's process is up: `running`."""
+        """The run's process is up: `running`. Only a run still `starting` moves: one that already ended (a process that died at
+        once and was settled before the spawner got here) is left as it is."""
         with self._store.transaction():
             run, runs = self._find(run_id)
+            if run.status != "starting":
+                return run
             started = Run(**{**_fields(run), "status": "running", "pid": pid, "transcript": transcript or run.transcript})
             self._store.save_run(started)
             self._store.save_session(self._rolled(self._entry(run.session), [started if r.id == run_id else r for r in runs]))
@@ -91,11 +96,14 @@ class SessionLedger:
 
     def settle_run(self, caller: Caller, run_id: str, status: str, *, cost_usd: Optional[float] = None, turns: Optional[int] = None,
                    result: str = "") -> SessionEntry:
-        """The run ended (`done|failed|stopped|lost`); the session's status, end and cost follow from its runs."""
+        """The run ended (`done|failed|stopped|lost`); the session's status, end and cost follow from its runs. A run that already
+        ended is never settled again: the first end stands (a stop of a finished run, a loss another process settled first)."""
         if status not in d.ENDED:
             raise LedgerError(f"settle: one of {'|'.join(d.ENDED)}, not {status}", 2)
         with self._store.transaction():
             run, runs = self._find(run_id)
+            if run.status in d.ENDED:
+                return self._entry(run.session)
             settled = Run(**{**_fields(run), "status": status, "ended_at": self._now(), "cost_usd": cost_usd,
                              "turns": turns, "result": result})
             self._store.save_run(settled)

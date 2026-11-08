@@ -84,7 +84,13 @@ class SqliteSessionStore:
     def _migrate(self) -> None:
         have = self._db.execute("PRAGMA user_version").fetchone()[0]
         for n, script in enumerate(MIGRATIONS[have:], start=have + 1):
-            self._db.executescript("BEGIN;" + script + f"PRAGMA user_version={n};COMMIT;")
+            try:
+                self._db.executescript("BEGIN IMMEDIATE;" + script + f"PRAGMA user_version={n};COMMIT;")
+            except sqlite3.OperationalError:   # another process opening the new file got there first: its migration stands
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self._db.execute("ROLLBACK")
+                if self._db.execute("PRAGMA user_version").fetchone()[0] < n:
+                    raise
 
     @contextlib.contextmanager
     def transaction(self) -> Iterator[None]:

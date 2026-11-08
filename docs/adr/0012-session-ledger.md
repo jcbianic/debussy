@@ -40,7 +40,7 @@ session without an entry does not exist. The entry holds:
 - *runs*: id, start, end, status, cost, result, transcript, process.
 The console's panel and `session list` read the ledger and nothing else.
 
-**D3. The store is one SQLite file**, `memory/log/sessions.sqlite`, through the standard `sqlite3` module (no dependency).
+**D3. The store is one SQLite file**, `memory/log/sessions.sqlite` (the setting `SESSIONS_DB` moves it, as `SESSIONS` and `LOGS` move the run files), through the standard `sqlite3` module (no dependency).
 Tables `sessions`, `runs`, `events` (an append-only trail of every write: who, when, what), in WAL mode with a busy timeout.
 Why a database and not one JSON file per session: one transaction for « create the entry, open the run, take the slot »,
 real constraints (unique uuid, a run belongs to a session), queries and filters for the panel without reading every file,

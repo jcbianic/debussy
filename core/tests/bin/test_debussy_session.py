@@ -35,7 +35,7 @@ class Fake:
     def output(self, id, **kw):
         if id == "nope":
             raise SessionError("no such session: nope", 1)
-        return NS(session=NS(id="run-1", role="dev", raw={"id": "run-1", "role": "dev"}))
+        return NS(session=NS(id="run-1", role="dev", status=getattr(self, "status", "running"), raw={"id": "run-1", "role": "dev"}))
 
     def tell(self, id, message):
         self.calls.append(("tell", id, message))
@@ -244,7 +244,8 @@ class Reads(Agent):
         self.assertEqual(self.ids("--kind", "orchestrator"), ["S-orch"])
         self.assertEqual(self.ids("--requester", "S-orch"), ["S-w"])
         self.assertEqual(self.ids("--context", "card-d18", "-a"), ["S-w"])
-        self.assertEqual(self.ids("--kind", "bogus"), [])   # no such kind: nothing matches
+        for bad in (("--kind", "bogus"), ("--status", "bogus")):   # an enumeration is checked, not silently empty
+            self.assertEqual(self.run_cli("session", "list", *bad)[0], 2, bad)
         rc, out, _ = self.run_cli("session", "list", "-a", "--json")
         self.assertEqual([e["id"] for e in json.loads(out)], ["S-w", "S-orch", "S-old"])
         self.assertEqual(json.loads(out)[0]["requester"]["session"], "S-orch")
@@ -287,6 +288,11 @@ class Reads(Agent):
         self.assertEqual(self.svc.calls[-1], ("tell", "R-w2", "salut"))
         self.run_cli("session", "stop", "--id", "S-w")
         self.assertEqual(self.svc.calls[-1], ("stop", "R-w2"))
+        self.svc.status = "done"   # the run files say no run goes: nothing to stop, nothing signalled
+        before = len(self.svc.calls)
+        rc, _, err = self.run_cli("session", "stop", "--id", "S-w")
+        self.assertEqual((rc, len(self.svc.calls) == before, "no run going" in err), (1, True, True))
+        self.svc.status = "running"
         self.run_cli("session", "wait", "--id", "R-w1")   # a run's id reaches its session's latest run
         self.assertEqual(self.svc.calls[-1], ("wait", "R-w2", None))
         self.run_cli("session", "stop", "--id", "unknown-run")   # not in the ledger: Sessions is asked as it was

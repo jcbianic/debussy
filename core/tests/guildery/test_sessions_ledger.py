@@ -53,6 +53,28 @@ class Mirror(Case):
         self.assertEqual(entry.requester, Caller("session", session=parent.id, role="card-d18"))
         self.assertEqual(self.ledger().get(parent.id).kind, "orchestrator")
 
+    def test_the_requester_is_the_parent_session_even_on_its_second_run(self):
+        parent = self.svc.open("card-d18", "orchestre")
+        self.agent.progress(parent.id, cost_est=0.1, transcript="/t/p.jsonl")   # a transcript: the resume continues the same session
+        self.end(parent, result="ok", cost=0.1)
+        second = self.svc.open("card-d18", "encore", resume=parent.id[:8], force=True)   # the parent's run 2: its run id is not its session id
+        self.build_as(second.id)
+        child = self.svc.open("review-1", "go")
+        self.assertNotEqual(second.id, parent.id)
+        self.assertEqual(self.ledger().get(child.id).requester, Caller("session", session=parent.id, role="card-d18"))
+        self.assertEqual([e.id for e in self.ledger().list(requester_session=parent.id)], [child.id])
+
+    def test_a_ledger_failure_is_warned_once_and_the_next_write_tries_again(self):
+        db = self.home / "memory/log/sessions.sqlite"
+        db.mkdir(parents=True)
+        a = self.svc.open("x", "p")
+        self.assertEqual(len([w for w in self.warned if "session ledger" in w]), 1)
+        db.rmdir()
+        b = self.svc.open("y", "p")
+        self.assertEqual(len([w for w in self.warned if "session ledger" in w]), 1)   # still one warning
+        self.assertIsNone(self.ledger().get(a.id))
+        self.assertEqual(self.ledger().get(b.id).status, "running")   # a transient failure did not silence the mirror for good
+
     def test_stop_and_a_vanished_process_end_the_session(self):
         a = self.svc.open("x", "p")
         self.svc.stop(a.id)
