@@ -95,6 +95,10 @@ Livré :
   clone tel qu'il est, et un `git pull` dans le clone la met à jour, sans tag. `instance init --dev`, ou la question que pose la
   création quand Debussy tourne depuis un checkout (non par défaut : une instance de production épingle la version publiée). La
   première ligne de `start` et la page Instance disent le checkout d'où Debussy tourne.
+- **Le retard vu dès l'ouverture** : la passerelle vérifie seule les versions publiées, à son démarrage puis toutes les 6 h
+  (`create_app(update_every=)`), et garde la dernière vérification (`Updates.last`) ; `GET /instance/update` la rend,
+  `?fresh=true` en refait une (le bouton « Vérifier »). La console la lit dès l'ouverture et la relit toutes les 5 min : une pastille
+  dans l'en-tête, « Debussy 0.2.0 disponible », mène à la page Instance, et le badge de la barre est là sans vérification à la main.
 - **La console reconstruite quand ses sources changent** : le build retient l'adresse de la passerelle et l'empreinte des sources
   (`app/`, `layers/`, `public/`, la config, le lockfile) ; après un `git pull`, une modification ou une nouvelle version, `start` le
   refait, et réinstalle les dépendances quand le lockfile change. Avant, un checkout tiré servait l'ancien build. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de

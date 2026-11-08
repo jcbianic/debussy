@@ -13,6 +13,7 @@ const { skin, skins } = useSkin();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+const { update } = useInstanceUpdate();   // la pastille de l'en-tête : Debussy en retard, que la passerelle a vu seule
 </script>
 
 <template>
@@ -25,6 +26,7 @@ const aside = useAsideDrawer();
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
+          <InstanceUpdatePill :update="update" />
           <AppThemePicker v-model="skin" :skins="skins" />
           <ClientOnly><UColorModeButton /></ClientOnly>
         </template>

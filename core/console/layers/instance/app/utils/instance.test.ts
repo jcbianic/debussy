@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutFacts, displayName, instanceSessionPath, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
+import { aboutFacts, displayName, instanceSessionPath, updatePill, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
@@ -42,4 +42,11 @@ test("the upkeep notice: nothing when the file says what runs, else the restart,
 test("the instance's session is reached by its page", () => {
   assert.equal(instanceSessionPath("instance"), "/sessions/instance");
   assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
+});
+
+test("the header's pill speaks only when Debussy lags", () => {
+  assert.equal(updatePill(null), null);
+  assert.equal(updatePill(check({})), null);
+  assert.equal(updatePill(check({ latest: null })), null);
+  assert.equal(updatePill(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), "Debussy 0.3.0 disponible");
 });

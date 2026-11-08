@@ -1,5 +1,5 @@
-// L'entrée de l'instance dans la barre latérale : son nom (ou « Debussy » quand il tourne nu), et un badge quand une vérification a
-// trouvé des versions plus récentes.
+// L'entrée de l'instance dans la barre latérale : son nom (ou « Debussy » quand il tourne nu), et un badge quand Debussy est en retard
+// (la passerelle vérifie seule : il est là dès l'ouverture).
 import { displayName } from "../utils/instance";
 
 export function useInstanceNav(): ComputedRef<NavItem> {

@@ -2,7 +2,8 @@
 it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, its restart).
 
     about()             which Debussy runs (its version, the checkout it runs from), for which instance (None: bare)
-    check()             the versions of Debussy published above the running one
+    check()             the versions of Debussy published above the running one, checked now (and kept)
+    known()             the last check, or one now when none is known (the gateway checks on its own, at start and every 6 h)
     state()             the instance's session, the definition as its file says it now, whether a restart would change it, a restart asked
     tell(text, caller)  to the instance's session, started the first time with its brief
     restart(caller)     ask the `debussy start` that runs to restart"""
@@ -41,6 +42,9 @@ class Keeper:
 
     def check(self) -> UpdateCheck:
         return self._updates.check()
+
+    def known(self) -> UpdateCheck:
+        return self._updates.known()
 
     def state(self) -> UpkeepState:
         return self._upkeep.state()

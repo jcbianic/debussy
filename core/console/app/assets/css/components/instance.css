@@ -15,3 +15,7 @@
 
 /* InstanceRestart : le bouton de l'en-tête, puis sa confirmation. */
 .instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* InstanceUpdatePill : dans l'en-tête, la pastille « Debussy x.y.z disponible », un lien vers la page Instance. */
+.instance-pill { display: inline-flex; text-decoration: none; }
+.instance-pill .pill { gap: 6px; }

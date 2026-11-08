@@ -479,6 +479,16 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
 });
 
+test("the header says at once that a newer Debussy is published, and leads to the instance's page", async () => {
+  await page.goto(BASE);   // nobody checked: the gateway did, on its own, at start
+  const pill = page.locator("[data-test=update-pill]");
+  await pill.waitFor();
+  assert.match(await pill.innerText(), /Debussy 0\.1\.0 disponible/);
+  await pill.click();
+  await page.waitForURL(/\/instance$/);
+  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);   // already known there too
+});
+
 test("the instance's page says which Debussy runs, for which instance, and checks for updates", async () => {
   await page.goto(BASE);
   await page.locator("#rail nav a", { hasText: "Démo" }).click();
