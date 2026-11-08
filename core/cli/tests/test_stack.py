@@ -2,6 +2,7 @@ import signal
 import socket
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 
@@ -11,7 +12,7 @@ from debussy_cli.stack import Command, Stack, StartError
 
 
 def settings(tmp_path, **env):
-    return Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env})
+    return stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env}))
 
 
 def console(tmp_path, *, modules=True, built_for=None):
@@ -106,12 +107,12 @@ class Proc:
 
 class Fakes:
     def __init__(self, tmp_path, ready_after=1):
-        self.procs: list = []
-        self.started: list = []
+        self.procs: list[Any] = []
+        self.started: list[Any] = []
         self.killed: list[tuple[int, int]] = []
-        self.answers: dict = {}
+        self.answers: dict[str, Any] = {}
         self.t, self.ready_after = 0.0, ready_after
-        self.probes: dict = {}
+        self.probes: dict[str, int] = {}
         self.stack = Stack(
             tmp_path / "logs",
             popen=self.popen,

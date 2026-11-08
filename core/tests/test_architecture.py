@@ -1,13 +1,15 @@
 """The architecture's shape, where a linter cannot see it. The import rules themselves are import-linter's contracts
 (`[tool.importlinter]` in core/pyproject.toml, `uv run lint-imports`); this test holds that every brick is whole and under them.
 
-A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` wired by `build.py`, its tables in `schema.py`, `cli/…/<brick>.py`, `gateway/…/<brick>.py`,
-`console/layers/<brick>/`."""
+A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` (its package exports `wire`, which `build.py` calls, and its
+tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`, `console/layers/<brick>/`."""
 
 from __future__ import annotations
 
+import importlib
 import tomllib
 from pathlib import Path
+from typing import Any
 
 CORE = Path(__file__).resolve().parents[1]
 DOMAIN = CORE / "domain" / "src" / "debussy"
@@ -24,9 +26,9 @@ def files_of(brick: str) -> set[str]:
     return {f"debussy.{brick}.{p.stem}" for p in (DOMAIN / brick).glob("*.py") if p.stem != "__init__"}
 
 
-def contract(name_starts: str) -> dict:
+def contract(name_starts: str) -> dict[str, Any]:
     [c] = [c for c in CONTRACTS if c["name"].startswith(name_starts)]
-    return c
+    return dict(c)
 
 
 def test_there_is_at_least_the_session_brick():
@@ -36,8 +38,9 @@ def test_there_is_at_least_the_session_brick():
 def test_every_brick_is_wired_served_spoken_and_shown():
     build, schema = (DOMAIN / "build.py").read_text(), (DOMAIN / "schema.py").read_text()
     for brick in bricks():
-        assert f"debussy.{brick}" in build, f"build.py does not wire {brick}"
-        assert f"debussy.{brick}" in schema, f"schema.py has no migration of {brick}"
+        assert callable(getattr(importlib.import_module(f"debussy.{brick}"), "wire", None)), f"debussy.{brick} exports no wire()"
+        assert f"{brick}.wire(" in build, f"build.py does not wire {brick}"
+        assert f"{brick}.SCHEMA_V1" in schema, f"schema.py has no migration of {brick}"
         assert (GATEWAY / f"{brick}.py").is_file(), f"no gateway router for {brick}"
         assert (CLI / f"{brick}.py").is_file(), f"no CLI noun for {brick}"
         assert (CORE / "console" / "layers" / brick).is_dir(), f"no console layer for {brick}"
@@ -50,10 +53,12 @@ def test_every_brick_is_a_layer_between_the_schema_and_the_kernel():
     assert named == {f"debussy.{b}" for b in bricks()}
 
 
-def test_the_edges_may_not_reach_any_file_of_any_brick():
-    forbidden = set(contract("The edges reach a brick only")["forbidden_modules"])
+def test_outside_a_brick_nothing_reaches_its_files():
+    c = contract("Outside a brick, only its package")
+    assert set(c["source_modules"]) == {"debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"}
+    forbidden = set(c["forbidden_modules"])
     for brick in bricks():
-        assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden to the edges"
+        assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden outside the brick"
 
 
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():

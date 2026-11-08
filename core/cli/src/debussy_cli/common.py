@@ -30,19 +30,20 @@ def declared(env: Mapping[str, str] | None = None) -> str:
 
 
 def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
+    """The declared session when the ledger knows it (by its uuid), else the Director."""
     if sid := declared(env):
         try:
-            return Caller("session", session=debussy.sessions.get(sid).session.name)
+            return Caller("session", debussy.sessions.get(sid).session.id)
         except DomainError:
             pass
     return DIRECTOR
 
 
-def guarded(fn):
+def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
     """One exit-code mapping for every verb: a DomainError's kind gives it, a rejected request is 2."""
 
     @functools.wraps(fn)
-    def wrapper(*a, **k):
+    def wrapper(*a: P.args, **k: P.kwargs) -> R:
         try:
             return fn(*a, **k)
         except DomainError as e:
