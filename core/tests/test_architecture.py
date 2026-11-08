@@ -1,7 +1,7 @@
 """The architecture's shape, where a linter cannot see it. The import rules themselves are import-linter's contracts
 (`[tool.importlinter]` in core/pyproject.toml, `uv run lint-imports`); this test holds that every brick is whole and under them.
 
-A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` (its package exports `wire`, which `build.py` calls, and its
+A brick lives in four places (ADR 0014): `domain/debussy/<brick>/` (its package exports `wire`, which `build.py` calls, and its
 tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`, `console/layers/<brick>/`."""
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 CORE = Path(__file__).resolve().parents[1]
-DOMAIN = CORE / "domain" / "src" / "debussy"
-CLI = CORE / "cli" / "src" / "debussy_cli"
-GATEWAY = CORE / "gateway" / "src" / "debussy_gateway"
+DOMAIN = CORE / "domain" / "debussy"
+CLI = CORE / "cli" / "debussy_cli"
+GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
@@ -64,5 +64,5 @@ def test_outside_a_brick_nothing_reaches_its_files():
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     sources = set(contract("A brick's pure rules")["source_modules"])
     for brick in bricks():
-        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates") if (DOMAIN / brick / f"{n}.py").is_file()}
+        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"

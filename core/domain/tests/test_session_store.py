@@ -5,7 +5,8 @@ import sqlite3
 import pytest
 
 from debussy.kernel.caller import Caller, engine
-from debussy.schema import open_ledger
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session.model import Event, Message, Owner, Run, SessionEntry
 from debussy.session.store import SessionStore
 
@@ -33,6 +34,7 @@ def test_session_round_trips_every_field(store):
         model="sonnet",
         effort="max",
         role="reviewer",
+        title="Relecture de la tranche A",
         thread="fil-1",
         ended_at="e",
         cost_usd=1.5,
@@ -192,3 +194,64 @@ def test_the_file_persists_across_openings(tmp_path):
     path = tmp_path / "deep" / "debussy.sqlite"
     SessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
     assert [x.entry.name for x in SessionStore(open_ledger(path)).listed()] == ["alpha"]
+
+
+def test_migration_2_gives_a_message_its_sender_as_a_caller_and_a_session_its_title(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[:1])
+    ins = (
+        "INSERT INTO sessions (id, name, started_at, owner_kind, requester_kind, status) VALUES (?, ?, 't', 'director', 'director', 'done')"
+    )
+    old.db.execute(ins, ("id-mother", "mother"))
+    old.db.execute(ins, ("id-kid", "kid"))
+    old.db.execute(ins, ("id-twin1", "twin"))
+    old.db.execute("UPDATE sessions SET archived_at='t' WHERE id='id-twin1'")
+    old.db.execute(ins, ("id-twin2", "twin"))  # "twin" names two sessions: it resolves to none
+    for who in ("director", "mother", "sweep", "twin"):
+        old.db.execute("INSERT INTO messages (session_id, at, sender, body) VALUES ('id-kid', 't', ?, 'x')", (who,))
+    ledger = open_ledger(path)
+    assert (ledger.version, ledger.migrated_from) == (len(MIGRATIONS), 1)
+    store = SessionStore(ledger)
+    assert [(m.sender, m.by) for m in store.messages("id-kid")] == [
+        ("director", Caller("director")),
+        ("mother", Caller("session", "id-mother")),
+        ("sweep", Caller("engine", "sweep")),
+        ("twin", Caller("engine", "twin")),
+    ]
+    assert (s := store.session("id-kid")) is not None and s.title == ""
+
+
+def test_a_message_keeps_the_caller_that_told_it(store):
+    store.save_session(sess(1))
+    m = store.add_message(Message(sid(1), "t", "alpha", "x", by=Caller("session", "id-alpha")))
+    assert store.messages(sid(1)) == [m] and m.by == Caller("session", "id-alpha") and m.id is not None
+
+
+def test_listed_pages_with_an_offset_and_counted_says_how_many_match(store):
+    for i in range(1, 6):
+        store.save_session(sess(i, status="done" if i % 2 else "running"))
+
+    def names(**kw):
+        return [x.entry.name for x in store.listed(**kw)]
+
+    assert names(limit=2) == ["s5", "s4"] and names(limit=2, offset=2) == ["s3", "s2"] and names(limit=2, offset=4) == ["s1"]
+    assert names(offset=3) == ["s2", "s1"]  # an offset alone skips, and keeps the rest
+    assert store.counted() == 5 and store.counted(status="done") == 3
+    assert store.counted(archived=True) == 0 and store.counted(statuses=("running", "done")) == 5
+    assert names(statuses=("running",)) == ["s4", "s2"]  # several statuses at once
+
+
+def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(store):
+    store.save_session(sess(1, name="alpha", thread="fil-Compta", cwd="/work/inklyne"))
+    store.save_session(sess(2, name="beta", role="Reviewer", owner=Owner("card", "12")))
+    store.save_session(sess(3, name="gamma", owner=Owner("session", sid(1))))
+
+    def names(q):
+        return [x.entry.name for x in store.listed(query=q)]
+
+    assert names("ALPHA") == ["gamma", "alpha"]  # by name, and by the name of the session that owns gamma
+    assert names("compta") == ["alpha"]
+    assert names("inklyne") == ["alpha"] and names("reviewer") == ["beta"] and names("00000002") == ["beta"]
+    assert names("card") == ["beta"] and names("director") == ["alpha"]  # the owner's kind
+    assert names("  beta ") == ["beta"] and names("zzz") == []
+    assert store.counted(query="alpha") == 2

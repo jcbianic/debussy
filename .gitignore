@@ -1,54 +1,17 @@
 .DS_Store
-# Worktrees of the Guildery's own work (AGENTS.md, Director 2026-11-02): inside the home, never versioned.
-.worktrees/
 *.log
-.swarm_*/
-bridge/inbox/*
-bridge/outbox/*
-!bridge/inbox/.gitkeep
-!bridge/outbox/.gitkeep
-operating/PAUSE
-operating/NO_IMPROVE
-operating/RELEASE_OFF/
-operating/VOICE_OFF
-operating/REMOTE_ON
-operating/REMOTE_HOLD
-operating/remote-devices.json
-operating/remote.json
-operating/budget.json
-operating/workers.json
-operating/production.json
-operating/skin.json
-operating/imagery/
-operating/ledger/*.jsonl
-runtime/
-/state/
-# An instance's data and clones: instance/<id>/data/ (bin/data-move), instance/<id>/clones/. Never versioned.
-instance/*/data/
-instance/*/clones/
 __pycache__/
-# A home without instance/<id>/ (the Guildery): $INSTANCE_DIR/instance.conf is the
-# root one (Réglages › Installation › Instance writes it), never versioned here.
-/instance.conf
-
-# Operational state: lives on the host, never in version control
-# (Director 2026-10-01). The repo holds how the Guildery works, not what it did.
-memory/journal/
-memory/log/
-bridge/asks.md
-bridge/briefs/
-bridge/grills/
-bridge/release-reviews/
-bridge/straighten/
-bridge/archives/
-bridge/meetings/
-operating/ledger/
-bridge/conversations/
-# Demos (screenshots, videos, notes) produced for the Director.
-bridge/review/*
-# Source images the console's logo (core/console2/logo.png, read by the gateway) was cut from.
-core/console2/*-source.*
 .venv/
 node_modules/
 .nuxt/
 .output/
+.data/
+# A host's state: the ledger, the runs' files, the logs, the pid of `debussy start`. Never versioned.
+runtime/
+# The pause: while this file exists, nothing new starts (a hard gate), set by hand on a host.
+operating/PAUSE
+# An instance's data and clones: instance/<id>/data/, instance/<id>/clones/. Never versioned.
+instance/*/data/
+instance/*/clones/
+# Worktrees of work on Debussy itself, kept inside the checkout.
+.worktrees/

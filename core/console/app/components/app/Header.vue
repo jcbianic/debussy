@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // L'en-tête collé en haut : le bouton du tiroir en largeur étroite, le fil d'Ariane (les miettes que la page a déclarées), les outils
-// à droite (slot `tools`). Présentateur : il ne sait rien des pages ni des briques.
-defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean }>();
-defineEmits<{ open: [] }>();
+// à droite (slot `tools`), et tout à droite le bouton du panneau quand la page a un rail replié en panneau (`aside`). Présentateur : il ne
+// sait rien des pages ni des briques.
+defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean }>();
+defineEmits<{ open: []; aside: [] }>();
 </script>
 
 <template>
@@ -16,5 +17,6 @@ defineEmits<{ open: [] }>();
       </template>
     </nav>
     <div class="topbar__tools"><slot name="tools" /></div>
+    <button v-if="aside" id="aside-menu" type="button" class="topbar__menu topbar__menu--end" aria-label="Ouvrir le panneau" aria-controls="page-rail" :aria-expanded="asideOpen" data-test="aside-open" @click="$emit('aside')"><UIcon name="i-lucide-panel-right-open" class="icon-xl" /></button>
   </header>
 </template>

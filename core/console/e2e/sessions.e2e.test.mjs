@@ -1,8 +1,8 @@
 // De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
-// `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
+// `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, browser, page, errors;
+let tmp, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -33,7 +33,7 @@ before(async () => {
   execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
-  const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
+  env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
@@ -46,8 +46,8 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) p.kill("SIGINT");   // Ctrl-C : `debussy start` stops the gateway and the console
-  await new Promise((r) => setTimeout(r, 3000));
+  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
+  await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
   if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -247,6 +247,56 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
+test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const gap = () => page.evaluate(() => {
+    const main = document.querySelector("#main").getBoundingClientRect();
+    return main.right - document.querySelector(".page").getBoundingClientRect().right;
+  });
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    assert.equal(await gap(), 0);
+    await page.goto(`${BASE}/sessions`);
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await gap(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("on a phone the rail is a panel: hidden, opened from the header, closed by its cross, the scrim or Escape", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = page.locator("[data-test=page-rail]");
+  const open = page.locator("[data-test=aside-open]");
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    assert.equal(await open.getAttribute("aria-expanded"), "true");
+    await rail.getByText("Environnement").waitFor();
+    await rail.getByRole("button", { name: "Fermer le panneau" }).click();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await page.locator(".page__scrim").click({ position: { x: 10, y: 400 } });
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await rail.waitFor({ state: "hidden" });
+    await page.goto(`${BASE}/sessions`);   // a page without a rail has no button
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await open.count(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  await page.goto(`${BASE}/sessions/demo`);   // wide again: the rail is a column beside the chat, and no button
+  await rail.waitFor({ state: "visible" });
+  assert.equal(await open.count(), 0);
+});
+
 test("the skin is chosen in the header and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
   assert.equal(await skin(), "strip");
@@ -272,4 +322,105 @@ test("a session created without a name gets one, with the chosen model and effor
   assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 
+test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
+  await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
+  await page.goto(BASE);
+  await page.click("[data-test=new-session]");
+  await page.fill("textarea", "Orchestre.\nDELEGATE name=sous-a title=Tranche A : le store role=implementer brief=Écris la tranche A : le store, avec ses tests.\nMerci.");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=name]", "mere");
+  await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
+  await page.click("button:has-text('Démarrer')");
+  await page.waitForURL("**/sessions/mere");
+  await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
+  await page.locator(".fold__head", { hasText: "Arbre" }).waitFor();
+  assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
+  const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
+  assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A : le store/);   // its title, under its name
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  assert.equal(await page.locator("[data-test=link-title]").innerText(), "mere ⇄ sous-a");
+  const chosen = page.locator("[data-test=link-item][data-selected] [data-test=link-body]");
+  assert.equal(await chosen.innerText(), "Écris la tranche A : le store, avec ses tests.");   // word for word
+  // the panel is beside the diagram, not below it
+  const [seq, panel] = await Promise.all([page.locator("[data-test=sequence]").boundingBox(), page.locator("[data-test=link-panel]").boundingBox()]);
+  assert.ok(panel.x >= seq.x + seq.width - 1 && Math.abs(panel.y - seq.y) < 40);
+  // every column is in view: the diagram tightens its columns to the room the panel leaves
+  const svg = await page.locator("[data-test=sequence] svg").boundingBox();
+  assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
+  await page.getByText("Réponse à : Écris la tranche A").waitFor({ timeout: 30000 });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto(`${BASE}/sessions/mere`);
+  await page.locator("[data-test=tree]").waitFor();
+  assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=link-panel]").waitFor({ state: "visible" });
+  assert.match(await page.locator("[data-test=link-body]").first().innerText(), /Écris la tranche A/);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=close]").click();
+  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the title is edited from the page header and the tree shows the new one", async () => {
+  await page.goto(`${BASE}/sessions/sous-a`);
+  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Tranche A : le store");
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "Tranche A, revue");
+  await page.click("[data-test=title-save]");
+  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Tranche A, revue");
+  await page.locator("[data-test=tree]").waitFor();
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A, revue/);
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "");
+  await page.click("[data-test=title-save]");
+  await page.getByText("sans titre").waitFor();
+});
+
+test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
+  const api = `http://127.0.0.1:${GATEWAY}`;
+  for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)
+    const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
+    assert.equal(r.status, 201);
+  }
+  const { total } = await (await fetch(`${api}/sessions?limit=1`)).json();
+  assert.ok(total > 10);
+  const rows = page.locator("[data-test=session-row]");
+  const range = page.locator("[data-test=range]");
+  await page.goto(`${BASE}/sessions?size=10`);
+  await range.waitFor();
+  assert.equal((await range.innerText()).trim(), `1–10 sur ${total}`);
+  assert.equal(await rows.count(), 10);
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await page.waitForURL(/page=2/);
+  await page.waitForFunction((t) => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–") && document.querySelectorAll("[data-test=session-row]").length === Math.min(10, t - 10), total);
+  await page.reload();   // the page is in the address: a reload keeps it
+  await page.waitForFunction(() => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–"));
+  await page.fill("[data-test=search]", "pg-07");   // a search goes back to the first page, and is in the address too
+  await page.waitForURL(/q=pg-07/);
+  assert.ok(!page.url().includes("page="));
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 1);
+  assert.equal((await range.innerText()).trim(), "1–1 sur 1");
+  await page.fill("[data-test=search]", "");
+  await page.waitForFunction(() => !location.search.includes("q="));
+  await page.locator(".pager__size select").selectOption("50");
+  await page.waitForURL(/size=50/);
+  await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+
+test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
+  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
+  assert.equal(procs[0].exitCode, 0);
+  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
+});
