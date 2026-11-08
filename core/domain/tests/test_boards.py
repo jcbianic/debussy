@@ -3,12 +3,13 @@ tell (its master), sync (the engine's pass over the files), and what the Card br
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, Boards, MoveView, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, Boards, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
+from debussy.session import Start, Tell
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 
@@ -206,6 +207,78 @@ def test_the_next_messages_go_to_the_same_master_even_archived(world):
 
 def test_a_master_is_told_only_for_a_board(world):
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_master_started_by_another_message_meanwhile_is_told_not_started_twice(world, monkeypatch):
+    world.define("b", starter("b"))
+    owned, asked, first = world.boards._owned, [False], []
+
+    def late(id):  # another message to the board starts its master between this one's lookup and its start
+        found = owned(id)
+        if not asked[0]:
+            asked[0] = True
+            first.append(world.boards.tell("b", "un"))
+        return found
+
+    monkeypatch.setattr(world.boards, "_owned", late)
+    told = world.boards.tell("b", "deux")
+    assert (first[0].outcome, told.outcome, told.name) == ("started", "queued", "master-b")
+    assert world.sessions.list(owner="board:b", archived=None).total == 1
+    assert world.sessions.get("master-b").messages[-1].body == "deux"
+
+
+def test_a_session_named_like_the_master_but_not_the_boards_is_not_told(world):
+    world.define("b", starter("b"))
+    world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
+    assert kind_of(lambda: world.boards.tell("b", "x")) == (Kind.REFUSED, "EXISTS")
+
+
+# ---- the ledger's lock guards its connection, nothing else
+
+
+class _Watched(BoardFiles):
+    """The boards' folder, noting each use and whether another thread could take the ledger's lock meanwhile."""
+
+    def __init__(self, world):
+        super().__init__(world.folder)
+        self.world, self.used = world, []
+
+    def _use(self, verb):
+        self.used.append((verb, self.world.lock_free()))
+
+    def read(self, id):
+        self._use("read")
+        return super().read(id)
+
+    def write(self, id, text):
+        self._use("write")
+        super().write(id, text)
+
+    def ids(self):
+        self._use("ids")
+        return super().ids()
+
+
+def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(world):
+    files = _Watched(world)
+    boards = Boards(world.store._ledger, world.sessions, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock)
+    launch, launched = world.agent.launch, []
+
+    def watched(x):
+        launched.append(world.lock_free())
+        return launch(x)
+
+    world.agent.launch = watched
+    boards.create(NewBoard(id="a"))
+    world.folder.mkdir()
+    world.folder.joinpath("b.toml").write_text(TWO)
+    boards.list()
+    boards.sync()
+    boards.get("b")
+    boards.edit("b", starter("b"))
+    boards.tell("b", "x")
+    assert {verb for verb, _ in files.used} == {"read", "write", "ids"} and all(free for _, free in files.used)
+    assert launched == [True, True]
 
 
 # ---- wiring

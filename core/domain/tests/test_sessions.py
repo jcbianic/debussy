@@ -1,7 +1,5 @@
 """`Sessions` through its interface, on a FakeAgent and an in-memory ledger: its verbs and the pass."""
 
-import threading
-
 import pytest
 from pydantic import ValidationError
 
@@ -395,17 +393,7 @@ def test_trace_is_read_with_the_lock_released(world):
     observe = world.agent.observe
 
     def watching(ref, steps=0):
-        free: list[bool] = []  # what another thread sees: may it take the lock while the runner is read?
-
-        def probe():
-            if got := world.sessions._lock.acquire(blocking=False):
-                world.sessions._lock.release()
-            free.append(got)
-
-        other = threading.Thread(target=probe)
-        other.start()
-        other.join()
-        held.append(not free[0])
+        held.append(not world.lock_free())  # what another thread sees: may it take the lock while the runner is read?
         return observe(ref, steps)
 
     world.agent.observe = watching
@@ -414,6 +402,29 @@ def test_trace_is_read_with_the_lock_released(world):
     world.agent.finish(t.run)
     world.sessions.sweep()
     assert held and not any(held)
+
+
+def test_a_process_is_launched_and_killed_with_the_lock_released(world):
+    small = type(world)(cap=1)
+    calls: list[tuple[str, bool]] = []  # each call to the runner, and whether another thread could take the lock meanwhile
+
+    def watched(verb, fn):
+        def call(*args):
+            calls.append((verb, small.lock_free()))
+            return fn(*args)
+
+        return call
+
+    for verb in ("launch", "send", "kill"):
+        setattr(small.agent, verb, watched(verb, getattr(small.agent, verb)))
+    tell(small, "a", "x", START)  # launched after its commit
+    tell(small, "b", "y", START)  # held by the cap
+    small.sessions.stop("a")  # killed after its commit
+    small.sessions.sweep()  # b delivered by the pass, launched after its commit
+    small.sessions.stop("b")
+    small.agent.refuse = "down"
+    tell(small, "a", "z")  # a resumed, its failure written once the runner has answered
+    assert calls == [("launch", True), ("kill", True), ("launch", True), ("kill", True), ("send", True)]
 
 
 def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(world):
