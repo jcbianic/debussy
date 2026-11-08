@@ -6,7 +6,8 @@
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
 and exits 1. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a terminal
-only, and never in Debussy's checkout. --init-only stops after the ledger. An installed Debussy builds its console in the instance's
+only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which Debussy runs,
+for which instance. --init-only stops after the ledger. An installed Debussy builds its console in the instance's
 state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ def start(
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
+    i = settings.instance
+    typer.echo(f"debussy {debussy_version()} for {i.id} ({i.folder})" if i else f"debussy {debussy_version()}")
     ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
@@ -74,7 +77,13 @@ def _an_instance(settings: Settings) -> Settings:
             err=True,
         )
         raise typer.Exit(1)
-    if not typer.confirm(f"No instance in {here}. Create one here?", default=True):
+    n = instance.entries(here)
+    ask = (
+        f"No instance in {here}, which holds {n} entries already. Create one here anyway?"
+        if n
+        else f"No instance in {here}. Create one here?"
+    )
+    if not typer.confirm(ask, default=not n):
         raise typer.Exit(1)
     made = instance.create(here)
     instance.said(made)
