@@ -23,8 +23,10 @@ export type DebussySession = {
 };
 
 export type DebussyMessage = { id: string; at: string | null; sender: string | null; body: string; awaited: boolean | null; state: "pending" | "delivered" | string; run: string | null; deliveredAt: string | null };
-export type DebussyStep = { kind: string; at?: string | null; text: string; tool?: string | null };
-export type DebussyCapacity = { workers: number | null; cap: number | null; waiting: number | null; saturation: number | null };
+// `ref`: ce que l'étape désigne (l'outil appelé, le fichier...), tel que le cœur le donne.
+export type DebussyStep = { kind: string; at?: string | null; text: string; ref?: string | null };
+export type DebussyCapacity = { workers: number | null; cap: number | null; waiting: number | null; // `saturation` : pourquoi la machine ne suit pas, en clair ; vide quand elle suit.
+                              saturation: string | null };
 export type DebussyList = { sessions: DebussySession[]; capacity: DebussyCapacity | null };
 export type DebussyDetail = { session: DebussySession; runs: DebussyRun[]; messages: DebussyMessage[]; steps: DebussyStep[] };
 export type DebussyOutcome = "started" | "resumed" | "queued" | "held";
@@ -111,13 +113,14 @@ export const debussyWhen = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : DEBUSSY_NONE;
 export const debussyRequester = (r: DebussyRequester | null | undefined) => {
   if (!r) return DEBUSSY_NONE;
+  if (r.kind === "engine" && r.entry === "console") return "Directeur (console)";   // ce que la console déclare quand le Directeur demande
   const who = r.kind ?? "?";
   const more = [r.role, r.session, r.entry].filter(Boolean).join(" · ");
   return more ? `${who} (${more})` : who;
 };
 export const debussyCapacityText = (c: DebussyCapacity | null | undefined) => {
   if (!c) return "";
-  const sat = typeof c.saturation === "number" ? ` · saturation ${Math.round(c.saturation * (c.saturation <= 1 ? 100 : 1))} %` : "";
+  const sat = typeof c.saturation === "string" && c.saturation.trim() ? ` · ${c.saturation.trim()}` : "";
   return `${c.workers ?? "?"} / ${c.cap ?? "?"} workers · ${c.waiting ?? 0} en attente${sat}`;
 };
 export const debussyContextUse = (r: DebussyRun | null | undefined) =>

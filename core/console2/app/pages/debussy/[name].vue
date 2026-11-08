@@ -136,7 +136,7 @@ async function stop() {
             <li v-for="(st, i) in detail.steps" :key="i" :data-kind="st.kind">
               <UIcon :name="STEP_ICON[st.kind] ?? 'i-lucide-dot'" class="size-4 ic" :aria-label="st.kind" />
               <span class="num when">{{ clockOf(st.at) }}</span>
-              <span class="txt" :class="{ mono: /tool|result|error/.test(st.kind) }"><b v-if="st.tool" class="mono">{{ st.tool }} </b>{{ st.text }}</span>
+              <span class="txt" :class="{ mono: /tool|result|error/.test(st.kind) }"><b v-if="st.ref" class="mono">{{ st.ref }} </b>{{ st.text }}</span>
             </li>
           </ol>
           <p v-else class="muted">Aucune étape lisible.</p>

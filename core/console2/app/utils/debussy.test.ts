@@ -36,7 +36,8 @@ test("statut, vivacité, demandeur et capacité : un statut inconnu reste lisibl
   assert.equal(debussyLive({ status: "held", running: false }), true);
   assert.equal(debussyRequester({ kind: "director", session: null, role: null, entry: "console" }), "director (console)");
   assert.equal(debussyRequester(null), "—");
-  assert.equal(debussyCapacityText({ workers: 2, cap: 4, waiting: 1, saturation: 0.5 }), "2 / 4 workers · 1 en attente · saturation 50 %");
+  assert.equal(debussyRequester({ kind: "engine", session: null, role: null, entry: "console" }), "Directeur (console)");
+  assert.equal(debussyCapacityText({ workers: 2, cap: 4, waiting: 1, saturation: "load 7.1 sur 4 cœurs" }), "2 / 4 workers · 1 en attente · load 7.1 sur 4 cœurs");
 });
 
 test("toutes les propriétés aplaties, dans l'ordre, imbriquées en parent.enfant, sans rien perdre", () => {
