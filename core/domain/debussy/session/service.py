@@ -6,6 +6,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up) sits behin
   list(status=, owner=, …)   the sessions, with the capacity (live runs, the cap, what waits)
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
+  annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  tree(key)                  the family of a session: its root, every sub-session below, who said what to whom
   sweep()                    the pass: settle runs whose process ended, deliver what waits
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
@@ -27,7 +29,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.session import gates, workspace
+from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
 from debussy.session.model import Event, Message, Owner, Run, SessionEntry
@@ -46,6 +48,7 @@ from debussy.session.views import (
     Swept,
     Tell,
     Told,
+    Tree,
 )
 
 SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run
@@ -112,6 +115,26 @@ class Sessions:
                 self._store.save_session(a)
                 self._store.log(Event(at, caller, "archive", s.id, detail=reason))
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
+
+    def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
+        """The session's title changed (empty clears it), for the Director, its owner and the session itself; nothing else of it changes,
+        no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
+        with self._lock:
+            with self._store.transaction():
+                s, at, title = self._need(key), self._clock(), title.strip()
+                denied: DomainError | None = None
+                if not d.may_annotate(s, caller):  # the refusal is on the trail, committed before it is raised
+                    self._store.log(Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"))
+                    denied = refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
+                elif not d.valid_title(title):
+                    denied = invalid("TITLE", f"titre invalide : une ligne, {d.TITLE_MAX} caractères au plus")
+                else:
+                    self._store.save_session(replace(s, title=title))
+                    self._store.log(Event(at, caller, "annotate", s.id, detail=title))
+            if denied is not None:
+                raise denied
+            [x] = self._store.listed(id=s.id)
+            return SessionView.of(x)
 
     def sweep(self) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""
@@ -197,6 +220,24 @@ class Sessions:
                 total=self._store.counted(**narrowed),
             )
 
+    def tree(self, key: str) -> Tree:
+        """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
+        it, depth first, with every message told to a session of it. A read: nothing is written."""
+        with self._lock:
+            focus = s = self._need(key)
+            seen = {s.id}
+            while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
+                seen.add(up.id)
+                s = up
+            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1)
+            partial = len(found) > tree.MAX_SESSIONS
+            found = found[: tree.MAX_SESSIONS]
+            ids = {x.id for x in found}
+            who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
+            names = {**self._store.names(who), **{x.id: x.name for x in found}}
+            kept = [m for m in said if m.session in ids]
+            return Tree.of(tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial))
+
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _tell(self, req: Tell, caller: Caller) -> tuple[Told | DomainError, _Launching | None]:
@@ -223,12 +264,13 @@ class Sessions:
                 model=start.model or self._model,
                 effort=start.effort,
                 role=start.role,
+                title=start.title,
                 thread=start.thread,
             )
             self._store.save_session(s)
             self._store.log(Event(at, caller, "create", s.id))
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        self._store.add_message(Message(s.id, at, self._sender(caller), req.text))
+        self._store.add_message(Message(s.id, at, self._sender(caller), req.text, by=caller))
         self._store.log(Event(at, caller, "tell", s.id, live.id if live else ""))
         if live is not None:
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None

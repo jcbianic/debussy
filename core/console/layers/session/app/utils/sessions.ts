@@ -7,7 +7,7 @@ export type RunStatus = "starting" | "running" | "done" | "failed" | "stopped" |
 export type SessionStatus = "held" | RunStatus;
 
 export interface SessionView {
-  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string;
+  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string; title: string;
   thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; archived: boolean; archived_reason: string;
 }
 export interface ToolView { name: string; arg: string; output: string; ok: boolean }

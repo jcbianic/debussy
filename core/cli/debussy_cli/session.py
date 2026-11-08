@@ -1,12 +1,19 @@
 """session: the noun of the Session brick. Each verb parses its options, calls `Sessions`, prints the view.
 
-    debussy session tell [--name N] [--create] [--cwd D] [--model M] [--effort E] [--role R] [--thread T] [--owner O]
+    debussy session tell [--name N] [--create] [--cwd D] [--model M] [--effort E] [--role R] [--title T] [--thread T]
+                         [--owner O]
                          (--prompt-file F | TEXT…)
         say TEXT to a session: it starts (a new name, with a start option or --create; no name: one is generated), resumes (at
         rest, archived or not), is queued behind a running run, or is held by a soft gate. Prints `<outcome> <name> <run n>`; held
         is exit 0, the pass delivers it. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
         a session: its owner, requester, role, thread, runs, messages, latest steps; without --name, the declared one (like whoami)
+    debussy session tree [--name N] [--links] [--json]
+        the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
+        from the owner ↑ messages to her); --links prints each link word for word; without --name, the declared session
+    debussy session annotate [--name N] --title T [--json]
+        change a session's title (empty clears it), and nothing else: for the Director, its owner and the session itself;
+        without --name, the declared session. Prints `annotated <name> « <title> »`
     debussy session list [-a] [--status S] [--owner O] [--role R] [--thread T] [--limit N] [--json]
         the sessions not archived, newest first (-a: the archived ones too), then the capacity
     debussy session stop --name N [--reason R]       interrupt the live run, the reason kept on it; the session stays
@@ -24,7 +31,7 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.session import STATUSES, Detail, Listing, Start, Tell
+from debussy.session import STATUSES, Detail, Listing, Start, Tell, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output
 
@@ -46,6 +53,7 @@ def tell(
     model: Annotated[str, typer.Option(help="START: the model.")] = "",
     effort: Annotated[str, typer.Option(help="START: the effort (low, medium, high, xhigh, max).")] = "",
     role: Annotated[str, typer.Option(help="START: the role.")] = "",
+    title: Annotated[str, typer.Option(help="START: what the session is for, in a few words.")] = "",
     thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to.")] = "",
     owner: Annotated[str, typer.Option(help=f"START: who it works for: {OWNER} (default: the calling session).")] = "",
     as_json: Json = False,
@@ -58,7 +66,7 @@ def tell(
             raise not_found("FILE", f"{prompt_file}: {e.strerror}") from None
     else:
         body = " ".join(text or [])
-    fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "thread": thread, "owner": owner}
+    fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
     start = Start.model_validate(fields) if create or any(fields.values()) else None
     debussy = wiring.debussy()
     told = debussy.sessions.tell(Tell(name=name, text=body, start=start), caller_of(debussy))
@@ -152,6 +160,111 @@ def list_(
         as_json,
         text,
     )
+
+
+@app.command()
+@guarded
+def tree(
+    name: Name = "",
+    links: Annotated[bool, typer.Option("--links", help="Also every link in full, word for word, in order.")] = False,
+    as_json: Json = False,
+) -> None:
+    """The family of a session: its root and every sub-session below, with what was said between them."""
+    target = name or declared()
+    if not target:
+        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+    output(wiring.debussy().sessions.tree(target), as_json, lambda t: tree_text(t, links))
+
+
+def tree_text(t: Tree, links: bool) -> str:
+    """The tree as text: a line per session with guides, a summary; with `links`, every link then what was said outside them."""
+    by_id = {s.id: s for s in t.sessions}
+    guides = _guides([s.depth for s in t.sessions])
+    names = [g + s.name for g, s in zip(guides, t.sessions, strict=True)]
+    width = max(len(n) for n in names)
+    rows = []
+    for label, s in zip(names, t.sessions, strict=True):
+        n = len(s.runs)
+        counts = ""
+        if s.owner in by_id:
+            down = sum(m.sender == s.owner and m.session == s.id for m in t.messages)
+            up = sum(m.sender == s.id and m.session == s.owner for m in t.messages)
+            counts = f"  ↓{down} ↑{up}"
+        title = f"« {s.title} »" if s.title else ""
+        rows.append(
+            f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
+        )
+    runs = sum(len(s.runs) for s in t.sessions)
+    live = sum(s.status in ("starting", "running") for s in t.sessions)
+    rows.append(
+        f"-- {len(t.sessions)} session{'s' if len(t.sessions) > 1 else ''}, {runs} run{'s' if runs > 1 else ''}, "
+        f"${sum(s.cost_usd for s in t.sessions):.2f}, {live} en cours" + (", partiel (borne atteinte)" if t.partial else "")
+    )
+    if links:
+        rows += _links(t, by_id)
+    return "\n".join(rows)
+
+
+def _guides(depths: list[int]) -> list[str]:
+    """The tree guides (`├─ `, `└─ `, `│  `) before each name, from the depth-first list of depths."""
+    out = []
+    for i, d in enumerate(depths):
+        if d == 0:
+            out.append("")
+            continue
+        prefix = ""
+        for level in range(1, d):  # does the ancestor at this level have a later sibling?
+            later = next((x for x in depths[i + 1 :] if x <= level), None)
+            prefix += "│  " if later == level else "   "
+        last = next((x for x in depths[i + 1 :] if x <= d), None) != d
+        out.append(prefix + ("└─ " if last else "├─ "))
+    return out
+
+
+def _links(t: Tree, by_id: dict[str, TreeNode]) -> list[str]:
+    """Each link in full: the messages between a session and its mother, and the results of the sub-session's runs, in order; then
+    what was said outside any link (the Director, a sister, someone outside the tree), under « hors lien »."""
+    linked: list[tuple[str, int, str]] = []
+    outside: list[tuple[str, int, str]] = []
+    for m in t.messages:
+        to = by_id[m.session]
+        sender = by_id.get(m.sender)
+        is_link = (to.owner in by_id and m.sender == to.owner) or (sender is not None and sender.owner == m.session)
+        who = f"{m.sender_name}" + (f" (run {m.sender_run})" if m.sender_run else "")
+        at = f"{to.name}" + (f" (run {m.run})" if m.run else "")
+        text = f"[{m.at[11:16]}] {who} → {at}" + ("  en attente" if m.state == "pending" else "") + "\n" + _indent(m.body)
+        (linked if is_link else outside).append((m.at, 0, text))
+    for s in t.sessions:
+        if s.owner in by_id:
+            for r in s.runs:
+                if r.ended_at and r.result:
+                    linked.append((r.ended_at, 1, f"[{r.ended_at[11:16]}] résultat {s.name} (run {r.n})\n" + _indent(r.result)))
+    rows = ["", "-- liens"] if linked else []
+    rows += [x[2] + "\n" for x in sorted(linked, key=lambda x: x[:2])]
+    if outside:
+        rows += ["-- hors lien", *[x[2] + "\n" for x in outside]]
+    return rows
+
+
+def _indent(text: str) -> str:
+    return "\n".join("    " + line for line in text.rstrip().splitlines())
+
+
+@app.command()
+@guarded
+def annotate(
+    name: Name = "",
+    title: Annotated[str | None, typer.Option("--title", help="The new title, a few words on one line (empty clears it).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Change a session's title: nothing else, and it never wakes the session."""
+    target = name or declared()
+    if not target:
+        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+    if title is None:
+        raise invalid("TITLE", "give --title (empty clears it)")
+    debussy = wiring.debussy()
+    output(debussy.sessions.annotate(target, title, caller_of(debussy)), as_json, lambda s: f"annotated {s.name} « {s.title} »")
 
 
 @app.command()

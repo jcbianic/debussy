@@ -322,6 +322,67 @@ test("a session created without a name gets one, with the chosen model and effor
   assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 
+test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
+  await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
+  await page.goto(BASE);
+  await page.click("[data-test=new-session]");
+  await page.fill("textarea", "Orchestre.\nDELEGATE name=sous-a title=Tranche A : le store role=implementer brief=Écris la tranche A : le store, avec ses tests.\nMerci.");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=name]", "mere");
+  await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
+  await page.click("button:has-text('Démarrer')");
+  await page.waitForURL("**/sessions/mere");
+  await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
+  await page.locator(".fold__head", { hasText: "Arbre" }).waitFor();
+  assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
+  const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
+  assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A : le store/);   // its title, under its name
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  assert.equal(await page.locator("[data-test=link-title]").innerText(), "mere ⇄ sous-a");
+  const chosen = page.locator("[data-test=link-item][data-selected] [data-test=link-body]");
+  assert.equal(await chosen.innerText(), "Écris la tranche A : le store, avec ses tests.");   // word for word
+  // the panel is beside the diagram, not below it
+  const [seq, panel] = await Promise.all([page.locator("[data-test=sequence]").boundingBox(), page.locator("[data-test=link-panel]").boundingBox()]);
+  assert.ok(panel.x >= seq.x + seq.width - 1 && Math.abs(panel.y - seq.y) < 40);
+  // every column is in view: the diagram tightens its columns to the room the panel leaves
+  const svg = await page.locator("[data-test=sequence] svg").boundingBox();
+  assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
+  await page.getByText("Réponse à : Écris la tranche A").waitFor({ timeout: 30000 });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto(`${BASE}/sessions/mere`);
+  await page.locator("[data-test=tree]").waitFor();
+  assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=link-panel]").waitFor({ state: "visible" });
+  assert.match(await page.locator("[data-test=link-body]").first().innerText(), /Écris la tranche A/);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
+  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=close]").click();
+  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the title is edited from the page header and the tree shows the new one", async () => {
+  await page.goto(`${BASE}/sessions/sous-a`);
+  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Tranche A : le store");
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "Tranche A, revue");
+  await page.click("[data-test=title-save]");
+  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Tranche A, revue");
+  await page.locator("[data-test=tree]").waitFor();
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A, revue/);
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "");
+  await page.click("[data-test=title-save]");
+  await page.getByText("sans titre").waitFor();
+});
+
 test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
   const api = `http://127.0.0.1:${GATEWAY}`;
   for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)

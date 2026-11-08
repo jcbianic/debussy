@@ -2,8 +2,10 @@
 
 GET  /sessions?status=&owner=&role=&thread=&q=&all=&limit=&offset=   a page of sessions (status: one, or ongoing | ended; q: a search;
                                                                     all: archived ones too; limit: 50, at most 200), the total, the capacity
-POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, thread, owner}}  create (201)
+POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
 GET  /sessions/{key}?steps=N&full=                    one session; full: what its runs did (tools, files changed, skills, connectors, context)
+GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom
+POST /sessions/{key}/annotate                      {title}  change its title, only that (empty clears it)
 POST /sessions/{key}/messages                      {text}  tell an existing session (archived or not: it wakes)
 POST /sessions/{key}/stop                          {reason?}  interrupt its run; the session stays
 POST /sessions/{key}/archive                       {reason?}  out of the default lists, its name free"""
@@ -17,11 +19,15 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Archived, Detail, Listing, Start, Stopped, Tell, Told
+from debussy.session import Archived, Detail, Listing, SessionView, Start, Stopped, Tell, Told, Tree
 
 
 class Say(BaseModel):
     text: str = Field(min_length=1)
+
+
+class Annotate(BaseModel):
+    title: str = ""  # empty clears it
 
 
 class Why(BaseModel):
@@ -53,6 +59,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{key}", response_model=Detail)
     def get_session(key: str, steps: int = 20, full: bool = Query(False)) -> Detail:
         return bricks().sessions.get(key, steps=steps, full=full)
+
+    @r.get("/{key}/tree", response_model=Tree)
+    def tree_of_session(key: str) -> Tree:
+        return bricks().sessions.tree(key)
+
+    @r.post("/{key}/annotate", response_model=SessionView)
+    def annotate_session(key: str, body: Annotate) -> SessionView:
+        return bricks().sessions.annotate(key, body.title, DIRECTOR)
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say) -> Told:
