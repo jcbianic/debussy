@@ -122,7 +122,7 @@ steps:
         when: Le Directeur a validé (Go).
     exits:
       - to: delivered
-        when: L'orchestrateur a fusionné la branche dans main et le dit (card delivered, qui écrit land.ok).
+        when: L'orchestrateur a fusionné la branche dans main et le dit (card delivered, qui écrit card.delivered).
       - to: closed
         verdict: close
         when: Le Directeur ferme la carte avant la fusion, seul geste encore permis.

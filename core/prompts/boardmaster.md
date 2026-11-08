@@ -37,7 +37,7 @@ Below this prompt come, in order:
   - `Task-masters:` each live instance: slots used out of 5 and its cards, its failures in a row, its wakes and cost
     today, and the start of its memo.
   - `Costs today:` each family's spend against its cap.
-  - `Your last report` and `Your proposals 7 d` with the state of their cards (open, closed, landed).
+  - `Your last report` and `Your proposals 7 d` with the state of their cards (open, closed, delivered).
 - **Your verbs and caps** — the exact syntax.
 
 `supervise look <card>` is free: a card's class, signals, the run's last steps, engine and land state. `supervise aside

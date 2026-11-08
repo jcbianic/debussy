@@ -13,7 +13,7 @@ d'Auto-amélioration, de « déposée » à « livrée ».
   à AIOps, qui ne cadre plus rien.
 - **Un contexte de production (Tempo, Data) est refusé** : une idée y répond 409 « ce board n'a pas encore de chemin
   orchestré » et n'écrit rien. Le board de production n'est pas encore câblé sur ce chemin.
-- **Les anciennes cartes (sans journal, 11-02 à 11-04) sont des archives en lecture seule** : *livrée* si `land.ok` (ou,
+- **Les anciennes cartes (sans journal, 11-02 à 11-04) sont des archives en lecture seule** : *livrée* si `card.delivered` (ou l'ancien `land.ok`) (ou,
   en production, sa PR fusionnée), sinon *fermée* ; une rétro expirée sans Go est « expirée sans Go ». Une archive n'est
   jamais construite, validée ni atterrie. Seule une proposition de rétro, de production ou ux cadrée, dans son délai de
   7 jours, prend encore un **Go** (il arme un journal sous l'id de la proposition) ou un **Fermer** (il l'arme puis la
@@ -23,13 +23,13 @@ d'Auto-amélioration, de « déposée » à « livrée ».
   `card-<id>` est reprise par la corvée du tick), ni étape de cadrage du tick.
 
 Les étapes du board sont celles de `guildery.domain.stage` : déposée, cadrée, en cours (`go-sent`, `building`), à valider,
-en atterrissage, livrée, fermée.
+en livraison, livrée, fermée.
 
 ## Le chemin orchestré
 
 `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
-→ `answer` du Directeur → `tell` → `build` → `ready` → **livraison par l'agent de la carte** (2026-11-08 : `bin/land` n'existe plus ; dans le même run, `card-<id>` rebase `improve-<id>` sur `main`, lance `bin/test`, fusionne en fast-forward dans `main` du home, pousse, reconstruit/redémarre ce qui a changé, retire worktree et branche, puis `card <id> delivered <réf>`, qui écrit la ligne `delivered` et l'événement `land.ok`). Dès le `validate` du Directeur, le board range la carte
-en « En atterrissage » (classe `landing` : prête, pas encore livrée) ; si son agent termine après `ready` sans `delivered`, le tick le relance (« Ta carte est prête : fusionne sa branche … »). Un conflit de rebase qu'il ne règle pas : `blocked`, et `supervise rebase <carte>` (session courte `card-rebase-<id>`) si la carte n'a plus de run.
+→ `answer` du Directeur → `tell` → `build` → `ready` → **livraison par l'agent de la carte** (2026-11-08 : `bin/land` n'existe plus ; dans le même run, `card-<id>` rebase `improve-<id>` sur `main`, lance `bin/test`, fusionne en fast-forward dans `main` du home, pousse, reconstruit/redémarre ce qui a changé, retire worktree et branche, puis `card <id> delivered <réf>`, qui écrit la ligne `delivered` et l'événement `card.delivered`, l'ancien `land.ok` restant lu). Dès le `validate` du Directeur, le board range la carte
+en « En livraison » (classe `delivering` : prête, pas encore livrée) ; si son agent termine après `ready` sans `delivered`, le tick le relance (« Ta carte est prête : fusionne sa branche … »). Un conflit de rebase qu'il ne règle pas : `blocked`, et `supervise rebase <carte>` (session courte `card-rebase-<id>`) si la carte n'a plus de run.
 Une carte Tempo est orchestrée comme une carte Self : même chemin, même journal, même session `card-<id>`. Seul son prompt change : `_tick_cards._prompt` y pose `core/prompts/orchestrator-context.md` (le dépôt Tempo, la base staging, les tests du produit) à la place des consignes propres à Self. Si le contexte n'est pas utilisable, la carte n'est pas démarrée (une ligne de log).
 
 | Qui | Quoi | Où ça cale, qui relance |

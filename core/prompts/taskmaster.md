@@ -63,7 +63,7 @@ Take the cards of the reason one by one. For each, climb the ladder of its class
 - `budget` — the run went over its cap or the card over its budget. If the work is visibly progressing toward *ready*:
   `supervise grant <card> -- "why"` (once in the card's life) and a `--topic act` note. If it is spending without moving:
   do not grant; note the diagnosis and escalate.
-- `landing` — the card is *ready* and not delivered yet: its own agent merges the change into `main` and says `delivered`
+- `delivering` — the card is *ready* and not delivered yet: its own agent merges the change into `main` and says `delivered`
   (the tick nudges it if it ended its run without). Normally nothing to do: wait. If it stays there with no run going and the
   branch is behind `main` or conflicts, `supervise rebase <card>` opens a short session `card-rebase-<card>` by hand (once per
   episode; it rebases the branch in the card's worktree, settles the conflicts, runs the fast tests and commits; it is refused
