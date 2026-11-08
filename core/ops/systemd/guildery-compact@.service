@@ -1,8 +1,0 @@
-[Unit]
-Description=The Guildery — %i compaction of the event log (bin/compact %i)
-
-[Service]
-Type=oneshot
-# bin/compact spawns its session (setsid) and exits: only reap the main process.
-KillMode=process
-ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/compact %i

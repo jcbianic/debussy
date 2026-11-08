@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-set -uo pipefail
-exec "$(dirname "$(readlink -f "$0")")/lib/pyrun" land "$@"

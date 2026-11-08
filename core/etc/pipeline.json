@@ -1,5 +1,0 @@
-{
- "_doc": "The release circuit as data (proposal 2026-10-05-d26). release_steps: what bin/tick runs at step 5a', once per tick and in this order, each id a `bin/<id> scan` among grill, release-review, straighten, release-watch, postmortem, or `sync` (the tick's release sync); an empty list skips the step. gates: what bin/console follows after a release's merge into main (refresh_gates, read at its start), ids of its GATES_FR, merged first. A file absent or not of this form: today's lists, the ones written here. Plain lists of strings only, so another format is a change of the two loaders (bin/tick release_steps, bin/console read_pipeline).",
- "release_steps": ["grill", "release-review", "sync", "straighten", "release-watch", "postmortem"],
- "gates": ["merged", "packages", "published", "live"]
-}
