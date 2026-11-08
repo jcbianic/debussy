@@ -32,6 +32,8 @@ def test_session_round_trips_every_field(store):
         closed_at="c",
         closed_by=Caller("engine", entry="sweep"),
         closed_reason="done",
+        title="Tranche A",
+        role="implementer",
     )
     store.save_session(s)
     assert store.session(s.id) == s
@@ -168,3 +170,29 @@ def test_a_v1_ledger_gets_the_effort_column_and_keeps_its_sessions(tmp_path):
     assert (s1 := store.session("a")) is not None and s1.effort == ""
     store.save_session(sess(2, "b", effort="max"))
     assert (s2 := store.session("b")) is not None and s2.effort == "max"
+
+
+def test_migration_3_rewrites_the_names_that_resolve_to_one_session_to_ids(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[:2])
+    ins = "INSERT INTO sessions (id, name, status, started_at, owner_kind, owner_session, closed_by_kind, closed_by_session)"
+    old.db.execute(f"{ins} VALUES ('id-mother','mother','done','2026-11-08T10:00:00Z','director','','director','')")
+    old.db.execute(f"{ins} VALUES ('id-kid','kid','done','2026-11-08T10:00:01Z','session','mother','session','mother')")
+    # "twin" was used by two sessions (one closed): it resolves to none, so what names it stays a name
+    old.db.execute(f"{ins} VALUES ('id-twin1','twin','done','2026-11-08T10:00:02Z','director','','director','')")
+    old.db.execute("UPDATE sessions SET closed_at='2026-11-08T10:00:02Z' WHERE id='id-twin1'")
+    old.db.execute(f"{ins} VALUES ('id-twin2','twin','done','2026-11-08T10:00:03Z','director','','director','')")
+    old.db.execute(f"{ins} VALUES ('id-lost','lost','done','2026-11-08T10:00:04Z','session','twin','director','')")
+    old.db.execute(
+        "INSERT INTO runs (id, session_id, n, status, started_at, by_kind, by_session) VALUES ('r1','id-kid',1,'done','t','session','mother')"
+    )
+    old.db.execute("INSERT INTO events (at, actor_kind, actor_session, verb) VALUES ('t','session','mother','tell')")
+    for who in ("mother", "director", "sweep", "twin"):
+        old.db.execute("INSERT INTO messages (session_id, at, sender, body) VALUES ('id-kid','t',?, 'x')", (who,))
+    ledger = open_ledger(path)
+    q = lambda sql: [tuple(r) for r in ledger.db.execute(sql)]  # noqa: E731
+    assert q("SELECT owner_session, closed_by_session FROM sessions WHERE id='id-kid'") == [("id-mother", "id-mother")]
+    assert q("SELECT owner_session FROM sessions WHERE id='id-lost'") == [("twin",)]
+    assert q("SELECT by_session FROM runs") == [("id-mother",)] and q("SELECT actor_session FROM events") == [("id-mother",)]
+    assert q("SELECT sender FROM messages ORDER BY id") == [("id-mother",), ("director",), ("sweep",), ("twin",)]
+    assert (s := SqliteSessionStore(ledger).session("id-kid")) is not None and (s.title, s.role) == ("", "")

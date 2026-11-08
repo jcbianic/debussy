@@ -6,11 +6,13 @@ brick, an extension) may import, from here:
     from debussy.session import Sessions, Tell, Start
     sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), caller)     # started | resumed | queued | held
     sessions.get("demo", steps=5); sessions.list(); sessions.stop("demo", caller, reason="fin"); sessions.sweep()
+    sessions.tree("demo")      # the family of a session: its root and every sub-session below, with the messages between them
 
 Behind it, the brick's own files:
 
     model.py    the words and the pure rules (Run, SessionEntry, Message, Event, rollup, settled)
     gates.py    may it run now? Go | Held | Refused, pure
+    tree.py     the family of a session assembled from the ledger's rows (sub-sessions, who said what to whom), pure
     store.py    its tables in Debussy's one ledger (`debussy.schema`), and their SQL
     runner.py   the seam to Claude Code: `AgentRunner` and its adapter `ClaudeLocal`
     fake.py     the other adapter, `FakeAgent`, for tests
@@ -43,6 +45,10 @@ _WHERE = {
             "Swept",
             "Tell",
             "Told",
+            "Tree",
+            "TreeMessage",
+            "TreeNode",
+            "TreeRun",
         ),
         "views",
     ),

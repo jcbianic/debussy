@@ -80,7 +80,7 @@ layers = ["debussy.build", "debussy.schema", "debussy.session", "debussy.kernel"
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates"]
+source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.tree"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session.fake", "debussy.session.service", "debussy.session.views",
     "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
@@ -92,7 +92,7 @@ type = "forbidden"
 source_modules = ["debussy_cli", "debussy_gateway"]
 forbidden_modules = [
     "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session.fake",
-    "debussy.session.service", "debussy.session.views",
+    "debussy.session.service", "debussy.session.views", "debussy.session.tree",
 ]
 allow_indirect_imports = true
 

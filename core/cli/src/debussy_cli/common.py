@@ -2,7 +2,7 @@
 
 Exit codes, from a `DomainError`'s kind, in one place (`EXIT`): 0 done (a held message too), 1 not found or not allowed to start,
 2 invalid (a bad option, a rejected request), 3 refused by a hard gate. `--json` prints the view as JSON. The caller is derived,
-never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session, else the director."""
+never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session, by its id, else the director."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def declared(env: Mapping[str, str] | None = None) -> str:
 def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
     if sid := declared(env):
         try:
-            return Caller("session", session=debussy.sessions.get(sid).session.name)
+            return Caller("session", session=debussy.sessions.get(sid).session.id)
         except DomainError:
             pass
     return DIRECTOR

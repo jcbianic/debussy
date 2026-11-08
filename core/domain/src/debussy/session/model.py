@@ -62,7 +62,8 @@ class Run:
 class SessionEntry:
     """A session as the ledger holds it. `status`, `ended_at` and `cost_usd` are the roll-up of its runs (`rollup`);
     `closed_at` is the closure. `name` is unique among the sessions not closed. `owner` is who created it (declared, never proven);
-    `thread` is the line of work it belongs to (free text, may be empty)."""
+    `thread` is the line of work it belongs to (free text, may be empty); `title` says what it is for and `role` the part it plays
+    (both free text, given at creation, may be empty). The ledger keeps `owner` and `closed_by` as session ids, never names."""
 
     id: str
     name: str
@@ -78,6 +79,8 @@ class SessionEntry:
     closed_by: Caller = DIRECTOR
     closed_reason: str = ""
     effort: str = ""
+    title: str = ""
+    role: str = ""
 
     def __post_init__(self):
         if self.status not in SESSION_STATUSES:

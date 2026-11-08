@@ -9,6 +9,7 @@ yet). The file's machinery (WAL, migrations, transactions, `:memory:` for a test
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
@@ -52,6 +53,23 @@ SCHEMA_V1 = """
 
 SCHEMA_V2 = "ALTER TABLE sessions ADD COLUMN effort TEXT NOT NULL DEFAULT '';"  # 2. the effort a session is started with
 
+# 3. a title and a role; the owner, the closer, the requester, the actor and the sender by session id instead of name (a name is freed by
+# closing and reused; an id never is). Only a name that resolves to exactly one session is rewritten; the others stay as they were.
+SCHEMA_V3 = """
+    ALTER TABLE sessions ADD COLUMN title TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sessions ADD COLUMN role TEXT NOT NULL DEFAULT '';
+    UPDATE sessions SET owner_session = (SELECT n.id FROM sessions n WHERE n.name = sessions.owner_session)
+      WHERE owner_kind = 'session' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = sessions.owner_session) = 1;
+    UPDATE sessions SET closed_by_session = (SELECT n.id FROM sessions n WHERE n.name = sessions.closed_by_session)
+      WHERE closed_by_kind = 'session' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = sessions.closed_by_session) = 1;
+    UPDATE runs SET by_session = (SELECT n.id FROM sessions n WHERE n.name = runs.by_session)
+      WHERE by_kind = 'session' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = runs.by_session) = 1;
+    UPDATE events SET actor_session = (SELECT n.id FROM sessions n WHERE n.name = events.actor_session)
+      WHERE actor_kind = 'session' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = events.actor_session) = 1;
+    UPDATE messages SET sender = (SELECT n.id FROM sessions n WHERE n.name = messages.sender)
+      WHERE sender NOT IN ('director', 'engine') AND (SELECT COUNT(*) FROM sessions n WHERE n.name = messages.sender) = 1;
+"""
+
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
 # new constant here and a new entry at the end of that tuple, never an edit of an old one.
 
@@ -74,6 +92,8 @@ _SESSION_COLS = (
     "closed_by_entry",
     "closed_reason",
     "effort",
+    "title",
+    "role",
 )
 _RUN_COLS = (
     "id",
@@ -193,6 +213,8 @@ class SqliteSessionStore:
             s.closed_by.entry,
             s.closed_reason,
             s.effort,
+            s.title,
+            s.role,
         )
         self.db.execute(_upsert("sessions", _SESSION_COLS), row)
 
@@ -229,6 +251,44 @@ class SqliteSessionStore:
             rows = self.db.execute("SELECT * FROM sessions WHERE id LIKE ? ESCAPE '\\' LIMIT 2", (like,)).fetchall()
             row = rows[0] if len(rows) == 1 else None
         return _session(row) if row else None
+
+    def by_id(self, ident: str) -> SessionEntry | None:
+        """One session by its exact uuid, never by name or prefix (a link points to an id)."""
+        row = self.db.execute("SELECT * FROM sessions WHERE id=?", (ident,)).fetchone()
+        return _session(row) if row else None
+
+    def names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these session ids that exists (the others are left out)."""
+        rows = self.db.execute(
+            "SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),)
+        )
+        return {r["id"]: r["name"] for r in rows}
+
+    def family(self, root: str, limit: int) -> tuple[list[SessionEntry], list[Run], list[Message]]:
+        """The sessions below `root` (itself included, those whose owner is a session, recursively), at most `limit` of them, the
+        nearest first; and their runs (by number) and every message told to one of them (in the ledger's order). One recursive
+        query, three reads, no write."""
+        found = [
+            _session(r)
+            for r in self.db.execute(
+                "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
+                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_session=t.id WHERE t.depth < 64)"
+                " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
+                (root, limit),
+            )
+        ]
+        ids = json.dumps([s.id for s in found])
+        runs = [
+            _run(r)
+            for r in self.db.execute(
+                "SELECT * FROM runs WHERE session_id IN (SELECT value FROM json_each(?)) ORDER BY session_id, n", (ids,)
+            )
+        ]
+        msgs = [
+            _message(r)
+            for r in self.db.execute("SELECT * FROM messages WHERE session_id IN (SELECT value FROM json_each(?)) ORDER BY id", (ids,))
+        ]
+        return found, runs, msgs
 
     def sessions(self, *, limit: int = 0, closed: bool | None = None, **equals: str) -> list[SessionEntry]:
         """Sessions, newest first; each keyword (one of `FILTERS`) is an equality; `closed` True or False keeps only the closed or
@@ -294,6 +354,8 @@ def _session(r: sqlite3.Row) -> SessionEntry:
         closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]),
         closed_reason=r["closed_reason"],
         effort=r["effort"],
+        title=r["title"],
+        role=r["role"],
     )
 
 

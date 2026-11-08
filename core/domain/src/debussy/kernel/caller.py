@@ -1,6 +1,6 @@
 """caller: who asks, as declared, never proven. Shared by every brick: a session, a card or a board is acted on by the same three.
 
-The `director` is the human (the console, a terminal); a `session` is one of Debussy's sessions speaking (its name); the `engine` is
+The `director` is the human (the console, a terminal); a `session` is one of Debussy's sessions speaking (its id: a name is freed by closing and reused, an id never is); the `engine` is
 Debussy itself or an extension (`entry` names which). A message's sender is derived from the caller, never claimed."""
 
 from __future__ import annotations

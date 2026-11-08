@@ -6,6 +6,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from debussy.session import model as d
+from debussy.session import tree as t
 from debussy.session.model import Message, Run, SessionEntry
 
 
@@ -16,6 +17,8 @@ class Start(BaseModel):
     model: str = ""
     effort: str = ""  # low | medium | high | xhigh | max; empty: Claude's own default
     thread: str = ""
+    title: str = ""  # what the session is for, in a few words
+    role: str = ""  # the part it plays (po, architect, implementer…)
 
 
 class Tell(BaseModel):
@@ -41,7 +44,7 @@ class RunView(BaseModel):
     requested_by: str = ""
 
     @classmethod
-    def of(cls, r: Run) -> RunView:
+    def of(cls, r: Run, requested_by: str = "") -> RunView:
         return cls(
             id=r.id,
             n=r.n,
@@ -51,7 +54,7 @@ class RunView(BaseModel):
             cost_usd=r.cost_usd,
             turns=r.turns,
             result=r.result,
-            requested_by=r.requested_by.sender,
+            requested_by=requested_by or r.requested_by.sender,
         )
 
 
@@ -64,8 +67,8 @@ class MessageView(BaseModel):
     run: str = ""
 
     @classmethod
-    def of(cls, m: Message) -> MessageView:
-        return cls(id=m.id, at=m.at, sender=m.sender, body=m.body, state=m.state, run=m.run)
+    def of(cls, m: Message, sender: str = "") -> MessageView:
+        return cls(id=m.id, at=m.at, sender=sender or m.sender, body=m.body, state=m.state, run=m.run)
 
 
 class StepView(BaseModel):
@@ -89,9 +92,11 @@ class SessionView(BaseModel):
     closed: bool = False
     closed_reason: str = ""
     effort: str = ""
+    title: str = ""
+    role: str = ""
 
     @classmethod
-    def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> SessionView:
+    def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0, owner: str = "") -> SessionView:
         return cls(
             id=s.id,
             name=s.name,
@@ -101,13 +106,15 @@ class SessionView(BaseModel):
             cwd=s.cwd,
             model=s.model,
             cost_usd=s.cost_usd,
-            owner=s.owner.sender,
+            owner=owner or s.owner.sender,
             thread=s.thread,
             runs=runs,
             pending=pending,
             closed=s.closed,
             closed_reason=s.closed_reason,
             effort=s.effort,
+            title=s.title,
+            role=s.role,
         )
 
 
@@ -151,6 +158,103 @@ class Stopped(BaseModel):
 class Swept(BaseModel):
     settled: int = 0
     delivered: int = 0
+
+
+class TreeRun(BaseModel):
+    n: int
+    status: str
+    started_at: str
+    ended_at: str | None = None
+    cost_usd: float | None = None
+    result: str = ""
+
+
+class TreeNode(BaseModel):
+    """A session of the tree. `owner` is a session id, or `director`, or an engine entry; `owner_name` is what to show."""
+
+    id: str
+    name: str
+    title: str = ""
+    role: str = ""
+    status: str
+    closed: bool = False
+    owner: str
+    owner_name: str
+    depth: int
+    started_at: str
+    ended_at: str | None = None
+    cost_usd: float = 0.0
+    runs: list[TreeRun] = []
+
+
+class TreeMessage(BaseModel):
+    """Something told to a session of the tree, word for word. `sender` is a session id or a word (`director`, an engine entry);
+    `sender_run` the run of that session live when it was said (deduced, not stored); `run` the run that read it (None while pending)."""
+
+    id: int
+    at: str
+    sender: str
+    sender_name: str
+    sender_run: int | None = None
+    session: str
+    run: int | None = None
+    state: str
+    delivered_at: str | None = None
+    body: str
+
+
+class Tree(BaseModel):
+    """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it."""
+
+    root: str
+    focus: str
+    sessions: list[TreeNode]
+    messages: list[TreeMessage]
+    partial: bool = False
+
+    @classmethod
+    def of(cls, f: t.Family) -> Tree:
+        return cls(
+            root=f.root,
+            focus=f.focus,
+            sessions=[
+                TreeNode(
+                    id=b.entry.id,
+                    name=b.entry.name,
+                    title=b.entry.title,
+                    role=b.entry.role,
+                    status=b.entry.status,
+                    closed=b.entry.closed,
+                    owner=b.owner,
+                    owner_name=b.owner_name,
+                    depth=b.depth,
+                    started_at=b.entry.started_at,
+                    ended_at=b.entry.ended_at,
+                    cost_usd=b.entry.cost_usd,
+                    runs=[
+                        TreeRun(n=r.n, status=r.status, started_at=r.started_at, ended_at=r.ended_at, cost_usd=r.cost_usd, result=r.result)
+                        for r in b.runs
+                    ],
+                )
+                for b in f.branches
+            ],
+            messages=[
+                TreeMessage(
+                    id=x.message.id or 0,
+                    at=x.message.at,
+                    sender=x.message.sender,
+                    sender_name=x.sender_name,
+                    sender_run=x.sender_run,
+                    session=x.message.session,
+                    run=x.run,
+                    state=x.message.state,
+                    delivered_at=x.message.delivered_at,
+                    body=x.message.body,
+                )
+                for x in f.said
+            ],
+            partial=f.partial,
+        )
 
 
 STATUSES = d.SESSION_STATUSES

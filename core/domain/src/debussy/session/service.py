@@ -6,6 +6,7 @@
   list(status=, closed=)                 the sessions, with the capacity (live runs, the cap, what waits)
   stop(key, caller, reason)              kill the live run (the session stays, resumable); a reason also closes it (its name is free again)
   sweep()                                the pass: settle runs whose process ended, deliver what waits
+  tree(key)                              the family of a session: its root, every sub-session below, who said what to whom
 
 `tell` outcomes: `started` (new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the message
 is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a `refused` DomainError).
@@ -25,12 +26,12 @@ from typing import Any
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.session import gates
+from debussy.session import gates, tree
 from debussy.session import model as d
 from debussy.session.model import Event, Message, Run, SessionEntry
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SqliteSessionStore
-from debussy.session.views import Capacity, Detail, Listing, MessageView, RunView, SessionView, StepView, Stopped, Swept, Tell, Told
+from debussy.session.views import Capacity, Detail, Listing, MessageView, RunView, SessionView, StepView, Stopped, Swept, Tell, Told, Tree
 
 SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run
 
@@ -106,9 +107,9 @@ class Sessions:
                 seen = [StepView(kind=x.kind, text=x.text) for x in self._runner.observe(Ref(last.id, last.pid, s.id), steps).steps]
             msgs = self._store.messages.all(s.id)
             return Detail(
-                session=SessionView.of(s, len(runs), sum(m.state == "pending" for m in msgs)),
-                runs=[RunView.of(r) for r in runs],
-                messages=[MessageView.of(m) for m in msgs],
+                session=self._view(s, len(runs), sum(m.state == "pending" for m in msgs)),
+                runs=[RunView.of(r, self._who(r.requested_by.sender)) for r in runs],
+                messages=[MessageView.of(m, self._who(m.sender)) for m in msgs],
                 steps=seen,
             )
 
@@ -119,7 +120,7 @@ class Sessions:
                 raise invalid("STATUS", f"status: one of {'|'.join(d.SESSION_STATUSES)}, not {status!r}")
             filters: dict[str, Any] = {k: v for k, v in (("status", status), ("thread", thread)) if v}
             found = self._store.sessions(closed=closed, **filters)
-            views = [SessionView.of(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id)) for s in found]
+            views = [self._view(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id)) for s in found]
             return Listing(
                 sessions=views,
                 capacity=Capacity(
@@ -130,7 +131,32 @@ class Sessions:
                 ),
             )
 
+    def tree(self, key: str) -> Tree:
+        """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree
+        below it, depth first, with every message told to a session of it. A read: nothing is written."""
+        with self._lock:
+            s = self._need(key)
+            focus = s.id
+            seen = {s.id}
+            while s.owner.kind == "session" and (up := self._store.by_id(s.owner.session)) is not None and up.id not in seen:
+                seen.add(up.id)
+                s = up
+            found, runs, msgs = self._store.family(s.id, tree.MAX_SESSIONS + 1)
+            partial = len(found) > tree.MAX_SESSIONS
+            found = found[: tree.MAX_SESSIONS]
+            ids = {x.id for x in found}
+            known = self._store.names({x.owner.session for x in found} | {m.sender for m in msgs})
+            names = {**known, **{x.id: x.name for x in found}}
+            return Tree.of(tree.assemble(focus, s.id, found, runs, [m for m in msgs if m.session in ids], names, partial=partial))
+
     # ---------------------------------------------------------------- internals
+
+    def _who(self, sender: str) -> str:
+        """What to show of a sender or an owner the ledger keeps as a word or a session id: a session's name, else the word as it is."""
+        return self._store.names([sender]).get(sender, sender)
+
+    def _view(self, s: SessionEntry, runs: int, pending: int) -> SessionView:
+        return SessionView.of(s, runs, pending, owner=self._who(s.owner.sender))
 
     def _need(self, key: str) -> SessionEntry:
         s = self._store.session(key)
@@ -166,6 +192,8 @@ class Sessions:
                 thread=req.start.thread,
                 owner=caller,
                 effort=req.start.effort,
+                title=req.start.title,
+                role=req.start.role,
             )
             created = True
             with self._store.transaction():

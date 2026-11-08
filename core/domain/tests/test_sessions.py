@@ -127,8 +127,10 @@ def test_addressing_by_uuid_prefix(world):
 
 
 def test_sender_is_derived_from_the_caller(world):
-    tell(world, "alpha", "x", START, caller=Caller("session", session="beta"))
-    assert world.sessions.get("alpha").messages[0].sender == "beta"
+    beta = tell(world, "beta", "x", START)
+    tell(world, "alpha", "x", START, caller=Caller("session", session=beta.session))
+    assert world.sessions.get("alpha").messages[0].sender == "beta"  # shown by name
+    assert world.store.messages.all(world.sessions.get("alpha").session.id)[0].sender == beta.session  # kept by id
 
 
 def test_get_steps_come_from_the_last_run(world):
@@ -139,7 +141,8 @@ def test_get_steps_come_from_the_last_run(world):
 
 
 def test_owner_and_thread_are_recorded_at_creation(world):
-    tell(world, "alpha", "x", Start(cwd="/w", thread="fil-1"), caller=Caller("session", session="beta"))
+    beta = tell(world, "beta", "x", START)
+    tell(world, "alpha", "x", Start(cwd="/w", thread="fil-1"), caller=Caller("session", session=beta.session))
     v = world.sessions.get("alpha").session
     assert (v.owner, v.thread, v.model) == ("beta", "fil-1", "sonnet")
     assert tell(world, "gamma", "x", START).name == "gamma"
