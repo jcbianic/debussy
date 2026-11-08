@@ -34,6 +34,18 @@ export function shortTime(iso: string | null | undefined): string {
   return m ? `${m[2]}/${m[1]} ${m[3]}:${m[4]}` : "—";
 }
 
+export type Tone = "active" | "ok" | "warn" | "bad" | "neutral";
+/** La teinte d'un statut de session : ce qui tourne, ce qui a abouti, ce qui attend, ce qui a échoué. */
+export function statusTone(status: string): Tone {
+  if (status === "running" || status === "starting") return "active";
+  if (status === "done") return "ok";
+  if (status === "held") return "warn";
+  if (status === "failed" || status === "lost") return "bad";
+  return "neutral";
+}
+
+export const usd = (n: number) => `$${n.toFixed(2)}`;
+
 export const isLive = (status: string) => LIVE.includes(status);
 /** Un run tourne (donc « Arrêter » a quelque chose à tuer) : une session en attente n'a pas encore de run. */
 export const isRunning = (status: string) => status === "starting" || status === "running";
@@ -47,6 +59,11 @@ export function filterSessions(all: SessionView[], o: { query?: string; status?:
     if (o.status === "ended" && !ENDED.includes(s.status)) return false;
     return !q || [s.name, s.id, s.owner, s.thread, s.cwd].some((v) => v.toLowerCase().includes(q));
   });
+}
+
+/** La liste vide dit « aucune session ouverte » tant qu'aucun filtre ne la restreint, « aucune ne correspond » sinon. */
+export function isNarrowed(all: SessionView[], o: { query?: string; status?: StatusFilter; showClosed?: boolean }): boolean {
+  return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showClosed && all.length > 0);
 }
 
 export type Entry = { at: string; who: string; body: string; kind: "message" | "result"; state?: string };

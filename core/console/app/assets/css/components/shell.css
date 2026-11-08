@@ -1,0 +1,14 @@
+/* La coque : barre latérale + colonne principale ; sous 900 px la barre devient un tiroir. */
+.shell { display: grid; grid-template-columns: 304px minmax(0, 1fr); min-height: 100dvh; }
+.shell[data-collapsed] { grid-template-columns: 68px minmax(0, 1fr); }
+.shell__col { display: flex; flex-direction: column; min-width: 0; }
+.shell__main { flex: 1; min-width: 0; }
+.shell__skip { position: absolute; left: 8px; top: -48px; z-index: 100; padding: 8px 12px; background: var(--sk-raised); border: 1px solid var(--sk-ink); }
+.shell__skip:focus { top: 8px; }
+.shell__scrim { position: fixed; inset: 0; z-index: 49; background: var(--sk-scrim); }
+
+@media (max-width: 900px) {
+  .shell, .shell[data-collapsed] { grid-template-columns: 1fr; }
+  .shell .rail { position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(304px, 86vw); transform: translateX(-102%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; box-shadow: 12px 0 40px -12px rgb(0 0 0 / .5); }
+  .shell .rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+}

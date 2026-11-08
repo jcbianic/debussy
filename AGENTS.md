@@ -14,7 +14,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/src/debussy/service/stack.py  what `debussy start` runs together: gateway and console, prepared, supervised, stopped as one
     core/src/debussy/api/cli/      `debussy`, a typer CLI: noun-verb, identifiers are options (`--name`); `debussy start` runs everything
     core/src/debussy/api/gateway/  the FastAPI gateway the console relays
-    core/console/                  the Nuxt console: the v2's look, sidebar and header; one page, Sessions
+    core/console/                  the Nuxt console: the v2's skins (chosen in the header), sidebar and header; one page, Sessions; components/{app,base,session}/
     core/tests/                    pytest; console tests in core/console/app/**/*.test.ts and core/console/e2e/
 
 The CLI and the gateway are thin: they parse and print; the acts and the reads are `Sessions`'s (`service/sessions.py`). The console
@@ -26,6 +26,7 @@ holds no rule: it relays the gateway.
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to the domain, the ledger, the runner, the service, the CLI, the gateway or the console comes with
   its tests, in the layer where it lives. Write the test first when you can (`/tdd`).
+- **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file: the look lives in `core/console/app/assets/css/` (`theme/` for the skins, `components/` for the classes the components use). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate.
 - **The ledger changes by migration**: a new schema version is a new entry in `MIGRATIONS` (`repository/session_store.py`), never an edit of
   an old one. `debussy start` applies what is missing.

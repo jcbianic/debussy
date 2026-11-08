@@ -1,0 +1,31 @@
+/* Les composants de base (components/base/), sans rien de propre aux sessions. */
+
+/* BaseMeta : une ligne de petites informations. */
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
+
+/* BaseNotice : un message encadré (erreur, information). */
+.notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+
+/* BaseEmpty : rien à montrer. */
+.empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
+
+/* BaseSegmented : un choix parmi quelques options, en boutons collés. */
+.segmented { display: inline-flex; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
+.segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--sk-line2); }
+.segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
+
+/* BasePill : une étiquette arrondie, teintée par `data-tone`. */
+.pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--sk-sunk); font: 600 11.5px/18px var(--sk-font-mono); }
+.pill[data-tone="active"] { background: var(--sk-accent); color: var(--sk-on-accent); }
+.pill[data-tone="ok"] { color: var(--sk-ok); }
+.pill[data-tone="warn"] { color: var(--sk-warn); }
+.pill[data-tone="bad"] { color: var(--sk-bad); }
+.pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
+
+/* Formulaires : champs pleine largeur, pile de champs. */
+.form-stack { display: flex; flex-direction: column; gap: 16px; }
+.form-stack--start { align-items: flex-start; }
+.form-stack--start > .field-wide { width: 100%; }
+.field-wide { width: 100%; }

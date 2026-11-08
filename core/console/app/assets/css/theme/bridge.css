@@ -1,0 +1,24 @@
+/* Pont vers Nuxt UI : les --ui-* se lisent sur les jetons du skin actif, quel qu'il soit. */
+html[data-skin] {
+  --ui-radius: var(--sk-radius);
+  --ui-bg: var(--sk-surface);
+  --ui-bg-muted: var(--sk-sunk);
+  --ui-bg-elevated: var(--sk-raised);
+  --ui-bg-accented: var(--sk-line);
+  --ui-bg-inverted: var(--sk-ink);
+  --ui-border: var(--sk-line);
+  --ui-border-muted: var(--sk-line);
+  --ui-border-accented: var(--sk-line2);
+  --ui-border-inverted: var(--sk-ink);
+  --ui-text-dimmed: var(--sk-ink3);
+  --ui-text-muted: var(--sk-ink2);
+  --ui-text-toned: var(--sk-ink2);
+  --ui-text: var(--sk-ink);
+  --ui-text-highlighted: var(--sk-ink);
+  --ui-text-inverted: var(--sk-ground);
+  --ui-primary: var(--sk-accent);
+  --ui-success: var(--sk-ok);
+  --ui-warning: var(--sk-warn);
+  --ui-error: var(--sk-bad);
+  --ui-info: var(--sk-info);
+}
