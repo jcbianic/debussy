@@ -31,17 +31,19 @@ class StateView(View):
     label: str
     start: bool = False  # where a card of the board is born
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
-    when: str = ""  # what must hold to enter, in words; empty: nothing
 
     @classmethod
     def of(cls, s: d.State, start: str) -> StateView:
-        return cls(
-            id=s.id,
-            label=s.label,
-            start=s.id == start,
-            sources=list(s.sources) if s.sources is not None else None,
-            when=d.describe(s.when) if s.when is not None else "",
-        )
+        return cls(id=s.id, label=s.label, start=s.id == start, sources=list(s.sources) if s.sources is not None else None)
+
+
+class MoveView(View):
+    """A state a card may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted). The
+    board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
+
+    state: str
+    label: str
+    refused: str = ""
 
 
 class ColumnView(View):

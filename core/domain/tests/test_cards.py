@@ -126,8 +126,6 @@ def test_a_card_on_a_board_enters_only_what_its_board_admits(world):
         """
 [board]
 name = "Flux"
-[[artifacts]]
-id = "diff"
 [[states]]
 id = "todo"
 [[states]]
@@ -136,19 +134,19 @@ from = ["todo"]
 [[states]]
 id = "done"
 from = ["doing"]
-when = { event = "state" }
-[[states]]
-id = "shipped"
-when = { artifact = "diff" }
 """,
     )
     c = str(card(world, board="flux").id)
+    assert [(m.state, m.refused) for m in world.cards.get(c).moves] == [
+        ("doing", ""),
+        ("done", "on n'entre dans done que depuis doing, pas depuis todo"),
+    ]
     assert kind_of(lambda: world.cards.set_state(c, "nowhere")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: world.cards.set_state(c, "done")) == (Kind.INVALID, "FROM")
-    assert kind_of(lambda: world.cards.set_state(c, "shipped")) == (Kind.INVALID, "CONDITION")  # no artifact yet on a card
     assert world.cards.set_state(c, "doing").state == "doing"
-    assert world.cards.set_state(c, "done").state == "done"  # its journal holds a `state` line
+    assert world.cards.set_state(c, "done").state == "done"
     assert [e.text for e in world.cards.get(c).journal if e.kind == "state"] == ["todo", "doing", "done"]
+    assert world.cards.get(str(card(world, "ailleurs").id)).moves == []  # on no board, any word is a state
 
 
 def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_moved_to(world):
@@ -169,10 +167,21 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ("all", "Tout", 2, [("todo", "À faire", True, ["A"]), ("doing", "doing", False, ["B"])]),
         ("end", "Fin", 0, [("done", "done", False, [])]),
     ]
-    assert [p.targets for p in on.columns[0].lanes[0].cards] == [["doing"]] and on.columns[0].lanes[1].cards[0].targets == ["todo", "done"]
-    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n')  # `doing` is gone: B is a stray, sent back anywhere
+
+    def offered(p):  # the moves a card is shown: those its board admits, and those it refuses
+        return [m.state for m in p.moves if not m.refused], [m.state for m in p.moves if m.refused]
+
+    assert offered(on.columns[0].lanes[0].cards[0]) == (["doing"], ["done"]) and offered(on.columns[0].lanes[1].cards[0]) == (
+        ["todo", "done"],
+        [],
+    )
+    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, which may still go back to where a card is born
+    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n')
     on = world.cards.on_board("flux")
-    assert [(p.card.title, p.targets) for p in on.strays] == [("B", ["todo"])] and a.id in [p.card.id for p in on.columns[0].lanes[0].cards]
+    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo"], ["done"]))] and a.id in [
+        p.card.id for p in on.columns[0].lanes[0].cards
+    ]
+    assert world.cards.set_state(str(b.id), "todo").state == "todo"
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 

@@ -2,8 +2,8 @@
 
 GET    /cards?board=&state=&q=&limit=&offset=   a page of cards, newest first (limit: 50, at most 200), and how many match
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
-GET    /cards/board/{board}                     a board's cards in its columns, each with the states it may be moved to
-GET    /cards/{id}                              one card: its journal, the sessions it owns
+GET    /cards/board/{board}                     a board's cards in its columns, each with its moves: every other state, and why refused
+GET    /cards/{id}                              one card: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word
 DELETE /cards/{id}                              the card and its journal; 422 while a session is owned by it"""
 

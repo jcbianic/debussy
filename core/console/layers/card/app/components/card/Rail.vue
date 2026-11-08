@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (un mot, que son board admet ou refuse), les sessions qu'elle
+// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (sur un board, un de ses états, ceux qu'il
+// refuse grisés avec leur raison ; sans board, un mot), les sessions qu'elle
 // possède (chacune mène à sa page), et la supprimer (en deux temps ; impossible tant qu'une session lui appartient).
 import type { CardDetail } from "../../utils/cards";
 
@@ -22,7 +23,11 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
   <BaseFold title="Carte"><BaseFacts :facts="facts" data-test="card-facts" /></BaseFold>
   <BaseFold title="État">
     <form class="card-state-form" @submit.prevent="submit">
-      <UInput v-model="next" size="sm" placeholder="nouvel état" aria-label="Nouvel état" data-test="card-next-state" />
+      <select v-if="card.board" v-model="next" class="card-move" aria-label="Nouvel état" data-test="card-move">
+        <option value="">déplacer vers…</option>
+        <option v-for="m in detail.moves" :key="m.state" :value="m.state" :disabled="!!m.refused">{{ cardMoveText(m) }}</option>
+      </select>
+      <UInput v-else v-model="next" size="sm" placeholder="nouvel état" aria-label="Nouvel état" data-test="card-next-state" />
       <UButton type="submit" size="sm" color="neutral" variant="outline" label="Changer" :loading="busy" :disabled="!next.trim()" />
     </form>
   </BaseFold>

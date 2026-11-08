@@ -44,7 +44,7 @@ def state_line(s: StateView) -> str:
     line = f"  {'*' if s.start else ' '} {s.id:<16} {s.label}"
     if s.sources is not None:
         line += f"  ← {', '.join(s.sources) or 'nowhere'}"
-    return line + (f"  if {s.when}" if s.when else "")
+    return line
 
 
 def board_text(b: BoardView) -> str:

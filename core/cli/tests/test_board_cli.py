@@ -21,7 +21,6 @@ id = "todo"
 [[states]]
 id = "doing"
 from = ["todo"]
-when = { artifact = "diff" }
 [[columns]]
 id = "all"
 label = "Tout"
@@ -63,7 +62,7 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     f.write_text(FLOW)
     assert board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f)).output.strip() == "edited livraison « Flux »"
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
-    assert "Un flux court." in shown and "if un artefact « diff »" in shown and "column all « Tout »: todo, doing" in shown
+    assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "column all « Tout »: todo, doing" in shown
     assert "artifacts: diff" in shown
     listed = board(world, monkeypatch, "list").output
     assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed

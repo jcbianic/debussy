@@ -200,9 +200,9 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
-Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each and what must
-hold for it to enter (its **conditions**), how they are grouped in **columns**, the types of artifact its cards carry, and its
-**master**. A card sits on one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
+Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
+are grouped in **columns**, the types of artifact its cards carry, and its **master**. A card sits on one board, fixed when it is
+created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
@@ -213,9 +213,20 @@ definition**, the last valid text of its file, so a file edited into a mistake l
 _Avoid_: Config, settings, schema
 
 **Condition**:
-What must hold for a card to enter a state, in one of four forms the core evaluates, combined with *all* and *any*: an artifact of a
-type is on the card, a verdict was given (by an author), every child card is at a state, the card's journal holds a line of a kind.
+What would have to hold, beyond whence it comes, for a card to enter a state (`when`). None exists yet (ADR 0017, amended): a card
+carries no artifact, no verdict, no child and no journal line a board declares, so a condition would hold always or never; a board
+that writes one is refused. Conditions come back with the tickets that give a card what they read.
 _Avoid_: Guard, rule, gate (a gate is a session's)
+
+**Move**:
+A state of its board a card may be moved to, with why the board refuses it now, or nothing when it admits it. The board judges each
+move by the very rule that judges the move itself (`admit`); the card carries its moves, and the console offers a refused one
+disabled, with its reason.
+_Avoid_: Target, transition
+
+**Stray**:
+A card at a state its board does not declare (or at none), after its board was edited. It may always go back to the state a card is
+born in, whatever that state's `from`.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means

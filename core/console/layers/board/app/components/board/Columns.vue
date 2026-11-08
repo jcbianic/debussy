@@ -1,19 +1,23 @@
 <script setup lang="ts">
-// Le board en colonnes, telles que la brique les donne : chaque colonne porte ses états, chaque état ses cartes, chaque carte les états
-// où elle peut aller depuis le sien. Une carte se déplace en la glissant sur un autre état, ou par son menu « déplacer vers ». Ce qu'il
-// faut pour entrer, c'est le board qui le juge : son refus revient par la page. Les cartes dont l'état n'est pas du board sont à part.
-import type { BoardColumn, BoardPlaced, BoardView } from "../../utils/boards";
+// Le board en colonnes, telles que la brique les donne : chaque colonne porte ses états, chaque état ses cartes, chaque carte ses
+// déplacements, jugés par son board. Une carte se déplace en la glissant sur un autre état, ou par son menu « déplacer vers » ; un état que
+// le board lui refuse est grisé dans le menu, et ne la reçoit pas quand on la glisse : il dit pourquoi. Les cartes dont l'état n'est pas
+// du board sont à part.
+import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
-const props = defineProps<{ board: BoardView; columns: BoardColumn[]; strays: BoardPlaced[]; busy: boolean }>();
+defineProps<{ columns: BoardColumn[]; strays: BoardPlaced[]; busy: boolean }>();
 const emit = defineEmits<{ move: [card: number, to: string] }>();
 const over = ref("");
-const label = (id: string) => boardStateLabel(props.board, id);
+const dragged = ref<BoardPlaced | null>(null);
+const refusal = (to: string) => (dragged.value ? boardRefusal(dragged.value, to) : "");
 
-function drag(e: DragEvent, p: BoardPlaced) { e.dataTransfer?.setData("text/plain", `${p.card.id}:${p.card.state}`); }
-function drop(e: DragEvent, to: string) {
+function drag(e: DragEvent, p: BoardPlaced) { dragged.value = p; e.dataTransfer?.setData("text/plain", String(p.card.id)); }
+function allow(e: DragEvent, to: string) { if (!refusal(to)) { e.preventDefault(); over.value = to; } }
+function drop(to: string) {
+  const p = dragged.value;
   over.value = "";
-  const [id, from] = (e.dataTransfer?.getData("text/plain") ?? "").split(":");
-  if (id && from !== to) emit("move", Number(id), to);
+  dragged.value = null;
+  if (p && p.card.state !== to && !boardRefusal(p, to)) emit("move", p.card.id, to);
 }
 function pick(e: Event, p: BoardPlaced) {
   const select = e.target as HTMLSelectElement;
@@ -26,18 +30,19 @@ function pick(e: Event, p: BoardPlaced) {
   <div class="board-columns" data-test="board-columns">
     <section v-for="col in columns" :key="col.id" class="board-column" :data-test="`board-column-${col.id}`">
       <header class="board-column__head"><b>{{ col.label }}</b><span class="num">{{ col.count }}</span></header>
-      <div v-for="lane in col.lanes" :key="lane.state" class="board-lane" :data-over="over === lane.state || undefined" :data-test="`board-lane-${lane.state}`"
-           @dragover.prevent="over = lane.state" @dragleave="over = ''" @drop.prevent="drop($event, lane.state)">
+      <div v-for="lane in col.lanes" :key="lane.state" class="board-lane" :data-over="over === lane.state || undefined" :data-refused="refusal(lane.state) ? true : undefined"
+           :data-test="`board-lane-${lane.state}`" @dragover="allow($event, lane.state)" @dragleave="over = ''" @drop.prevent="drop(lane.state)">
         <div v-if="col.lanes.length > 1 || lane.label !== col.label" class="board-lane__head">
           <span>{{ lane.label }}</span><small v-if="lane.start">naissance</small>
         </div>
-        <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)">
+        <p v-if="refusal(lane.state)" class="board-lane__refused" data-test="board-lane-refused">{{ refusal(lane.state) }}</p>
+        <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)" @dragend="dragged = null">
           <NuxtLink :to="`/cards/${p.card.id}`" class="board-link">{{ p.card.title }}</NuxtLink>
           <div class="board-card__foot">
             <span class="num">n° {{ p.card.id }}</span>
-            <select class="board-move" :disabled="busy || !p.targets.length" :aria-label="`Déplacer la carte ${p.card.id}`" data-test="board-move" @change="pick($event, p)">
+            <select class="board-move" :disabled="busy || !boardCanMove(p)" :aria-label="`Déplacer la carte ${p.card.id}`" data-test="board-move" @change="pick($event, p)">
               <option value="">déplacer vers…</option>
-              <option v-for="t in p.targets" :key="t" :value="t">{{ label(t) }}</option>
+              <option v-for="m in p.moves" :key="m.state" :value="m.state" :disabled="!!m.refused" :title="m.refused || undefined">{{ boardMoveText(m) }}</option>
             </select>
           </div>
         </article>
@@ -47,14 +52,14 @@ function pick(e: Event, p: BoardPlaced) {
   </div>
   <section v-if="strays.length" class="board-strays" data-test="board-strays">
     <h2>Hors du board</h2>
-    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : déplacez-les vers un de ses états.</p>
-    <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" @dragstart="drag($event, p)">
+    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers un de ses états, au moins celui où une carte naît.</p>
+    <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null">
       <NuxtLink :to="`/cards/${p.card.id}`" class="board-link">{{ p.card.title }}</NuxtLink>
       <div class="board-card__foot">
         <span class="num">{{ p.card.state || "sans état" }}</span>
-        <select class="board-move" :disabled="busy || !p.targets.length" :aria-label="`Déplacer la carte ${p.card.id}`" @change="pick($event, p)">
+        <select class="board-move" :disabled="busy || !boardCanMove(p)" :aria-label="`Déplacer la carte ${p.card.id}`" @change="pick($event, p)">
           <option value="">déplacer vers…</option>
-          <option v-for="t in p.targets" :key="t" :value="t">{{ label(t) }}</option>
+          <option v-for="m in p.moves" :key="m.state" :value="m.state" :disabled="!!m.refused" :title="m.refused || undefined">{{ boardMoveText(m) }}</option>
         </select>
       </div>
     </article>

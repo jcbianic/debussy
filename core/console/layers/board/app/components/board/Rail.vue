@@ -24,7 +24,6 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
         <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}</small>
-        <small v-if="s.when">il faut {{ s.when }}</small>
       </li>
     </ol>
   </BaseFold>

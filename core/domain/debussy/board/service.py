@@ -13,8 +13,8 @@
 and, for the Card brick, which asks its card's board before it writes a state:
 
   first(board)              the state a card of the board is born in
-  targets(board, state)     the states a card there may be moved to, by `from` alone
-  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
+  admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
+  moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -29,7 +29,18 @@ from functools import lru_cache
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.store import BoardEntry, BoardStore
-from debussy.board.views import BoardDetail, BoardListing, BoardView, Checked, FileView, NewBoard, Pending, Synced, Unloaded
+from debussy.board.views import (
+    BoardDetail,
+    BoardListing,
+    BoardView,
+    Checked,
+    FileView,
+    MoveView,
+    NewBoard,
+    Pending,
+    Synced,
+    Unloaded,
+)
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found
@@ -163,17 +174,23 @@ class Boards:
             )
 
     def first(self, board: str) -> str:
+        """The state a card of `board` is born in; a board still being written by its author session is not there yet, and says so."""
         with self._lock:
+            b = self._store.board(d.key(board))
+            if b is None and (authors := self._authors(board)):
+                raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
             return _parsed(self._need(board).definition).start
 
-    def targets(self, board: str, state: str) -> builtins.list[str]:
-        """The states a card at `state` may be moved to on `board`, by `from` alone (`admit` judges the rest)."""
+    def admit(self, board: str, state: str, to: str) -> None:
         with self._lock:
-            return builtins.list(d.targets(_parsed(self._need(board).definition), state))
+            d.admit(_parsed(self._need(board).definition), state, to)
 
-    def admit(self, board: str, facts: d.Facts, to: str) -> None:
+    def moves(self, board: str, state: str) -> builtins.list[MoveView]:
+        """Each state of `board` but `state`, with why a card at `state` may not enter it now (`refused`; empty: it may): what the
+        console offers is what `admit` then lets through."""
         with self._lock:
-            d.admit(_parsed(self._need(board).definition), facts, to)
+            x = _parsed(self._need(board).definition)
+        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(x, state)]
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

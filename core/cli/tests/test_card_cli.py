@@ -25,6 +25,7 @@ def test_create_show_list_state_delete(world, monkeypatch):
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
     assert "board self  state cadrage  by director" in shown and "Une page." in shown and "created" in shown
+    assert "may move to en-revue" in shown
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "state 1 en-revue"
     listed = card(world, monkeypatch, "list").output
     assert "en-revue" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
@@ -40,6 +41,12 @@ def test_list_narrows_and_pages(world, monkeypatch):
     out = card(world, monkeypatch, "list", "--board", "self", "--limit", "1").output
     assert "Trois" in out and "Un" not in out and "-- 1 of 2 card(s)" in out
     assert "Deux" in card(world, monkeypatch, "list", "-q", "deu").output
+
+
+def test_show_says_why_the_board_refuses_a_move(world, monkeypatch):
+    world.define("flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n')
+    card(world, monkeypatch, "create", "--title", "T", "--board", "flux")
+    assert "may not move to done: on n'entre dans done que depuis aucun état" in card(world, monkeypatch, "show", "--id", "1").output
 
 
 def test_show_lists_the_sessions_a_card_owns(world, monkeypatch):
