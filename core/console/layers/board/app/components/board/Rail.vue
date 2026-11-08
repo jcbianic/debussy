@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// Le rail d'un board : ses faits, ses états (d'où l'on y entre, ce qu'il faut pour y entrer), son fichier, et son master : la session
-// qu'il possède pour veiller sur lui, à qui l'on parle d'ici (le premier message la démarre). Puis les autres sessions qu'il possède.
+// Le rail de la configuration d'un board : ses faits, ses états (d'où l'on y entre, ce qu'il faut pour y entrer), et les sessions qui le
+// configurent : son master, la session qu'il possède pour veiller sur lui, à qui l'on parle d'ici (le premier message la démarre), puis
+// les autres sessions qu'il possède (son auteur, qui a écrit son fichier).
 import type { BoardDetail } from "../../utils/boards";
 
-const props = defineProps<{ detail: BoardDetail; cards: number; busy: boolean; failure: string }>();
+const props = defineProps<{ detail: BoardDetail; busy: boolean; failure: string }>();
 const message = defineModel<string>("message", { required: true });
 defineEmits<{ tell: [] }>();
 const board = computed(() => props.detail.board);
 const facts = computed(() => [
   { label: "Id", value: board.value.id, mono: true },
-  { label: "Cartes", value: props.cards },
   { label: "Naissance", value: board.value.start, mono: true },
   { label: "Créé par", value: board.value.requester },
   { label: "Définition", value: shortTime(board.value.updated_at) },
@@ -37,7 +37,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" placeholder="Où en est le board ?" data-test="board-tell" @submit="$emit('tell')" />
   </BaseFold>
   <BaseFold v-if="others.length" title="Sessions" :count="others.length">
-    <ul class="board-sessions">
+    <ul class="board-sessions" data-test="board-sessions">
       <li v-for="s in others" :key="s.id">
         <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="board-link">{{ s.name }}</NuxtLink>
         <BasePill>{{ s.status }}</BasePill>

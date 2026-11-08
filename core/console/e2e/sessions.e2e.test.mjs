@@ -597,11 +597,17 @@ test("the boards are a page of the instance: it lists them, says which files are
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Instance\s+Boards/);
 });
 
-test("a board defined has its entry in the sidebar, and a click anywhere on its row opens it", async () => {
-  await page.locator("[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).waitFor();
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, full width", async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Cadrage" }).click();
-  await page.waitForURL("**/boards/self");
+  await page.waitForURL("**/instance/boards/self");
+  await page.locator("[data-test=board-editor]").waitFor();
+  await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();
+  await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
+  await page.locator("[data-test=board-columns]").waitFor();
+  assert.equal(await page.locator("[data-test=board-rules]").count(), 0);   // no rail on the cards
+  await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/self");
   await page.goto(`${BASE}/instance/boards`);
 });
 
@@ -625,11 +631,17 @@ test("once its file is written, the pass registers the board: the starter's colu
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
-  await page.waitForURL("**/boards/flux");
-  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+  await page.waitForURL("**/instance/boards/flux");
+  await page.locator("[data-test=board-editor]").waitFor();
+  await page.locator("nav[aria-label=\"Fil d'Ariane\"] [aria-current=page]", { hasText: "flux" }).waitFor();
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Instance\s+Boards\s+flux/);
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  // the sessions that configure it: its author, which wrote its file
+  await page.locator("[data-test=board-sessions] a", { hasText: "author-flux" }).waitFor();
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
+  await page.waitForURL(/\/boards\/flux$/);
+  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
+  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
@@ -643,8 +655,9 @@ test("a card is put on the board in its first state, and moved to the states its
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
 });
 
-test("the definition is edited on the page: a mistake is refused with its place, a valid one reshapes the board", async () => {
-  await page.locator("[data-test=board-view] button", { hasText: "Définition" }).click();
+test("the definition is edited on its configuration page: a mistake is refused with its place, a valid one reshapes the board", async () => {
+  await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/flux");
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["nowhere"]\n');
@@ -657,7 +670,9 @@ test("the definition is edited on the page: a mistake is refused with its place,
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /il faut un artefact « proof »/);
-  await page.locator("[data-test=board-view] button", { hasText: "Cartes" }).click();
+  await page.click("[data-test=board-open]");
+  await page.waitForURL(/\/boards\/flux$/);
+  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Tout" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
@@ -668,7 +683,8 @@ test("a move the board refuses says why, and the card stays", async () => {
   assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
 });
 
-test("the board's master is started by a first message from the rail", async () => {
+test("the board's master is started by a first message from the rail of its configuration", async () => {
+  await page.click("[data-test=board-configure]");
   await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
@@ -677,8 +693,10 @@ test("the board's master is started by a first message from the rail", async () 
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("an unknown board says so", async () => {
+test("an unknown board says so, on its cards and on its configuration", async () => {
   await page.goto(`${BASE}/boards/absent`);
+  await page.getByText("Board introuvable : absent").waitFor();
+  await page.goto(`${BASE}/instance/boards/absent`);
   await page.getByText("Board introuvable : absent").waitFor();
 });
 

@@ -31,11 +31,11 @@ export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
 /** Ce que la passerelle reçoit : les champs taillés. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
 
-/** La page d'un board : chacun a la sienne, et son entrée dans la barre latérale. */
+/** La page d'un board, ses cartes : chacun a la sienne, que son entrée dans la barre latérale ouvre. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
-/** Où l'on gère les boards de l'instance (les demander, ceux en création, les fichiers qui n'en sont pas) : une page de l'instance. */
-export const BOARDS_PATH = "/instance/boards";
+/** La configuration d'un board (sa définition, les sessions qui le configurent) : une page de l'instance, sous la liste de ses boards. */
+export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
 /** Les entrées des boards dans la barre latérale : une par board défini, dans l'ordre de la liste (par id). */
 export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>

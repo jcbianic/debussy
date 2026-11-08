@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Orchestrateur : les boards de l'instance, une de ses pages (chaque board défini a la sienne, et son entrée dans la barre latérale). Leur
-// tableau (par id, une ligne mène au board), une recherche dans l'id et le nom, de quoi en demander un (une session d'auteur écrit
+// tableau (par id, une ligne mène à la configuration du board), une recherche dans l'id et le nom, de quoi en demander un (une session d'auteur écrit
 // son fichier : on va la voir travailler), ceux en création, et les fichiers du dossier des boards qui n'en sont pas (encore), avec la
 // raison. Elle seule parle aux composables de la brique ; les composants board/ montrent.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
@@ -15,7 +15,7 @@ async function create() {
   const session = await creation.submit();
   if (session !== null) await navigateTo(`/sessions/${encodeURIComponent(session)}`);
 }
-const open = (id: string) => navigateTo(boardPath(id));
+const open = (id: string) => navigateTo(boardConfigPath(id));
 </script>
 
 <template>

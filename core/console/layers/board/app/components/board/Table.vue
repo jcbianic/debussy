@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les boards en tableau : id, nom, ses états dans l'ordre, la dernière définition adoptée. Toute la ligne mène au board : un clic émet
-// `select` (la page navigue), et l'id reste un lien. Présentateur.
+// Les boards en tableau : id, nom, ses états dans l'ordre, la dernière définition adoptée. Toute la ligne mène à la configuration du
+// board : un clic émet `select` (la page navigue), et l'id reste un lien. Présentateur.
 import type { BoardView } from "../../utils/boards";
 
 defineProps<{ boards: BoardView[] }>();
@@ -13,7 +13,7 @@ const rowAttrs = () => ({ "data-test": "board-row" });
 
 <template>
   <BaseTable :rows="boards" :columns="COLUMNS" :row-key="(b) => b.id" :row-attrs="rowAttrs" selectable data-test="boards" @select="(b) => emit('select', b.id)">
-    <template #cell-id="{ row }"><NuxtLink :to="boardPath(row.id)" class="board-link" @click.stop>{{ row.id }}</NuxtLink></template>
+    <template #cell-id="{ row }"><NuxtLink :to="boardConfigPath(row.id)" class="board-link" @click.stop>{{ row.id }}</NuxtLink></template>
     <template #cell-states="{ row }"><span class="board-states">{{ row.states.map((s) => s.label).join(" → ") }}</span></template>
     <template #cell-updated="{ row }">{{ shortTime(row.updated_at) }}</template>
   </BaseTable>
