@@ -56,7 +56,7 @@ test("`debussy start` created the ledger in the runtime folder", () => {
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
   await page.goto(BASE);
-  await page.getByText("Aucune session ouverte.").waitFor();
+  await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
   assert.equal(await page.locator("#rail nav a").count(), 1);
@@ -123,19 +123,29 @@ test("an unknown session says so", async () => {
   await page.getByText("Session introuvable : fantome").waitFor();
 });
 
-test("stopping kills the run and keeps the session; closing it takes it off the index", async () => {
+test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   await page.fill("[data-test=message]", "encore un");
   await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
-  await page.click("button:has-text('Fermer')");
+  await page.getByText("arrêté : arrêtée depuis la console").waitFor();   // the reason of the stop, in the thread
+  await page.click("button:has-text('Archiver')");
   await page.waitForURL(`${BASE}/sessions`);
-  await page.getByText("Aucune session ouverte.").waitFor();
-  await page.locator("[data-test=show-closed]").check();
+  await page.getByText("Aucune session.").waitFor();
+  await page.locator("[data-test=show-archived]").check();
   await row("demo").waitFor();
-  assert.match(await row("demo").innerText(), /fermée/);
+  assert.match(await row("demo").innerText(), /archivée/);
+});
+
+test("an archived session is woken by a message, and stays archived", async () => {
+  await row("demo").locator("a").click();
+  await page.waitForURL("**/sessions/demo");
+  await page.fill("[data-test=message]", "réveille-toi");
+  await page.click("button:has-text('Envoyer')");
+  await page.getByText("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
 test("the sidebar folds and remembers it", async () => {
