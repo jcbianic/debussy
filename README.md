@@ -34,7 +34,7 @@ uv run debussy stop         # from another terminal: stops what `start` started,
 ```
 
 ```bash
-uv run debussy update check # the versions of Debussy published above the one that runs (also on the console's Instance page)
+uv run debussy update check # the versions of Debussy published above the one that runs (the gateway checks on its own: a pill in the console's header)
 ```
 
 ```bash

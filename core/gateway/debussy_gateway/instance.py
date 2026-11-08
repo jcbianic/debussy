@@ -2,8 +2,10 @@
 and returns its view. The director is the caller.
 
 GET  /instance          {debussy: "0.0.0", instance: {folder, id, name, version, icon, product} | null}
-GET  /instance/update   {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}; 404 when
-                        Debussy's repository does not answer
+GET  /instance/update?fresh=
+                        {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}: the last
+                        check (the gateway checks at start and then every few hours, `app.create_app(update_every=)`), or, with
+                        fresh, one now (the console's « Vérifier »); 404 when Debussy's repository does not answer
 GET  /instance/upkeep   {session: the instance's session | null, defined: the definition as its file says it now | null, problem,
                         changed: it differs from the one Debussy runs with, restarting: a restart is asked and not done yet}
 POST /instance/session  {text}  to the instance's session, started the first time (in the instance's folder, with its brief: then
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from debussy.build import Debussy
@@ -35,8 +37,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.about()
 
     @r.get("/update", response_model=UpdateCheck)
-    def check() -> UpdateCheck:
-        return bricks().instance.check()
+    def check(fresh: bool = Query(False)) -> UpdateCheck:
+        keeper = bricks().instance
+        return keeper.check() if fresh else keeper.known()
 
     @r.get("/upkeep", response_model=UpkeepState)
     def upkeep() -> UpkeepState:

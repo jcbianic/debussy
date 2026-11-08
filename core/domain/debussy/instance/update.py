@@ -5,6 +5,8 @@ any checkout) and compares them, as numbers, with the version that runs (its pac
 
     updates = Updates(source, running=debussy_version())
     updates.check()      # UpdateCheck(running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
+    updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
+    updates.known()      # the last check, or one now when none is known
 
 The repository is read through one function, `tags(url) -> versions`: `remote_tags` on this machine, any list in the tests."""
 
@@ -60,9 +62,14 @@ class Updates:
     def __init__(self, source: str, *, running: str, tags: Callable[[str], Iterable[str]] = remote_tags, clock: Callable[[], str] = now):
         self.source, self.running = source, running
         self._tags, self._clock = tags, clock
+        self.last: UpdateCheck | None = None
 
     def check(self) -> UpdateCheck:
         published = sorted(set(self._tags(self.source)), key=key)
         behind = [v for v in published if key(v) > key(self.running)]
         latest = published[-1] if published else None
-        return UpdateCheck(running=self.running, latest=latest, behind=behind, source=self.source, checked_at=self._clock())
+        self.last = UpdateCheck(running=self.running, latest=latest, behind=behind, source=self.source, checked_at=self._clock())
+        return self.last
+
+    def known(self) -> UpdateCheck:
+        return self.last or self.check()
