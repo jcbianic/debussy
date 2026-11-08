@@ -14,9 +14,9 @@ async function create() {
   if (name) await navigateTo(`/sessions/${encodeURIComponent(name)}`);
 }
 
-// PROTOTYPE, à jeter : trois variantes de l'index (?variant=A|B|C ; sans paramètre, la page actuelle), sur des données fictives
+// PROTOTYPE, à jeter : quatre variantes de l'index (?variant=D|A|B|C ; sans paramètre, la page actuelle), sur des données fictives
 // (?data=live pour les sessions réelles). Voir utils/sessions-prototype.ts et components/session/prototype/.
-const VARIANTS = [{ id: "0", label: "Actuelle" }, { id: "A", label: "Arbre et facettes" }, { id: "B", label: "Groupes et aperçu" }, { id: "C", label: "Chronologie" }];
+const VARIANTS = [{ id: "0", label: "Actuelle" }, { id: "D", label: "Sobre" }, { id: "A", label: "Arbre et facettes" }, { id: "B", label: "Groupes et aperçu" }, { id: "C", label: "Chronologie" }];
 const route = useRoute();
 const variant = computed(() => String(route.query.variant ?? "0"));
 const dataMode = computed(() => (route.query.data === "live" ? "live" : "fake"));
@@ -39,9 +39,10 @@ const goData = (mode: "fake" | "live") => navigateTo({ query: { ...route.query, 
 
     <BaseNotice v-if="error && (variant === '0' || dataMode === 'live')" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="variant !== '0'">
-      <SessionPrototypeVariantA v-if="variant === 'A'" :key="`A${dataMode}`" :sessions="protoSessions" :capacity="capacity" :now="protoNow" />
-      <SessionPrototypeVariantB v-else-if="variant === 'B'" :key="`B${dataMode}`" :sessions="protoSessions" :capacity="capacity" :now="protoNow" />
-      <SessionPrototypeVariantC v-else-if="variant === 'C'" :key="`C${dataMode}`" :sessions="protoSessions" :capacity="capacity" :now="protoNow" />
+      <SessionPrototypeVariantD v-if="variant === 'D'" :key="`D${dataMode}`" :sessions="protoSessions" :capacity="dataMode === 'live' ? capacity : undefined" :now="protoNow" />
+      <SessionPrototypeVariantA v-else-if="variant === 'A'" :key="`A${dataMode}`" :sessions="protoSessions" :capacity="dataMode === 'live' ? capacity : undefined" :now="protoNow" />
+      <SessionPrototypeVariantB v-else-if="variant === 'B'" :key="`B${dataMode}`" :sessions="protoSessions" :capacity="dataMode === 'live' ? capacity : undefined" :now="protoNow" />
+      <SessionPrototypeVariantC v-else-if="variant === 'C'" :key="`C${dataMode}`" :sessions="protoSessions" :capacity="dataMode === 'live' ? capacity : undefined" :now="protoNow" />
     </template>
     <template v-else-if="listing">
       <SessionFilters v-model:query="query" v-model:status="status" v-model:show-closed="showClosed" :closed-count="closedCount" />

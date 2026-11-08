@@ -174,3 +174,28 @@
 .proto-legend { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 10px 0 0; padding: 0; font-size: 12.5px; }
 .proto-legend li { display: flex; align-items: center; gap: 6px; }
 .proto-legend b { margin-left: auto; font-weight: 500; color: var(--sk-ink2); }
+
+/* Variante D « Sobre » : la table d'aujourd'hui, les enfants décalés sous leur mère (--sk-depth, posé par le composant). */
+.simple tbody tr { cursor: pointer; }
+.simple tr[data-selected] td { background: var(--sk-sunk); }
+.simple tr[data-selected] td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.simple tr[data-child] .sess-link { font-weight: 500; }
+.simple__name { display: inline-flex; align-items: center; gap: 4px; padding-left: calc(var(--sk-depth, 0) * 18px); }
+.simple__fold { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
+.simple__fold:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.simple__leaf { width: 22px; }
+.simple__kids { margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--sk-sunk); font: 500 11px/18px var(--sk-font-mono); color: var(--sk-ink2); }
+.simple__muted { color: var(--sk-ink2); font-size: 12px; }
+.simple__link { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.simple-state { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.simple-state button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.simple-state button:hover { background: var(--sk-surface); }
+.simple-state button[aria-pressed="true"] { background: var(--sk-sunk); font-weight: 600; }
+.simple-state b { margin-left: auto; font: 600 15px var(--sk-font-display); }
+.simple-cap { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--sk-radius); background: var(--sk-surface); font-size: 13px; }
+.simple-cap .proto-meter { margin: 0; }
+.proto-peek__name { margin: 0; font: 600 17px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
+.proto-card .proto-cost__row + .proto-cost__row { margin-top: 4px; }
+.simple .sess-cwd span { max-width: 160px; }
+.simple th, .simple td { padding-left: 10px; padding-right: 10px; }
+.simple .sess-status .pill { min-width: 64px; }
