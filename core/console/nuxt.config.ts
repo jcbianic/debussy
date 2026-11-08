@@ -1,11 +1,11 @@
-// La console de Debussy : Nuxt 4 + Nuxt UI, l'aspect de la console V2 (skins). Elle ne fait que relayer la passerelle
+// La console de Debussy : Nuxt 4 + Nuxt UI, les skins de la console V2. Elle ne fait que relayer la passerelle
 // (/api/** -> CONSOLE_CORE_URL, lu au build), sans règle métier.
 const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-10-01",
   modules: ["@nuxt/ui", "@nuxt/fonts"],
-  css: ["~/assets/css/main.css", "~/assets/css/skins.css"],
+  css: ["~/assets/css/main.css"],
   colorMode: { preference: "system", fallback: "light", classSuffix: "" },
   routeRules: { "/api/**": { proxy: `${core}/**` } },
   fonts: {

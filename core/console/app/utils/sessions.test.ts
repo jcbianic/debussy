@@ -1,6 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThread, errorText, filterSessions, isLive, isRunning, shortId, shortTime, type Detail, type SessionView } from "./sessions.ts";
+import { buildThread, errorText, filterSessions, isLive, isNarrowed, isRunning, shortId, shortTime, statusTone, usd, type Detail, type SessionView } from "./sessions.ts";
+
+test("statusTone groups the statuses by what they mean", () => {
+  assert.equal(statusTone("running"), "active");
+  assert.equal(statusTone("starting"), "active");
+  assert.equal(statusTone("done"), "ok");
+  assert.equal(statusTone("held"), "warn");
+  assert.equal(statusTone("failed"), "bad");
+  assert.equal(statusTone("lost"), "bad");
+  assert.equal(statusTone("stopped"), "neutral");
+});
+
+test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
+
+test("an empty list is « narrowed » only when a filter restricts it", () => {
+  assert.equal(isNarrowed([], {}), false);
+  assert.equal(isNarrowed([], { query: "  " }), false);
+  assert.equal(isNarrowed([], { query: "x" }), true);
+  assert.equal(isNarrowed([], { status: "live" }), true);
+  assert.equal(isNarrowed([], { showClosed: true }), false);
+  assert.equal(isNarrowed([s({})], { showClosed: true }), true);
+});
 
 const s = (o: Partial<SessionView>): SessionView => ({
   id: "81b7ec4a-8b54-45e2-bd11-b6e005bd53a5", name: "alpha", status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, cwd: "/work/inklyne",

@@ -1,115 +1,17 @@
+/* Le point d'entrée du thème. Tout le CSS de la console vit ici (theme/ et components/) : aucun composant .vue ne porte de <style>.
+   Ajouter un skin : un fichier dans theme/skins/, son @import ci-dessous, son entrée dans app/utils/skins.ts. */
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Échelles des couleurs sémantiques : générées depuis une seule ancre par skin (voir skins.css).
-   Nuxt UI exige 11 pas par couleur ; on les dérive pour qu'un skin ne déclare qu'une teinte. */
-@theme static {
-  --font-sans: var(--sk-font-ui);
-  --font-mono: var(--sk-font-mono);
-  --font-display: var(--sk-font-display);
+@import "./theme/scales.css";
+@import "./theme/skins/strip.css";
+@import "./theme/skins/partition.css";
+@import "./theme/bridge.css";
+@import "./theme/base.css";
 
-  --color-skin-50: color-mix(in oklab, var(--sk-accent) 7%, white);
-  --color-skin-100: color-mix(in oklab, var(--sk-accent) 14%, white);
-  --color-skin-200: color-mix(in oklab, var(--sk-accent) 28%, white);
-  --color-skin-300: color-mix(in oklab, var(--sk-accent) 48%, white);
-  --color-skin-400: color-mix(in oklab, var(--sk-accent) 72%, white);
-  --color-skin-500: var(--sk-accent);
-  --color-skin-600: color-mix(in oklab, var(--sk-accent) 88%, black);
-  --color-skin-700: color-mix(in oklab, var(--sk-accent) 72%, black);
-  --color-skin-800: color-mix(in oklab, var(--sk-accent) 56%, black);
-  --color-skin-900: color-mix(in oklab, var(--sk-accent) 40%, black);
-  --color-skin-950: color-mix(in oklab, var(--sk-accent) 26%, black);
-
-  --color-skin-neutral-50: color-mix(in oklab, var(--sk-ink) 4%, white);
-  --color-skin-neutral-100: color-mix(in oklab, var(--sk-ink) 8%, white);
-  --color-skin-neutral-200: color-mix(in oklab, var(--sk-ink) 16%, white);
-  --color-skin-neutral-300: color-mix(in oklab, var(--sk-ink) 28%, white);
-  --color-skin-neutral-400: color-mix(in oklab, var(--sk-ink) 46%, white);
-  --color-skin-neutral-500: color-mix(in oklab, var(--sk-ink) 62%, white);
-  --color-skin-neutral-600: color-mix(in oklab, var(--sk-ink) 76%, white);
-  --color-skin-neutral-700: color-mix(in oklab, var(--sk-ink) 88%, white);
-  --color-skin-neutral-800: color-mix(in oklab, var(--sk-ink) 96%, black);
-  --color-skin-neutral-900: color-mix(in oklab, var(--sk-ink) 78%, black);
-  --color-skin-neutral-950: color-mix(in oklab, var(--sk-ink) 55%, black);
-}
-
-/* Une échelle par couleur d'état, dérivée de son ancre. */
-@theme static {
-  --color-skin-ok-50: color-mix(in oklab, var(--sk-ok) 8%, white);
-  --color-skin-ok-100: color-mix(in oklab, var(--sk-ok) 15%, white);
-  --color-skin-ok-200: color-mix(in oklab, var(--sk-ok) 30%, white);
-  --color-skin-ok-300: color-mix(in oklab, var(--sk-ok) 50%, white);
-  --color-skin-ok-400: color-mix(in oklab, var(--sk-ok) 74%, white);
-  --color-skin-ok-500: var(--sk-ok);
-  --color-skin-ok-600: color-mix(in oklab, var(--sk-ok) 88%, black);
-  --color-skin-ok-700: color-mix(in oklab, var(--sk-ok) 72%, black);
-  --color-skin-ok-800: color-mix(in oklab, var(--sk-ok) 56%, black);
-  --color-skin-ok-900: color-mix(in oklab, var(--sk-ok) 40%, black);
-  --color-skin-ok-950: color-mix(in oklab, var(--sk-ok) 26%, black);
-
-  --color-skin-warn-50: color-mix(in oklab, var(--sk-warn) 8%, white);
-  --color-skin-warn-100: color-mix(in oklab, var(--sk-warn) 15%, white);
-  --color-skin-warn-200: color-mix(in oklab, var(--sk-warn) 30%, white);
-  --color-skin-warn-300: color-mix(in oklab, var(--sk-warn) 50%, white);
-  --color-skin-warn-400: color-mix(in oklab, var(--sk-warn) 74%, white);
-  --color-skin-warn-500: var(--sk-warn);
-  --color-skin-warn-600: color-mix(in oklab, var(--sk-warn) 88%, black);
-  --color-skin-warn-700: color-mix(in oklab, var(--sk-warn) 72%, black);
-  --color-skin-warn-800: color-mix(in oklab, var(--sk-warn) 56%, black);
-  --color-skin-warn-900: color-mix(in oklab, var(--sk-warn) 40%, black);
-  --color-skin-warn-950: color-mix(in oklab, var(--sk-warn) 26%, black);
-
-  --color-skin-bad-50: color-mix(in oklab, var(--sk-bad) 8%, white);
-  --color-skin-bad-100: color-mix(in oklab, var(--sk-bad) 15%, white);
-  --color-skin-bad-200: color-mix(in oklab, var(--sk-bad) 30%, white);
-  --color-skin-bad-300: color-mix(in oklab, var(--sk-bad) 50%, white);
-  --color-skin-bad-400: color-mix(in oklab, var(--sk-bad) 74%, white);
-  --color-skin-bad-500: var(--sk-bad);
-  --color-skin-bad-600: color-mix(in oklab, var(--sk-bad) 88%, black);
-  --color-skin-bad-700: color-mix(in oklab, var(--sk-bad) 72%, black);
-  --color-skin-bad-800: color-mix(in oklab, var(--sk-bad) 56%, black);
-  --color-skin-bad-900: color-mix(in oklab, var(--sk-bad) 40%, black);
-  --color-skin-bad-950: color-mix(in oklab, var(--sk-bad) 26%, black);
-
-  --color-skin-info-50: color-mix(in oklab, var(--sk-info) 8%, white);
-  --color-skin-info-100: color-mix(in oklab, var(--sk-info) 15%, white);
-  --color-skin-info-200: color-mix(in oklab, var(--sk-info) 30%, white);
-  --color-skin-info-300: color-mix(in oklab, var(--sk-info) 50%, white);
-  --color-skin-info-400: color-mix(in oklab, var(--sk-info) 74%, white);
-  --color-skin-info-500: var(--sk-info);
-  --color-skin-info-600: color-mix(in oklab, var(--sk-info) 88%, black);
-  --color-skin-info-700: color-mix(in oklab, var(--sk-info) 72%, black);
-  --color-skin-info-800: color-mix(in oklab, var(--sk-info) 56%, black);
-  --color-skin-info-900: color-mix(in oklab, var(--sk-info) 40%, black);
-  --color-skin-info-950: color-mix(in oklab, var(--sk-info) 26%, black);
-}
-
-html, body { background: var(--sk-ground); color: var(--sk-ink); font-family: var(--sk-font-ui); }
-body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
-
-/* Graphiques du panneau de contrôle : toujours dérivés des jetons du skin, jamais une couleur en dur.
-   --ch-1..6 : groupes (contexte, activité, tâche) ; --m-* : modèles ; --loc-* : machine et cloud. */
-html {
-  --ch-1: var(--sk-accent); --ch-2: var(--sk-info); --ch-3: var(--sk-human); --ch-4: var(--sk-ok);
-  --ch-5: color-mix(in oklab, var(--sk-accent) 50%, var(--sk-ink)); --ch-6: var(--sk-ink3);
-  --m-opus: var(--sk-accent); --m-sonnet: var(--sk-human); --m-haiku: var(--sk-ok);
-  --loc-local: var(--sk-ink2); --loc-cloud: var(--sk-info);
-}
-
-/* Surfaces du navigateur que le skin doit aussi porter. */
-::selection { background: color-mix(in oklab, var(--sk-accent) 28%, transparent); }
-* { scrollbar-width: thin; scrollbar-color: var(--sk-line2) transparent; }
-:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
-.num { font-variant-numeric: tabular-nums; }
-.mono { font-family: var(--sk-font-mono); }
-.display { font-family: var(--sk-font-display); }
-
-/* Mouvement réduit : plus de boucles ni de déplacements, mais les changements d'état restent perceptibles (couleur, opacité). */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-iteration-count: 1 !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
-  *, *::before, *::after { transition-property: color, background-color, border-color, opacity, box-shadow !important; transition-duration: .12s !important; }
-}
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-
-/* Toasts : sous l'en-tête collé en haut (52 px) plutôt qu'à 16 px, pour ne couvrir ni HeaderVitals ni KillSwitch. !important : la classe top-4 de Nuxt UI passe sinon après tout décalage de variante. */
-[role="region"][aria-label^="Notifications"] > ol { top: 64px !important; }
+@import "./components/shell.css";
+@import "./components/rail.css";
+@import "./components/topbar.css";
+@import "./components/page.css";
+@import "./components/base.css";
+@import "./components/session.css";

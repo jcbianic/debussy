@@ -22,12 +22,12 @@ async function submit() {
   <UModal v-model:open="open" title="Nouvelle session">
     <UButton icon="i-lucide-plus" label="Nouvelle session" data-test="new-session" />
     <template #body>
-      <form class="space-y-4" @submit.prevent="submit">
-        <UFormField label="Nom" help="minuscules, chiffres, . _ -" required><UInput v-model="form.name" class="w-full" placeholder="ma-session" /></UFormField>
-        <UFormField label="Premier message" required><UTextarea v-model="form.text" class="w-full" :rows="4" /></UFormField>
-        <UFormField label="Dossier de travail"><UInput v-model="form.cwd" class="w-full" placeholder="/chemin/du/projet" /></UFormField>
-        <UFormField label="Fil" help="la ligne de travail à laquelle la session appartient"><UInput v-model="form.thread" class="w-full" placeholder="facultatif" /></UFormField>
-        <UFormField label="Modèle"><UInput v-model="form.model" class="w-full" placeholder="sonnet (par défaut)" /></UFormField>
+      <form class="form-stack" @submit.prevent="submit">
+        <UFormField label="Nom" help="minuscules, chiffres, . _ -" required><UInput v-model="form.name" class="field-wide" placeholder="ma-session" /></UFormField>
+        <UFormField label="Premier message" required><UTextarea v-model="form.text" class="field-wide" :rows="4" /></UFormField>
+        <UFormField label="Dossier de travail"><UInput v-model="form.cwd" class="field-wide" placeholder="/chemin/du/projet" /></UFormField>
+        <UFormField label="Fil" help="la ligne de travail à laquelle la session appartient"><UInput v-model="form.thread" class="field-wide" placeholder="facultatif" /></UFormField>
+        <UFormField label="Modèle"><UInput v-model="form.model" class="field-wide" placeholder="sonnet (par défaut)" /></UFormField>
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
         <UButton type="submit" label="Démarrer" :loading="busy" :disabled="!form.name || !form.text" />
       </form>

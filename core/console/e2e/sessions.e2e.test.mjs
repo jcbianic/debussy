@@ -74,7 +74,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
-  const head = await page.locator(".pmeta").innerText();
+  const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
@@ -89,7 +89,7 @@ test("the index shows the session's characteristics: id, owner, thread, folder, 
   assert.match(text, /director/);
   assert.match(text, /fil-1/);
   assert.match(text, /sonnet/);
-  assert.match(await r.locator(".id").innerText(), /^[0-9a-f]{8}$/);
+  assert.match(await r.locator("[data-test=id]").innerText(), /^[0-9a-f]{8}$/);
   assert.match(text, /\$0\.03/);
 });
 
@@ -141,6 +141,19 @@ test("the sidebar folds and remembers it", async () => {
   await page.reload();
   await page.waitForSelector(".shell[data-collapsed]");
   await page.getByRole("button", { name: "Déplier la barre" }).click();
+});
+
+test("the skin is chosen in the header and remembered", async () => {
+  const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
+  assert.equal(await skin(), "strip");
+  await page.locator("[data-test=skin]").getByRole("button", { name: "Partition" }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.skin === "partition");
+  await page.reload();
+  await page.locator("#rail").waitFor();
+  assert.equal(await skin(), "partition");
+  const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.notEqual(ground, "rgba(0, 0, 0, 0)");
+  await page.locator("[data-test=skin]").getByRole("button", { name: "Strip" }).click();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
