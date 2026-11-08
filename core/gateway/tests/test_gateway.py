@@ -244,6 +244,18 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
 
 
+def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_of_the_sessions(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "root", "text": "x", "start": {}})
+    c.post("/sessions", json={"name": "sub", "text": "x", "start": {"owner": "session:root"}})
+    roots = c.get("/sessions", params={"roots": True}).json()
+    assert [(s["name"], s["sub_sessions"]) for s in roots["sessions"]] == [("root", 1)] and roots["total"] == 1
+    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:root"}).json()["sessions"]] == ["sub"]
+    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["root", "sub"]
+    assert c.get("/sessions", params={"sort": "size"}).status_code == 422
+    assert roots["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}
+
+
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
     assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")

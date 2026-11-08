@@ -66,6 +66,8 @@ after(async () => {
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+// Choose a row: a click in its first cell's margin, away from its link and its fold.
+const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -100,17 +102,24 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
-test("the index shows the session's characteristics: id, owner, thread, folder, model", async () => {
+test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
   await page.goto(BASE);
   const r = row("demo");
   await r.waitFor();
   const text = await r.innerText();
   assert.match(text, /done/);
-  assert.match(text, /director/);
   assert.match(text, /fil-1/);
   assert.match(text, /sonnet/);
-  assert.match(await r.locator("[data-test=id]").innerText(), /^[0-9a-f]{8}$/);
   assert.match(text, /\$0\.03/);
+  assert.match(await r.locator("[data-test=duration]").innerText(), /\d+ s/);
+  assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);   // no session chosen: the state of the sessions
+  await choose(r);
+  const peek = page.locator("[data-test=peek]");
+  assert.match(await peek.innerText(), /ID\s+[0-9a-f-]{36}/);
+  assert.match(await peek.innerText(), /Owner\s+director/);
+  assert.match(await peek.innerText(), /Demandée par\s+director/);
+  await page.click("[data-test=peek-close]");
+  await page.locator("[data-test=state]").waitFor();
 });
 
 test("the search and the status filter narrow the table", async () => {
@@ -124,6 +133,46 @@ test("the search and the status filter narrow the table", async () => {
   await row("demo").waitFor();
   await page.fill("[data-test=search]", "");
   await page.click("button:has-text('Toutes')");
+});
+
+test("a sub-session is under its owner, which unfolds; flat, it says whose it is; the rail lists it", async () => {
+  const api = `http://127.0.0.1:${GATEWAY}`;
+  const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
+  assert.equal(r.status, 201);
+  for (let i = 0; i < 100 && (await (await fetch(`${api}/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
+  await page.goto(BASE);
+  const owner = row("demo");
+  await owner.waitFor();
+  assert.equal(await page.locator("[data-test=session-row]").count(), 1);   // a root alone, folded: it says how many sub-sessions it has
+  assert.equal(await owner.locator("[data-test=sub-sessions]").innerText(), "1");
+  await choose(owner);
+  await page.getByRole("button", { name: "Les afficher dans la table" }).click();   // the rail unfolds it in the table, and lists its sub-sessions
+  await page.locator("[data-test=page-rail] [data-test=sub-sessions] li", { hasText: "aide" }).waitFor();
+  await page.locator("[data-test=session-row][data-depth='1']", { hasText: "aide" }).waitFor();
+  await page.click("[data-test=peek-close]");
+  await owner.locator("[data-test=fold]").click();
+  await row("aide").waitFor({ state: "detached" });
+  await owner.locator("[data-test=fold]").click();
+  await row("aide").waitFor();
+  await owner.locator("[data-test=fold]").click();
+  await page.fill("[data-test=search]", "aide");
+  await page.waitForURL(/q=aide/);
+  assert.match(await row("aide").innerText(), /sous-session de demo/);
+  await page.fill("[data-test=search]", "");
+  await page.waitForFunction(() => !location.search.includes("q="));
+});
+
+test("the rail filters the table by a status, and the headers sort it", async () => {
+  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.waitForURL(/status=done/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 2);   // a status lists every session, sub-sessions too
+  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.waitForFunction(() => !location.search.includes("status="));
+  await page.getByRole("button", { name: "Nom", exact: true }).click();
+  await page.waitForURL(/sort=name&asc=1/);
+  await page.getByRole("button", { name: "Nom", exact: true }).click();
+  await page.waitForURL((u) => u.search.includes("sort=name") && !u.search.includes("asc="));
+  await page.goto(BASE);
 });
 
 test("a message sent from the detail page is answered by a new run", async () => {
@@ -298,9 +347,13 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
     await rail.waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await rail.waitFor({ state: "hidden" });
-    await page.goto(`${BASE}/sessions`);   // a page without a rail has no button
-    await page.locator("[data-test=capacity]").waitFor();
-    assert.equal(await open.count(), 0);
+    await page.goto(`${BASE}/sessions`);   // the index's rail too: the state of the sessions, in a panel
+    await open.waitFor();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.locator("[data-test=capacity]").waitFor();
+    await page.keyboard.press("Escape");
+    await rail.waitFor({ state: "hidden" });
   } finally {
     await page.setViewportSize({ width: 1200, height: 800 });
   }
@@ -401,7 +454,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
     const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
     assert.equal(r.status, 201);
   }
-  const { total } = await (await fetch(`${api}/sessions?limit=1`)).json();
+  const { total } = await (await fetch(`${api}/sessions?limit=1&roots=true`)).json();   // the table lists the roots
   assert.ok(total > 10);
   const rows = page.locator("[data-test=session-row]");
   const range = page.locator("[data-test=range]");

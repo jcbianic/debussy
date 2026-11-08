@@ -116,14 +116,32 @@ _LISTED = (
     "SELECT s.*,"
     " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
     " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
+    " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
+# The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
+# The status ranks what runs, then what waits, then what went wrong, then what was stopped, then what is done.
+SORTS = {
+    "started": "s.started_at",
+    "cost": "s.cost_usd",
+    "name": "s.name",
+    "status": "CASE s.status WHEN 'running' THEN 6 WHEN 'starting' THEN 5 WHEN 'held' THEN 4 WHEN 'failed' THEN 3 WHEN 'lost' THEN 2"
+    " WHEN 'stopped' THEN 1 ELSE 0 END",
+}
 # What a search looks into: the session's name, id, folder, role, thread, and its owner (the kind, and the name of the session that owns it).
 _SEARCHED = ("s.name", "s.id", "s.cwd", "s.role", "s.thread", "s.owner_kind", "o.name")
 
 
 def _where(
-    id: str, status: str, statuses: tuple[str, ...], owner: Owner | None, role: str, thread: str, archived: bool | None, query: str
+    id: str,
+    status: str,
+    statuses: tuple[str, ...],
+    owner: Owner | None,
+    role: str,
+    thread: str,
+    archived: bool | None,
+    query: str,
+    roots: bool = False,
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -137,6 +155,8 @@ def _where(
     if owner is not None:
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
+    if roots:
+        terms.append("s.owner_kind != 'session'")
     if archived is not None:
         terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
     if text := query.strip().lower():
@@ -241,14 +261,18 @@ class SessionStore:
         thread: str = "",
         archived: bool | None = None,
         query: str = "",
+        roots: bool = False,
+        sort: str = "started",
+        asc: bool = False,
         limit: int = 0,
         offset: int = 0,
     ) -> list[Listed]:
         """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list: `status` is one status,
         `statuses` any of several; `archived` True or False keeps only the archived or the other ones; `query` is a text searched in
-        the name, id, folder, role, thread and owner (case ignored). `limit` caps the count (0: all) after `offset` skipped some."""
-        where, args = _where(id, status, statuses, owner, role, thread, archived, query)
-        sql = _LISTED + where + " ORDER BY s.started_at DESC, s.id DESC"
+        the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no session owns them). `sort` is a key of `SORTS`,
+        descending unless `asc`, the newest first among equals. `limit` caps the count (0: all) after `offset` skipped some."""
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots)
+        sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.id DESC"
         if limit:
             sql += " LIMIT ?"
             args.append(limit)
@@ -258,7 +282,14 @@ class SessionStore:
             sql += " OFFSET ?"
             args.append(offset)
         return [
-            Listed(_session(r), runs=r["n_runs"], pending=r["n_pending"], owner_name=r["owner_name"], requester_name=r["requester_name"])
+            Listed(
+                _session(r),
+                runs=r["n_runs"],
+                pending=r["n_pending"],
+                sub_sessions=r["n_sub_sessions"],
+                owner_name=r["owner_name"],
+                requester_name=r["requester_name"],
+            )
             for r in self._db.execute(sql, args)
         ]
 
@@ -272,10 +303,20 @@ class SessionStore:
         thread: str = "",
         archived: bool | None = None,
         query: str = "",
+        roots: bool = False,
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
-        where, args = _where("", status, statuses, owner, role, thread, archived, query)
+        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots)
         return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
+
+    def by_status(self) -> dict[str, int]:
+        """How many sessions not archived are in each status (a status nobody is in is left out)."""
+        rows = self._db.execute("SELECT status, COUNT(*) FROM sessions WHERE archived_at IS NULL GROUP BY status ORDER BY status")
+        return {r[0]: int(r[1]) for r in rows}
+
+    def spent(self, since: str) -> float:
+        """What the runs started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
+        return float(self._db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", (since,)).fetchone()[0])
 
     # ----------------------------------------------------------------------------------------------------------------- runs
 

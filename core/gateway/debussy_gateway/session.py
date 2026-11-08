@@ -1,7 +1,10 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
-GET  /sessions?status=&owner=&role=&thread=&q=&all=&limit=&offset=   a page of sessions (status: one, or ongoing | ended; q: a search;
-                                                                    all: archived ones too; limit: 50, at most 200), the total, the capacity
+GET  /sessions?status=&owner=&role=&thread=&q=&all=&roots=&sort=&asc=&limit=&offset=
+                                                   a page of sessions (status: one, or ongoing | ended; q: a search; all: archived ones too;
+                                                   roots: the roots of their trees, the ones no session owns; sort: started | cost | status |
+                                                   name, descending unless asc; limit: 50, at most 200), the total, the capacity, the state
+                                                   of all the sessions
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
 GET  /sessions/{key}?steps=N&full=                    one session; full: what its runs did (tools, files changed, skills, connectors, context)
 GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom
@@ -45,11 +48,24 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         thread: str = "",
         q: str = "",
         all: bool = Query(False),
+        roots: bool = Query(False),
+        sort: str = "started",
+        asc: bool = Query(False),
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> Listing:
         return bricks().sessions.list(
-            status=status, owner=owner, role=role, thread=thread, archived=None if all else False, query=q, limit=limit, offset=offset
+            status=status,
+            owner=owner,
+            role=role,
+            thread=thread,
+            archived=None if all else False,
+            query=q,
+            roots=roots,
+            sort=sort,
+            asc=asc,
+            limit=limit,
+            offset=offset,
         )
 
     @r.post("", response_model=Told, status_code=201)
