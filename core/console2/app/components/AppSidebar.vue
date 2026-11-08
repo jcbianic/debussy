@@ -104,6 +104,7 @@ const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout,
           <template v-if="!collapsed"><span class="nl">{{ L.sidebar.newTask }}</span><UKbd value="meta" /><UKbd value="J" /></template>
         </button>
       </UTooltip>
+      <UTooltip text="Sessions (Debussy)" :content="{ side: 'right' }" :disabled="!collapsed"><NuxtLink to="/debussy" class="link slim" :aria-current="route.path.startsWith('/debussy') ? 'page' : undefined"><UIcon name="i-lucide-terminal" class="size-[18px] ico" /><span v-if="!collapsed" class="txt"><b>Sessions (Debussy)</b></span></NuxtLink></UTooltip>
       <UTooltip :text="L.sidebar.controlTitle(running)" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink to="/control" class="link slim" :aria-current="inControl ? 'page' : undefined">
           <UIcon name="i-lucide-radar" class="size-[18px] ico" />
