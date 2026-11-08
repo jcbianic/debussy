@@ -1,8 +1,0 @@
-{
- "_doc": "La section « Production » de la barre de la console v2 (core/console2/MAPPING.md § 27) : le board du contexte Inklyne.",
- "title": "Production",
- "icon": "i-lucide-factory",
- "links": [
-  {"label": "Inklyne", "context": "inklyne"}
- ]
-}
