@@ -7,7 +7,9 @@
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
-    "test": "node --test --experimental-strip-types \"app/**/*.test.ts\" \"layers/**/*.test.ts\"",
+    "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\"",
+    "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
+    "test": "node --test --experimental-strip-types \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"lint/*.test.mjs\"",
     "postinstall": "nuxt prepare",
     "e2e": "node --test --test-timeout=180000 \"e2e/*.e2e.test.mjs\""
   },
@@ -19,9 +21,13 @@
     "vue": "latest"
   },
   "devDependencies": {
+    "@nuxt/eslint": "1.17.0",
     "@types/node": "^22.0.0",
+    "eslint": "10.14.0",
+    "playwright": "1.63.0",
+    "stylelint": "18.0.0",
+    "stylelint-config-standard": "41.0.0",
     "typescript": "^5.9.0",
-    "vue-tsc": "^3.0.0",
-    "playwright": "1.63.0"
+    "vue-tsc": "^3.0.0"
   }
 }

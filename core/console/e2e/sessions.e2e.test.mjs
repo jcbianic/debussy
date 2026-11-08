@@ -1,4 +1,4 @@
-// De bout en bout : tout est démarré par `debussy start` (ledger, build de la console si besoin, passerelle, console), avec un faux
+// De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
   const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
   browser = await chromium.launch();

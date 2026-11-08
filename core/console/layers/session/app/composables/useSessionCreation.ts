@@ -2,17 +2,17 @@
 // le dérive). Rend le nom de la session créée, ou null si la passerelle a refusé (l'erreur est dans `failure`).
 export function useSessionCreation() {
   const api = useSessionsApi();
-  const form = reactive(emptyNewSession());
+  const form = ref(emptyNewSession());
   const open = ref(false);
   const { busy, failure, run } = useAct();
-  const ready = computed(() => !!form.name && !!form.text);
+  const ready = computed(() => !!form.value.name && !!form.value.text);
 
   async function submit(): Promise<string | null> {
     let name: string | null = null;
-    const ok = await run(async () => { name = (await api.create({ ...form })).name; });
+    const ok = await run(async () => { name = (await api.create({ ...form.value })).name; });
     if (!ok) return null;
     open.value = false;
-    Object.assign(form, emptyNewSession());
+    form.value = emptyNewSession();
     return name;
   }
 

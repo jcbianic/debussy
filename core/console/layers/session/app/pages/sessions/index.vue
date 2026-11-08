@@ -21,7 +21,7 @@ async function create() {
       <template #title>Sessions</template>
       <template v-if="capacity" #meta><SessionCapacity :capacity="capacity" /></template>
       <template #actions>
-        <SessionNew v-model:open="creation.open.value" :form="creation.form" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
+        <SessionNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
       </template>
     </BasePageHeader>
 

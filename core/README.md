@@ -47,6 +47,7 @@ closes it and frees its name. Text is the words after the options, or `--prompt-
 cd core && uv run ruff check && uv run ruff format --check        # lint and format
 cd core && uv run lint-imports && uv run mypy                     # who may import whom (contracts in pyproject.toml), the types
 cd core && uv run pytest                                          # the bricks, the kernel, the CLI, the gateway, the architecture
-cd core/console && pnpm test && pnpm exec nuxt typecheck           # the console's logic, its types
-cd core/console && pnpm e2e                                       # `debussy start`, then the console in a browser, with a fake claude
+cd core/console && pnpm lint                                      # ESLint + stylelint: the console's rules (presenters, no CSS in .vue, layers, tokens)
+cd core/console && pnpm test && pnpm exec nuxt typecheck           # the console's logic, its lint rules' own tests, its types
+cd core/console && pnpm e2e                                       # `debussy start --build`, then the console in a browser, with a fake claude
 ```

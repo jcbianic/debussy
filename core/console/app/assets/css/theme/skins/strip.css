@@ -21,6 +21,7 @@ html[data-skin="strip"] {
   --sk-human-on: #ffffff; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #a8322b; --sk-bad-on: #ffffff; --sk-scrim: rgb(0 0 0 / .45);
   --st-framing: #e9e6c8; --st-awaiting-verdict: #fbe3b4; --st-building: #cfe0ee; --st-review: #dcd3ee;
   --st-validation: #efe3c8; --st-go-sent: #dfe6ee; --st-landing: #cbe6e0; --st-delivered: #d3e5d3; --st-rejected: #ecd3d0; --st-closed: #dedfe0;
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
   color-scheme: light;
 }
 html.dark[data-skin="strip"] {
@@ -35,5 +36,6 @@ html.dark[data-skin="strip"] {
   --sk-rail-bg: #0b0f10; --sk-rail-ink: #e4ecea; --sk-rail-ink2: #8a9a96; --sk-rail-line: rgba(228,236,234,.1); --sk-rail-on: rgba(92,195,209,.14);
   --st-framing: #2a2a1c; --st-awaiting-verdict: #4a3310; --st-building: #182a39; --st-review: #272037;
   --st-validation: #33291a; --st-go-sent: #1c2630; --st-landing: #14302d; --st-delivered: #1b2f20; --st-rejected: #382120; --st-closed: #26292a;
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
   color-scheme: dark;
 }

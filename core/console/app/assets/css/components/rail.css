@@ -1,10 +1,10 @@
 /* La barre latérale (AppSidebar). */
-.rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px 10px; background: var(--sk-rail-bg); color: var(--sk-rail-ink); border-right: 1px solid var(--sk-rail-line); overflow-y: auto; overflow-x: hidden; }
+.rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px 10px; background: var(--sk-rail-bg); color: var(--sk-rail-ink); border-right: 1px solid var(--sk-rail-line); overflow: hidden auto; }
 .rail :focus-visible { outline-color: var(--sk-rail-ink); }
 .rail__brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 8px; }
 .rail[data-collapsed] .rail__brand { flex-direction: column; gap: 8px; }
 .rail__id { display: flex; align-items: center; gap: 11px; min-width: 0; color: var(--sk-rail-ink); text-decoration: none; }
-.rail__logo { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
+.rail__logo { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px var(--sk-logo-ring); }
 .rail__logo img { width: 34px; height: 34px; object-fit: contain; }
 .rail__who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .rail__who b { font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; }

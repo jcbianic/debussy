@@ -6,7 +6,9 @@ const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-10-01",
-  modules: ["@nuxt/ui", "@nuxt/fonts"],
+  modules: ["@nuxt/ui", "@nuxt/fonts", "@nuxt/eslint"],
+  // ESLint (eslint.config.mjs) connaît ainsi les auto-imports et les couches ; aucune règle de mise en forme.
+  eslint: { config: { stylistic: false } },
   css: ["~/assets/css/main.css"],
   colorMode: { preference: "system", fallback: "light", classSuffix: "" },
   routeRules: { "/api/**": { proxy: `${core}/**` } },

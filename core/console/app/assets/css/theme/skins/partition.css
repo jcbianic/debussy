@@ -19,6 +19,7 @@ html[data-skin="partition"] {
   --sk-human-on: #ffffff; --sk-logo-tile: #ffffff; --sk-bad-solid: #a3342f; --sk-bad-on: #ffffff; --sk-scrim: rgb(20 20 40 / .4);
   --st-framing: #8a93ad; --st-awaiting-verdict: #a8456b; --st-building: #3a67b0; --st-review: #7d5fb8;
   --st-validation: #c08a2e; --st-go-sent: #6f8fbf; --st-landing: #2f7d6a; --st-delivered: #2f7d6a; --st-rejected: #9a9fb3; --st-closed: #b4b8c6;
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
   color-scheme: light;
 }
 html.dark[data-skin="partition"] {
@@ -33,5 +34,6 @@ html.dark[data-skin="partition"] {
   --sk-rail-bg: #0d0f18; --sk-rail-ink: #e6e8f3; --sk-rail-ink2: #8c94b2; --sk-rail-line: rgba(230,232,243,.09); --sk-rail-on: rgba(169,154,240,.14);
   --st-framing: #6f7899; --st-awaiting-verdict: #ef8fb2; --st-building: #84aaf0; --st-review: #b9a2f2;
   --st-validation: #e0b45e; --st-go-sent: #9ab8ee; --st-landing: #6fcdb3; --st-delivered: #6fcdb3; --st-rejected: #6a7090; --st-closed: #555b78;
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
   color-scheme: dark;
 }
