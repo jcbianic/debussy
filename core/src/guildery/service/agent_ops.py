@@ -5,9 +5,7 @@ These are only the shapes and their rules; the behaviour is `Sessions`'s.
   Start      the options of a session's start (`tell(name, text, start=Start(...))`): they apply at start only
   Tell       `tell`: a name, a text, `fresh`, `awaited`
   Stop       `stop`: a name, a reason, `drain`
-  ListQuery  `list`: the filters
-
-`Spawn` is LEGACY (the old CLI's `spawn`), removed with it by the CLI slice of ADR 0013."""
+  ListQuery  `list`: the filters"""
 from __future__ import annotations
 
 import re
@@ -113,37 +111,3 @@ class ListQuery(Request):
     dept: str = ""
     thread: str = ""
     limit: int = Field(0, ge=0)
-
-
-# ==================================================================================================================
-# LEGACY: the old CLI's `spawn` request, removed with api/cli/debussy.py's old session verbs (the CLI slice of ADR 0013).
-# ==================================================================================================================
-
-class Spawn(Request):
-    """`agent.spawn` (LEGACY)."""
-    role: str = Field(min_length=1)
-    prompt: str = ""
-    model: str = ""
-    effort: str = ""
-    cwd: str = ""
-    budget: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
-    alert_usd: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
-    tools: Optional[str] = None
-    resume: str = ""
-    thread: str = ""
-    items: tuple[str, ...] = ()
-    release: str = ""
-    dept: str = ""
-    cloud: bool = False
-    force: bool = False
-    force_unknown: bool = False
-    queued: str = ""
-
-    _not_an_option = field_validator("role")(classmethod(lambda cls, v: _role(v)))
-    _known_effort = field_validator("effort")(classmethod(lambda cls, v: _effort(v)))
-    _plain_amount = field_validator("alert_usd", mode="before")(classmethod(lambda cls, v: _amount(v)))
-
-    @field_validator("release")
-    @classmethod
-    def _bare_release(cls, v: str) -> str:
-        return v.removeprefix("release/")

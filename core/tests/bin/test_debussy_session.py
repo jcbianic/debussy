@@ -1,329 +1,302 @@
-"""bin/debussy session (ADR 0011, 0012): the typer command group over `Sessions` (the acts) and the session ledger (the reads).
-The grammar is `debussy session <verb> --id ID`; `Sessions` is stubbed in-process, the ledger is a real file in a throwaway home,
-and `list` also runs end to end through bin/debussy."""
+"""bin/debussy session (ADR 0013): tell, show, list, stop over a REAL `Sessions` (FakeAgent, a throwaway ledger); the grammar of
+every verb, the outputs and the exit codes (SessionError's). The supervisor guard is in test_debussy_guards.py, whoami in
+test_debussy_whoami.py, the end-to-end call in test_debussy_whoami.py too."""
 import io
 import json
-import os
-import subprocess
-import sys
 import unittest
-from datetime import datetime, timedelta
-from types import SimpleNamespace as NS
 
-from tests.support import ROOT, tmp_home
+from tests.guildery.session_fixture import CONF, Case
 
-sys.path.insert(0, str(ROOT / "core/src"))
-from guildery.api.cli import debussy  # noqa: E402
-from guildery.domain.moment import PARIS  # noqa: E402
-from guildery.domain.session_ledger import Caller, engine  # noqa: E402
-from guildery.service.session_ledger import SessionLedger  # noqa: E402
-from guildery.service.sessions import SessionError  # noqa: E402
+from guildery.api.cli import debussy
 
 
-class Fake:
-    """The part of `Sessions` the agent verbs use; every call is recorded."""
-    def __init__(self):
-        self.calls = []
-        self.control = NS(stderr_tail=lambda sid: "boom" if sid == "run-1" else "")
-
-    def open(self, role, prompt, **kw):
-        self.calls.append(("open", role, prompt, kw))
-        if role == "busy":
-            raise SessionError("spawn of busy en attente", 3, "QUEUED")
-        return NS(id="run-1")
-
-    def output(self, id, **kw):
-        if id == "nope":
-            raise SessionError("no such session: nope", 1)
-        return NS(session=NS(id="run-1", role="dev", status=getattr(self, "status", "running"), raw={"id": "run-1", "role": "dev"}))
-
-    def tell(self, id, message):
-        self.calls.append(("tell", id, message))
-        return NS(outcome="queued", session="claude-9", run="")
-
-    def stop(self, id):
-        self.calls.append(("stop", id))
-        return NS(id="run-1")
-
-    def wait(self, id, timeout_s=None):
-        self.calls.append(("wait", id, timeout_s))
-        return NS(status="done", id="run-1", result="fini\n")
-
-    def reconcile(self):
-        self.calls.append(("reconcile",))
-        return ["run-x", "run-y"]
-
-
-class Agent(unittest.TestCase):
-    def setUp(self):
-        self.home = tmp_home(self)
-        self.svc = Fake()
-
-    def run_cli(self, *argv, svc=None, environ=None):
+class Cli(Case):
+    def cli(self, *args, environ=None, ancestors=None):
         out, err = io.StringIO(), io.StringIO()
-        rc = debussy.main(list(argv), home=self.home, environ=environ or {}, out=out, err=err, sessions=svc or self.svc)
-        return rc, out.getvalue(), err.getvalue()
+        code = debussy.main(list(args), home=self.home, environ=environ or {}, out=out, err=err, sessions=self.svc,
+                            ancestors=(lambda: list(ancestors or ())))
+        return code, out.getvalue(), err.getvalue()
 
-    def test_spawn_prints_the_id_and_passes_the_options(self):
-        rc, out, err = self.run_cli("session", "start", "--role", "dev", "--model", "slow", "--effort", "high", "--budget", "2.5",
-                                    "--item", "pr-1", "--item", "pr-2", "--release", "release/v1", "fais", "ceci")
-        self.assertEqual((rc, out, err), (0, "run-1\n", ""))
-        _, role, prompt, kw = self.svc.calls[-1]
-        self.assertEqual((role, prompt), ("dev", "fais ceci"))
-        self.assertEqual((kw["model"], kw["effort"], kw["budget_usd"], kw["items"], kw["release"]),
-                         ("slow", "high", 2.5, ("pr-1", "pr-2"), "v1"))
+    def told(self, *args):
+        code, out, err = self.cli("session", "tell", *args)
+        self.assertEqual((code, err), (0, ""), out)
+        return out.split()
 
-    def test_spawn_replay_is_the_old_commands_words(self):
-        self.run_cli("session", "start", "--role", "dev", "--model", "slow", "--item", "pr-1", "go")
-        self.assertEqual(self.svc.calls[-1][3]["replay"], ("--model", "slow", "--item", "pr-1"))
 
-    def test_spawn_bad_amounts_are_2_and_start_nothing(self):
-        for flag in ("--budget", "--alert-usd"):
-            for amount in ("nan", "inf", "-inf", "-1", "-0.5", "beaucoup"):
-                with self.subTest(flag=flag, amount=amount):
-                    rc, out, err = self.run_cli("session", "start", "--role", "dev", flag, amount, "go")
-                    self.assertEqual((rc, out), (2, ""))
-                    self.assertTrue(err)
-        self.assertEqual(self.svc.calls, [])
+class Tell(Cli):
+    def test_a_new_name_with_a_role_starts_and_prints_one_line(self):
+        outcome, session, run = self.told("--name", "review-1", "--role", "review-1", "--cwd", "/w", "--model", "slow", "--effort", "high",
+                                          "--budget", "2.5", "--item", "pr-1", "--item", "pr-2", "--release", "release/v1", "do", "this")
+        self.assertEqual(outcome, "started")
+        e = self.entry("review-1")
+        self.assertEqual((e.id, e.cwd, e.model_role, e.effort, e.budget_usd, e.items, e.release),
+                         (session, "/w", "slow", "high", 2.5, ("pr-1", "pr-2"), "v1"))
+        self.assertEqual(self.prompt(run).strip().splitlines()[-1], "do this")
 
-    def test_spawn_alert_usd_keeps_the_old_syntax(self):
-        """`bin/guildery spawn --alert-usd` took digits with an optional fraction and nothing else."""
-        for amount in ("1e3", ".5", "+1", "0x10", "1,5"):
-            with self.subTest(amount=amount):
-                self.assertEqual(self.run_cli("session", "start", "--role", "dev", "--alert-usd", amount, "go")[0], 2)
-        self.assertEqual(self.svc.calls, [])
-        self.assertEqual(self.run_cli("session", "start", "--role", "dev", "--alert-usd", "0.75", "--budget", "0", "go")[0], 0)
-        kw = self.svc.calls[-1][3]
-        self.assertEqual((kw["alert_usd"], kw["budget_usd"]), (0.75, 0.0))
+    def test_the_id_spelling_is_the_same_option(self):
+        self.assertEqual(self.told("--id", "review-2", "--role", "review-2", "go")[0], "started")
 
-    def test_spawn_an_empty_tools_list_is_kept_and_replayed(self):
-        """`--tools ""` is « no tools », not « all » (None): it reaches the service and the words a queued start is replayed with."""
-        self.run_cli("session", "start", "--role", "dev", "--tools", "", "go")
-        kw = self.svc.calls[-1][3]
-        self.assertEqual((kw["tools"], kw["replay"]), ("", ("--tools", "")))
-        self.run_cli("session", "start", "--role", "dev", "go")
-        kw = self.svc.calls[-1][3]
-        self.assertEqual((kw["tools"], kw["replay"]), (None, ()))
-        self.run_cli("session", "start", "--role", "dev", "--tools", "read,write", "go")
-        self.assertEqual(self.svc.calls[-1][3]["replay"], ("--tools", "read,write"))
+    def test_a_missing_name_is_2(self):
+        code, out, err = self.cli("session", "tell", "go")
+        self.assertEqual((code, out), (2, ""))
+        self.assertTrue(err)
 
-    def test_spawn_replay_is_never_forced_and_makes_a_relative_cwd_absolute(self):
-        self.run_cli("session", "start", "--role", "dev", "--force", "--force-unknown", "--cloud", "--cwd", "sub", "--dept", "ops", "go")
-        replay = self.svc.calls[-1][3]["replay"]
-        self.assertNotIn("--force", replay)
-        self.assertEqual(replay, ("--dept", "ops", "--cwd", f"{os.getcwd()}/sub", "--cloud", "--force-unknown"))
-        self.assertIs(self.svc.calls[-1][3]["force"], True)
+    def test_an_unknown_name_without_options_is_1_and_starts_nothing(self):
+        code, out, err = self.cli("session", "tell", "--name", "review-9", "go")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("no session review-9", err)
+        self.assertEqual(len(self.agent.launches), 0)
 
-    def test_spawn_queued_is_accepted_hidden_and_passed_through(self):
-        rc, out, err = self.run_cli("session", "start", "--role", "dev", "--queued", "entry-7", "go")
-        self.assertEqual((rc, out, err), (0, "run-1\n", ""))
-        kw = self.svc.calls[-1][3]
-        self.assertEqual(kw["queued"], "entry-7")
-        self.assertNotIn("--queued", kw["replay"])
-        self.assertNotIn("--queued", self.run_cli("session", "start", "--help")[1])
+    def test_an_idle_session_resumes(self):
+        t = self.start("card-3")
+        self.end(t)
+        outcome, session, run = self.told("--name", "card-3", "encore")
+        self.assertEqual((outcome, session), ("resumed", t.session))
+        self.assertNotEqual(run, t.run)
 
-    def test_spawn_role_starting_with_a_dash_is_refused(self):
-        for role in ("-x", "--force"):
-            with self.subTest(role=role):
-                rc, out, err = self.run_cli("session", "start", f"--role={role}", "go")
-                self.assertEqual((rc, out), (2, ""))
+    def test_a_name_resolves_by_prefix_and_by_run_id(self):
+        t = self.start("card-4")
+        self.end(t)
+        self.assertEqual(self.told("--name", t.session[:6], "x")[0], "resumed")
+        run = self.svc.get(t.session).run.id
+        self.agent.finish(run)
+        self.svc.get(t.session, wait_s=0)
+        self.assertEqual(self.told("--name", run, "y")[0], "resumed")
+
+    def test_a_running_session_queues(self):
+        t = self.start("review-5")
+        outcome, session, run = self.told("--name", "review-5", "plus tard")
+        self.assertEqual((outcome, session, run), ("queued", t.session, t.run))
+
+    def test_a_held_start_is_exit_0_with_an_empty_run(self):
+        self.build(conf=CONF.replace('SPAWN_GAP_S="0"', 'SPAWN_GAP_S="600"'))
+        self.start("review-6a")
+        code, out, err = self.cli("session", "tell", "--name", "review-6b", "--role", "review-6b", "go")
+        self.assertEqual((code, err), (0, ""))
+        words = out.split()
+        self.assertEqual((words[0], len(words)), ("held", 2))
+        self.assertTrue(out.endswith(words[1] + "\n"))
+
+    def test_start_options_for_an_existing_session_are_2(self):
+        self.start("review-7")
+        code, out, err = self.cli("session", "tell", "--name", "review-7", "--role", "review-7", "go")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("options apply at start only", err)
+
+    def test_fresh_opens_a_new_session_under_the_name(self):
+        t = self.start("review-8")
+        self.end(t)
+        outcome, session, _ = self.told("--name", "review-8", "--fresh", "--role", "review-8", "autre")
+        self.assertEqual(outcome, "started")
+        self.assertNotEqual(session, t.session)
+        self.assertEqual(self.entry("review-8").id, session)
+
+    def test_fresh_while_a_run_goes_is_4(self):
+        self.start("review-8b")
+        code, _, err = self.cli("session", "tell", "--name", "review-8b", "--fresh", "go")
+        self.assertEqual(code, 4, err)
+
+    def test_options_without_a_role_are_2(self):
+        for flag in (("--cwd", "/w"), ("--cloud",), ("--force",), ("--item", "pr-1")):
+            with self.subTest(flag=flag):
+                code, out, err = self.cli("session", "tell", "--name", "review-10", *flag, "go")
+                self.assertEqual((code, out), (2, ""))
                 self.assertIn("role", err)
-        self.assertEqual(self.svc.calls, [])
+        self.assertEqual(len(self.agent.launches), 0)
 
-    def test_spawn_strips_the_release_prefix_once(self):
-        self.run_cli("session", "start", "--role", "dev", "--release", "release/v2", "go")
-        self.assertEqual(self.svc.calls[-1][3]["release"], "v2")
-        self.assertEqual(self.svc.calls[-1][3]["replay"], ("--release", "v2"))
+    def test_bad_values_are_2(self):
+        for flag, value in (("--budget", "-1"), ("--budget", "nan"), ("--alert-usd", "beaucoup"), ("--alert-usd", "1e3"),
+                            ("--effort", "enorme"), ("--role", "-x")):
+            with self.subTest(flag=flag, value=value):
+                args = ["--name", "review-11", "--role", "review-11", "go"] if flag != "--role" else ["--name", "review-11", "go"]
+                code, out, err = self.cli("session", "tell", *args, f"{flag}={value}")
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err)
+        self.assertEqual(len(self.agent.launches), 0)
 
-    def test_spawn_request_is_one_shape_for_every_entry(self):
-        from guildery.service.agent_ops import Spawn
-        schema = Spawn.model_json_schema()
-        self.assertEqual((schema["required"], schema["additionalProperties"]), (["role"], False))
-        self.assertEqual(Spawn.model_validate_json('{"role": "dev", "release": "release/v3", "tools": ""}').release, "v3")
-        for bad in ('{"role": "dev", "oops": 1}', '{"role": ""}', '{"role": "dev", "budget": -1}', '{"role": "dev", "effort": "enorme"}'):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                Spawn.model_validate_json(bad)
+    def test_an_empty_tools_list_is_none_and_zero_amounts_are_kept(self):
+        self.told("--name", "review-12", "--role", "review-12", "--tools", "", "--budget", "0", "--alert-usd", "0.75", "go")
+        e = self.entry("review-12")
+        self.assertEqual((e.tools, e.budget_usd, e.alert_usd), ((), 0.0, 0.75))
 
-    def test_spawn_prompt_file(self):
+    def test_a_blank_text_is_2(self):
+        self.start("review-13")
+        for text in ("", "   "):
+            with self.subTest(text=text):
+                code, out, err = self.cli("session", "tell", "--name", "review-13", text)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("text", err)
+
+    def test_the_text_from_a_file(self):
         f = self.home / "p.txt"
         f.write_text("depuis un fichier")
-        self.assertEqual(self.run_cli("session", "start", "--role", "dev", "--prompt-file", str(f))[0], 0)
-        self.assertEqual(self.svc.calls[-1][2], "depuis un fichier")
+        _, _, run = self.told("--name", "review-14", "--role", "review-14", "--prompt-file", str(f))
+        self.assertIn("depuis un fichier", self.prompt(run))
+        code, _, err = self.cli("session", "tell", "--name", "review-14", "--prompt-file", str(self.home / "absent"))
+        self.assertEqual(code, 1, err)
 
-    def test_spawn_invalid_is_2_and_starts_nothing(self):
-        for argv in (("session", "start", "go"), ("session", "start", "--role", "dev", "--effort", "enorme", "go"),
-                     ("session", "start", "--role", "dev", "--budget", "beaucoup", "go"), ("session", "bogus")):
-            with self.subTest(argv=argv):
-                rc, _, err = self.run_cli(*argv)
-                self.assertEqual(rc, 2, err)
-                self.assertTrue(err)
-        self.assertEqual(self.svc.calls, [])
+    def test_no_await_is_kept_on_the_message(self):
+        self.start("review-15")
+        self.told("--name", "review-15", "--no-await", "fyi")
+        self.assertEqual([bool(m.awaited) for m in self.svc.get("review-15").pending], [False])
 
     def test_a_refusal_keeps_its_code_and_message(self):
-        rc, out, err = self.run_cli("session", "start", "--role", "busy", "go")
-        self.assertEqual((rc, out, err), (3, "", "spawn of busy en attente\n"))
+        self.put("operating/PAUSE", "x")
+        code, out, err = self.cli("session", "tell", "--name", "review-16", "--role", "review-16", "go")
+        self.assertEqual((code, out), (3, ""))
+        self.assertTrue(err)
 
-    def test_tell_stop_wait_take_the_id_as_an_option(self):
-        self.assertEqual(self.run_cli("session", "tell", "--id", "run-1", "bonjour", "toi"), (0, "queued claude-9\n", ""))
-        self.assertEqual(self.svc.calls[-1], ("tell", "run-1", "bonjour toi"))
-        self.assertEqual(self.run_cli("session", "stop", "--id", "run-1"), (0, "stopped run-1\n", ""))
-        self.assertEqual(self.run_cli("session", "wait", "--id", "run-1", "--timeout", "5"), (0, "done run-1\nfini\n", ""))
-        self.assertEqual(self.svc.calls[-1], ("wait", "run-1", 5.0))
-        self.assertEqual(self.run_cli("session", "stop")[0], 2)   # --id is required
-
-    def test_tell_is_validated_by_the_shared_request(self):
-        before = len(self.svc.calls)
-        for message in ("", "   "):
-            with self.subTest(message=message):
-                rc, out, err = self.run_cli("session", "tell", "--id", "run-1", message)
-                self.assertEqual((rc, out, err), (2, "", "message: must not be blank\n"))
-        self.assertEqual(len(self.svc.calls), before)
-
-    def test_tell_request_is_one_shape_for_every_entry(self):
-        from guildery.service.agent_ops import Tell
-        schema = Tell.model_json_schema()
-        self.assertEqual((sorted(schema["required"]), schema["additionalProperties"]), (["id", "message"], False))
-        self.assertEqual(Tell.model_validate_json('{"id": "run-1", "message": "salut"}'), Tell(id="run-1", message="salut"))
-        with self.assertRaises(ValueError):
-            Tell.model_validate_json('{"id": "run-1", "message": "x", "oops": 1}')
-
-    def test_logs_prints_the_record_and_the_stderr_tail(self):
-        rc, out, _ = self.run_cli("session", "logs", "--id", "run-1")
-        self.assertEqual(rc, 0)
-        self.assertEqual(json.loads(out.split("--- stderr")[0]), {"id": "run-1", "role": "dev"})
-        self.assertTrue(out.endswith("--- stderr\nboom\n"))
-        self.assertEqual(self.run_cli("session", "logs", "--id", "nope")[0], 1)
-
-    def test_reconcile_prints_the_lost_runs(self):
-        self.assertEqual(self.run_cli("session", "reconcile"), (0, "lost run-x\nlost run-y\n", ""))
-
-    def test_resume_is_the_next_run_of_the_sessions_own_role(self):
-        rc, out, err = self.run_cli("session", "resume", "--id", "run-1", "--item", "pr-9", "--force", "continue")
-        self.assertEqual((rc, out, err), (0, "run-1\n", ""))
-        _, role, prompt, kw = self.svc.calls[-1]
-        self.assertEqual((role, prompt, kw["resume"], kw["items"], kw["force"]), ("dev", "continue", "run-1", ("pr-9",), True))
-
-    def test_help_exits_0_on_our_streams(self):
-        rc, out, err = self.run_cli("session", "--help")
-        self.assertEqual((rc, err), (0, ""))
-        for verb in ("start", "resume", "list", "show", "runs", "whoami", "tell", "logs", "stop", "wait", "reconcile"):
-            self.assertIn(verb, out)
-        self.assertEqual(self.run_cli()[:2], (0, self.run_cli("--help")[1]))   # no arguments: the help, not an error
+    def test_no_argument_is_2(self):
+        self.assertEqual(self.cli("session", "tell", "--name")[0], 2)
 
 
-class Reads(Agent):
-    """The ledger's verbs, on a real ledger file. S-orch asked for S-w (two runs: R-w1 done, R-w2 running); S-old is done."""
+class Show(Cli):
+    def test_show_a_session(self):
+        t = self.start("review-20", cwd="/w")
+        code, out, err = self.cli("session", "show", "--name", "review-20")
+        self.assertEqual((code, err), (0, ""))
+        lines = out.splitlines()
+        self.assertEqual(lines[0], f"session {t.session}")
+        for expected in ("name review-20", "role review-20", "status running", "cwd /w", f"run {t.run} 1 running", "pending 0"):
+            self.assertIn(expected, lines)
 
-    def setUp(self):
-        super().setUp()
-        t = [datetime(2026, 11, 8, 10, 0, 0, tzinfo=PARIS)]
+    def test_show_the_result_and_the_runs(self):
+        t = self.start("review-21")
+        self.end(t, result="fini")
+        code, out, _ = self.cli("session", "show", "--id", "review-21", "--runs")
+        self.assertEqual(code, 0)
+        self.assertIn("--- result\nfini\n", out)
+        self.assertEqual(sum(1 for line in out.splitlines() if line.startswith("run 1 ")), 1)
 
-        def clock():
-            t[0] += timedelta(minutes=1)
-            return t[0]
-        led = SessionLedger.for_tree(self.home, clock=clock)
-        orch = Caller("session", "S-orch", "card-d18")
-        led.create(Caller(), id="S-old", run_id="R-old", role="review", title="vieux")
-        led.settle_run(Caller(), "R-old", "done", cost_usd=0.5)
-        led.create(engine("tick"), id="S-orch", run_id="R-orch", role="card-d18", title="orchestre")
-        led.start_run(orch, "R-orch", pid=1)
-        led.create(orch, id="S-w", run_id="R-w1", role="dev", title="travaille", context="card-d18")
-        led.settle_run(orch, "R-w1", "done", cost_usd=0.25)
-        led.open_run(orch, "S-w", "R-w2", resumed_from="R-w1")
-        led.start_run(orch, "R-w2", pid=2)
+    def test_show_pending_messages(self):
+        self.start("review-22")
+        self.told_to("review-22", "un", "deux")
+        self.assertIn("pending 1", self.cli("session", "show", "--name", "review-22")[1])
 
-    def ids(self, *argv):
-        rc, out, err = self.run_cli("session", "list", *argv)
-        self.assertEqual((rc, err), (0, ""))
-        return [line.split()[0] for line in out.splitlines()[1:]]
+    def told_to(self, name, *text):
+        self.assertEqual(self.cli("session", "tell", "--name", name, *text)[0], 0)
 
-    def test_list_is_the_active_sessions_then_all_or_filtered(self):
-        self.assertEqual(self.ids(), ["S-w", "S-orch"])
-        self.assertEqual(self.ids("-a"), ["S-w", "S-orch", "S-old"])
-        self.assertEqual(self.ids("--status", "done"), ["S-old"])
-        self.assertEqual(self.ids("--kind", "orchestrator"), ["S-orch"])
-        self.assertEqual(self.ids("--requester", "S-orch"), ["S-w"])
-        self.assertEqual(self.ids("--context", "card-d18", "-a"), ["S-w"])
-        for bad in (("--kind", "bogus"), ("--status", "bogus")):   # an enumeration is checked, not silently empty
-            self.assertEqual(self.run_cli("session", "list", *bad)[0], 2, bad)
-        rc, out, _ = self.run_cli("session", "list", "-a", "--json")
-        self.assertEqual([e["id"] for e in json.loads(out)], ["S-w", "S-orch", "S-old"])
-        self.assertEqual(json.loads(out)[0]["requester"]["session"], "S-orch")
+    def test_show_wait_settles_a_finished_run(self):
+        t = self.start("review-23")
+        self.agent_of(t).finish(t.run, result="ok")
+        code, out, _ = self.cli("session", "show", "--name", "review-23", "--wait", "0")
+        self.assertEqual(code, 0)
+        self.assertIn("status done", out)
+        self.assertIn("--- result\nok", out)
 
-    def test_list_header_and_columns(self):
-        _, out, _ = self.run_cli("session", "list", "-a")
-        head, first = out.splitlines()[:2]
-        self.assertEqual(head.split(), ["ID", "ROLE", "KIND", "STATUS", "COST", "STARTED", "BY", "TITLE"])
-        self.assertEqual(first.split()[:5], ["S-w", "dev", "other", "running", "0.25"])
-        self.assertIn("S-orch", first)   # BY: who asked for it
-
-    def test_show_and_runs(self):
-        rc, out, _ = self.run_cli("session", "show", "--id", "S-w")
+    def test_show_json(self):
+        t = self.start("review-24")
+        code, out, _ = self.cli("session", "show", "--name", "review-24", "--json")
         doc = json.loads(out)
-        self.assertEqual((rc, doc["session"]["role"], doc["session"]["status"], [r["id"] for r in doc["runs"]]), (0, "dev", "running", ["R-w1", "R-w2"]))
-        rc, out, _ = self.run_cli("session", "runs", "--id", "S-w")
-        self.assertEqual([line.split()[:3] for line in out.splitlines()[1:]], [["1", "R-w1", "done"], ["2", "R-w2", "running"]])
-        self.assertEqual(json.loads(self.run_cli("session", "runs", "--id", "S-w", "--json")[1])[1]["resumed_from"], "R-w1")
-        self.assertEqual(self.run_cli("session", "show", "--id", "nope")[0], 1)
+        self.assertEqual((code, doc["entry"]["id"], doc["run"]["id"], doc["running"]), (0, t.session, t.run, True))
 
-    def test_an_id_is_a_session_a_prefix_or_one_of_its_runs(self):
-        for id in ("S-w", "R-w1", "R-w2"):
-            self.assertEqual(json.loads(self.run_cli("session", "show", "--id", id)[1])["session"]["id"], "S-w", id)
-        rc, out, err = self.run_cli("session", "show", "--id", "S-or")
-        self.assertEqual((rc, json.loads(out)["session"]["id"]), (0, "S-orch"))
-        rc, out, err = self.run_cli("session", "show", "--id", "S-")   # too short for a prefix
-        self.assertEqual(rc, 1)
+    def test_show_unknown_is_1(self):
+        code, out, err = self.cli("session", "show", "--name", "nope")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("no session nope", err)
 
-    def test_an_ambiguous_prefix_is_refused(self):
-        led = SessionLedger.for_tree(self.home)
-        led.create(Caller(), id="S-orch2", run_id="R-orch2", role="x")
-        rc, _, err = self.run_cli("session", "show", "--id", "S-orch")
-        self.assertEqual(rc, 0)   # an exact id wins over the prefix
-        rc, _, err = self.run_cli("session", "show", "--id", "S-orc")
-        self.assertEqual(rc, 2)
-        self.assertIn("2 sessions", err)
+    def test_show_without_a_name_is_the_declared_session(self):
+        t = self.start("review-25")
+        self.build(environ={"GUILDERY_SESSION_ID": t.session})
+        code, out, _ = self.cli("session", "show", environ={"GUILDERY_SESSION_ID": t.session})
+        self.assertEqual((code, out.splitlines()[0]), (0, f"session {t.session}"))
+        code, out, _ = self.cli("session", "show", environ={"GUILDERY_RUN_ID": t.run})
+        self.assertEqual((code, out.splitlines()[0]), (0, f"session {t.session}"))
 
-    def test_acts_go_to_the_latest_run_of_the_session(self):
-        self.run_cli("session", "tell", "--id", "S-w", "salut")
-        self.assertEqual(self.svc.calls[-1], ("tell", "R-w2", "salut"))
-        self.run_cli("session", "stop", "--id", "S-w")
-        self.assertEqual(self.svc.calls[-1], ("stop", "R-w2"))
-        self.svc.status = "done"   # the run files say no run goes: nothing to stop, nothing signalled
-        before = len(self.svc.calls)
-        rc, _, err = self.run_cli("session", "stop", "--id", "S-w")
-        self.assertEqual((rc, len(self.svc.calls) == before, "no run going" in err), (1, True, True))
-        self.svc.status = "running"
-        self.run_cli("session", "wait", "--id", "R-w1")   # a run's id reaches its session's latest run
-        self.assertEqual(self.svc.calls[-1], ("wait", "R-w2", None))
-        self.run_cli("session", "stop", "--id", "unknown-run")   # not in the ledger: Sessions is asked as it was
-        self.assertEqual(self.svc.calls[-1], ("stop", "unknown-run"))
+    def test_show_without_a_name_nor_declaration_is_3(self):
+        self.assertEqual(self.cli("session", "show")[::2], (3, "no session: give --name, or declare one (GUILDERY_SESSION_ID)\n"))
 
-    def test_whoami_is_the_declared_session_from_the_ledger(self):
-        rc, out, _ = self.run_cli("session", "whoami", environ={"GUILDERY_SESSION_ID": "R-w2"})
-        self.assertEqual(rc, 0)
-        self.assertEqual(out.splitlines(), ["session S-w", "role dev", "kind other", "status running", "run R-w2", "requester session S-orch card-d18"])
-        self.assertEqual(self.run_cli("session", "whoami", environ={"GUILDERY_SESSION_ID": "S-orch"})[1].splitlines()[0], "session S-orch")
-        rc, out, err = self.run_cli("session", "whoami")
-        self.assertEqual((rc, out), (3, ""))
-        self.assertEqual(self.run_cli("session", "whoami", environ={"GUILDERY_SESSION_ID": "ghost"})[0], 3)
-
-    def test_an_empty_ledger_is_empty_not_an_error(self):
-        other = tmp_home(self)
-        out, err = io.StringIO(), io.StringIO()
-        self.assertEqual(debussy.main(["session", "list"], home=other, environ={}, out=out, err=err, sessions=self.svc), 0)
-        self.assertEqual(len(out.getvalue().splitlines()), 1)   # the header only
-        self.assertFalse((other / "memory/log/sessions.sqlite").exists())   # a read creates nothing
+    def test_show_bad_numbers_are_2(self):
+        self.start("review-26")
+        for flag, v in (("--steps", "-1"), ("--steps", "x"), ("--wait", "-1")):
+            self.assertEqual(self.cli("session", "show", "--name", "review-26", flag, v)[0], 2)
 
 
-class EndToEnd(unittest.TestCase):
-    def test_list_through_the_script(self):
-        home = tmp_home(self)
-        SessionLedger.for_tree(home).create(Caller(), id="ops-1", run_id="ops-1", role="ops", title="fini")
-        env = {k: v for k, v in os.environ.items() if k != "GUILDERY_SESSION_ID"} | {
-            "GUILDERY_HOME": str(home), "GUILDERY_CACHE": str(home / "absent/cache"), "SECRETS_FILE": str(home / "absent.env")}
-        r = subprocess.run([str(ROOT / "bin/debussy"), "session", "list"], env=env, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("ops-1", r.stdout)
+class List(Cli):
+    def listing(self, *args):
+        code, out, err = self.cli("session", "list", *args)
+        self.assertEqual((code, err), (0, ""))
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("ID"))
+        self.assertTrue(lines[-1].startswith("capacity "))
+        return [line.split()[1] for line in lines[1:-1]], lines[-1]
+
+    def test_the_active_sessions_then_the_capacity(self):
+        self.start("review-30")
+        done = self.start("review-31")
+        self.end(done)
+        names, cap = self.listing()
+        self.assertEqual(names, ["review-30"])
+        self.assertRegex(cap, r"^capacity workers 1/\d+ waiting 0 saturation ")
+        self.assertEqual(sorted(self.listing("-a")[0]), ["review-30", "review-31"])
+
+    def test_the_filters(self):
+        self.start("review-32", role="review", cwd="/a")
+        self.start("grill-1", role="grill", cwd="/b")
+        self.assertEqual(self.listing("--role", "grill")[0], ["grill-1"])
+        self.assertEqual(self.listing("--cwd", "/a")[0], ["review-32"])
+        self.assertEqual(len(self.listing("--status", "running", "--limit", "1")[0]), 1)
+        self.assertEqual(self.listing("--kind", "builder")[0], [])
+
+    def test_json(self):
+        t = self.start("review-33")
+        code, out, _ = self.cli("session", "list", "--json")
+        doc = json.loads(out)
+        self.assertEqual((code, [v["entry"]["id"] for v in doc["sessions"]], doc["capacity"]["workers"]), (0, [t.session], 1))
+
+    def test_bad_filters_are_2(self):
+        for argv in (("--status", "bogus"), ("--kind", "bogus"), ("--limit", "-1")):
+            with self.subTest(argv=argv):
+                code, out, err = self.cli("session", "list", *argv)
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err)
+
+    def test_nothing_running_is_a_header_and_the_capacity(self):
+        code, out, _ = self.cli("session", "list")
+        self.assertEqual((code, len(out.splitlines())), (0, 2))
+
+
+class Stop(Cli):
+    def test_stop_a_running_session(self):
+        t = self.start("review-40")
+        self.assertEqual(self.cli("session", "stop", "--name", "review-40"), (0, f"stopped {t.session} {t.run}\n", ""))
+        self.assertEqual(self.svc.get("review-40").entry.status, "stopped")
+        self.assertFalse(self.entry("review-40").closed)
+
+    def test_reason_and_drain_close_it(self):
+        self.start("review-41")
+        self.assertEqual(self.cli("session", "stop", "--name", "review-41", "--reason", "plus besoin")[0], 0)
+        self.assertTrue(self.entry("review-41").closed)
+        self.start("review-42")
+        self.assertEqual(self.cli("session", "stop", "--name", "review-42", "--drain")[0], 0)
+        self.assertTrue(self.entry("review-42").closed)
+
+    def test_unknown_is_1_and_no_name_is_2(self):
+        self.assertEqual(self.cli("session", "stop", "--name", "nope")[0], 1)
+        self.assertEqual(self.cli("session", "stop")[0], 2)
+
+
+class Grammar(Cli):
+    def test_the_help_of_every_verb(self):
+        for verb in ("tell", "show", "list", "stop"):
+            with self.subTest(verb=verb):
+                code, out, err = self.cli("session", verb, "--help")
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("Usage", out)
+        self.assertEqual(self.cli("session", "--help")[0], 0)
+        self.assertEqual(self.cli("whoami", "--help")[0], 0)
+
+    def test_the_tell_help_names_the_start_options(self):
+        out = self.cli("session", "tell", "--help")[1]
+        for opt in ("--name", "--id", "--fresh", "--no-await", "--role", "--cwd", "--model", "--effort", "--budget", "--alert-usd",
+                    "--tools", "--thread", "--item", "--release", "--dept", "--context", "--board", "--cloud", "--force",
+                    "--force-unknown", "--prompt-file"):
+            self.assertIn(opt, out)
+
+    def test_the_old_verbs_are_gone(self):
+        for verb in ("start", "resume", "wait", "logs", "runs", "reconcile", "whoami"):
+            with self.subTest(verb=verb):
+                self.assertEqual(self.cli("session", verb)[0], 2)
 
 
 if __name__ == "__main__":
