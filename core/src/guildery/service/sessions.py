@@ -155,6 +155,7 @@ class Sessions:
     # ------------------------------------------------------------------ tell
 
     def tell(self, name: str, text: str, *, start: Optional[Start] = None, fresh: bool = False, awaited: bool = True) -> Told:
+        self._writable()
         if not text.strip():
             raise SessionError("empty message", 2)
         sender = self._sender()
@@ -248,6 +249,7 @@ class Sessions:
     # ------------------------------------------------------------------ stop
 
     def stop(self, name: str, *, reason: str = "", drain: bool = False) -> View:
+        self._writable()
         core = self._core
         entry = self._entry(name)
         latest = core.latest(entry.id)
@@ -267,6 +269,10 @@ class Sessions:
         return self.get(entry.id)
 
     # ------------------------------------------------------------------ internal
+
+    def _writable(self) -> None:
+        if self._readonly:
+            raise SessionError("a reader's instance (readonly): it writes nothing", 2)
 
     def _entry(self, name: str) -> SessionEntry:
         entry = self._core.resolve(name)
