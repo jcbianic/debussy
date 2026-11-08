@@ -7,7 +7,7 @@ const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
 export const useSessionsApi = () => ({
   /** Toutes les sessions, archivées comprises : la liste filtre côté console. */
   list: () => $fetch<Listing>("/api/sessions", { query: { all: true } }),
-  detail: (key: string) => $fetch<Detail>(at(key), { query: { steps: 30 } }),
+  detail: (key: string) => $fetch<Detail>(at(key), { query: { full: true, steps: 0 } }),
   create: (body: NewSessionRequest) => $fetch<Told>("/api/sessions", { method: "POST", body }),
   tell: (key: string, text: string) => $fetch<Told>(`${at(key)}/messages`, { method: "POST", body: { text } }),
   /** Interrompt le run en cours ; la session reste et un message la réveille. */

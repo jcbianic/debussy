@@ -27,7 +27,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
         </SessionChat>
       </template>
       <template #rail>
-        <SessionRail :session="data.session" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
+        <SessionRail :detail="data" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
       </template>
     </BaseSplit>
   </div>

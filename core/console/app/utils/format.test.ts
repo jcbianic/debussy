@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { duration, shortId, shortTime, usd } from "./format.ts";
+import { duration, shortId, shortTime, tokens, usd } from "./format.ts";
 
 test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
 
@@ -22,4 +22,10 @@ test("duration says how long between two stamps, or until now when it has not en
   assert.equal(duration("2026-11-08T09:00:00Z", "2026-11-08T11:54:00Z"), "2 h 54");
   assert.equal(duration("2026-11-08T11:42:00Z", null, now), "13 min 00 s");
   assert.equal(duration("n'importe quoi", null, now), "—");
+});
+
+test("tokens are short: units, thousands, millions", () => {
+  assert.equal(tokens(950), "950");
+  assert.equal(tokens(118_400), "118.4k");
+  assert.equal(tokens(1_000_000), "1.0M");
 });

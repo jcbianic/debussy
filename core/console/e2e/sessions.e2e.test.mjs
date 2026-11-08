@@ -2,7 +2,7 @@
 // `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,6 +29,9 @@ async function until(url, what) {
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
+  // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
+  execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
+  execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
   const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
@@ -120,17 +123,24 @@ test("a message sent from the detail page is answered by a new run", async () =>
   assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
 });
 
-test("the tool calls of the latest run are folded in its answer, and unfold on a click", async () => {
+test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
   await page.goto(`${BASE}/sessions/demo`);
-  const tools = page.locator("[data-test=tools]");
-  await tools.waitFor();
-  assert.match(await tools.innerText(), /2 appels d'outils/);
-  assert.match(await tools.innerText(), /Read, Bash/);   // the summary, while folded
-  assert.equal(await page.locator("[data-test=tool]").count(), 0);
-  await tools.getByRole("button", { name: /2 appels d'outils/ }).click();
-  assert.equal(await page.locator("[data-test=tool]").count(), 2);
-  await page.locator("[data-test=tool]").first().getByRole("button").click();
-  await page.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+  const all = page.locator("[data-test=tools]");
+  await all.first().waitFor();
+  assert.equal(await all.count(), 2);   // demo has two runs: each keeps its own tools, not only the latest
+  const tools = all.last();
+  assert.match(await tools.innerText(), /5 appels d'outils/);
+  assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
+  assert.equal(await tools.locator("[data-test=tool]").count(), 0);
+  await tools.getByRole("button", { name: /5 appels d'outils/ }).click();
+  assert.equal(await tools.locator("[data-test=tool]").count(), 5);
+  await tools.locator("[data-test=tool]").first().getByRole("button").click();
+  await tools.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+  await tools.getByText("contenu de notes.md").waitFor();   // and what it answered
+  const bash = tools.locator("[data-test=tool]").last();
+  assert.match(await bash.innerText(), /échec/);   // a failed call says so
+  await bash.getByRole("button").first().click();
+  await tools.getByText("boom").waitFor();
 });
 
 test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
@@ -141,6 +151,34 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   assert.ok(await gap() < 40, "the latest message is at the bottom");
   await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
+});
+
+test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const env = page.locator("[data-test=env]");
+  await env.waitFor();
+  assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
+  assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
+  assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
+  assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
+  assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
+  assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
+  await page.getByRole("button", { name: /Connecteurs/ }).click();   // folded by default
+  assert.match(await page.locator("[data-test=connectors]").innerText(), /github/);
+  assert.match(await page.locator("[data-test=connectors]").innerText(), /non utilisé/);
+});
+
+test("the files the session changed are listed and unfold into their diff", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const changes = page.locator("[data-test=changes]");
+  await changes.waitFor();
+  assert.match(await changes.innerText(), /notes\.md/);
+  assert.match(await changes.innerText(), /new\.txt/);
+  assert.equal(await page.locator(".diff").count(), 0);
+  await page.locator("[data-test=change]").first().getByRole("button").first().click();
+  await page.locator(".diff [data-kind=add]").first().waitFor();
+  assert.match(await page.locator(".diff").first().innerText(), /\+nouveau/);
+  assert.match(await page.locator(".diff").first().innerText(), /-ancien/);
 });
 
 test("the rail folds as a whole and section by section", async () => {

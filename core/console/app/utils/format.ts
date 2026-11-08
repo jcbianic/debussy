@@ -22,3 +22,6 @@ export function duration(start: string, end: string | null, now: number = Date.n
   if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
   return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 }
+
+/** Un nombre de jetons, court : « 950 », « 118.4k », « 1.0M ». */
+export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
