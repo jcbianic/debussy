@@ -53,7 +53,7 @@ H/bin/guildery card ID build
 ```
 
 `phase "label"` : display only, what you are on: exactly one of `cadrage`, `conception`, `plan`, `implémentation`, `revue`,
-`preuves`, `validation`, `atterrissage` (accents included; any other label: exit 2).
+`preuves`, `validation`, `livraison` (accents included; any other label: exit 2).
 ```
 H/bin/guildery card ID phase "implémentation"
 ```
@@ -88,7 +88,7 @@ H/bin/guildery card ID ready
 ```
 
 `delivered [REF]` : the change is merged into `main` (and pushed, services restarted): writes a `delivered` journal line and the
-`land.ok` event the board reads; REF is the commit or the PR (optional). Exit 3: « pas prête : dis ready
+`card.delivered` event the board reads (the old `land.ok` is still read in old journals); REF is the commit or the PR (optional). Exit 3: « pas prête : dis ready
 d'abord » (the card is not `ready`) or « déjà livrée ». Only for the Guildery's own cards; a card with a `context` is delivered by
 the Director's merge of the draft PR.
 ```

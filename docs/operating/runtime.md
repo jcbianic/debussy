@@ -51,7 +51,7 @@ modules and the ports are in `docs/operating/architecture.md`.
 
 ## What a tick does
 
-> **2026-11-08: `bin/land` is gone.** The tick no longer lands anything (no `land` step, no `runtime/land.*` markers, no `land-stuck` class, no `supervise reland`). A Guildery card that is `ready` is delivered by its own agent, `card-<id>`, in the same run: rebase `improve-<id>` on `main`, `bin/test`, `git -C "$GUILDERY_HOME" merge --ff-only`, push, `bin/console2 build` and `bin/lib/svc restart <unit>` as needed, remove the worktree and branch, then `bin/guildery card <id> delivered <ref>` (journal line + the `land.ok` event). The tick only nudges a card whose agent ended after `ready` without `delivered`, and keeps the product-PR step (a card with a `context`). The history below that mentions `bin/land`, `land.refused`, `land.hold` or step 2c describes the retired lander.
+> **2026-11-08: `bin/land` is gone.** The tick no longer lands anything (no `land` step, no `runtime/land.*` markers, no `land-stuck` class, no `supervise reland`). A Guildery card that is `ready` is delivered by its own agent, `card-<id>`, in the same run: rebase `improve-<id>` on `main`, `bin/test`, `git -C "$GUILDERY_HOME" merge --ff-only`, push, `bin/console2 build` and `bin/lib/svc restart <unit>` as needed, remove the worktree and branch, then `bin/guildery card <id> delivered <ref>` (journal line + the `card.delivered` event; the old `land.ok` is still read in old logs). The tick only nudges a card whose agent ended after `ready` without `delivered`, and keeps the product-PR step (a card with a `context`). The history below that mentions `bin/land`, `land.refused`, `land.hold` or step 2c describes the retired lander.
 1. `reconcile`: running sessions whose process died are marked `lost`.
 2. Route each Director message of `bridge/inbox/*.md` to its agent's box
    `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
@@ -790,7 +790,7 @@ number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Card sessions are identities.** An orchestrated card's session `card-<id>` goes through `service/identities.py`
   (`docs/operating/session-module.md`, slice 1): its state is `memory/log/identities/<name>.json` (open, closing), then
-  `closed/<name>.json`. A card delivered (a `land.ok` of `improve-<id>`, written by `card <id> delivered`, or a validated mother card) or closed (the Director's
+  `closed/<name>.json`. A card delivered (a `card.delivered` of `improve-<id>` (or an old `land.ok`), written by `card <id> delivered`, or a validated mother card) or closed (the Director's
   `close`) closes its session `card-<id>`: one `cards: <id> closed (<reason>)` line of tick.log, a `session.closed` event; what
   waited is given back (`closed/<name>.unsent/`, one `card-unsent-<id>` escalation). A message after the closure is refused
   (code 3, « session fermée (raison, date par qui) ») whatever the path (`bin/guildery tell`, `supervise nudge`, the end of a

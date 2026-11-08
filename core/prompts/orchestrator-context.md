@@ -214,7 +214,7 @@ then the exact format of the reply you expect.
 
 ## 8. Ready
 
-After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
+After `answer` `validate`: `phase "livraison"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then `say update`:
 « prête : la branche est rebasée sur {{BASE}}, tu la squash-merges dans {{PR_TARGET}} sur GitHub » (and what changed, in one
 line). The branch is squash-merged into {{PR_TARGET}} by the Director alone on GitHub, never by you or the engine. End: you

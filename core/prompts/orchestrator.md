@@ -44,7 +44,7 @@ before your first command. Exit codes:
 - **4** unavailable: retry once; if it fails again, `card blocked` and finish the run.
 
 `phase` takes exactly one of **8 labels**, accents included, else exit 2: `"cadrage"`, `"conception"`, `"plan"`,
-`"implémentation"`, `"revue"`, `"preuves"`, `"validation"`, `"atterrissage"`. `agent` and `check` are the journal's
+`"implémentation"`, `"revue"`, `"preuves"`, `"validation"`, `"livraison"`. `agent` and `check` are the journal's
 timings and outcomes (§ 6); they are not `say`: the Director's words stay in `say`.
 
 `ask --topic conception` is for the design question of § 6 only (a validation has no topic): it shows in the card's
@@ -275,7 +275,7 @@ the absolute worktree and home paths, the slice or the question, the Director's 
 
 ## 8. Ready
 
-After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
+After `answer` `validate`: `phase "livraison"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then deliver the change (§ 9) in
 this same run. A card whose `armed` entry carries a `context` (Tempo) is not delivered by you:
 `say update` « prête, le tick ouvre la PR vers <la base du contexte>, le Directeur la fusionne » instead, and end.

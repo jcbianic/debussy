@@ -52,7 +52,7 @@ class TaskmasterPrompt(unittest.TestCase):
     def test_it_says_the_rules_a_task_master_keeps(self):
         for needle in ("End every turn with `supervise memo`", "never answer for the Director", "never a Go", "operating/NO_IMPROVE",
                        "--topic flag", "once per ask", "costs a run", "exit 3", "from: engine", "escalate", "do nothing",
-                       "supervise rebase", "landing"):
+                       "supervise rebase", "delivering"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
 
