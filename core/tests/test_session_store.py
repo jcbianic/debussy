@@ -216,3 +216,16 @@ def test_a_failing_migration_leaves_the_file_at_its_version(tmp_path):
 def test_the_real_schema_is_the_list_of_its_migrations(store):
     from debussy.repository.session_store import MIGRATIONS
     assert store.version == len(MIGRATIONS) == SCHEMA_VERSION
+
+
+def test_a_v1_ledger_gets_the_effort_column_and_keeps_its_sessions(tmp_path):
+    from debussy.repository.session_store import MIGRATIONS
+    from debussy.domain.session import SessionEntry
+    path = tmp_path / "l.sqlite"
+    old = SqliteSessionStore(path, migrations=MIGRATIONS[:1])
+    old._db.execute("INSERT INTO sessions (id, name, status, started_at, owner_kind) VALUES ('s1','a','done','2026-11-08T10:00:00Z','director')")
+    s = SqliteSessionStore(path)
+    assert (s.version, s.migrated_from) == (len(MIGRATIONS), 1)
+    assert s.session("a").effort == ""
+    s.save_session(SessionEntry(id="s2", name="b", status="held", started_at="2026-11-08T10:00:01Z", effort="max"))
+    assert s.session("b").effort == "max"

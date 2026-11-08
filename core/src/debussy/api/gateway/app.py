@@ -2,7 +2,7 @@
 
     GET  /health
     GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
-    POST /sessions                   {name, text, cwd?, model?, thread?}  create a session and tell it (201)
+    POST /sessions                   {name?, text, cwd?, model?, effort?, thread?}  create a session and tell it (201)
     GET  /sessions/{key}?steps=N     one session
     POST /sessions/{key}/messages    {text}                      tell an existing session
     POST /sessions/{key}/stop        {reason?}
@@ -29,10 +29,11 @@ STATUS = {"NOT_FOUND": 404, "UNKNOWN": 404, "CLOSED": 409, "PAUSE": 409}
 
 
 class NewSession(BaseModel):
-    name: str
+    name: str = ""   # empty: the service names the session
     text: str = Field(min_length=1)
     cwd: str = ""
     model: str = ""
+    effort: str = ""
     thread: str = ""
 
 
@@ -79,7 +80,7 @@ def create_app(sessions: Optional[Sessions] = None, *, sweep_every: float = 2.0)
 
     @app.post("/sessions", response_model=Told, status_code=201)
     def create_session(body: NewSession):
-        return call(lambda: svc().tell(Tell(name=body.name, text=body.text, start=Start(cwd=body.cwd, model=body.model, thread=body.thread), fresh=True), DIRECTOR))
+        return call(lambda: svc().tell(Tell(name=body.name, text=body.text, start=Start(cwd=body.cwd, model=body.model, effort=body.effort, thread=body.thread), fresh=True), DIRECTOR))
 
     @app.get("/sessions/{key}", response_model=Detail)
     def get_session(key: str, steps: int = 20):

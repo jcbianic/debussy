@@ -1,6 +1,6 @@
 """debussy: the CLI. Noun-verb grammar; the identifiers are options, never positionals; today one noun, `session`.
 
-    debussy session tell --name N [--cwd D] [--model M] [--thread T] [--create] [--fresh] (--prompt-file F | TEXT…)
+    debussy session tell --name N [--cwd D] [--model M] [--effort E] [--thread T] [--create] [--fresh] (--prompt-file F | TEXT…)
         say TEXT to a session: it starts (a new name, with a start option or --create), resumes (idle), is queued behind a
         running run, or is held by a soft gate. Prints `<outcome> <name> <run n>`; held is exit 0, the pass delivers it.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
@@ -91,6 +91,7 @@ def tell(
     prompt_file: Annotated[Optional[Path], typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     cwd: Annotated[str, typer.Option(help="START: the working directory (a new name only).")] = "",
     model: Annotated[str, typer.Option(help="START: the model (a new name only).")] = "",
+    effort: Annotated[str, typer.Option(help="START: the effort (low, medium, high, xhigh, max; a new name only).")] = "",
     thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to (a new name only).")] = "",
     create: Annotated[bool, typer.Option("--create", help="START: create the session if the name is new, with the defaults.")] = False,
     fresh: Annotated[bool, typer.Option("--fresh", help="A new Claude session under the name of a closed one.")] = False,
@@ -104,7 +105,7 @@ def tell(
             raise SessionError("FILE", f"{prompt_file}: {e.strerror}", 1) from None
     else:
         body = " ".join(text or [])
-    start = Start(cwd=cwd, model=model, thread=thread) if (create or cwd or model or thread or fresh) else None
+    start = Start(cwd=cwd, model=model, effort=effort, thread=thread) if (create or cwd or model or effort or thread or fresh) else None
     sessions = _factory()
     told = sessions.tell(Tell(name=name, text=body, start=start, fresh=fresh), caller_of(sessions))
     _print(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))

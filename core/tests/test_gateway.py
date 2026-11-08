@@ -122,3 +122,11 @@ def test_stop_without_a_reason_kills_the_run_and_keeps_the_session(world):
     d = c.get("/sessions/alpha").json()
     assert d["session"]["status"] == "stopped" and not d["session"]["closed"]
     assert c.post("/sessions/alpha/messages", json={"text": "reprends"}).json()["outcome"] == "resumed"
+
+
+def test_a_session_can_be_created_without_a_name_and_with_an_effort(world):
+    c = client(world)
+    r = c.post("/sessions", json={"text": "salut", "cwd": "/w", "model": "opus", "effort": "high"})
+    assert r.status_code == 201 and r.json()["name"].startswith("session-")
+    assert c.get(f"/sessions/{r.json()['name']}").json()["session"]["effort"] == "high"
+    assert c.post("/sessions", json={"text": "x", "effort": "enormous"}).status_code == 422

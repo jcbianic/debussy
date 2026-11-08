@@ -51,11 +51,13 @@ SCHEMA_V1 = """
 
 # The schema is a list of migrations; the file's `PRAGMA user_version` says how many were applied. A new version of the ledger is a new
 # entry here, never an edit of an old one: `SqliteSessionStore` applies the missing ones in order, each in its own transaction.
-MIGRATIONS = (SCHEMA_V1,)
+SCHEMA_V2 = "ALTER TABLE sessions ADD COLUMN effort TEXT NOT NULL DEFAULT '';"
+
+MIGRATIONS = (SCHEMA_V1, SCHEMA_V2)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 _SESSION_COLS = ("id", "name", "status", "started_at", "ended_at", "cost_usd", "cwd", "model", "thread", "owner_kind", "owner_session",
-                 "owner_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason")
+                 "owner_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason", "effort")
 _RUN_COLS = ("id", "session_id", "n", "status", "started_at", "ended_at", "cost_usd", "turns", "result", "pid", "exit_code",
              "transcript", "by_kind", "by_session", "by_entry")
 
@@ -171,7 +173,7 @@ class SqliteSessionStore:
 
     def save_session(self, s: SessionEntry) -> None:
         row = (s.id, s.name, s.status, s.started_at, s.ended_at, s.cost_usd, s.cwd, s.model, s.thread, s.owner.kind, s.owner.session,
-               s.owner.entry, s.closed_at, s.closed_by.kind, s.closed_by.session, s.closed_by.entry, s.closed_reason)
+               s.owner.entry, s.closed_at, s.closed_by.kind, s.closed_by.session, s.closed_by.entry, s.closed_reason, s.effort)
         self._db.execute(_upsert("sessions", _SESSION_COLS), row)
 
     def save_run(self, r: Run) -> None:
@@ -233,7 +235,7 @@ def _session(r: sqlite3.Row) -> SessionEntry:
         id=r["id"], name=r["name"], status=r["status"], started_at=r["started_at"], cwd=r["cwd"], model=r["model"],
         thread=r["thread"], owner=Caller(r["owner_kind"], r["owner_session"], r["owner_entry"]), ended_at=r["ended_at"],
         cost_usd=r["cost_usd"], closed_at=r["closed_at"],
-        closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]), closed_reason=r["closed_reason"])
+        closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]), closed_reason=r["closed_reason"], effort=r["effort"])
 
 
 def _run(r: sqlite3.Row) -> Run:

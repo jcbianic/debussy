@@ -25,7 +25,7 @@ test("an empty list is « narrowed » only when a filter restricts it", () => {
 
 const s = (o: Partial<SessionView>): SessionView => ({
   id: "81b7ec4a-8b54-45e2-bd11-b6e005bd53a5", name: "alpha", status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, cwd: "/work/inklyne",
-  model: "sonnet", cost_usd: 0, owner: "director", thread: "", runs: 1, pending: 0, closed: false, closed_reason: "", ...o,
+  model: "sonnet", cost_usd: 0, owner: "director", thread: "", runs: 1, pending: 0, closed: false, closed_reason: "", effort: "", ...o,
 });
 
 test("shortId keeps the first eight characters", () => {

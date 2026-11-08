@@ -3,6 +3,7 @@ from pathlib import Path
 
 from debussy.repository.agent_runner import ClaudeLocal
 from debussy.repository.settings import Settings
+from debussy.repository.session_store import SCHEMA_VERSION
 from debussy.service import build
 from debussy.service.session_ops import Start, Tell
 
@@ -66,7 +67,7 @@ def test_ports_and_urls():
 def test_init_ledger_creates_then_finds_it_up_to_date(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path)})
     first = build.init_ledger(s)
-    assert (first.what, first.version, first.path) == ("created", 1, s.db) and s.db.exists()
+    assert (first.what, first.version, first.path) == ("created", SCHEMA_VERSION, s.db) and s.db.exists()
     assert build.init_ledger(s).what == "up to date"
 
 

@@ -95,7 +95,7 @@ def test_exit_codes(world, monkeypatch):
 def test_a_rejected_request_is_exit_2_not_a_traceback(world, monkeypatch):
     r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create")   # no text
     assert r.exit_code == 2 and "text" in r.output and "Traceback" not in r.output
-    assert invoke(world, monkeypatch, "session", "tell", "--create", "x").exit_code == 2   # no name
+    assert invoke(world, monkeypatch, "session", "tell", "x").exit_code == 2   # no name, nothing to start it with
     assert invoke(world, monkeypatch, "session", "stop").exit_code == 2
 
 
@@ -291,3 +291,14 @@ def test_a_service_that_dies_stops_everything_with_exit_1(monkeypatch, tmp_path)
 
 def test_start_is_in_the_help():
     assert "start" in run.invoke(debussy.app, ["--help"]).output
+
+
+def test_tell_creates_a_session_without_a_name_and_with_an_effort(world, monkeypatch):
+    r = invoke(world, monkeypatch, "session", "tell", "salut", "--create", "--effort", "low")
+    assert r.exit_code == 0 and r.output.startswith("started session-")
+    name = r.output.split()[1]
+    assert world.sessions.get(name).session.effort == "low"
+
+
+def test_tell_with_an_unknown_effort_is_exit_2(world, monkeypatch):
+    assert invoke(world, monkeypatch, "session", "tell", "x", "--create", "--effort", "enormous").exit_code == 2

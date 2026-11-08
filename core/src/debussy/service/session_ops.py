@@ -13,6 +13,7 @@ class Start(BaseModel):
     """What a session is started with. Given only for a name that does not exist yet."""
     cwd: str = ""
     model: str = ""
+    effort: str = ""   # low | medium | high | xhigh | max; empty: Claude's own default
     thread: str = ""
 
 
@@ -77,12 +78,13 @@ class SessionView(BaseModel):
     pending: int = 0
     closed: bool = False
     closed_reason: str = ""
+    effort: str = ""
 
     @classmethod
     def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> "SessionView":
         return cls(id=s.id, name=s.name, status=s.status, started_at=s.started_at, ended_at=s.ended_at, cwd=s.cwd, model=s.model,
                    cost_usd=s.cost_usd, owner=s.owner.sender, thread=s.thread, runs=runs, pending=pending, closed=s.closed,
-                   closed_reason=s.closed_reason)
+                   closed_reason=s.closed_reason, effort=s.effort)
 
 
 class Detail(BaseModel):

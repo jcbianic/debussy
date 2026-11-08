@@ -22,6 +22,13 @@ CALLER_KINDS = ("director", "session", "engine")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 
 
+EFFORTS = ("low", "medium", "high", "xhigh", "max")   # Claude Code's `--effort`; empty is Claude's own default
+
+
+def valid_effort(effort: str) -> bool:
+    return effort == "" or effort in EFFORTS
+
+
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
 
@@ -90,6 +97,7 @@ class SessionEntry:
     closed_at: Optional[str] = None
     closed_by: Caller = Caller()
     closed_reason: str = ""
+    effort: str = ""
 
     def __post_init__(self):
         if self.status not in SESSION_STATUSES:

@@ -129,6 +129,12 @@ class Sessions:
 
     def _tell(self, req: Tell, caller: Caller) -> Told:
         at = self._clock()
+        if not req.name and req.start is not None:
+            req = req.model_copy(update={"name": self._free_name()})
+        if not req.name:
+            raise SessionError("NAME", "donnez un nom (--name), ou de quoi démarrer une session (--create)", 2)
+        if req.start is not None and not d.valid_effort(req.start.effort):
+            raise SessionError("EFFORT", f"effort inconnu {req.start.effort!r} : {', '.join(d.EFFORTS)}", 2)
         if not d.valid_name(req.name) and self._store.session(req.name) is None:
             raise SessionError("NAME", f"nom invalide {req.name!r} : minuscules, chiffres, . _ - (64 au plus)", 2)
         s = self._store.session(req.name)
@@ -140,7 +146,8 @@ class Sessions:
             if self._store.session(req.name) is not None and not self._store.session(req.name).closed:
                 raise SessionError("EXISTS", f"{req.name!r} existe déjà", 2)
             s = SessionEntry(id=self._new_id(), name=req.name, status="held", started_at=at, cwd=req.start.cwd,
-                             model=req.start.model or self._model, thread=req.start.thread, owner=caller)
+                             model=req.start.model or self._model, thread=req.start.thread, owner=caller,
+                             effort=req.start.effort)
             created = True
             with self._store.transaction():
                 self._store.save_session(s)
@@ -167,6 +174,16 @@ class Sessions:
             return Told(outcome="held", session=s.id, name=s.name, why="le lancement a échoué : repris par la passe")
         return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n)
 
+    def _free_name(self) -> str:
+        """A name for a session started without one: `session-` and the first characters of a fresh id, longer while it is taken."""
+        ident = self._new_id()
+        for n in range(4, len(ident) + 1):
+            name = f"session-{ident[:n]}"
+            taken = self._store.session(name)
+            if taken is None or taken.closed:
+                return name
+        return f"session-{ident}"
+
     def _facts(self) -> gates.Facts:
         return gates.Facts(paused=self._paused(), running=self._store.count_live_runs(), cap=self._cap)
 
@@ -185,7 +202,7 @@ class Sessions:
             self._store.save_run(run)
             self._store.messages.deliver([m.id for m in pending], run.id, at)
             self._refresh(s.id)
-        launch = Launch(session=s.id, run=run.id, prompt=SEPARATOR.join(m.body for m in pending), cwd=s.cwd, model=s.model)
+        launch = Launch(session=s.id, run=run.id, prompt=SEPARATOR.join(m.body for m in pending), cwd=s.cwd, model=s.model, effort=s.effort)
         try:
             ref = self._runner.launch(launch) if not runs else self._runner.send(s.id, launch)
         except LaunchError as e:

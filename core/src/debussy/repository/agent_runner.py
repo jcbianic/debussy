@@ -35,6 +35,7 @@ class Launch:
     prompt: str
     cwd: str
     model: str
+    effort: str = ""
 
 
 @dataclass(frozen=True)
@@ -124,7 +125,7 @@ class ClaudeLocal:
         prompt = self._logs / f"{l.run}.prompt"
         prompt.write_text(l.prompt)
         args = ["-p", "--output-format", "stream-json", "--verbose", "--model", l.model,
-                "--permission-mode", self._permission_mode, *which]
+                "--permission-mode", self._permission_mode, *(["--effort", l.effort] if l.effort else []), *which]
         cfg = {"claude": self._claude, "cwd": l.cwd, "prompt": str(prompt), "out": str(self._logs / f"{l.run}.jsonl"),
                "err": str(self._logs / f"{l.run}.err"), "rc": str(self._logs / f"{l.run}.rc"), "args": args}
         env = {**os.environ, "DEBUSSY_SESSION_ID": l.session, "DEBUSSY_RUN_ID": l.run,

@@ -77,6 +77,14 @@ def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
     assert "--resume s-1" in _wait(runner, again).summary.result
 
 
+def test_the_effort_reaches_claude_only_when_given(tmp_path):
+    runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':' '.join(sys.argv[1:])}))")
+    with_effort = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="opus", effort="max"))
+    assert "--effort max" in _wait(runner, Ref("r-1", with_effort.pid, "s-1")).summary.result
+    without = runner.launch(Launch(session="s-2", run="r-2", prompt="hi", cwd=str(tmp_path), model="opus"))
+    assert "--effort" not in _wait(runner, Ref("r-2", without.pid, "s-2")).summary.result
+
+
 def test_a_failing_claude_has_its_exit_code(tmp_path):
     runner = _stub(tmp_path, "import sys\nsys.exit(3)")
     ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))

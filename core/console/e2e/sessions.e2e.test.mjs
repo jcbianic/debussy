@@ -65,8 +65,10 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
 
 test("creating a session lands on its page and the answer comes", async () => {
   await page.click("[data-test=new-session]");
-  await page.fill("input[placeholder=ma-session]", "demo");
+  assert.equal(await page.locator("button:has-text('Démarrer')").isDisabled(), true);   // the first message is the only required field
   await page.fill("textarea", "bonjour la session");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=name]", "demo");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
@@ -141,6 +143,18 @@ test("the sidebar folds and remembers it", async () => {
   await page.reload();
   await page.waitForSelector(".shell[data-collapsed]");
   await page.getByRole("button", { name: "Déplier la barre" }).click();
+});
+
+test("a session created without a name gets one, with the chosen model and effort", async () => {
+  await page.goto(BASE);
+  await page.click("[data-test=new-session]");
+  await page.fill("textarea", "sans nom");
+  await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
+  await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
+  await page.click("button:has-text('Démarrer')");
+  await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
+  await page.getByText("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=meta]").innerText(), /opus · high/);
 });
 
 test("the skin is chosen in the header and remembered", async () => {

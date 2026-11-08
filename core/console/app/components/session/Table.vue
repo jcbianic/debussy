@@ -16,7 +16,7 @@ defineProps<{ sessions: SessionView[] }>();
           <td><SessionId :id="s.id" /></td>
           <td>{{ s.owner }}</td>
           <td>{{ s.thread || "—" }}</td>
-          <td class="sess-table__cwd"><span :title="s.cwd">{{ s.cwd || "—" }}</span><small>{{ s.model }}</small></td>
+          <td class="sess-table__cwd"><span :title="s.cwd">{{ s.cwd || "—" }}</span><small>{{ modelLabel(s) }}</small></td>
           <td class="sess-table__r num">{{ usd(s.cost_usd) }}</td>
           <td class="num">{{ shortTime(s.started_at) }}</td>
         </tr>
