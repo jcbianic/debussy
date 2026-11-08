@@ -2,7 +2,7 @@
 
     NOT_FOUND   nothing answers to that key, or it may not be started      CLI exit 1   HTTP 404
     INVALID     the request is malformed or contradicts the state          CLI exit 2   HTTP 422
-    REFUSED     a hard gate refuses (PAUSE, a closed session)              CLI exit 3   HTTP 409
+    REFUSED     a hard gate refuses (PAUSE)                                CLI exit 3   HTTP 409
 
 A brick raises `DomainError(kind, code, why)`: `code` is a stable word (`NOT_FOUND`, `EXISTS`, `PAUSE`…), `why` one line for a person.
 The bricks never know about exit codes or HTTP statuses: the CLI and the gateway each map the kind in one place."""

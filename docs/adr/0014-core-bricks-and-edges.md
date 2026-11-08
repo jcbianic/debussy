@@ -11,6 +11,7 @@ Session aujourd'hui. Elle vit à quatre endroits, toujours les mêmes, et nulle 
       domain/   paquet `debussy` : les briques et leur noyau. Ni CLI ni HTTP (pydantic seulement).
         src/debussy/kernel/           ce que toutes partagent et qu'aucune ne possède : Caller, DomainError, horloge, Ledger SQLite, Settings
         src/debussy/<brique>/         model.py, gates.py (règles pures) · store.py, runner.py, fake.py (adaptateurs) · service.py · views.py
+                                      · __init__.py (l'interface, dont `wire(ledger, settings)` qui câble ses adaptateurs réels)
         src/debussy/schema.py         le registre unique : ses migrations, dans l'ordre, à travers les briques
         src/debussy/build.py          la racine de composition : `Debussy` (les briques câblées), `init_ledger`
       cli/      paquet `debussy-cli` : un nom par brique (`session.py`), `start.py`, `common.py` (codes de sortie)
@@ -27,6 +28,11 @@ ni fastapi). Les règles d'import sont des contrats d'import-linter (`[tool.impo
 et ses refus (`DomainError`) ; le registre, les portes, le runner, le lot de messages et le roll-up sont derrière. Hors de la
 brique (CLI, passerelle, autre brique, extension), on n'importe que le paquet, jamais ses fichiers ; seul `build.py` câble les
 adaptateurs. Les tests passent par la même interface (`FakeAgent`, SQLite sur `:memory:`).
+*Amendé le 2026-11-08 (l'évaluation de l'architecture, le Directeur : « la racine de composition ne devrait pas connaître la brique »)* :
+c'est la brique qui câble ses adaptateurs, par `wire(ledger, settings)` exporté de son paquet ; `build.py` et `schema.py` ne
+connaissent d'elle que son paquet (`session.wire`, `session.SCHEMA_V1`), et le contrat d'import-linter qui l'interdit aux bords
+l'interdit aussi à eux. Les variables d'une brique (`DEBUSSY_CLAUDE`, `DEBUSSY_CAP`…) sont lues par elle dans `settings.env` ; le
+`Settings` du noyau ne garde que ce que toutes partagent (le dossier, le runtime, le registre, PAUSE), et les ports vont au CLI.
 
 **D2. Les seams réels seulement.** `AgentRunner` a deux adaptateurs (`ClaudeLocal`, `FakeAgent`) : c'est un seam. Le registre n'en
 a qu'un, SQLite, qu'un test fait tourner sur `:memory:` : pas de port. Une brique en appelle une autre par son interface (une Carte
@@ -38,8 +44,8 @@ jointures et, si un acte touche deux briques, une seule transaction. Son histoir
 travers les briques (`debussy/schema.py`) : le SQL de chaque changement vit dans sa brique (`store.py`), son entrée s'ajoute à la fin
 de la liste. Chaque table appartient à une brique et seul le store de cette brique l'écrit ; une autre brique peut la référencer et
 la lire en jointure, elle ne la change que par l'interface de la propriétaire. La mécanique (WAL, `user_version`, transactions, refus
-d'un fichier plus récent que le code) est `kernel.sqlite.Ledger`. Le `sessions.sqlite` d'un hôte d'avant est repris tel quel (sa v1
-est celle du registre).
+d'un fichier plus récent que le code) est `kernel.sqlite.Ledger`. *Amendé le 2026-11-08* : v5 repart sans données ; la reprise du
+`sessions.sqlite` d'un hôte d'avant est supprimée, et l'histoire du registre repart d'une seule migration v1.
 
 **D4. Les refus ont trois genres, les bords les traduisent.** `DomainError(kind, code, why)` avec `kind` ∈ introuvable, invalide,
 refusé. Le CLI en fait 1, 2, 3 (`common.EXIT`), la passerelle 404, 422, 409 (`app.STATUS`) : un seul endroit chacun. Le
@@ -60,13 +66,13 @@ navigation.
 ## Ajouter une brique (Carte, Board)
 
 1. `core/domain/src/debussy/<brique>/` : `model.py` et ses règles d'abord (tests), puis `store.py` (ses tables sur le registre partagé), `service.py`, `views.py`, `__init__.py` (l'interface).
-2. `schema.py` : ses migrations à la fin de `MIGRATIONS`. `build.py` : son champ sur `Debussy`, son store sur le registre dans `build`, sa passe dans `sweep`.
+2. Son `__init__.py` exporte son interface, `wire(ledger, settings)` et ses migrations (`SCHEMA_V1`). `schema.py` : ses migrations à la fin de `MIGRATIONS`. `build.py` : son champ sur `Debussy`, son `wire` dans `build`, sa passe dans `sweep`.
 3. `core/cli/src/debussy_cli/<brique>.py` et sa ligne `add_typer` dans `app.py`.
 4. `core/gateway/src/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS`.
 5. `core/console/layers/<brique>/` (pages, `components/<brique>/`, composables, utils) et son entrée de navigation dans le layout ; ses classes dans `app/assets/css/components/<brique>.css`.
 
 6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers dans les
-   listes « pure rules » et « edges ».
+   listes « pure rules » et « Outside a brick ».
 
 `test_architecture.py` vérifie qu'une brique a bien ses quatre endroits, ses migrations dans `schema.py`, et qu'elle est sous les contrats.
 
