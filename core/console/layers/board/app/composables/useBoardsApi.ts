@@ -20,6 +20,6 @@ export const useBoardsApi = () => ({
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** Une carte posée sur le board : elle naît dans son premier état. */
   addCard: (id: string, title: string) => $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title, board: id } }),
-  /** Une carte va dans l'état `to`, si son board l'admet ; sinon la passerelle dit pourquoi (422). */
+  /** Une carte va dans l'état `to`, si son board l'admet ; sinon la passerelle dit pourquoi (409 ; 422 pour un état qu'il ne déclare pas). */
   move: (card: number, to: string) => $fetch<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

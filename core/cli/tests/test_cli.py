@@ -98,7 +98,7 @@ def test_exit_codes(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "--name", "ghost", "x").exit_code == 1  # unknown, no start options
     assert invoke(world, monkeypatch, "session", "show", "--name", "ghost").exit_code == 1
     invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--cwd", "/w")
-    assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 2  # options at start only
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 3  # it exists
     world.paused = True
     assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "y").exit_code == 3  # refused by a hard gate
 
@@ -159,7 +159,7 @@ def test_show_without_a_name_is_the_declared_session(world, monkeypatch):
     t = start(world, "alpha")
     assert "alpha" in invoke(world, monkeypatch, "session", "show", env={"DEBUSSY_SESSION_ID": t.session}).output
     r = invoke(world, monkeypatch, "session", "show")
-    assert r.exit_code == 3 and "DEBUSSY_SESSION_ID" in r.output
+    assert r.exit_code == 2 and "DEBUSSY_SESSION_ID" in r.output
 
 
 # ---- list
@@ -243,8 +243,8 @@ def test_whoami(world, monkeypatch):
     out = invoke(world, monkeypatch, "whoami", env={"DEBUSSY_SESSION_ID": t.session}).output
     assert f"session {t.session}" in out and "name alpha" in out and "owner director" in out and "thread fil-1" in out
     r = invoke(world, monkeypatch, "whoami")
-    assert r.exit_code == 3
-    assert invoke(world, monkeypatch, "whoami", env={"DEBUSSY_SESSION_ID": "ghost"}).exit_code == 3
+    assert r.exit_code == 2 and "NO_SESSION" in r.output  # none declared
+    assert invoke(world, monkeypatch, "whoami", env={"DEBUSSY_SESSION_ID": "ghost"}).exit_code == 1  # declared, not in the ledger
 
 
 def test_help_lists_the_verbs():
@@ -368,7 +368,7 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monk
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"
     declared = invoke(world, monkeypatch, "session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
     assert declared.exit_code == 0 and "/w/a.py" in declared.output
-    assert invoke(world, monkeypatch, "session", "trace").exit_code == 3
+    assert invoke(world, monkeypatch, "session", "trace").exit_code == 2  # no session to speak of
 
 
 def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, tmp_path):
@@ -566,7 +566,7 @@ def test_tell_with_a_title_and_a_role(world, monkeypatch):
     assert r.exit_code == 0
     s = world.sessions.get("a").session
     assert (s.title, s.role) == ("Le titre", "po")
-    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "po", "y").exit_code == 2  # at creation only
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "po", "y").exit_code == 3  # at creation only: it exists
 
 
 def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeypatch):
@@ -611,7 +611,7 @@ def test_tree_without_a_name_is_the_declared_session(world, monkeypatch):
     lead, _, _ = family(world)
     r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": lead.session})
     assert r.exit_code == 0 and r.output.startswith("lead ")
-    assert invoke(world, monkeypatch, "session", "tree").exit_code == 3  # no session to speak of
+    assert invoke(world, monkeypatch, "session", "tree").exit_code == 2  # no session to speak of
     assert invoke(world, monkeypatch, "session", "tree", "--name", "ghost").exit_code == 1
 
 
@@ -642,7 +642,7 @@ def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refus
     r = invoke(world, monkeypatch, "session", "annotate", "--name", "beta", "--title", "intrus", env={"DEBUSSY_SESSION_ID": a.session})
     assert r.exit_code == 3 and "NOT_YOURS" in r.output and world.sessions.get("beta").session.title == ""
     assert b.name == "beta"
-    assert invoke(world, monkeypatch, "session", "annotate", "--title", "x").exit_code == 3  # no session to speak of
+    assert invoke(world, monkeypatch, "session", "annotate", "--title", "x").exit_code == 2  # no session to speak of
 
 
 def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
@@ -865,7 +865,7 @@ def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
     monkeypatch.setattr(wiring, "interactive", lambda: False)
     r = run.invoke(debussy.app, ["instance", "init", "--name", "Dev", "--product", "a/b", "--dev"])
-    assert r.exit_code == 2 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()
+    assert r.exit_code == 1 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()
 
 
 # ---- update apply on a Debussy that runs: asked of the `debussy start` that runs, which pulls, syncs and runs the new code

@@ -36,7 +36,7 @@ from debussy.card.views import (
 )
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_title
 from debussy.session import Sessions
@@ -85,7 +85,7 @@ class Cards:
             c = self._need(key)
             owned = self._sessions.list(owner=f"card:{c.id}", archived=None, limit=1).total
             if owned:
-                raise invalid("HAS_SESSIONS", f"carte {c.id} : {owned} session(s) lui appartiennent, elle ne peut pas être supprimée")
+                raise refused("HAS_SESSIONS", f"carte {c.id} : {owned} session(s) lui appartiennent, elle ne peut pas être supprimée")
             self._store.delete(c.id)
             return Deleted(id=c.id, title=c.title)
 

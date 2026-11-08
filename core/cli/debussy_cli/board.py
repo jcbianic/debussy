@@ -20,7 +20,7 @@
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
 A card is put on a board at its creation (`debussy card create --board ID`) and moved with `debussy card state`: its board admits the
-move or refuses it (exit 2)."""
+move or refuses it (exit 3; exit 2 for a state it does not declare)."""
 
 from __future__ import annotations
 

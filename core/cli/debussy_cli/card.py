@@ -9,7 +9,7 @@
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card delete --id N [--json]
-        the card and its journal are gone; refused (exit 2) while a session is owned by it
+        the card and its journal are gone; refused (exit 3) while a session is owned by it
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 

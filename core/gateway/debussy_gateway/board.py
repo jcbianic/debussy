@@ -8,7 +8,8 @@ GET    /boards/{id}                  one board: its active definition, its file 
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
 
-A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 422 says why."""
+A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
+for a state it does not declare)."""
 
 from __future__ import annotations
 

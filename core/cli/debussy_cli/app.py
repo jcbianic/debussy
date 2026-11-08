@@ -8,15 +8,15 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
-    debussy whoami        the declared session (DEBUSSY_SESSION_ID); 3 when none
+    debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
-Exit codes (common.py): 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate."""
+Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""
 
 from __future__ import annotations
 
 import typer
 
-from debussy.kernel.errors import DomainError, refused
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import board, card, checkout, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
@@ -40,14 +40,14 @@ app.add_typer(instance.app, name="instance")
 @app.command()
 @guarded
 def whoami() -> None:
-    """The session this process declared (DEBUSSY_SESSION_ID), as the ledger holds it. 3 when none."""
+    """The session this process declared (DEBUSSY_SESSION_ID), as the ledger holds it. 2 when none is declared, 1 when unknown."""
     sid = declared()
     if not sid:
-        raise refused("NO_SESSION", "no declared session (DEBUSSY_SESSION_ID is not set)")
+        raise invalid("NO_SESSION", "no declared session (DEBUSSY_SESSION_ID is not set)")
     try:
         d = wiring.debussy().sessions.get(sid)
     except DomainError:
-        raise refused("NO_SESSION", f"{sid}: not in the ledger") from None
+        raise not_found("NO_SESSION", f"{sid}: not in the ledger") from None
     s = d.session
     typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner_name}\nrole {s.role or '-'}\nthread {s.thread or '-'}")
 

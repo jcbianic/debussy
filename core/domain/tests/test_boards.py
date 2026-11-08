@@ -47,11 +47,11 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(worl
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
     assert kind_of(lambda: world.boards.create(NewBoard(id="Mon Board"))) == (Kind.INVALID, "ID")
     world.define("b", TWO)
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.INVALID, "EXISTS")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.REFUSED, "EXISTS")
     world.folder.joinpath("c.toml").write_text("# un fichier déjà là")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.INVALID, "EXISTS")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.REFUSED, "EXISTS")
     world.boards.create(NewBoard(id="d"))
-    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.INVALID, "CREATING")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.REFUSED, "CREATING")
     world.sessions.archive("author-d")  # given up: it may be asked again
     assert world.boards.create(NewBoard(id="d")).outcome == "started"
 

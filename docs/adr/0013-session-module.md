@@ -36,8 +36,9 @@ resolves to the newest session that carries it. A name is also the seed of the l
 about the relève.
 
 **D4. Creation is explicit.** `tell` on a name that exists nothing for is exit 1 unless the caller gives the start options
-(`start=Start(role, cwd, …)`; on the CLI `--role` and its siblings). Start options given for a session that already exists are exit 2
-(« options apply at start only »). `fresh=True` opens a new Claude session under the same name. A typo in a name never starts a session.
+(`start=Start(role, cwd, …)`; on the CLI `--role` and its siblings). Start options given for a session that already exists are exit 3
+(`EXISTS`, « options apply at start only »; exit 2 until the rule of `kernel/errors.py` made a conflict with the current state a
+refusal). `fresh=True` opens a new Claude session under the same name. A typo in a name never starts a session.
 
 **D5. The ledger is the single authority.** Tables `sessions` (with `name`), `runs`, `events`, and **`messages`**, which holds
 every message not yet read, the first one of a held start included (a held start is a session row with no run and a pending first

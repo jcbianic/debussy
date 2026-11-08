@@ -72,8 +72,11 @@ is at the bottom.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick.
-- **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
-  `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
+- **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
+  there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
+  fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
+  with what is there: it exists, a session owns it). A brick raises a `DomainError` of that kind (`kernel/errors.py` holds the rule);
+  `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
 - **One ledger, changed by migration.** Every brick's tables live in `runtime/debussy.sqlite`. A schema change is a new SQL constant in
   the brick's `store.py`, exported by its package, and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one;
   `debussy start` applies what is missing; a migration runs with the foreign keys off, so it may rebuild a table. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):

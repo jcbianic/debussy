@@ -43,7 +43,7 @@ from debussy.board.views import (
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
@@ -80,9 +80,9 @@ class Boards:
         name = req.name.strip() or id
         with self._lock:
             if self._store.board(id) is not None or files.read(id) is not None:
-                raise invalid("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
+                raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
-                raise invalid("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
+                raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
             start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
             prompt = d.author_prompt(id, name, req.brief, self._instance)
             return self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)

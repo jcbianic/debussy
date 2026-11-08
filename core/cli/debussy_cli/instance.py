@@ -23,7 +23,7 @@ import typer
 
 from debussy.instance import Created, about
 from debussy.instance import create as define
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import invalid, not_found
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -72,7 +72,7 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
     if s.home is not None and folder.is_relative_to(s.home.resolve()):
         raise invalid("IN_CHECKOUT", f"{folder} is in Debussy's checkout, which holds no instance: create it in a folder of its own")
     if dev and s.home is None:
-        raise invalid("NO_CHECKOUT", "this Debussy is installed, not checked out: a dev instance runs from a checkout")
+        raise not_found("NO_CHECKOUT", "this Debussy is installed, not checked out: a dev instance runs from a checkout")
     if wiring.interactive():
         name = name or typer.prompt("Name of the instance", default=folder.name)
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")

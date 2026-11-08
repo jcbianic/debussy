@@ -139,7 +139,7 @@ def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_de
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "EXISTS")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "EXISTS")
 
 
 @pytest.mark.parametrize(("name", "product"), [("", "acme/app"), ("!!!", "acme/app"), ("Démo", ""), ("Démo", "acme")])

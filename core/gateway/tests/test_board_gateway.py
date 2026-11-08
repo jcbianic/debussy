@@ -17,7 +17,8 @@ def test_a_board_asked_for_starts_its_author_session_and_is_pending(world):
     r = c.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
     assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "author-livraison")
     assert c.get("/boards").json()["pending"] == [{"id": "livraison", "session": "author-livraison", "status": "starting"}]
-    assert c.post("/boards", json={"id": "livraison"}).json()["code"] == "CREATING"
+    again = c.post("/boards", json={"id": "livraison"})
+    assert again.status_code == 409 and again.json()["code"] == "CREATING"
 
 
 def test_list_detail_edit(world):
@@ -39,7 +40,7 @@ def test_a_card_moves_on_its_board_and_is_refused_what_the_board_does_not_allow(
     card = c.post("/cards", json={"title": "T", "board": "flux"}).json()
     assert card["state"] == "todo"
     refused = c.post(f"/cards/{card['id']}/state", json={"to": "done"})
-    assert refused.status_code == 422 and refused.json()["code"] == "FROM"
+    assert refused.status_code == 409 and refused.json()["code"] == "FROM"
     assert c.post(f"/cards/{card['id']}/state", json={"to": "doing"}).json()["state"] == "doing"
     assert [x["id"] for x in c.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
     on = c.get("/cards/board/flux").json()
@@ -64,7 +65,8 @@ def test_errors_map_to_http(world):
     assert c.post("/boards", json={"id": ""}).status_code == 422
     assert c.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
     world.define("b", FLOW)
-    assert c.post("/boards", json={"id": "b"}).json()["code"] == "EXISTS"
+    exists = c.post("/boards", json={"id": "b"})
+    assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     bad = c.put("/boards/b/definition", json={"text": "[board]\nname = 'x'\n"})
     assert bad.status_code == 422 and bad.json()["code"] == "DEFINITION" and "au moins un état" in bad.json()["detail"]
     assert c.put("/boards/b/definition", json={"text": ""}).status_code == 422

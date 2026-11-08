@@ -43,9 +43,9 @@ def test_a_typo_never_starts_a_session(world):
     assert kind_of(lambda: tell(world, "alpah", "x")) == (Kind.NOT_FOUND, "UNKNOWN") and not world.agent.launches
 
 
-def test_start_options_for_an_existing_session_are_invalid(world):
+def test_start_options_for_an_existing_session_are_refused(world):
     tell(world, "alpha", "a", START)
-    assert kind_of(lambda: tell(world, "alpha", "b", START)) == (Kind.INVALID, "EXISTS")
+    assert kind_of(lambda: tell(world, "alpha", "b", START)) == (Kind.REFUSED, "EXISTS")
 
 
 def test_invalid_name(world):
