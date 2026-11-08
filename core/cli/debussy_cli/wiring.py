@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 
@@ -13,6 +14,11 @@ from debussy_cli import stack as _stack
 
 debussy: Callable[[], Debussy] = build
 settings: Callable[[], Settings] = Settings.from_env
+
+
+def reexec() -> None:
+    """Run the same command again in this process (same pid, same terminal): after an update, the new code takes over."""
+    os.execv(sys.executable, sys.orig_argv)
 
 
 def interactive() -> bool:

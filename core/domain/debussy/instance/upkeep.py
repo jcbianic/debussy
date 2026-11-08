@@ -14,6 +14,9 @@ Two acts, one read:
                                 definition again: a file in the instance's state, `RESTART`, which `debussy start` watches and removes once
                                 everything is up again. Refused to a session other than the instance's; invalid while the definition
                                 does not read (the restart would come back with the former one)
+    upkeep.update(caller)       ask the `debussy start` that runs to update Debussy, then restart on the new code: a file in the
+                                instance's state, `UPDATE` (`Keeper.update` refuses it to an installed Debussy). The Director's act
+                                alone (ADR 0015 D7): refused to every session, the instance's too
 
 The instance's session is the newest session not archived whose role is `instance`. It may edit the instance's repository (the
 instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
@@ -34,6 +37,7 @@ from debussy.session import Sessions, SessionView, Start, Tell, Told
 ROLE = "instance"
 NAME = "instance"  # the name its session is given, when no other session holds it
 RESTART = "RESTART"  # in the instance's state: a restart asked, removed by `debussy start` once it is done
+UPDATE = "UPDATE"  # in the instance's state: an update asked, removed by `debussy start` once it has run it
 
 
 class UpkeepState(BaseModel):
@@ -42,6 +46,7 @@ class UpkeepState(BaseModel):
     problem: str = ""  # why the file does not read
     changed: bool = False  # the file says something else than the definition Debussy runs with: a restart applies it
     restarting: bool = False
+    updating: bool = False  # an update is asked and not done yet
 
 
 class Restart(BaseModel):
@@ -50,6 +55,10 @@ class Restart(BaseModel):
 
 def restart_file(runtime: Path) -> Path:
     return runtime / RESTART
+
+
+def update_file(runtime: Path) -> Path:
+    return runtime / UPDATE
 
 
 def brief(i: Instance, runtime: Path) -> str:
@@ -79,7 +88,8 @@ class Upkeep:
         self._sessions, self._instance, self._runtime, self._clock = sessions, instance, runtime, clock
 
     def state(self) -> UpkeepState:
-        st = UpkeepState(session=self._session(), restarting=restart_file(self._runtime).is_file())
+        rt = self._runtime
+        st = UpkeepState(session=self._session(), restarting=restart_file(rt).is_file(), updating=update_file(rt).is_file())
         if self._instance is None:
             return st
         try:
@@ -108,6 +118,16 @@ class Upkeep:
         at = self._clock()
         restart_file(self._runtime).parent.mkdir(parents=True, exist_ok=True)
         restart_file(self._runtime).write_text(at)
+        return Restart(asked_at=at)
+
+    def update(self, caller: Caller = DIRECTOR) -> Restart:
+        i = self._need()
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
+        read(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
+        at = self._clock()
+        update_file(self._runtime).parent.mkdir(parents=True, exist_ok=True)
+        update_file(self._runtime).write_text(at)
         return Restart(asked_at=at)
 
     # ------------------------------------------------------------------------------------------------------------------ internals

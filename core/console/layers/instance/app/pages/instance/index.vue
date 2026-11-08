@@ -6,7 +6,7 @@ import { aboutFacts, displayName, upkeepNotice } from "../../utils/instance";
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure } = useInstance();
 const upkept = useInstanceUpkeep();
-const { upkeep, draft, tell, telling, tellFailure, restart, restarting, restartFailure } = upkept;
+const { upkeep, draft, tell, telling, tellFailure, restart, restarting, restartFailure, apply, applying, applyFailure } = upkept;
 await Promise.all([ready, upkept.ready]);
 useHead({ title: () => `${displayName(about.value)} · Debussy` });
 const notice = computed(() => upkeepNotice(upkeep.value));
@@ -26,7 +26,8 @@ const notice = computed(() => upkeepNotice(upkeep.value));
       <BaseNotice v-if="restartFailure" tone="bad" icon="i-lucide-circle-alert">{{ restartFailure }}</BaseNotice>
       <BaseFacts :facts="aboutFacts(about)" data-test="about" />
       <InstanceSessionPanel v-if="about.instance" v-model="draft" :session="upkeep?.session ?? null" :busy="telling" :failure="tellFailure" @tell="tell" />
-      <InstanceUpdatePanel :update="update" :busy="checking" :error="failure" @check="check" />
+      <InstanceUpdatePanel :update="update" :busy="checking" :error="failure" :can-apply="!!about.instance && !!about.checkout" :applying="applying"
+                           :updating="!!upkeep?.updating" :apply-error="applyFailure" @check="check" @apply="apply" />
     </template>
   </AppPage>
 </template>

@@ -13,6 +13,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy
     about(definition, checkout)               # what `keeper.about()` says, without a ledger (`debussy instance show`)
     restart_file(runtime)                     # the file `debussy start` watches to restart
+    keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
+    update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
 Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository), upkeep.py (the instance's
 session and its restart), service.py (`Keeper`).
@@ -28,7 +30,7 @@ from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, about
 from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, remote_tags
-from debussy.instance.upkeep import ROLE, Restart, Upkeep, UpkeepState, restart_file
+from debussy.instance.upkeep import ROLE, Restart, Upkeep, UpkeepState, restart_file, update_file
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -72,6 +74,7 @@ __all__ = [
     "about",
     "create",
     "restart_file",
+    "update_file",
     "upstream",
     "wire",
 ]

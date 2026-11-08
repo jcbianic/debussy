@@ -118,11 +118,20 @@ Livré :
   pas (2). `GET /instance/upkeep` dit la session, la définition telle que le fichier la dit maintenant, si elle diffère de celle qui
   tourne (la page invite alors à redémarrer), et si un redémarrage est en cours ; `POST /instance/session` lui parle.
 
+- **`update apply` sur une instance qui tourne** (Debussy tiré d'un checkout : une instance de dev) : il ne s'arrête plus à « debussy
+  stop first ». Il demande la mise à jour au `debussy start` qui tourne (`<runtime>/UPDATE`, `Keeper.update`, le Directeur seul : refusé
+  à toute session, celle de l'instance comprise), comme le bouton « Mettre à jour Debussy » de la page Instance (`POST
+  /instance/update`). Ce `start` arrête la passerelle et la console, tire le checkout (`git pull --ff-only`), resynchronise le projet
+  dont l'environnement le fait tourner (le `core/` du checkout, `--locked`, ou le dossier de l'instance de dev), puis se relance sur le
+  nouveau code, dans le même processus (`os.execv`) : le nouveau code migre le registre et reconstruit la console si ses sources ont
+  changé. Une étape qui échoue (un pull qui n'est pas une avance rapide) redémarre sur l'ancien code et dit pourquoi. Les sessions qui
+  tournent continuent, comme pour un redémarrage. Arrêté, `update apply` fait tout lui-même, comme avant.
+
 À suivre, dans l'ordre :
 1. Démarrer la session de l'instance juste après `init`, et lui donner l'accès au Product (aujourd'hui elle le vérifie et dit ce qui
    bloque).
-2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance (le redémarrage ci-dessus) ; refusé à une session, et
-   tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
+2. `update apply` pour un Debussy installé : l'épingle du `pyproject.toml` de l'instance sur la version publiée choisie, `uv sync`,
+   puis la même relance sur le nouveau code (aujourd'hui `INSTALLED`, 409).
 3. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
    après la fusion.
 

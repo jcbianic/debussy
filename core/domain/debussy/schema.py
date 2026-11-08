@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import card, session
+from debussy import board, card, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
@@ -20,6 +20,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V2,  # 2. sessions.title; messages.sender_kind and sender_ref
     card.SCHEMA_V1,  # 3. cards, card_journal
     session.SCHEMA_V3,  # 4. an owner's kind is any word (Session names no other brick); messages.sender dropped
+    board.SCHEMA_V1,  # 5. boards
 )
 
 

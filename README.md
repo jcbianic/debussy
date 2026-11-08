@@ -38,7 +38,7 @@ uv run debussy update check # the versions of Debussy published above the one th
 ```
 
 ```bash
-uv run debussy update       # = update apply; with Debussy stopped: git pull, uv sync, the console's dependencies and build
+uv run debussy update       # = update apply: git pull, uv sync, then the console; while Debussy runs, its start does it and restarts on the new code
 ```
 
 ```bash
@@ -93,7 +93,9 @@ cd mauricio && uv sync && uv run debussy start
 
 `--dev`, `debussy update apply` and `debussy test` need Debussy's checkout and refuse elsewhere.
 
-`debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. The next `start` applies the
+`debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. While Debussy runs, it asks the
+running `debussy start` (as the console's « Mettre à jour Debussy » does), which stops the gateway and the console, pulls and syncs,
+then runs again on the new code; a failed step restarts on the former code. The next `start` applies the
 ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
 runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
 

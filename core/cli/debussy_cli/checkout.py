@@ -2,8 +2,11 @@
 
     debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
                            answers the same (`GET /instance/update`)
-    debussy update apply   the code (`git pull --ff-only`), the Python packages (`uv sync --locked`), the console's dependencies and
-                           its build; refused while Debussy is up. The next `debussy start` applies the ledger's new migrations.
+    debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
+                           whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
+                           console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
+                           (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one stops the gateway and the console,
+                           pulls and syncs, and runs again on the new code, which builds the console and migrates the ledger.
     debussy update         short for `debussy update apply`
     debussy test     every check to pass before pushing, in order, the first failure stops the rest: ruff (lint, format),
                      lint-imports, mypy, pytest with its coverage floor, then the console's lint, tests, types and its end-to-end run.
@@ -12,13 +15,14 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import typer
 
 from debussy.instance import UpdateCheck
 from debussy_cli import stack, wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.stack import Command, Site
 
 
@@ -30,14 +34,22 @@ def a_checkout(s: Site, verb: str) -> Path:
     return s.home
 
 
+def sync_step(s: Site) -> Command:
+    """The Python packages of the project whose environment runs Debussy (its `.venv`): the checkout's `core/`, as its lockfile pins
+    them, or a dev instance's folder, whose lockfile follows the checkout it pins."""
+    project = Path(sys.prefix).parent
+    if s.home is not None and project == s.home / "core":
+        return Command("sync", ("uv", "sync", "--locked"), project)
+    return Command("sync", ("uv", "sync"), project)
+
+
+def pull_steps(s: Site) -> list[Command]:
+    """The code and its packages: what `debussy start` runs before it runs again on the new code."""
+    return [Command("pull", ("git", "pull", "--ff-only"), a_checkout(s, "UPDATE")), sync_step(s)]
+
+
 def update_steps(s: Site) -> list[Command]:
-    home = a_checkout(s, "UPDATE")
-    return [
-        Command("pull", ("git", "pull", "--ff-only"), home),
-        Command("sync", ("uv", "sync", "--locked"), home / "core"),
-        stack.install_step(s),
-        stack.build_step(s),
-    ]
+    return [*pull_steps(s), stack.install_step(s), stack.build_step(s)]
 
 
 def checks(s: Site) -> list[Command]:
@@ -93,8 +105,10 @@ def apply() -> None:
     """Bring this checkout up to date: the code, the Python packages, the console's dependencies and its build."""
     s = Site.of(wiring.settings())
     if (pid := stack.running(s)) is not None:
-        typer.echo(f"UPDATE: debussy is up (pid {pid}); `debussy stop` first", err=True)
-        raise typer.Exit(1)
+        d = wiring.debussy()
+        asked = d.instance.update(caller_of(d))
+        typer.echo(f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code")
+        return
     _run("UPDATE", s, update_steps(s))
     typer.echo("up to date; `debussy start` applies the ledger's migrations")
 

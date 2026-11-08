@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, cards=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, boards=…, cards=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
@@ -14,32 +14,36 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import card, instance, session
+from debussy import board, card, instance, session
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 
 
 @dataclass(frozen=True)
 class Debussy:
-    """The bricks, wired on one ledger (`sessions`, and `cards` above them: a card reads the sessions it owns), and the instance they
-    run for (`debussy.instance`: what runs, its versions, its session, its restart)."""
+    """The bricks, wired on one ledger (`sessions`; `boards` above them: a board owns its master; `cards` above both: a card reads the
+    sessions it owns and asks its board which state it may enter), and the instance they run for (`debussy.instance`: what runs, its
+    versions, its session, its restart)."""
 
     sessions: session.Sessions
+    boards: board.Boards
     cards: card.Cards
     instance: instance.Keeper
 
-    def sweep(self) -> dict[str, session.Swept]:
+    def sweep(self) -> dict[str, session.Swept | board.Synced]:
         """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
-        return {"sessions": self.sessions.sweep()}
+        return {"sessions": self.sessions.sweep(), "boards": self.boards.sync()}
 
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
+    boards = board.wire(ledger, s, sessions)
     return Debussy(
         sessions=sessions,
-        cards=card.wire(ledger, s, sessions),
+        boards=boards,
+        cards=card.wire(ledger, s, sessions, boards),
         instance=instance.wire(s, sessions),
     )
 

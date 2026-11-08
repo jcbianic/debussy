@@ -4,7 +4,7 @@ through a file of its state that `debussy start` watches."""
 import pytest
 
 from debussy import instance
-from debussy.instance.upkeep import NAME, RESTART, ROLE, Upkeep, brief
+from debussy.instance.upkeep import NAME, RESTART, ROLE, UPDATE, Upkeep, brief
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
@@ -34,6 +34,7 @@ def test_bare_there_is_nothing_to_keep(world):
         "problem": "",
         "changed": False,
         "restarting": False,
+        "updating": False,
     }
     for act in (lambda: world.instance.tell("x"), world.instance.restart):
         with pytest.raises(DomainError) as e:
@@ -110,3 +111,28 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
     (tmp_path / FILE).write_text(TOML)
     u = instance.wire(Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")}), world.sessions)
     assert u.restart().asked_at and (tmp_path / "st" / RESTART).is_file()
+
+
+# ---- the update, asked of the `debussy start` that runs
+
+
+def test_an_update_is_a_file_in_the_state_asked_by_the_director_alone(world, kept, tmp_path):
+    assert kept.update().asked_at == "2026-11-08T12:00:00Z"
+    assert (tmp_path / "state" / UPDATE).read_text() == "2026-11-08T12:00:00Z" and kept.state().updating is True
+    s = kept.tell("")  # even the instance's own session does not update Debussy: the Director does
+    with pytest.raises(DomainError) as e:
+        kept.update(Caller("session", s.session))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
+
+
+def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing_to_update(world, tmp_path):
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML)
+    installed = instance.wire(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions)
+    with pytest.raises(DomainError) as e:
+        installed.update()
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and not (tmp_path / "state" / UPDATE).exists()
+    with pytest.raises(DomainError) as e:
+        world.instance.update()
+    assert e.value.code == "NO_INSTANCE"

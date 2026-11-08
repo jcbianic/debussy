@@ -2,6 +2,7 @@
 
 GET    /cards?board=&state=&q=&limit=&offset=   a page of cards, newest first (limit: 50, at most 200), and how many match
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
+GET    /cards/board/{board}                     a board's cards in its columns, each with the states it may be moved to
 GET    /cards/{id}                              one card: its journal, the sessions it owns
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word
 DELETE /cards/{id}                              the card and its journal; 422 while a session is owned by it"""
@@ -14,7 +15,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.card import CardDetail, CardListing, CardView, Deleted, NewCard
+from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Deleted, NewCard
 from debussy.kernel.caller import DIRECTOR
 
 
@@ -34,6 +35,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
         return bricks().cards.create(body, DIRECTOR)
+
+    @r.get("/board/{board}", response_model=CardsOnBoard)
+    def cards_on_board(board: str) -> CardsOnBoard:
+        return bricks().cards.on_board(board)
 
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:
