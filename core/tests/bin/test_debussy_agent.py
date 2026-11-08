@@ -72,6 +72,73 @@ class Agent(unittest.TestCase):
         self.run_cli("agent", "spawn", "--role", "dev", "--model", "slow", "--item", "pr-1", "go")
         self.assertEqual(self.svc.calls[-1][3]["replay"], ("--model", "slow", "--item", "pr-1"))
 
+    def test_spawn_bad_amounts_are_2_and_start_nothing(self):
+        for flag in ("--budget", "--alert-usd"):
+            for amount in ("nan", "inf", "-inf", "-1", "-0.5", "beaucoup"):
+                with self.subTest(flag=flag, amount=amount):
+                    rc, out, err = self.run_cli("agent", "spawn", "--role", "dev", flag, amount, "go")
+                    self.assertEqual((rc, out), (2, ""))
+                    self.assertTrue(err)
+        self.assertEqual(self.svc.calls, [])
+
+    def test_spawn_alert_usd_keeps_the_old_syntax(self):
+        """`bin/guildery spawn --alert-usd` took digits with an optional fraction and nothing else."""
+        for amount in ("1e3", ".5", "+1", "0x10", "1,5"):
+            with self.subTest(amount=amount):
+                self.assertEqual(self.run_cli("agent", "spawn", "--role", "dev", "--alert-usd", amount, "go")[0], 2)
+        self.assertEqual(self.svc.calls, [])
+        self.assertEqual(self.run_cli("agent", "spawn", "--role", "dev", "--alert-usd", "0.75", "--budget", "0", "go")[0], 0)
+        kw = self.svc.calls[-1][3]
+        self.assertEqual((kw["alert_usd"], kw["budget_usd"]), (0.75, 0.0))
+
+    def test_spawn_an_empty_tools_list_is_kept_and_replayed(self):
+        """`--tools ""` is « no tools », not « all » (None): it reaches the service and the words a queued start is replayed with."""
+        self.run_cli("agent", "spawn", "--role", "dev", "--tools", "", "go")
+        kw = self.svc.calls[-1][3]
+        self.assertEqual((kw["tools"], kw["replay"]), ("", ("--tools", "")))
+        self.run_cli("agent", "spawn", "--role", "dev", "go")
+        kw = self.svc.calls[-1][3]
+        self.assertEqual((kw["tools"], kw["replay"]), (None, ()))
+        self.run_cli("agent", "spawn", "--role", "dev", "--tools", "read,write", "go")
+        self.assertEqual(self.svc.calls[-1][3]["replay"], ("--tools", "read,write"))
+
+    def test_spawn_replay_is_never_forced_and_makes_a_relative_cwd_absolute(self):
+        self.run_cli("agent", "spawn", "--role", "dev", "--force", "--force-unknown", "--cloud", "--cwd", "sub", "--dept", "ops", "go")
+        replay = self.svc.calls[-1][3]["replay"]
+        self.assertNotIn("--force", replay)
+        self.assertEqual(replay, ("--dept", "ops", "--cwd", f"{os.getcwd()}/sub", "--cloud", "--force-unknown"))
+        self.assertIs(self.svc.calls[-1][3]["force"], True)
+
+    def test_spawn_queued_is_accepted_hidden_and_passed_through(self):
+        rc, out, err = self.run_cli("agent", "spawn", "--role", "dev", "--queued", "entry-7", "go")
+        self.assertEqual((rc, out, err), (0, "run-1\n", ""))
+        kw = self.svc.calls[-1][3]
+        self.assertEqual(kw["queued"], "entry-7")
+        self.assertNotIn("--queued", kw["replay"])
+        self.assertNotIn("--queued", self.run_cli("agent", "spawn", "--help")[1])
+
+    def test_spawn_role_starting_with_a_dash_is_refused(self):
+        for role in ("-x", "--force"):
+            with self.subTest(role=role):
+                rc, out, err = self.run_cli("agent", "spawn", f"--role={role}", "go")
+                self.assertEqual((rc, out), (2, ""))
+                self.assertIn("role", err)
+        self.assertEqual(self.svc.calls, [])
+
+    def test_spawn_strips_the_release_prefix_once(self):
+        self.run_cli("agent", "spawn", "--role", "dev", "--release", "release/v2", "go")
+        self.assertEqual(self.svc.calls[-1][3]["release"], "v2")
+        self.assertEqual(self.svc.calls[-1][3]["replay"], ("--release", "v2"))
+
+    def test_spawn_request_is_one_shape_for_every_entry(self):
+        from guildery.service.agent_ops import Spawn
+        schema = Spawn.model_json_schema()
+        self.assertEqual((schema["required"], schema["additionalProperties"]), (["role"], False))
+        self.assertEqual(Spawn.model_validate_json('{"role": "dev", "release": "release/v3", "tools": ""}').release, "v3")
+        for bad in ('{"role": "dev", "oops": 1}', '{"role": ""}', '{"role": "dev", "budget": -1}', '{"role": "dev", "effort": "enorme"}'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                Spawn.model_validate_json(bad)
+
     def test_spawn_prompt_file(self):
         f = self.home / "p.txt"
         f.write_text("depuis un fichier")

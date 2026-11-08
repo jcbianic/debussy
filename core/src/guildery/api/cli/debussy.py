@@ -24,11 +24,11 @@ from typing import Annotated, Callable, Iterable, Mapping, Optional, Sequence, T
 import pydantic
 import typer
 
-from guildery.service.agent_ops import Tell
+from guildery.service.agent_ops import Spawn, Tell
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.switches import supervisor_refusal
 
-from .guildery import _HEADER, _refresh_quota
+from ._agent_common import _HEADER, _refresh_quota
 
 app = typer.Typer(name="debussy", help="The Guildery's agents' command line.", no_args_is_help=True, add_completion=False,
                   context_settings={"help_option_names": ["-h", "--help"]})
@@ -88,7 +88,7 @@ def spawn(
     effort: Annotated[str, typer.Option(help=f"Claude Code's --effort: {'|'.join(EFFORTS)}.")] = "",
     cwd: Annotated[str, typer.Option(help="Working directory (default: the Guildery's home).")] = "",
     budget: Annotated[Optional[float], typer.Option(help="Per-session cap in USD (Claude Code's --max-budget-usd).")] = None,
-    alert_usd: Annotated[Optional[float], typer.Option("--alert-usd", help="Past this, alert the governor once; never stops it.")] = None,
+    alert_usd: Annotated[Optional[str], typer.Option("--alert-usd", help="Past this, alert the governor once; never stops it.")] = None,
     tools: Annotated[Optional[str], typer.Option(help='The tools it may use, comma-separated ("read,write"; "": none).')] = None,
     resume: Annotated[str, typer.Option(help="Continue this session in place instead of starting one.")] = "",
     thread: Annotated[str, typer.Option(help="The bridge thread it works for.")] = "",
@@ -98,13 +98,13 @@ def spawn(
     cloud: Annotated[bool, typer.Option("--cloud", help="A builder in Claude Code's cloud.")] = False,
     force: Annotated[bool, typer.Option("--force", help="Spawn even ahead of weekly pace; never lifts a PAUSE or NO_BUILD.")] = False,
     force_unknown: Annotated[bool, typer.Option("--force-unknown", help="Spawn even when the quota is unknown.")] = False,
+    queued: Annotated[str, typer.Option("--queued", hidden=True, help="The queue entry this start replays (spawn-drain).")] = "",
 ) -> None:
     """Start a session of ROLE on a prompt and print its id."""
     c = _ctx(ctx)
-    if not role or role.startswith("-"):
-        raise typer.BadParameter("required, and must not start with '-'", param_hint="--role")
-    if effort and effort not in EFFORTS:
-        raise typer.BadParameter(f"{effort}: one of {'|'.join(EFFORTS)}", param_hint="--effort")
+    req = Spawn(role=role, model=model, effort=effort, cwd=cwd, budget=budget, alert_usd=alert_usd, tools=tools, resume=resume,
+                thread=thread, items=tuple(item or ()), release=release, dept=dept, cloud=cloud, force=force,
+                force_unknown=force_unknown, queued=queued)   # the rules (agent_ops.Spawn) before anything is read or started
     if prompt_file is not None:
         try:
             text = prompt_file.read_text(encoding="utf-8", errors="replace")
@@ -112,35 +112,15 @@ def spawn(
             raise SessionError(f"{prompt_file}: {e.strerror}", 1) from None
     else:
         text = " ".join(prompt or [])
-    items = tuple(item or ())
     svc = c.svc()
-    if resume:
-        resume = svc.output(resume, steps=0, settle=False).session.id
+    if req.resume:
+        req = req.model_copy(update={"resume": svc.output(req.resume, steps=0, settle=False).session.id})
     _refresh_quota(c.home, c.environ)
-    s = svc.open(role, text, cwd=cwd, model=model, effort=effort, budget_usd=budget, alert_usd=alert_usd, tools=tools, thread=thread,
-                 items=items, release=release.removeprefix("release/"), dept=dept, resume=resume, force=force,
-                 force_unknown=force_unknown, cloud=cloud, replay=_replay(locals()))
+    s = svc.open(req.role, text, cwd=req.cwd, model=req.model, effort=req.effort, budget_usd=req.budget, alert_usd=req.alert_usd,
+                 tools=req.tools, thread=req.thread, items=req.items, release=req.release, dept=req.dept, resume=req.resume,
+                 force=req.force, force_unknown=req.force_unknown, cloud=req.cloud, queued=req.queued,
+                 replay=req.replay(os.getcwd()))
     c.out.write(s.id + "\n")
-
-
-def _replay(o: Mapping) -> tuple[str, ...]:
-    """The words a queued start is replayed with. `bin/spawn-drain` still replays through `bin/guildery spawn`, so they are that
-    command's words until the drain speaks debussy (ADR 0011 plan, step 3)."""
-    w: list[str] = []
-    for flag, key in (("--model", "model"), ("--effort", "effort"), ("--budget", "budget"), ("--tools", "tools"),
-                      ("--alert-usd", "alert_usd"), ("--thread", "thread"), ("--dept", "dept")):
-        if o[key] not in ("", None):
-            w += [flag, str(o[key])]
-    if o["cwd"]:
-        w += ["--cwd", o["cwd"] if o["cwd"].startswith("/") else f"{os.getcwd()}/{o['cwd']}"]
-    if o["resume"]:
-        w += ["--resume", o["resume"]]
-    if o["release"]:
-        w += ["--release", o["release"]]
-    for i in o["items"]:
-        w += ["--item", i]
-    w += [f for f, k in (("--cloud", "cloud"), ("--force-unknown", "force_unknown")) if o[k]]
-    return tuple(w)
 
 
 @agent.command()

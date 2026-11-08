@@ -35,7 +35,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional, Sequence, TextIO
@@ -48,6 +47,7 @@ from guildery.service.sessions import EFFORTS, SessionError, Sessions
 from guildery.service.switches import caller_role, supervisor_refusal, tree_settings
 
 from . import _incidents, _postmortems, _supervise
+from ._agent_common import _HEADER, _refresh_quota
 
 if TYPE_CHECKING:   # imported in the `supervise` and `incidents` branches: ~50 ms off every other call (review 2 Q6)
     from guildery.service.supervise_verbs import SupervisorVerbs
@@ -182,7 +182,6 @@ Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE for a Guildery car
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
-_HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
 class _Usage(Exception):
@@ -612,14 +611,6 @@ def _spawn(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) 
                  force=o["force"], force_unknown=o["force_unknown"], cloud=o["cloud"], queued=o["queued"], replay=tuple(replay))
     out.write(s.id + "\n")
     return 0
-
-
-def _refresh_quota(code_root: Path, env: Mapping[str, str]) -> None:
-    """`bin/usage` reads the quota, and fetches it when its cache is stale (what `usage check` did for the bash spawn)."""
-    try:
-        subprocess.run([str(code_root / "bin/usage"), "--json"], capture_output=True, stdin=subprocess.DEVNULL, timeout=60, env=dict(env))
-    except (OSError, subprocess.SubprocessError):
-        pass
 
 
 # ------------------------------------------------------------------ the other verbs

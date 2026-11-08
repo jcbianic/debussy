@@ -237,6 +237,7 @@
   "src/guildery/service/agent_ops.py": ["tests/bin/test_debussy_agent.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/debussy.py": ["tests/bin/test_debussy_agent.py", "tests/bin/test_debussy_guards.py", "tests/test_architecture.py"],
   "src/guildery/service/_session_mirror.py": ["tests/guildery/test_sessions_ledger.py", "tests/guildery/test_sessions.py", "tests/test_architecture.py"],
+  "src/guildery/api/cli/_agent_common.py": ["tests/bin/test_debussy_agent.py", "tests/bin/test_guildery_ps.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/land.py": ["tests/guildery/test_land.py", "tests/test_land.py", "tests/test_architecture.py"],
   "src/guildery/domain/testrun.py": [
    "tests/bin/test_auto_merge.py",
