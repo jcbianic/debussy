@@ -74,6 +74,17 @@ def test_the_context_is_the_latest_usage_with_a_default_window():
     assert d.context is not None and (d.context.used, d.context.window) == (50_000, DEFAULT_WINDOW)
 
 
+def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goes():
+    opus, sonnet = Init(model="claude-opus-x"), Init(model="claude-sonnet-y")
+    done = (1, tr(init=opus, usage=Usage(used=50_000, window=1_000_000)))
+    d = digest([done, (2, tr(init=opus, usage=Usage(used=60_000)))])  # run 2 goes on: no `result`, no window yet
+    assert d.context is not None and (d.context.used, d.context.window, d.context.model) == (60_000, 1_000_000, "claude-opus-x")
+    d = digest([done, (2, tr(init=sonnet, usage=Usage(used=60_000)))])  # another model: its window is not known yet
+    assert d.context is not None and (d.context.window, d.context.model) == (DEFAULT_WINDOW, "claude-sonnet-y")
+    d = digest([done, (2, tr(init=Init(mode="bypassPermissions")))])  # a run that used nothing changes nothing
+    assert d.context is not None and (d.context.used, d.context.model) == (50_000, "claude-opus-x")
+
+
 def test_nothing_traced_digests_to_nothing():
     d = digest([])
     assert (d.runs, d.changes, d.skills, d.connectors, d.access, d.context) == ([], [], [], [], None, None)

@@ -107,7 +107,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
     files: dict[str, _Acc] = {}
     skills: dict[str, list[int]] = {}
     tools: Counter[str] = Counter()
-    init, usage = Init(), Usage()
+    init, used, window, model = Init(), 0, 0, ""
     for r, t in runs:
         for e in t.edits:
             f = files.setdefault(e.path, _Acc())
@@ -124,10 +124,12 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
                 skills.setdefault(c.skill, []).append(r.n)
         if t.init.mode or t.init.servers or t.init.tools:
             init = t.init
-        if t.usage.used:
-            usage = t.usage
+        if t.usage.used:  # a run goes on without its window (it comes with `result`): the last one of the same model holds
+            served = t.init.model or model
+            window = t.usage.window or (window if served == model else 0)
+            used, model = t.usage.used, served
     calls = Counter(c.name.split("__")[1] for _, t in runs for c in t.calls if c.name.startswith("mcp__") and c.name.count("__") >= 2)
-    window = usage.window or (DEFAULT_WINDOW if usage.used else 0)
+    window = window or DEFAULT_WINDOW
     return Trace(
         session=session,
         runs=[TracedRun(id=r.id, n=r.n, says=list(t.says), tools=[ToolView.model_validate(c) for c in t.calls]) for r, t in runs],
@@ -136,7 +138,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
         connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],
         access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
-        context=ContextView(used=usage.used, window=window) if usage.used else None,
+        context=ContextView(used=used, window=window, model=model) if used else None,
     )
 
 
