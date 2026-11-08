@@ -70,9 +70,19 @@ cd core/console && pnpm lint && pnpm test && pnpm exec nuxt typecheck && pnpm e2
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/`.
+
+### Session, Card and Board: the map
+
+The three bricks are being defined one after the other (Session, then Card, then Board) on the wayfinder map
+[jcbianic/guildery#131](https://github.com/jcbianic/guildery/issues/131): its *Decisions so far* is the state of the design, its tickets
+are where each question is settled with the Director. The research notes behind them are in `docs/research/` (the owner model against
+the first session CLI: `session-owner-gaps.md`; where the core wires the meaning of the stages: `sens-des-etapes-cable-dans-le-core.md`;
+the former engine's supervisors, release circuit and transition rules). A term or a decision settled there lands in `docs/GLOSSARY.md`
+or `docs/adr/` through a pull request against `v5`, after the Director confirms it.
+`docs/operating/session-module.md` is the former six-verb design: on the verbs, ADR 0013 (amended) wins.
 
 ## Agent skills
 
