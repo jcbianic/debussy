@@ -6,7 +6,7 @@ import type {
 
 type Base = Omit<CardDetail, "runs">; // détail sans les runs (ajoutés par lot4)
 type FlowStep = Exclude<StepId, "rejected" | "closed">;
-const FLOW: FlowStep[] = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered"];
+const FLOW: FlowStep[] = ["framing", "awaiting-verdict", "building", "review", "delivering", "delivered"];
 
 // ─── Petits constructeurs ─────────────────────────────────────────────────────────────────────
 const T = (i: number, o: number, c: number): Tokens => ({ in: i, out: o, cache: c });
@@ -45,7 +45,7 @@ const estimate = (step: FlowStep): { min: number; tk: Tokens } => ({
   "awaiting-verdict": { min: 30, tk: ZERO },
   building: { min: 18, tk: T(150_000, 28_000, 680_000) },
   review: { min: 8, tk: T(60_000, 8_000, 300_000) },
-  landing: { min: 4, tk: T(10_000, 2_000, 40_000) },
+  delivering: { min: 4, tk: T(10_000, 2_000, 40_000) },
   delivered: { min: 0, tk: ZERO },
 })[step];
 
@@ -61,7 +61,7 @@ const si0142 = (): Base => ({
     S("awaiting-verdict", "now", 38, 38),
     S("building", "planned", 16, 0, T(150_000, 26_000, 660_000)),
     S("review", "planned", 8, 0, T(58_000, 8_000, 280_000)),
-    S("landing", "planned", 4, 0, T(10_000, 2_000, 40_000)),
+    S("delivering", "planned", 4, 0, T(10_000, 2_000, 40_000)),
     S("delivered", "planned", 0, 0),
   ],
   questions: [
@@ -198,7 +198,7 @@ const si0142 = (): Base => ({
       N("n-c2", "cadrage", "Cadrage v2", "cadrage", "framing", "done", 2, { sessionId: "s-8845", startedMin: 41, durationMin: 3, tokens: CADRAGE_V2, turns: 11 }),
       N("n-b", "build", "Construction", "dev-debussy", "building", "planned", 3),
       N("n-r", "review", "Review", "review", "review", "planned", 4),
-      N("n-l", "landing", "Atterrissage", "debussy", "landing", "planned", 5),
+      N("n-l", "delivering", "Livraison", "debussy", "delivering", "planned", 5),
     ],
     edges: [
       { id: "e1", from: "n-orch", to: "n-c1",
@@ -240,7 +240,7 @@ const si0139 = (): Base => ({
     S("awaiting-verdict", "done", 52, 52),
     S("building", "now", 14, 0, B39),
     S("review", "planned", 8, 0, T(60_000, 8_000, 300_000)),
-    S("landing", "planned", 4, 0, T(10_000, 2_000, 40_000)),
+    S("delivering", "planned", 4, 0, T(10_000, 2_000, 40_000)),
     S("delivered", "planned", 0, 0),
   ],
   questions: [
@@ -299,7 +299,7 @@ const si0139 = (): Base => ({
       N("n-c", "cadrage", "Cadrage v1", "cadrage", "framing", "done", 1, { sessionId: "s-8832", startedMin: 71, durationMin: 5, tokens: C39, turns: 12 }),
       N("n-b", "build", "Construction", "dev-debussy", "building", "waiting-human", 2, { sessionId: "s-8847", startedMin: 14, durationMin: 14, tokens: B39, turns: 11 }),
       N("n-r", "review", "Review", "review", "review", "planned", 3),
-      N("n-l", "landing", "Atterrissage", "debussy", "landing", "planned", 4),
+      N("n-l", "delivering", "Livraison", "debussy", "delivering", "planned", 4),
     ],
     edges: [
       { id: "e1", from: "n-orch", to: "n-c", sent: { atMin: 71, summary: "Brief : alerte de quota", payload: "Problème décrit : prévenir avant que le quota 7 j ne soit atteint.\nProduis un cadrage court." },
@@ -335,7 +335,7 @@ const si0141 = (): Base => ({
     S("awaiting-verdict", "done", 33, 33),
     S("building", "now", 52, 0, B41),
     S("review", "planned", 8, 0, T(60_000, 8_000, 300_000)),
-    S("landing", "planned", 4, 0, T(10_000, 2_000, 40_000)),
+    S("delivering", "planned", 4, 0, T(10_000, 2_000, 40_000)),
     S("delivered", "planned", 0, 0),
   ],
   questions: [],
@@ -377,7 +377,7 @@ const si0141 = (): Base => ({
       N("n-c", "cadrage", "Cadrage v1", "cadrage", "framing", "done", 1, { sessionId: "s-8822", startedMin: 89, durationMin: 4, tokens: C41, turns: 10 }),
       N("n-b", "build", "Construction", "dev-debussy", "building", "running", 2, { sessionId: "s-8841", startedMin: 52, durationMin: 52, tokens: B41, turns: 39 }),
       N("n-r", "review", "Review", "review", "review", "planned", 3),
-      N("n-l", "landing", "Atterrissage", "debussy", "landing", "planned", 4),
+      N("n-l", "delivering", "Livraison", "debussy", "delivering", "planned", 4),
     ],
     edges: [
       { id: "e1", from: "n-orch", to: "n-c", sent: { atMin: 89, summary: "Brief : message de décalage", payload: "Signal : le message de décalage v1 est trop long pour la barre de menu." },
@@ -407,13 +407,13 @@ const B37 = T(150_000, 28_000, 720_000);
 const R37 = T(70_000, 9_000, 320_000);
 const si0137 = (): Base => ({
   task: "si-0137",
-  description: "Relâcher le verrou d'atterrissage quand la fusion échoue, pour que la file suivante ne reste pas bloquée.",
+  description: "Relâcher le verrou de livraison quand la fusion échoue, pour que la file suivante ne reste pas bloquée.",
   steps: [
     S("framing", "done", 7, 0, C37),
     S("awaiting-verdict", "done", 41, 41),
     S("building", "done", 17, 0, B37),
     S("review", "now", 21, 0, R37),
-    S("landing", "planned", 4, 0, T(10_000, 2_000, 40_000)),
+    S("delivering", "planned", 4, 0, T(10_000, 2_000, 40_000)),
     S("delivered", "planned", 0, 0),
   ],
   questions: [],
@@ -444,15 +444,15 @@ const si0137 = (): Base => ({
   ),
   evidence: {
     tests: [
-      { id: "t1", suite: "landing", title: "fusionne et relâche le verrou", status: "pass", durationMs: 12 },
-      { id: "t2", suite: "landing", title: "relâche le verrou si la fusion échoue", status: "pass", durationMs: 9 },
-      { id: "t3", suite: "landing", title: "reprend un atterrissage interrompu", status: "pass", durationMs: 15 },
+      { id: "t1", suite: "delivering", title: "fusionne et relâche le verrou", status: "pass", durationMs: 12 },
+      { id: "t2", suite: "delivering", title: "relâche le verrou si la fusion échoue", status: "pass", durationMs: 9 },
+      { id: "t3", suite: "delivering", title: "reprend une livraison interrompue", status: "pass", durationMs: 15 },
     ],
     captures: [
       { id: "c1", kind: "result", title: "Checks de la PR #201", ref: "#201", caption: "gh pr checks 201 · simulé",
         lines: ["$ gh pr checks 201", "test        pass   1m12s", "typecheck   pass   0m41s", "lint        pass   0m18s"] },
       { id: "c2", kind: "result", title: "Test de contrat : verrou relâché en échec", ref: "s-8838", caption: "Session s-8838 · simulé",
-        lines: ["$ npm test -- landing", " ✓ fusionne et relâche le verrou (12 ms)", " ✓ relâche le verrou si la fusion échoue (9 ms)", " ✓ reprend un atterrissage interrompu (15 ms)", "", "3 passés · verrou libre après échec : oui"] },
+        lines: ["$ npm test -- landing", " ✓ fusionne et relâche le verrou (12 ms)", " ✓ relâche le verrou si la fusion échoue (9 ms)", " ✓ reprend une livraison interrompue (15 ms)", "", "3 passés · verrou libre après échec : oui"] },
     ],
     journal: [{ id: "e-2811", at: "28 oct. 10:09", text: "Session s-8838 (review) démarrée sur la PR #201" }],
   },
@@ -462,10 +462,10 @@ const si0137 = (): Base => ({
       N("n-c", "cadrage", "Cadrage v2", "cadrage", "framing", "done", 1, { sessionId: "s-8820", startedMin: 86, durationMin: 7, tokens: C37, turns: 18 }),
       N("n-b", "build", "Construction", "dev-debussy", "building", "done", 2, { sessionId: "s-8832", startedMin: 38, durationMin: 17, tokens: B37, turns: 33 }),
       N("n-r", "review", "Review", "review", "review", "running", 3, { sessionId: "s-8838", startedMin: 21, durationMin: 21, tokens: R37, turns: 14 }),
-      N("n-l", "landing", "Atterrissage", "debussy", "landing", "planned", 4),
+      N("n-l", "delivering", "Livraison", "debussy", "delivering", "planned", 4),
     ],
     edges: [
-      { id: "e1", from: "n-orch", to: "n-c", sent: { atMin: 86, summary: "Brief : verrou bloqué", payload: "Signal : un verrou d'atterrissage reste pris après un échec de fusion." },
+      { id: "e1", from: "n-orch", to: "n-c", sent: { atMin: 86, summary: "Brief : verrou bloqué", payload: "Signal : un verrou de livraison reste pris après un échec de fusion." },
         returned: { atMin: 79, summary: "Cadrage v2 : try/finally" } },
       { id: "e2", from: "n-orch", to: "n-b", sent: { atMin: 38, summary: "Appliquer le cadrage validé" },
         returned: { atMin: 21, summary: "PR #201 ouverte, tests verts", payload: "Fusion dans un try/finally.\nUn test couvre l'échec de fusion." } },
@@ -499,7 +499,7 @@ const si0133 = (): Base => ({
     S("awaiting-verdict", "done", 24, 24),
     S("building", "done", 8, 0, B33),
     S("review", "done", 2, 0, R33),
-    S("landing", "done", 2, 0, L33),
+    S("delivering", "done", 2, 0, L33),
     S("delivered", "done", 0, 0),
   ],
   questions: [],
@@ -546,7 +546,7 @@ const si0133 = (): Base => ({
       N("n-c", "cadrage", "Cadrage v1", "cadrage", "framing", "done", 1, { sessionId: "s-8819", startedMin: 241, durationMin: 5, tokens: C33, turns: 9 }),
       N("n-b", "build", "Construction", "dev-debussy", "building", "done", 2, { sessionId: "s-8830", startedMin: 210, durationMin: 8, tokens: B33, turns: 28 }),
       N("n-r", "review", "Review", "review", "review", "done", 3, { sessionId: "s-8831", startedMin: 202, durationMin: 2, tokens: R33, turns: 8 }),
-      N("n-l", "landing", "Atterrissage", "debussy", "landing", "done", 4, { startedMin: 200, durationMin: 2, tokens: L33, turns: 4 }),
+      N("n-l", "delivering", "Livraison", "debussy", "delivering", "done", 4, { startedMin: 200, durationMin: 2, tokens: L33, turns: 4 }),
     ],
     edges: [
       { id: "e1", from: "n-orch", to: "n-c", sent: { atMin: 241, summary: "Brief : chemin avec espace" }, returned: { atMin: 236, summary: "Cadrage v1 : décoder l'URL" } },
@@ -557,8 +557,8 @@ const si0133 = (): Base => ({
   },
   journal: [
     J(190, "delivered", "Debussy", "step", "Livré en production · délai 12 min"),
-    J(190, "landing", "Debussy", "pr", "PR #196 fusionnée, vérification réussie", "#196"),
-    J(200, "landing", "Debussy", "step", "Atterrissage commencé"),
+    J(190, "delivering", "Debussy", "pr", "PR #196 fusionnée, vérification réussie", "#196"),
+    J(200, "delivering", "Debussy", "step", "Livraison commencé"),
     J(200, "review", "review", "message", "Aucune remarque bloquante.", "s-8831"),
     J(202, "review", "Debussy", "session", "Session s-8831 démarrée · profil review", "s-8831"),
     J(202, "building", "Debussy", "pr", "PR #196 ouverte, checks verts", "#196"),
@@ -587,7 +587,7 @@ function generic(card: Card): Base {
     framing: 4 + (seed % 5), "awaiting-verdict": 20 + ((seed >> 2) % 70),
     building: card.step === "delivered" ? Math.round(dm * 0.5) : 12 + ((seed >> 4) % 14),
     review: card.step === "delivered" ? Math.round(dm * 0.3) : 6 + ((seed >> 3) % 6),
-    landing: card.step === "delivered" ? dm - Math.round(dm * 0.5) - Math.round(dm * 0.3) : 3 + ((seed >> 5) % 3),
+    delivering: card.step === "delivered" ? dm - Math.round(dm * 0.5) - Math.round(dm * 0.3) : 3 + ((seed >> 5) % 3),
     delivered: 0,
   };
   const jitter = (t: Tokens, n: number): Tokens => { const f = 0.9 + ((seed >> n) % 21) / 100; return T(Math.round(t.in * f), Math.round(t.out * f), Math.round(t.cache * f)); };
@@ -633,7 +633,7 @@ function generic(card: Card): Base {
   if (!rejected) nodes.push(
     node("n-b", "build", "Construction", "dev-debussy", "building", 2, 2, buildId),
     node("n-r", "review", "Review", "review", "review", 3, 3, reviewId),
-    node("n-l", "landing", "Atterrissage", "debussy", "landing", 4, 4),
+    node("n-l", "delivering", "Livraison", "debussy", "delivering", 4, 4),
   );
   const planned = (id: string) => nodes.find((n) => n.id === id)?.state === "planned";
   const edges: GraphEdge[] = [{
@@ -649,7 +649,7 @@ function generic(card: Card): Base {
     edges.push(
       e("e2", "n-orch", "n-b", "Appliquer le cadrage validé", card.pr ? `PR #${card.pr.n} ouverte` : "Construction terminée", "building"),
       e("e3", "n-b", "n-r", "PR + diff à relire", "Aucune remarque bloquante", "review"),
-      e("e4", "n-r", "n-l", "PR relue, checks verts : fusionner", "Fusionnée, vérifiée", "landing"),
+      e("e4", "n-r", "n-l", "PR relue, checks verts : fusionner", "Fusionnée, vérifiée", "delivering"),
     );
   }
 
@@ -701,7 +701,7 @@ function generic(card: Card): Base {
   if (k >= 2 && card.pr) add((starts.building ?? 0) + Math.round(tokOf("building").min * 0.7), "building", "Debussy", "pr", `PR #${card.pr.n} ouverte${card.pr.state === "draft" ? " (brouillon)" : ""}`, `#${card.pr.n}`);
   if (card.blocker && questions[0]) j.push(J(questions[0].atMin, "building", "dev-debussy", "question", questions[0].text, "q1"));
   if (k >= 3) { add(starts.review ?? 0, "review", "Debussy", "session", `Session ${reviewId} démarrée · profil review`, reviewId); add(starts.review ?? 0, "review", "Debussy", "step", "Review commencée"); }
-  if (k >= 4) add(starts.landing ?? 0, "landing", "Debussy", "step", "Atterrissage : fusion et vérification");
+  if (k >= 4) add(starts.delivering ?? 0, "delivering", "Debussy", "step", "Livraison : fusion et vérification");
   if (k >= 5) add(starts.delivered ?? 0, "delivered", "Debussy", "step", `Livré en production${card.deliveryMin ? ` · délai ${card.deliveryMin} min` : ""}`);
   j.sort((a, b) => a.atMin - b.atMin);
 
@@ -723,10 +723,10 @@ const HAND: Record<string, { step: StepId; make: () => Base }> = {
   "si-0133": { step: "delivered", make: si0133 },
 };
 
-// Post-mortem : seulement en atterrissage ou livré. Textes écrits pour si-0133 et si-0135, déduits des chiffres pour les autres.
+// Post-mortem : seulement en livraison ou livré. Textes écrits pour si-0133 et si-0135, déduits des chiffres pour les autres.
 const TARGET_MIN = 15;
 function postmortemFor(card: Card, d: Base): Postmortem | undefined {
-  if (card.step !== "landing" && card.step !== "delivered") return undefined;
+  if (card.step !== "delivering" && card.step !== "delivered") return undefined;
   const expected = card.framing?.fields.expectedEffect ?? "Effet attendu non renseigné au cadrage.";
   const cost = r2(d.steps.reduce((a, s) => a + s.cost, 0));
   const dm = card.deliveryMin ?? 0;
@@ -821,7 +821,7 @@ const runsFor = (card: Card): TestRun[] => {
     ];
     case "si-0133": return [R({ id: "r-0133-1", label: "Suite complète", commit: "9c4a1e6", trigger: "push", state: "pass", startedMin: 215, durationSec: 31, suites: [["chemins", 11], ["contrat", 9]] })];
   }
-  if (["building", "review", "landing", "delivered"].includes(card.step)) {
+  if (["building", "review", "delivering", "delivered"].includes(card.step)) {
     const seed = hash(card.task); const a = 10 + (seed % 14); const b = 6 + ((seed >> 3) % 8);
     return [R({ id: `r-${card.task}-1`, label: "Suite complète", commit: hex(seed), trigger: card.step === "review" ? "review" : "push", state: "pass", startedMin: Math.max(2, Math.min(card.sinceMin, 6 + (seed % 20))), durationSec: 24 + (seed % 30), suites: [["unitaires", a], ["contrat", b]] })];
   }

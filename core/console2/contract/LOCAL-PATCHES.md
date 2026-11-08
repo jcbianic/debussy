@@ -191,7 +191,7 @@ qui n'écrit pas de note ne les sert jamais, une console qui ne les connaît pas
 Le board et la fiche ne savaient pas qu'une carte est orchestrée : ni son mode, ni la phase de son journal, ni pourquoi elle attend. `CardView.orchestrated` (absent
 pour une carte classique) porte `phase` (la dernière `phase` du journal), `why` et `who` (ce que le moteur dit de son état, `ProposalFlow._orch_why`), `awaiting` (le
 Director est attendu : question ouverte, cadrage à trancher) et `validating` (une demande de validation est ouverte), `agents` : sous-agents actifs du run card-<id> en cours (absent sinon), lus au recalcul du snapshot. L'étape d'une carte orchestrée est celle du moteur
-(`Card.step`) ; son journal `ready` la range à « En atterrissage ». Additif : un champ optionnel. La commande `message` (déjà dans le contrat vendu) est annoncée
+(`Card.step`) ; son journal `ready` la range à « En livraison ». Additif : un champ optionnel. La commande `message` (déjà dans le contrat vendu) est annoncée
 dans `Snapshot.capabilities` ; la passerelle la refuse en 409 sur une carte classique, et la console ne l'offre que pour une carte qui sert `exchanges`.
 
 Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orchestrated`). Additif : aucun champ existant n'est modifié.
@@ -316,8 +316,8 @@ Fichier : `console2/contract/contract/card.ts` (`CardView.orchestrated`). Additi
 
 Le journal d'une carte orchestrée n'avait aucune durée. La passerelle lit le journal (`exchanges.thread_of`), les runs `card-<id>`, les événements `land.*` d'`improve-<id>` et les
 sous-agents (nœuds d'agent de `dag.dag_view`), les passe au lecteur pur `guildery.domain.card_time.timeline`, et sert le résultat en `CardDetailView.timeline` : la carte et chacune de
-ses phases (cadrage, conception, plan, implémentation, revue, preuves, validation, atterrissage, « autre » pour un journal ancien) coupées en trois temps (`workSec`, `waitSec` =
-l'attente du Director, `systemSec`), leur coût, les essais d'atterrissage, les attentes, les sous-agents et les signaux de friction. Additif : un champ optionnel et ses types ; absent
+ses phases (cadrage, conception, plan, implémentation, revue, preuves, validation, livraison, « autre » pour un journal ancien) coupées en trois temps (`workSec`, `waitSec` =
+l'attente du Director, `systemSec`), leur coût, les essais de livraison, les attentes, les sous-agents et les signaux de friction. Additif : un champ optionnel et ses types ; absent
 pour une carte classique ou sans journal armé, un cœur qui ne le sert pas l'omet et la console retombe sur le journal d'avant.
 
 Fichier : `console2/contract/contract/detail.ts` (première ligne, `Timeline*View`, `CardDetailView.timeline`). Aucun champ existant n'est modifié.
@@ -337,7 +337,7 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `Timeline*Vie
 ## 19. Le temps et le coût cumulés d'une carte (`CardView.total`), 2026-11-06 (proposition 2026-11-06-d12)
 
 La tuile d'une carte ne disait ni depuis quand elle vit ni ce qu'elle a coûté : il fallait ouvrir la fiche. La passerelle les tire de ce qu'elle lit déjà. `since` : le dépôt de l'idée (le `since`
-de la carte du board, pas l'entrée dans l'étape courante) ; `until` : l'atterrissage (`done_at`), pour une carte livrée seulement ; `costUsd` : la somme des coûts connus des runs de la carte
+de la carte du board, pas l'entrée dans l'étape courante) ; `until` : la livraison (`done_at`), pour une carte livrée seulement ; `costUsd` : la somme des coûts connus des runs de la carte
 (`improve-<id>`, `card-<id>` et les sessions du fil `proposal-<id>`), une reprise de session comptée une fois (`guildery.domain.card_time`) ; absent quand aucun run n'a de coût connu (jamais 0).
 Rien de l'horloge n'y entre : le snapshot reste stable, la console calcule la durée de `since` à `until` ou à maintenant. Additif : un champ optionnel ; absent, la tuile n'affiche rien de plus.
 
@@ -365,4 +365,22 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orche
 @@ CardView, orchestrated
 -  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true };
 +  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true; parent?: string; children?: string[] };
+```
+
+## 21. Le vocabulaire de livraison (`CardJournalKind`, `DiffView.source`, phase `livraison`), 2026-11-08
+
+Le mot « atterrissage » / `landing` / `landed` quitte la console : la carte est livrée (`card <id> delivered`, événement `card.delivered`). Trois endroits du contrat vendu portaient l'ancien mot et
+sont Guildery : `CardJournalKind` (le genre d'une ligne du journal de la fiche) `"landing"` devient `"delivery"` ; `DiffView.source` `"landed"` devient `"delivered"` ; le commentaire de
+`TimelinePhaseView.label` et de `Edge` nomme la phase `livraison` (le moteur écrit `livraison` ; l'ancien label `atterrissage` des journaux existants se lit comme elle). Le reste de
+l'amont (commentaires génériques de `card.ts`, noms d'événements amont `landing.succeeded`) est laissé tel quel. Le résultat « landed » du créneau d'un superviseur (`outcome`) est une valeur
+stockée : inchangé.
+
+Fichiers : `console2/contract/contract/detail.ts` (trois lignes).
+
+```diff
+@@ contract/detail.ts
+-export type CardJournalKind = "framing" | "verdict" | "build" | "review" | "landing" | "session" | ...
++export type CardJournalKind = "framing" | "verdict" | "build" | "review" | "delivery" | "session" | ...
+-  source: "branch" | "landed";
++  source: "branch" | "delivered";
 ```

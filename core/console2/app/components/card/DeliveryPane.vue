@@ -84,7 +84,7 @@ const reviewLine = (it: BuildIterationView) => {
       <div class="delay">
         <template v-if="elapsedMin !== undefined">
           <p class="line num"><b>{{ minutes(elapsedMin) }}</b>
-            {{ doneMin !== undefined ? "du go à l'atterrissage" : "depuis le go, en cours" }}<template v-if="targetMin !== undefined"> · cible {{ minutes(targetMin) }}<span v-if="late" class="over"> (dépassée)</span></template></p>
+            {{ doneMin !== undefined ? "du go à la livraison" : "depuis le go, en cours" }}<template v-if="targetMin !== undefined"> · cible {{ minutes(targetMin) }}<span v-if="late" class="over"> (dépassée)</span></template></p>
           <span v-if="targetMin !== undefined" class="track" role="img" :aria-label="`Délai de livraison ${minutes(elapsedMin)} pour une cible de ${minutes(targetMin)}`"><span class="fill" :data-late="late || undefined" :style="{ width: fill + '%' }" /><span class="mark" :style="{ left: mark + '%' }" /></span>
         </template>
         <p v-else class="line">Pas de go enregistré : le délai de livraison court à partir du go.</p>
@@ -117,7 +117,7 @@ const reviewLine = (it: BuildIterationView) => {
     <div v-else class="empty">
       <UIcon name="i-lucide-rocket" class="size-6" />
       <p><b>Pas encore de livraison</b></p>
-      <p>Elle commence au go : itérations de build et leurs tests, review, puis atterrissage.</p>
+      <p>Elle commence au go : itérations de build et leurs tests, review, puis livraison.</p>
     </div>
   </section>
 </template>

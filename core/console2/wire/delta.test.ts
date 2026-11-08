@@ -45,7 +45,7 @@ test("delta : une clé disparue est retirée, une clé ajoutée est posée", () 
 test("delta : une suite de différences rejoue la suite des snapshots (essai aléatoire)", () => {
   let seed = 11;
   const rnd = (n: number) => (seed = (seed * 1664525 + 1013904223) % 2 ** 32) % n;
-  const steps = ["framing", "building", "review", "landing", "delivered"];
+  const steps = ["framing", "building", "review", "delivering", "delivered"];
   let cards = Array.from({ length: 30 }, (_, i) => card(`p-${i}`, steps[i % 5]));
   let truth = snap(1, cards);
   let client = json(truth) as Snapshot;

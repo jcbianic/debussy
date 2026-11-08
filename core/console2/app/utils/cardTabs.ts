@@ -67,7 +67,7 @@ export function tabAvailable(id: CardTabId, f: TabFacts): boolean {
 // Avant le Go (cadrage, à trancher) Cadrage passe avant Échanges : c'est le cadrage que le Director vient lire et trancher.
 const PREFER: Record<string, CardTabId[]> = {
   framing: ["cadrage", "echanges"], "awaiting-verdict": ["cadrage", "questions", "echanges"], building: ["echanges", "dag", "sessions", "livraison", "journal"], "go-sent": ["echanges", "dag", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
-  review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
+  review: ["diff", "tests", "livraison", "sessions"], delivering: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 
 // `stopped` : la livraison de la carte est arrêtée à cette étape ; elle s'ouvre sur Livraison, où l'arrêt et sa cause se lisent.

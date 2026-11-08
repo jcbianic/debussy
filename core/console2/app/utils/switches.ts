@@ -63,9 +63,9 @@ export function paceTitle(p: PaceName, view: Pick<SwitchesView, "switches" | "ha
 
 // Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme. `improve` a ses mots.
 export const LINES: Record<"improve", Omit<SwitchMeta, "label">> = {
-  improve: { on: "En marche : les améliorations démarrent et atterrissent.", off: "À l'arrêt : aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent.",
+  improve: { on: "En marche : les améliorations démarrent et livrent.", off: "À l'arrêt : aucune amélioration ne démarre ni ne livre, les sessions en cours finissent.",
     cut: "Arrêter l'auto-amélioration", resume: "Relancer l'auto-amélioration",
-    confirm: "Arrêter l'auto-amélioration ? Aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent." },
+    confirm: "Arrêter l'auto-amélioration ? Aucune amélioration ne démarre ni ne livre, les sessions en cours finissent." },
 };
 export const lineMeta = (line: LineName): Omit<SwitchMeta, "label"> => LINES[line];
 export const lineCommand = (line: LineName, enabled: boolean): ExtensionCommand => ({ kind: "line-set", line, enabled });

@@ -13,7 +13,7 @@ const WAIT_LABEL: Record<string, string> = { verdict: "Attente du verdict" };
 const COUNTERS: { key: "delivered" | "rejected" | "reverted" | "unpublished"; one: string; many: string }[] = [
   { key: "delivered", one: "livrée", many: "livrées" },
   { key: "rejected", one: "rejetée", many: "rejetées" },
-  { key: "reverted", one: "annulée après atterrissage", many: "annulées après atterrissage" },
+  { key: "reverted", one: "annulée après livraison", many: "annulées après livraison" },
   { key: "unpublished", one: "non publiée", many: "non publiées" },
 ];
 

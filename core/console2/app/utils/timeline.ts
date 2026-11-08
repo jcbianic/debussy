@@ -83,7 +83,7 @@ export function summaryOf(t: TimelineView, ctx: SummaryContext): SummaryPart[] {
 export type FrictionChip = { kind: TimelineSignalKind; text: string; tone: "bad" | "warn" | "plain"; icon: string };
 const s = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 const CHIP: Record<TimelineSignalKind, { tone: FrictionChip["tone"]; icon: string; text: (n: number, heldSec: number) => string }> = {
-  refused: { tone: "bad", icon: "i-lucide-circle-x", text: (n) => s(n, "atterrissage refusé", "atterrissages refusés") },
+  refused: { tone: "bad", icon: "i-lucide-circle-x", text: (n) => s(n, "livraison refusée", "livraisons refusées") },
   held: { tone: "warn", icon: "i-lucide-hourglass", text: (n, h) => `${s(n, "pool plein", "pools pleins")}${h > 0 ? ` · ${fmtSec(h)}` : ""}` },
   resume: { tone: "plain", icon: "i-lucide-rotate-cw", text: (n) => s(n, "reprise de session", "reprises de session") },
   long_wait: { tone: "warn", icon: "i-lucide-clock", text: (n) => (n > 1 ? `${n} attentes du Directeur > 20 min` : "Attente du Directeur > 20 min") },
@@ -106,7 +106,7 @@ const waitRow = (w: TimelineWaitView, i: number): TimelineRow => ({
   chip: { text: fmtSec(w.seconds), kind: "wait" }, tone: "wait", fric: w.seconds > LONG_WAIT_S, refusal: false,
 });
 const landRow = (a: TimelineAttemptView, i: number): TimelineRow => {
-  const head = a.outcome === "ok" ? "Atterri sur main" : a.outcome === "held" ? "Atterrissage retenu" : "Atterrissage refusé";
+  const head = a.outcome === "ok" ? "Livré sur main" : a.outcome === "held" ? "Livraison retenue" : "Livraison refusée";
   const small = [a.outcome === "ok" ? "" : `code ${a.code}`, a.detail].filter(Boolean).join(" · ");
   return {
     key: `l${i}`, at: a.at, time: clock(a.at), icon: a.outcome === "ok" ? "i-lucide-git-merge" : "i-lucide-circle-x",
@@ -137,7 +137,7 @@ function rowsOf(p: TimelinePhaseView): TimelineRow[] {
   const hasLands = p.lands.length > 0;
   const rows: TimelineRow[] = [
     ...p.waits.map(waitRow), ...p.lands.map(landRow), ...p.checks.map(checkRow), ...p.agents.map((a, i) => agentRow(a, i, p.start)),
-    ...p.signals.filter((g) => !(g.kind === "refused" && hasLands)).map((g, i) => (g.kind === "refused" ? { key: `s${i}`, at: g.at, time: clock(g.at), icon: "i-lucide-circle-x", text: `Atterrissage refusé : ${g.label}`, tone: "plain" as const, fric: true, refusal: true } : signalRow(g, i))).filter((r): r is TimelineRow => r !== null),
+    ...p.signals.filter((g) => !(g.kind === "refused" && hasLands)).map((g, i) => (g.kind === "refused" ? { key: `s${i}`, at: g.at, time: clock(g.at), icon: "i-lucide-circle-x", text: `Livraison refusée : ${g.label}`, tone: "plain" as const, fric: true, refusal: true } : signalRow(g, i))).filter((r): r is TimelineRow => r !== null),
   ];
   return rows.map((r, i) => [r, i] as const).sort((a, b) => Date.parse(a[0].at) - Date.parse(b[0].at) || a[1] - b[1]).map(([r]) => r);
 }
@@ -160,7 +160,7 @@ function compactOf(p: TimelinePhaseView): string {
   return parts.join(" · ");
 }
 
-const TINT: Record<string, string> = { cadrage: "framing", conception: "framing", plan: "go-sent", "implémentation": "building", revue: "review", preuves: "validation", validation: "awaiting-verdict", atterrissage: "landing" };
+const TINT: Record<string, string> = { cadrage: "framing", conception: "framing", plan: "go-sent", "implémentation": "building", revue: "review", preuves: "validation", validation: "awaiting-verdict", livraison: "delivering", atterrissage: "delivering" };
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 export type PhaseModel = {

@@ -62,7 +62,7 @@ test("healthOf : une cause inconnue garde sa clé brute", () => {
 
 test("healthOf : les compteurs à 0 sont omis, les autres gardent leur libellé", () => {
   const h = healthOf(stats({ rejected: 0, reverted: 1 }))!;
-  assert.deepEqual(h.counters, [{ label: "livrées", n: 23 }, { label: "annulée après atterrissage", n: 1 }]);
+  assert.deepEqual(h.counters, [{ label: "livrées", n: 23 }, { label: "annulée après livraison", n: 1 }]);
   assert.deepEqual(healthOf(stats({ delivered: { count: 0, meanMs: null, medianMs: null }, rejected: 0, reverted: 0 }))!.counters, []);
 });
 
@@ -78,7 +78,7 @@ test("healthOf : une fenêtre de 0 jour ne donne aucune attente", () => {
 const inc = (type: IncidentView["type"], task: string): Pick<IncidentView, "type" | "task"> => ({ type, task });
 const cards = [
   { task: "si-1", step: "framing" }, { task: "si-2", step: "building" }, { task: "si-3", step: "delivered" },
-  { task: "si-4", step: "rejected" }, { task: "si-5", step: "closed" }, { task: "si-6", step: "review" }, { task: "si-7", step: "landing" },
+  { task: "si-4", step: "rejected" }, { task: "si-5", step: "closed" }, { task: "si-6", step: "review" }, { task: "si-7", step: "delivering" },
 ];
 
 test("incidentGroups : un groupe par type, dans un ordre fixe, sans groupe vide", () => {

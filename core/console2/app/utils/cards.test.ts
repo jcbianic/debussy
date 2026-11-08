@@ -58,10 +58,10 @@ test("un contexte connu a sa couleur, un contexte inconnu la couleur neutre", ()
 });
 
 test("un contexte de production garde les étapes de son workflow (avec leur aide) et l'état de sa lecture GitHub", () => {
-  const [tempo] = contextsOf([{ id: "tempo", label: "Tempo", steps: [{ id: "landing", label: "PR vers staging" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" } }] as never);
+  const [tempo] = contextsOf([{ id: "tempo", label: "Tempo", steps: [{ id: "delivering", label: "PR vers staging" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" } }] as never);
   assert.deepEqual(tempo, {
     id: "tempo", label: "Tempo", hint: "", color: "var(--sk-human)",
-    steps: [{ id: "landing", label: "PR vers staging", hint: "Branche prête ou PR ouverte : rebase, tests, fusion" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" },
+    steps: [{ id: "delivering", label: "PR vers staging", hint: "Branche prête ou PR ouverte : rebase, tests, fusion" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" },
   });
 });
 

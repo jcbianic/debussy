@@ -17,7 +17,7 @@ const LAST = new Set([NO_SUBJECT, "À classer"]);
 // Ordre = priorité : « Fermer une carte » est une affaire de fermeture avant d'être une affaire de board.
 const RULES: { name: string; test: RegExp }[] = [
   { name: "Fermeture", test: /\bferm(er|é|ée|eture)\b|\bclose\b|« ?fermer ?»/i },
-  { name: "Livraison", test: /\blivr(é|ée|aison)\b|publication|atterri|atterrissage|\bsync\b/i },
+  { name: "Livraison", test: /\blivr(é|ée|aison)\b|publication|atterri|livraison|\bsync\b/i },
   { name: "Board & cartes", test: /\bboard\b|carte repli|colonne|swimlane|\bcard ?tile\b|densité/i },
   { name: "Fiche de carte", test: /\bfiche\b|page de détail|détail d'une/i },
   { name: "Quota & compte", test: /quota|compte claude|\bcompte\b/i },
@@ -132,10 +132,10 @@ export const burnOf = (live: Map<string, Live[]>): Burn => {
 // Colonnes empilées (bloc `board.columns` du workflow, commit 01f3168) : chaque colonne du board porte une ou plusieurs
 // étapes, empilées verticalement. Les étapes que la configuration oublie gardent leur propre colonne, à la fin.
 export type Stack = string[];
-export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "validation", "review"], ["landing", "delivered", "closed", "rejected"]];
+export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "validation", "review"], ["delivering", "delivered", "closed", "rejected"]];
 // Le board d'auto-amélioration (proposition 2026-11-03-d13) : la 3e colonne s'ouvre sur ce qui attend le Director (« À valider »), puis ce
-// qui atterrit sans lui (« En atterrissage » : branche prête, bin/land), puis l'historique. Les boards de production gardent DEFAULT_STACKS.
-export const SELF_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "landing", "delivered", "closed", "rejected"]];
+// qui livre sans lui (« En livraison » : branche prête, bin/land), puis l'historique. Les boards de production gardent DEFAULT_STACKS.
+export const SELF_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "delivering", "delivered", "closed", "rejected"]];
 export const stacksFor = (kind: "self" | "production", stepIds: string[]): Stack[] => stacksOf(stepIds, kind === "self" ? SELF_STACKS : DEFAULT_STACKS);
 export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): Stack[] {
   const known = new Set(stepIds);
@@ -144,12 +144,12 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
   return [...stacks, ...stepIds.filter((id) => !placed.has(id)).map((id) => [id])];
 }
 
-// Ce que fait une carte, en cinq états qu'on ne confond pas : elle attend l'humain, elle est prête à livrer (`landing-soon` :
-// étape `landing` d'une carte self, prête et pas encore livrée : son agent la fusionne, elle n'est pas à l'arrêt), elle tourne (une session
+// Ce que fait une carte, en cinq états qu'on ne confond pas : elle attend l'humain, elle est prête à livrer (`delivering-soon` :
+// étape `delivering` d'une carte self, prête et pas encore livrée : son agent la fusionne, elle n'est pas à l'arrêt), elle tourne (une session
 // consomme du quota), elle attend de démarrer (`pending` : étape active sans session depuis moins de PENDING_MIN, le Go vient
 // d'être donné), ou elle est à l'arrêt (étape active sans session depuis plus longtemps). `known: false` = le cœur ne dit pas
 // ses sessions : jamais « en attente » ni « à l'arrêt ».
-export type Activity = "needs-you" | "landing-soon" | "live" | "pending" | "idle" | "done" | "unknown";
+export type Activity = "needs-you" | "delivering-soon" | "live" | "pending" | "idle" | "done" | "unknown";
 // Le délai (en minutes, 30 s) laissé à une carte pour recevoir sa session avant d'être dite à l'arrêt.
 export const PENDING_MIN = 0.5;
 export function activityOf(card: { step: string; blocker?: string; context?: string; sinceMin?: number; waitingDirector?: unknown; orchestrated?: { awaiting?: boolean | null; held?: true } }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
@@ -158,6 +158,6 @@ export function activityOf(card: { step: string; blocker?: string; context?: str
   if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker || card.waitingDirector || card.orchestrated?.awaiting) return "needs-you";
   if (live) return "live";
   if (card.orchestrated?.held) return "pending";   // Go en réserve (Mode présence) : le cœur le dit, la carte attend exprès, quel que soit son âge
-  if (card.step === "landing" && (card.context ?? "self") === "self") return "landing-soon";
-  return !known ? "unknown" : (card.step !== "landing" && (card.sinceMin ?? Infinity) < PENDING_MIN) ? "pending" : "idle";
+  if (card.step === "delivering" && (card.context ?? "self") === "self") return "delivering-soon";
+  return !known ? "unknown" : (card.step !== "delivering" && (card.sinceMin ?? Infinity) < PENDING_MIN) ? "pending" : "idle";
 }

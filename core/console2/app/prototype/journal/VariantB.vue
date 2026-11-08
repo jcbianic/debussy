@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // PROTOTYPE JETABLE (2026-11-03-d3) · Variante B « Deux voies » : à gauche ce que tu as fait (tes notes en cartes), à droite ce que la machine
-// a fait (étapes, sessions, atterrissages, réponses), l'heure au milieu ; une ligne par événement, du plus récent au plus ancien.
+// a fait (étapes, sessions, livraisons, réponses), l'heure au milieu ; une ligne par événement, du plus récent au plus ancien.
 // « Toi seulement » retire la voie de droite.
 import type { Day } from "./model";
 import { clip, time, NOTE_MAX } from "./model";

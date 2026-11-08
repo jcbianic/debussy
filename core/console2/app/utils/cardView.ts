@@ -18,9 +18,9 @@ const ago = (iso: string | undefined, nowMs: number): number | undefined => {
   return Number.isNaN(t) ? undefined : Math.max(0, (nowMs - t) / MIN);
 };
 
-const KIND: Record<CardJournalKind, JournalEvent["kind"]> = { framing: "step", build: "step", review: "step", landing: "step", verdict: "verdict", session: "session", incident: "message", lesson: "message", error: "message", interaction: "message", other: "message" };
+const KIND: Record<CardJournalKind, JournalEvent["kind"]> = { framing: "step", build: "step", review: "step", delivery: "step", verdict: "verdict", session: "session", incident: "message", lesson: "message", error: "message", interaction: "message", other: "message" };
 // Étape probable d'une entrée sans étape : celle que son genre désigne.
-const KIND_STEP: Partial<Record<CardJournalKind, StepId>> = { framing: "framing", verdict: "awaiting-verdict", build: "building", review: "review", landing: "landing" };
+const KIND_STEP: Partial<Record<CardJournalKind, StepId>> = { framing: "framing", verdict: "awaiting-verdict", build: "building", review: "review", delivery: "delivering" };
 
 function journalOf(entries: CardJournalEntryView[], nowMs: number): JournalEvent[] {
   // Du plus ancien au plus récent pour hériter l'étape de l'entrée précédente, puis plus récent d'abord.
@@ -57,7 +57,7 @@ function stepsOf(view: CardDetailView, nowMs: number): StepMetric[] {
 }
 
 const ROLE_OF_PROFILE = (profile: string | undefined): GraphNode["role"] => (profile?.endsWith("-framing") ? "cadrage" : profile?.endsWith("-review") ? "review" : profile?.endsWith("-analysis") ? "plan" : "build");
-const ROLE_OF_STEP: Record<string, GraphNode["role"]> = { framing: "cadrage", building: "build", review: "review", landing: "landing" };
+const ROLE_OF_STEP: Record<string, GraphNode["role"]> = { framing: "cadrage", building: "build", review: "review", delivery: "delivering" };
 
 function graphOf(view: CardDetailView, steps: StepMetric[], nowMs: number): CardDetail["graph"] {
   const src = view.sessions;
@@ -137,7 +137,7 @@ export function groupGraph(graph: CardDetail["graph"], min = GROUP_MIN): CardDet
   return { nodes, edges };
 }
 
-const ROLE_LABEL: Record<GraphNode["role"], string> = { orchestrator: "Orchestration", cadrage: "Cadrage", plan: "Analyse", build: "Construction", review: "Review", landing: "Atterrissage" };
+const ROLE_LABEL: Record<GraphNode["role"], string> = { orchestrator: "Orchestration", cadrage: "Cadrage", plan: "Analyse", build: "Construction", review: "Review", delivering: "Livraison" };
 // Une session sans étape journalisée (ouverte avant le premier événement d'étape) se range selon son profil.
 const STEP_OF_ROLE: Partial<Record<GraphNode["role"], StepId>> = { cadrage: "framing", review: "review", build: "building" };
 

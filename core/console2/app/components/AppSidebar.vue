@@ -184,5 +184,5 @@ const { openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout,
 .pipe i[data-step="awaiting-verdict"] { --seg: var(--sk-rail-warn); }
 .pipe i[data-step="building"] { --seg: var(--sk-rail-info); }
 .pipe i[data-step="review"] { --seg: var(--sk-rail-ink); }
-.pipe i[data-step="landing"] { --seg: var(--sk-rail-ok); }
+.pipe i[data-step="delivering"] { --seg: var(--sk-rail-ok); }
 </style>

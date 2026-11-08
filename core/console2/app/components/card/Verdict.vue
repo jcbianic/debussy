@@ -21,7 +21,7 @@ watch(closeError, (message) => {
 });
 
 const awaiting = computed(() => VERDICT_STEPS.includes(props.card.step));
-// À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick atterrit la branche), non un Go.
+// À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick livre la branche), non un Go.
 const validating = computed(() => (props.card.step as string) === "validation");   // `validation` est propre à Self : hors du StepId de la démo
 // Ses mots : Valider / Renvoyer (la carte retourne à sa session avec la note, même verdict `adjust`) ; au cadrage, Go / Ajuster.
 // Un périmètre de builder à trancher (`scopeWait`) a ses propres mots : Valider le laisse coder, Renvoyer lui rend ta note, Rejeter ferme la carte.

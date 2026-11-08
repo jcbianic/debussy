@@ -66,7 +66,7 @@ export type TimelineAttemptView = { at: string; outcome: "ok" | "refused" | "hel
 export type TimelineCheckView = { at: string; label: string; ok?: boolean; durationSec?: number };
 export type TimelineRunView = { n: number; id: string; start: string; end?: string; durationSec?: number; costUsd?: number; status: string; session: string };
 export type TimelinePhaseView = {
-  label: string; // cadrage | conception | plan | implémentation | revue | preuves | validation | atterrissage | autre (`raw` : les libellés écrits)
+  label: string; // cadrage | conception | plan | implémentation | revue | preuves | validation | livraison | autre (l'ancien label « atterrissage » se lit comme livraison) (`raw` : les libellés écrits)
   start: string;
   end: string;
   open: boolean;
@@ -119,7 +119,7 @@ export type CardStepView = {
 };
 
 
-export type CardJournalKind = "framing" | "verdict" | "build" | "review" | "landing" | "session" | "incident" | "lesson" | "error" | "interaction" | "other";
+export type CardJournalKind = "framing" | "verdict" | "build" | "review" | "delivery" | "session" | "incident" | "lesson" | "error" | "interaction" | "other";
 
 export type CardJournalEntryView = {
   // Stable : `<at>:<type>:<rang parmi les événements de même date et type>`.
@@ -157,7 +157,7 @@ export type SessionNodeView = {
   summary?: string;
 };
 
-// Une arête est une délégation : `sent` et `returned` résument des artefacts existants (cadrage, note, tests, review, atterrissage).
+// Une arête est une délégation : `sent` et `returned` résument des artefacts existants (cadrage, note, tests, review, livraison).
 export type SessionEdgeView = {
   id: string;
   from: string;
@@ -194,8 +194,8 @@ export type DeliveryDetailView = {
 export type DiffLineView = { t: "ctx" | "add" | "del"; text: string };
 export type DiffFileView = { path: string; status: "modified" | "added" | "deleted" | "renamed"; added: number; removed: number; hunks: { header: string; lines: DiffLineView[] }[] };
 export type DiffView = {
-  // branch : carte en cours (`main...improve/<tâche>`) ; landed : plage `from..to` de l'atterrissage.
-  source: "branch" | "landed";
+  // branch : carte en cours (`main...improve/<tâche>`) ; delivered : plage `from..to` de la livraison.
+  source: "branch" | "delivered";
   ref: string;
   files: DiffFileView[];
   truncated?: boolean;

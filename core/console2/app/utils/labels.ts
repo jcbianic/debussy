@@ -95,8 +95,8 @@ export const L = {
     running: "En cours", idle: "À l'arrêt · aucune session", idleShort: "à l'arrêt", idleHint: "Étape active, aucune session ne tourne",
     pending: "En attente · la session démarre", pendingShort: "en attente", pendingHint: "Pas bloquée : l'étape vient de commencer, sa session va démarrer",
     reframing: "Cadrage en cours", reframingHint: "AIOps recadre : rien à faire de ton côté",
-    landingSoon: "Prête à livrer", landingShort: "atterrissage",
-    landingSoonHint: "prête : son agent la fusionne dans main et dit « delivered »",
+    deliveringSoon: "Prête à livrer", deliveringShort: "livraison",
+    deliveringSoonHint: "prête : son agent la fusionne dans main et dit « delivered »",
     activeSession: "Session active", sessionActive: "session active", sessionWaiting: "session en attente",
     toYou: "À toi", toYouAsk: (a: string) => `À toi : ${a}`, answer: "répondre", decide: "trancher", answerCta: "Répondre", decideCta: "Trancher",
     // Le pied de la tuile (cases pleine largeur) et son squelette fixe (id, phase, temps total, coût, cloud/local) : toujours au même endroit, en méta.
@@ -146,7 +146,7 @@ export const L = {
       lanes: { director: "Directeur", orchestrator: "Orchestrateur", po: "Product owner", architect: "Architecte", planner: "planner", implementer: "implementer", reviewer: "reviewer", prover: "preuves", land: "Tick · bin/land", other: "Autre agent" } as Record<string, string>,
       sub: { director: "console", po: "besoin, critères", architect: "forme, risques", planner: "lecture seule", implementer: "écrit le code", reviewer: "contexte neuf", prover: "captures, note", land: "script", other: "" } as Record<string, string>,
       kinds: { director: "Directeur", orchestrator: "Orchestrateur", agent: "Sous-agent", land: "Script", "land-refused": "Script, refus" } as Record<string, string>,
-      steps: { framing: "Cadrage", "awaiting-verdict": "Attente du verdict", "go-sent": "Go transmis", building: "Construction", validation: "À valider", landing: "En atterrissage", delivered: "Livrée", closed: "Fermée" } as Record<string, string>,
+      steps: { framing: "Cadrage", "awaiting-verdict": "Attente du verdict", "go-sent": "Go transmis", building: "Construction", validation: "À valider", delivering: "En livraison", delivered: "Livrée", closed: "Fermée" } as Record<string, string>,
       stats: { duration: "Durée", agents: "Agents", wait: "Attente Directeur", runs: "Runs", tools: "Outils des agents", cost: "Coût" } as Record<string, string>,
       toggles: { returns: "Retours des agents", waits: "Attentes du Directeur", captions: "Légendes" },
       panel: { note: "Ce qui se passe", command: "Commande", transcript: "Transcript", threadLive: "relu toutes les 5 s tant que l'agent tourne", fields: { status: "Statut", commits: "Commits", tests: "Tests" } as Record<string, string> },
@@ -225,7 +225,7 @@ export const L = {
       // le même verdict `adjust` : la carte retourne à sa session (le builder) avec la note.
       words: (validating: boolean) => validating
         ? { ask: "À toi : valider l'avant/après", go: "Valider", adjust: "Renvoyer", adjustIcon: "i-lucide-corner-up-left", adjusted: "Renvoyé à sa session",
-            hint: "Après Valider, le tick atterrit la branche. Renvoyer la renvoie à sa session avec ta note.", placeholder: "Note pour Renvoyer ou Rejeter",
+            hint: "Après Valider, le tick livre la branche. Renvoyer la renvoie à sa session avec ta note.", placeholder: "Note pour Renvoyer ou Rejeter",
             noteIgnored: "Valider l'ignorerait. Clique Renvoyer pour l'envoyer à la session, ou vide la note." }
         : { ask: "À toi : trancher", go: "Go", adjust: "Ajuster", adjustIcon: "i-lucide-pencil-line", adjusted: "Cadrage renvoyé à l'ajustement",
             hint: "Après le go, la proposition s'applique sans relecture du diff (ADR 0001).", placeholder: "Note pour Ajuster ou Rejeter",

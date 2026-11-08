@@ -34,7 +34,7 @@ test("une carte sans branche n'a ni diff ni retours ; une carte livrée a son po
   const d = toCardDetail({ task: "t", rev: "r" }, NOW);
   assert.equal(d.diff, undefined);
   assert.equal(d.comments, undefined);
-  const landed = toCardDetail({ ...base, diff: { ...base.diff!, source: "landed", ref: "abc1234" }, postmortem: { status: "à écrire" } }, NOW);
-  assert.equal(landed.diff?.label, "Livré : abc1234");
-  assert.ok(landed.core?.postmortem);
+  const delivered = toCardDetail({ ...base, diff: { ...base.diff!, source: "delivered", ref: "abc1234" }, postmortem: { status: "à écrire" } }, NOW);
+  assert.equal(delivered.diff?.label, "Livré : abc1234");
+  assert.ok(delivered.core?.postmortem);
 });
