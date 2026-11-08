@@ -67,11 +67,6 @@ class BlockedView(View):
     pool: PoolWaitView | None = None   # écart local n° 16 : la carte attend une place, le pool d'auto-amélioration est plein (running/max)
 
 
-class LandingView(View):
-    phase: Literal["queued", "running"]
-    since: str
-
-
 class OrchestratedView(View):
     """Écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte dont le journal est en mode orchestrated ; `phase` : la dernière du journal ; `why`, `who` :
     ce que le moteur dit de son état ; `awaiting` : le Director est attendu (question, cadrage à trancher) ; `validating` : une demande de validation est ouverte ;
@@ -126,7 +121,6 @@ class CardView(View):
     rev: str | None = None
     stopped: StoppedView | None = None
     blocked: BlockedView | None = None
-    landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
     orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
     waitingDirector: WaitingDirectorView | None = None   # écart local n° 16 (contract/LOCAL-PATCHES.md) : elle attend le Director (SUP-5)
     total: CardTotalView | None = None   # écart local n° 19 (contract/LOCAL-PATCHES.md) : son temps et son coût cumulés
@@ -490,33 +484,12 @@ class BuildIterationView(View):
     iteration: int
     startedAt: str
     branch: str | None = None
-    cause: str | None = None
     # tests, testState, review : la v1 ne les journalise pas par itération.
-
-
-class LandingAttemptView(View):
-    at: str
-    outcome: Literal["succeeded", "refused", "reverted"]
-    branch: str | None = None
-    reason: str | None = None
-    tests: int | None = None
-    before: int | None = None
-    after: int | None = None
-    from_: str | None = Field(None, alias="from")   # `from` est un mot réservé de Python
-    to: str | None = None
-    revert: str | None = None
-
-
-class StoppedDetailView(View):
-    at: str
-    reason: str
 
 
 class DeliveryDetailView(View):
     goAt: str | None = None
     iterations: list[BuildIterationView]
-    landings: list[LandingAttemptView]
-    stopped: StoppedDetailView | None = None
 
 
 class DiffLineView(View):
@@ -853,7 +826,7 @@ class TimelineAttemptView(View):
     at: str
     outcome: Literal["ok", "refused", "held"]
     reason: str
-    code: int                      # le code de sortie de bin/land (0 : atterri, ou raison inconnue)
+    code: int                      # le code du refus (événement ancien ; 0 : atterri)
     detail: str
     testsSec: float | None = None  # le temps de son bin/test, quand l'événement le dit
 

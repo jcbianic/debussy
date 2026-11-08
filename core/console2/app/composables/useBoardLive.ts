@@ -25,6 +25,6 @@ export function useBoardLive() {
   // Tant que la liste n'est pas arrivée (chargée au montage), on ne sait pas : jamais de faux « à l'arrêt ».
   const known = computed(() => !gw.live.value || (gw.has("sessions") && real.list.value !== null));
   const TERMINAL = ["delivered", "closed", "rejected"];
-  const activity = (c: { task: string; step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string; sinceMin?: number; waitingDirector?: unknown; orchestrated?: { held?: true } }) => activityOf(c, byTask.value.has(c.task), known.value, (s) => TERMINAL.includes(s));
+  const activity = (c: { task: string; step: string; blocker?: string; context?: string; sinceMin?: number; waitingDirector?: unknown; orchestrated?: { held?: true } }) => activityOf(c, byTask.value.has(c.task), known.value, (s) => TERMINAL.includes(s));
   return { byTask, burn, of, activity, known, isLive: (task: string) => byTask.value.has(task) };
 }

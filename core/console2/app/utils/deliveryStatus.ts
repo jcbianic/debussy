@@ -4,7 +4,7 @@ import type { DeliveryDetailView } from "@contract";
 
 export type DeliveryKind =
   | "stopped"   // arrêtée, rien n'a suivi : bloquée jusqu'à un nouveau go
-  | "resumed"   // un arrêt a eu lieu, puis une itération ou un atterrissage a repris : l'arrêt est de l'histoire
+  | "resumed"   // un arrêt a eu lieu, puis une itération a repris : l'arrêt est de l'histoire
   | "closed"    // carte livrée ou rejetée : un ancien arrêt ne compte plus
   | "normal";   // aucun arrêt
 export type DeliveryStatus = { kind: DeliveryKind; reason?: string; cause?: string; at?: string; sinceMin?: number };
@@ -35,8 +35,8 @@ export function deliveryStatus(step: string, delivery: DeliveryDetailView | unde
   if (!stopped) return { kind: "normal" };
   if (step === "delivered" || step === "rejected") return { kind: "closed" };
   const t = time(stopped.at);
-  // Reprise : une itération ou une tentative d'atterrissage commencée après l'arrêt.
-  const later = !Number.isNaN(t) && ((delivery!.iterations ?? []).some((i) => time(i.startedAt) > t) || (delivery!.landings ?? []).some((l) => time(l.at) > t));
+  // Reprise : une itération commencée après l'arrêt.
+  const later = !Number.isNaN(t) && ((delivery!.iterations ?? []).some((i) => time(i.startedAt) > t));
   const kind: DeliveryKind = later ? "resumed" : "stopped";
   return {
     kind, reason: stopped.reason, cause: stopCause(stopped.reason), at: stopped.at,

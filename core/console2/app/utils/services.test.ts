@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseExtensionCommand } from "../../contract-guildery/switches.ts";
-import { consoleBuild, healthProbe, landingBlock, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
+import { consoleBuild, healthProbe, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
@@ -11,15 +11,6 @@ test("la commande de redémarrage d'une unité est valide pour le contrat", () =
 
 test("les deux unités montrées sont celles de la passerelle, la console d'abord", () => {
   assert.deepEqual([...SERVICE_UNITS], ["console2", "gateway"]);
-});
-
-test("un atterrissage en cours explique le bouton désactivé, une file d'attente non", () => {
-  assert.equal(landingBlock([]), null);
-  assert.equal(landingBlock([{ task: "t1", title: "Une carte" }]), null);
-  assert.equal(landingBlock([{ task: "t1", title: "Une carte", landing: { phase: "queued" } }]), null);   // le 409 de la passerelle protège ; ici on explique seulement
-  const reason = landingBlock([{ task: "t0", title: "Autre" }, { task: "t1", title: "Une carte", landing: { phase: "running" } }]);
-  assert.ok(reason !== null && reason.includes("Une carte"), String(reason));
-  assert.ok(landingBlock([{ task: "t2", landing: { phase: "running" } }])?.includes("t2"));   // sans titre : l'identifiant
 });
 
 const probeOf = (script: boolean[]) => {

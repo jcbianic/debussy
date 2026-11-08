@@ -60,21 +60,9 @@ Limite : ce n'est pas `conversations` (pas d'intervention ni de flux) ; `kind` r
 
 Côté Debussy, un cœur qui ne sert pas la route répond 404 et une console qui n'a pas `sessionThread` ne montre pas le fil.
 
-## 3. Une carte dont bin/land est en file ou en cours (`CardView.landing`), 2026-11-03
+## 3. (retiré) `CardView.landing`, 2026-11-08
 
-bin/land n'est pas une session : pendant l'atterrissage, ou tant qu'il attend `runtime/land.lock`, la carte s'affichait « à l'arrêt ». bin/land
-tient maintenant un marqueur `runtime/landing/<slug>` (pid, phase, début) ; la passerelle le lit et pose `landing` sur la carte `improve-<id>`.
-Champ optionnel : un cœur qui ne le sert pas l'omet, la console retombe sur son comportement d'avant.
-
-Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.landing`). Additif : aucun champ existant n'est modifié.
-
-```diff
-@@ contract/card.ts, première ligne
--// Copié de debussy@791c1b0 (core/src/gateway/contract/card.ts), ne pas éditer ici.
-+// Copié de debussy@791c1b0 (core/src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing`).
-@@ CardView, après testQueue
-+  landing?: { phase: "queued" | "running"; since: string };
-```
+Le champ (bin/land en file ou en cours) a disparu avec bin/land : la carte livre elle-même (`card <id> delivered`, événement `land.ok`). Le numéro 3 reste réservé.
 
 ## 4. Le prototype d'une carte (`card-proto`, `CardDetailView.proto`), 2026-11-04, idée du Director (proposition 2026-11-04-d3)
 

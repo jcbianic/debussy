@@ -144,21 +144,18 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
   return [...stacks, ...stepIds.filter((id) => !placed.has(id)).map((id) => [id])];
 }
 
-// Ce que fait une carte, en cinq états qu'on ne confond pas : elle attend l'humain, elle atterrit (bin/land, en file ou en
-// cours : ce n'est pas une session), elle va atterrir (`landing-soon` : étape atterrissage d'une carte self, sans marqueur
-// bin/land ni session : le tick l'atterrit à son prochain passage, elle n'est pas à l'arrêt), elle tourne (une session
+// Ce que fait une carte, en cinq états qu'on ne confond pas : elle attend l'humain, elle est prête à livrer (`landing-soon` :
+// étape `landing` d'une carte self, prête et pas encore livrée : son agent la fusionne, elle n'est pas à l'arrêt), elle tourne (une session
 // consomme du quota), elle attend de démarrer (`pending` : étape active sans session depuis moins de PENDING_MIN, le Go vient
 // d'être donné), ou elle est à l'arrêt (étape active sans session depuis plus longtemps). `known: false` = le cœur ne dit pas
-// ses sessions : jamais « en attente » ni « à l'arrêt ». Le cœur dit « atterrissage » de lui-même (`landing`) : une preuve
-// positive, valable même quand ses sessions sont inconnues.
-export type Activity = "needs-you" | "landing" | "landing-soon" | "live" | "pending" | "idle" | "done" | "unknown";
+// ses sessions : jamais « en attente » ni « à l'arrêt ».
+export type Activity = "needs-you" | "landing-soon" | "live" | "pending" | "idle" | "done" | "unknown";
 // Le délai (en minutes, 30 s) laissé à une carte pour recevoir sa session avant d'être dite à l'arrêt.
 export const PENDING_MIN = 0.5;
-export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" }; context?: string; sinceMin?: number; waitingDirector?: unknown; orchestrated?: { awaiting?: boolean | null; held?: true } }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+export function activityOf(card: { step: string; blocker?: string; context?: string; sinceMin?: number; waitingDirector?: unknown; orchestrated?: { awaiting?: boolean | null; held?: true } }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
   // Une carte orchestrée qui attend le Director (SUP-5, ou orchestrated.awaiting servi par la passerelle) est à toi, même si sa session tourne encore.
   if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker || card.waitingDirector || card.orchestrated?.awaiting) return "needs-you";
-  if (card.landing) return "landing";
   if (live) return "live";
   if (card.orchestrated?.held) return "pending";   // Go en réserve (Mode présence) : le cœur le dit, la carte attend exprès, quel que soit son âge
   if (card.step === "landing" && (card.context ?? "self") === "self") return "landing-soon";

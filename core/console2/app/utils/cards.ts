@@ -35,7 +35,6 @@ export const toCard = (c: CardView, nowMs: number): Card => ({
   rev: c.rev,
   blocked: c.blocked,
   testQueue: c.testQueue,
-  landing: c.landing,
   scopeWait: c.scopeWait,
   orchestrated: c.orchestrated,
   waitingDirector: c.waitingDirector,

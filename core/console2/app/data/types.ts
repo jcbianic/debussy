@@ -60,7 +60,6 @@ export type Card = {
   stopped?: { reason: string; at?: string }; // livraison arrêtée : du snapshot du cœur (`CardView.stopped`), ou de la démo mock
   unpublished?: true;         // livrée (PR fusionnée), mais le commit de fusion n'est pas encore dans le cœur en marche
   publishPr?: { url: string }; // la PR de la carte (ADR 0011), dès qu'elle est ouverte
-  landing?: { phase: "queued" | "running"; since: string }; // bin/land en file ou en cours pour la carte (`CardView.landing`) : pas une session
   scopeWait?: { session: string; since: string; text: string }; // le périmètre du builder qui attend ton verdict (`CardView.scopeWait`)
   orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true; parent?: string; children?: string[] }; // une carte orchestrée : sa phase, ce que le moteur dit d'elle (`CardView.orchestrated`, patch n° 10)
   waitingDirector?: WaitingDirector; // elle attend le Director : depuis quand, quel geste, la phrase du bouton (`CardView.waitingDirector`, patch n° 16, SUP-5)

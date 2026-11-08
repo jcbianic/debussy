@@ -3,7 +3,7 @@
 // et prototype, le rapport d'étude. Lecture seule : une ligne par fichier, qui s'ouvre sur place (image dans la visionneuse ProofImage,
 // vidéo lue, .md mis en forme par utils/markdown (nœuds Vue, jamais de v-html ni de HTML du fichier interprété ; gras, italique, code en ligne
 // et liens, ceux-ci cliquables seulement en http(s)), .txt / .log en texte brut).
-// La note s'ouvre d'office : c'est la preuve qu'exige bin/land.
+// La note s'ouvre d'office : c'est la preuve qu'exige la livraison.
 import { h, type FunctionalComponent, type VNode, type VNodeChild } from "vue";
 import type { Deliverable } from "~/composables/card-detail/load";
 import type { Align, Block, HeadingLevel, Inline, ListItem, SubItem } from "~/utils/markdown";

@@ -5,7 +5,7 @@ Lecture seule. Ce que Guildery ne sait pas mesurer reste absent ; aucune valeur 
   (state.card_view) ; moyenne et médiane sur celles qui l'ont, `null` sinon.
 - `targetDeliveryMs` : la cible de l'INSTANCE, `delivery_target_min` de core/etc/improvement-themes.json (DEFAULT_TARGET_MIN sans elle).
 - `rejected` : cartes fermées par un `close` du Director dans la fenêtre (une fermeture par expiration, sans Go, n'est pas un rejet).
-- `reverted` : atterrissages annulés par bin/land (`land.refused`, raison `inactive`, « reverted by <commit> » : un service n'est pas reparti).
+- `reverted` : atterrissages annulés (ancien `land.refused`, raison `inactive`, « reverted by <commit> » : un service n'est pas reparti).
 - `unpublished` : livraisons de la fenêtre dont un commit atterri est sur main et pas sur `origin/main` (références locales, sans réseau) ;
   absent sans dépôt git ou sans `origin/main`.
 - `waitingMs` : `verdict` = temps cumulé d'attente du verdict des cadrages tranchés dans la fenêtre (du cadrage à la réponse). Les attentes en

@@ -1,12 +1,12 @@
 """Le diff d'une carte (contract/detail.ts DiffView), lu dans git, jamais écrit, et les retours du Director sur ce diff.
 
-Livrée (`source: "landed"`) : les commits que `bin/land` a atterris (`land.ok.commits`, memory/log/events) sont dans l'historique de
+Livrée (`source: "landed"`) : les commits de la livraison (`land.ok.commits`, memory/log/events, quand l'événement les porte) sont dans l'historique de
 main du dépôt de l'état. Un `git show` par commit, les fichiers fusionnés par chemin.
 Avant l'atterrissage (`source: "branch"`, proposition 2026-11-03-d10) : `git diff main...improve-<id>`, la branche de la carte (son
 worktree est sous .worktrees/, ses refs dans le dépôt de l'état), dès qu'elle a des commits en avance sur main ; `ref` = la branche
 et sa tête. Une branche absente, supprimée ou sans commit en avance n'a pas de diff : jamais deviné.
 Les deux sont bornés comme le contrat : 200 Ko, 60 fichiers, 2000 lignes par fichier ; `truncated` quand une borne coupe.
-Une carte livrée sans commit connu (livrée avant que bin/land journalise) n'a pas de diff.
+Une carte livrée sans commit connu (livrée sans commit journalisé) n'a pas de diff.
 
 Les retours (`card-comments`) : chaque lot envoyé par la commande `comment` est gardé en runtime/diff-comments/improve-<id>.jsonl, un
 retour par ligne, ancré sur le diff de branche du moment (fichier, hunk, ligne dans le hunk, et la ligne citée). Un retour est
