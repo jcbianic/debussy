@@ -183,7 +183,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
-  await page.getByText("arrêté : arrêtée depuis la console").waitFor();   // the reason of the stop, in the thread
+  await said("arrêté : arrêtée depuis la console").waitFor();   // the reason of the stop, in the thread
   await page.click("button:has-text('Archiver')");
   await page.waitForURL(`${BASE}/sessions`);
   await page.getByText("Aucune session.").waitFor();
