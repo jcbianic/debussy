@@ -22,7 +22,7 @@ export function aboutFacts(a: About): Fact[] {
   if (!a.instance) return [{ label: "Instance", value: "aucune : Debussy tourne nu (pas de debussy.toml)" }, ...debussy];
   const i = a.instance;
   return [
-    { label: "Instance", value: i.name + (i.dev ? " (instance de dev)" : "") },
+    { label: "Instance", value: i.name },
     { label: "Identifiant", value: i.id, mono: true },
     { label: "Product", value: i.product ?? "", mono: true },
     { label: "Version de l'instance", value: i.version, mono: true },

@@ -13,7 +13,6 @@ test("the facts say which instance runs, its version and Debussy's", () => {
   const dev = aboutFacts({ debussy: "0.1.0", checkout: "/src/debussy", instance: i });
   assert.deepEqual(dev.map((f) => f.label).slice(4, 6), ["Debussy", "Checkout de Debussy"]);   // a dev instance says where Debussy runs from
   assert.equal(dev[5]!.value, "/src/debussy");
-  assert.equal(aboutFacts({ debussy: "0.1.0", checkout: "/src/debussy", instance: { ...i, dev: true } })[0]!.value, "Mauricio (instance de dev)");
   const bare = aboutFacts({ debussy: "0.1.0", instance: null });
   assert.match(bare[0]!.value, /tourne nu/);
   assert.equal(bare[1]!.value, "0.1.0");
