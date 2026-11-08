@@ -153,7 +153,7 @@ fi
 # What the Guildery's own tests need (bin/test, an improve-* in the cloud): bash >= 5, a Python >= 3.12 (uv's 3.14 above),
 # node (the .mjs tests) and jq. Checked here whichever repository the session is for: a VM without them fails now, loudly.
 [ "${BASH_VERSINFO[0]}" -ge 5 ] || die "bash >= 5 required by bin/test, this is $BASH_VERSION"
-command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null 2>&1 || die "jq not available (bin/land and the tests use it)"
+command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null 2>&1 || die "jq not available (the tests use it)"
 command -v node >/dev/null 2>&1 || die "node not available (the Guildery's .mjs tests)"
 py=$(uv python find 3.14 2>/dev/null || command -v python3) && "$py" -c 'import sys; sys.exit(sys.version_info[:2] < (3, 12))' || die "no Python >= 3.12 for bin/test"
 log "guildery tools ok: bash $BASH_VERSION, $(jq --version), node $(node --version), $("$py" -V 2>&1)"

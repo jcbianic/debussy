@@ -1,5 +1,7 @@
 # J0 — Correspondance carte Debussy ↔ objet Guildery
 
+> **2026-11-08.** `bin/land` n'existe plus : un agent de carte fusionne lui-même son changement (`card <id> delivered`). Les mentions de `bin/land`, `land.hold`, `land.refused` ci-dessous décrivent l'état d'alors (historique).
+
 Statut : brouillon de découverte (aucun code). Sources lues : `bin/console` à `main` (05c5121), `improvements()` l. 1702, `/api/proposal` l. 6682, `write_inbox` l. 6508. Contrat Debussy à 791c1b0 (`core/src/gateway/contract.ts`, `contract/card.ts`).
 
 ## 1. Ce que le brief supposait, corrigé

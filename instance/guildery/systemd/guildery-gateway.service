@@ -9,7 +9,7 @@ StartLimitIntervalSec=0
 ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/gateway
 Restart=always
 # Long enough that a crash at start (port taken, broken import) is still « activating
-# (auto-restart) » when bin/land checks (LAND_SETTLE_S, 3 s): the landing is then reverted.
+# (auto-restart) » when a delivery checks the unit a few seconds after its restart (bin/lib/svc is-active).
 RestartSec=5
 
 [Install]

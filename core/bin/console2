@@ -6,14 +6,17 @@
 #   bin/console2 build    construit core/console2/ de CET arbre dans core/console2/.output.new, à côté de
 #                         .output : rien de ce qui sert (ni .nuxt ni node_modules de la console dev de
 #                         cet arbre) n'est touché, le build se fait dans une copie temporaire des
-#                         fichiers de core/console2/ (pnpm install --frozen-lockfile, pnpm build). C'est
-#                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
-#                         .output.new en place avant le restart.
+#                         fichiers de core/console2/ (pnpm install --frozen-lockfile, pnpm build). L'agent
+#                         d'une carte le lance dans son worktree avant la fusion (il valide le code), puis
+#                         met le build en place avec `install` avant le restart.
+#   bin/console2 install [ARBRE]
+#                         met en place le build ARBRE/core/console2/.output.new (par défaut cet arbre) : il
+#                         devient core/console2/.output de cet arbre, l'ancien est gardé en .output.old.
+#                         À lancer depuis le checkout vivant, après la fusion et avant le restart des unités.
 # Chaque requête est admise par la passerelle (règles de la v1, voir
 # guildery.conf), puis soumise au login (formulaire /login, cookie guildery_console2 ; bin/passwd).
 # Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
-# Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
-# bin/land, qui reverterait l'atterrissage.
+# Le build n'est JAMAIS fait au démarrage : un démarrage lent laisserait l'unité « activating » après le restart.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home0=$(cd "$here/.." && pwd)
 until [ -f "$here/guildery.conf" ] || [ "$here" = / ]; do here=$(dirname "$here"); done   # the home: up to guildery.conf (this script may sit in core/)
@@ -45,9 +48,19 @@ build() {
   echo "console2 build: ok (core/console2/.output.new)"
 }
 
+install() {
+  local src="${1:-$here}/core/console2/.output.new" d="$here/core/console2/.output"
+  [ -f "$src/server/index.mjs" ] || { echo "console2 install: pas de build dans $src (bin/console2 build d'abord)" >&2; exit 1; }
+  rm -rf "$d.next" "$d.old"
+  mv "$src" "$d.next"
+  [ ! -e "$d" ] || mv "$d" "$d.old"
+  mv "$d.next" "$d"
+  echo "console2 install: ok (core/console2/.output ; l'ancien build est .output.old)"
+}
+
 # HTTPS : CONSOLE2_TLS=off (défaut : le Directeur l'active) | auto | on. Nitro sert en TLS si NITRO_SSL_CERT ET NITRO_SSL_KEY
 # (le contenu PEM) sont posés : ici les deux ou aucune, jamais le contenu sur stderr. « on » ne retombe jamais en clair : un PEM
-# absent ou illisible arrête l'unité (inactive, donc bin/land reverte). « auto » retombe en HTTP avec un avertissement.
+# absent ou illisible arrête l'unité (inactive après le restart). « auto » retombe en HTTP avec un avertissement.
 tls_pem() { [ -f "$1" ] && [ -r "$1" ] && [ -s "$1" ] && grep -q -- '-----BEGIN ' "$1" 2>/dev/null; }
 tls_setup() {
   unset NITRO_SSL_CERT NITRO_SSL_KEY   # jamais de valeur héritée
@@ -70,7 +83,7 @@ tls_setup() {
 
 serve() {
   local index="$here/core/console2/.output/server/index.mjs"
-  [ -f "$index" ] || { echo "console2: pas de build ($index). bin/console2 build, puis mettre core/console2/.output.new en place (bin/land le fait)" >&2; exit 1; }
+  [ -f "$index" ] || { echo "console2: pas de build ($index). bin/console2 build, puis bin/console2 install" >&2; exit 1; }
   export NITRO_HOST="${CONSOLE2_BIND:-127.0.0.1}" NITRO_PORT="${CONSOLE2_PORT:-3150}"
   export NUXT_CORE_URL="http://127.0.0.1:${GATEWAY_PORT:-8910}"
   tls_setup
@@ -84,5 +97,6 @@ serve() {
 case $cmd in
   serve) serve ;;
   build) build ;;
-  *) echo "usage: bin/console2 [build]" >&2; exit 2 ;;
+  install) install "${2:-}" ;;
+  *) echo "usage: bin/console2 [build|install [ARBRE]]" >&2; exit 2 ;;
 esac

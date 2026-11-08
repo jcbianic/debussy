@@ -53,8 +53,8 @@ Run the tests from `core/` (`bin/test` does it).
 4. **Deliver it yourself** (2026-11-08: `bin/land` is gone; merging is done by agents, not by a deterministic lander). In the worktree,
    `git rebase main` (resolve conflicts: `main` wins unless the change's point lives in that file), rerun the tests; then, with the
    home on a clean `main`: `git -C "$GUILDERY_HOME" merge --ff-only <slug>` (if `main` moved meanwhile, rebase again and retry;
-   never force, never reset); `git -C "$GUILDERY_HOME" push origin main` when the home has an origin; `bin/console2 build` when
-   `core/console2/` changed; restart the units that run the changed code with `bin/lib/svc restart <unit>` (`guildery-gateway` and
+   never force, never reset); `git -C "$GUILDERY_HOME" push origin main` when the home has an origin; when `core/console2/` changed, `bin/console2 build` in the worktree before merging (a failed build
+   is a red test) and, after the merge, `bin/console2 install .worktrees/<slug>` from the home (the old build stays `.output.old`); restart the units that run the changed code with `bin/lib/svc restart <unit>` (`guildery-gateway` and
    `guildery-console2` for the console v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and check them with
    `bin/lib/svc is-active --quiet <unit>`; then `git -C "$GUILDERY_HOME" worktree remove .worktrees/<slug>` and
    `git -C "$GUILDERY_HOME" branch -d <slug>`. The tick, `bin/converse` and the other `bin/` scripts pick the change up at their

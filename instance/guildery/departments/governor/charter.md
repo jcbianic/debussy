@@ -23,7 +23,7 @@ Que les releases avancent jusqu'au merge du Directeur : tant que le budget de la
 - Chantiers auto (`auto/<date>`, `bin/auto-merge`), PR du lot vers `main` ; lots de dépendances (`bin/build --deps`).
 - Appliquer les retours GitHub du Directeur et ses réponses console (asks, verdicts de PR, triage des findings).
 - Produire les preuves d'une PR (`core/etc/proofs.json`), lancer vidéos et captures (`video.md`) et en donner le lien (`bin/serve-demo`).
-- Lancer `improve-<id>` sur un Go du tableau, relancer une session refusée au landing, relire avant landing celles qu'il tient (`runtime/land.hold`).
+- Lancer `improve-<id>` sur un Go du tableau, relancer une session bloquée en livraison ; une carte livre elle-même son changement (`card <id> delivered`), il ne fusionne rien.
 - Digest aux heures de réunion ; trancher un double claim `dept:*` ; `PAUSE` / `RESUME`.
 
 ## Veille (normes)

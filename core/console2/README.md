@@ -60,37 +60,34 @@ dès que le TLS est actif (`tlsOn()`, `server/gateway/tls.ts`) ; la passerelle r
 127.0.0.1 et `CONSOLE_HOSTS` ; même autorité, rien à refaire sur les appareils), `CONSOLE2_TLS=on` (guildery.conf ou drop-in `guildery-console2.service.d`),
 `systemctl --user restart guildery-console2`, puis `curl --cacert runtime/tls/ca.crt https://localhost:3150/api/health`. Retour : `CONSOLE2_TLS=off`.
 
-**Le build n'est pas fait par l'unité.** `bin/land` vérifie `is-active` 3 s après le restart et reverte le landing
-si l'unité n'est pas active : un `ExecStartPre` de build la laisserait « activating » et ferait reverter chaque
-landing. Donc, quand un landing touche `core/console2/` (hors `core/console2/gateway/` et les `.md`) :
+**Le build n'est pas fait par l'unité.** Un `ExecStartPre` de build laisserait l'unité « activating » longtemps après son restart et
+ferait croire à un échec. Donc, quand une livraison touche `core/console2/` (hors `core/console2/gateway/` et les `.md`), l'agent de
+la carte (`core/prompts/orchestrator.md` § 9, `AGENTS.md` § Procédure) :
 
 1. avant la fusion, dans le worktree, `bin/console2 build` : copie des fichiers de `core/console2/` dans un dossier
    temporaire, `pnpm install --frozen-lockfile`, `pnpm build` vers `core/console2/.output.new` (une console dev qui tourne
    dans le worktree garde son `.nuxt` et ses `node_modules`). Environ 30 s sur cette machine, pendant lesquelles
-   l'ancien build continue de servir. Un build qui échoue **refuse le landing (code 3, raison `build`), rien n'est
-   fusionné** ;
-2. après la fusion, juste avant le restart : `core/console2/.output` devient `.output.old`, `.output.new` devient
-   `.output` (trois renommages) ;
-3. restart de `guildery-gateway` (si `bin/gateway` ou `core/console2/gateway/` ont changé) puis de `guildery-console2`
-   (build neuf, `bin/console2` modifié, ou passerelle redémarrée) ; inactive ensuite : landing reverté et
-   **l'ancien build remis** (`.output.old`), exit 5, comme pour les autres unités.
+   l'ancien build continue de servir. Un build qui échoue est un test rouge : rien n'est fusionné ;
+2. après la fusion, depuis le checkout vivant, `bin/console2 install .worktrees/<slug>` : `core/console2/.output` devient
+   `.output.old`, le build du worktree devient `.output` ;
+3. redémarre `guildery-gateway` (si `bin/gateway` ou `core/console2/gateway/` ont changé) puis `guildery-console2` (build neuf,
+   `bin/console2` modifié, ou passerelle redémarrée) avec `bin/lib/svc restart`, et vérifie `bin/lib/svc is-active --quiet`.
+   Une unité inactive après le restart n'est plus annulée automatiquement : l'agent le dit (`card blocked`), et
+   le retour arrière est à la main (voir plus bas, `.output.old`).
 
-Une unité qui ne tourne pas avant la fusion (non installée) n'est ni redémarrée ni jugée, `bin/land` le dit : un
-landing de `core/console2/` reste sûr tant que les unités ne sont pas installées. Le build, lui, est fait et mis en
-place quand même (il valide le code, et le premier démarrage a de quoi servir).
+Une unité qui ne tourne pas avant la fusion (non installée) n'est pas à redémarrer : `bin/lib/svc` la voit « non démarrée ».
 
 **Indisponibilité d'une mise à jour.** Le build ne coupe rien. La coupure est le restart : la passerelle puis la
 console, quelques secondes (démarrage de `uv run` + Python, de Node, premier calcul de l'état, ~1,5 s sur le vrai
 état), pendant lesquelles la page déjà ouverte garde ce qu'elle affiche. Le navigateur rouvre seul son flux
 `/api/stream` (`useGateway`) et le serveur Nuxt rouvre le sien vers la passerelle toutes les secondes
-(`http-gateway`) : rien à rafraîchir à la main. (Valeur à mesurer au premier landing réel avec les unités.)
+(`http-gateway`) : rien à rafraîchir à la main. (Valeur à mesurer à la première livraison réelle avec les unités.)
 
-### Installation (à faire par le Director, rien n'est installé ni démarré par les landings)
+### Installation (à faire par le Director, rien n'est installé ni démarré par une livraison)
 
 Les unités arrivent dans `~/.config/systemd/user/` par des liens vers le checkout vivant, comme les autres
-(`docs/operating/runtime.md`). Le build doit exister avant le premier démarrage : il est fait par le landing qui
-apporte J4 (`core/console2/.output` dans le checkout vivant). Sinon, depuis le checkout vivant :
-`bin/console2 build && mv core/console2/.output.new core/console2/.output`.
+(`docs/operating/runtime.md`). Le build doit exister avant le premier démarrage. Depuis le checkout vivant :
+`bin/console2 build && bin/console2 install`.
 
 ```sh
 H=/media/jcbianic/FastData/jcbianic/Projets/guildery
@@ -113,7 +110,7 @@ curl -s http://127.0.0.1:3150/api/health      # {"ok":true,"build":"<sha>","sour
 journalctl --user -u guildery-console2 -n 20
 ```
 
-Dès qu'elles sont installées, `bin/land` les juge : un landing qui les laisse inactives est reverté.
+Une livraison qui touche leur code les redémarre et vérifie qu'elles sont actives (`bin/lib/svc is-active`).
 
 ### Retour arrière
 
@@ -125,12 +122,12 @@ systemctl --user daemon-reload
 ```
 
 Un mauvais build servi à la main : `mv core/console2/.output core/console2/.output.bad && mv core/console2/.output.old core/console2/.output
-&& systemctl --user restart guildery-console2`. Un mauvais landing se reverte comme les autres (`git revert`), le
-landing suivant reconstruit.
+&& systemctl --user restart guildery-console2`. Une mauvaise livraison se reverte comme un autre commit (`git revert`), la
+livraison suivante reconstruit.
 
 macOS : pas d'équivalent launchd (`core/ops/launchd/` n'a que tick, console, responder, sync, voir `MAPPING.md` § 15) ; sur
-un Mac, `bin/gateway` et `bin/console2` se lancent à la main, `bin/land` les voit « non démarrés » (`bin/lib/svc`) et
-ne les juge pas.
+un Mac, `bin/gateway` et `bin/console2` se lancent à la main ; `bin/lib/svc` les voit « non démarrés » et une livraison ne les
+redémarre pas.
 
 ## Libellés
 

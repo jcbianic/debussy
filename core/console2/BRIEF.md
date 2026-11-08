@@ -1,5 +1,7 @@
 # Chantier : console v2 de Guildery
 
+> **2026-11-08.** `bin/land` n'existe plus (voir `AGENTS.md` § Procédure). Ce brief est historique.
+
 Console v2, en parallèle de la v1 (`bin/console`, :8905). Branche `console-v2`, worktree `../guildery-console-v2`.
 
 ## Contexte

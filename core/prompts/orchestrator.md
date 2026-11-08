@@ -288,14 +288,15 @@ This is the one place where you touch `main`. Run the git commands yourself, in 
 and with `git -C {{GUILDERY_HOME}}` for the home; the code itself stays `card-implementer`'s when a fix is needed.
 1. **Rebase** the branch on `main`, in the worktree: `git rebase main`. On conflicts, resolve them (where `main` removed or rewrote a file the
    branch also edits, `main` wins unless the card's point lives in that file), `git add`, `git rebase --continue`. The worktree is never left mid-rebase.
-2. **Test**: `bin/test` in the worktree (`bin/test --fast` and then the full suite when `core/` is touched widely). Red: fix with
+2. **Test**: `bin/test` in the worktree (`bin/test --fast` and then the full suite when `core/` is touched widely); when `core/console2/` changed, also
+   `bin/console2 build` there (a failed build is a red test). Red: fix with
    `card-implementer` (test first, commit), then back to step 1.
 3. **Merge** into the home's `main`, fast-forward only: `git -C {{GUILDERY_HOME}} merge --ff-only improve-{{CARD_ID}}`. The home must be on a
    clean `main` (`git -C {{GUILDERY_HOME}} status`); otherwise do not touch it, go to *If a step fails*. If the fast-forward fails because `main`
    moved (another card delivered meanwhile), go back to step 1 and retry: two cards delivering at once is normal. Never `--force`, never `reset`,
    never a merge commit.
 4. **Push** `git -C {{GUILDERY_HOME}} push origin main` when the home has an origin (`git -C {{GUILDERY_HOME}} remote`); no origin, no push.
-5. **Rebuild and restart** what the change touches (`git diff --name-only` of the merge): `core/console2/` → `{{GUILDERY_HOME}}/bin/console2 build`;
+5. **Rebuild and restart** what the change touches (`git diff --name-only` of the merge): `core/console2/` → `{{GUILDERY_HOME}}/bin/console2 install .worktrees/improve-{{CARD_ID}}` (puts the build of step 2 in place; the old one stays `.output.old`);
    console v2 or `bin/lib/` → `{{GUILDERY_HOME}}/bin/lib/svc restart guildery-gateway` and `… guildery-console2`; `bin/responder` →
    `… guildery-responder`; check each with `{{GUILDERY_HOME}}/bin/lib/svc is-active --quiet <unit>`. The tick and the other `bin/` scripts pick the rest up at their next run.
 6. **Clean up**: `git -C {{GUILDERY_HOME}} worktree remove .worktrees/improve-{{CARD_ID}}` (never `--force`), then

@@ -4,8 +4,8 @@ After=guildery-gateway.service
 Wants=guildery-gateway.service
 
 [Service]
-# Serves core/console2/.output, built by bin/land BEFORE its restart (bin/console2 build):
-# never built here, a slow start would read « activating » and revert the landing.
+# Serves core/console2/.output, built BEFORE its restart (bin/console2 build, then bin/console2 install):
+# never built here, a slow start would read « activating » after the restart.
 # Listens on CONSOLE2_BIND:CONSOLE2_PORT (guildery.conf, 127.0.0.1:3150 by default: no login).
 ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/console2
 Restart=always

@@ -6,7 +6,7 @@
 # une colonne ou un verdict changé d'un seul côté fait échouer le test.
 #
 # Forme : voir src/guildery/domain/board_flow.py (flow_of). `verdict` marque une sortie que le Directeur déclenche (go, reframe, close) ;
-# les autres sorties sont le moteur (le cadrage écrit, une session lancée, bin/land). `from: start` = la carte naît là.
+# les autres sorties sont le moteur (le cadrage écrit, une session lancée, l'agent de la carte qui livre). `from: start` = la carte naît là.
 # « plus tard » (later) laisse la carte où elle est : ce n'est pas une sortie. Chaque `when` tient sur une ligne.
 board: self
 mode: orchestrated
@@ -70,7 +70,7 @@ steps:
       - to: building
         when: La session de l'orchestrateur (card-id) tourne.
       - to: landing
-        when: L'orchestrateur déclare le changement prêt (ready), bin/land le fusionne au prochain passage du tick.
+        when: L'orchestrateur déclare le changement prêt (ready) ; il fusionne lui-même la branche dans main.
       - to: closed
         verdict: close
         when: Le Directeur ferme la carte, seul geste encore permis une fois le Go donné.
@@ -122,7 +122,7 @@ steps:
         when: Le Directeur a validé (Go).
     exits:
       - to: delivered
-        when: bin/land fusionne la branche dans main (land.ok).
+        when: L'orchestrateur a fusionné la branche dans main et le dit (card delivered, qui écrit land.ok).
       - to: closed
         verdict: close
         when: Le Directeur ferme la carte avant la fusion, seul geste encore permis.
