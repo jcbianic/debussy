@@ -1,6 +1,6 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`Site` is where it runs: the checkout, the runtime, and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
+`Site` is where it runs: the checkout, the runtime, the instance's folder (if any), and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
 DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
@@ -42,11 +42,12 @@ class Site:
     runtime: Path
     gateway_port: int = 3151
     console_port: int = 3150
+    instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
 
     @classmethod
     def of(cls, s: Settings) -> Site:
         ports = (int(s.env.get("DEBUSSY_GATEWAY_PORT", "3151")), int(s.env.get("DEBUSSY_CONSOLE_PORT", "3150")))
-        return cls(s.home, s.runtime, *ports)
+        return cls(s.home, s.runtime, *ports, instance=s.instance.folder if s.instance else None)
 
     @property
     def console_dir(self) -> Path:
@@ -113,7 +114,8 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             "gateway",
             (sys.executable, "-m", "debussy_gateway.app"),
             s.home,
-            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)},
+            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
+            | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}),
             url=f"{s.gateway_url}/health",
         )
     ]

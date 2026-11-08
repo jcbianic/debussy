@@ -4,6 +4,9 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
+
+
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
@@ -569,3 +572,30 @@ def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
     assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
     assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
     assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2
+
+
+# ---- instance
+
+
+def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "debussy 0.0.0" in r.output and "instance - (none" in r.output
+    assert f"state {tmp_path / 'runtime'}" in r.output
+
+
+def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\nicon = "logo.svg"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icon logo.svg" in r.output
+    assert "state /st/debussy/mauricio" in r.output
+    j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
+    assert j["debussy"] == "0.0.0" and j["instance"]["id"] == "mauricio"
+
+
+def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text("[instance]\nid = 'Bad Id'\n")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 2 and "BAD_INSTANCE" in r.output

@@ -2,6 +2,10 @@ from fastapi.testclient import TestClient
 
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
+
+
+from debussy.build import Debussy
+from debussy.kernel.instance import Instance
 from debussy_gateway.app import create_app
 
 
@@ -239,3 +243,10 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert c.get("/sessions", params={"limit": -1}).status_code == 422
     assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
+
+
+def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
+    assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
+    i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    j = TestClient(create_app(Debussy(sessions=world.sessions, instance=i), sweep_every=0)).get("/instance").json()
+    assert j["instance"] == {"folder": str(tmp_path), "id": "mauricio", "name": "Mauricio", "version": "0.1.0", "icon": None}

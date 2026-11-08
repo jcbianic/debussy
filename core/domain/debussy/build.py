@@ -4,6 +4,7 @@ Debussy builds a brick.
 
     debussy = build()        # Debussy(sessions=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
+    debussy.about()          # which Debussy runs, and for which instance (`kernel.instance`, ADR 0015)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
@@ -14,25 +15,30 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from debussy import session
+from debussy.kernel.instance import About, Instance, about
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 
 
 @dataclass(frozen=True)
 class Debussy:
-    """The bricks, wired on one ledger. Today one: `sessions`."""
+    """The bricks, wired on one ledger, and the instance they run for (None: bare). Today one brick: `sessions`."""
 
     sessions: session.Sessions
+    instance: Instance | None = None
 
     def sweep(self) -> dict[str, session.Swept]:
         """The engine's pass over every brick, in order. Idempotent."""
         return {"sessions": self.sessions.sweep()}
 
+    def about(self) -> About:
+        return about(self.instance)
+
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    return Debussy(sessions=session.wire(ledger, s))
+    return Debussy(sessions=session.wire(ledger, s), instance=s.instance)
 
 
 @dataclass(frozen=True)

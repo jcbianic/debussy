@@ -1,0 +1,82 @@
+# ADR 0015 — L'instance : un dépôt à elle, Debussy en dépendance épinglée, son état hors du dépôt
+
+**Statut** : accepté (2026-11-08, le Directeur : « Ça me va »). Première livraison : la définition et les versions (voir « Ce qui
+est livré, ce qui suit »).
+
+Avant la Carte, il faut l'**Instance** : démarrer une instance et la définir (un nom, une icône, sa configuration), savoir quelle
+version de Debussy tourne et de combien elle est en retard, et la mettre à jour, depuis la console. Jusqu'ici l'instance vivait
+dans le dépôt de Debussy (`instance/<id>/`, et sur `main` un `instance.conf` lu par `guildery.conf`) ; Debussy n'avait ni tag ni
+version utile (`5.0.0` partout, figé).
+
+## Les décisions
+
+**D1. L'instance n'est pas une brique : c'est un module.** Une brique est une capacité *dans* une instance (« every instance has
+every brick », `docs/GLOSSARY.md`), avec ses tables dans le registre. L'instance est ce pour quoi tournent toutes les briques ; sa
+définition est un fichier versionné de son dépôt, pas une table. Elle n'a donc pas les quatre endroits d'une brique (ADR 0014) : sa
+définition est dans le noyau (`debussy.kernel.instance`, que `Settings` lit), un nom au CLI (`debussy instance …`), une route à la
+passerelle (`GET /instance`), et, quand la mise à jour arrive, un panneau dans la coque de la console.
+
+**D2. Chaque instance a son dépôt, hors de celui de Debussy.** `mauricio` et `guildery` deviennent deux dépôts ; celui de Debussy
+ne garde aucune définition d'instance (le dossier `instance/` part quand les deux dépôts existent).
+
+**D3. Debussy est une dépendance uv épinglée du dépôt de l'instance**, par son URL git et un tag (`debussy @ git+…@v0.1.0`) :
+la version de Debussy qu'une instance fait tourner est versionnée avec elle et reproductible. Mettre à jour, c'est changer
+l'épingle, `uv sync`, appliquer les migrations du registre, relancer.
+
+**D4. Les versions sont des tags `vX.Y.Z`.** Debussy repart à `0.0.0` (v5 devient v0) : les quatre paquets du workspace portent
+la même version, et chaque version publiée est un tag `vX.Y.Z` sur la branche de base. Le retard d'une instance, c'est le nombre de
+versions publiées au-dessus de son épingle. L'instance a aussi sa version, déclarée dans sa définition et taguée de même dans son
+dépôt.
+
+**D5. La définition est `debussy.toml`, à la racine du dépôt de l'instance.**
+
+    [instance]
+    id = "mauricio"             # [a-z0-9][a-z0-9-]*, stable : il nomme le dossier de l'état
+    name = "Mauricio"           # ce que montre la console
+    version = "0.1.0"           # X.Y.Z, tagué vX.Y.Z dans le dépôt de l'instance
+    icon = "imagery/logo.svg"   # facultatif : un fichier du dépôt, par un chemin relatif
+
+Lue avec `tomllib` (bibliothèque standard). Un champ arrive avec son premier usage : la configuration des briques (le produit, ses
+dépôts, sa base de livraison) viendra avec la Carte et le Board. Debussy trouve l'instance par `DEBUSSY_INSTANCE`, sinon en
+remontant du dossier courant jusqu'au premier `debussy.toml` ; sans définition, il tourne nu (ses propres tests, son
+développement). `debussy start` passe le dossier à la passerelle, dont les sessions héritent : une session qui lance `debussy`
+depuis un worktree du produit parle à la même instance.
+
+**D6. L'état de l'instance (ses Data) vit hors de son dépôt**, dans `$XDG_STATE_HOME/debussy/<id>/` (par défaut
+`~/.local/state/debussy/<id>/`), `DEBUSSY_RUNTIME` le remplaçant. L'état ne se change que par le CLI, jamais par un agent
+directement ; les sessions travaillent dans le dépôt de l'instance et dans les worktrees du produit. Hors de ces dossiers, l'état
+est hors de portée **par défaut** : le bac à sable de Claude Code ne laisse écrire que sous le dossier de travail, un `git clean
+-fdx` ou un `git worktree` dans le dépôt ne l'atteint pas, et il n'y a pas de règle d'exclusion à écrire puis à tenir juste pour
+chaque agent. Un `runtime/` dans le dépôt, même ignoré par git, serait sous le dossier de travail de toute session qui y tourne :
+protégé seulement par exception. Limite assumée : tant que les sessions tournent sous le même utilisateur, en
+`bypassPermissions` et sans bac à sable, rien n'est vraiment fermé ; activer le bac à sable des sessions est une décision à part.
+
+**D7. La mise à jour est un acte du Directeur, depuis la console.** `update check` (la version qui tourne, l'épingle, les versions
+publiées au-dessus) et `update apply` (changer l'épingle, synchroniser, migrer, relancer) sont des verbes du CLI que la passerelle
+expose ; la console les montre dans un petit panneau. `apply` est refusé à une session (l'appelant doit être le Directeur).
+
+## Ce qui est livré, ce qui suit
+
+Livré ici : `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`, `about`), `Settings.instance`, l'état par défaut
+hors du dépôt, `debussy instance show`, `GET /instance`, `Debussy.about()`, les versions à `0.0.0`.
+
+À suivre, dans l'ordre :
+1. `update check` : les tags de Debussy lus au dépôt distant (`git ls-remote --tags`, un seam à deux adaptateurs : le vrai et un
+   faux pour les tests), comparés à la version qui tourne ; au CLI, à la passerelle, et le panneau de la console (le nom, l'icône,
+   la version, le retard).
+2. Embarquer la console dans le paquet : installé comme dépendance, Debussy n'a plus de checkout (`Settings.home`, `core/console`)
+   ; il faut que `debussy start` trouve la console construite (dans la roue, ou construite à l'installation).
+3. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+   tant qu'un run tourne (à trancher au moment de le faire).
+4. `debussy instance init` : créer le dépôt d'une instance (`debussy.toml`, `pyproject.toml` avec l'épingle, un README).
+5. `operating/PAUSE` passe de la maison de Debussy à l'état de l'instance, pour la même raison que D6.
+6. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
+   après la fusion.
+
+## Options écartées
+
+- **Une brique Instance** (quatre endroits, une table) : une table sans usage, une couche Nuxt pour un en-tête.
+- **Debussy installé en outil global** (`uv tool`) : la version qui tourne ne serait plus versionnée avec l'instance.
+- **Deux checkouts côte à côte** : la version de Debussy dépendrait de l'état d'un dossier, pas d'une épingle.
+- **L'état dans `<instance>/runtime/`** : sous le dossier de travail des sessions (voir D6).
+- **Le retard en commits de `v5`** : sans versions, ni l'instance ni le Directeur ne savent ce qu'ils prennent en mettant à jour.
