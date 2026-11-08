@@ -1,5 +1,5 @@
 // La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin, utilisés par le layout seul (il les passe en props) ;
-// et le panneau du rail d'une page, que la page déclare (useAsideDrawer) et dont le layout montre le bouton.
+// et le panneau du rail d'une page : AppPage le déclare (useAsideClaim), le layout en tient le comportement et montre son bouton.
 export const useSidebar = () => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
   return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };
@@ -30,33 +30,34 @@ export function useNavDrawer() {
 /** Le panneau du rail : la page qui le porte (0 : aucune), ouvert ou non, et s'il est un panneau (largeur étroite) ou une colonne. */
 export const useAside = () => ({ owner: useState("aside-owner", () => 0), open: useState("aside-open", () => false),
   narrow: useState("aside-narrow", () => false) });
-let owners = 0;
 
-/**
- * Le rail d'une page (BaseSplit) devient sous 1100 px un panneau qui glisse depuis la droite, ouvert par un bouton de l'en-tête. La page qui
- * porte un rail appelle ceci : la coque sait qu'il y en a un (le layout montre le bouton) tant que `present()` le dit et que la page est
- * montée ; d'une page à l'autre, la suivante le reprend avant que la précédente parte. Il se ferme à chaque navigation et avec Échap, et
- * rend le focus à son bouton.
- */
-export function useAsideDrawer(present: () => boolean) {
+/** Pour le layout : sous 1100 px le rail d'une page est un panneau ; il se ferme à chaque navigation et avec Échap, et rend le focus à son bouton. */
+export function useAsideDrawer() {
   const aside = useAside();
   const route = useRoute();
-  const me = ++owners;
-  const release = () => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; } };
-  watch(present, (p) => { if (p) aside.owner.value = me; else release(); }, { immediate: true });
   onMounted(() => {
     const mq = window.matchMedia("(max-width: 1100px)");
     const sync = () => { aside.narrow.value = mq.matches; if (!mq.matches) aside.open.value = false; };
     sync(); mq.addEventListener("change", sync);
-    onBeforeUnmount(() => { mq.removeEventListener("change", sync); release(); });
+    onBeforeUnmount(() => mq.removeEventListener("change", sync));
   });
   watch(() => route.fullPath, () => (aside.open.value = false));
   watch(aside.open, async (o) => {
     await nextTick();
-    if (o) document.querySelector<HTMLElement>("#page-rail .split__close")?.focus();
+    if (o) document.querySelector<HTMLElement>("#page-rail .page__close")?.focus();
     else document.getElementById("aside-menu")?.focus();
   });
   defineShortcuts({ escape: () => { if (aside.open.value) aside.open.value = false; } });
+  return aside;
+}
+
+let owners = 0;
+/** Pour AppPage : une page qui a un rail le déclare à la coque tant qu'elle est montée ; d'une page à l'autre, la suivante le reprend avant que la précédente parte. */
+export function useAsideClaim() {
+  const aside = useAside();
+  const me = ++owners;
+  aside.owner.value = me;
+  onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; } });
   return aside;
 }
 

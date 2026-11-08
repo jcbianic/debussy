@@ -17,14 +17,12 @@ async function create() {
 </script>
 
 <template>
-  <div class="page">
-    <BasePageHeader>
-      <template #title>Sessions</template>
-      <template v-if="listing" #meta><SessionCapacity :capacity="listing.capacity" /></template>
-      <template #actions>
-        <SessionNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
-      </template>
-    </BasePageHeader>
+  <AppPage>
+    <template #title>Sessions</template>
+    <template v-if="listing" #meta><SessionCapacity :capacity="listing.capacity" /></template>
+    <template #actions>
+      <SessionNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
+    </template>
 
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="listing">
@@ -35,5 +33,5 @@ async function create() {
         <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="total" :size="state.size" :sizes="SIZES" @page="setPage" @size="setSize" />
       </template>
     </template>
-  </div>
+  </AppPage>
 </template>

@@ -2,6 +2,7 @@
 //   - un composant présente : il ne lit, ne relit, n'agit ni ne navigue (c'est la page qui orchestre) ;
 //   - la coque (app/) ne nomme aucune brique, sauf le layout, racine de composition du front ;
 //   - une couche (layers/<brique>/) n'importe rien d'une autre couche, la coque rien d'une couche ;
+//   - une page de brique se dessine dans <AppPage> (en-tête, contenu, rail en slots) : la coque tient sa largeur, son en-tête, son rail ;
 //   - le look vit dans app/assets/css/ : ni <style> ni classe utilitaire dans un .vue.
 // Les briques sont lues dans layers/ : une nouvelle couche est couverte sans toucher à ce fichier.
 import { readdirSync } from "node:fs";
@@ -28,6 +29,12 @@ export const presenterSyntax = [
   { selector: BRICK_CALL, message: PRESENT },
 ];
 export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }];
+
+const FRAME = "une page se dessine dans <AppPage> : titre, méta, actions, contenu et rail en slots ; la coque tient sa largeur, son en-tête et son rail";
+export const pageSyntax = [
+  { selector: "VElement[name='template'][parent.type='VDocumentFragment'] > VElement:not([rawName='AppPage'])", message: FRAME },
+  { selector: "VElement[rawName='BasePageHeader']", message: FRAME },
+];
 
 /** Les préfixes des classes utilitaires de Tailwind : le look se décrit dans app/assets/css/, pas dans un gabarit. */
 export const UTILITY_CLASSES = [

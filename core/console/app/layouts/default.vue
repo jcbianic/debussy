@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // La racine de composition du front : la seule partie de la coque qui connaît les briques. Elle compose leur navigation, résout les
 // miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin, panneau du rail) et le passe en props.
-// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous.
+// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous. Ses pages se dessinent dans AppPage.
 const bricks = [useSessionNav()];
 const nav = computed(() => bricks.map((b) => unref(b)));
 
@@ -11,7 +11,7 @@ const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));
 const { skin, skins } = useSkin();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
-const aside = useAside();
+const aside = useAsideDrawer();
 </script>
 
 <template>

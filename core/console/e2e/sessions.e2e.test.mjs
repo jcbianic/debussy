@@ -280,7 +280,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
     await rail.getByRole("button", { name: "Fermer le panneau" }).click();
     await rail.waitFor({ state: "hidden" });
     await open.click();
-    await page.locator(".split__scrim").click({ position: { x: 10, y: 400 } });
+    await page.locator(".page__scrim").click({ position: { x: 10, y: 400 } });
     await rail.waitFor({ state: "hidden" });
     await open.click();
     await rail.waitFor({ state: "visible" });
