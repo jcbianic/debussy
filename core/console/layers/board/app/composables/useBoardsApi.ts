@@ -2,7 +2,7 @@
 // Les cartes d'un board passent par les routes de la carte (/cards) : la couche n'importe rien de la couche Carte.
 // Seuls les autres composables de la brique l'appellent ; les pages passent par eux.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardCards, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardCards, BoardClone, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -16,6 +16,10 @@ export const useBoardsApi = () => ({
   edit: (id: string, text: string) => $fetch<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** Un message au master du board, démarré au premier. */
   tell: (id: string, text: string) => $fetch<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
+  /** Le chemin du clone du board sur cette machine, absolu ; vide : celui de Debussy, dans le runtime de l'instance. */
+  designate: (id: string, path: string) => $fetch<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path } }),
+  /** Le clone du board fait là où il doit être, s'il n'y est pas (`git clone` de son dépôt). */
+  clone: (id: string) => $fetch<BoardClone>(`${at(id)}/clone`, { method: "POST" }),
   /** Les cartes du board dans ses colonnes, chacune avec les états où elle peut aller. */
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** Une carte posée sur le board : elle naît dans son premier état. */

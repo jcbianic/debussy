@@ -4,9 +4,11 @@ import json
 
 from typer.testing import CliRunner
 
+from debussy.board import CloneView
 from debussy.board.model import starter
 from debussy_cli import app as debussy
 from debussy_cli import wiring
+from debussy_cli.board import clone_text
 
 run = CliRunner()
 
@@ -105,3 +107,24 @@ def test_tell_starts_then_resumes_the_master(world, monkeypatch, tmp_path):
     p.write_text("encore")
     assert board(world, monkeypatch, "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued master-b")
     assert board(world, monkeypatch, "tell", "--id", "b").exit_code == 2  # nothing to say
+
+
+def test_a_boards_repository_and_its_clone(world, monkeypatch, tmp_path):
+    r = board(world, monkeypatch, "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
+    assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
+    assert board(world, monkeypatch, "create", "--id", "x", "--repository", "acme").exit_code == 2
+    world.remote("acme/produit")
+    world.define("b", starter("B"))
+    shown = board(world, monkeypatch, "show", "--id", "b").output
+    assert "repository acme/produit (the instance's Product)" in shown and "(Debussy's): not made yet" in shown
+    r = board(world, monkeypatch, "designate", "--id", "b", "--path", str(tmp_path / "b"))
+    assert r.exit_code == 0 and r.output.strip() == f"clone {tmp_path / 'b'} (designated): not made yet"
+    assert board(world, monkeypatch, "designate", "--id", "b", "--path", "relatif").exit_code == 2
+    r = board(world, monkeypatch, "clone", "--id", "b")
+    assert r.exit_code == 0 and r.output.strip().endswith("(designated): there") and (tmp_path / "b" / ".git").is_dir()
+    assert json.loads(board(world, monkeypatch, "designate", "--id", "b", "--json").output)["designated"] is False
+    assert board(world, monkeypatch, "clone", "--id", "z").exit_code == 1
+
+
+def test_a_clone_nowhere_says_so():
+    assert clone_text(CloneView(path="")) == "clone: nowhere (no instance, no path designated)"

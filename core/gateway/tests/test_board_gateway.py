@@ -69,3 +69,21 @@ def test_errors_map_to_http(world):
     assert c.put("/boards/b/definition", json={"text": ""}).status_code == 422
     assert c.post("/boards/absent/master", json={"text": "x"}).status_code == 404
     assert c.get("/boards", params={"limit": 500}).status_code == 422
+
+
+def test_a_boards_repository_and_its_clone(world, tmp_path):
+    c = client(world)
+    r = c.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")})
+    assert r.status_code == 201
+    assert c.post("/boards", json={"id": "x", "clone": "relatif"}).json()["code"] == "PATH"
+    world.remote("acme/produit")
+    world.define("b", FLOW)
+    d = c.get("/boards/b").json()
+    assert (d["board"]["repository"], d["board"]["product"]) == ("acme/produit", True)
+    assert d["clone"] == {"path": str(world.folder.parent / "runtime" / "clones" / "b"), "designated": False, "present": False}
+    r = c.put("/boards/b/clone", json={"path": str(tmp_path / "b")})
+    assert r.status_code == 200 and r.json()["designated"] is True
+    assert c.put("/boards/b/clone", json={"path": "relatif"}).status_code == 422
+    r = c.post("/boards/b/clone")
+    assert r.status_code == 200 and r.json()["present"] is True
+    assert c.post("/boards/z/clone").status_code == 404

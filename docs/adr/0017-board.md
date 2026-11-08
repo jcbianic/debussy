@@ -65,13 +65,26 @@ premier message (`debussy board tell`, ou le rail de la page du board) avec les 
 états, ses règles, les commandes pour lire et déplacer ses cartes) ; les messages suivants vont à la même session, réveillée même
 archivée. Rien n'est stocké sur le board : son master est trouvé parmi les sessions qu'il possède, comme les sessions d'une carte.
 
+**D6. Un board a un dépôt et un clone.** Son dépôt est celui que ses cartes font avancer : le Product de l'instance par défaut, un
+autre s'il le nomme (`repository = "owner/name"` dans `[board]`, que la session d'auteur écrit quand le Directeur en donne un à la
+création). Son clone est une copie git de ce dépôt sur la machine : au chemin désigné pour lui (à la création ou sur sa page de
+configuration), sinon Debussy le fait dans le runtime de l'instance (`<runtime>/clones/<id>`). Le chemin désigné est propre à la
+machine : il est gardé dans le registre (`board_clones`, une ligne par id, posée dès la demande, avant que le board existe), pas dans
+le fichier versionné. Le clone est fait à la demande (`debussy board clone`, le bouton « Cloner »), verrou relâché ; les sessions des
+cartes y travailleront quand elles existeront.
+
+**D7. Dans la console, un board a deux pages.** Ses cartes (`/boards/<id>`), que son entrée de la barre latérale ouvre (un board
+défini, une entrée), sur toute la largeur ; une carte s'y crée et s'y voit (`/boards/<id>/cards/<n>`). Sa configuration est une page
+de l'instance (`/instance/boards/<id>`, depuis la liste de ses boards) : sa définition, et dans le rail son master, les sessions qui
+le configurent, son dépôt et son clone.
+
 ## Ce qui est livré, ce qui suit
 
 Livré : la brique (`debussy board create|check|show|list|edit|tell|sync`, `/boards`, la page des boards avec sa recherche et les boards
 en création, la demande d'un board à sa session d'auteur, la page d'un board avec ses colonnes de cartes à déplacer, l'éditeur de sa
 définition, son master dans le rail) ; les déplacements d'une carte jugés par son board.
 
-Suit : les artefacts, les verdicts et le graphe de cartes (les conditions `artifact`, `verdict`, `children` sont lues et vérifiées
+Suit : les types de carte qu'un board définit ; les artefacts, les verdicts et le graphe de cartes (les conditions `artifact`, `verdict`, `children` sont lues et vérifiées
 dès maintenant, mais tant que la carte n'a ni artefact, ni verdict, ni enfant, elles ne tiennent pas, ou pour `children`, toujours) ;
 les genres de ligne du journal que le board déclare (#165) ; les autres rôles d'un board (orchestrateur, superviseurs, `deliverer`,
 #76) et la lane (#144) ; le réveil du master par la passe (aujourd'hui, seul un message le réveille) ; qui a le droit d'éditer un

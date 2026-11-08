@@ -18,18 +18,32 @@ export type BoardColumn = Schemas["CardColumn"];
 export type BoardPlaced = Schemas["PlacedCard"];
 /** Ce que la passerelle répond quand on demande un board (sa session d'auteur) ou qu'on parle à son master. */
 export type BoardTold = Schemas["Told"];
-/** Le formulaire d'un nouveau board ; la passerelle en reçoit un `Schemas["NewBoard"]` (POST /boards) : une session écrit son fichier. */
-export interface NewBoard { id: string; name: string; brief: string }
+/** Le clone du board sur cette machine : son chemin (désigné, ou celui de Debussy dans le runtime de l'instance), s'il est là. */
+export type BoardClone = Schemas["CloneView"];
+/** Le formulaire d'un nouveau board ; la passerelle en reçoit un `Schemas["NewBoard"]` (POST /boards) : une session écrit son fichier.
+ * Son dépôt est le Product de l'instance par défaut, son clone celui de Debussy. */
+export interface NewBoard { id: string; name: string; brief: string; repository: string; clone: string }
 
 const BOARD_ID = /^[a-z0-9][a-z0-9._-]{0,39}$/;
 
-export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "" });
+export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "", repository: "", clone: "" });
 
 /** Un id de board bien formé suffit : il nomme son fichier. */
 export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
 
 /** Ce que la passerelle reçoit : les champs taillés. */
-export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
+export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
+  id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
+});
+
+/** Le dépôt du board, en mots : le sien, ou le Product de l'instance. */
+export const boardRepositoryText = (b: BoardView) => (!b.repository ? "aucun : ni son fichier ni l'instance n'en nomme" : b.product ? `${b.repository} (le Product de l'instance)` : b.repository);
+
+/** Le clone du board, en mots : où il est, qui l'a mis là, s'il est fait. */
+export function boardCloneText(c: BoardClone): string {
+  if (!c.path) return "nulle part : désignez un chemin";
+  return `${c.designated ? "chemin désigné" : "celui de Debussy, dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
+}
 
 /** La page d'un board, ses cartes : chacun a la sienne, que son entrée dans la barre latérale ouvre. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;

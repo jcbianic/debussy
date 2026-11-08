@@ -194,11 +194,13 @@ def test_a_master_is_told_only_for_a_board(world):
 
 
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
-    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
+    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.sessions)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     assert boards.sync().registered == ["b"] and boards.get("b").file.path == str(tmp_path / "boards" / "b.toml")
+    b = boards.get("b")
+    assert b.board.repository == "acme/inst" and b.clone.path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
     assert world.sessions.get(told.name).session.cwd == str(tmp_path)
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
@@ -207,3 +209,79 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
     bare = wire(open_ledger(":memory:"), Settings(home=tmp_path, runtime=tmp_path / "runtime"), world.sessions)
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
+
+
+# ---- its repository and its clone
+
+
+def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(world):
+    b = world.define("b", TWO)
+    assert (b.repository, b.product) == ("acme/produit", True)
+    b = world.define("c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    assert (b.repository, b.product) == ("acme/site", False)
+    bare = Boards(world.store._ledger, world.sessions, None)  # no instance, no Product
+    assert (bare.get("b").board.repository, bare.get("b").board.product) == ("", False)
+
+
+def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
+    world.boards.create(NewBoard(id="site", repository="acme/site", clone=str(tmp_path / "site")))
+    prompt = world.sessions.get("author-site").messages[0].body
+    assert 'écris `repository = "acme/site"` dans `[board]`' in prompt
+    world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    c = world.boards.get("site").clone
+    assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
+    world.boards.create(NewBoard(id="flux", repository="acme/produit"))  # the Product: nothing to write
+    assert "Son dépôt est le Product de l'instance" in world.sessions.get("author-flux").messages[0].body
+
+
+def test_a_board_asked_for_with_a_bad_repository_or_a_relative_clone_is_refused(world):
+    assert kind_of(lambda: world.boards.create(NewBoard(id="b", repository="acme"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="b", clone="clones/b"))) == (Kind.INVALID, "PATH")
+    assert world.sessions.list().total == 0
+
+
+def test_without_a_path_designated_debussy_clones_the_repository_in_the_instances_runtime(world):
+    world.remote("acme/produit")
+    world.define("b", TWO)
+    c = world.boards.get("b").clone
+    runtime = world.folder.parent / "runtime" / "clones" / "b"
+    assert (c.path, c.designated, c.present) == (str(runtime), False, False)
+    c = world.boards.clone("b")
+    assert c.present and (runtime / ".git").is_dir()
+    assert world.boards.clone("b") == c  # already there: nothing to do
+
+
+def test_a_path_designated_is_where_the_clone_is_made_and_undesignated_it_is_debussys_again(world, tmp_path):
+    world.remote("acme/produit")
+    world.define("b", TWO)
+    c = world.boards.designate("b", str(tmp_path / "ailleurs" / "b"))
+    assert (c.path, c.designated, c.present) == (str(tmp_path / "ailleurs" / "b"), True, False)
+    assert world.boards.clone("b").present and (tmp_path / "ailleurs" / "b" / ".git").is_dir()
+    assert world.boards.designate("b", "~/b").path.endswith("/b") and not world.boards.get("b").clone.path.startswith("~")
+    c = world.boards.designate("b", "")
+    assert (c.designated, c.path) == (False, str(world.folder.parent / "runtime" / "clones" / "b"))
+    assert kind_of(lambda: world.boards.designate("b", "relatif")) == (Kind.INVALID, "PATH")
+    assert kind_of(lambda: world.boards.designate("z", "/x")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_clone_is_refused_without_a_repository_without_a_place_or_when_git_fails(world, tmp_path):
+    world.define("b", TWO)
+    assert kind_of(lambda: world.boards.clone("b")) == (Kind.INVALID, "CLONE")  # acme/produit is nowhere
+    assert not world.boards.get("b").clone.present
+    bare = Boards(world.store._ledger, world.sessions, None)
+    assert kind_of(lambda: bare.clone("b")) == (Kind.INVALID, "NO_REPOSITORY")  # no instance, no Product
+    product_only = Boards(world.store._ledger, world.sessions, None, product="acme/produit")
+    world.boards.designate("b", "")
+    assert kind_of(lambda: product_only.clone("b")) == (Kind.NOT_FOUND, "NO_INSTANCE")  # nowhere to make it
+    assert product_only.get("b").clone.path == ""
+    bare.designate("b", str(tmp_path / "b"))
+    assert bare.get("b").clone.path == str(tmp_path / "b")
+
+
+def test_a_boards_clone_is_made_from_github_by_default_and_a_git_that_cannot_run_is_refused(world, monkeypatch, tmp_path):
+    world.define("b", TWO)
+    boards = Boards(world.store._ledger, world.sessions, None, product="acme/produit", clones=tmp_path / "clones")
+    monkeypatch.setenv("PATH", "")  # no git to run
+    with pytest.raises(DomainError) as e:
+        boards.clone("b")
+    assert e.value.code == "CLONE" and "git clone https://github.com/acme/produit.git" in e.value.why
