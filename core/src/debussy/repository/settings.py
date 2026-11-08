@@ -5,6 +5,8 @@
     DEBUSSY_CLAUDE    the `claude` executable (default: claude)
     DEBUSSY_MODEL     the model of a session started without one (default: sonnet)
     DEBUSSY_CAP       the most runs live at once (default: 4)
+    DEBUSSY_GATEWAY_PORT  the gateway's port on 127.0.0.1 (default: 3151)
+    DEBUSSY_CONSOLE_PORT  the console's port (default: 3150)
     DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
     CLAUDE_DIR         Claude Code's own folder, where it keeps transcripts (default: ~/.claude)
 """
@@ -25,6 +27,8 @@ class Settings:
     model: str = "sonnet"
     cap: int = 4
     permission_mode: str = "bypassPermissions"
+    gateway_port: int = 3151
+    console_port: int = 3150
 
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
@@ -36,11 +40,25 @@ class Settings:
                    claude_dir=Path(env.get("CLAUDE_DIR") or Path.home() / ".claude"),
                    model=env.get("DEBUSSY_MODEL", "sonnet"),
                    cap=int(env.get("DEBUSSY_CAP", "4")),
-                   permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"))
+                   permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
+                   gateway_port=int(env.get("DEBUSSY_GATEWAY_PORT", "3151")),
+                   console_port=int(env.get("DEBUSSY_CONSOLE_PORT", "3150")))
 
     @property
     def db(self) -> Path:
         return self.runtime / "sessions.sqlite"
+
+    @property
+    def console_dir(self) -> Path:
+        return self.home / "core" / "console"
+
+    @property
+    def gateway_url(self) -> str:
+        return f"http://127.0.0.1:{self.gateway_port}"
+
+    @property
+    def console_url(self) -> str:
+        return f"http://127.0.0.1:{self.console_port}"
 
     @property
     def logs(self) -> Path:

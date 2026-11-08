@@ -16,11 +16,10 @@ from typing import Iterable, Iterator, Optional
 
 from debussy.domain.session import Caller, Event, Message, Run, SessionEntry
 
-SCHEMA_VERSION = 1
 MIN_PREFIX = 4   # a session is addressed by a unique prefix of its uuid from this many characters
 FILTERS = ("status", "name", "cwd", "model", "thread")
 
-SCHEMA = """
+SCHEMA_V1 = """
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT,
       cost_usd REAL NOT NULL DEFAULT 0, cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', thread TEXT NOT NULL DEFAULT '',
@@ -49,6 +48,11 @@ SCHEMA = """
       run_id TEXT NOT NULL DEFAULT '', delivered_at TEXT);
     CREATE INDEX messages_pending ON messages(state, session_id, id);
 """
+
+# The schema is a list of migrations; the file's `PRAGMA user_version` says how many were applied. A new version of the ledger is a new
+# entry here, never an edit of an old one: `SqliteSessionStore` applies the missing ones in order, each in its own transaction.
+MIGRATIONS = (SCHEMA_V1,)
+SCHEMA_VERSION = len(MIGRATIONS)
 
 _SESSION_COLS = ("id", "name", "status", "started_at", "ended_at", "cost_usd", "cwd", "model", "thread", "owner_kind", "owner_session",
                  "owner_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason")
@@ -113,8 +117,10 @@ class SessionMessages:
 class SqliteSessionStore:
     """The ledger's file. Explicit transactions (`transaction`), rows in and out as the domain's dataclasses."""
 
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, migrations: tuple[str, ...] = MIGRATIONS):
         self._path = str(path)
+        self._migrations = migrations
+        self.migrated_from = 0   # the version the file was at when opened (0: a new file)
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
@@ -130,19 +136,23 @@ class SqliteSessionStore:
         with contextlib.suppress(Exception):
             self._db.close()
 
+    @property
+    def version(self) -> int:
+        """The schema version of the file: how many migrations it has had."""
+        return self._db.execute("PRAGMA user_version").fetchone()[0]
+
     def _migrate(self) -> None:
-        have = self._db.execute("PRAGMA user_version").fetchone()[0]
-        if have == SCHEMA_VERSION:
-            return
-        if have != 0:
-            raise RuntimeError(f"{self._path}: ledger schema v{have}, this code reads v{SCHEMA_VERSION}")
-        try:
-            self._db.executescript("BEGIN IMMEDIATE;" + SCHEMA + f"PRAGMA user_version={SCHEMA_VERSION};COMMIT;")
-        except sqlite3.OperationalError:   # another process opening the new file got there first: its schema stands
-            with contextlib.suppress(sqlite3.OperationalError):
-                self._db.execute("ROLLBACK")
-            if self._db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
-                raise
+        have = self.migrated_from = self.version
+        if have > len(self._migrations):
+            raise RuntimeError(f"{self._path}: ledger schema v{have}, this code reads up to v{len(self._migrations)}")
+        for v in range(have, len(self._migrations)):
+            try:
+                self._db.executescript(f"BEGIN IMMEDIATE;{self._migrations[v]}PRAGMA user_version={v + 1};COMMIT;")
+            except sqlite3.OperationalError:   # another process got there first: its migration stands
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self._db.execute("ROLLBACK")
+                if self.version <= v:
+                    raise
 
     @property
     def messages(self) -> SessionMessages:

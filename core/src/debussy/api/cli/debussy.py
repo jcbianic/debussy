@@ -10,6 +10,9 @@
     debussy session stop --name N [--reason R]
         kill the live run: the session stays and `tell` resumes it; a reason also closes it, and frees its name
     debussy session sweep                                      the engine's pass
+    debussy start [--dev] [--build] [--no-console] [--init-only] [--gateway-port P] [--console-port P]
+        one command for everything: create the ledger and apply its migrations, install and build the console when needed, start
+        the gateway and the console, wait until both answer, run until Ctrl-C, then stop them. --init-only stops after the ledger.
     debussy whoami                                             the declared session (DEBUSSY_SESSION_ID); 3 when none
 
 `--name` also answers to `--id`: a name, a uuid, or a unique prefix of four characters or more.
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Callable, Optional
 
@@ -28,7 +32,8 @@ import typer
 from pydantic import BaseModel
 
 from debussy.domain.session import SESSION_STATUSES, Caller
-from debussy.service import build
+from debussy.repository.settings import Settings
+from debussy.service import build, stack
 from debussy.service.session_ops import Start, Stop, Tell
 from debussy.service.sessions import SessionError, Sessions
 
@@ -38,6 +43,8 @@ session = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as 
 app.add_typer(session, name="session")
 
 _factory: Callable[[], Sessions] = build.sessions   # tests replace it
+_settings: Callable[[], Settings] = Settings.from_env
+_stack: Callable[[Settings], stack.Stack] = lambda s: stack.Stack(s.logs, say=typer.echo)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, its uuid, or a unique prefix of 4+ characters.")]
 Json = Annotated[bool, typer.Option("--json", help="As JSON.")]
@@ -190,6 +197,42 @@ def whoami():
         raise SessionError("NO_SESSION", f"{sid}: not in the ledger", 3) from None
     s = d.session
     typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner}\nthread {s.thread or '-'}")
+
+
+@app.command()
+@guarded
+def start(
+    dev: Annotated[bool, typer.Option("--dev", help="Run the console in dev mode (hot reload) instead of its build.")] = False,
+    rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
+    no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
+    init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
+    gateway_port: Annotated[Optional[int], typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
+    console_port: Annotated[Optional[int], typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
+):
+    """Start everything: ledger and migrations, then the gateway and the console, until Ctrl-C."""
+    s = _settings()
+    s = replace(s, **{k: v for k, v in (("gateway_port", gateway_port), ("console_port", console_port)) if v is not None})
+    ledger = build.init_ledger(s)
+    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    if init_only:
+        return
+    st = _stack(s)
+    try:
+        if not no_console:
+            st.prepare(stack.prepare_steps(s, dev=dev, build=rebuild))
+        st.up(stack.commands(s, dev=dev, console=not no_console))
+    except stack.StartError as e:
+        typer.echo(f"START: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"debussy is up: gateway {s.gateway_url}" + ("" if no_console else f", console {s.console_url}") + "  (Ctrl-C to stop)")
+    try:
+        died = st.wait()
+    finally:
+        st.down()
+    if died:
+        typer.echo(f"START: {died} stopped; everything is stopped (logs in {s.logs})", err=True)
+        raise typer.Exit(1)
+    typer.echo("stopped")
 
 
 def main() -> None:

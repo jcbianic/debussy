@@ -6,7 +6,7 @@ cloud left out; the CLI's grammar follows the one that landed on `main` (`--name
 
     src/debussy/domain/       session.py (words, roll-up), session_gates.py (admit: Go | Held | Refused)
     src/debussy/repository/   session_store.py (SQLite ledger), agent_runner.py (ClaudeLocal), agent_fake.py, settings.py
-    src/debussy/service/      sessions.py (tell, get, list, stop, sweep), session_ops.py (pydantic), build.py
+    src/debussy/service/      sessions.py (tell, get, list, stop, sweep), session_ops.py (pydantic), build.py (wiring, init_ledger), stack.py (start)
     src/debussy/api/cli/      `debussy session tell|show|list|stop|sweep`, `debussy whoami` (identifiers are options: --name/--id)
     src/debussy/api/gateway/  FastAPI app, 127.0.0.1:3151, with a background pass every 2 s
     console/                  Nuxt 4 + Nuxt UI, the V2's skins, sidebar and header; one page, Sessions
@@ -19,13 +19,18 @@ another session, the engine), a **thread** (fil, free text), a folder, a model, 
 
 ```bash
 cd core && uv sync
+uv run debussy start                                     # ledger + migrations, gateway :3151, console :3150; Ctrl-C stops all
 uv run debussy session tell --name demo --create --cwd . --thread fil-1 "bonjour"
 uv run debussy session show --name demo --wait 60 --steps 5
 uv run debussy session list [--thread fil-1] [-a]
 uv run debussy session stop --name demo [--reason "fin"]
-uv run python -m debussy.api.gateway.app                 # gateway on :3151
-cd console && pnpm install && pnpm dev                   # console on :3150, /api/** relayed to the gateway
 ```
+
+`debussy start [--dev] [--build] [--no-console] [--init-only] [--gateway-port P] [--console-port P]`: creates the ledger and applies the
+migrations it lacks, installs the console's dependencies and builds it when needed (a build is made for one gateway address and redone
+for another), starts the gateway then the console in their own process groups, waits until each answers, runs until Ctrl-C and stops
+both; if one dies, it stops the other and exits 1. Their logs are in `runtime/logs/`. The gateway or the console alone:
+`uv run python -m debussy.api.gateway.app`, `cd console && pnpm dev`.
 
 `tell` is one act: **started** (new name, needs `--create`, `--cwd`, `--model` or `--thread`), **resumed**, **queued** (a run is going:
 read by the next run, in one batch), **held** (capacity: kept, the pass delivers it). A hard gate (PAUSE = `operating/PAUSE`, closed
@@ -38,5 +43,5 @@ closes it and frees its name. Text is the words after the options, or `--prompt-
 ```bash
 cd core && uv run pytest                                          # domain, store, runner, service, CLI, gateway
 cd core/console && pnpm test && pnpm exec nuxt typecheck           # the console's logic, its types
-cd core/console && pnpm build && pnpm e2e                          # the console in a browser, over the real gateway and a fake claude
+cd core/console && pnpm e2e                                       # `debussy start`, then the console in a browser, with a fake claude
 ```

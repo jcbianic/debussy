@@ -5,13 +5,14 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` and `instance/` are kept as they were; `docs/` is the glossary, the ADRs and the design notes.
+`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` is kept as it was; `docs/` is the glossary, the ADRs and the design notes.
 `core/` has **three layers and nothing else**: the CLI, the gateway, the console. Today it serves one domain, **Session**.
 
     core/src/debussy/domain/       pure rules: session.py (words, roll-up), session_gates.py (admit: Go | Held | Refused)
     core/src/debussy/repository/   session_store.py (SQLite ledger), agent_runner.py (Claude Code), agent_fake.py, settings.py
     core/src/debussy/service/      sessions.py (tell, get, list, stop, sweep), session_ops.py (pydantic), build.py
-    core/src/debussy/api/cli/      `debussy`, a typer CLI: noun-verb, identifiers are options (`--name`)
+    core/src/debussy/service/stack.py  what `debussy start` runs together: gateway and console, prepared, supervised, stopped as one
+    core/src/debussy/api/cli/      `debussy`, a typer CLI: noun-verb, identifiers are options (`--name`); `debussy start` runs everything
     core/src/debussy/api/gateway/  the FastAPI gateway the console relays
     core/console/                  the Nuxt console: the v2's look, sidebar and header; one page, Sessions
     core/tests/                    pytest; console tests in core/console/app/**/*.test.ts and core/console/e2e/
@@ -26,6 +27,8 @@ holds no rule: it relays the gateway.
 - **Tests for everything.** A change to the domain, the ledger, the runner, the service, the CLI, the gateway or the console comes with
   its tests, in the layer where it lives. Write the test first when you can (`/tdd`).
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate.
+- **The ledger changes by migration**: a new schema version is a new entry in `MIGRATIONS` (`repository/session_store.py`), never an edit of
+  an old one. `debussy start` applies what is missing.
 - **A session's sender is derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`) it is that
   session. A message to a running session is queued and read by its next run.
 - **One commit message line per change**: what changed and why.
@@ -34,11 +37,11 @@ holds no rule: it relays the gateway.
 
 ```bash
 cd core && uv run pytest
-cd core/console && pnpm test && pnpm exec nuxt typecheck && pnpm build && pnpm e2e
+cd core/console && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
 ```
 
-`pnpm e2e` needs the build and `uv sync`; it starts the real gateway with a fake `claude` (`console/e2e/fake-claude.py`) and a
-real browser. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
+`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, build included) with a fake
+`claude` (`console/e2e/fake-claude.py`) and a real browser. To run Debussy by hand: `cd core && uv run debussy start`. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
 

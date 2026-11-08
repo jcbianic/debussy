@@ -1,0 +1,255 @@
+import signal
+import socket
+import subprocess
+import sys
+
+import pytest
+
+from debussy.repository.settings import Settings
+from debussy.service import stack
+from debussy.service.stack import Command, Stack, StartError
+
+
+def settings(tmp_path, **env):
+    return Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env})
+
+
+def console(tmp_path, *, modules=True, built_for=None):
+    c = tmp_path / "core" / "console"
+    c.mkdir(parents=True)
+    if modules:
+        (c / "node_modules").mkdir()
+    if built_for is not None:
+        (c / ".output" / "server").mkdir(parents=True)
+        (c / ".output" / "server" / "index.mjs").write_text("")
+        (c / ".output" / stack.MARKER).write_text(built_for)
+    return c
+
+
+# ---- the plan
+
+def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path):
+    s = settings(tmp_path)
+    console(tmp_path, modules=False)
+    steps = stack.prepare_steps(s)
+    assert [x.name for x in steps] == ["install", "build"]
+    assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
+    assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (tmp_path / "core/console/.output/.core-url", "http://127.0.0.1:3151")
+
+
+def test_an_up_to_date_build_is_not_redone(tmp_path):
+    console(tmp_path, built_for="http://127.0.0.1:3151")
+    assert stack.prepare_steps(settings(tmp_path)) == []
+
+
+def test_a_build_for_another_gateway_address_is_redone(tmp_path):
+    console(tmp_path, built_for="http://127.0.0.1:9999")
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+
+
+def test_build_flag_forces_the_build(tmp_path):
+    console(tmp_path, built_for="http://127.0.0.1:3151")
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path), build=True)] == ["build"]
+
+
+def test_a_build_without_its_marker_is_redone(tmp_path):
+    c = console(tmp_path, built_for="x")
+    (c / ".output" / stack.MARKER).unlink()
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+
+
+def test_dev_mode_never_builds(tmp_path):
+    console(tmp_path)
+    assert stack.prepare_steps(settings(tmp_path), dev=True) == []
+    console_dir = tmp_path / "core" / "console"
+    (console_dir / "node_modules").rmdir()
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path), dev=True)] == ["install"]
+
+
+def test_the_services_start_gateway_first(tmp_path):
+    s = settings(tmp_path, DEBUSSY_GATEWAY_PORT="4000", DEBUSSY_CONSOLE_PORT="4001")
+    gw, co = stack.commands(s)
+    assert (gw.name, co.name) == ("gateway", "console")
+    assert gw.argv == (sys.executable, "-m", "debussy.api.gateway.app") and gw.url == "http://127.0.0.1:4000/health"
+    assert gw.env["DEBUSSY_GATEWAY_PORT"] == "4000" and gw.env["DEBUSSY_HOME"] == str(tmp_path) and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "runtime")
+    assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
+    assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
+
+
+def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
+    co = stack.commands(settings(tmp_path), dev=True)[1]
+    assert co.argv[:4] == ("pnpm", "exec", "nuxt", "dev") and "3150" in co.argv
+
+
+def test_no_console_is_the_gateway_alone(tmp_path):
+    assert [c.name for c in stack.commands(settings(tmp_path), console=False)] == ["gateway"]
+
+
+# ---- the stack, on fakes
+
+class Proc:
+    def __init__(self, pid, alive=True, rc=None):
+        self.pid, self.alive, self.returncode = pid, alive, rc
+
+    def poll(self):
+        return None if self.alive else self.returncode
+
+
+class Fakes:
+    def __init__(self, tmp_path, ready_after=1):
+        self.procs, self.started, self.killed, self.answers = [], [], [], {}
+        self.t, self.ready_after, self.probes = 0.0, ready_after, {}
+        self.stack = Stack(tmp_path / "logs", popen=self.popen, run=self.run, probe=self.probe, which=lambda e: "/bin/" + e,
+                           clock=lambda: self.t, sleep=self.sleep, kill=lambda pid, sig: self.killed.append((pid, sig)), say=lambda m: self.said.append(m))
+        self.said, self.ran, self.rc = [], [], 0
+
+    def popen(self, argv, **kw):
+        p = Proc(100 + len(self.procs))
+        self.procs.append(p)
+        self.started.append((argv, kw["cwd"], kw["env"], kw.get("start_new_session")))
+        return p
+
+    def run(self, argv, **kw):
+        self.ran.append((argv, kw["cwd"]))
+        return subprocess.CompletedProcess(argv, self.rc)
+
+    def probe(self, url):
+        self.probes[url] = self.probes.get(url, 0) + 1
+        return self.answers.get(url, self.probes[url] > self.ready_after)
+
+    def sleep(self, s):
+        self.t += s
+
+
+def svc(name, url="http://x/", **kw):
+    return Command(name, (name,), kw.pop("cwd", None) or __import__("pathlib").Path("/"), url=url, **kw)
+
+
+def test_up_starts_each_service_in_its_own_process_group_and_waits_for_it(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
+    assert [a[0][0] for a in f.started] == ["gateway", "console"] and all(a[3] for a in f.started)
+    assert f.probes["http://g/"] >= 2 and any("gateway up on http://g/" in m for m in f.said)
+
+
+def test_the_environment_of_a_service_is_added_to_the_callers(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", env={"PORT": "9"})])
+    assert f.started[0][2]["PORT"] == "9" and "PATH" in f.started[0][2]
+
+
+def test_a_port_that_already_answers_is_refused_and_nothing_is_left_running(tmp_path):
+    f = Fakes(tmp_path)
+    f.answers["http://c/"] = True
+    with pytest.raises(StartError, match="already answers"):
+        f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
+    assert f.killed and f.killed[0][1] == signal.SIGTERM   # the gateway, started first, was stopped
+
+
+def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
+    f = Fakes(tmp_path, ready_after=99)
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "gateway.log").write_text("boom: address in use\n")
+    orig = f.popen
+    f.popen = lambda argv, **kw: (lambda p: (setattr(p, "alive", False), setattr(p, "returncode", 3), p)[-1])(orig(argv, **kw))
+    f.stack._popen = f.popen
+    with pytest.raises(StartError, match=r"gateway stopped at start \(exit 3\):\nboom: address in use"):
+        f.stack.up([svc("gateway", "http://g/")])
+
+
+def test_a_service_that_never_answers_times_out(tmp_path):
+    f = Fakes(tmp_path, ready_after=10**9)
+    with pytest.raises(StartError, match="did not answer on http://g/ within 5 s"):
+        f.stack.up([svc("gateway", "http://g/")], timeout=5)
+    assert f.killed
+
+
+def test_a_missing_executable_is_named(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack._which = lambda e: None
+    with pytest.raises(StartError, match="`gateway` not found"):
+        f.stack.up([svc("gateway")])
+    with pytest.raises(StartError, match="`pnpm` not found"):
+        f.stack.prepare([Command("install", ("pnpm", "install"), tmp_path)])
+
+
+def test_wait_names_the_service_that_exited(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
+    f.procs[1].alive, f.procs[1].returncode = False, 1
+    assert f.stack.wait() == "console"
+
+
+def test_wait_returns_none_on_interrupt(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/")])
+    f.stack._sleep = lambda s: (_ for _ in ()).throw(KeyboardInterrupt())
+    assert f.stack.wait() is None
+
+
+def test_down_terminates_then_kills_what_resists(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
+    f.procs[0].alive, f.procs[0].returncode = False, 0   # the gateway obeys; the console does not
+    f.killed.clear()
+    f.stack.down(grace=1)
+    assert (100, signal.SIGTERM) in f.killed and (101, signal.SIGTERM) in f.killed
+    assert (101, signal.SIGKILL) in f.killed and (100, signal.SIGKILL) not in f.killed
+    f.killed.clear()
+    f.stack.down()   # nothing left: nothing to stop
+    assert f.killed == []
+
+
+def test_down_ignores_a_process_that_is_already_gone(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/")])
+    f.stack._kill = lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError())
+    f.stack.down(grace=0)
+
+
+def test_prepare_runs_steps_in_order_and_writes_the_marker(tmp_path):
+    f = Fakes(tmp_path)
+    marker = tmp_path / "out" / ".core-url"
+    f.stack.prepare([Command("install", ("pnpm", "install"), tmp_path), Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "http://g"))])
+    assert [r[0][1] for r in f.ran] == ["install", "build"] and marker.read_text() == "http://g"
+
+
+def test_a_failing_step_stops_the_start_with_its_log_and_writes_no_marker(tmp_path):
+    f = Fakes(tmp_path)
+    f.rc = 1
+    marker = tmp_path / "out" / ".core-url"
+    with pytest.raises(StartError, match="build failed \\(exit 1\\)"):
+        f.stack.prepare([Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "x"))])
+    assert not marker.exists()
+
+
+# ---- once, for real
+
+def _free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_a_real_process_comes_up_answers_and_goes_down(tmp_path):
+    port = _free_port()
+    url = f"http://127.0.0.1:{port}/"
+    real = Stack(tmp_path / "logs")
+    cmd = Command("web", (sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"), tmp_path, url=url)
+    real.up([cmd], timeout=20)
+    try:
+        assert stack.http_ok(url)
+    finally:
+        real.down()
+    assert not stack.http_ok(url)
+
+
+def test_a_real_process_that_dies_is_reported(tmp_path):
+    real = Stack(tmp_path / "logs")
+    with pytest.raises(StartError, match=r"stopped at start \(exit 1\):\n.*kaboom"):
+        real.up([Command("bad", (sys.executable, "-c", "import sys; print('kaboom'); sys.exit(1)"), tmp_path, url="http://127.0.0.1:1/")], timeout=20)
+
+
+def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):
+    assert not stack.http_ok(f"http://127.0.0.1:{_free_port()}/")
+    assert not stack.http_ok("not a url")
