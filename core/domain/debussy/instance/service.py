@@ -6,7 +6,9 @@ it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, it
     known()             the last check, or one now when none is known (the gateway checks on its own, at start and every 6 h)
     state()             the instance's session, the definition as its file says it now, whether a restart would change it, a restart asked
     tell(text, caller)  to the instance's session, started the first time with its brief
-    restart(caller)     ask the `debussy start` that runs to restart"""
+    restart(caller)     ask the `debussy start` that runs to restart
+    update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
+                        Director's alone; refused to an installed Debussy, which an update moves to another published version"""
 
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from pydantic import BaseModel
 from debussy.instance.update import UpdateCheck, Updates
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import refused
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.session import Told
 
@@ -54,3 +57,8 @@ class Keeper:
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
+
+    def update(self, caller: Caller = DIRECTOR) -> Restart:
+        if self.definition is not None and self._checkout is None:
+            raise refused("INSTALLED", "Debussy est installé, pas tiré d'un checkout : sa mise à jour change la version épinglée (à venir)")
+        return self._upkeep.update(caller)

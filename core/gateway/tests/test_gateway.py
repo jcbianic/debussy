@@ -312,7 +312,14 @@ def kept_client(world, tmp_path):
 def test_the_instance_s_session_is_started_then_told_from_the_console(world, tmp_path):
     c = kept_client(world, tmp_path)
     defined = c.get("/instance").json()["instance"]
-    assert c.get("/instance/upkeep").json() == {"session": None, "defined": defined, "problem": "", "changed": False, "restarting": False}
+    assert c.get("/instance/upkeep").json() == {
+        "session": None,
+        "defined": defined,
+        "problem": "",
+        "changed": False,
+        "restarting": False,
+        "updating": False,
+    }
     first = c.post("/instance/session", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
     assert c.get("/instance/upkeep").json()["session"]["role"] == "instance"
@@ -366,3 +373,17 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(world, 
                 break
             time.sleep(0.02)
     assert "the update check failed" in caplog.text and world.instance._updates.last.latest == "0.3.0"  # the last check stays
+
+
+def test_the_console_asks_an_update_of_a_debussy_run_from_its_checkout(world, tmp_path):
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    defined = read_instance(tmp_path / "demo")
+    checkout = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined))
+    c = TestClient(create_app(checkout, sweep_every=0))
+    r = c.post("/instance/update")
+    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["updating"] is True
+    installed = world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined))
+    r = TestClient(create_app(installed, sweep_every=0)).post("/instance/update")
+    assert r.status_code == 409 and r.json()["code"] == "INSTALLED"
+    assert client(world).post("/instance/update").status_code == 404  # bare
