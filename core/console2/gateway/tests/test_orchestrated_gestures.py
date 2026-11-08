@@ -202,14 +202,14 @@ def test_a_validation_request_marks_the_card_validating(wakes):   # noqa: F811
     assert v["orchestrated"]["validating"] is True and v["step"] == "validation"
 
 
-def test_the_step_of_an_orchestrated_card_is_the_engines_and_ready_means_landing(wakes):   # noqa: F811
+def test_the_step_of_an_orchestrated_card_is_the_engines_and_ready_means_delivering(wakes):   # noqa: F811
     building_with_ask()
     assert view(ID)["step"] in ("building", "go-sent")
     write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
           line(3, "answer", "director", verdict="go"),
           line(4, "build", worktree=".worktrees/improve-x", branch="improve-x"),
           line(5, "ready"))
-    assert view(ID)["step"] == "landing"
+    assert view(ID)["step"] == "delivering"
 
 
 def test_a_stalled_orchestrated_card_is_blocked_so_that_relancer_shows_and_it_asks_the_tick(wakes):   # noqa: F811

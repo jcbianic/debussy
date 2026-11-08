@@ -22,8 +22,8 @@ def tree() -> dict[str, str]:
 def test_steps_and_cards_follow_the_v1_stages(client):
     s = client.get("/api/state").json()
     assert s["v"] == 1 and s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}]
-    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed"]
-    assert next(x for x in s["steps"] if x["id"] == "landing") == {"id": "landing", "label": "En atterrissage"}
+    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivering", "delivered", "closed"]
+    assert next(x for x in s["steps"] if x["id"] == "delivering") == {"id": "delivering", "label": "En livraison"}
     assert next(x for x in s["steps"] if x["id"] == "go-sent")["label"] == "Go transmis"
     assert next(x for x in s["steps"] if x["id"] == "awaiting-verdict")["waitCause"] == "verdict"
     by = {c["task"]: c for c in s["cards"]}

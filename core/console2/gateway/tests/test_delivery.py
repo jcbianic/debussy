@@ -1,4 +1,4 @@
-"""La livraison d'une carte : `land.ok` (écrit par l'agent de la carte, `card <id> delivered`) sert `delivery` ; les anciens `land.refused` / `land.held`
+"""La livraison d'une carte : `card.delivered` (ou l'ancien `land.ok`) (écrit par l'agent de la carte, `card <id> delivered`) sert `delivery` ; les anciens `land.refused` / `land.held`
 (plus écrits) se lisent sans planter et ne bloquent rien."""
 import json
 from datetime import datetime
@@ -7,10 +7,10 @@ from zoneinfo import ZoneInfo
 import pytest
 from conftest import DAY, HOME, arm, proposal, session, stamp
 
-from guildery_gateway import landing
+from guildery_gateway import delivery
 
 K1, K2, K3, K4 = (f"{DAY}-k{i}" for i in "1234")
-EVENTS = HOME / "memory/log/events/landing-test.jsonl"
+EVENTS = HOME / "memory/log/events/delivery-test.jsonl"
 
 
 def ev(kind, pid, minutes_ago, **extra):
@@ -35,15 +35,15 @@ def cards():
         ev("land.ok", K2, 360, by="card", ref="def5678"),
         ev("land.held", K3, 270, reason="protected", detail="touches protected paths", commits=["aaa0001"], checks=[]),
     ]) + "\n")
-    landing.forget()
+    delivery.forget()
     yield
-    for f in ("memory/log/events/landing-test.jsonl",):
+    for f in ("memory/log/events/delivery-test.jsonl",):
         (HOME / f).unlink(missing_ok=True)
     (HOME / "runtime/sessions/s-k4.json").unlink(missing_ok=True)
     for k in (K1, K2, K3, K4):
         (HOME / f"memory/log/proposals/{k}.json").unlink(missing_ok=True)
         (HOME / f"memory/log/cards/{k}.jsonl").unlink(missing_ok=True)
-    landing.forget()
+    delivery.forget()
 
 
 def card(client, t):
@@ -57,9 +57,9 @@ def detail(client, t):
 def test_old_refusals_and_holds_block_nothing(client):
     for k in (K1, K3, K4):
         c = card(client, k)
-        assert "landing" not in c
-        assert "atterrissage" not in (c.get("blocked") or {}).get("reason", "")
-        assert not [e for e in detail(client, k)["journal"] if e["kind"] == "landing"]
+        assert "delivering" not in c
+        assert "livraison" not in (c.get("blocked") or {}).get("reason", "")
+        assert not [e for e in detail(client, k)["journal"] if e["kind"] == "delivery"]
 
 
 def test_delivery_section_has_the_go_and_nothing_of_the_lander(client):

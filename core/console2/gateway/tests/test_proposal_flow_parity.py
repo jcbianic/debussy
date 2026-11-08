@@ -4,7 +4,7 @@ from conftest import DAY
 
 from guildery_gateway import flow
 
-WANT = {"a1": "framed", "b1": "closed", "c1": "closed", "d1": "landed", "e1": "closed", "f1": "closed",
+WANT = {"a1": "framed", "b1": "closed", "c1": "closed", "d1": "delivered", "e1": "closed", "f1": "closed",
         "g1": "closed", "h1": "closed", "i1": "closed", "j1": "closed"}
 FIELDS = {"id", "stage", "title", "why", "who", "theme", "kind", "age_h", "size", "risk", "change", "problem", "evidence"}
 
@@ -19,4 +19,4 @@ def test_the_flow_board_is_the_fixture_board(client):
 
 
 def test_the_state_covers_several_stages(client):
-    assert {c["stage"] for c in flow.get().board()} == {"framed", "landed", "closed"}
+    assert {c["stage"] for c in flow.get().board()} == {"framed", "delivered", "closed"}

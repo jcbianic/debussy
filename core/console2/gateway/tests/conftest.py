@@ -116,7 +116,7 @@ def build_state():
     proposal(f"{DAY}-c1", "Carte C")
     message("c-go", {"from": "director", "proposal": f"{DAY}-c1", "answer": "go", "at": stamp(40)}, "Go.")
     session("s-c1", f"improve-{DAY}-c1", "running", 30)
-    # D : Go, session finie, land.ok -> delivered
+    # D : Go, session finie, land.ok (ancien) -> delivered
     proposal(f"{DAY}-d1", "Carte D")
     message("d-go", {"from": "director", "proposal": f"{DAY}-d1", "answer": "go", "at": stamp(100)}, "Go.")
     session("s-d1", f"improve-{DAY}-d1", "done", 90, 60)
@@ -139,7 +139,7 @@ def build_state():
     # I : Go pas encore lu par le governor (boîte d'entrée) -> go-sent « en attente »
     proposal(f"{DAY}-i1", "Carte I")
     message("i-go", {"from": "director", "proposal": f"{DAY}-i1", "answer": "go", "at": stamp(2)}, "Go.", box="bridge/inbox/to-governor")
-    # J : session finie, pas atterrie -> go-sent « le maestro vérifie »
+    # J : session finie, pas livrée -> go-sent « le maestro vérifie »
     proposal(f"{DAY}-j1", "Carte J")
     message("j-go", {"from": "director", "proposal": f"{DAY}-j1", "answer": "go", "at": stamp(33)}, "Go.")
     session("s-j1", f"improve-{DAY}-j1", "done", 32, 25)

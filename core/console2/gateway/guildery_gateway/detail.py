@@ -2,7 +2,7 @@
 tirés des instants de improvements() et des sessions `improve-<id>`), la description, `deliveryMs`, les sessions de la carte
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
-sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
+sa validation, celui des commits livrés une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
 19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du journal de la carte (d'une archive : du fil), et les répondues que le recadrage a retirées (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
 paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`) ; `timeline` : ses durées par phase (travail, attente du Director, système), pour la même carte (`timeline_of`, LOCAL-PATCHES.md n° 18). Absent : pistes, preuves (`unavailable` le dit).
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from guildery.domain import card_time
 
-from . import diffs, landing
+from . import delivery, diffs
 from . import media as media_mod
 from . import metrics as metrics_mod
 from . import thread as thread_mod
@@ -29,16 +29,16 @@ from .models import (
     BuildIterationView, CardDetailView, DeliverableView, DeliverablesView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, ProofKeyView, TimelineAgentView, TimelineAttemptView, TimelineCheckView, TimelineFrictionView, TimelinePhaseView, TimelineRunView, TimelineSignalView, TimelineView, TimelineWaitView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, UsageView, VisualView,
 )
-from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, adjusting, entered_at, step_of
+from .steps import BUILDING, CLOSED, DELIVERED, DELIVERING, FRAMING, GO_SENT, STEP_LABEL, STEPS, VALIDATION, VERDICT, adjusting, entered_at, step_of
 
 PROOF_MAX = 12
 PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
-FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, LANDING, DELIVERED]
-PRE_LANDING = ("building", "validate")   # les `stage` de la v1 dont la branche improve-<id> est le diff : Go transmis, construction, « À valider »
+FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERING, DELIVERED]
+PRE_DELIVERING = ("building", "validate")   # les `stage` de la v1 dont la branche improve-<id> est le diff : Go transmis, construction, « À valider »
 
 
 def _t(s):
-    return landing.ts(s) if s else None
+    return delivery.ts(s) if s else None
 
 
 def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: datetime | None = None) -> dict[str, list[tuple[datetime, datetime | None]]]:
@@ -80,11 +80,11 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: date
         add(GO_SENT, cursor, None)
     elif cur == VALIDATION and cursor is not None:
         add(VALIDATION, cursor, None)   # the session is done, the Director's look at its before/after is what is awaited
-    elif cur == LANDING and cursor is not None:
-        add(LANDING, cursor, None)   # la session est finie, sa branche est prête, pas encore livrée
-    elif c["stage"] == "landed" and cursor is not None and t_done and t_done > cursor:
-        add(LANDING, cursor, t_done)   # appliquée, pas encore dans main : l'atterrissage
-    if c["stage"] == "landed" and t_done:
+    elif cur == DELIVERING and cursor is not None:
+        add(DELIVERING, cursor, None)   # la session est finie, sa branche est prête, pas encore livrée
+    elif c["stage"] == "delivered" and cursor is not None and t_done and t_done > cursor:
+        add(DELIVERING, cursor, t_done)   # appliquée, pas encore dans main : la livraison
+    if c["stage"] == "delivered" and t_done:
         add(DELIVERED, t_done, t_done)
     if c["stage"] == "closed" and t_done:
         add(CLOSED, t_done, t_done)
@@ -140,13 +140,13 @@ def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
         rows.append((utc(f["mtime"]), "other", sess_mod.PROFILE, f"Preuve déposée : {f['name']} ({PROOF_KIND.get(f['kind'], f['kind'])})", BUILDING, f["path"]))
     if len(proofs) > PROOF_MAX:
         rows.append((utc(proofs[PROOF_MAX]["mtime"]), "other", sess_mod.PROFILE, f"et {len(proofs) - PROOF_MAX} autres preuves déposées", BUILDING, None))
-    if c["stage"] == "landed" and c.get("report") and c.get("done_at"):
+    if c["stage"] == "delivered" and c.get("report") and c.get("done_at"):
         rows.append((utc(c["done_at"]), "other", "moteur", f"Rapport d'étude livré : {c['report']}", DELIVERED, c["report"]))
-    if c["stage"] == "landed" and c.get("done_at"):
-        rows.append((utc(c["done_at"]), "landing", "moteur", "Atterrie dans main", DELIVERED, None))
+    if c["stage"] == "delivered" and c.get("done_at"):
+        rows.append((utc(c["done_at"]), "delivery", "moteur", "Livrée dans main", DELIVERED, None))
     if c["stage"] == "closed" and c.get("done_at") and reply.get("answer") != "close":
         rows.append((utc(c["done_at"]), "other", "moteur", str(c.get("why") or "fermée"), CLOSED, None))
-    if cur in (GO_SENT, BUILDING, LANDING) and c.get("why"):
+    if cur in (GO_SENT, BUILDING, DELIVERING) and c.get("why"):
         # Le `why` de la v1 pour l'étape courante, tel quel (« Go en file : pool plein »…) : le contrat n'a pas de champ par carte.
         rows.append((entered_at(c), "other", "moteur", str(c["why"]), cur, None))
     rows = sorted((r for r in rows if r[0]), key=lambda r: r[0])
@@ -159,7 +159,7 @@ def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
 
 
 def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView | None:
-    """La livraison : le Go et une itération par session de la carte. Absente tant que la carte n'a ni Go, ni session, ni livraison (`land.ok`)."""
+    """La livraison : le Go et une itération par session de la carte. Absente tant que la carte n'a ni Go, ni session, ni livraison (`card.delivered`)."""
     reply = c.get("reply") or {}
     if not (reply.get("answer") == "go" or runs or evs):
         return None
@@ -168,9 +168,9 @@ def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView 
 
 
 def _postmortem(c: dict, runs: list[dict], card: CardView) -> PostmortemView | None:
-    """Pour une carte livrée : « à écrire » avec ce qui est déterministe (l'effet attendu du cadrage, le délai du Go à l'atterrissage, le coût
+    """Pour une carte livrée : « à écrire » avec ce qui est déterministe (l'effet attendu du cadrage, le délai du Go à la livraison, le coût
     des sessions). L'issue et le constaté ne viennent que d'un humain, et Guildery n'a aucun lieu où les écrire : jamais « écrit »."""
-    if c["stage"] != "landed":
+    if c["stage"] != "delivered":
         return None
     out = dict(status="à écrire", expected=str(c.get("expected_effect") or "").strip() or None, deliveryMs=card.deliveryMs, costUsd=metrics_mod._cost(runs))
     return PostmortemView(**out)
@@ -440,13 +440,13 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     answers = exchanges_mod.journal_answers(entries) if exchanges_view else None
     cur = step_of(raw)
     adj = adjusting(raw) if cur == FRAMING else None
-    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
-    evs = landing.events_of(raw["id"])
+    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: delivery.ts(s.get("started_at")) or now)
+    evs = delivery.events_of(raw["id"])
     timeline = timeline_of(raw["id"], entries, sess, evs, now) if exchanges_view else None
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error, usage=v.usage) for s in runs]
-    diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else diffs.branch_diff(raw["id"]) if raw["stage"] in PRE_LANDING else None
+    diff = diffs.delivered_diff(raw["id"]) if raw["stage"] == "delivered" else diffs.branch_diff(raw["id"]) if raw["stage"] in PRE_DELIVERING else None
     steps = _steps(raw, runs, cur, now, adj[1] if adj else None)
     usage = _usage(nodes, steps)
     return CardDetailView(
@@ -454,6 +454,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         steps=steps, journal=_journal(raw, runs, cur), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
         questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1, answers),
-        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), exchanges=exchanges_view, timeline=timeline, postmortem=_postmortem(raw, runs, card),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "delivered" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), exchanges=exchanges_view, timeline=timeline, postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

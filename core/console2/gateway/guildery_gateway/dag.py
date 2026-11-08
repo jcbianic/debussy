@@ -1,7 +1,7 @@
 """Le DAG de session d'une carte orchestrée (`GET /api/card/{task}/dag`, MAPPING.md § 29) : ce que la session `card-<id>` a fait, en nœuds
 sur des couloirs et en arêtes. Le calcul est celui du domaine (`guildery.domain.card_dag.build`, pur) ; ce module en rassemble les entrées par des
 appels publics, sans rien écrire : les enregistrements de rôle `card-<id>` (`sessions.records`), le transcript du dernier run et ses sous-agents
-(`Sessions.output`, la même session Claude : tout le transcript), le journal (`exchanges.thread_of`), les événements `land.*` (`landing.events_of`).
+(`Sessions.output`, la même session Claude : tout le transcript), le journal (`exchanges.thread_of`), les événements `land.*` (`delivery.events_of`).
 Gardé en cache (LRU de 16) tant que rien de cela ne change.
 
 Le fil d'un sous-agent (`agent_thread`, `GET /api/card/{task}/agent/{agent}/thread`) : les 200 dernières étapes de `subagents/agent-<id>.jsonl`, lues dans
@@ -21,7 +21,7 @@ from guildery.domain import card_dag, run_reading
 from guildery.domain.moment import parse
 from guildery.service.sessions import SessionError
 
-from . import exchanges, landing, sessions
+from . import delivery, exchanges, sessions
 from .clock import now_iso, utc
 from .models import CardDagView, DagEdgeView, DagNodeView, DagRunView, DagStatsView, DagTokensView, DagToolView, SessionStepView, SessionThreadView
 
@@ -82,7 +82,7 @@ def dag_view(task: str) -> CardDagView | None:
     entries = exchanges.thread_of(task)
     if entries is None:
         return None
-    lands = landing.events_of(task)
+    lands = delivery.events_of(task)
     runs = _runs(task)
     last = runs[-1] if runs else None
     sig = _signature(last.get("transcript")) if last else None

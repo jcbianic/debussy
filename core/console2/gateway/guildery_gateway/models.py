@@ -448,7 +448,7 @@ class CardStepView(View):
 class CardJournalEntryView(View):
     id: str
     at: str
-    kind: Literal["framing", "verdict", "build", "review", "landing", "session", "incident", "lesson", "error", "interaction", "other"]
+    kind: Literal["framing", "verdict", "build", "review", "delivery", "session", "incident", "lesson", "error", "interaction", "other"]
     who: str
     text: str
     step: str | None = None
@@ -511,7 +511,7 @@ class DiffFileView(View):
 
 
 class DiffView(View):
-    source: Literal["branch", "landed"]
+    source: Literal["branch", "delivered"]
     ref: str
     files: list[DiffFileView]
     truncated: Literal[True] | None = None
@@ -795,7 +795,7 @@ TimelineSignalKind = Literal["refused", "held", "resume", "long_wait", "free_tex
 
 
 class TimelineSignalView(View):
-    """Un signal de friction : un atterrissage refusé ou retenu, une reprise de session, un « pool plein », une attente du Director de plus de 20 min, un message libre."""
+    """Un signal de friction : une livraison refusé ou retenu, une reprise de session, un « pool plein », une attente du Director de plus de 20 min, un message libre."""
     kind: TimelineSignalKind
     at: str
     label: str
@@ -822,11 +822,11 @@ class TimelineAgentView(View):
 
 
 class TimelineAttemptView(View):
-    """Un essai d'atterrissage (un événement land.* d'improve-<id>)."""
+    """Un essai de livraison (un événement land.* d'improve-<id>)."""
     at: str
     outcome: Literal["ok", "refused", "held"]
     reason: str
-    code: int                      # le code du refus (événement ancien ; 0 : atterri)
+    code: int                      # le code du refus (événement ancien ; 0 : livré)
     detail: str
     testsSec: float | None = None  # le temps de son bin/test, quand l'événement le dit
 
@@ -850,11 +850,11 @@ class TimelineRunView(View):
 
 
 class TimelinePhaseView(View):
-    """Une phase : cadrage, conception, plan, implémentation, revue, preuves, validation, atterrissage, ou « autre » (`raw` : les libellés écrits). Les phases se suivent sans trou."""
+    """Une phase : cadrage, conception, plan, implémentation, revue, preuves, validation, livraison, ou « autre » (`raw` : les libellés écrits). Les phases se suivent sans trou."""
     label: str
     start: str
     end: str
-    open: bool                     # la dernière phase d'une carte sans land.ok
+    open: bool                     # la dernière phase d'une carte sans livraison (card.delivered)
     durationSec: float
     workSec: float
     waitSec: float                 # l'attente du Director
@@ -877,7 +877,7 @@ class TimelineFrictionView(View):
 class TimelineView(View):
     start: str
     end: str
-    live: bool                     # sans land.ok : en cours, ou à l'attente du Director (l'instant de fin est alors `at` de la fiche)
+    live: bool                     # sans livraison (card.delivered) : en cours, ou à l'attente du Director (l'instant de fin est alors `at` de la fiche)
     totalSec: float
     workSec: float
     waitSec: float

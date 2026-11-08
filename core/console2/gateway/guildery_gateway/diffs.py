@@ -1,8 +1,8 @@
 """Le diff d'une carte (contract/detail.ts DiffView), lu dans git, jamais écrit, et les retours du Director sur ce diff.
 
-Livrée (`source: "landed"`) : les commits de la livraison (`land.ok.commits`, memory/log/events, quand l'événement les porte) sont dans l'historique de
+Livrée (`source: "delivered"`) : les commits de la livraison (`commits` de `card.delivered` ou `land.ok`, memory/log/events, quand l'événement les porte) sont dans l'historique de
 main du dépôt de l'état. Un `git show` par commit, les fichiers fusionnés par chemin.
-Avant l'atterrissage (`source: "branch"`, proposition 2026-11-03-d10) : `git diff main...improve-<id>`, la branche de la carte (son
+Avant la livraison (`source: "branch"`, proposition 2026-11-03-d10) : `git diff main...improve-<id>`, la branche de la carte (son
 worktree est sous .worktrees/, ses refs dans le dépôt de l'état), dès qu'elle a des commits en avance sur main ; `ref` = la branche
 et sa tête. Une branche absente, supprimée ou sans commit en avance n'a pas de diff : jamais deviné.
 Les deux sont bornés comme le contrat : 200 Ko, 60 fichiers, 2000 lignes par fichier ; `truncated` quand une borne coupe.
@@ -20,7 +20,7 @@ import re
 import subprocess
 from collections import OrderedDict
 
-from . import landing
+from . import delivery
 from .paths import state_home
 from .clock import parse as ts, utc
 from .models import DiffCommentView, DiffFileView, DiffHunkView, DiffLineView, DiffView
@@ -31,7 +31,7 @@ HASH = re.compile(r"[0-9a-f]{7,40}")
 PID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")   # un id de carte qu'on peut nommer à git (jamais une option, jamais une plage)
 MAIN = "main"
 COMMENTS_DIR = "runtime/diff-comments"
-_CACHE: OrderedDict[tuple, DiffView | None] = OrderedDict()   # un commit atterri ne change plus
+_CACHE: OrderedDict[tuple, DiffView | None] = OrderedDict()   # un commit livré ne change plus
 _CACHE_MAX = 64
 
 
@@ -124,8 +124,8 @@ def _bound(files: list[DiffFileView]) -> tuple[list[DiffFileView], bool]:
 
 
 def commits_of(pid: str) -> list[str]:
-    """Les commits du dernier atterrissage réussi de la carte, dans l'ordre journalisé, sans doublon ; seulement des empreintes."""
-    ok = [e for e in landing.events_of(pid) if landing.is_success(e)]
+    """Les commits du dernier livraison réussi de la carte, dans l'ordre journalisé, sans doublon ; seulement des empreintes."""
+    ok = [e for e in delivery.events_of(pid) if delivery.is_success(e)]
     seen: list[str] = []
     for c in (ok[-1].get("commits") or []) if ok else []:
         if isinstance(c, str) and HASH.fullmatch(c) and c not in seen:
@@ -133,7 +133,7 @@ def commits_of(pid: str) -> list[str]:
     return seen
 
 
-def landed_diff(pid: str) -> DiffView | None:
+def delivered_diff(pid: str) -> DiffView | None:
     commits = commits_of(pid)
     if not commits:
         return None
@@ -144,7 +144,7 @@ def landed_diff(pid: str) -> DiffView | None:
     view = None
     if all(t is not None for t in texts):
         files, truncated = _bound(_merge([f for t in texts for f in parse(t)]))
-        view = DiffView(source="landed", ref=", ".join(c[:7] for c in commits), files=files, truncated=True if truncated else None)
+        view = DiffView(source="delivered", ref=", ".join(c[:7] for c in commits), files=files, truncated=True if truncated else None)
     if view is not None:   # un échec de git (dépôt occupé, délai) n'est pas gardé : la fiche réessaiera
         _CACHE[key] = view
         while len(_CACHE) > _CACHE_MAX:
@@ -157,7 +157,7 @@ def branch_of(pid: str) -> str:
 
 
 def branch_diff(pid: str) -> DiffView | None:
-    """Le diff de la branche de la carte contre main (`main...improve-<id>`, depuis leur ancêtre commun), tant qu'elle n'est pas atterrie.
+    """Le diff de la branche de la carte contre main (`main...improve-<id>`, depuis leur ancêtre commun), tant qu'elle n'est pas livrée.
     None : id illisible, branche absente, aucun commit en avance, diff vide, ou git en échec (non gardé : la fiche réessaiera)."""
     if not PID.fullmatch(pid or ""):
         return None

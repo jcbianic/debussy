@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from conftest import DAY, HOME, put, stamp
 
-from guildery_gateway import landing, stats
+from guildery_gateway import delivery, stats
 
 THEMES = HOME / "core/etc/improvement-themes.json"
 EVENTS = HOME / f"memory/log/events/{DAY}.jsonl"
@@ -17,7 +17,7 @@ def restore():
     yield
     THEMES.write_text(themes)
     EVENTS.write_text(events)
-    landing.forget()
+    delivery.forget()
     subprocess.run(["rm", "-rf", str(HOME / ".git")])
 
 
@@ -71,13 +71,13 @@ def test_a_landing_reverted_by_bin_land_is_counted(client):
                             "detail": "guildery-console inactive after restart; reverted by abc1234, restarted again"}) + "\n")
         f.write(json.dumps({"kind": "land.refused", "slug": f"improve-{DAY}-d1", "ts": stamp(9), "reason": "conflict", "detail": "rebase"}) + "\n")
         f.write(json.dumps({"kind": "land.refused", "slug": f"improve-{DAY}-d1", "ts": "2020-01-01T00:00:00Z", "reason": "inactive", "detail": "reverted by x"}) + "\n")
-    landing.forget()
+    delivery.forget()
     assert snapshot(client)["stats"]["reverted"] == 1   # ni le refus de rebase, ni l'annulation hors fenêtre
 
 
 def test_a_delivery_outside_the_window_is_not_counted(client):
     put("memory/log/events/2020-01-01.jsonl", "")
-    s = stats.stats_view([{"id": "x", "stage": "landed", "done_at": "2020-01-01T00:00:00Z", "reply": {}, "framed_at": None}], {}, {})
+    s = stats.stats_view([{"id": "x", "stage": "delivered", "done_at": "2020-01-01T00:00:00Z", "reply": {}, "framed_at": None}], {}, {})
     assert s.delivered.count == 0 and s.dump()["delivered"] == {"count": 0, "meanMs": None, "medianMs": None}   # null, jamais 0 inventé
     (HOME / "memory/log/events/2020-01-01.jsonl").unlink()
 
@@ -92,7 +92,7 @@ def test_unpublished_counts_landed_commits_missing_from_origin_main(client):
     sha = subprocess.run(["git", "-C", str(HOME), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     with EVENTS.open("a") as f:
         f.write(json.dumps({"kind": "land.ok", "slug": f"improve-{DAY}-d1", "ts": stamp(54), "commits": [sha]}) + "\n")
-    landing.forget()
+    delivery.forget()
     assert snapshot(client)["stats"]["unpublished"] == 1
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     assert snapshot(client)["stats"]["unpublished"] == 0

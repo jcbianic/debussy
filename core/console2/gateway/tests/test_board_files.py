@@ -152,11 +152,11 @@ def test_flow_is_the_described_board(client, flow_file):
     assert [set(x) for x in framing["exits"]] == [{"to", "when"}, {"to", "when", "verdict"}]
     assert framing["exits"][0]["to"] == "awaiting-verdict" and "verdict" not in framing["exits"][0]
     assert framing["exits"][1]["verdict"] == "close"
-    assert by_id["validation"]["optional"] is True and by_id["go-sent"]["optional"] is True and by_id["landing"]["optional"] is False
+    assert by_id["validation"]["optional"] is True and by_id["go-sent"]["optional"] is True and by_id["delivering"]["optional"] is False
 
 
 def test_flow_steps_agree_with_the_console_steps(client, flow_file):
-    """Les étapes du board décrit sont celles de la passerelle (steps.STEPS, « En atterrissage » comprise), dans l'ordre."""
+    """Les étapes du board décrit sont celles de la passerelle (steps.STEPS, « En livraison » comprise), dans l'ordre."""
     from guildery_gateway.steps import STEPS
     got = [(s["id"], s["label"]) for s in client.get("/api/board/self/flow").json()["steps"]]
     assert got == [(s.id, s.label) for s in STEPS]

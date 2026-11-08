@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import commands, journal, landing, production
+from . import commands, delivery, journal, production
 from . import thread as thread_mod
 from . import quota as quota_mod
 from . import stats as stats_mod
@@ -72,7 +72,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
     by_answer = bool(adj) and adj[0] == "answer"
     if c["stage"] == "building" and ans == "refuse":
         status = "adjusting"   # refused at « À valider »: his note went back to the card's session, which redeposits its before/after
-    elif c["stage"] in ("building", "validate", "landed"):
+    elif c["stage"] in ("building", "validate", "delivered"):
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
@@ -106,7 +106,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["session"] = run["id"]
         if run["status"] == "running":
             out["where"] = "local"
-    if c["stage"] == "landed" and c.get("done_at"):
+    if c["stage"] == "delivered" and c.get("done_at"):
         go = reply.get("at") if reply.get("answer") == "go" else None
         t0, t1 = parse(go or (run or {}).get("started_at")), parse(c["done_at"])
         if t0 and t1 and t1 >= t0:
@@ -114,7 +114,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     if (p := pr_of(c)):   # la PR de la carte (contexte de production) : lien, et « en attente de fusion » tant qu'elle est ouverte
         if p.url:
             out["publishPr"] = {"url": p.url}
-        if p.step == "landing":
+        if p.step == "delivering":
             out["awaitingMerge"] = True
     wait = pool_mod.wait_of(pool) if pool and pool["full"] else {}   # sans session et sans place : la cause est la taille du pool, pas un orchestrateur perdu
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
@@ -128,7 +128,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     if (wait := (waits or {}).get(c["id"])):   # elle attend le Director (SUP-5) : le scan du superviseur, tel quel
         out["waitingDirector"] = wait
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
-    # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
+    # Ce que le détail tire d'ailleurs (livraisons, fil) y entre aussi : un nouvel événement relit la fiche.
     stable = {k: v for k, v in c.items() if k != "age_h"} | {
         "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
         "_journal": exchanges_mod.fingerprint(c["id"]),
@@ -140,12 +140,12 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
 
 
 def _total(c: dict, runs: list[dict]) -> CardTotalView | None:
-    """Le temps et le coût cumulés de la carte (écart local n° 19) : du dépôt de l'idée (`since`) à son atterrissage ; le coût, c'est la somme des runs
+    """Le temps et le coût cumulés de la carte (écart local n° 19) : du dépôt de l'idée (`since`) à son livraison ; le coût, c'est la somme des runs
     connus. Rien de l'horloge : le snapshot reste stable."""
     if not (since := utc(c.get("since"))):
         return None
     costs = [x for x in card_time._run_costs(sorted(runs, key=lambda r: r.get("started_at") or "")) if x is not None]   # records() est récent d'abord : une reprise se compte une fois, dans l'ordre
-    return CardTotalView(since=since, until=utc(c.get("done_at")) if c["stage"] == "landed" else None, costUsd=sum(costs) if costs else None)
+    return CardTotalView(since=since, until=utc(c.get("done_at")) if c["stage"] == "delivered" else None, costUsd=sum(costs) if costs else None)
 
 
 def _runs_by_card(sess: list[dict]) -> dict[str, list[dict]]:
@@ -316,7 +316,7 @@ class Source:
         for x in msgs:
             if x["who"] == "director" and x["proposal"] and x["answer"] == "reframe":
                 reframes[x["proposal"]] = reframes.get(x["proposal"], 0) + 1
-        lands, threads = landing.by_slug(), thread_mod.index(msgs)
+        lands, threads = delivery.by_slug(), thread_mod.index(msgs)
         self.running = sum(1 for s in sess if s["status"] == "running")
         # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.

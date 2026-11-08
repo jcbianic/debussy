@@ -12,18 +12,18 @@ def test_validate_awaits_the_director():
 
 
 def test_every_stage_of_a_self_card_has_a_step():
-    # GO_SENT arrive en « building » (ProposalFlow.board) ; LANDING et REJECTED sont ceux d'une carte de contexte, dont l'étape vient de sa PR (pr_of).
-    stages = {s.value for s in Stage} - {Stage.GO_SENT.value, Stage.LANDING.value, Stage.REJECTED.value}
+    # GO_SENT arrive en « building » (ProposalFlow.board) ; DELIVERING et REJECTED sont ceux d'une carte de contexte, dont l'étape vient de sa PR (pr_of).
+    stages = {s.value for s in Stage} - {Stage.GO_SENT.value, Stage.DELIVERING.value, Stage.REJECTED.value}
     assert stages <= set(STEP_OF_STAGE), sorted(stages - set(STEP_OF_STAGE))
 
 
-# Toute carte vivante est orchestrée : son étape est celle du moteur ; `landing` quand son journal dit `ready` ou qu'elle est validée.
+# Toute carte vivante est orchestrée : son étape est celle du moteur ; `delivering` quand son journal dit `ready` ou qu'elle est validée.
 from datetime import datetime, timezone
 
 import pytest
 
 from guildery_gateway import steps
-from guildery_gateway.steps import GO_SENT, LANDING, STEPS
+from guildery_gateway.steps import GO_SENT, DELIVERING, STEPS
 
 PID = "2026-11-03-z9"
 
@@ -35,13 +35,13 @@ def _card(**extra):
 
 def test_self_lands_after_validation_and_before_delivered():
     ids = [s.id for s in STEPS]
-    assert ids.index("validation") < ids.index(LANDING) < ids.index("delivered")
-    assert next(s for s in STEPS if s.id == LANDING).label == "En atterrissage"
+    assert ids.index("validation") < ids.index(DELIVERING) < ids.index("delivered")
+    assert next(s for s in STEPS if s.id == DELIVERING).label == "En livraison"
 
 
 def test_an_archive_takes_its_step_from_its_stage_and_never_lands():
     assert steps.step_of(_card()) == "building"   # aucune branche, aucune file, aucune session lue : le stage seul
-    assert steps.step_of(_card(stage="landed")) == "delivered"
+    assert steps.step_of(_card(stage="delivered")) == "delivered"
     assert steps.step_of(_card(stage="closed")) == "closed"
     assert steps.step_of(_card(stage="framed", reply=None)) == steps.VERDICT
     assert steps.step_of(_card(context="tempo")) == "building"
@@ -53,16 +53,16 @@ FRAMED = {"id": PID, "context": "", "stage": "framed", "framed_at": "2026-11-04T
 
 
 @pytest.mark.parametrize("orch_step, ready, validated, expected", [
-    ("go-sent", False, True, LANDING),
-    ("building", False, True, LANDING),
-    ("go-sent", True, False, LANDING),
+    ("go-sent", False, True, DELIVERING),
+    ("building", False, True, DELIVERING),
+    ("go-sent", True, False, DELIVERING),
     ("go-sent", False, False, GO_SENT),
     ("building", False, False, "building"),
     ("awaiting-verdict", False, True, "awaiting-verdict"),
     ("validation", False, True, "validation"),
     ("delivered", False, True, "delivered"),
 ])
-def test_an_orchestrated_card_validated_or_ready_is_landing(orch_step, ready, validated, expected):
+def test_an_orchestrated_card_validated_or_ready_is_delivering(orch_step, ready, validated, expected):
     assert steps.step_of(_card(orch_step=orch_step, orch_ready=ready, orch_validated=validated)) == expected
 
 

@@ -7,7 +7,7 @@ import subprocess
 import pytest
 from conftest import DAY, HOME, message, proposal, put, stamp
 
-from guildery_gateway import diffs, landing, metrics
+from guildery_gateway import delivery, diffs, metrics
 from guildery_gateway.sessions import cost_text
 
 P = [f"{DAY}-n{i}" for i in range(1, 8)]   # 7 cartes livrées ; P[6] est la plus grosse
@@ -35,7 +35,7 @@ def delivered():
                                                            **({"cost_usd": 2.5 if i == 6 else 0.5, "turns": 40} if i != 3 else {})}))
         events.append({"ts": stamp(970 - 100 * i), "kind": "land.ok", "slug": f"improve-{pid}", "commits": [head], "landed": True, "checks": []})
     EVENTS.write_text("\n".join(json.dumps(e) for e in events) + "\n")
-    landing.forget()
+    delivery.forget()
     diffs._CACHE.clear()
     yield
     shutil.rmtree(HOME / ".git", ignore_errors=True)
@@ -44,7 +44,7 @@ def delivered():
     for pid in P:
         for f in (f"bridge/inbox/processed/{pid}-go.md", f"runtime/sessions/s-{pid}.json", f"memory/log/proposals/{pid}.json"):
             (HOME / f).unlink(missing_ok=True)
-    landing.forget()
+    delivery.forget()
     diffs._CACHE.clear()
 
 

@@ -10,14 +10,14 @@ from conftest import HOME, stamp
 from guildery_gateway import production
 from guildery_gateway.models import FUTURE_FEATURES
 
-SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed"]
+SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivering", "delivered", "closed"]
 # Ce que la passerelle disait avant les contextes : tout FUTURE_FEATURES sauf ce qu'elle produit.
 UNAVAILABLE_NO_CONTEXT = ["conversations", "contexts", "agents-switch", "production-board", "instance-version", "card-runs",
                           "card-pistes", "settings-levers", "settings-write", "settings-assistant", "roles-models",
                           "secrets", "extensions-registry"]
 CTX = {"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"from": "staging", "pr_target": "staging"},
        "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict"},
-                              {"id": "building", "label": "Construction"}, {"id": "review", "label": "Review"}, {"id": "landing", "label": "PR vers staging"},
+                              {"id": "building", "label": "Construction"}, {"id": "review", "label": "Review"}, {"id": "delivering", "label": "PR vers staging"},
                               {"id": "delivered", "label": "Livré sur staging"}, {"id": "rejected", "label": "Rejeté"}],
                     "board": [["framing"], ["review"]]}}
 DIR = HOME / "contexts"
@@ -56,7 +56,7 @@ def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
     s = state(client)
     assert s["contexts"] == [{"id": "self", "label": "Self", "where": {"mode": "local", "default": "local"}, "focus": False}]
     assert [x["id"] for x in s["steps"]] == SELF_STEPS
-    assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "En atterrissage", "Livrée", "Fermée"]
+    assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "En livraison", "Livrée", "Fermée"]
     assert sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
     assert [f for f in s["features"] if f not in ("voice", "extensions-registry", "roles-models")] == ["settings-read"]   # voice : l'extension Voix, test_voice.py ; roles-models : test_roles.py
     assert {c["context"] for c in s["cards"]} == {"self"}
@@ -82,14 +82,14 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
     # les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
     assert [(x["id"], x["label"]) for x in tempo["steps"]] == [(x["id"], x["label"]) for x in CTX["workflow"]["steps"]]
     assert tempo["read"]["state"] == "ok" and tempo["read"]["at"] and "reason" not in tempo["read"]
-    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "landing", "delivered", "rejected", "closed"]
+    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "delivering", "delivered", "rejected", "closed"]
     assert {x["id"]: x["label"] for x in s["steps"]}["delivered"] == "Livrée"   # une étape connue garde son libellé
-    # self a son `landing` (2026-11-03-d13) : « PR vers staging » de Tempo garde l'id, le libellé est celui de self
-    assert {x["id"]: x["label"] for x in s["steps"]}["landing"] == "En atterrissage"
+    # self a son `delivering` (2026-11-03-d13) : « PR vers staging » de Tempo garde l'id, le libellé est celui de self
+    assert {x["id"]: x["label"] for x in s["steps"]}["delivering"] == "En livraison"
     assert "contexts" not in s["unavailable"] and "production-board" not in s["unavailable"]
     assert sorted(s["unavailable"] + ["contexts", "production-board"]) == sorted(UNAVAILABLE_NO_CONTEXT)
     cards = {c["task"]: c for c in s["cards"] if c["context"] == "tempo"}
-    assert {k: v["step"] for k, v in cards.items()} == {"gh-7": "framing", "gh-8": "landing", "gh-5": "delivered", "gh-4": "rejected"}
+    assert {k: v["step"] for k, v in cards.items()} == {"gh-7": "framing", "gh-8": "delivering", "gh-5": "delivered", "gh-4": "rejected"}
     assert cards["gh-8"]["title"] == "Ajoute X" and cards["gh-8"]["publishPr"] == {"url": "https://github.com/acme/shop/pull/8"}
     assert "issues/7" in cards["gh-7"]["description"]
     assert any(c["context"] == "self" for c in s["cards"])
@@ -259,7 +259,7 @@ def test_a_context_on_two_repositories_shows_no_issue_only_my_prs_and_ids_carry_
     declare(DATA, "data.json")
     s = state(client)
     assert sorted(c["task"] for c in s["cards"] if c["context"] == "data") == ["gh-analysis-8", "gh-analysis-9", "gh-flows-8", "gh-flows-9"]
-    assert {c["step"] for c in s["cards"] if c["context"] == "data"} == {"landing"}
+    assert {c["step"] for c in s["cards"] if c["context"] == "data"} == {"delivering"}
     assert not [c for c in gh.calls if c[0] == "api"]   # aucune issue lue : elles entrent par les entrées
     assert {c[c.index("-R") + 1] for c in gh.calls} == {"acme/flows", "acme/analysis"}
     d = next(c for c in s["cards"] if c["task"] == "gh-analysis-8")
@@ -304,7 +304,7 @@ def test_an_intake_without_project_is_one_group_without_status_and_the_board_has
                    open=[{"number": 8, "title": "Une PR", "createdAt": iso(2), "headRefName": "b8"}])
     declare({**CTX, "board": {"issues": False}, "intake": {"groups": [{"id": "frame", "label": "À cadrer", "go": "Partir au cadrage"}]}})
     s = state(client)
-    assert [(c["task"], c["step"]) for c in s["cards"] if c["context"] == "tempo"] == [("gh-8", "landing")]
+    assert [(c["task"], c["step"]) for c in s["cards"] if c["context"] == "tempo"] == [("gh-8", "delivering")]
     items = (IntakeItem("acme/shop#3", "acme/shop", 3, "Exporter", None, "", "frame", iso(1)),)
     monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: items)
     r = client.get("/api/context/tempo/intake")
@@ -340,7 +340,7 @@ def test_a_tagged_context_adopts_only_the_branches_with_its_tag_and_an_untagged_
     assert [c.tag for c in production.declared()] == ["g2"]
 
     def put(head, tag=""):
-        production._prs["tempo"] = [production.Pr("gh-1", head, "landing", "2026-11-06T01:00:00Z", None, tag)]
+        production._prs["tempo"] = [production.Pr("gh-1", head, "delivering", "2026-11-06T01:00:00Z", None, tag)]
     put("d1-g2-x", "g2")
     assert production.adopted("d1", "tempo").head == "d1-g2-x" and production.adopts("gh-1", {"d1"})
     put("d1-x", "g2")
