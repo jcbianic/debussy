@@ -24,7 +24,7 @@ class Tell(BaseModel):
 
 
 class Stop(BaseModel):
-    reason: str = ""
+    reason: str = ""   # given, it also closes the session
 
 
 class RunView(BaseModel):
@@ -118,6 +118,7 @@ class Stopped(BaseModel):
     session: str
     name: str
     killed: str = ""   # the run stopped, if one was going
+    closed: bool = False
 
 
 class Swept(BaseModel):

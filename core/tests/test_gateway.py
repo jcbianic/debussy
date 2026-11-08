@@ -21,7 +21,8 @@ def test_create_list_detail_message_stop(world):
     assert d["session"]["status"] == "done" and d["runs"][0]["result"] == "fait"
     r = c.post("/sessions/alpha/messages", json={"text": "encore"})
     assert r.json()["outcome"] == "resumed"
-    assert c.post("/sessions/alpha/stop", json={"reason": "fin"}).status_code == 200
+    stopped = c.post("/sessions/alpha/stop", json={"reason": "fin"}).json()
+    assert stopped["closed"] is True and stopped["killed"]
     assert c.get("/sessions").json()["sessions"] == []
 
 
@@ -39,7 +40,7 @@ def test_creating_reuses_the_name_of_a_closed_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422   # still open
-    c.post("/sessions/alpha/stop")
+    c.post("/sessions/alpha/stop", json={"reason": "fin"})
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 201
 
 
@@ -51,7 +52,7 @@ def test_the_listing_carries_id_owner_thread_and_closed_ones_on_demand(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x", "thread": "fil-1"})
     c.post("/sessions", json={"name": "beta", "text": "x"})
-    c.post("/sessions/beta/stop")
+    c.post("/sessions/beta/stop", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
     assert s[0]["owner"] == "director" and s[0]["thread"] == "fil-1" and s[0]["id"].startswith("id-")
@@ -81,7 +82,7 @@ def test_a_message_to_a_busy_session_is_queued(world):
 def test_a_message_to_a_closed_session_is_a_conflict(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
-    c.post("/sessions/alpha/stop")
+    c.post("/sessions/alpha/stop", json={"reason": "fin"})
     assert c.post("/sessions/alpha/messages", json={"text": "y"}).status_code == 409
     assert c.post("/sessions/ghost/stop").status_code == 404
 
@@ -111,3 +112,13 @@ def test_the_background_pass_settles_runs(world):
                 break
             time.sleep(0.05)
         assert c.get("/sessions/alpha").json()["runs"][0]["result"] == "fait"
+
+
+def test_stop_without_a_reason_kills_the_run_and_keeps_the_session(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "alpha", "text": "x"})
+    stopped = c.post("/sessions/alpha/stop").json()
+    assert stopped["closed"] is False and stopped["killed"]
+    d = c.get("/sessions/alpha").json()
+    assert d["session"]["status"] == "stopped" and not d["session"]["closed"]
+    assert c.post("/sessions/alpha/messages", json={"text": "reprends"}).json()["outcome"] == "resumed"

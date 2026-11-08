@@ -97,10 +97,19 @@ def test_failed_launch_keeps_the_message_for_the_pass(world):
     assert world.sessions.sweep().delivered == 1
 
 
-def test_stop_kills_closes_and_frees_the_name(world):
+def test_stop_kills_the_run_and_the_session_stays_resumable(world):
+    t = tell(world, "alpha", "x", START)
+    s = world.sessions.stop("alpha")
+    assert (s.killed, s.closed) == (t.run, False) and world.agent.stopped
+    d = world.sessions.get("alpha")
+    assert d.session.status == "stopped" and not d.session.closed and d.runs[0].status == "stopped"
+    assert tell(world, "alpha", "reprends").outcome == "resumed"
+
+
+def test_stop_with_a_reason_closes_and_frees_the_name(world):
     t = tell(world, "alpha", "x", START)
     s = world.sessions.stop("alpha", reason="enough")
-    assert s.killed == t.run and world.agent.stopped
+    assert s.killed == t.run and s.closed and world.agent.stopped
     assert world.sessions.get(t.session).runs[0].status == "stopped"
     assert world.sessions.list().sessions == []
     assert [x.name for x in world.sessions.list(closed=None).sessions] == ["alpha"]
@@ -196,13 +205,28 @@ def test_a_message_told_while_paused_to_an_existing_session_is_refused_not_kept(
     assert world.sessions.get("a").session.pending == 0
 
 
-def test_stopping_an_idle_session_closes_it_with_nothing_to_kill(world):
+def test_stopping_an_idle_session_kills_nothing_and_closes_only_with_a_reason(world):
     t = tell(world, "a", "x", START)
     world.agent.finish(t.run)
     world.sessions.sweep()
     s = world.sessions.stop("a")
-    assert s.killed == "" and not world.agent.stopped
+    assert s.killed == "" and not world.agent.stopped and not world.sessions.get("a").session.closed
+    world.sessions.stop("a", reason="fin")
     assert world.sessions.get("a").session.closed
+
+
+def test_get_waits_for_the_live_run_to_end(world):
+    t = tell(world, "a", "x", START)
+    assert world.sessions.get("a", wait_s=0.15).session.status == "running"   # timed out, still going
+    world.agent.finish(t.run, result="fini")
+    d = world.sessions.get("a", wait_s=2)
+    assert d.session.status == "done" and d.runs[0].result == "fini"
+
+
+def test_get_wait_on_an_idle_session_returns_at_once(world):
+    tell(world, "a", "x", START)
+    world.sessions.stop("a")
+    assert world.sessions.get("a", wait_s=5).session.status == "stopped"
 
 
 def test_stopping_twice_keeps_the_first_closure(world):

@@ -35,6 +35,8 @@ export function shortTime(iso: string | null | undefined): string {
 }
 
 export const isLive = (status: string) => LIVE.includes(status);
+/** Un run tourne (donc « Arrêter » a quelque chose à tuer) : une session en attente n'a pas encore de run. */
+export const isRunning = (status: string) => status === "starting" || status === "running";
 
 /** Les sessions à montrer : les fermées seulement sur demande, un groupe de statuts, une recherche dans le nom, l'ID, l'owner, le fil, le dossier. */
 export function filterSessions(all: SessionView[], o: { query?: string; status?: StatusFilter; showClosed?: boolean }): SessionView[] {

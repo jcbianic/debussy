@@ -20,7 +20,11 @@ async function send() {
 }
 async function stop() {
   busy.value = true; failure.value = "";
-  try { await api.stop(key.value); await navigateTo("/"); } catch (e) { failure.value = errorText(e); } finally { busy.value = false; }
+  try { await api.stop(key.value); await refresh(); } catch (e) { failure.value = errorText(e); } finally { busy.value = false; }
+}
+async function close() {
+  busy.value = true; failure.value = "";
+  try { await api.stop(key.value, "fermée depuis la console"); await navigateTo("/"); } catch (e) { failure.value = errorText(e); } finally { busy.value = false; }
 }
 </script>
 
@@ -35,7 +39,8 @@ async function stop() {
         </div>
         <div class="act">
           <span class="st" :data-status="data.session.status" data-test="status">{{ data.session.status }}</span>
-          <UButton v-if="!data.session.closed" color="error" variant="outline" label="Arrêter" icon="i-lucide-square" :loading="busy" @click="stop" />
+          <UButton v-if="isRunning(data.session.status)" color="error" variant="outline" label="Arrêter" icon="i-lucide-square" :loading="busy" @click="stop" />
+          <UButton v-if="!data.session.closed" color="neutral" variant="outline" label="Fermer" icon="i-lucide-archive" :loading="busy" @click="close" />
           <span v-else class="st">fermée</span>
         </div>
       </header>

@@ -7,6 +7,7 @@ export const useSessionsApi = () => ({
   detail: (key: string) => $fetch<Detail>(`/api/sessions/${encodeURIComponent(key)}`, { query: { steps: 30 } }),
   create: (body: { name: string; text: string; cwd: string; model: string; thread: string }) => $fetch<Told>("/api/sessions", { method: "POST", body }),
   tell: (key: string, text: string) => $fetch<Told>(`/api/sessions/${encodeURIComponent(key)}/messages`, { method: "POST", body: { text } }),
+  /** Sans raison : tue le run en cours, la session reste ; avec une raison : la ferme aussi. */
   stop: (key: string, reason = "") => $fetch(`/api/sessions/${encodeURIComponent(key)}/stop`, { method: "POST", body: { reason } }),
 });
 

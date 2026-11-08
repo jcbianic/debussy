@@ -116,9 +116,14 @@ test("an unknown session says so", async () => {
   await page.getByText("Session introuvable : fantome").waitFor();
 });
 
-test("stopping a session closes it: it leaves the index until closed ones are asked for", async () => {
+test("stopping kills the run and keeps the session; closing it takes it off the index", async () => {
   await page.goto(`${BASE}/sessions/demo`);
+  await page.fill("[data-test=message]", "encore un");
+  await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
+  await page.waitForSelector("[data-test=status]:has-text('stopped')");
+  assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
+  await page.click("button:has-text('Fermer')");
   await page.waitForURL(`${BASE}/`);
   await page.getByText("Aucune session ouverte.").waitFor();
   await page.locator("[data-test=show-closed]").check();

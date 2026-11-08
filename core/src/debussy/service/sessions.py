@@ -3,7 +3,7 @@
   tell(name, text, caller, start=None)   one act: start, resume, queue or hold, as the session's state asks
   get(key, steps=0)                      a session: its runs, its messages, its latest steps
   list(status=, closed=)                 the sessions, with the capacity (live runs, the cap, what waits)
-  stop(key, caller, reason)              kill the live run, close the session (its name is free again)
+  stop(key, caller, reason)              kill the live run (the session stays, resumable); a reason also closes it (its name is free again)
   sweep()                                the pass: settle runs whose process ended, deliver what waits
 
 `tell` outcomes: `started` (new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the message
@@ -14,6 +14,7 @@ A session is addressed by name, uuid or a unique prefix of four characters or mo
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -57,6 +58,7 @@ class Sessions:
             return self._tell(req, caller)
 
     def stop(self, key: str, caller: Caller = Caller(), reason: str = "") -> Stopped:
+        """Kill the live run, if any: the session stays open and `tell` resumes it. With a `reason` the session is closed too."""
         with self._lock:
             s = self._need(key)
             live = [r for r in self._store.runs(s.id) if r.live]
@@ -67,9 +69,10 @@ class Sessions:
                 for r in live:
                     self._store.save_run(replace(r, status="stopped", ended_at=at))
                 self._refresh(s.id)
-                self._store.save_session(d.close(self._store.session(s.id), at, caller, reason))
+                if reason:
+                    self._store.save_session(d.close(self._store.session(s.id), at, caller, reason))
                 self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
-            return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
+            return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "", closed=bool(reason))
 
     def sweep(self) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""
@@ -83,7 +86,17 @@ class Sessions:
 
     # ------------------------------------------------------------------- reads
 
-    def get(self, key: str, *, steps: int = 0) -> Detail:
+    def get(self, key: str, *, steps: int = 0, wait_s: Optional[float] = None) -> Detail:
+        """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes)."""
+        if wait_s:
+            deadline = time.monotonic() + wait_s
+            while True:
+                with self._lock:
+                    live = [r for r in self._store.runs(self._need(key).id) if r.live]
+                    still = [r for r in live if not self._settle(r)]
+                if not still or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.1)
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThread, errorText, filterSessions, isLive, shortId, shortTime, type Detail, type SessionView } from "./sessions.ts";
+import { buildThread, errorText, filterSessions, isLive, isRunning, shortId, shortTime, type Detail, type SessionView } from "./sessions.ts";
 
 const s = (o: Partial<SessionView>): SessionView => ({
   id: "81b7ec4a-8b54-45e2-bd11-b6e005bd53a5", name: "alpha", status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, cwd: "/work/inklyne",
@@ -20,6 +20,10 @@ test("shortTime reads the ledger's UTC stamp", () => {
 
 test("isLive: held, starting and running", () => {
   assert.deepEqual(["held", "starting", "running", "done", "failed", "stopped", "lost"].map(isLive), [true, true, true, false, false, false, false]);
+});
+
+test("isRunning: only a session with a run going can be stopped", () => {
+  assert.deepEqual(["held", "starting", "running", "done", "stopped"].map(isRunning), [false, true, true, false, false]);
 });
 
 test("errorText reads a string, a validation list, or falls back", () => {
