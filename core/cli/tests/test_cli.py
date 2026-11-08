@@ -4,6 +4,8 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import not_found
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
@@ -569,3 +571,93 @@ def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
     assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
     assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
     assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2
+
+
+# ---- instance
+
+
+def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "debussy 0.0.0" in r.output and "instance - (none" in r.output
+    assert f"state {tmp_path / 'runtime'}" in r.output
+
+
+def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\nicon = "logo.svg"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icon logo.svg" in r.output
+    assert "state /st/debussy/mauricio" in r.output
+    j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
+    assert j["debussy"] == "0.0.0" and j["instance"]["id"] == "mauricio"
+
+
+def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text("[instance]\nid = 'Bad Id'\n")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 2 and "BAD_INSTANCE" in r.output
+
+
+# ---- update check, apply
+
+
+def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
+    assert "nothing published yet" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0"]
+    assert "up to date (latest 0.0.0)" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0", "0.2.0", "0.1.0"]
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
+    j = json.loads(invoke(world, monkeypatch, "update", "check", "--json").output)
+    assert j["behind"] == ["0.1.0", "0.2.0"] and j["up_to_date"] is False
+
+
+def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
+    def down(url):
+        raise not_found("UPSTREAM", f"{url}: unreachable")
+
+    world.updates._tags = down
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 1 and "UPSTREAM" in r.output
+
+
+def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
+    fake = FakeStack()
+    assert verb(monkeypatch, tmp_path, fake, "update", "apply").exit_code == 0
+    assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
+
+
+def installed_verb(monkeypatch, tmp_path, fake, *args):
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/mauricio`, its state in `tmp_path/state`."""
+    folder = tmp_path / "mauricio"
+    folder.mkdir(exist_ok=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "stack", lambda s: fake)
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args))
+
+
+def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkeypatch, tmp_path):
+    src = tmp_path / "wheel"
+    (src / "app").mkdir(parents=True)
+    (src / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", src)
+    fake = FakeStack()
+    r = installed_verb(monkeypatch, tmp_path, fake, "start")
+    assert r.exit_code == 0 and f"laid out in {tmp_path / 'state' / 'console'}" in r.output
+    assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
+
+
+def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(monkeypatch, tmp_path):
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "start", "--dev")
+    assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "update", "apply")
+    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    assert installed_verb(monkeypatch, tmp_path, FakeStack(), "test").exit_code == 1

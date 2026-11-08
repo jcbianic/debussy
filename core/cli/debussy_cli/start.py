@@ -5,7 +5,7 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. --init-only stops after the ledger. A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
+and exits 1. --init-only stops after the ledger. An installed Debussy builds its console in the instance's state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from typing import Annotated
 import typer
 
 from debussy.build import init_ledger
+from debussy.kernel.instance import debussy_version
 from debussy_cli import stack, wiring
 from debussy_cli.common import guarded
 
@@ -54,6 +55,10 @@ def start(
 def _serve(s: stack.Site, st: stack.Stack, *, dev: bool, rebuild: bool, console: bool) -> None:
     try:
         if console:
+            if dev and s.home is None:
+                raise stack.StartError("--dev runs the console from Debussy's checkout, and this Debussy is installed")
+            if stack.stage_console(s):
+                typer.echo(f"console: the sources of debussy {debussy_version()} laid out in {s.console_dir}")
             st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
         st.up(stack.commands(s, dev=dev, console=console))
     except stack.StartError as e:

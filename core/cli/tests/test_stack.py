@@ -2,6 +2,7 @@ import signal
 import socket
 import subprocess
 import sys
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -83,6 +84,15 @@ def test_the_services_start_gateway_first(tmp_path):
     )
     assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
     assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
+
+
+def test_the_gateway_is_told_the_instance_so_the_sessions_it_runs_know_it(tmp_path):
+    assert "DEBUSSY_INSTANCE" not in stack.commands(settings(tmp_path))[0].env
+    folder = tmp_path / "mauricio"
+    folder.mkdir()
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    gw = stack.commands(settings(tmp_path, DEBUSSY_INSTANCE=str(folder), XDG_STATE_HOME=str(tmp_path / "st")))[0]
+    assert gw.env["DEBUSSY_INSTANCE"] == str(folder) and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "st" / "debussy" / "mauricio")
 
 
 def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
@@ -372,3 +382,48 @@ def test_a_real_process_that_dies_is_reported(tmp_path):
 def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):
     assert not stack.http_ok(f"http://127.0.0.1:{_free_port()}/")
     assert not stack.http_ok("not a url")
+
+
+# ---- an installed Debussy (no checkout): the console's sources come in the wheel, built in the instance's state
+
+
+def installed(tmp_path):
+    return stack.Site(None, tmp_path / "state")
+
+
+def shipped(tmp_path, files=("package.json", "app/app.vue")):
+    src = tmp_path / "wheel" / "console"
+    for f in files:
+        (src / f).parent.mkdir(parents=True, exist_ok=True)
+        (src / f).write_text(f)
+    return src
+
+
+def test_installed_the_console_lives_in_the_state_and_the_gateway_in_the_instance(tmp_path):
+    s = replace(installed(tmp_path), instance=tmp_path / "mauricio")
+    assert s.console_dir == tmp_path / "state" / "console"
+    gw = stack.commands(s)[0]
+    assert gw.cwd == tmp_path / "mauricio" and "DEBUSSY_HOME" not in gw.env and gw.env["DEBUSSY_INSTANCE"] == str(tmp_path / "mauricio")
+    assert stack.commands(installed(tmp_path))[0].cwd == tmp_path / "state"
+
+
+def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(tmp_path):
+    s, src = installed(tmp_path), shipped(tmp_path)
+    assert stack.stage_console(s, src, "0.1.0")
+    c = s.console_dir
+    assert (c / "app" / "app.vue").read_text() == "app/app.vue" and (c / stack.STAGED).read_text() == "0.1.0"
+    assert not stack.stage_console(s, src, "0.1.0")  # the same version: nothing to do
+    (c / "node_modules").mkdir()
+    (c / ".output").mkdir()
+    (c / "app" / "gone.vue").write_text("a page the next version dropped")
+    (src / "app" / "app.vue").write_text("v2")
+    assert stack.stage_console(s, src, "0.2.0")
+    assert (c / "app" / "app.vue").read_text() == "v2" and (c / "node_modules").is_dir()
+    assert not (c / "app" / "gone.vue").exists() and not (c / ".output").exists()  # the former sources and build go
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]
+
+
+def test_stage_does_nothing_in_a_checkout_and_says_when_the_wheel_has_no_console(tmp_path):
+    assert not stack.stage_console(settings(tmp_path), tmp_path / "none", "0.1.0")
+    with pytest.raises(StartError, match="not in this installation"):
+        stack.stage_console(installed(tmp_path), tmp_path / "none", "0.1.0")

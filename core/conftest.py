@@ -7,6 +7,7 @@ import pytest
 from debussy.build import Debussy
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
+from debussy.update import Updates
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
@@ -34,7 +35,9 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.debussy = Debussy(sessions=self.sessions)
+        self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
+        self.updates = Updates("https://example.org/debussy.git", running="0.0.0", tags=lambda url: self.published, clock=clock)
+        self.debussy = Debussy(sessions=self.sessions, updates=self.updates)
 
     @property
     def store(self):
