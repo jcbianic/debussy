@@ -81,6 +81,7 @@ class View:
     result: str = ""
     steps: tuple = ()
     subagents: tuple = ()
+    messages: tuple = ()   # every message of the session, pending and delivered, oldest first (`get` only)
 
 
 @dataclass(frozen=True)
@@ -228,7 +229,7 @@ class Sessions:
         ev = core.observe(entry, latest, steps) if latest is not None and steps > 0 else None
         return View(entry, latest, runs, tuple(core.pending(entry.id)), core.going(latest),
                     "" if latest is None or core.going(latest) else latest.result,
-                    tuple(ev.steps) if ev else (), tuple(ev.subagents) if ev else ())
+                    tuple(ev.steps) if ev else (), tuple(ev.subagents) if ev else (), tuple(core.messages(entry.id)))
 
     # ------------------------------------------------------------------ list
 

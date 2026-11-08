@@ -152,7 +152,7 @@ class Tick:
     def _closures(self) -> list[Change]:
         out = []
         for entry in self._db.sessions(closed=False):
-            if not session_life.ephemeral(entry.name or entry.role):
+            if not self._core.one_shot(entry):
                 continue
             latest = self._core.latest(entry.id)
             if latest is None or self._core.going(latest) or self._db.messages.count_pending(entry.id):

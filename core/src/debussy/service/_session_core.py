@@ -151,6 +151,18 @@ class Core:
     def pending(self, session: str) -> list[Message]:
         return self._db.messages.pending(session)
 
+    def messages(self, session: str) -> list[Message]:
+        return self._db.messages.all(session)
+
+    @staticmethod
+    def one_shot(entry: SessionEntry) -> bool:
+        """Whether the session is closed when its run ends: by its name (`session_life.ephemeral`), except a session the Director
+        created from the console, which he may always come back to."""
+        by = entry.requester
+        if by.kind == "engine" and by.entry == "console":
+            return False
+        return session_life.ephemeral(entry.name or entry.role)
+
     def run(self, run_id: str) -> Run:
         found = self._db.runs(id=run_id)
         if not found:
@@ -528,7 +540,7 @@ class Core:
         except SessionError:
             pass   # the messages stay
         entry = self._entry(entry.id)
-        if entry.closed or not session_life.ephemeral(entry.name or entry.role):
+        if entry.closed or not self.one_shot(entry):
             return
         if self.going(self.latest(entry.id)) or self._db.messages.count_pending(entry.id):
             return

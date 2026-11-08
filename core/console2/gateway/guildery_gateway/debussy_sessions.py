@@ -100,13 +100,6 @@ def _counts(svc: Sessions, session: str) -> tuple[int, int]:
     return len(v.runs), len(v.pending)
 
 
-def _messages(svc: Sessions, session: str) -> list[Message]:
-    """Tous les messages d'une session (en attente et lus), les plus anciens d'abord. `Sessions.get` ne rend que ceux en attente : la table
-    `messages` du registre est lue ici, en lecture seule (le registre n'a pas encore de lecteur public des messages lus)."""
-    from debussy.repository.session_store import _message
-    ledger = svc._ledger   # noqa: SLF001 (comme session_tick.parts_of)
-    return [_message(r) for r in ledger._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]   # noqa: SLF001
-
 
 # ------------------------------------------------------------------ les refus
 
@@ -212,7 +205,7 @@ def _detail(name: str, steps: int) -> dict:
     svc = sessions(readonly=True)
     v = svc.get(name, steps=steps)
     return {"session": session_row(v, len(v.runs), len(v.pending)), "runs": [run_row(r) for r in v.runs],
-            "messages": [message_row(m) for m in _messages(svc, v.entry.id)], "steps": [step_row(s) for s in v.steps]}
+            "messages": [message_row(m) for m in v.messages], "steps": [step_row(s) for s in v.steps]}
 
 
 @router.get("/api/debussy/sessions/{name}")

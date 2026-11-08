@@ -122,6 +122,10 @@ class SessionMessages:
         return [_message(r) for r in self._db.execute(
             "SELECT * FROM messages WHERE session_id=? AND state='pending' ORDER BY id", (session,))]
 
+    def all(self, session: str) -> list[Message]:
+        """Every message of a session, pending and delivered, oldest first."""
+        return [_message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]
+
     def deliver(self, ids: Iterable[int], run: str, at: str) -> int:
         """These messages read by `run` at `at`: one batch. Only pending ones move (a message is delivered once). Returns the count."""
         ids = list(ids)

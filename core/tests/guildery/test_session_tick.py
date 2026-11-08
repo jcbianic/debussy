@@ -151,6 +151,13 @@ class Closes(TickCase):
         self.assertEqual(self.what(self.sweep()), [("settled", "review-1", "done"), ("closed", "review-1", "one-shot")])
         self.assertEqual(self.entry("review-1").closed_reason, "one-shot")
 
+    def test_a_session_the_director_created_is_never_one_shot(self):
+        from dataclasses import replace
+        self.start("review-3")
+        entry = self.entry("review-3")
+        self.assertTrue(self.core.one_shot(entry))
+        self.assertFalse(self.core.one_shot(replace(entry, requester=engine("console"))))   # asked for from the console: he may come back
+
     def test_a_one_shot_whose_launch_failed_is_closed_by_the_pass(self):
         self.agent.refuse = "no claude"
         with self.assertRaises(SessionError):

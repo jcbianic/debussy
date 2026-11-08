@@ -157,6 +157,9 @@ class Stores(unittest.TestCase):
             row = s._db.execute("SELECT run_id, delivered_at, state FROM messages WHERE id=?", (ids[0],)).fetchone()
             self.assertEqual(tuple(row), ("R1", "2026-11-08T10:05:00", "delivered"))
             self.assertEqual(s.messages.pending("A"), [])
+            every = s.messages.all("A")   # pending and delivered, oldest first, the delivery recorded
+            self.assertEqual([(m.body, m.state, m.run) for m in every], [("m0", "delivered", "R1"), ("m1", "delivered", "R1"), ("m2", "delivered", "R2")])
+            self.assertEqual([m.body for m in s.messages.all("B")], ["other"])
         self.each(check)
 
     def test_session_first_run_and_first_message_are_all_or_nothing(self):
