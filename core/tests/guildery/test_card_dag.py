@@ -125,7 +125,7 @@ class Scenario(unittest.TestCase):
 
     def test_the_digest_falls_back_to_retenu_for_an_unknown_phase_or_agent_and_names_the_known_phases(self):
         armed = jl("10:00", "armed", "engine", mode="orchestrated", idea="i", context="")
-        for phase, label in [("atterrissage", "Retenu"), ("plan", "Plan"), ("Implémentation", "Dév."), ("preuves", "Preuves")]:
+        for phase, label in [("livraison", "Retenu"), ("plan", "Plan"), ("Implémentation", "Dév."), ("preuves", "Preuves")]:
             with self.subTest(phase=phase):
                 d = D.build(CARD, [run(1, "10:00")], [call("10:01", "t")], [sub("a", "general-purpose", "10:01", "10:02", "t")],
                             [armed, jl("10:01", "phase", label=phase)], [])
@@ -228,7 +228,7 @@ class Scenario(unittest.TestCase):
         self.assertEqual([n.step for n in by_label(self.dag, "Frame")], ["awaiting-verdict"] * 2)
         self.assertEqual(by_label(self.dag, "? Valider")[0].step, "validation")
         self.assertEqual(by_label(self.dag, "Valide")[0].step, "go-sent")
-        self.assertEqual(by_label(self.dag, "Ready")[0].step, "landing")
+        self.assertEqual(by_label(self.dag, "Ready")[0].step, "delivering")
         self.assertEqual(by_label(self.dag, "land ✓")[0].step, "delivered")
 
     def test_the_run_after_the_go_is_building(self):

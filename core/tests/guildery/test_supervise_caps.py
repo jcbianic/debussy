@@ -88,7 +88,7 @@ class Classes(unittest.TestCase):
         for cls in ("blocked", "restarts-spent", "run-silent", "stopped", "restarting", "moving"):
             with self.subTest(cls=cls):
                 self.assertEqual(refusal("nudge", cls=cls), "")
-        for cls in ("awaiting-director", "director-overdue", "landing", "held", "later", "budget"):
+        for cls in ("awaiting-director", "director-overdue", "delivering", "held", "later", "budget"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, refusal("nudge", cls=cls))
                 self.assertIn(cls, refusal("rebase", cls=cls))

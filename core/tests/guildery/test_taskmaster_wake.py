@@ -60,8 +60,8 @@ class Decide(unittest.TestCase):
         self.assertEqual(go(state, classes), Decision())
 
     def test_a_change_with_nothing_to_judge_is_saved_silently(self):
-        d = go(State(digest="old", seen={"d1": "run-silent|R1"}), [cls("d1", "moving"), cls("d2", "landing", "t")])
-        self.assertEqual((d.wake, d.save, d.seen), (False, True, {"d1": "moving|R1", "d2": "landing|t"}))
+        d = go(State(digest="old", seen={"d1": "run-silent|R1"}), [cls("d1", "moving"), cls("d2", "delivering", "t")])
+        self.assertEqual((d.wake, d.save, d.seen), (False, True, {"d1": "moving|R1", "d2": "delivering|t"}))
 
     def test_nothing_changed_is_nothing(self):
         classes = [cls("d1", "moving")]
@@ -123,9 +123,9 @@ class Brief(unittest.TestCase):
                        in_flight=InFlight("Bash", ago(45), "t1"), subagents_live=1)
         s15 = self.sig("d15", journal=Journal(mode="orchestrated", awaiting="director"), wait_since=ago(90), wait_item="q2",
                        director_active=True)
-        classes = [cls("d17", "landing", "b"), cls("d14", "run-silent", "R1", ago(45)), cls("d16", "moving", "R6"),
+        classes = [cls("d17", "delivering", "b"), cls("d14", "run-silent", "R1", ago(45)), cls("d16", "moving", "R6"),
                    cls("d15", "director-overdue", "q2", ago(90))]
-        seen = {"d14": "moving|R1", "d15": "awaiting-director|q2", "d16": "moving|R6", "d17": "landing|b"}
+        seen = {"d14": "moving|R1", "d15": "awaiting-director|q2", "d16": "moving|R6", "d17": "delivering|b"}
         tails = {"d14": [{"at": "2026-11-05T13:01:00Z", "from": "engine", "kind": "say", "type": "info", "text": "relance"},
                          {"at": "2026-11-05T13:02:00Z", "from": "orchestrator", "kind": "phase", "label": "build"},
                          {"at": "2026-11-05T13:05:00Z", "from": "orchestrator", "kind": "say", "type": "info", "text": "tests verts"}]}
@@ -135,7 +135,7 @@ class Brief(unittest.TestCase):
   in flight: Bash 45 min · episode d14:run-silent:20261105T134500 · acts this episode: none
   journal: 14:02 orchestrator phase build · 14:05 orchestrator say « tests verts »
 - d15 · awaiting-director → director-overdue since 14:00 (90 min) · ask q2 · Director active after the ask · flag note: none yet
-Unchanged cards: d16 (moving), d17 (landing)
+Unchanged cards: d16 (moving), d17 (delivering)
 """)
 
     def test_the_acts_of_the_episode_and_a_flag_note_are_shown(self):

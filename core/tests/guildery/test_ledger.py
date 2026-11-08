@@ -201,9 +201,9 @@ class Stats(Case):
     def cards(self):
         d = lambda days: iso(NOW - timedelta(days=days))   # noqa: E731
         return [
-            {"id": "a", "stage": "landed", "done_at": d(2), "framed_at": d(4), "reply": {"answer": "go", "at": d(3)}},
-            {"id": "b", "stage": "landed", "done_at": d(1)},
-            {"id": "old", "stage": "landed", "done_at": d(40)},
+            {"id": "a", "stage": "delivered", "done_at": d(2), "framed_at": d(4), "reply": {"answer": "go", "at": d(3)}},
+            {"id": "b", "stage": "delivered", "done_at": d(1)},
+            {"id": "old", "stage": "delivered", "done_at": d(40)},
             {"id": "c", "stage": "closed", "done_at": d(1), "reply": {"answer": "close", "at": d(1)}},
             {"id": "exp", "stage": "closed", "done_at": d(1), "reply": {}},
         ]

@@ -21,7 +21,7 @@ def facts(**kw):
 
 READY = S.UxFacts(proof=True, patch="abc", pairs=1)
 TEMPO = (S.Step("framing", "Cadrage"), S.Step("awaiting-verdict", "Attente du verdict"), S.Step("building", "Construction"),
-         S.Step("review", "Review"), S.Step("landing", "PR vers staging"), S.Step("delivered", "Livré sur staging"),
+         S.Step("review", "Review"), S.Step("delivering", "PR vers staging"), S.Step("delivered", "Livré sur staging"),
          S.Step("rejected", "Rejeté"))
 
 
@@ -33,7 +33,7 @@ class StageOf(unittest.TestCase):
         for name, kw, want in [
             ("nothing", {}, St.CLOSED),
             ("idea not framed", {"answer": "go", "answer_at": t(-1)}, St.CLOSED),
-            ("land.ok", {"framed": True, "landed": True}, St.LANDED),
+            ("land.ok", {"framed": True, "landed": True}, St.DELIVERED),
             ("land.ok, closed since", {"framed": True, "landed": True, "answer": "close"}, St.CLOSED),
             ("close", {"framed": True, "answer": "close", "answer_at": t(-1)}, St.CLOSED),
             ("a Director card with a Go and no land.ok", {"framed": True, "source": "director", "answer": "go", "answer_at": t(-1)}, St.CLOSED),
@@ -49,10 +49,10 @@ class StageOf(unittest.TestCase):
             ("retro, a reframe asked", {"framed": True, "source": "retro", "answer": "reframe", "framed_week_end": t(-24 * 1)}, St.CLOSED),
             ("retro, a Go", {"framed": True, "source": "retro", "answer": "go", "framed_week_end": t(-24 * 1)}, St.CLOSED),
             ("retro closed", {"framed": True, "source": "retro", "answer": "close", "framed_week_end": t(-24 * 1)}, St.CLOSED),
-            ("retro, landed", {"framed": True, "source": "retro", "landed": True, "framed_week_end": t(-24 * 1)}, St.LANDED),
+            ("retro, landed", {"framed": True, "source": "retro", "landed": True, "framed_week_end": t(-24 * 1)}, St.DELIVERED),
             # production context: its PR, merged or not
-            ("context, merged PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "merged"),)}, St.LANDED),
-            ("context, merged PR <id>-slug", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1-fix-x", "merged"),)}, St.LANDED),
+            ("context, merged PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "merged"),)}, St.DELIVERED),
+            ("context, merged PR <id>-slug", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1-fix-x", "merged"),)}, St.DELIVERED),
             ("context, open PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "open"),)}, St.CLOSED),
             ("context, closed PR", {"context": "tempo", "framed": True, "prs": (pr("2026-11-02-d1", "closed"),)}, St.CLOSED),
             ("context, no PR", {"context": "tempo", "framed": True}, St.CLOSED),
@@ -66,7 +66,7 @@ class StageOf(unittest.TestCase):
                 self.assertEqual(S.stage_of(facts(**kw)), want)
 
     def test_an_archived_card_never_takes_a_live_stage(self):
-        live = {St.DROPPED, St.GO_SENT, St.BUILDING, St.VALIDATE, St.LANDING, St.REJECTED}
+        live = {St.DROPPED, St.GO_SENT, St.BUILDING, St.VALIDATE, St.DELIVERING, St.REJECTED}
         for kw in ({}, {"framed": True}, {"framed": True, "answer": "go"}, {"framed": True, "kind": "ux", "ux": READY},
                    {"context": "tempo", "framed": True, "prs": (S.PrFacts("2026-11-02-d1", "open", t(-1)),)}):
             with self.subTest(kw):
@@ -76,25 +76,25 @@ class StageOf(unittest.TestCase):
 class StepOf(unittest.TestCase):
     def test_self_workflow(self):
         for stage, want in [(St.DROPPED, "framing"), (St.FRAMED, "awaiting-verdict"), (St.VALIDATE, "validation"),
-                            (St.GO_SENT, "go-sent"), (St.BUILDING, "building"), (St.LANDED, "delivered"), (St.CLOSED, "closed")]:
+                            (St.GO_SENT, "go-sent"), (St.BUILDING, "building"), (St.DELIVERED, "delivered"), (St.CLOSED, "closed")]:
             with self.subTest(stage):
                 self.assertEqual(S.step_of(stage).id, want)
 
     def test_tempo_workflow(self):
         for stage, want in [(St.DROPPED, "framing"), (St.FRAMED, "awaiting-verdict"), (St.VALIDATE, "awaiting-verdict"),
-                            (St.GO_SENT, "building"), (St.BUILDING, "building"), (St.LANDING, "landing"),
-                            (St.LANDED, "delivered"), (St.CLOSED, "rejected"), (St.REJECTED, "rejected")]:
+                            (St.GO_SENT, "building"), (St.BUILDING, "building"), (St.DELIVERING, "delivering"),
+                            (St.DELIVERED, "delivered"), (St.CLOSED, "rejected"), (St.REJECTED, "rejected")]:
             with self.subTest(stage):
                 self.assertEqual(S.step_of(stage, TEMPO).id, want)
-        self.assertEqual(S.step_of(St.LANDING, TEMPO).label, "PR vers staging")
+        self.assertEqual(S.step_of(St.DELIVERING, TEMPO).label, "PR vers staging")
 
     def test_landing_falls_back_to_review(self):
-        wf = tuple(s for s in TEMPO if s.id != "landing")
-        self.assertEqual(S.step_of(St.LANDING, wf).id, "review")
+        wf = tuple(s for s in TEMPO if s.id != "delivering")
+        self.assertEqual(S.step_of(St.DELIVERING, wf).id, "review")
 
     def test_a_workflow_without_the_step_raises(self):
         with self.assertRaises(ValueError):
-            S.step_of(St.LANDING)   # self has no landing step
+            S.step_of(St.DELIVERING)   # self has no landing step
 
     def test_every_stage_has_a_step_in_self_or_tempo(self):
         for stage in St:
@@ -122,9 +122,9 @@ class Verdicts(unittest.TestCase):
         St.VALIDATE: (ofacts(**VALIDATING), {V.GO: St.GO_SENT, V.LATER: St.VALIDATE, V.REFRAME: St.GO_SENT, V.CLOSE: St.CLOSED}),
         St.GO_SENT: (ofacts(**GO, ready=True), {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
         St.BUILDING: (ofacts(**GO, orchestrator=ALIVE), {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.LANDING: (ofacts(context="tempo", framed=True, prs=(S.PrFacts("2026-11-02-d1-x", "open", t(-1)),)),
+        St.DELIVERING: (ofacts(context="tempo", framed=True, prs=(S.PrFacts("2026-11-02-d1-x", "open", t(-1)),)),
                      {V.GO: "refused", V.LATER: "refused", V.REFRAME: "refused", V.CLOSE: St.CLOSED}),
-        St.LANDED: (facts(framed=True, landed=True), {v: "refused" for v in V}),
+        St.DELIVERED: (facts(framed=True, landed=True), {v: "refused" for v in V}),
         St.CLOSED: (facts(answer="close"), {v: "refused" for v in V}),
         St.REJECTED: (ofacts(context="tempo", prs=(S.PrFacts("2026-11-02-d1", "closed", t(-1)),)), {v: "refused" for v in V}),
     }
@@ -163,7 +163,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(S.allowed_verdicts(facts(framed=True, answer="go")), set())   # closed: nothing at all
 
     def test_landing_refuses_go_reframe_later_keeps_close(self):
-        f = self.CASES[St.LANDING][0]
+        f = self.CASES[St.DELIVERING][0]
         self.assertEqual(S.allowed_verdicts(f), {V.CLOSE})
         self.assertIn("déjà tranchée", S.next(f, V.GO).reason)
 

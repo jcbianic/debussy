@@ -151,7 +151,7 @@ class Reading(Case):
     def test_a_validated_card_with_no_ready_yet_is_the_engines_not_stalled(self):
         self.validated_card()
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "validée : l'orchestrateur la prépare pour l'atterrissage", "guildery"))
+        self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "validée : l'orchestrateur la prépare pour la livraison", "guildery"))
 
     def test_a_validated_card_that_is_ready_is_left_to_the_tick(self):
         self.validated_card()
@@ -184,7 +184,7 @@ class Reading(Case):
         self.assertEqual(self.card()["stage"], "building")   # a landing before the build is not this card's
         self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "land.ok", "slug": f"improve-{ID}", "commits": ["x"], "checks": []}) + "\n")
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("landed", "livrée", "delivered", ago(minutes=20)))
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("delivered", "livrée", "delivered", ago(minutes=20)))
 
     def test_a_closed_card_with_an_open_question_does_not_break_the_board(self):
         self.arm()
@@ -246,14 +246,14 @@ class ContextCard(Case):
         self.ready_card()
         self.pr()
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("landing", "PR vers staging : le merge est au Directeur", "director", "landing"))
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("delivering", "PR vers staging : le merge est au Directeur", "director", "delivering"))
         self.assertEqual(c.verdicts, {"close"})
 
     def test_a_merged_pr_delivers_the_card_on_its_merge_date(self):
         self.ready_card()
         self.pr("MERGED", mergedAt=ago(hours=1))
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("landed", "livrée sur staging", "delivered", ago(hours=1)))
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("delivered", "livrée sur staging", "delivered", ago(hours=1)))
 
     def test_a_pr_closed_without_merge_is_rejected(self):
         self.ready_card()
@@ -801,7 +801,7 @@ class Splitting(Case):
         self.assertEqual(last["verdict"], "validate")
         self.assertFalse((self.home / f"runtime/land.valid/improve-{ID}").exists())
         c = self.card()
-        self.assertEqual((c["stage"], c["why"], moment.parse(c["done_at"])), ("landed", "livrée", moment.parse(last["at"])))
+        self.assertEqual((c["stage"], c["why"], moment.parse(c["done_at"])), ("delivered", "livrée", moment.parse(last["at"])))
 
     def test_closing_a_mother_leaves_its_children_open(self):
         a, _ = self.mother()

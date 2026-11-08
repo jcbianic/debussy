@@ -282,7 +282,7 @@ def _self_stacks() -> list[list[str]]:
 # What the gateway adds to the domain's step_of (core/console2/gateway/guildery_gateway/steps.py): an orchestrated card the Director asked
 # to adjust is back in `framing` (adjusting), and one validated or declared ready is in `landing`. A two-entry table, not a
 # re-implementation: every other exit target is what stage.step_of(stage.next(...)) says.
-GATEWAY_OVERLAYS = {("awaiting-verdict", "reframe"): "framing", ("validation", "go"): "landing"}
+GATEWAY_OVERLAYS = {("awaiting-verdict", "reframe"): "framing", ("validation", "go"): "delivering"}
 
 _NOW = datetime(2026, 11, 5, 12, 0, tzinfo=timezone.utc)
 _RUNNING = S.RunFacts(status="running", started_at=_NOW)
@@ -297,7 +297,7 @@ def _facts(step: str) -> S.CardFacts:
         "go-sent": dict(answer="go"),
         "building": dict(answer="go", orchestrator=_RUNNING),
         "validation": dict(answer="go", awaiting="director", validating=True),
-        "landing": dict(answer="go", ready=True),
+        "delivering": dict(answer="go", ready=True),
         "delivered": dict(answer="go", landed=True),
         "closed": dict(answer="close"),
     }[step])
@@ -311,7 +311,7 @@ class AgreementTest(unittest.TestCase):
     def test_steps_and_labels_are_self_workflow_with_landing_after_validation(self):
         got = [(s.id, s.label) for s in self.flow.steps]
         self.assertEqual(len(got), 8)
-        at = [sid for sid, _ in got].index("landing")
+        at = [sid for sid, _ in got].index("delivering")
         self.assertEqual(got[at - 1][0], "validation")
         self.assertEqual(got[:at] + got[at + 1:], [(s.id, s.label) for s in S.SELF_WORKFLOW])
 
@@ -327,7 +327,7 @@ class AgreementTest(unittest.TestCase):
 
     def test_the_facts_stand_at_their_step(self):
         for step in self.flow.steps:
-            if step.id == "landing":
+            if step.id == "delivering":
                 continue   # the domain calls it go-sent: the gateway's overlay
             with self.subTest(step=step.id):
                 self.assertEqual(S.step_of(S.stage_of(_facts(step.id))).id, step.id)

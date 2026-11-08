@@ -25,7 +25,7 @@ class OrchestratedStage(unittest.TestCase):
         for name, kw, want in [
             ("close", {"framed": True, "answer": "close"}, St.CLOSED),
             ("close beats a live orchestrator", {"answer": "close", "orchestrator": ALIVE}, St.CLOSED),
-            ("landed", GO | {"landed": True}, St.LANDED),
+            ("landed", GO | {"landed": True}, St.DELIVERED),
             ("not framed, orchestrator framing", {"orchestrator": ALIVE}, St.DROPPED),
             ("not framed, question asked", {"orchestrator": ALIVE, "awaiting": "director"}, St.DROPPED),
             ("not framed, orchestrator dead", {"orchestrator": DEAD}, St.DROPPED),
@@ -53,7 +53,7 @@ class OrchestratedStage(unittest.TestCase):
             ("all done, asking, no Go", {"children": 2, "children_done": 2} | ask, St.VALIDATE),
             ("all done, ask answered", {"children": 2, "children_done": 2, "framed": True}, St.FRAMED),
             ("closed", {"children": 2, "children_done": 1, "answer": "close"}, St.CLOSED),
-            ("landed", {"children": 2, "children_done": 2, "landed": True}, St.LANDED),
+            ("landed", {"children": 2, "children_done": 2, "landed": True}, St.DELIVERED),
         ]:
             with self.subTest(name):
                 self.assertEqual(S.stage_of(facts(**kw)), want)
@@ -67,7 +67,7 @@ class OrchestratedStage(unittest.TestCase):
 
     def test_context_card_keeps_the_pr_override(self):
         pr = S.PrFacts("2026-11-04-d1", "merged", NOW)
-        self.assertEqual(S.stage_of(facts(context="tempo", prs=(pr,), **GO, orchestrator=ALIVE)), St.LANDED)
+        self.assertEqual(S.stage_of(facts(context="tempo", prs=(pr,), **GO, orchestrator=ALIVE)), St.DELIVERED)
         self.assertEqual(S.stage_of(facts(context="tempo", answer="close", prs=(pr,))), St.CLOSED)
 
     def test_archived_is_the_default(self):
@@ -76,7 +76,7 @@ class OrchestratedStage(unittest.TestCase):
 
     def test_the_pr_override_is_for_journal_cards_only(self):   # an archived context card reads its PR as merged or not
         open_pr = S.PrFacts("2026-11-04-d1", "open", NOW)
-        self.assertEqual(S.stage_of(facts(context="tempo", framed=True, prs=(open_pr,))), St.LANDING)
+        self.assertEqual(S.stage_of(facts(context="tempo", framed=True, prs=(open_pr,))), St.DELIVERING)
         self.assertEqual(S.stage_of(facts(context="tempo", framed=True, mode="archived", prs=(open_pr,))), St.CLOSED)
 
     def test_step_never_raises_for_a_self_card(self):

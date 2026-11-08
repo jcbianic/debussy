@@ -22,7 +22,7 @@ NOW = datetime(2026, 11, 3, 12, 0, tzinfo=PARIS)
 DAY = "2026-11-03"
 TEMPO = {"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
          "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "awaiting-verdict", "label": "Attente", "waitCause": "verdict"},
-                                {"id": "building", "label": "Construction"}, {"id": "landing", "label": "PR vers staging"},
+                                {"id": "building", "label": "Construction"}, {"id": "delivering", "label": "PR vers staging"},
                                 {"id": "delivered", "label": "Livré"}, {"id": "rejected", "label": "Rejeté"}]}}
 
 
@@ -131,7 +131,7 @@ class Board(Case):
         self.assertEqual(self.card("a1")["why"], "archivée")   # no land.ok: never landed as far as the archive knows
         self.land_ok("a1", commits=["abc"], checks=["tests: 5 (1.0 s)"])
         c = self.card("a1")
-        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"], c["report"]), ("landed", "livrée", "delivered", ago(minutes=20), "departments/x/study.md"))
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"], c["report"]), ("delivered", "livrée", "delivered", ago(minutes=20), "departments/x/study.md"))
         self.assertEqual(c["land"], {"at": ago(minutes=20), "commits": ["abc"], "checks": ["tests: 5 (1.0 s)"]})
         self.assertEqual((c.verdicts, c["run"]), (set(), None))
 
@@ -374,9 +374,9 @@ class Contexts(Case):
             {"number": 12, "title": "Autre base", "state": "OPEN", "baseRefName": "main", "createdAt": ago(hours=1), "headRefName": "d5"}]
         r = self.flow.read_context("tempo")
         self.assertEqual([(c.number, c.step, c.pr, c.url) for c in r.cards], [
-            (8, "landing", True, "https://github.com/acme/shop/pull/8"), (1, "framing", False, "https://github.com/acme/shop/issues/1"),
+            (8, "delivering", True, "https://github.com/acme/shop/pull/8"), (1, "framing", False, "https://github.com/acme/shop/issues/1"),
             (9, "delivered", True, "https://github.com/acme/shop/pull/9"), (11, "rejected", True, None)])
-        self.assertEqual([(p.task, p.head, p.step) for p in r.prs], [("gh-8", "d1-x", "landing"), ("gh-9", "d2", "delivered"), ("gh-11", "d4", "rejected")])
+        self.assertEqual([(p.task, p.head, p.step) for p in r.prs], [("gh-8", "d1-x", "delivering"), ("gh-9", "d2", "delivered"), ("gh-11", "d4", "rejected")])
 
     def test_a_step_the_workflow_lacks_gets_no_card_and_no_repo_no_call(self):
         doc = json.loads(json.dumps(TEMPO))
@@ -414,7 +414,7 @@ class Contexts(Case):
         self.gh._prs[0].update(state="MERGED", mergedAt=ago(hours=1))
         self.flow.read_context("tempo")
         c = self.card("d1")
-        self.assertEqual((c.step, c["stage"], c["why"], c.verdicts), ("delivered", "landed", "livrée", set()))
+        self.assertEqual((c.step, c["stage"], c["why"], c.verdicts), ("delivered", "delivered", "livrée", set()))
         self.assertEqual(c["done_at"], moment.paris_epoch((NOW - timedelta(hours=1)).timestamp()))
 
     def test_a_tagged_context_card_adopts_only_the_pr_whose_branch_carries_the_tag(self):
@@ -487,8 +487,8 @@ class DataContext(Case):
         self.pr("acme/analysis", 5, "me", state="MERGED", mergedAt=ago(days=1))
         r = self.flow.read_context("data")
         self.assertEqual(sorted((x.task, x.step, x.repo) for x in r.cards), [
-            ("gh-analysis-5", "delivered", "acme/analysis"), ("gh-analysis-7", "landing", "acme/analysis"),
-            ("gh-flows-7", "landing", "acme/flows"), ("gh-flows-9", "landing", "acme/flows")])
+            ("gh-analysis-5", "delivered", "acme/analysis"), ("gh-analysis-7", "delivering", "acme/analysis"),
+            ("gh-flows-7", "delivering", "acme/flows"), ("gh-flows-9", "delivering", "acme/flows")])
         self.assertEqual({p.task for p in r.prs}, {"gh-flows-7", "gh-flows-9", "gh-analysis-7", "gh-analysis-5"})
         self.assertEqual([x for g in self.ghs.values() for x in g.calls if x[0] == "api"], [])   # no issue read
 
@@ -581,7 +581,7 @@ class IntakeWithoutProject(Case):
     def test_the_board_reads_no_issue_and_a_go_is_refused_without_a_card(self):
         self.gh._prs.append({"number": 9, "title": "PR 9", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=1), "headRefName": "b9"})
         r = self.flow.read_context("tempo")
-        self.assertEqual([(x.task, x.step) for x in r.cards], [("gh-9", "landing")])
+        self.assertEqual([(x.task, x.step) for x in r.cards], [("gh-9", "delivering")])
         self.assertEqual([x for x in self.gh.calls if x[0] == "api"], [])   # no issue read: they enter by the intake
         self.gh.nodes = [plain("acme/shop", 3, title="Exporter les heures")]
         with self.assertRaises(FlowRefused) as e:
@@ -613,9 +613,9 @@ class InstanceContexts(Case):
         tempo = {c.id: c for c in self.flow.contexts()}["tempo"]
         self.assertNotIn("cards", json.loads(tempo_file.read_text())["board"])   # no card mode: every card is orchestrated
         self.assertTrue(tempo.wired)   # wired by the Director, 2026-11-06
-        self.assertEqual([s.id for s in tempo.steps], ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed", "rejected"])
+        self.assertEqual([s.id for s in tempo.steps], ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivering", "delivered", "closed", "rejected"])
         labels = {s.id: s.label for s in tempo.steps}
-        self.assertEqual({k: labels[k] for k in ("landing", "delivered", "closed")}, {"landing": "PR vers staging", "delivered": "Livré sur staging", "closed": "Fermée"})
+        self.assertEqual({k: labels[k] for k in ("delivering", "delivered", "closed")}, {"delivering": "PR vers staging", "delivered": "Livré sur staging", "closed": "Fermée"})
         self.assertLessEqual({s.id for s in SELF_WORKFLOW}, {s.id for s in tempo.steps})
         self.assertEqual(self.warned, [])
 

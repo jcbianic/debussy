@@ -68,7 +68,7 @@ class Case(unittest.TestCase):
 
 
 class Recording(Case):
-    PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage")
+    PHASES = ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "livraison")
 
     def test_armed_creates_the_journal_one_line_and_an_event(self):
         e = self.arm()
@@ -175,7 +175,7 @@ class Recording(Case):
 
     def test_a_new_phase_must_be_in_the_closed_list(self):
         self.arm()
-        for label in ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage"):
+        for label in ("cadrage", "conception", "plan", "implémentation", "revue", "preuves", "validation", "livraison"):
             self.assertEqual(self.j.record(ID, "phase", label=f" {label} ")["label"], label)
         e = self.refused(self.j.record, ID, "phase", label="truc")
         self.assertEqual(e.code, 2)
@@ -183,7 +183,7 @@ class Recording(Case):
         self.assertEqual(self.refused(self.j.record, ID, "phase", label="Plan").code, 2)
         self.assertEqual(self.refused(self.j.record, ID, "phase", label="").code, 2)
         self.assertEqual(len(self.lines()), 9)
-        self.assertEqual(self.j.journals()[ID].phase, "atterrissage")
+        self.assertEqual(self.j.journals()[ID].phase, "livraison")
 
     def test_an_old_journal_with_a_free_phase_still_reads(self):
         self.arm()

@@ -107,7 +107,7 @@ class LadderTest(unittest.TestCase):
 
     def test_a_ready_card_is_landing_until_its_agent_delivers_it(self):
         ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
-        self.assertEqual(cls(idle(journal=ready)), "landing")
+        self.assertEqual(cls(idle(journal=ready)), "delivering")
         self.assertEqual(cls(idle(journal=ready, landed=True)), "closed")
 
     def test_an_overdue_wait_is_director_overdue_only_while_he_is_active(self):

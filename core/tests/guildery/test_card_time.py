@@ -104,7 +104,7 @@ class D5(unittest.TestCase):
 
     def test_the_phases_come_from_the_closed_list(self):
         self.assertEqual([p.label for p in self.tl.phases],
-                         ["cadrage", "plan", "implémentation", "revue", "preuves", "validation", "atterrissage"])
+                         ["cadrage", "plan", "implémentation", "revue", "preuves", "validation", "livraison"])
 
     def test_the_phases_cover_the_card_with_no_gap(self):
         ph = self.tl.phases
@@ -120,21 +120,21 @@ class D5(unittest.TestCase):
     def test_the_stretch_with_no_line_lands_in_the_phases_around_it(self):
         # 12:38:56 -> 13:11:46 (the Director's validation) and 13:29:03 -> 14:17:37 (the landing) have no journal line
         self.assertEqual(by_label(self.tl, "validation").wait_s, 1974)
-        landing = by_label(self.tl, "atterrissage")
+        landing = by_label(self.tl, "livraison")
         self.assertEqual((landing.start, landing.end), (dt("13:16:07"), dt("14:17:37")))
 
     def test_director_wait_is_frame_or_ask_to_its_answer(self):
         # 11:02:58 -> 11:04:09, 11:13:05 -> 11:37:02 (go), 12:38:52 -> 13:11:46 (validate)
         self.assertEqual(self.tl.wait_s, 71 + 1437 + 1974)
         self.assertEqual(by_label(self.tl, "cadrage").wait_s, 71 + 1437)
-        self.assertEqual(by_label(self.tl, "atterrissage").wait_s, 0)   # a free text is no answer: no wait
+        self.assertEqual(by_label(self.tl, "livraison").wait_s, 0)   # a free text is no answer: no wait
 
     def test_work_is_run_time_outside_the_wait_and_landing_tests(self):
         # runs 181 + 19 + 3615 + 39 + 12 + 339 + 38 s (the 8th starts after the land.ok), landing tests 110.5 s
         self.assertEqual(self.tl.work_s, 4353.5)
         self.assertEqual(self.tl.system_s, 11861 - 3482 - 4353.5)
         self.assertEqual(self.tl.work_s + self.tl.wait_s + self.tl.system_s, self.tl.total_s)
-        landing = by_label(self.tl, "atterrissage")
+        landing = by_label(self.tl, "livraison")
         self.assertEqual(landing.work_s, 4 + 339 + 38 + 110.5)   # run 5's last 4 s, runs 6 and 7, bin/test of the landing
         self.assertEqual(landing.system_s, 3690 - landing.work_s)
 
@@ -147,7 +147,7 @@ class D5(unittest.TestCase):
         self.assertEqual([s.at for s in self.tl.signals if s.kind == "free_text"], [dt("13:28:22")])
         self.assertEqual([s.kind for s in by_label(self.tl, "cadrage").signals], ["resume", "long_wait", "resume"])   # runs 2, 3 and the Go wait
         self.assertEqual([s.kind for s in by_label(self.tl, "validation").signals], ["long_wait", "resume"])          # the validation wait, run 5
-        self.assertEqual(sorted(s.kind for s in by_label(self.tl, "atterrissage").signals),
+        self.assertEqual(sorted(s.kind for s in by_label(self.tl, "livraison").signals),
                          sorted(["refused"] * 4 + ["resume"] * 3 + ["free_text"]))   # run 8 starts after the land.ok: it stays in the last phase
 
     def test_the_friction_counts_the_signals_but_the_resumes(self):
@@ -155,7 +155,7 @@ class D5(unittest.TestCase):
         self.assertEqual(self.tl.friction_count, 4 + 2 + 1)
 
     def test_the_landing_attempts_say_why(self):
-        attempts = by_label(self.tl, "atterrissage").lands
+        attempts = by_label(self.tl, "livraison").lands
         self.assertEqual([(a.outcome, a.reason, a.code) for a in attempts],
                          [("refused", "conflict", 2), ("refused", "test", 3), ("refused", "test", 3), ("refused", "test", 3), ("ok", "", 0)])
         self.assertEqual(attempts[-1].tests_s, 110.5)   # land.full_failed is not an attempt
@@ -169,7 +169,7 @@ class D5(unittest.TestCase):
         # the revue (155 s) is inside run 3 only (3615 s long)
         self.assertAlmostEqual(by_label(self.tl, "revue").cost_usd, (6.600808300000006 - 1.6583025000000005) * 155 / 3615)
         # run 8 starts after the land.ok: its cost goes to the last phase
-        self.assertGreater(by_label(self.tl, "atterrissage").cost_usd, 0.0501)
+        self.assertGreater(by_label(self.tl, "livraison").cost_usd, 0.0501)
 
     def test_the_three_parts_make_the_card(self):
         self.assertEqual(self.tl.work_s + self.tl.wait_s + self.tl.system_s, self.tl.total_s)
@@ -209,7 +209,7 @@ class Rules(unittest.TestCase):
                    jl("10:30:00", "ask", **ask(validate=True)), jl("10:40:00", "answer", "director", verdict="validate"), jl("10:50:00", "ready"),
                    jl("10:55:00", "ask", **ask("q2", validate=True))]   # a second validation after the rebase stays in the landing
         tl = T.timeline(entries, [], [land("11:00:00", "land.ok")], [], NOW)
-        self.assertEqual([(p.label, p.start) for p in tl.phases], [("cadrage", dt("10:00:00")), ("validation", dt("10:30:00")), ("atterrissage", dt("10:50:00"))])
+        self.assertEqual([(p.label, p.start) for p in tl.phases], [("cadrage", dt("10:00:00")), ("validation", dt("10:30:00")), ("livraison", dt("10:50:00"))])
 
     def test_a_blocked_card_is_not_director_wait(self):
         entries = [armed(), jl("10:01:00", "frame", file="f.json", title="T", questions=[]), jl("10:11:00", "answer", "director", verdict="go"),
@@ -225,7 +225,7 @@ class Rules(unittest.TestCase):
     def test_landing_tests_are_work_even_with_no_run(self):
         entries = [armed(), jl("10:10:00", "ready")]
         tl = T.timeline(entries, [], [land("10:30:00", "land.ok", checks=["tests: 2373 (60.0 s, fast)"])], [], NOW)
-        landing = by_label(tl, "atterrissage")
+        landing = by_label(tl, "livraison")
         self.assertEqual((landing.work_s, landing.wait_s, landing.system_s), (60, 0, 1140))
 
     def test_a_wait_of_exactly_20_minutes_is_no_signal_a_longer_one_is(self):
