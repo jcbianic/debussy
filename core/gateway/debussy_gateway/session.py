@@ -1,10 +1,14 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
-GET  /sessions?status=&owner=&role=&thread=&q=&all=&limit=&offset=   a page of sessions (status: one, or ongoing | ended; q: a search;
-                                                                    all: archived ones too; limit: 50, at most 200), the total, the capacity
+GET  /sessions?status=&owner=&role=&thread=&q=&all=&roots=&sort=&asc=&limit=&offset=
+                                                   a page of sessions (status: one, or ongoing | ended; q: a search; all: archived ones too;
+                                                   roots: the roots of their trees, the ones no session owns; sort: started | cost | status |
+                                                   name, descending unless asc; limit: 50, at most 200), the total, the capacity, the state
+                                                   of all the sessions
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
-GET  /sessions/{key}?steps=N&full=                    one session; full: what its runs did (tools, files changed, skills, connectors, context)
-GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom
+GET  /sessions/{key}?steps=N                       one session: its runs, its messages, the last N steps of its latest run (cheap)
+GET  /sessions/{key}/trace                         what its runs did: words, tools, files changed, skills, connectors, context, folder
+GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom, its links
 POST /sessions/{key}/annotate                      {title}  change its title, only that (empty clears it)
 POST /sessions/{key}/messages                      {text}  tell an existing session (archived or not: it wakes)
 POST /sessions/{key}/stop                          {reason?}  interrupt its run; the session stays
@@ -19,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Archived, Detail, Listing, SessionView, Start, Stopped, Tell, Told, Tree
+from debussy.session import Archived, Detail, Listing, SessionView, Start, Stopped, Tell, Told, Trace, Tree
 
 
 class Say(BaseModel):
@@ -45,11 +49,24 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         thread: str = "",
         q: str = "",
         all: bool = Query(False),
+        roots: bool = Query(False),
+        sort: str = "started",
+        asc: bool = Query(False),
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> Listing:
         return bricks().sessions.list(
-            status=status, owner=owner, role=role, thread=thread, archived=None if all else False, query=q, limit=limit, offset=offset
+            status=status,
+            owner=owner,
+            role=role,
+            thread=thread,
+            archived=None if all else False,
+            query=q,
+            roots=roots,
+            sort=sort,
+            asc=asc,
+            limit=limit,
+            offset=offset,
         )
 
     @r.post("", response_model=Told, status_code=201)
@@ -57,8 +74,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), DIRECTOR)
 
     @r.get("/{key}", response_model=Detail)
-    def get_session(key: str, steps: int = 20, full: bool = Query(False)) -> Detail:
-        return bricks().sessions.get(key, steps=steps, full=full)
+    def get_session(key: str, steps: int = Query(20, ge=0)) -> Detail:
+        return bricks().sessions.get(key, steps=steps)
+
+    @r.get("/{key}/trace", response_model=Trace)
+    def trace_of_session(key: str) -> Trace:
+        return bricks().sessions.trace(key)
 
     @r.get("/{key}/tree", response_model=Tree)
     def tree_of_session(key: str) -> Tree:

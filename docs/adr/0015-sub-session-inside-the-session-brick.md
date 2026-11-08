@@ -1,6 +1,7 @@
 # ADR 0015 — A sub-session is a module of the Session brick, not a brick
 
 **Status**: accepted (2026-11-08, the Director: « go pour le plan »). Design note: `docs/operating/session-dag.md`.
+*Amended by ADR 0016*: the links are made by the brick (`Tree.links`), not by each reader; the CLI and the console only show them.
 
 To show a session's DAG (its sub-sessions, and word for word what a mother and her sub-session said to each other), we read what the
 Session brick already records: a sub-session is a session whose owner is a session, the messages are its `messages`, the runs its

@@ -1,9 +1,10 @@
 """trace: what a run did, read from its stream, and what a session's runs add up to. Pure: nothing here touches a file or a process.
 
-A run's `Trace` is what Claude Code reported: what it said on the way, the tools it called (with their outputs), the edits it made,
+A run's `RunTrace` is what Claude Code reported: what it said on the way, the tools it called (with their outputs), the edits it made,
 how it was set up (`Init`: permission mode, tools, MCP servers) and how full its context was (`Usage`). `digest` adds the traces of a
-session's runs up: the files changed (as diffs), the skills used, the tools by name, the connectors and their calls, the context.
-The runner builds the traces (it knows the stream); the service digests them for `get(full=True)`."""
+session's runs up into the `Trace` the brick answers: each run's words and tools, the files changed (as diffs), the skills used, the
+tools by name, the connectors and their calls, the context. The runner builds the traces (it knows the stream); `Sessions.trace`
+digests them."""
 
 from __future__ import annotations
 
@@ -11,6 +12,21 @@ import difflib
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Literal
+
+from debussy.session.model import Run
+from debussy.session.views import (
+    AccessView,
+    ChangeView,
+    ConnectorView,
+    ContextView,
+    SkillView,
+    ToolCount,
+    ToolView,
+    Trace,
+    TracedRun,
+    WorkspaceView,
+)
 
 DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
@@ -56,7 +72,7 @@ class Usage:
 
 
 @dataclass(frozen=True)
-class Trace:
+class RunTrace:
     says: tuple[str, ...] = ()
     calls: tuple[Call, ...] = ()
     edits: tuple[Edit, ...] = ()
@@ -64,48 +80,11 @@ class Trace:
     usage: Usage = field(default_factory=Usage)
 
 
-@dataclass(frozen=True)
-class Change:
-    """A file the session changed: edited or written, the lines added and removed over all its runs, the last run that touched it."""
-
-    path: str
-    kind: str  # edit | write
-    add: int
-    dele: int
-    run: int
-    diff: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class SkillUse:
-    name: str
-    count: int
-    runs: tuple[int, ...]
-
-
-@dataclass(frozen=True)
-class Connector:
-    name: str
-    status: str
-    calls: int
-
-
-@dataclass(frozen=True)
-class Digest:
-    changes: tuple[Change, ...] = ()
-    skills: tuple[SkillUse, ...] = ()
-    tools: tuple[tuple[str, int], ...] = ()
-    connectors: tuple[Connector, ...] = ()
-    mode: str = ""
-    model: str = ""
-    usage: Usage = field(default_factory=Usage)
-
-
 @dataclass
 class _Acc:
     """What the edits of one file add up to, while the runs are read."""
 
-    kind: str = "edit"
+    kind: Literal["edit", "write"] = "edit"
     add: int = 0
     dele: int = 0
     run: int = 0
@@ -123,47 +102,45 @@ def _diff(edit: Edit) -> tuple[list[str], int, int]:
     return lines, add, dele
 
 
-def digest(traces: Sequence[tuple[int, Trace]]) -> Digest:
-    """What the runs, in order (`(n, trace)`), add up to."""
+def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: WorkspaceView) -> Trace:
+    """What the runs of `session`, in order, did and add up to, where it works being `workspace`."""
     files: dict[str, _Acc] = {}
     skills: dict[str, list[int]] = {}
     tools: Counter[str] = Counter()
     init, usage = Init(), Usage()
-    for n, t in traces:
+    for r, t in runs:
         for e in t.edits:
             f = files.setdefault(e.path, _Acc())
             lines, add, dele = _diff(e)
             f.add += add
             f.dele += dele
-            f.run = n
+            f.run = r.n
             f.diff += lines
             if not e.old:
                 f.kind = "write"
         for c in t.calls:
             tools[c.name] += 1
             if c.skill:
-                skills.setdefault(c.skill, []).append(n)
+                skills.setdefault(c.skill, []).append(r.n)
         if t.init.mode or t.init.servers or t.init.tools:
             init = t.init
         if t.usage.used:
             usage = t.usage
-    changes = tuple(Change(p, f.kind, f.add, f.dele, f.run, _cut(f.diff)) for p, f in files.items())
-    skill_uses = tuple(SkillUse(name, len(runs), tuple(dict.fromkeys(runs))) for name, runs in skills.items())
-    calls = Counter(c.name.split("__")[1] for _, t in traces for c in t.calls if c.name.startswith("mcp__") and c.name.count("__") >= 2)
-    connectors = tuple(Connector(name, status, calls.get(name, 0)) for name, status in init.servers)
+    calls = Counter(c.name.split("__")[1] for _, t in runs for c in t.calls if c.name.startswith("mcp__") and c.name.count("__") >= 2)
     window = usage.window or (DEFAULT_WINDOW if usage.used else 0)
-    return Digest(
-        changes=changes,
-        skills=skill_uses,
-        tools=tuple(tools.items()),
-        connectors=connectors,
-        mode=init.mode,
-        model=init.model,
-        usage=Usage(usage.used, window),
+    return Trace(
+        session=session,
+        runs=[TracedRun(id=r.id, n=r.n, says=list(t.says), tools=[ToolView.model_validate(c) for c in t.calls]) for r, t in runs],
+        workspace=workspace,
+        changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
+        skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
+        connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],
+        access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
+        context=ContextView(used=usage.used, window=window) if usage.used else None,
     )
 
 
-def _cut(lines: list[str]) -> tuple[str, ...]:
+def _cut(lines: list[str]) -> list[str]:
     if len(lines) <= DIFF_MAX:
-        return tuple(lines)
-    return (*lines[:DIFF_MAX], f"… {len(lines) - DIFF_MAX} lignes de plus")
+        return lines
+    return [*lines[:DIFF_MAX], f"… {len(lines) - DIFF_MAX} lignes de plus"]

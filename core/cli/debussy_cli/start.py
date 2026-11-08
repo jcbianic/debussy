@@ -5,19 +5,30 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. --init-only stops after the ledger. A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
+and exits 1. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a terminal
+only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which Debussy runs,
+for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
+instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
+does not read keeps the former one; its state stays where it is), applies the migrations, and starts them again. An installed
+Debussy builds its console in the instance's
+state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
 
 from __future__ import annotations
 
 import signal
 from dataclasses import replace
+from pathlib import Path
 from types import FrameType
 from typing import Annotated
 
 import typer
 
 from debussy.build import init_ledger
-from debussy_cli import stack, wiring
+from debussy.instance import restart_file
+from debussy.kernel.errors import DomainError
+from debussy.kernel.instance import debussy_version
+from debussy.kernel.settings import Settings
+from debussy_cli import instance, stack, wiring
 from debussy_cli.common import guarded
 
 
@@ -32,6 +43,8 @@ def start(
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
     settings = wiring.settings()
+    if settings.instance is None:
+        settings = _an_instance(settings)
     s = stack.Site.of(settings)
     if gateway_port is not None:
         s = replace(s, gateway_port=gateway_port)
@@ -40,36 +53,96 @@ def start(
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
+    i = settings.instance
+    runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
+    typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
     ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
         return
     previous = signal.signal(signal.SIGTERM, _as_ctrl_c)  # `debussy stop` (and systemd) stop it as Ctrl-C does
     try:
-        _serve(s, wiring.stack(s), dev=dev, rebuild=rebuild, console=not no_console)
+        st = wiring.stack(s)
+        while _serve(s, st, dev=dev, rebuild=rebuild, console=not no_console):  # a restart was asked
+            settings = _again(settings, s)
+            s = replace(stack.Site.of(settings), gateway_port=s.gateway_port, console_port=s.console_port)
+            rebuild = False
     finally:
         signal.signal(signal.SIGTERM, previous)
 
 
-def _serve(s: stack.Site, st: stack.Stack, *, dev: bool, rebuild: bool, console: bool) -> None:
+def _again(settings: Settings, s: stack.Site) -> Settings:
+    """For a restart: the instance's definition read again, its state where it was (a changed id does not move it), the ledger migrated.
+    A definition that does not read any more keeps the former one, and says why."""
+    env = {**settings.env, "DEBUSSY_RUNTIME": str(s.runtime)} | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
+    try:
+        again = Settings.from_env(env)
+    except DomainError as e:
+        typer.echo(f"RESTART: {e}; restarting with the former definition", err=True)
+        return settings
+    ledger = init_ledger(again)
+    typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    return again
+
+
+def _an_instance(settings: Settings) -> Settings:
+    """Debussy starts for an instance: where none is found, a person is offered to create one here; without a terminal, or in
+    Debussy's checkout (which holds none), it does not start (1)."""
+    here = Path.cwd().resolve()
+    if not wiring.interactive():
+        typer.echo(
+            f"START: no instance in {here} (no debussy.toml from here up, DEBUSSY_INSTANCE not set): start in an instance's folder, or create one with `debussy instance init`",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if settings.home is not None and here.is_relative_to(settings.home.resolve()):
+        typer.echo(
+            "START: no instance here, and Debussy's checkout holds none: `debussy instance init --folder <a folder of its own>`, then start there",
+            err=True,
+        )
+        raise typer.Exit(1)
+    n = instance.entries(here)
+    ask = (
+        f"No instance in {here}, which holds {n} entries already. Create one here anyway?"
+        if n
+        else f"No instance in {here}. Create one here?"
+    )
+    if not typer.confirm(ask, default=not n):
+        raise typer.Exit(1)
+    made = instance.create(here)
+    instance.said(made)
+    return Settings.from_env({**settings.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}, cwd=here)
+
+
+def _serve(s: stack.Site, st: stack.Stack, *, dev: bool, rebuild: bool, console: bool) -> bool:
+    """Run the gateway and the console until Ctrl-C (False) or a restart asked (True); a service that dies stops everything (1)."""
     try:
         if console:
+            if dev and s.home is None:
+                raise stack.StartError("--dev runs the console from Debussy's checkout, and this Debussy is installed")
+            if stack.stage_console(s):
+                typer.echo(f"console: the sources of debussy {debussy_version()} laid out in {s.console_dir}")
             st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
         st.up(stack.commands(s, dev=dev, console=console))
     except stack.StartError as e:
         typer.echo(f"START: {e}", err=True)
         raise typer.Exit(1) from None
     stack.mark_up(s)
+    restart_file(s.runtime).unlink(missing_ok=True)  # a restart asked is done once everything is up again (or was asked of a start gone)
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
     try:
-        died = st.wait()
+        died = st.wait(until=restart_file(s.runtime).is_file)
     finally:
         st.down()
         stack.mark_down(s)
+    if died == stack.RESTART:
+        typer.echo("restarting: the instance's definition is read again")
+        return True
     if died:
         typer.echo(f"START: {died} stopped; everything is stopped (logs in {s.logs})", err=True)
         raise typer.Exit(1)
     typer.echo("stopped")
+    return False
 
 
 def _as_ctrl_c(signum: int, frame: FrameType | None) -> None:

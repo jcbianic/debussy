@@ -6,7 +6,7 @@
 definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
 const route = useRoute();
 const key = computed(() => String(route.params.name));
-const { ready, data, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
+const { ready, data, trace, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
 // La largeur de l'arbre, mesurée : les colonnes de la séquence s'y resserrent, et sous BESIDE_MIN le panneau devient une feuille du bas.
 const treeEl = ref<HTMLElement | null>(null);
 const treeWidth = ref(0);
@@ -57,7 +57,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
       </div>
     </BaseFold>
     <template #rail>
-      <SessionRail :detail="data" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
+      <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
     </template>
   </AppPage>
   <AppPage v-else>

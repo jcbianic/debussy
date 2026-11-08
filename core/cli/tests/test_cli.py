@@ -1,9 +1,12 @@
 import json
+import sys
 
 import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.instance import debussy_version
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
@@ -60,11 +63,11 @@ def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
 
 
 def test_tell_with_a_thread_and_a_role_and_list_shows_id_owner_role_and_thread(world, monkeypatch):
-    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "reviewer", "--owner", "card:12")
+    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "reviewer", "--owner", "ticket:12")
     assert invoke(world, monkeypatch, *args).exit_code == 0
     out = invoke(world, monkeypatch, "session", "list").output
     sid = world.sessions.get("alpha").session.id
-    assert sid[:8] in out and "card:12" in out and "reviewer" in out and "fil-1" in out and "1/4 en cours" in out
+    assert sid[:8] in out and "ticket:12" in out and "reviewer" in out and "fil-1" in out and "1/4 en cours" in out
 
 
 def test_queued_outcome_exit_0(world, monkeypatch):
@@ -103,7 +106,7 @@ def test_a_rejected_request_is_exit_2_not_a_traceback(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "x").exit_code == 2  # no name, nothing to start it with
     assert invoke(world, monkeypatch, "session", "stop").exit_code == 2
     assert invoke(world, monkeypatch, "session", "archive").exit_code == 2
-    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--owner", "lane:1").exit_code == 2
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--owner", "engine:x").exit_code == 2
 
 
 def test_a_usage_error_is_exit_2(world, monkeypatch):
@@ -176,12 +179,12 @@ def test_list_json_filters_and_limit(world, monkeypatch):
 
 def test_list_all_includes_the_archived_and_filters_by_owner_and_role(world, monkeypatch):
     start(world, "a")
-    start(world, "b", owner="card:7", role="builder")
+    start(world, "b", owner="ticket:7", role="builder")
     invoke(world, monkeypatch, "session", "archive", "--name", "a", "--reason", "fin")
     assert [s["name"] for s in json.loads(invoke(world, monkeypatch, "session", "list", "--json").output)["sessions"]] == ["b"]
     assert len(json.loads(invoke(world, monkeypatch, "session", "list", "-a", "--json").output)["sessions"]) == 2
     assert "archived" in invoke(world, monkeypatch, "session", "list", "--all").output
-    for flag in (("--owner", "card:7"), ("--role", "builder")):
+    for flag in (("--owner", "ticket:7"), ("--role", "builder")):
         assert [s["name"] for s in json.loads(invoke(world, monkeypatch, "session", "list", "--json", *flag).output)["sessions"]] == ["b"]
 
 
@@ -221,7 +224,10 @@ def test_the_caller_is_the_session_that_runs_it(world, monkeypatch):
     a = start(world, "alpha")
     invoke(world, monkeypatch, "session", "tell", "--name", "beta", "salut", "--create", env={"DEBUSSY_SESSION_ID": a.session})
     beta = world.sessions.get("beta")
-    assert beta.messages[0].sender == "alpha" and (beta.session.owner, beta.session.requester) == ("session:alpha", "session:alpha")
+    assert (beta.messages[0].sender, beta.session.owner, beta.session.requester) == (a.session,) * 3
+    assert (beta.messages[0].sender_name, beta.session.owner_name) == ("alpha", "alpha")
+    out = invoke(world, monkeypatch, "session", "show", "--name", "beta").output
+    assert "owner alpha  requester alpha" in out and "[alpha] salut" in out
 
 
 def test_an_unknown_declared_session_falls_back_to_the_director(world):
@@ -249,8 +255,10 @@ def test_help_lists_the_verbs():
 
 
 class FakeStack:
-    def __init__(self, died=None, fail=None):
-        self.calls, self.died, self.fail = [], died, fail
+    """`waits`: what each `wait` does before it returns, in turn (a function of `until`); by default it returns `died` at once."""
+
+    def __init__(self, died=None, fail=None, waits=()):
+        self.calls, self.died, self.fail, self.waits = [], died, fail, list(waits)
 
     def run(self, steps, logged=True):
         self.calls.append(("run" if logged else "run, to the terminal", [s.name for s in steps]))
@@ -262,8 +270,10 @@ class FakeStack:
         if self.fail:
             raise stack.StartError(self.fail)
 
-    def wait(self):
+    def wait(self, until=lambda: False):
         self.calls.append(("wait",))
+        if self.waits:
+            return self.waits.pop(0)(until)
         return self.died
 
     def down(self):
@@ -275,10 +285,13 @@ def start_cmd(monkeypatch, tmp_path, fake, *args, up=None):
 
 
 def verb(monkeypatch, tmp_path, fake, *args, up=None):
-    """A verb of no brick, on a checkout in `tmp_path`, a FakeStack, and `up` the pid of a running `debussy start` (None: nothing up)."""
-    from debussy.kernel.settings import Settings
-
-    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
+    and `up` the pid of a running `debussy start` (None: nothing up)."""
+    demo = tmp_path / "demo"
+    demo.mkdir(exist_ok=True)
+    (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
     monkeypatch.setattr(stack, "running", lambda s: up)
     return run.invoke(debussy.app, list(args))
@@ -337,29 +350,100 @@ def test_tell_with_an_unknown_effort_is_exit_2(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "x", "--create", "--effort", "enormous").exit_code == 2
 
 
-def test_show_full_prints_where_it_works_what_it_changed_and_the_context(world, monkeypatch):
+def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monkeypatch):
     t = start(world, cwd="/w")
+    world.agent.init(t.run, mode="bypassPermissions", servers=(("github", "connected"),))
     world.agent.call(t.run, "Skill", "tdd", skill="tdd")
     world.agent.edit(t.run, "/w/a.py", "x\n", "y\nz\n")
     world.agent.usage(t.run, used=100_000, window=200_000)
     plain = invoke(world, monkeypatch, "session", "show", "--name", "alpha").output
     assert "changes" not in plain and "context" not in plain
-    out = invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full").output
-    assert "/w/a.py" in out and "+2 -1" in out and "tdd" in out and "context 100000/200000 (50%)" in out
-    as_json = json.loads(invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full", "--json").output)
+    out = invoke(world, monkeypatch, "session", "trace", "--name", "alpha").output
+    assert "workspace - - /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
+    assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%)" in out
+    as_json = json.loads(invoke(world, monkeypatch, "session", "trace", "--name", "alpha", "--json").output)
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"
+    declared = invoke(world, monkeypatch, "session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
+    assert declared.exit_code == 0 and "/w/a.py" in declared.output
+    assert invoke(world, monkeypatch, "session", "trace").exit_code == 3
 
 
 def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, tmp_path):
     seen = []
 
     class Watching(FakeStack):
-        def wait(self):
+        def wait(self, until=lambda: False):
             seen.append(stack.pidfile(stack.Site.of(wiring.settings())).is_file())
-            return super().wait()
+            return super().wait(until)
 
     assert start_cmd(monkeypatch, tmp_path, Watching()).exit_code == 0
     assert seen == [True] and not (tmp_path / "runtime" / "debussy.pid").exists()
+
+
+def asked_restart(tmp_path, then=None):
+    """A `wait` that asks a restart (as the console does), after `then` (an edit of the instance's folder), and sees it asked."""
+
+    def wait(until):
+        if then:
+            then()
+        (tmp_path / "runtime" / "RESTART").write_text("now")
+        assert until()
+        return stack.RESTART
+
+    return wait
+
+
+def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_again(monkeypatch, tmp_path):
+    def renamed():
+        (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo2"\nname = "Démo II"\nversion = "0.1.0"\n')
+
+    fake = FakeStack(waits=[asked_restart(tmp_path, renamed), lambda until: None])
+    reads = []
+    real = Settings.from_env
+
+    def spy(cls, env=None, /, **kw):
+        reads.append(env)
+        return real(env, **kw)
+
+    monkeypatch.setattr(Settings, "from_env", classmethod(spy))
+    r = start_cmd(monkeypatch, tmp_path, fake, "--gateway-port", "4000")
+    assert r.exit_code == 0, r.output
+    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down", "run", "up", "wait", "down"]
+    assert (
+        "restarting: the instance's definition is read again" in r.output
+        and r.output.count("debussy is up: gateway http://127.0.0.1:4000") == 2
+    )
+    assert "(up to date)" in r.output and not (tmp_path / "runtime" / "RESTART").exists()
+    again = real(reads[-1])  # what the restart read: the new definition, its state where it was (a changed id does not move it)
+    assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
+
+
+def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(monkeypatch, tmp_path):
+    def broken():
+        (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
+
+    fake = FakeStack(waits=[asked_restart(tmp_path, broken), lambda until: None])
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
+    assert r.output.count("debussy is up") == 2
+
+
+def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(monkeypatch, tmp_path):
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "RESTART").write_text("yesterday")
+    assert start_cmd(monkeypatch, tmp_path, FakeStack()).exit_code == 0 and not (tmp_path / "runtime" / "RESTART").exists()
+
+
+def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path):
+    assert verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart").exit_code == 1  # nothing runs
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
+    r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
+    assert r.exit_code == 0 and "restart asked at" in r.output and (tmp_path / "runtime" / "RESTART").is_file()
+    other = start(world, name="other")
+    monkeypatch.setenv("DEBUSSY_SESSION_ID", other.session)
+    r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output
 
 
 def test_a_second_start_is_refused_and_touches_nothing(monkeypatch, tmp_path):
@@ -447,12 +531,12 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
     seen = []
 
     class Terminated(FakeStack):
-        def wait(self):
+        def wait(self, until=lambda: False):
             try:
                 signal.raise_signal(signal.SIGTERM)  # what `debussy stop` sends
             except KeyboardInterrupt:  # what the real Stack.wait catches on Ctrl-C
                 seen.append("as ctrl-c")
-            return super().wait()
+            return super().wait(until)
 
     before = signal.getsignal(signal.SIGTERM)
     fake = Terminated()
@@ -465,18 +549,18 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
 
 
 def family(world):
-    """card -> impl-a (→ rev), impl-b; impl-a answers card; the Director tells rev; impl-b has a sister message pending."""
-    card = start(world, "card", "orchestre", role="orchestrator", title="Orchestre")
-    c = Caller("session", card.session)
+    """lead -> impl-a (→ rev), impl-b; impl-a answers lead; the Director tells rev; impl-b has a sister message pending."""
+    lead = start(world, "lead", "orchestre", role="orchestrator", title="Orchestre")
+    c = Caller("session", lead.session)
     a = world.sessions.tell(Tell(name="impl-a", text="brief A\nligne 2", start=Start(title="Tranche A", role="implementer", cwd="/w")), c)
     b = world.sessions.tell(Tell(name="impl-b", text="brief B", start=Start(title="Tranche B", role="implementer", cwd="/w")), c)
     world.sessions.tell(Tell(name="rev", text="relis", start=Start(role="reviewer", cwd="/w")), Caller("session", a.session))
-    world.sessions.tell(Tell(name="card", text="A prête"), Caller("session", a.session))
+    world.sessions.tell(Tell(name="lead", text="A prête"), Caller("session", a.session))
     world.sessions.tell(Tell(name="impl-a", text="de la soeur"), Caller("session", b.session))
     world.sessions.tell(Tell(name="rev", text="du Directeur"))
     world.agent.finish(a.run, result="résultat de A", cost=0.5)
     world.sessions.sweep()
-    return card, a, b
+    return lead, a, b
 
 
 def test_tell_with_a_title_and_a_role(world, monkeypatch):
@@ -492,7 +576,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
     r = invoke(world, monkeypatch, "session", "tree", "--name", "rev")  # any session of the family gives the whole tree
     assert r.exit_code == 0
     lines = r.output.splitlines()
-    assert lines[0].startswith("card ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
+    assert lines[0].startswith("lead ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
     assert lines[1].startswith("├─ impl-a") and "« Tranche A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
     assert lines[2].startswith("│  └─ rev") and "reviewer" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
@@ -501,31 +585,34 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
 
 def test_tree_links_prints_each_link_word_for_word_then_what_is_outside(world, monkeypatch):
     family(world)
-    out = invoke(world, monkeypatch, "session", "tree", "--name", "card", "--links").output
-    assert "-- liens" in out and "-- hors lien" in out
+    out = invoke(world, monkeypatch, "session", "tree", "--name", "lead", "--links").output
+    assert "-- lien " in out and "-- hors lien" in out
     links, outside = out.split("-- hors lien")
-    assert "card (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
-    assert "card (run 1) → impl-b (run 1)\n    brief B" in links
-    assert "impl-a (run 1) → card  en attente\n    A prête" in links  # told while card's run is live: not read yet
+    assert "-- lien lead ⇄ impl-a  ↓1 ↑1, 1 résultat" in links and "-- lien impl-a ⇄ rev  ↓1 ↑0" in links
+    assert "lead (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
+    assert "lead (run 1) → impl-b (run 1)\n    brief B" in links
+    assert "impl-a (run 1) → lead  en attente\n    A prête" in links  # told while lead's run is live: not read yet
     assert "résultat impl-a (run 1)\n    résultat de A" in links
     assert "impl-b (run 1) → impl-a (run 2)\n    de la soeur" in outside
     assert "director → rev  en attente\n    du Directeur" in outside
     assert "de la soeur" not in links and "du Directeur" not in links
-    assert out.index("brief A") < out.index("brief B") < out.index("A prête")  # in order
+    assert (
+        out.index("brief A") < out.index("A prête") < out.index("résultat de A") < out.index("relis") < out.index("brief B")
+    )  # link by link
 
 
 def test_tree_json_is_the_tree(world, monkeypatch):
-    card, a, _ = family(world)
+    lead, a, _ = family(world)
     t = json.loads(invoke(world, monkeypatch, "session", "tree", "--name", "impl-a", "--json").output)
     assert (
-        t["root"] == card.session and t["focus"] == a.session and [s["name"] for s in t["sessions"]] == ["card", "impl-a", "rev", "impl-b"]
+        t["root"] == lead.session and t["focus"] == a.session and [s["name"] for s in t["sessions"]] == ["lead", "impl-a", "rev", "impl-b"]
     )
 
 
 def test_tree_without_a_name_is_the_declared_session(world, monkeypatch):
-    card, _, _ = family(world)
-    r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": card.session})
-    assert r.exit_code == 0 and r.output.startswith("card ")
+    lead, _, _ = family(world)
+    r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": lead.session})
+    assert r.exit_code == 0 and r.output.startswith("lead ")
     assert invoke(world, monkeypatch, "session", "tree").exit_code == 3  # no session to speak of
     assert invoke(world, monkeypatch, "session", "tree", "--name", "ghost").exit_code == 1
 
@@ -569,3 +656,206 @@ def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
     assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
     assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
     assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2
+
+
+# ---- instance
+
+
+def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and f"debussy {debussy_version()}" in r.output and "instance - (none" in r.output
+    assert f"state {tmp_path / 'runtime'}" in r.output
+
+
+def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\nicon = "logo.svg"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icon logo.svg" in r.output
+    assert "state /st/debussy/mauricio" in r.output
+    j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
+    assert j["debussy"] == debussy_version() and j["instance"]["id"] == "mauricio"
+
+
+def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text("[instance]\nid = 'Bad Id'\n")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 2 and "BAD_INSTANCE" in r.output
+
+
+# ---- update check, apply
+
+
+def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
+    assert "nothing published yet" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0"]
+    assert "up to date (latest 0.0.0)" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0", "0.2.0", "0.1.0"]
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
+    j = json.loads(invoke(world, monkeypatch, "update", "check", "--json").output)
+    assert j["behind"] == ["0.1.0", "0.2.0"] and j["up_to_date"] is False
+
+
+def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
+    world.upstream_down = True
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 1 and "UPSTREAM" in r.output
+
+
+def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
+    fake = FakeStack()
+    assert verb(monkeypatch, tmp_path, fake, "update", "apply").exit_code == 0
+    assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
+
+
+def installed_verb(monkeypatch, tmp_path, fake, *args):
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/mauricio`, its state in `tmp_path/state`."""
+    folder = tmp_path / "mauricio"
+    folder.mkdir(exist_ok=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "stack", lambda s: fake)
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args))
+
+
+def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkeypatch, tmp_path):
+    src = tmp_path / "wheel"
+    (src / "app").mkdir(parents=True)
+    (src / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", src)
+    fake = FakeStack()
+    r = installed_verb(monkeypatch, tmp_path, fake, "start")
+    assert r.exit_code == 0 and f"laid out in {tmp_path / 'state' / 'console'}" in r.output
+    assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
+
+
+def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(monkeypatch, tmp_path):
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "start", "--dev")
+    assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "update", "apply")
+    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    assert installed_verb(monkeypatch, tmp_path, FakeStack(), "test").exit_code == 1
+
+
+# ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
+
+
+def bare(monkeypatch, tmp_path, *args, tty=False, input=None, here=None):
+    """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`,
+    the state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+    home, here = tmp_path / "home", here or tmp_path / "work"
+    home.mkdir(exist_ok=True)
+    here.mkdir(parents=True, exist_ok=True)
+    monkeypatch.chdir(here)
+    env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "interactive", lambda: tty)
+    monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args), input=input)
+
+
+def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Mauricio", "--product", "libon/Libon-Tempo", "--folder", "mauricio")
+    folder = tmp_path / "work" / "mauricio"
+    assert r.exit_code == 0, r.output
+    assert f"instance mauricio (Mauricio) created in {folder}: debussy.toml, pyproject.toml, .git; product libon/Libon-Tempo" in r.output
+    assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
+
+
+def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(monkeypatch, tmp_path):
+    assert bare(monkeypatch, tmp_path, "instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
+    r = bare(monkeypatch, tmp_path, "instance", "init", tty=True, input="\nacme/app\n\n")
+    assert r.exit_code == 0 and "instance work (work) created" in r.output  # the folder's name, by default
+
+
+def test_instance_init_is_refused_in_debussy_s_checkout(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "x", "--product", "a/b", here=tmp_path / "home" / "core")
+    assert r.exit_code == 2 and "IN_CHECKOUT" in r.output and not (tmp_path / "home" / "core" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_and_nobody_to_ask_does_not_start(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start")
+    assert r.exit_code == 1 and "no instance in" in r.output and "debussy instance init" in r.output
+    assert not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_offers_one_then_starts_for_it(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="y\nDémo\nacme/app\n\n")
+    assert r.exit_code == 0, r.output
+    assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
+    assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
+
+
+def test_a_person_answers_only_on_a_terminal(monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert wiring.interactive() is False
+
+
+def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, here=tmp_path / "home")
+    assert r.exit_code == 1 and "Debussy's checkout holds none" in r.output
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="n\n")
+    assert r.exit_code == 1 and not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_says_first_which_debussy_runs_and_for_which_instance(monkeypatch, tmp_path):
+    r = start_cmd(monkeypatch, tmp_path, FakeStack())
+    assert (
+        r.exit_code == 0 and r.output.splitlines()[0] == f"debussy {debussy_version()} (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
+    )
+
+
+def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    (work / "notes").mkdir(parents=True)
+    (work / "a.txt").write_text("x")
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="\n")
+    assert r.exit_code == 1 and "which holds 2 entries already. Create one here anyway? [y/N]" in r.output
+    assert not (work / "debussy.toml").exists()
+
+
+def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_says_yes(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "a.txt").write_text("x")
+    args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
+    r = bare(monkeypatch, tmp_path, *args)  # nobody to ask: no repository in a folder that holds files
+    assert r.exit_code == 0 and ".git" not in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\nn\n")  # not a dev instance, then no repository
+    assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\ny\n")
+    assert r.exit_code == 0 and (work / ".git").is_dir()
+
+
+def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
+    pin = (tmp_path / "work" / "pyproject.toml").read_text()
+    assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
+    assert (
+        "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
+    )
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
+    assert f'tag = "v{debussy_version()}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+
+
+def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path):
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
+    monkeypatch.setattr(wiring, "interactive", lambda: False)
+    r = run.invoke(debussy.app, ["instance", "init", "--name", "Dev", "--product", "a/b", "--dev"])
+    assert r.exit_code == 2 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // La racine de composition du front : la seule partie de la coque qui connaît les briques. Elle compose leur navigation, résout les
 // miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin, panneau du rail) et le passe en props.
-// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous. Ses pages se dessinent dans AppPage.
-const bricks = [useSessionNav()];
+// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous. Ses pages se dessinent dans AppPage. L'instance
+// (ADR 0015) a la sienne, en dernier.
+const bricks = [useSessionNav(), useCardNav(), useInstanceNav()];
 const nav = computed(() => bricks.map((b) => unref(b)));
 
 const route = useRoute();
@@ -12,6 +13,7 @@ const { skin, skins } = useSkin();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+const { update } = useInstanceUpdate();   // la pastille de l'en-tête : Debussy en retard, que la passerelle a vu seule
 </script>
 
 <template>
@@ -24,6 +26,7 @@ const aside = useAsideDrawer();
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
+          <InstanceUpdatePill :update="update" />
           <AppThemePicker v-model="skin" :skins="skins" />
           <ClientOnly><UColorModeButton /></ClientOnly>
         </template>

@@ -1,7 +1,9 @@
+import shutil
 import signal
 import socket
 import subprocess
 import sys
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -16,14 +18,19 @@ def settings(tmp_path, **env):
 
 
 def console(tmp_path, *, modules=True, built_for=None):
+    """A console in a checkout at `tmp_path`, its dependencies installed from its lockfile (`modules`) and built for `built_for` from
+    its sources as they are."""
     c = tmp_path / "core" / "console"
-    c.mkdir(parents=True)
+    (c / "app").mkdir(parents=True)
+    (c / "app" / "app.vue").write_text("<template />")
+    (c / "pnpm-lock.yaml").write_text("lock v1")
     if modules:
         (c / "node_modules").mkdir()
+        (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     if built_for is not None:
         (c / ".output" / "server").mkdir(parents=True)
         (c / ".output" / "server" / "index.mjs").write_text("")
-        (c / ".output" / stack.MARKER).write_text(built_for)
+        (c / ".output" / stack.MARKER).write_text(f"{built_for} {stack.sources_key(c)}")
     return c
 
 
@@ -36,10 +43,28 @@ def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path)
     steps = stack.prepare_steps(s)
     assert [x.name for x in steps] == ["install", "build"]
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
+    c = tmp_path / "core" / "console"
+    assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
     assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (
-        tmp_path / "core/console/.output/.core-url",
-        "http://127.0.0.1:3151",
+        c / ".output" / ".core-url",
+        f"http://127.0.0.1:3151 {stack.sources_key(c)}",
     )
+
+
+def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    (c / "layers" / "instance").mkdir(parents=True)
+    (c / "layers" / "instance" / "nuxt.config.ts").write_text("export default {}")  # a pull brought a layer
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+    (c / "node_modules" / "x").mkdir()  # what is not a source does not count
+    (c / ".nuxt").mkdir()
+    assert stack.sources_key(c) == stack.sources_key(c)
+
+
+def test_dependencies_from_another_lockfile_are_installed_again(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    (c / "pnpm-lock.yaml").write_text("lock v2")
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["install", "build"]
 
 
 def test_an_up_to_date_build_is_not_redone(tmp_path):
@@ -67,7 +92,7 @@ def test_dev_mode_never_builds(tmp_path):
     console(tmp_path)
     assert stack.prepare_steps(settings(tmp_path), dev=True) == []
     console_dir = tmp_path / "core" / "console"
-    (console_dir / "node_modules").rmdir()
+    shutil.rmtree(console_dir / "node_modules")
     assert [x.name for x in stack.prepare_steps(settings(tmp_path), dev=True)] == ["install"]
 
 
@@ -83,6 +108,15 @@ def test_the_services_start_gateway_first(tmp_path):
     )
     assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
     assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
+
+
+def test_the_gateway_is_told_the_instance_so_the_sessions_it_runs_know_it(tmp_path):
+    assert "DEBUSSY_INSTANCE" not in stack.commands(settings(tmp_path))[0].env
+    folder = tmp_path / "mauricio"
+    folder.mkdir()
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    gw = stack.commands(settings(tmp_path, DEBUSSY_INSTANCE=str(folder), XDG_STATE_HOME=str(tmp_path / "st")))[0]
+    assert gw.env["DEBUSSY_INSTANCE"] == str(folder) and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "st" / "debussy" / "mauricio")
 
 
 def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
@@ -372,3 +406,56 @@ def test_a_real_process_that_dies_is_reported(tmp_path):
 def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):
     assert not stack.http_ok(f"http://127.0.0.1:{_free_port()}/")
     assert not stack.http_ok("not a url")
+
+
+# ---- an installed Debussy (no checkout): the console's sources come in the wheel, built in the instance's state
+
+
+def installed(tmp_path):
+    return stack.Site(None, tmp_path / "state")
+
+
+def shipped(tmp_path, files=("package.json", "app/app.vue")):
+    src = tmp_path / "wheel" / "console"
+    for f in files:
+        (src / f).parent.mkdir(parents=True, exist_ok=True)
+        (src / f).write_text(f)
+    return src
+
+
+def test_installed_the_console_lives_in_the_state_and_the_gateway_in_the_instance(tmp_path):
+    s = replace(installed(tmp_path), instance=tmp_path / "mauricio")
+    assert s.console_dir == tmp_path / "state" / "console"
+    gw = stack.commands(s)[0]
+    assert gw.cwd == tmp_path / "mauricio" and "DEBUSSY_HOME" not in gw.env and gw.env["DEBUSSY_INSTANCE"] == str(tmp_path / "mauricio")
+    assert stack.commands(installed(tmp_path))[0].cwd == tmp_path / "state"
+
+
+def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(tmp_path):
+    s, src = installed(tmp_path), shipped(tmp_path)
+    assert stack.stage_console(s, src, "0.1.0")
+    c = s.console_dir
+    assert (c / "app" / "app.vue").read_text() == "app/app.vue" and (c / stack.STAGED).read_text() == "0.1.0"
+    assert not stack.stage_console(s, src, "0.1.0")  # the same version: nothing to do
+    (c / "node_modules").mkdir()
+    (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
+    (c / ".output").mkdir()
+    (c / "app" / "gone.vue").write_text("a page the next version dropped")
+    (src / "app" / "app.vue").write_text("v2")
+    assert stack.stage_console(s, src, "0.2.0")
+    assert (c / "app" / "app.vue").read_text() == "v2" and (c / "node_modules").is_dir()
+    assert not (c / "app" / "gone.vue").exists() and not (c / ".output").exists()  # the former sources and build go
+    assert [x.name for x in stack.prepare_steps(s)] == ["build"]
+
+
+def test_stage_does_nothing_in_a_checkout_and_says_when_the_wheel_has_no_console(tmp_path):
+    assert not stack.stage_console(settings(tmp_path), tmp_path / "none", "0.1.0")
+    with pytest.raises(StartError, match="not in this installation"):
+        stack.stage_console(installed(tmp_path), tmp_path / "none", "0.1.0")
+
+
+def test_wait_stops_for_a_restart_asked(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/")])
+    asked = iter([False, False, True])
+    assert f.stack.wait(until=lambda: next(asked)) == stack.RESTART

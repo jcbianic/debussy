@@ -1,14 +1,17 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`Site` is where it runs: the checkout, the runtime, and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
+`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
 DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
-group and wait until it answers), `wait` (block until one exits, or until interrupted), `down` (stop them all). The processes, the
+group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
 clock and the probe are injected, so the tests run it on fakes and once on a real process.
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
-and a build for another address is redone.
+and a build for another address is redone, as is a build from other sources (`sources_key`: after a pull, a change, a new version),
+and the dependencies are installed again when the lockfile changes (`lock_key`). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
+state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
 While it is up, `debussy start` leaves its pid in `runtime/debussy.pid` (`mark_up`), so another terminal finds it (`running`) and
 stops it as Ctrl-C would (`stop`: SIGTERM, which `debussy start` takes as Ctrl-C)."""
@@ -16,6 +19,7 @@ stops it as Ctrl-C would (`stop`: SIGTERM, which `debussy start` takes as Ctrl-C
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -30,27 +34,35 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
-MARKER = ".core-url"
+MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
+SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
+# ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
+SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
+STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
+RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
 @dataclass(frozen=True)
 class Site:
-    home: Path
+    home: Path | None
     runtime: Path
     gateway_port: int = 3151
     console_port: int = 3150
+    instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
 
     @classmethod
     def of(cls, s: Settings) -> Site:
         ports = (int(s.env.get("DEBUSSY_GATEWAY_PORT", "3151")), int(s.env.get("DEBUSSY_CONSOLE_PORT", "3150")))
-        return cls(s.home, s.runtime, *ports)
+        return cls(s.home, s.runtime, *ports, instance=s.instance.folder if s.instance else None)
 
     @property
     def console_dir(self) -> Path:
-        return self.home / "core" / "console"
+        return self.home / "core" / "console" if self.home else self.runtime / "console"
 
     @property
     def logs(self) -> Path:
@@ -81,27 +93,68 @@ class Command:
     marker: tuple[Path, str] | None = None
 
 
+def stage_console(s: Site, shipped: Path | None = None, version: str | None = None) -> bool:
+    """Lay the console's sources out in the instance's state, when Debussy is installed and they come from another version (or are not
+    there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update. True when it staged them."""
+    if s.home is not None:
+        return False
+    shipped, v, c = shipped or SHIPPED, version or debussy_version(), s.console_dir
+    if (c / STAGED).is_file() and (c / STAGED).read_text().strip() == v:
+        return False
+    if not shipped.is_dir():
+        raise StartError(f"the console's sources are not in this installation of Debussy ({shipped})")
+    c.mkdir(parents=True, exist_ok=True)
+    for p in c.iterdir():
+        if p.name != "node_modules":
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    shutil.copytree(shipped, c, dirs_exist_ok=True)
+    (c / STAGED).write_text(v)
+    return True
+
+
+def sources_key(c: Path) -> str:
+    """A fingerprint of the console's sources (`SOURCES`, their paths and contents): a build made from other sources is redone."""
+    h = hashlib.sha256()
+    for name in SOURCES:
+        p = c / name
+        for f in sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else [p] if p.is_file() else []:
+            h.update(f"{f.relative_to(c)}\0".encode() + f.read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def lock_key(c: Path) -> str:
+    lock = c / "pnpm-lock.yaml"
+    return hashlib.sha256(lock.read_bytes()).hexdigest()[:16] if lock.is_file() else ""
+
+
+def built_for(s: Site) -> str:
+    """What a build is made for: the gateway's address, and the sources as they are."""
+    return f"{s.gateway_url} {sources_key(s.console_dir)}"
+
+
 def install_step(s: Site) -> Command:
-    """The console's dependencies, as its lockfile pins them."""
-    return Command("install", ("pnpm", "install", "--frozen-lockfile"), s.console_dir)
+    """The console's dependencies, as its lockfile pins them (the marker says which lockfile)."""
+    c = s.console_dir
+    return Command("install", ("pnpm", "install", "--frozen-lockfile"), c, marker=(c / "node_modules" / LOCKED, lock_key(c)))
 
 
 def build_step(s: Site) -> Command:
-    """The console's build, for this gateway address (the marker says which)."""
+    """The console's build, for this gateway address and these sources (the marker says which)."""
     marker = s.console_dir / ".output" / MARKER
-    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, s.gateway_url))
+    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, built_for(s)))
 
 
 def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
     """What the console needs before it can run: its dependencies, and (not in dev) a build made for this gateway address."""
     c = s.console_dir
     steps = []
-    if not (c / "node_modules").is_dir():
+    locked = c / "node_modules" / LOCKED
+    if not locked.is_file() or locked.read_text().strip() != lock_key(c):
         steps.append(install_step(s))
     if not dev:
         marker = c / ".output" / MARKER
-        built_for = marker.read_text().strip() if marker.is_file() else None
-        if build or not (c / ".output" / "server" / "index.mjs").is_file() or built_for != s.gateway_url:
+        made_for = marker.read_text().strip() if marker.is_file() else None
+        if build or not (c / ".output" / "server" / "index.mjs").is_file() or made_for != built_for(s):
             steps.append(build_step(s))
     return steps
 
@@ -112,8 +165,10 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         Command(
             "gateway",
             (sys.executable, "-m", "debussy_gateway.app"),
-            s.home,
-            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)},
+            s.home or s.instance or s.runtime,
+            {"DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
+            | ({"DEBUSSY_HOME": str(s.home)} if s.home else {})
+            | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}),
             url=f"{s.gateway_url}/health",
         )
     ]
@@ -212,13 +267,15 @@ class Stack:
             self.down()
             raise
 
-    def wait(self) -> str | None:
-        """Block until a service exits (its name) or the user interrupts (None)."""
+    def wait(self, until: Callable[[], bool] = lambda: False) -> str | None:
+        """Block until a service exits (its name), `until` says to stop (RESTART), or the user interrupts (None)."""
         try:
             while True:
                 for name, proc in self._procs.items():
                     if proc.poll() is not None:
                         return name
+                if until():
+                    return RESTART
                 self._sleep(0.5)
         except KeyboardInterrupt:
             return None

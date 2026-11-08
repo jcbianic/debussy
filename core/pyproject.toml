@@ -6,7 +6,7 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.0.0"
+version = "0.1.0"
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
@@ -60,6 +60,10 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PT", "RUF"]
 # PT012: a transaction tested for its rollback is a block inside `pytest.raises`, by design.
 ignore = ["E501", "PT018", "PT012"]
 
+[tool.ruff.lint.per-file-ignores]
+# A brick's views derive from `kernel.views.View`, a pydantic model ruff cannot see through: their list and dict defaults are copied.
+"**/views.py" = ["RUF012"]
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI and typer read their defaults.
 extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument"]
@@ -88,24 +92,27 @@ modules = ["debussy_cli", "debussy_gateway"]
 [[tool.importlinter.contracts]]
 name = "Layers of the domain: the composition root, the ledger's schema, the bricks, the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.session", "debussy.kernel"]
+layers = ["debussy.build", "debussy.schema", "debussy.card", "debussy.session", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
-name = "A brick's pure rules touch no file, no process, no adapter"
+name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree"]
+source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.card.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
-    "debussy.session.service", "debussy.session.views", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
+    "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
+    "debussy.card.store", "debussy.card.service",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Outside a brick, only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
+name = "Outside a brick (or the instance's module), only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
 type = "forbidden"
 source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"]
 forbidden_modules = [
     "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session._supervise",
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
+    "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views",
+    "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service",
 ]
 allow_indirect_imports = true
 

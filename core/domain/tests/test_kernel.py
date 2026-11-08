@@ -7,7 +7,7 @@ import pytest
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.settings import checkout
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, _statements
 
 
 def test_a_caller_is_the_director_unless_declared():
@@ -63,6 +63,57 @@ def test_a_failing_migration_leaves_the_file_at_its_version(tmp_path):
     assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,)).version == 1
 
 
+class Family(Ledger):
+    """A parent table and a child that references it, as a brick's runs reference its sessions."""
+
+    V1 = """
+        CREATE TABLE parents (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('a', 'b')));
+        CREATE TABLE children (id TEXT PRIMARY KEY, parent TEXT NOT NULL REFERENCES parents(id));
+        INSERT INTO parents VALUES ('p1', 'a'); INSERT INTO children VALUES ('c1', 'p1');
+    """
+    # SQLite cannot drop a CHECK: the table is rebuilt (create, copy, drop, rename), the children still pointing at it.
+    REBUILD = """
+        CREATE TABLE parents_v2 (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind <> ''));
+        INSERT INTO parents_v2 SELECT id, kind FROM parents;
+        DROP TABLE parents;
+        ALTER TABLE parents_v2 RENAME TO parents;
+    """
+
+    def __init__(self, path, migrations=(V1, REBUILD)):
+        super().__init__(path, migrations)
+
+
+def test_a_migration_may_rebuild_a_table_that_others_reference(tmp_path):
+    f = Family(tmp_path / "f.sqlite")
+    f.db.execute("INSERT INTO parents VALUES ('p2', 'c')")  # the CHECK is gone
+    assert f.version == 2 and f.db.execute("SELECT parent FROM children").fetchone()[0] == "p1"
+    with pytest.raises(sqlite3.IntegrityError):  # and the foreign keys are on again
+        f.db.execute("INSERT INTO children VALUES ('c2', 'nobody')")
+
+
+def test_a_migration_that_leaves_rows_pointing_nowhere_is_not_kept(tmp_path):
+    Family(tmp_path / "f.sqlite", migrations=(Family.V1,))
+    with pytest.raises(RuntimeError, match="point nowhere"):
+        Family(tmp_path / "f.sqlite", migrations=(Family.V1, "DELETE FROM parents;"))
+    f = Family(tmp_path / "f.sqlite", migrations=(Family.V1,))
+    assert f.version == 1 and f.db.execute("SELECT COUNT(*) FROM parents").fetchone()[0] == 1
+
+
+def test_a_migration_another_process_applied_meanwhile_is_not_run_again(tmp_path):
+    early = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
+    Notes(tmp_path / "n.sqlite")  # another process migrates to v2 first
+    early._migrations = (Notes.V1, Notes.V2)
+    early._migrate()  # it reads v2 under the lock: nothing to run, no duplicate column
+    assert early.version == 2 and early.migrated_from == 2
+
+
+def test_a_migration_is_read_statement_by_statement():
+    assert list(_statements("CREATE TABLE a (x);\n  -- a note\nINSERT INTO a VALUES (';');  ")) == [
+        "CREATE TABLE a (x);",
+        "\n  -- a note\nINSERT INTO a VALUES (';');",
+    ]
+
+
 def test_a_file_newer_than_the_code_is_refused(tmp_path):
     Notes(tmp_path / "n.sqlite")
     with pytest.raises(RuntimeError, match="v2"):
@@ -79,7 +130,7 @@ def test_a_transaction_keeps_all_or_nothing():
     assert n.bodies() == ["a"]
 
 
-def test_the_checkout_is_found_from_a_file_inside_it(tmp_path):
-    assert (checkout() / "core" / "pyproject.toml").is_file()
-    with pytest.raises(RuntimeError, match="DEBUSSY_HOME"):
-        checkout(tmp_path / "nowhere.py")
+def test_the_checkout_is_found_from_a_file_inside_it_and_is_none_once_installed(tmp_path):
+    home = checkout()
+    assert home is not None and (home / "core" / "pyproject.toml").is_file()
+    assert checkout(tmp_path / "site-packages" / "debussy" / "settings.py") is None

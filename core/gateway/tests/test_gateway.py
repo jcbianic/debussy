@@ -1,7 +1,13 @@
+import time
+
 from fastapi.testclient import TestClient
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.instance import Instance, debussy_version
+from debussy.kernel.instance import read as read_instance
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
+from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
 
@@ -54,19 +60,19 @@ def test_health(world):
 
 def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "card:3"}})
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "ticket:3"}})
     c.post("/sessions", json={"name": "beta", "text": "x"})
     c.post("/sessions/beta/archive", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
-    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("card:3", "director", "reviewer", "fil-1")
+    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "reviewer", "fil-1")
     assert s[0]["id"].startswith("id-")
     every = c.get("/sessions", params={"all": "true"}).json()["sessions"]
     assert {x["name"]: x["archived"] for x in every} == {"alpha": False, "beta": True}
-    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "card:3"}):
+    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "ticket:3"}):
         assert [x["name"] for x in c.get("/sessions", params=params).json()["sessions"]] == ["alpha"]
     assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
-    assert c.get("/sessions", params={"owner": "lane:1"}).status_code == 422
+    assert c.get("/sessions", params={"owner": "engine:x"}).status_code == 422
 
 
 def test_detail_has_messages_runs_and_steps(world):
@@ -174,23 +180,24 @@ def test_main_serves_on_the_gateway_port(monkeypatch):
     assert seen == {"host": "127.0.0.1", "port": 4123}
 
 
-def test_detail_is_light_unless_full_is_asked(world):
+def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     c = client(world)
     run = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).json()["run"]
     world.agent.call(run, "Read", "/w/a.py", output="42 lignes")
     world.agent.edit(run, "/w/a.py", "x\n", "y\n")
     world.agent.usage(run, used=1000, window=200_000)
     light = c.get("/sessions/alpha").json()
-    assert light["runs"][0]["tools"] == [] and light["changes"] == [] and light["context"] is None
-    full = c.get("/sessions/alpha", params={"full": True}).json()
-    assert full["runs"][0]["tools"][0]["name"] == "Read" and full["runs"][0]["tools"][0]["output"] == "42 lignes"
-    assert full["changes"][0]["path"] == "/w/a.py" and (full["changes"][0]["added"], full["changes"][0]["removed"]) == (1, 1)
-    assert full["context"] == {"used": 1000, "window": 200_000} and full["workspace"]["cwd"] == "/w"
+    assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
+    t = c.get("/sessions/alpha/trace").json()
+    assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
+    assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
+    assert t["context"] == {"used": 1000, "window": 200_000} and t["workspace"]["cwd"] == "/w"
+    assert c.get("/sessions/ghost/trace").status_code == 404
 
 
 def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     c = client(world)
-    mother = c.post("/sessions", json={"name": "card", "text": "orchestre", "start": {"cwd": "/w"}}).json()
+    mother = c.post("/sessions", json={"name": "lead", "text": "orchestre", "start": {"cwd": "/w"}}).json()
     kid = world.sessions.tell(
         Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
         Caller("session", mother["session"]),
@@ -198,17 +205,28 @@ def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     t = c.get("/sessions/impl/tree").json()
     assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
     assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
-        ("card", 0, "", ""),
+        ("lead", 0, "", ""),
         ("impl", 1, "Tranche A", "implementer"),
     ]
     brief = t["messages"][-1]
     assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
         "le brief exact",
-        "card",
+        "lead",
         1,
         kid.session,
         1,
     )
+    assert t["links"] == [
+        {
+            "owner": mother["session"],
+            "session": kid.session,
+            "steps": [{"at": brief["at"], "message": brief["id"], "run": None}],
+            "down": 1,
+            "up": 0,
+            "results": 0,
+        }
+    ]
+    assert brief["link"] == 0 and t["sessions"][1]["link"] == 0 and t["messages"][0]["link"] is None
 
 
 def test_the_tree_of_a_session_that_does_not_exist_is_a_404(world):
@@ -239,3 +257,112 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert c.get("/sessions", params={"limit": -1}).status_code == 422
     assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
+
+
+def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_of_the_sessions(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "root", "text": "x", "start": {}})
+    c.post("/sessions", json={"name": "sub", "text": "x", "start": {"owner": "session:root"}})
+    roots = c.get("/sessions", params={"roots": True}).json()
+    assert [(s["name"], s["sub_sessions"]) for s in roots["sessions"]] == [("root", 1)] and roots["total"] == 1
+    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:root"}).json()["sessions"]] == ["sub"]
+    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["root", "sub"]
+    assert c.get("/sessions", params={"sort": "size"}).status_code == 422
+    assert roots["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}
+
+
+def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
+    assert client(world).get("/instance").json() == {"debussy": debussy_version(), "checkout": None, "instance": None}
+    i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
+    j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
+    assert j["checkout"] == str(tmp_path / "src")
+    assert j["instance"] == {
+        "folder": str(tmp_path),
+        "id": "mauricio",
+        "name": "Mauricio",
+        "version": "0.1.0",
+        "icon": None,
+        "product": None,
+    }
+
+
+def test_update_check_lists_the_versions_published_above_the_running_one(world):
+    c = client(world)
+    assert c.get("/instance/update").json()["up_to_date"] is True
+    world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
+    j = c.get("/instance/update", params={"fresh": True}).json()
+    assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
+
+
+def test_an_unreachable_upstream_is_404(world):
+    world.upstream_down = True
+    r = client(world).get("/instance/update")
+    assert r.status_code == 404 and r.json()["code"] == "UPSTREAM"
+
+
+def kept_client(world, tmp_path):
+    """The gateway for an instance defined in `tmp_path/demo`, its state in `tmp_path/state`."""
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    return TestClient(create_app(d, sweep_every=0))
+
+
+def test_the_instance_s_session_is_started_then_told_from_the_console(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    defined = c.get("/instance").json()["instance"]
+    assert c.get("/instance/upkeep").json() == {"session": None, "defined": defined, "problem": "", "changed": False, "restarting": False}
+    first = c.post("/instance/session", json={})
+    assert first.status_code == 200 and first.json()["outcome"] == "started"
+    assert c.get("/instance/upkeep").json()["session"]["role"] == "instance"
+    assert c.post("/instance/session", json={"text": "Et le README ?"}).json()["outcome"] == "queued"
+    assert c.post("/instance/session", json={"text": ""}).status_code == 422
+
+
+def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    r = c.post("/instance/restart")
+    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["restarting"] is True
+    (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
+    assert c.post("/instance/restart").status_code == 422 and c.get("/instance/upkeep").json()["problem"]
+
+
+def test_bare_there_is_no_instance_to_keep(world):
+    c = client(world)
+    assert c.post("/instance/session", json={"text": "x"}).status_code == 404
+    assert c.post("/instance/restart").status_code == 404
+
+
+def test_the_openapi_says_every_field_of_a_view_is_there():
+    schemas = openapi.document()["components"]["schemas"]
+    for view in ("SessionView", "Tree", "Trace", "CardView"):
+        assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
+    assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
+
+
+def test_update_gives_the_last_check_and_a_fresh_one_on_demand(world):
+    c = client(world)
+    world.published[:] = ["0.1.0"]
+    assert c.get("/instance/update").json()["behind"] == ["0.1.0"]  # nothing known yet: checked now
+    world.published[:] = ["0.1.0", "0.2.0"]
+    assert c.get("/instance/update").json()["behind"] == ["0.1.0"]  # the last check, as the gateway keeps it
+    assert c.get("/instance/update", params={"fresh": True}).json()["behind"] == ["0.1.0", "0.2.0"]
+
+
+def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(world, caplog):
+    world.published[:] = ["0.3.0"]
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0.02)):
+        for _ in range(100):
+            if world.instance._updates.last is not None:
+                break
+            time.sleep(0.02)
+    assert world.instance._updates.last is not None and world.instance._updates.last.latest == "0.3.0"
+
+    world.upstream_down = True
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0.02)):
+        for _ in range(100):
+            if "the update check failed" in caplog.text:
+                break
+            time.sleep(0.02)
+    assert "the update check failed" in caplog.text and world.instance._updates.last.latest == "0.3.0"  # the last check stays

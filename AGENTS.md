@@ -5,25 +5,30 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), each a README only until the instance is redefined; `docs/` is the glossary, the ADRs and the design notes.
-`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today one, **Session**; Card and
+`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), a README each, until each instance has its own repository (ADR 0015: an instance is a repository of its own, with its `debussy.toml` and Debussy as a pinned uv dependency); `docs/` is the glossary, the ADRs and the design notes.
+`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today **Session** and **Card**;
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home, runtime, PAUSE, env)
-    core/domain/debussy/session/        the Session brick: model.py, gates.py (pure) · store.py, runner.py + _supervise.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
+    core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
+    core/domain/debussy/card/           the Card brick, above Session: model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks), `init_ledger`
-    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (start, stop; + stack.py), checkout.py (update, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
-    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/)
+    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), upkeep.py (its session, role `instance`, and its restart, `<runtime>/RESTART` watched by `debussy start`), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
+    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, and `instance`), `init_ledger`
+    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
+    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
+    core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
+    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check, its session, restart), its nav entry
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
 another brick, an extension, `build.py`, `schema.py`) only its package is imported (`from debussy.session import Sessions, Tell`),
 never its files; the brick wires its own adapters (`wire(ledger, settings)`, reading its variables from `settings.env`), and `build.py`
 calls it. The CLI and the gateway are thin: they parse, call the brick, print. The console holds no rule: it
-relays the gateway; its pages orchestrate, its components present.
+relays the gateway; its pages orchestrate, its components present. Bricks stack: a brick names only the bricks below it, and Session
+is at the bottom.
 
 ## How to design
 
@@ -48,13 +53,28 @@ relays the gateway; its pages orchestrate, its components present.
   takes props and emits events. What two bricks would both draw is a `components/base/` component. A brick's page draws itself in
   `<AppPage>` and fills its slots (`title`, `meta`, `actions`, its content, an optional `rail` with `rail-label`): the shell gives it the
   whole width, its header, and its rail, a column on a wide screen and under 1100 px a panel opened from the header; the page wires none
-  of it (ESLint holds it).
+  of it (ESLint holds it). A layer's composables and utils are auto-imported into every layer: name them after their brick
+  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
+- **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`
+  it keeps and never reads (its tests use a made-up kind, `ticket:12`). A brick above learns what happened below by reading the lower
+  brick's interface in its own pass; the lower brick calls no one up. `test_session_names_no_brick_above_it` holds it.
+- **A domain rule is computed once, in its brick; the edges show it.** When a word of the glossary needs computing (a link, the
+  order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
+  that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there.
+- **One rendering per thing.** A party (owner, requester, sender) crosses every view as `x`, its key, and `x_name`, what a person
+  reads (`kernel.caller.key`, `shown`); a new view reuses them.
+- **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
+  (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
+  checks, `pnpm gen:gateway` alone serves the editor.
+- **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
+  flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
+  something changed rather than on every tick.
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
   `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
 - **One ledger, changed by migration.** Every brick's tables live in `runtime/debussy.sqlite`. A schema change is a new SQL constant in
   the brick's `store.py`, exported by its package, and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one;
-  `debussy start` applies what is missing. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):
+  `debussy start` applies what is missing; a migration runs with the foreign keys off, so it may rebuild a table. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):
   the gateway and a CLI inside a session are two processes on the same file. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
@@ -68,18 +88,19 @@ cd core && uv run debussy test
 ```
 
 It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `checks`): `uv run ruff check`, `uv run ruff
-format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm exec
-nuxt typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm
+typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
 `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
-`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand: `cd core && uv run debussy start`, and
-`uv run debussy stop` from another terminal. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
+`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
+holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
+debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

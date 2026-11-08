@@ -1,0 +1,79 @@
+"""`debussy card …` through typer, on the in-memory bricks: each verb parses, calls `Cards`, prints; refusals become exit codes."""
+
+import json
+
+from typer.testing import CliRunner
+
+from debussy.session import Start, Tell
+from debussy_cli import app as debussy
+from debussy_cli import wiring
+
+run = CliRunner()
+
+
+def card(world, monkeypatch, *args, env=None):
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+    for k, v in (env or {}).items():
+        monkeypatch.setenv(k, v)
+    return run.invoke(debussy.app, ["card", *args])
+
+
+def test_create_show_list_state_delete(world, monkeypatch):
+    r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "cadrage")
+    assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "board self  state cadrage  by director" in shown and "Une page." in shown and "created" in shown
+    assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "state 1 en-revue"
+    listed = card(world, monkeypatch, "list").output
+    assert "en-revue" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
+    assert card(world, monkeypatch, "delete", "--id", "1").output.strip() == "deleted 1 « Le tableau »"
+    assert card(world, monkeypatch, "show", "--id", "1").exit_code == 1
+
+
+def test_list_narrows_and_pages(world, monkeypatch):
+    for title, board in (("Un", "self"), ("Deux", "inklyne"), ("Trois", "self")):
+        card(world, monkeypatch, "create", "--title", title, "--board", board)
+    out = card(world, monkeypatch, "list", "--board", "self", "--limit", "1").output
+    assert "Trois" in out and "Un" not in out and "-- 1 of 2 card(s)" in out
+    assert "Deux" in card(world, monkeypatch, "list", "-q", "deu").output
+
+
+def test_show_lists_the_sessions_a_card_owns(world, monkeypatch):
+    card(world, monkeypatch, "create", "--title", "Le tableau")
+    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1")))
+    assert "session orch starting" in card(world, monkeypatch, "show", "--id", "1").output
+
+
+def test_the_brief_may_come_from_a_file(world, monkeypatch, tmp_path):
+    f = tmp_path / "brief.md"
+    f.write_text("depuis un fichier")
+    assert card(world, monkeypatch, "create", "--title", "T", "--brief-file", str(f)).exit_code == 0
+    assert world.cards.get("1").card.brief == "depuis un fichier"
+    assert card(world, monkeypatch, "create", "--title", "T", "--brief-file", str(tmp_path / "none")).exit_code == 1
+
+
+def test_inside_a_session_the_caller_is_that_session(world, monkeypatch):
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    card(world, monkeypatch, "create", "--title", "T", env={"DEBUSSY_SESSION_ID": t.session})
+    assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
+
+
+def test_json_output(world, monkeypatch):
+    out = json.loads(card(world, monkeypatch, "create", "--title", "T", "--json").output)
+    assert out["id"] == 1 and out["title"] == "T"
+    assert json.loads(card(world, monkeypatch, "list", "--json").output)["total"] == 1
+    assert json.loads(card(world, monkeypatch, "show", "--id", "1", "--json").output)["journal"][0]["kind"] == "created"
+
+
+def test_refusals_are_exit_codes(world, monkeypatch):
+    assert card(world, monkeypatch, "create").exit_code == 2  # no title: the request is rejected
+    assert card(world, monkeypatch, "create", "--title", "T", "--board", "Pas Un Nom").exit_code == 2
+    assert card(world, monkeypatch, "show").exit_code == 2  # no --id
+    assert card(world, monkeypatch, "show", "--id", "7").exit_code == 1
+    assert card(world, monkeypatch, "state", "--id", "7", "--to", "x").exit_code == 1
+    card(world, monkeypatch, "create", "--title", "T")
+    assert card(world, monkeypatch, "state", "--id", "1", "--to", "deux mots").exit_code == 2
+    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1")))
+    r = card(world, monkeypatch, "delete", "--id", "1")
+    assert r.exit_code == 2 and "HAS_SESSIONS" in r.output

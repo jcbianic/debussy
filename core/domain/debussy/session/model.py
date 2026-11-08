@@ -1,8 +1,8 @@
 """model: the words and the pure rules of the Session brick. Nothing here touches a file, a process or the ledger.
 
 A **session** is a thread of conversation with Claude Code: its uuid is the key, its `name` the handle callers use (unique among the
-sessions not archived). It has a fixed **owner** (who it works for: the Director, a session, a card, a board, or `external`), a
-**requester** (who asked for it, a fact of the trail) and a **role** (free text for now: the Agent brick will give it its meaning, a
+sessions not archived). It has a fixed **owner** (who it works for: the Director, a session, `external`, or something of another
+brick, which Session holds as an opaque `<kind>:<ref>` and never reads), a **requester** (who asked for it, a fact of the trail) and a **role** (free text for now: the Agent brick will give it its meaning, a
 role over a scope). It chains **runs** (one `claude -p` each, numbered from 1) that read the **messages** told to it, in order, one
 batch per run. Its `status` is the roll-up of its runs (`held` while it has none). It can always be woken, archived or not:
 **archiving** takes it out of the default lists and frees its name, nothing more."""
@@ -20,7 +20,6 @@ from debussy.kernel.errors import invalid, not_found
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
 type SessionStatus = Literal["held", "starting", "running", "done", "failed", "stopped", "lost"]
 type MessageState = Literal["pending", "delivered"]
-type OwnerKind = Literal["director", "session", "card", "board", "external"]
 type Effort = Literal["", "low", "medium", "high", "xhigh", "max"]  # Claude Code's `--effort`; empty is Claude's own default
 
 SESSION_STATUSES: tuple[SessionStatus, ...] = get_args(SessionStatus.__value__)
@@ -28,7 +27,10 @@ LIVE: tuple[RunStatus, ...] = ("starting", "running")
 ENDED: tuple[RunStatus, ...] = ("done", "failed", "stopped", "lost")
 # What a read can ask for besides one status: the sessions still going (or about to), and the ones that are over.
 STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE), "ended": ENDED}
-OWNER_KINDS: tuple[OwnerKind, ...] = get_args(OwnerKind.__value__)
+# The owners Session itself knows. Any other kind names something of another brick, given by that brick: Session keeps it as it was
+# given (`<kind>:<ref>`), shows it, filters on it, and never reads into it (ADR 0016).
+OWN_OWNERS = ("director", "session", "external")
+KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 TITLE_MAX = 120  # a title is a few words on one line
 
@@ -43,18 +45,20 @@ def valid_title(title: str) -> bool:
 
 @dataclass(frozen=True)
 class Owner:
-    """Who a session works for, fixed at its creation. `ref` names the session (its id), the card or the board; it is empty for the
-    Director and for `external` (a session started outside the model: nothing can be told to its owner)."""
+    """Who a session works for, fixed at its creation. `ref` is the session's id for a session, what another brick gave for something
+    of its own; it is empty for the Director and for `external` (a session started outside the model: nothing can be told to its
+    owner)."""
 
-    kind: OwnerKind = "director"
+    kind: str = "director"
     ref: str = ""
 
 
 def parse_owner(text: str) -> Owner:
-    """`director`, `external`, or `<kind>:<ref>` for a session, a card or a board (`card:12`, `board:self`, `session:alpha`)."""
+    """`director`, `external`, `session:<name>`, or `<kind>:<ref>` for something of another brick (`ticket:12`)."""
     kind, _, ref = text.partition(":")
-    if kind not in OWNER_KINDS or (kind in ("director", "external")) != (ref == ""):
-        raise ValueError(f"owner: director, external, session:<name>, card:<id> or board:<id>, not {text!r}")
+    # the engine is a caller, never an owner; the Director and `external` name no one else
+    if KIND.fullmatch(kind) is None or kind == "engine" or (kind in ("director", "external")) != (ref == ""):
+        raise ValueError(f"owner: director, external, session:<name> or <kind>:<ref> from another brick, not {text!r}")
     return Owner(kind, ref)
 
 
@@ -63,13 +67,6 @@ def default_owner(caller: Caller) -> Owner:
     if caller.kind == "session":
         return Owner("session", caller.ref)
     return Owner("director") if caller.kind == "director" else Owner("external")
-
-
-def label(kind: str, ref: str, name: str = "") -> str:
-    """How an owner or a requester is shown and filtered on: `director`, `external`, `card:12`, `session:alpha` (a session by its
-    name when it is known), `engine:sweep`."""
-    shown = name or ref
-    return f"{kind}:{shown}" if shown else kind
 
 
 @dataclass(frozen=True)
@@ -123,24 +120,25 @@ class SessionEntry:
 
 @dataclass(frozen=True)
 class Listed:
-    """A session as a read shows it: the entry, its counts, and the names of the sessions its owner and requester point to."""
+    """A session as a read shows it: the entry, its counts (runs, pending messages, sub-sessions), and the names of the sessions its owner
+    and requester point to."""
 
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
+    sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
     requester_name: str = ""
 
 
 @dataclass(frozen=True)
 class Message:
-    """Something told to a session: `pending` until a run reads it (`run` is that run), then `delivered`. `sender` is derived from
-    the caller when it was told (a session by its name, for display); `by` is that caller, a session by its id, which is what a link
-    follows. `id` is the ledger's order (None before it is added)."""
+    """Something told to a session: `pending` until a run reads it (`run` is that run), then `delivered`. `by` is its sender, the
+    caller who told it, derived and never claimed (a session by its id: what a link follows; its name is read when it is shown).
+    `id` is the ledger's order (None before it is added)."""
 
     session: str
     at: str
-    sender: str
     body: str
     state: MessageState = "pending"
     id: int | None = None

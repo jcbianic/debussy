@@ -1,13 +1,14 @@
-"""service: `Sessions`, the deep module of the Session brick. Five verbs for callers, one pass for the engine; everything else (the
-ledger, the gates, the runner, the batching of messages, the roll-up) sits behind them.
+"""service: `Sessions`, the deep module of the Session brick. Its verbs for callers, one pass for the engine; everything else (the
+ledger, the gates, the runner, the batching of messages, the roll-up, the links of a tree) sits behind them.
 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks
-  get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps
+  get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
+  trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
   list(status=, owner=, …)   the sessions, with the capacity (live runs, the cap, what waits)
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
-  tree(key)                  the family of a session: its root, every sub-session below, who said what to whom
+  tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   sweep()                    the pass: settle runs whose process ended, deliver what waits
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
@@ -15,14 +16,18 @@ message is read by the next run, in order), `held` (a soft gate holds it: kept, 
 `refused` DomainError) and writes nothing but a line of the trail. The rules are `model` and `gates`, pure; this module reads what
 they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
-Reads (`get`, `list`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits."""
+Reads (`get`, `trace`, `list`, `tree`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
+
+The lock serialises this process's use of its one connection, and only that: what is read from the runner (a run's stream, its
+process) or from a folder (`git`) is read with the lock released, so a slow read never holds back the gateway's other routes or
+its pass."""
 
 from __future__ import annotations
 
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
@@ -34,7 +39,7 @@ from debussy.session import model as d
 from debussy.session import trace as tr
 from debussy.session.model import Event, Message, Owner, Run, SessionEntry
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
-from debussy.session.store import SessionStore
+from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
     Capacity,
@@ -45,9 +50,11 @@ from debussy.session.views import (
     SessionView,
     StepView,
     Stopped,
+    Summary,
     Swept,
     Tell,
     Told,
+    Trace,
     Tree,
 )
 
@@ -77,7 +84,7 @@ class Sessions:
     ):
         self._store, self._runner = SessionStore(ledger), runner
         self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
-        self._lock = threading.RLock()  # one connection per process, shared by its threads (the gateway's routes and its pass)
+        self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -139,47 +146,54 @@ class Sessions:
     def sweep(self) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""
         with self._lock:
-            settled = sum(self._settle(r) for r in self._store.live_runs())
-            delivered = 0
+            live = self._store.live_runs()
+        settled = sum(self._settle(r) for r in live)
+        delivered = 0
+        with self._lock:
             for s in self._store.waiting():
                 with self._store.transaction():
                     launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts()), gates.Go) else None
                 if launching is not None and self._launch(launching):
                     delivered += 1
-            return Swept(settled=settled, delivered=delivered)
+        return Swept(settled=settled, delivered=delivered)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
-    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None, full: bool = False) -> Detail:
-        """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes). With `full`, also what
-        its runs did, read from their streams: each run's tools, and for the session where it works, the files changed, the skills, the
-        tools, the connectors, the permission mode and how full the context is."""
+    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None) -> Detail:
+        """A session: its runs, its messages, and with `steps` the last steps of its latest run. With `wait_s`, first wait that long at
+        most for its live runs to end (settling them as it goes)."""
         if wait_s:
             deadline = time.monotonic() + wait_s
             while True:
                 with self._lock:
-                    still = [r for r in self._store.runs(self._need(key).id) if r.live and not self._settle(r)]
-                if not still or time.monotonic() >= deadline:
+                    live = [r for r in self._store.runs(self._need(key).id) if r.live]
+                if not [r for r in live if not self._settle(r)] or time.monotonic() >= deadline:
                     break
                 time.sleep(0.1)
         with self._lock:
             [x] = self._store.listed(id=self._need(key).id)
             runs = self._store.runs(x.entry.id)
-            seen: list[StepView] = []
-            if steps and runs:
-                last = runs[-1]
-                observed = self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps
-                seen = [StepView(kind=step.kind, text=step.text) for step in observed]
-            traces = {r.id: self._runner.observe(Ref(r.id, r.pid, r.session)).trace for r in runs} if full else {}
-            detail = Detail(
-                session=SessionView.of(x),
-                runs=[RunView.of(r, traces.get(r.id)) for r in runs],
-                messages=[MessageView.of(m) for m in self._store.messages(x.entry.id)],
-                steps=seen,
-            )
-            if not full:
-                return detail
-            return Detail.traced(detail, workspace.facts(x.entry.cwd), tr.digest([(r.n, traces[r.id]) for r in runs]))
+            messages = self._store.messages(x.entry.id)
+            names = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
+        seen: list[StepView] = []
+        if steps and runs:
+            last = runs[-1]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps]
+        return Detail(
+            session=SessionView.of(x),
+            runs=[RunView.model_validate(r) for r in runs],
+            messages=[MessageView.of(m, names) for m in messages],
+            steps=seen,
+        )
+
+    def trace(self, key: str) -> Trace:
+        """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
+        files changed, the skills, the tools, the connectors, the permission mode and how full the context is. Dearer than `get`
+        (it reads every run's stream and asks `git`), it is read with the lock released."""
+        with self._lock:
+            s = self._need(key)
+            runs = self._store.runs(s.id)
+        return tr.digest(s.id, [(r, self._runner.observe(Ref(r.id, r.pid, r.session)).trace) for r in runs], workspace.facts(s.cwd))
 
     def list(
         self,
@@ -190,18 +204,25 @@ class Sessions:
         thread: str = "",
         archived: bool | None = False,
         query: str = "",
+        roots: bool = False,
+        sort: str = "started",
+        asc: bool = False,
         limit: int = 0,
         offset: int = 0,
     ) -> Listing:
         """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
-        searched in the name, id, folder, role, thread and owner. By default the ones not archived; `archived=None` for all. A page:
-        `limit` sessions (0: all) after `offset` skipped some; `total` says how many match, whatever the page."""
+        searched in the name, id, folder, role, thread and owner, `roots` the roots of their trees, the ones no session owns (each
+        session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
+        by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
+        `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
                 raise invalid("STATUS", f"status: one of {'|'.join([*d.SESSION_STATUSES, *groups])}, not {status!r}")
             if limit < 0 or offset < 0:
                 raise invalid("PAGE", f"limit and offset are counts of sessions: {limit}, {offset}")
+            if sort not in SORTS:
+                raise invalid("SORT", f"sort: one of {'|'.join(SORTS)}, not {sort!r}")
             narrowed: dict[str, Any] = {
                 "status": "" if status in groups else status,
                 "statuses": groups.get(status, ()),
@@ -210,14 +231,21 @@ class Sessions:
                 "thread": thread,
                 "archived": archived,
                 "query": query,
+                "roots": roots,
             }
-            found = self._store.listed(**narrowed, limit=limit, offset=offset)
+            found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
+            at = self._clock()
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
                 capacity=Capacity(
                     running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=self._paused()
                 ),
                 total=self._store.counted(**narrowed),
+                summary=Summary(
+                    statuses=self._store.by_status(),
+                    spent_day=self._store.spent(_before(at, 1)),
+                    spent_week=self._store.spent(_before(at, 7)),
+                ),
             )
 
     def tree(self, key: str) -> Tree:
@@ -236,7 +264,7 @@ class Sessions:
             who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
             names = {**self._store.names(who), **{x.id: x.name for x in found}}
             kept = [m for m in said if m.session in ids]
-            return Tree.of(tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial))
+            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -270,7 +298,7 @@ class Sessions:
             self._store.save_session(s)
             self._store.log(Event(at, caller, "create", s.id))
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        self._store.add_message(Message(s.id, at, self._sender(caller), req.text, by=caller))
+        self._store.add_message(Message(s.id, at, req.text, by=caller))
         self._store.log(Event(at, caller, "tell", s.id, live.id if live else ""))
         if live is not None:
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -317,10 +345,10 @@ class Sessions:
         return True
 
     def _settle(self, r: Run) -> int:
-        """Where a live run stands, from its process; returns 1 when it ended."""
+        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended."""
         ev = self._runner.observe(Ref(r.id, r.pid, r.session))
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
-        with self._store.transaction():
+        with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
             if now_r is None or not now_r.live:  # stopped meanwhile
                 return 0
@@ -366,13 +394,6 @@ class Sessions:
             raise not_found("OWNER", f"pas de session {o.ref!r} pour owner")
         return Owner("session", owner.id)
 
-    def _sender(self, caller: Caller) -> str:
-        """A message's sender, derived from the caller: the Director, the calling session's name, the engine's entry."""
-        if caller.kind == "session":
-            s = self._store.session(caller.ref)
-            return s.name if s else caller.ref
-        return caller.kind if caller.kind == "director" else caller.ref or "engine"
-
     def _free_name(self) -> str:
         """A name for a session started without one: `session-` and the first characters of a fresh id, longer while it is taken."""
         ident = self._new_id()
@@ -386,3 +407,8 @@ class Sessions:
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
+
+
+def _before(stamp: str, days: int) -> str:
+    """The ledger's stamp `days` days before `stamp`."""
+    return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ") - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")

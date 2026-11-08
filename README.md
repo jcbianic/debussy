@@ -26,7 +26,7 @@ cd core && uv sync          # once: the three Python packages and the `debussy` 
 ```
 
 ```bash
-uv run debussy start        # everything: the ledger and its migrations, the gateway :3151, the console :3150 (http://127.0.0.1:3150)
+uv run debussy start        # everything, for an instance: the ledger and its migrations, the gateway :3151, the console :3150
 ```
 
 ```bash
@@ -34,7 +34,11 @@ uv run debussy stop         # from another terminal: stops what `start` started,
 ```
 
 ```bash
-uv run debussy update       # with Debussy stopped: git pull, uv sync, the console's dependencies and build
+uv run debussy update check # the versions of Debussy published above the one that runs (the gateway checks on its own: a pill in the console's header)
+```
+
+```bash
+uv run debussy update       # = update apply; with Debussy stopped: git pull, uv sync, the console's dependencies and build
 ```
 
 ```bash
@@ -46,6 +50,49 @@ address changes. A second `start` is refused while one is up. If the gateway or 
 Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload), `--build` (rebuild the console), `--no-console`
 (the gateway alone), `--init-only` (the ledger, then stop), `--gateway-port`, `--console-port`.
 
+### For an instance
+
+`debussy start` runs for an instance, found by `DEBUSSY_INSTANCE` or a `debussy.toml` from the working folder up. Where there is
+none, it offers on a terminal to create one in that folder: its name and its **Product**, the repository it moves forward
+(`owner/name`). In a folder that already holds files the answer it assumes is no, and a git repository is made only in a new or
+empty folder, or when you say yes. Its first line says which Debussy runs, for which instance. The same, without starting: `debussy instance init [--name N] [--product OWNER/NAME] [--folder D]`. Debussy's
+checkout holds no instance. To work on Debussy, give it a **dev instance**: an instance that runs Debussy from your checkout, so a
+`git pull` there updates it, with no tag (its Product is Debussy itself, or whatever you work on):
+
+```bash
+mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core debussy instance init --dev --name "Debussy dev" --product jcbianic/debussy
+```
+
+```bash
+uv sync && uv run debussy start      # in ../debussy-dev: the checkout's code, its console rebuilt whenever its sources change
+```
+
+An instance is a repository of its own (ADR 0015): its `debussy.toml`, and Debussy as a dependency pinned to a version, which
+`instance init` writes in its `pyproject.toml`. Debussy is
+then installed, not checked out: `debussy start` lays the console's sources (they come in the `debussy-cli` wheel) out in the
+instance's state, `~/.local/state/debussy/<id>/console`, and installs and builds them there, once per version of Debussy.
+
+```toml
+# <the instance's repository>/pyproject.toml
+[project]
+name = "mauricio"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["debussy-cli"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+debussy-cli = { git = "https://github.com/jcbianic/debussy", tag = "v0.1.0", subdirectory = "core/cli" }
+```
+
+```bash
+cd mauricio && uv sync && uv run debussy start
+```
+
+`--dev`, `debussy update apply` and `debussy test` need Debussy's checkout and refuse elsewhere.
+
 `debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. The next `start` applies the
 ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
 runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
@@ -53,12 +100,12 @@ runs `debussy start --build` with a fake `claude` and drives the console in a re
 ## Sessions
 
 A **session** is a Claude Code session. It has an **id**, a **name** (what callers use), an **owner** (who it works for, fixed at
-creation: the director, a session, a card, a board, or *external*), a **requester** (who asked for it), a **role**, a **thread** (*fil*:
+creation: the director, a session, *external*, or something of another brick, kept as an opaque `<kind>:<ref>`), a **requester** (who asked for it), a **role**, a **thread** (*fil*:
 the line of work it belongs to), a folder, a model, an effort and a cost. Each time it is told something it runs once more: that is
 a **run**.
 
 ```bash
-uv run debussy session tell --name demo --create --cwd . --thread fil-1 [--role reviewer] [--owner card:12] "bonjour"
+uv run debussy session tell --name demo --create --cwd . --thread fil-1 [--role reviewer] [--owner session:lead] "bonjour"
 ```
 
 ```bash
@@ -66,7 +113,11 @@ uv run debussy session show --name demo --wait 60 --steps 5
 ```
 
 ```bash
-uv run debussy session list [--owner card:12] [--role reviewer] [--thread fil-1] [-a]
+uv run debussy session trace --name demo
+```
+
+```bash
+uv run debussy session list [--owner session:lead] [--role reviewer] [--thread fil-1] [-a]
 ```
 
 ```bash
@@ -81,7 +132,7 @@ uv run debussy session archive --name demo [--reason "done"]
 message (a run is going: the next run reads it), or **holds** it (no free capacity: the engine delivers it later). `stop` interrupts
 the live run and keeps its reason; the session stays, and a message wakes it. `archive` takes it out of the default lists and frees
 its name; a message to its id still wakes it. Inside a session (`DEBUSSY_SESSION_ID`), `debussy whoami` says which one it is. Exit
-codes: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate (`operating/PAUSE`).
+codes: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate (`<runtime>/PAUSE`).
 
 The console shows the same thing in one page, **Sessions**: every session (id, owner, role, thread, folder, model, cost, start) with
 search and filters, a form to create one, and a page per session to read the exchange, send a message, stop the run or archive the
