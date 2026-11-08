@@ -1,18 +1,30 @@
-"""instance: the instance Debussy runs for, over HTTP (ADR 0015). Not a brick: it reads what the composition root was given.
+"""instance: the instance Debussy runs for, over HTTP (ADR 0015). Not a brick: each route calls `Debussy.instance` (`debussy.instance`)
+and returns its view. The director is the caller.
 
-GET  /instance          {debussy: "0.0.0", instance: {folder, id, name, version, icon} | null}
+GET  /instance          {debussy: "0.0.0", instance: {folder, id, name, version, icon, product} | null}
 GET  /instance/update   {running, latest, behind: [versions above the running one], up_to_date, source, checked_at}; 404 when
-                        Debussy's repository does not answer"""
+                        Debussy's repository does not answer
+GET  /instance/upkeep   {session: the instance's session | null, defined: the definition as its file says it now | null, problem,
+                        changed: it differs from the one Debussy runs with, restarting: a restart is asked and not done yet}
+POST /instance/session  {text}  to the instance's session, started the first time (in the instance's folder, with its brief: then
+                        the text may be empty); 404 when Debussy runs bare
+POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
+                        definition does not read, 404 when Debussy runs bare"""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.kernel.instance import About
-from debussy.update import UpdateCheck
+from debussy.instance import About, Restart, UpdateCheck, UpkeepState
+from debussy.session import Told
+
+
+class Say(BaseModel):
+    text: str = ""  # may be empty the first time: the brief is said anyway
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -20,10 +32,22 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("", response_model=About)
     def show() -> About:
-        return bricks().about()
+        return bricks().instance.about()
 
     @r.get("/update", response_model=UpdateCheck)
     def check() -> UpdateCheck:
-        return bricks().updates.check()
+        return bricks().instance.check()
+
+    @r.get("/upkeep", response_model=UpkeepState)
+    def upkeep() -> UpkeepState:
+        return bricks().instance.state()
+
+    @r.post("/session", response_model=Told)
+    def tell(body: Say) -> Told:
+        return bricks().instance.tell(body.text)
+
+    @r.post("/restart", response_model=Restart, status_code=202)
+    def restart() -> Restart:
+        return bricks().instance.restart()
 
     return r

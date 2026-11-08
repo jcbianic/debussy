@@ -9,18 +9,18 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today **Session** and **Card**;
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's `debussy.toml`, the versions; not a brick, ADR 0015)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/card/           the Card brick, above Session: model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/debussy/update.py       the instance's updates (ADR 0015): the versions of Debussy published above the running one; not a brick
-    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, the updates), `init_ledger`
+    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), upkeep.py (its session, role `instance`, and its restart, `<runtime>/RESTART` watched by `debussy start`), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
+    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
     core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
     core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
-    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check), its nav entry
+    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check, its session, restart), its nav entry
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,

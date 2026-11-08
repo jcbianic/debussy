@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from debussy.instance import about
+from debussy.instance.scaffold import init
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, about, debussy_version, find, init, read
+from debussy.kernel.instance import FILE, debussy_version, find, read
 from debussy.kernel.settings import Settings
 
 TOML = """

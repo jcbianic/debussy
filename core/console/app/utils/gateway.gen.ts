@@ -88,6 +88,40 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/instance/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart */
+        post: operations["restart_instance_restart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell */
+        post: operations["tell_instance_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/instance/update": {
         parameters: {
             query?: never;
@@ -97,6 +131,23 @@ export type paths = {
         };
         /** Check */
         get: operations["check_instance_update_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/upkeep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upkeep */
+        get: operations["upkeep_instance_upkeep_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -381,6 +432,19 @@ export type components = {
             /** Window */
             window: number;
         };
+        /** Say */
+        debussy_gateway__instance__Say: {
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
+        };
+        /** Say */
+        debussy_gateway__session__Say: {
+            /** Text */
+            text: string;
+        };
         /** Deleted */
         Deleted: {
             /** Id */
@@ -506,6 +570,11 @@ export type components = {
             /** Title */
             title: string;
         };
+        /** Restart */
+        Restart: {
+            /** Asked At */
+            asked_at: string;
+        };
         /** @enum {string} */
         RunStatus: "starting" | "running" | "done" | "failed" | "stopped" | "lost";
         /** RunView */
@@ -533,11 +602,6 @@ export type components = {
             stop_reason: string;
             /** Turns */
             turns: number | null;
-        };
-        /** Say */
-        Say: {
-            /** Text */
-            text: string;
         };
         /** @enum {string} */
         SessionStatus: "held" | "starting" | "running" | "done" | "failed" | "stopped" | "lost";
@@ -996,6 +1060,26 @@ export type components = {
             /** Up To Date */
             readonly up_to_date: boolean;
         };
+        /** UpkeepState */
+        UpkeepState: {
+            /**
+             * Changed
+             * @default false
+             */
+            changed?: boolean;
+            defined?: components["schemas"]["Instance"] | null;
+            /**
+             * Problem
+             * @default
+             */
+            problem?: string;
+            /**
+             * Restarting
+             * @default false
+             */
+            restarting?: boolean;
+            session?: components["schemas"]["SessionView"] | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1256,6 +1340,59 @@ export interface operations {
             };
         };
     };
+    restart_instance_restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restart"];
+                };
+            };
+        };
+    };
+    tell_instance_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["debussy_gateway__instance__Say"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Told"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_instance_update_get: {
         parameters: {
             query?: never;
@@ -1272,6 +1409,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateCheck"];
+                };
+            };
+        };
+    };
+    upkeep_instance_upkeep_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpkeepState"];
                 };
             };
         };
@@ -1464,7 +1621,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Say"];
+                "application/json": components["schemas"]["debussy_gateway__session__Say"];
             };
         };
         responses: {

@@ -452,3 +452,10 @@ def test_stage_does_nothing_in_a_checkout_and_says_when_the_wheel_has_no_console
     assert not stack.stage_console(settings(tmp_path), tmp_path / "none", "0.1.0")
     with pytest.raises(StartError, match="not in this installation"):
         stack.stage_console(installed(tmp_path), tmp_path / "none", "0.1.0")
+
+
+def test_wait_stops_for_a_restart_asked(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.up([svc("gateway", "http://g/")])
+    asked = iter([False, False, True])
+    assert f.stack.wait(until=lambda: next(asked)) == stack.RESTART

@@ -105,13 +105,14 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
 ]
 
 [[tool.importlinter.contracts]]
-name = "Outside a brick, only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
+name = "Outside a brick (or the instance's module), only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
 type = "forbidden"
 source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"]
 forbidden_modules = [
     "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session._supervise",
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
     "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views",
+    "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service",
 ]
 allow_indirect_imports = true
 

@@ -69,6 +69,89 @@
         }
       }
     },
+    "/instance/upkeep": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Upkeep",
+        "operationId": "upkeep_instance_upkeep_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpkeepState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/session": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Tell",
+        "operationId": "tell_instance_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/debussy_gateway__instance__Say"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Told"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/restart": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Restart",
+        "operationId": "restart_instance_restart_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sessions": {
       "get": {
         "tags": [
@@ -466,7 +549,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Say"
+                "$ref": "#/components/schemas/debussy_gateway__session__Say"
               }
             }
           }
@@ -1484,6 +1567,19 @@
         "title": "NewCard",
         "description": "What a card is created with. Its board is fixed then; its state may be given (a word), or left for later."
       },
+      "Restart": {
+        "properties": {
+          "asked_at": {
+            "type": "string",
+            "title": "Asked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asked_at"
+        ],
+        "title": "Restart"
+      },
       "RunStatus": {
         "type": "string",
         "enum": [
@@ -1569,20 +1665,6 @@
           "stop_reason"
         ],
         "title": "RunView"
-      },
-      "Say": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text"
-        ],
-        "title": "Say"
       },
       "SessionStatus": {
         "type": "string",
@@ -2538,6 +2620,47 @@
         ],
         "title": "UpdateCheck"
       },
+      "UpkeepState": {
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defined": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "default": ""
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "default": false
+          },
+          "restarting": {
+            "type": "boolean",
+            "title": "Restarting",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "UpkeepState"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -2620,6 +2743,31 @@
           "linked"
         ],
         "title": "WorkspaceView"
+      },
+      "debussy_gateway__instance__Say": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Say"
+      },
+      "debussy_gateway__session__Say": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Say"
       }
     }
   }

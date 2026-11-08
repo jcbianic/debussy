@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
 
-from debussy.build import Debussy
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Instance
+from debussy.kernel.instance import read as read_instance
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
@@ -271,13 +271,9 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
     assert client(world).get("/instance").json() == {"debussy": "0.0.0", "checkout": None, "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
-    d = Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i, checkout=tmp_path / "src")
-    assert TestClient(create_app(d, sweep_every=0)).get("/instance").json()["checkout"] == str(tmp_path / "src")
-    j = (
-        TestClient(create_app(Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i), sweep_every=0))
-        .get("/instance")
-        .json()
-    )
+    d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
+    j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
+    assert j["checkout"] == str(tmp_path / "src")
     assert j["instance"] == {
         "folder": str(tmp_path),
         "id": "mauricio",
@@ -297,9 +293,39 @@ def test_update_check_lists_the_versions_published_above_the_running_one(world):
 
 
 def test_an_unreachable_upstream_is_404(world):
-    def down(url):
-        raise not_found("UPSTREAM", f"{url}: unreachable")
-
-    world.updates._tags = down
+    world.upstream_down = True
     r = client(world).get("/instance/update")
     assert r.status_code == 404 and r.json()["code"] == "UPSTREAM"
+
+
+def kept_client(world, tmp_path):
+    """The gateway for an instance defined in `tmp_path/demo`, its state in `tmp_path/state`."""
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    return TestClient(create_app(d, sweep_every=0))
+
+
+def test_the_instance_s_session_is_started_then_told_from_the_console(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    defined = c.get("/instance").json()["instance"]
+    assert c.get("/instance/upkeep").json() == {"session": None, "defined": defined, "problem": "", "changed": False, "restarting": False}
+    first = c.post("/instance/session", json={})
+    assert first.status_code == 200 and first.json()["outcome"] == "started"
+    assert c.get("/instance/upkeep").json()["session"]["role"] == "instance"
+    assert c.post("/instance/session", json={"text": "Et le README ?"}).json()["outcome"] == "queued"
+    assert c.post("/instance/session", json={"text": ""}).status_code == 422
+
+
+def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    r = c.post("/instance/restart")
+    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["restarting"] is True
+    (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
+    assert c.post("/instance/restart").status_code == 422 and c.get("/instance/upkeep").json()["problem"]
+
+
+def test_bare_there_is_no_instance_to_keep(world):
+    c = client(world)
+    assert c.post("/instance/session", json={"text": "x"}).status_code == 404
+    assert c.post("/instance/restart").status_code == 404
