@@ -1,6 +1,9 @@
 from fastapi.testclient import TestClient
 
+from debussy.build import Debussy
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import not_found
+from debussy.kernel.instance import Instance
 from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
@@ -251,3 +254,52 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert c.get("/sessions", params={"limit": -1}).status_code == 422
     assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
+
+
+def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_of_the_sessions(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "root", "text": "x", "start": {}})
+    c.post("/sessions", json={"name": "sub", "text": "x", "start": {"owner": "session:root"}})
+    roots = c.get("/sessions", params={"roots": True}).json()
+    assert [(s["name"], s["sub_sessions"]) for s in roots["sessions"]] == [("root", 1)] and roots["total"] == 1
+    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:root"}).json()["sessions"]] == ["sub"]
+    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["root", "sub"]
+    assert c.get("/sessions", params={"sort": "size"}).status_code == 422
+    assert roots["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}
+
+
+def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
+    assert client(world).get("/instance").json() == {"debussy": "0.0.0", "checkout": None, "instance": None}
+    i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    d = Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i, checkout=tmp_path / "src")
+    assert TestClient(create_app(d, sweep_every=0)).get("/instance").json()["checkout"] == str(tmp_path / "src")
+    j = (
+        TestClient(create_app(Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i), sweep_every=0))
+        .get("/instance")
+        .json()
+    )
+    assert j["instance"] == {
+        "folder": str(tmp_path),
+        "id": "mauricio",
+        "name": "Mauricio",
+        "version": "0.1.0",
+        "icon": None,
+        "product": None,
+    }
+
+
+def test_update_check_lists_the_versions_published_above_the_running_one(world):
+    c = client(world)
+    assert c.get("/instance/update").json()["up_to_date"] is True
+    world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
+    j = c.get("/instance/update").json()
+    assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
+
+
+def test_an_unreachable_upstream_is_404(world):
+    def down(url):
+        raise not_found("UPSTREAM", f"{url}: unreachable")
+
+    world.updates._tags = down
+    r = client(world).get("/instance/update")
+    assert r.status_code == 404 and r.json()["code"] == "UPSTREAM"

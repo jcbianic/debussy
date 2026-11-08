@@ -3,7 +3,11 @@
 import time
 from pathlib import Path
 
+import pytest
+
 from debussy import build, session
+from debussy.kernel import settings
+from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
@@ -21,19 +25,31 @@ def test_defaults_derive_from_the_home():
 
 
 def test_home_defaults_to_the_repository_root():
-    assert (Settings.from_env({}).home / "core" / "pyproject.toml").is_file()
+    home = Settings.from_env({}).home
+    assert home is not None and (home / "core" / "pyproject.toml").is_file()
 
 
 def test_the_settings_carry_the_environment_for_the_bricks_to_read():
     assert Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_CAP": "9"}).env["DEBUSSY_CAP"] == "9"
 
 
-def test_pause_is_a_file_in_operating(tmp_path):
-    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path)})
+def test_pause_is_a_file_in_the_state(tmp_path):
+    s = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)})
     assert not s.paused()
-    (tmp_path / "operating").mkdir()
-    (tmp_path / "operating" / "PAUSE").write_text("")
+    (tmp_path / "PAUSE").write_text("")
     assert s.paused()
+
+
+def test_installed_without_a_checkout_debussy_has_no_home_and_needs_an_instance(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "checkout", lambda start=None: None)
+    (tmp_path / "mauricio").mkdir()
+    (tmp_path / "mauricio" / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "M"\nversion = "0.1.0"\n')
+    s = Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path / "mauricio")
+    assert (s.home, s.runtime) == (None, Path("/st/debussy/mauricio"))
+    with pytest.raises(DomainError) as e:
+        Settings.from_env({}, cwd=tmp_path)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE") and str(tmp_path) in str(e.value)
+    assert Settings.from_env({"DEBUSSY_RUNTIME": "/r"}, cwd=tmp_path).runtime == Path("/r")
 
 
 def test_wire_reads_the_brick_variables_and_the_pause_flag(tmp_path):
@@ -42,8 +58,7 @@ def test_wire_reads_the_brick_variables_and_the_pause_flag(tmp_path):
     assert sessions.list().capacity.cap == 2 and not sessions.list().capacity.paused
     sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
     assert sessions.get("alpha").session.model == "opus"
-    (tmp_path / "operating").mkdir()
-    (tmp_path / "operating" / "PAUSE").write_text("")
+    (tmp_path / "runtime" / "PAUSE").write_text("")
     assert sessions.list().capacity.paused
 
 

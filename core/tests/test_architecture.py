@@ -75,11 +75,11 @@ ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
 
 
 def session_files() -> list[Path]:
-    """Every file of the Session brick, in its four places, with its tests."""
+    """Every file of the Session brick, in its four places, with its own tests (the edges' test files test every brick and the
+    composition root together: they are not Session's)."""
     found = [*(DOMAIN / "session").rglob("*.py"), CLI / "session.py", GATEWAY / "session.py"]
     found += [p for p in (CORE / "console" / "layers" / "session").rglob("*") if p.is_file()]
     found += [*(CORE / "domain" / "tests").glob("test_session*.py"), CORE / "domain" / "tests" / "test_agent_runner_contract.py"]
-    found += [CORE / "cli" / "tests" / "test_cli.py", CORE / "gateway" / "tests" / "test_gateway.py"]
     return [p for p in found if "__pycache__" not in p.parts]
 
 

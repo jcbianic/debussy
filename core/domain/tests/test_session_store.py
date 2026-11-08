@@ -285,3 +285,22 @@ def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(stor
     assert names("ticket") == ["beta"] and names("director") == ["alpha"]  # the owner's kind
     assert names("  beta ") == ["beta"] and names("zzz") == []
     assert store.counted(query="alpha") == 2
+
+
+def test_spent_sums_the_cost_of_the_runs_started_since_a_moment(store):
+    store.save_session(sess(1))
+    for n, (at, cost) in enumerate([("2026-11-01T09:00:00Z", 4.0), ("2026-11-08T09:00:00Z", 1.0), ("2026-11-08T10:00:00Z", None)], 1):
+        store.save_run(Run(id=f"r{n}", session=sid(1), n=n, status="done", started_at=at, cost_usd=cost))
+    assert (
+        store.spent("2026-11-08T00:00:00Z") == 1.0
+        and store.spent("2026-10-01T00:00:00Z") == 5.0
+        and store.spent("2027-01-01T00:00:00Z") == 0.0
+    )
+
+
+def test_by_status_counts_the_sessions_not_archived(store):
+    store.save_session(sess(1, status="done"))
+    store.save_session(sess(2, status="done"))
+    store.save_session(sess(3, status="failed", archived_at="a"))
+    store.save_session(sess(4, status="running"))
+    assert store.by_status() == {"done": 2, "running": 1}

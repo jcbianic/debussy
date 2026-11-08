@@ -1,6 +1,59 @@
 // Généré par `pnpm gen:gateway` depuis gateway.openapi.json (l'OpenAPI de la passerelle) : ne pas modifier à la main.
 // Les briques en tirent leurs types (layers/<brique>/app/utils/*.ts : `type X = Schemas["X"]`).
 export type paths = {
+    "/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cards */
+        get: operations["list_cards_cards_get"];
+        put?: never;
+        /** Create Card */
+        post: operations["create_card_cards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card */
+        get: operations["get_card_cards__id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Card */
+        delete: operations["delete_card_cards__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cards/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Card State */
+        post: operations["set_card_state_cards__id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -10,6 +63,40 @@ export type paths = {
         };
         /** Health */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["show_instance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check */
+        get: operations["check_instance_update_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -159,6 +246,17 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /**
+         * About
+         * @description What runs: Debussy's version, and the instance it runs for (None: Debussy runs bare, as for its own tests).
+         */
+        About: {
+            /** Checkout */
+            checkout?: string | null;
+            /** Debussy */
+            debussy: string;
+            instance: components["schemas"]["Instance"] | null;
+        };
         /** AccessView */
         AccessView: {
             /** Mode */
@@ -197,6 +295,58 @@ export type components = {
             /** Waiting */
             waiting: number;
         };
+        /**
+         * CardDetail
+         * @description A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too).
+         */
+        CardDetail: {
+            card: components["schemas"]["CardView"];
+            /** Journal */
+            journal: components["schemas"]["EntryView"][];
+            /** Sessions */
+            sessions: components["schemas"]["SessionView"][];
+        };
+        /** CardListing */
+        CardListing: {
+            /** Cards */
+            cards: components["schemas"]["CardView"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** CardView */
+        CardView: {
+            /**
+             * Board
+             * @default
+             */
+            board: string;
+            /**
+             * Brief
+             * @default
+             */
+            brief: string;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Requester
+             * @default director
+             */
+            requester: string;
+            /**
+             * State
+             * @default
+             */
+            state: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
         /** ChangeView */
         ChangeView: {
             /** Added */
@@ -231,6 +381,13 @@ export type components = {
             /** Window */
             window: number;
         };
+        /** Deleted */
+        Deleted: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
         /** Detail */
         Detail: {
             /** Messages */
@@ -246,16 +403,59 @@ export type components = {
         };
         /** @enum {string} */
         Effort: "" | "low" | "medium" | "high" | "xhigh" | "max";
+        /** @enum {string} */
+        EntryKind: "created" | "state";
+        /** EntryView */
+        EntryView: {
+            /** Actor */
+            actor: string;
+            /** At */
+            at: string;
+            /** Id */
+            id: number | null;
+            kind: components["schemas"]["EntryKind"];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Instance */
+        Instance: {
+            /**
+             * Folder
+             * Format: path
+             */
+            folder: string;
+            /** Icon */
+            icon?: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Product */
+            product?: string | null;
+            /** Version */
+            version: string;
         };
         /** Listing */
         Listing: {
             capacity: components["schemas"]["Capacity"];
             /** Sessions */
             sessions: components["schemas"]["SessionView"][];
+            /**
+             * @default {
+             *       "statuses": {},
+             *       "spent_day": 0,
+             *       "spent_week": 0
+             *     }
+             */
+            summary: components["schemas"]["Summary"];
             /**
              * Total
              * @default 0
@@ -282,6 +482,29 @@ export type components = {
             /** Sender Name */
             sender_name: string;
             state: components["schemas"]["MessageState"];
+        };
+        /**
+         * NewCard
+         * @description What a card is created with. Its board is fixed then; its state may be given (a word), or left for later.
+         */
+        NewCard: {
+            /**
+             * Board
+             * @default
+             */
+            board?: string;
+            /**
+             * Brief
+             * @default
+             */
+            brief?: string;
+            /**
+             * State
+             * @default
+             */
+            state?: string;
+            /** Title */
+            title: string;
         };
         /** @enum {string} */
         RunStatus: "starting" | "running" | "done" | "failed" | "stopped" | "lost";
@@ -392,6 +615,11 @@ export type components = {
             started_at: string;
             status: components["schemas"]["SessionStatus"];
             /**
+             * Sub Sessions
+             * @default 0
+             */
+            sub_sessions: number;
+            /**
              * Thread
              * @default
              */
@@ -468,6 +696,30 @@ export type components = {
             /** Session */
             session: string;
         };
+        /**
+         * Summary
+         * @description The state of the sessions, whatever a list narrows: how many not archived are in each status, what the runs of the last day
+         *     and of the last week cost.
+         */
+        Summary: {
+            /**
+             * Spent Day
+             * @default 0
+             */
+            spent_day: number;
+            /**
+             * Spent Week
+             * @default 0
+             */
+            spent_week: number;
+            /**
+             * Statuses
+             * @default {}
+             */
+            statuses: {
+                [key: string]: number;
+            };
+        };
         /** Tell */
         Tell: {
             /**
@@ -478,6 +730,11 @@ export type components = {
             start?: components["schemas"]["Start"] | null;
             /** Text */
             text: string;
+        };
+        /** To */
+        To: {
+            /** To */
+            to: string;
         };
         /** Told */
         Told: {
@@ -724,6 +981,21 @@ export type components = {
             started_at: string;
             status: components["schemas"]["RunStatus"];
         };
+        /** UpdateCheck */
+        UpdateCheck: {
+            /** Behind */
+            behind: string[];
+            /** Checked At */
+            checked_at: string;
+            /** Latest */
+            latest: string | null;
+            /** Running */
+            running: string;
+            /** Source */
+            source: string;
+            /** Up To Date */
+            readonly up_to_date: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -777,6 +1049,171 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    list_cards_cards_get: {
+        parameters: {
+            query?: {
+                board?: string;
+                limit?: number;
+                offset?: number;
+                q?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardListing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_card_cards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_card_cards__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_card_cards__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_card_state_cards__id__state_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["To"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -799,15 +1236,58 @@ export interface operations {
             };
         };
     };
+    show_instance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["About"];
+                };
+            };
+        };
+    };
+    check_instance_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateCheck"];
+                };
+            };
+        };
+    };
     list_sessions_sessions_get: {
         parameters: {
             query?: {
                 all?: boolean;
+                asc?: boolean;
                 limit?: number;
                 offset?: number;
                 owner?: string;
                 q?: string;
                 role?: string;
+                roots?: boolean;
+                sort?: string;
                 status?: string;
                 thread?: string;
             };

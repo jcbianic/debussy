@@ -510,3 +510,55 @@ def test_list_status_is_a_status_or_a_group(world):
     assert sorted(s.name for s in world.sessions.list(status="ended").sessions) == ["a", "c"]
     assert world.sessions.list(status="ended").total == 2
     assert [s.name for s in world.sessions.list(status="done").sessions] == ["a"]
+
+
+# ---- list: the roots and their sub-sessions, an order, the state of the sessions
+
+
+def test_list_roots_keeps_the_sessions_no_session_owns_and_each_says_how_many_sub_sessions_it_has(world):
+    tell(world, "root", "x", START)
+    tell(world, "sub", "x", Start(owner="session:root"))
+    tell(world, "subsub", "x", Start(owner="session:sub"))
+    tell(world, "other", "x", Start(owner="ticket:12"))
+    roots = world.sessions.list(roots=True)
+    assert [s.name for s in roots.sessions] == ["other", "root"] and roots.total == 2
+    assert {s.name: s.sub_sessions for s in world.sessions.list().sessions} == {"other": 0, "subsub": 0, "sub": 1, "root": 1}
+    assert [s.name for s in world.sessions.list(owner="session:root").sessions] == ["sub"]
+
+
+def test_an_archived_sub_session_is_not_counted(world):
+    tell(world, "root", "x", START)
+    tell(world, "sub", "x", Start(owner="session:root"))
+    world.sessions.archive("sub")
+    assert world.sessions.list(roots=True).sessions[0].sub_sessions == 0
+
+
+def test_list_sorts_by_start_cost_status_or_name_either_way(world):
+    a, b = tell(world, "a", "x", START), tell(world, "b", "x", START)
+    tell(world, "c", "x", START)
+    world.agent.finish(a.run, cost=2.0)
+    world.agent.finish(b.run, cost=0.5, error=True)
+    world.sessions.sweep()
+
+    def names(**kw):
+        return [s.name for s in world.sessions.list(**kw).sessions]
+
+    assert names() == names(sort="started") == ["c", "b", "a"]  # newest first
+    assert names(sort="started", asc=True) == ["a", "b", "c"]
+    assert names(sort="cost") == ["a", "b", "c"] and names(sort="cost", asc=True) == ["c", "b", "a"]
+    assert names(sort="name", asc=True) == ["a", "b", "c"]
+    assert names(sort="status") == ["c", "b", "a"]  # what runs, then what failed, then what is done
+    assert names(sort="status", asc=True) == ["a", "b", "c"]
+    assert kind_of(lambda: world.sessions.list(sort="size")) == (Kind.INVALID, "SORT")
+
+
+def test_list_sums_up_the_sessions_by_status_and_what_was_spent_whatever_the_page(world):
+    a = tell(world, "a", "x", START)
+    tell(world, "b", "x", START)
+    tell(world, "gone", "x", START)
+    world.agent.finish(a.run, cost=1.5)
+    world.sessions.sweep()
+    world.sessions.archive("gone")
+    summary = world.sessions.list(status="done", limit=1).summary
+    assert summary.statuses == {"done": 1, "running": 1}  # the archived ones are left out
+    assert summary.spent_day == summary.spent_week == 1.5

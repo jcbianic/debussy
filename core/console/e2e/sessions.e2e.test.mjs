@@ -1,9 +1,9 @@
-// De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
+// De bout en bout, les briques Session et Carte : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, env, browser, page, errors;
+let tmp, aside, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -32,8 +32,20 @@ before(async () => {
   // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
   execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
+  // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
+  // `update check` à la place du vrai.
+  aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
+  const instance = join(aside, "demo"), upstream = join(aside, "upstream");
+  mkdirSync(instance);
+  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
+  execFileSync("git", ["init", "-q", upstream]);
+  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
+  for (const tag of ["v0.0.0", "v0.1.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
-  env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
+  env = {
+    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
+    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
+  };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
@@ -48,12 +60,14 @@ after(async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
-  if (tmp) rmSync(tmp, { recursive: true, force: true });
+  for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+// Choose a row: a click in its first cell's margin, away from its link and its fold.
+const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -64,7 +78,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 3);   // the Session brick, the Card brick, then the instance
   assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
@@ -88,17 +102,24 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
-test("the index shows the session's characteristics: id, owner, thread, folder, model", async () => {
+test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
   await page.goto(BASE);
   const r = row("demo");
   await r.waitFor();
   const text = await r.innerText();
   assert.match(text, /done/);
-  assert.match(text, /director/);
   assert.match(text, /fil-1/);
   assert.match(text, /sonnet/);
-  assert.match(await r.locator("[data-test=id]").innerText(), /^[0-9a-f]{8}$/);
   assert.match(text, /\$0\.03/);
+  assert.match(await r.locator("[data-test=duration]").innerText(), /\d+ s/);
+  assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);   // no session chosen: the state of the sessions
+  await choose(r);
+  const peek = page.locator("[data-test=peek]");
+  assert.match(await peek.innerText(), /ID\s+[0-9a-f-]{36}/);
+  assert.match(await peek.innerText(), /Owner\s+director/);
+  assert.match(await peek.innerText(), /Demandée par\s+director/);
+  await page.click("[data-test=peek-close]");
+  await page.locator("[data-test=state]").waitFor();
 });
 
 test("the search and the status filter narrow the table", async () => {
@@ -112,6 +133,46 @@ test("the search and the status filter narrow the table", async () => {
   await row("demo").waitFor();
   await page.fill("[data-test=search]", "");
   await page.click("button:has-text('Toutes')");
+});
+
+test("a sub-session is under its owner, which unfolds; flat, it says whose it is; the rail lists it", async () => {
+  const api = `http://127.0.0.1:${GATEWAY}`;
+  const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
+  assert.equal(r.status, 201);
+  for (let i = 0; i < 100 && (await (await fetch(`${api}/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
+  await page.goto(BASE);
+  const owner = row("demo");
+  await owner.waitFor();
+  assert.equal(await page.locator("[data-test=session-row]").count(), 1);   // a root alone, folded: it says how many sub-sessions it has
+  assert.equal(await owner.locator("[data-test=sub-sessions]").innerText(), "1");
+  await choose(owner);
+  await page.getByRole("button", { name: "Les afficher dans la table" }).click();   // the rail unfolds it in the table, and lists its sub-sessions
+  await page.locator("[data-test=page-rail] [data-test=sub-sessions] li", { hasText: "aide" }).waitFor();
+  await page.locator("[data-test=session-row][data-depth='1']", { hasText: "aide" }).waitFor();
+  await page.click("[data-test=peek-close]");
+  await owner.locator("[data-test=fold]").click();
+  await row("aide").waitFor({ state: "detached" });
+  await owner.locator("[data-test=fold]").click();
+  await row("aide").waitFor();
+  await owner.locator("[data-test=fold]").click();
+  await page.fill("[data-test=search]", "aide");
+  await page.waitForURL(/q=aide/);
+  assert.match(await row("aide").innerText(), /sous-session de demo/);
+  await page.fill("[data-test=search]", "");
+  await page.waitForFunction(() => !location.search.includes("q="));
+});
+
+test("the rail filters the table by a status, and the headers sort it", async () => {
+  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.waitForURL(/status=done/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 2);   // a status lists every session, sub-sessions too
+  await page.locator("[data-test=state] button", { hasText: "done" }).click();
+  await page.waitForFunction(() => !location.search.includes("status="));
+  await page.getByRole("button", { name: "Nom", exact: true }).click();
+  await page.waitForURL(/sort=name&asc=1/);
+  await page.getByRole("button", { name: "Nom", exact: true }).click();
+  await page.waitForURL((u) => u.search.includes("sort=name") && !u.search.includes("asc="));
+  await page.goto(BASE);
 });
 
 test("a message sent from the detail page is answered by a new run", async () => {
@@ -286,9 +347,13 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
     await rail.waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await rail.waitFor({ state: "hidden" });
-    await page.goto(`${BASE}/sessions`);   // a page without a rail has no button
-    await page.locator("[data-test=capacity]").waitFor();
-    assert.equal(await open.count(), 0);
+    await page.goto(`${BASE}/sessions`);   // the index's rail too: the state of the sessions, in a panel
+    await open.waitFor();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.locator("[data-test=capacity]").waitFor();
+    await page.keyboard.press("Escape");
+    await rail.waitFor({ state: "hidden" });
   } finally {
     await page.setViewportSize({ width: 1200, height: 800 });
   }
@@ -389,7 +454,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
     const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
     assert.equal(r.status, 201);
   }
-  const { total } = await (await fetch(`${api}/sessions?limit=1`)).json();
+  const { total } = await (await fetch(`${api}/sessions?limit=1&roots=true`)).json();   // the table lists the roots
   assert.ok(total > 10);
   const rows = page.locator("[data-test=session-row]");
   const range = page.locator("[data-test=range]");
@@ -412,6 +477,88 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.locator(".pager__size select").selectOption("50");
   await page.waitForURL(/size=50/);
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
+});
+
+test("the instance's page says which Debussy runs, for which instance, and checks for updates", async () => {
+  await page.goto(BASE);
+  await page.locator("#rail nav a", { hasText: "Démo" }).click();
+  await page.waitForURL(/\/instance$/);
+  assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
+  assert.match(await page.locator("[data-test=about]").innerText(), /Checkout de Debussy/);   // the e2e runs Debussy from its checkout
+  await page.click("[data-test=check]");
+  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);
+  assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked
+});
+
+// ---- the Card brick
+
+const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
+
+test("the cards page is empty at first and reached from the sidebar", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("#rail nav a", { hasText: "Cartes" }).click();
+  await page.waitForURL("**/cards");
+  await page.getByText("Aucune carte.").waitFor();
+  assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Cartes");
+});
+
+test("creating a card lands on its page: what is asked, its state as a plain word, its journal", async () => {
+  await page.click("[data-test=new-card]");
+  assert.equal(await page.locator("button:has-text('Créer')").isDisabled(), true);   // the title is the only required field
+  await page.fill("[data-test=new-card-title]", "Le tableau des cartes");
+  await page.fill("[data-test=new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=new-card-board]", "self");
+  await page.fill("[data-test=new-card-state]", "cadrage");
+  await page.click("button:has-text('Créer')");
+  await page.waitForURL("**/cards/1");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();   // the card's page is drawn, the form is gone
+  assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Cartes\s+1/);
+});
+
+test("the state is changed from the rail, to any word, and the journal says so", async () => {
+  await page.fill("[data-test=card-next-state]", "en-revue");
+  await page.click("button:has-text('Changer')");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
+});
+
+test("the sessions a card owns are in its rail, and they keep it from being deleted", async () => {
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/sessions`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
+  });
+  assert.equal(r.status, 201);
+  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-delete]").isDisabled(), true);
+});
+
+test("the list shows the cards; a card is deleted in two steps and leaves the list", async () => {
+  await page.goto(`${BASE}/cards`);
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
+  await page.click("[data-test=new-card]");
+  await page.fill("[data-test=new-card-title]", "Une carte de trop");
+  await page.click("button:has-text('Créer')");
+  await page.waitForURL("**/cards/2");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
+  await page.click("[data-test=card-delete]");
+  await page.click("[data-test=card-delete-confirm]");
+  await page.waitForURL("**/cards");
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.equal(await cardRow("Une carte de trop").count(), 0);
+  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+});
+
+test("an unknown card says so", async () => {
+  await page.goto(`${BASE}/cards/99`);
+  await page.getByText("Carte introuvable : 99").waitFor();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

@@ -12,7 +12,48 @@
 
 /* SessionTable : la colonne dossier · modèle. */
 .sess-cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.sess-cwd small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
+.sess-cwd small, .sess-when small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
+.split .sess-cwd span { max-width: 170px; }
+.sess-table th, .sess-table td { padding-left: 10px; padding-right: 10px; }
+
+/* SessionTable en arbre : le nom, son chevron (une session qui a des sous-sessions), leur nombre (repliée). Une sous-session est décalée d'un
+   cran par profondeur (`data-depth` sur la ligne), sa pastille de statut avec son nom. */
+.sess-tree { display: inline-flex; align-items: center; gap: 4px; }
+.sess-tree__fold { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
+.sess-tree__fold:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.sess-tree__leaf { width: 22px; }
+.sess-tree__count { margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--sk-sunk); font: 500 11px/18px var(--sk-font-mono); color: var(--sk-ink2); }
+.table tr[data-depth] .sess-link { font-weight: 500; }
+.table tr[data-depth="1"] td:first-child { padding-left: 28px; }
+.table tr[data-depth="1"] .sess-tree { margin-left: 18px; }
+.table tr[data-depth="2"] td:first-child { padding-left: 46px; }
+.table tr[data-depth="2"] .sess-tree { margin-left: 36px; }
+.table tr[data-depth="3"] td:first-child { padding-left: 64px; }
+.table tr[data-depth="3"] .sess-tree { margin-left: 54px; }
+.table tr[data-depth="4"] td:first-child { padding-left: 82px; }
+.table tr[data-depth="4"] .sess-tree { margin-left: 72px; }
+
+/* SessionState : l'état des sessions dans le rail, un statut par ligne, cliquable (le statut filtré est enfoncé). */
+.sess-state { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sess-state button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; cursor: pointer; }
+.sess-state button:hover { background: var(--sk-raised); }
+.sess-state button[aria-pressed="true"] { background: var(--sk-sunk); }
+.sess-state .pill { min-width: 74px; text-align: center; }
+.sess-state b { margin-left: auto; font: 600 15px var(--sk-font-display); }
+.sess-state__none { margin: 0; font-size: 13px; color: var(--sk-ink2); }
+
+/* SessionPeek : l'aperçu d'une session choisie dans la liste. */
+.sess-peek { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.sess-peek__label { font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
+.sess-peek__name { margin: 0; font: 600 18px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
+.sess-peek__status { display: flex; align-items: center; gap: 10px; margin: 0; }
+.sess-peek__actions { padding-top: 12px; border-top: 1px solid var(--sk-line); }
+.sess-subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.sess-subs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sess-subs button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.sess-subs button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sess-subs .pill { min-width: 64px; text-align: center; }
+.sess-subs__show { padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* SessionChat : la messagerie. La zone défile entre la navigation par runs et le champ de saisie ; un séparateur collant par run ; le
    repère (chat__anchor) sert à la navigation, il ne bouge pas. */

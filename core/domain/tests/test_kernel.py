@@ -130,7 +130,7 @@ def test_a_transaction_keeps_all_or_nothing():
     assert n.bodies() == ["a"]
 
 
-def test_the_checkout_is_found_from_a_file_inside_it(tmp_path):
-    assert (checkout() / "core" / "pyproject.toml").is_file()
-    with pytest.raises(RuntimeError, match="DEBUSSY_HOME"):
-        checkout(tmp_path / "nowhere.py")
+def test_the_checkout_is_found_from_a_file_inside_it_and_is_none_once_installed(tmp_path):
+    home = checkout()
+    assert home is not None and (home / "core" / "pyproject.toml").is_file()
+    assert checkout(tmp_path / "site-packages" / "debussy" / "settings.py") is None

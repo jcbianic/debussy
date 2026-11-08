@@ -10,19 +10,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
+from debussy.kernel.views import View
 from debussy.session import model as d
 from debussy.session import tree as t
 from debussy.session.model import Effort, Listed, Message, MessageState, Run, RunStatus, SessionStatus
 from debussy.session.trace import Digest, RunTrace
 from debussy.session.workspace import Workspace
-
-
-class View(BaseModel):
-    """What the brick answers. Every field is always there in its JSON, defaults included, and the OpenAPI schema says so."""
-
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
 class Start(BaseModel):
@@ -121,6 +116,7 @@ class SessionView(View):
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
+    sub_sessions: int = 0  # its sub-sessions not archived
     archived: bool = False
     archived_reason: str = ""
 
@@ -146,6 +142,7 @@ class SessionView(View):
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,
+            sub_sessions=x.sub_sessions,
             archived=s.archived,
             archived_reason=s.archived_reason,
         )
@@ -259,10 +256,20 @@ class Capacity(View):
     paused: bool = False
 
 
+class Summary(View):
+    """The state of the sessions, whatever a list narrows: how many not archived are in each status, what the runs of the last day
+    and of the last week cost."""
+
+    statuses: dict[str, int] = {}
+    spent_day: float = 0.0
+    spent_week: float = 0.0
+
+
 class Listing(View):
     sessions: list[SessionView]  # the page asked for
     capacity: Capacity
     total: int = 0  # how many sessions match, whatever the page
+    summary: Summary = Summary()
 
 
 class Told(View):

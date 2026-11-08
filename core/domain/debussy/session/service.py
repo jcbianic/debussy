@@ -24,10 +24,10 @@ its pass."""
 
 from __future__ import annotations
 
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
@@ -39,7 +39,7 @@ from debussy.session import model as d
 from debussy.session import trace as tr
 from debussy.session.model import Event, Message, Owner, Run, SessionEntry
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
-from debussy.session.store import SessionStore
+from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
     Capacity,
@@ -50,6 +50,7 @@ from debussy.session.views import (
     SessionView,
     StepView,
     Stopped,
+    Summary,
     Swept,
     Tell,
     Told,
@@ -83,7 +84,7 @@ class Sessions:
     ):
         self._store, self._runner = SessionStore(ledger), runner
         self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
-        self._lock = threading.RLock()  # one connection per process, shared by its threads (the gateway's routes and its pass)
+        self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
@@ -206,18 +207,25 @@ class Sessions:
         thread: str = "",
         archived: bool | None = False,
         query: str = "",
+        roots: bool = False,
+        sort: str = "started",
+        asc: bool = False,
         limit: int = 0,
         offset: int = 0,
     ) -> Listing:
         """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
-        searched in the name, id, folder, role, thread and owner. By default the ones not archived; `archived=None` for all. A page:
-        `limit` sessions (0: all) after `offset` skipped some; `total` says how many match, whatever the page."""
+        searched in the name, id, folder, role, thread and owner, `roots` the roots of their trees, the ones no session owns (each
+        session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
+        by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
+        `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
                 raise invalid("STATUS", f"status: one of {'|'.join([*d.SESSION_STATUSES, *groups])}, not {status!r}")
             if limit < 0 or offset < 0:
                 raise invalid("PAGE", f"limit and offset are counts of sessions: {limit}, {offset}")
+            if sort not in SORTS:
+                raise invalid("SORT", f"sort: one of {'|'.join(SORTS)}, not {sort!r}")
             narrowed: dict[str, Any] = {
                 "status": "" if status in groups else status,
                 "statuses": groups.get(status, ()),
@@ -226,14 +234,21 @@ class Sessions:
                 "thread": thread,
                 "archived": archived,
                 "query": query,
+                "roots": roots,
             }
-            found = self._store.listed(**narrowed, limit=limit, offset=offset)
+            found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
+            at = self._clock()
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
                 capacity=Capacity(
                     running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=self._paused()
                 ),
                 total=self._store.counted(**narrowed),
+                summary=Summary(
+                    statuses=self._store.by_status(),
+                    spent_day=self._store.spent(_before(at, 1)),
+                    spent_week=self._store.spent(_before(at, 7)),
+                ),
             )
 
     def tree(self, key: str) -> Tree:
@@ -395,3 +410,8 @@ class Sessions:
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
+
+
+def _before(stamp: str, days: int) -> str:
+    """The ledger's stamp `days` days before `stamp`."""
+    return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ") - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")

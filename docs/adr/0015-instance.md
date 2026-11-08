@@ -1,0 +1,114 @@
+# ADR 0015 — L'instance : un dépôt à elle, Debussy en dépendance épinglée, son état hors du dépôt
+
+**Statut** : accepté (2026-11-08, le Directeur : « Ça me va »). Première livraison : la définition et les versions (voir « Ce qui
+est livré, ce qui suit »).
+
+Avant la Carte, il faut l'**Instance** : démarrer une instance et la définir (un nom, une icône, sa configuration), savoir quelle
+version de Debussy tourne et de combien elle est en retard, et la mettre à jour, depuis la console. Jusqu'ici l'instance vivait
+dans le dépôt de Debussy (`instance/<id>/`, et sur `main` un `instance.conf` lu par `guildery.conf`) ; Debussy n'avait ni tag ni
+version utile (`5.0.0` partout, figé).
+
+## Les décisions
+
+**D1. L'instance n'est pas une brique : c'est un module.** Une brique est une capacité *dans* une instance (« every instance has
+every brick », `docs/GLOSSARY.md`), avec ses tables dans le registre. L'instance est ce pour quoi tournent toutes les briques ; sa
+définition est un fichier versionné de son dépôt, pas une table. Elle n'a donc pas les quatre endroits d'une brique (ADR 0014) : sa
+définition est dans le noyau (`debussy.kernel.instance`, que `Settings` lit), un nom au CLI (`debussy instance …`), une route à la
+passerelle (`GET /instance`), et une couche dans la console (`layers/instance/`, sa page et son entrée de navigation), rangée comme
+celle d'une brique sans en être une. Ses mises à jour sont un module du domaine, `debussy.update` (un fichier, pas un paquet de
+brique), que `build.py` câble (`Debussy.updates`) : la passerelle les sert, et un bord n'importe pas l'autre.
+
+**D2. Chaque instance a son dépôt, hors de celui de Debussy.** `mauricio` et `guildery` deviennent deux dépôts ; celui de Debussy
+ne garde aucune définition d'instance (le dossier `instance/` part quand les deux dépôts existent).
+
+**D3. Debussy est une dépendance uv épinglée du dépôt de l'instance**, par son URL git et un tag (`debussy @ git+…@v0.1.0`) :
+la version de Debussy qu'une instance fait tourner est versionnée avec elle et reproductible. Mettre à jour, c'est changer
+l'épingle, `uv sync`, appliquer les migrations du registre, relancer.
+
+**D4. Les versions sont des tags `vX.Y.Z`.** Debussy repart à `0.0.0` (v5 devient v0) : les quatre paquets du workspace portent
+la même version, et chaque version publiée est un tag `vX.Y.Z` sur la branche de base. Le retard d'une instance, c'est le nombre de
+versions publiées au-dessus de son épingle. L'instance a aussi sa version, déclarée dans sa définition et taguée de même dans son
+dépôt.
+
+**D5. La définition est `debussy.toml`, à la racine du dépôt de l'instance.**
+
+    [instance]
+    id = "mauricio"             # [a-z0-9][a-z0-9-]*, stable : il nomme le dossier de l'état
+    name = "Mauricio"           # ce que montre la console
+    version = "0.1.0"           # X.Y.Z, tagué vX.Y.Z dans le dépôt de l'instance
+    icon = "imagery/logo.svg"   # facultatif : un fichier du dépôt, par un chemin relatif
+
+Lue avec `tomllib` (bibliothèque standard). Un champ arrive avec son premier usage : la configuration des briques (le produit, ses
+dépôts, sa base de livraison) viendra avec la Carte et le Board. Debussy trouve l'instance par `DEBUSSY_INSTANCE`, sinon en
+remontant du dossier courant jusqu'au premier `debussy.toml` ; sans définition, il tourne nu (ses propres tests, son
+développement). `debussy start` passe le dossier à la passerelle, dont les sessions héritent : une session qui lance `debussy`
+depuis un worktree du produit parle à la même instance.
+
+**D6. L'état de l'instance (ses Data) vit hors de son dépôt**, dans `$XDG_STATE_HOME/debussy/<id>/` (par défaut
+`~/.local/state/debussy/<id>/`), `DEBUSSY_RUNTIME` le remplaçant. L'état ne se change que par le CLI, jamais par un agent
+directement ; les sessions travaillent dans le dépôt de l'instance et dans les worktrees du produit. Hors de ces dossiers, l'état
+est hors de portée **par défaut** : le bac à sable de Claude Code ne laisse écrire que sous le dossier de travail, un `git clean
+-fdx` ou un `git worktree` dans le dépôt ne l'atteint pas, et il n'y a pas de règle d'exclusion à écrire puis à tenir juste pour
+chaque agent. Un `runtime/` dans le dépôt, même ignoré par git, serait sous le dossier de travail de toute session qui y tourne :
+protégé seulement par exception. Limite assumée : tant que les sessions tournent sous le même utilisateur, en
+`bypassPermissions` et sans bac à sable, rien n'est vraiment fermé ; activer le bac à sable des sessions est une décision à part.
+
+**D7. La mise à jour est un acte du Directeur, depuis la console.** `update check` (la version qui tourne, les versions publiées
+au-dessus) et `update apply` (changer l'épingle, synchroniser, migrer, relancer) sont l'un et l'autre accessibles depuis la passerelle
+et depuis la console, sur la page de l'instance, autant que depuis le CLI (`debussy update check|apply`). `apply` est refusé à une
+session (l'appelant doit être le Directeur).
+
+## Ce qui est livré, ce qui suit
+
+Livré :
+- `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`, `about`), `Settings.instance`, l'état par défaut hors du dépôt,
+  `debussy instance show`, `GET /instance`, `Debussy.about()`, les versions à `0.0.0` ;
+- `update check` : les tags `vX.Y.Z` lus au dépôt de Debussy (`git ls-remote --tags --refs`, `DEBUSSY_UPSTREAM`, par défaut
+  `github.com/jcbianic/debussy`), comparés comme des nombres à la version qui tourne ; `debussy update check`, `GET /instance/update`,
+  et la page Instance de la console (le nom, les versions, « Vérifier les mises à jour », le retard en badge dans la barre). Le
+  `debussy update` de #159 devient `debussy update apply` (seul, `debussy update` le lance toujours) : il met à jour le checkout,
+  en attendant l'épingle.
+- La console dans le paquet : installé comme dépendance (une ligne `tool.uv.sources` sur `debussy-cli`, uv tire `debussy` et
+  `debussy-gateway` du même dépôt), Debussy n'a pas de checkout (`Settings.home` vaut None). Ses sources (`app/`, `layers/`,
+  `public/`, la config et le lockfile, pas les tests ni l'e2e) voyagent dans la roue de `debussy-cli` (`force-include`, 215 Ko) ;
+  `debussy start` les pose dans l'état de l'instance (`<runtime>/console`) une fois par version de Debussy, en gardant ses
+  `node_modules`, puis les installe et les construit comme dans le checkout. `--dev`, `update apply` et `test` veulent le checkout et
+  le refusent ailleurs. Installé, Debussy sans instance n'a pas d'état : `NOT_FOUND` (`NO_INSTANCE`).
+- `PAUSE` passe de `<maison>/operating/PAUSE` à `<runtime>/PAUSE`, l'état de l'instance (D6), puisqu'un Debussy installé n'a pas de
+  maison.
+
+Écartés pour la console : la construire dans la roue (le build cuit l'adresse de la passerelle, propre à chaque instance, et un
+`uv sync` de plusieurs minutes, muet), la télécharger construite d'une release (une CI de publication pour rien encore).
+
+- `debussy instance init` et `start` qui le propose : `debussy start` ne démarre que pour une instance. Là où il n'en trouve pas,
+  sur un terminal, il propose d'en créer une ici et demande son nom (par défaut celui du dossier) et son **Product** (le dépôt
+  qu'elle fait avancer, `[instance] product = "owner/name"`, glossaire) ; `init` écrit le `debussy.toml` (id tiré du nom, version
+  0.1.0), un `pyproject.toml` qui épingle la version qui tourne (`debussy-cli`, tag `v<version>`, sauf s'il y en a déjà un) et fait
+  `git init` hors d'un dépôt, dans un dossier neuf ou vide seulement (un dossier qui contient déjà des fichiers : si la personne dit
+  oui) ; puis `start` démarre pour elle. Dans un dossier qui contient déjà des fichiers, la question de `start` suppose non. `start`
+  dit d'abord quel Debussy tourne, pour quelle instance (`debussy 0.0.0 for mauricio (…/mauricio)`).
+- **L'instance de dev** : le développement de Debussy passe sur une instance, dont le Product est Debussy lui-même. Elle épingle le
+  checkout local au lieu d'un tag (`debussy-cli = { path = "<checkout>/core/cli", editable = true }`) : elle fait tourner le code du
+  clone tel qu'il est, et un `git pull` dans le clone la met à jour, sans tag. `instance init --dev`, ou la question que pose la
+  création quand Debussy tourne depuis un checkout (non par défaut : une instance de production épingle la version publiée). La
+  première ligne de `start` et la page Instance disent le checkout d'où Debussy tourne.
+- **La console reconstruite quand ses sources changent** : le build retient l'adresse de la passerelle et l'empreinte des sources
+  (`app/`, `layers/`, `public/`, la config, le lockfile) ; après un `git pull`, une modification ou une nouvelle version, `start` le
+  refait, et réinstalle les dépendances quand le lockfile change. Avant, un checkout tiré servait l'ancien build. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
+  Debussy, qui n'en contient aucune, ni `start` ni `init` n'en créent (1, 2). C'est la fin du mode nu au démarrage ; les autres
+  verbes (`session`, `instance show`) lisent encore un checkout sans instance, pour les tests.
+
+À suivre, dans l'ordre :
+1. La session de mise en place, démarrée après `init` : l'accès au Product, le README et le `CLAUDE.md` de l'instance.
+2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+   tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
+3. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
+   après la fusion.
+
+## Options écartées
+
+- **Une brique Instance** (quatre endroits, une table) : une table sans usage, une couche Nuxt pour un en-tête.
+- **Debussy installé en outil global** (`uv tool`) : la version qui tourne ne serait plus versionnée avec l'instance.
+- **Deux checkouts côte à côte** : la version de Debussy dépendrait de l'état d'un dossier, pas d'une épingle.
+- **L'état dans `<instance>/runtime/`** : sous le dossier de travail des sessions (voir D6).
+- **Le retard en commits de `v5`** : sans versions, ni l'instance ni le Directeur ne savent ce qu'ils prennent en mettant à jour.

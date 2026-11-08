@@ -27,6 +27,48 @@
         }
       }
     },
+    "/instance": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Show",
+        "operationId": "show_instance_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/About"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/update": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Check",
+        "operationId": "check_instance_update_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sessions": {
       "get": {
         "tags": [
@@ -93,6 +135,36 @@
               "type": "boolean",
               "default": false,
               "title": "All"
+            }
+          },
+          {
+            "name": "roots",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Roots"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "started",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "asc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Asc"
             }
           },
           {
@@ -540,10 +612,306 @@
           }
         }
       }
+    },
+    "/cards": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "List Cards",
+        "operationId": "list_cards_cards_get",
+        "parameters": [
+          {
+            "name": "board",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Board"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 0,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardListing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Create Card",
+        "operationId": "create_card_cards_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCard"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Get Card",
+        "operationId": "get_card_cards__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Delete Card",
+        "operationId": "delete_card_cards__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/state": {
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Set Card State",
+        "operationId": "set_card_state_cards__id__state_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/To"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "About": {
+        "properties": {
+          "debussy": {
+            "type": "string",
+            "title": "Debussy"
+          },
+          "checkout": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "path"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "debussy",
+          "instance"
+        ],
+        "title": "About",
+        "description": "What runs: Debussy's version, and the instance it runs for (None: Debussy runs bare, as for its own tests)."
+      },
       "AccessView": {
         "properties": {
           "mode": {
@@ -627,6 +995,109 @@
           "paused"
         ],
         "title": "Capacity"
+      },
+      "CardDetail": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardView"
+          },
+          "journal": {
+            "items": {
+              "$ref": "#/components/schemas/EntryView"
+            },
+            "type": "array",
+            "title": "Journal"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionView"
+            },
+            "type": "array",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card",
+          "journal",
+          "sessions"
+        ],
+        "title": "CardDetail",
+        "description": "A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too)."
+      },
+      "CardListing": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardView"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards",
+          "total"
+        ],
+        "title": "CardListing"
+      },
+      "CardView": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "brief": {
+            "type": "string",
+            "title": "Brief",
+            "default": ""
+          },
+          "board": {
+            "type": "string",
+            "title": "Board",
+            "default": ""
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "default": ""
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "requester": {
+            "type": "string",
+            "title": "Requester",
+            "default": "director"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "brief",
+          "board",
+          "state",
+          "created_at",
+          "updated_at",
+          "requester"
+        ],
+        "title": "CardView"
       },
       "ChangeView": {
         "properties": {
@@ -714,6 +1185,24 @@
         ],
         "title": "ContextView"
       },
+      "Deleted": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "Deleted"
+      },
       "Detail": {
         "properties": {
           "session": {
@@ -762,6 +1251,53 @@
           "max"
         ]
       },
+      "EntryKind": {
+        "type": "string",
+        "enum": [
+          "created",
+          "state"
+        ]
+      },
+      "EntryView": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "kind",
+          "text"
+        ],
+        "title": "EntryView"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -774,6 +1310,57 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Instance": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "format": "path",
+            "title": "Folder"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder",
+          "id",
+          "name",
+          "version"
+        ],
+        "title": "Instance"
       },
       "Listing": {
         "properties": {
@@ -791,13 +1378,22 @@
             "type": "integer",
             "title": "Total",
             "default": 0
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary",
+            "default": {
+              "statuses": {},
+              "spent_day": 0.0,
+              "spent_week": 0.0
+            }
           }
         },
         "type": "object",
         "required": [
           "sessions",
           "capacity",
-          "total"
+          "total",
+          "summary"
         ],
         "title": "Listing"
       },
@@ -857,6 +1453,36 @@
           "run"
         ],
         "title": "MessageView"
+      },
+      "NewCard": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "brief": {
+            "type": "string",
+            "title": "Brief",
+            "default": ""
+          },
+          "board": {
+            "type": "string",
+            "title": "Board",
+            "default": ""
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "NewCard",
+        "description": "What a card is created with. Its board is fixed then; its state may be given (a word), or left for later."
       },
       "RunStatus": {
         "type": "string",
@@ -1062,6 +1688,11 @@
             "title": "Pending",
             "default": 0
           },
+          "sub_sessions": {
+            "type": "integer",
+            "title": "Sub Sessions",
+            "default": 0
+          },
           "archived": {
             "type": "boolean",
             "title": "Archived",
@@ -1093,6 +1724,7 @@
           "cost_usd",
           "runs",
           "pending",
+          "sub_sessions",
           "archived",
           "archived_reason"
         ],
@@ -1207,6 +1839,36 @@
         ],
         "title": "Stopped"
       },
+      "Summary": {
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Statuses",
+            "default": {}
+          },
+          "spent_day": {
+            "type": "number",
+            "title": "Spent Day",
+            "default": 0.0
+          },
+          "spent_week": {
+            "type": "number",
+            "title": "Spent Week",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "statuses",
+          "spent_day",
+          "spent_week"
+        ],
+        "title": "Summary",
+        "description": "The state of the sessions, whatever a list narrows: how many not archived are in each status, what the runs of the last day\nand of the last week cost."
+      },
       "Tell": {
         "properties": {
           "name": {
@@ -1235,6 +1897,19 @@
           "text"
         ],
         "title": "Tell"
+      },
+      "To": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "title": "To"
       },
       "Told": {
         "properties": {
@@ -1813,6 +2488,55 @@
           "result"
         ],
         "title": "TreeRun"
+      },
+      "UpdateCheck": {
+        "properties": {
+          "running": {
+            "type": "string",
+            "title": "Running"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "behind": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Behind"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At"
+          },
+          "up_to_date": {
+            "type": "boolean",
+            "title": "Up To Date",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "running",
+          "latest",
+          "behind",
+          "source",
+          "checked_at",
+          "up_to_date"
+        ],
+        "title": "UpdateCheck"
       },
       "ValidationError": {
         "properties": {

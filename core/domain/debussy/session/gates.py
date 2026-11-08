@@ -40,7 +40,7 @@ type Verdict = Go | Held | Refused
 
 
 def _paused(f: Facts) -> Refused | None:
-    return Refused("PAUSE", "Debussy est en pause (operating/PAUSE)") if f.paused else None
+    return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)") if f.paused else None
 
 
 def _capacity(f: Facts) -> Held | None:

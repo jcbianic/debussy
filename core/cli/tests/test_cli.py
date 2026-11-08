@@ -1,9 +1,12 @@
 import json
+import sys
 
 import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import not_found
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
@@ -278,10 +281,13 @@ def start_cmd(monkeypatch, tmp_path, fake, *args, up=None):
 
 
 def verb(monkeypatch, tmp_path, fake, *args, up=None):
-    """A verb of no brick, on a checkout in `tmp_path`, a FakeStack, and `up` the pid of a running `debussy start` (None: nothing up)."""
-    from debussy.kernel.settings import Settings
-
-    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
+    and `up` the pid of a running `debussy start` (None: nothing up)."""
+    demo = tmp_path / "demo"
+    demo.mkdir(exist_ok=True)
+    (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
     monkeypatch.setattr(stack, "running", lambda s: up)
     return run.invoke(debussy.app, list(args))
@@ -580,3 +586,207 @@ def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
     assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
     assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
     assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2
+
+
+# ---- instance
+
+
+def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "debussy 0.0.0" in r.output and "instance - (none" in r.output
+    assert f"state {tmp_path / 'runtime'}" in r.output
+
+
+def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\nicon = "logo.svg"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icon logo.svg" in r.output
+    assert "state /st/debussy/mauricio" in r.output
+    j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
+    assert j["debussy"] == "0.0.0" and j["instance"]["id"] == "mauricio"
+
+
+def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
+    (tmp_path / "debussy.toml").write_text("[instance]\nid = 'Bad Id'\n")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({}, cwd=tmp_path))
+    r = invoke(world, monkeypatch, "instance", "show")
+    assert r.exit_code == 2 and "BAD_INSTANCE" in r.output
+
+
+# ---- update check, apply
+
+
+def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
+    assert "nothing published yet" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0"]
+    assert "up to date (latest 0.0.0)" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0", "0.2.0", "0.1.0"]
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
+    j = json.loads(invoke(world, monkeypatch, "update", "check", "--json").output)
+    assert j["behind"] == ["0.1.0", "0.2.0"] and j["up_to_date"] is False
+
+
+def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
+    def down(url):
+        raise not_found("UPSTREAM", f"{url}: unreachable")
+
+    world.updates._tags = down
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 1 and "UPSTREAM" in r.output
+
+
+def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
+    fake = FakeStack()
+    assert verb(monkeypatch, tmp_path, fake, "update", "apply").exit_code == 0
+    assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
+
+
+def installed_verb(monkeypatch, tmp_path, fake, *args):
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/mauricio`, its state in `tmp_path/state`."""
+    folder = tmp_path / "mauricio"
+    folder.mkdir(exist_ok=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "stack", lambda s: fake)
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args))
+
+
+def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkeypatch, tmp_path):
+    src = tmp_path / "wheel"
+    (src / "app").mkdir(parents=True)
+    (src / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", src)
+    fake = FakeStack()
+    r = installed_verb(monkeypatch, tmp_path, fake, "start")
+    assert r.exit_code == 0 and f"laid out in {tmp_path / 'state' / 'console'}" in r.output
+    assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
+
+
+def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(monkeypatch, tmp_path):
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "start", "--dev")
+    assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "update", "apply")
+    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    assert installed_verb(monkeypatch, tmp_path, FakeStack(), "test").exit_code == 1
+
+
+# ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
+
+
+def bare(monkeypatch, tmp_path, *args, tty=False, input=None, here=None):
+    """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`,
+    the state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+    home, here = tmp_path / "home", here or tmp_path / "work"
+    home.mkdir(exist_ok=True)
+    here.mkdir(parents=True, exist_ok=True)
+    monkeypatch.chdir(here)
+    env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "interactive", lambda: tty)
+    monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args), input=input)
+
+
+def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Mauricio", "--product", "libon/Libon-Tempo", "--folder", "mauricio")
+    folder = tmp_path / "work" / "mauricio"
+    assert r.exit_code == 0, r.output
+    assert f"instance mauricio (Mauricio) created in {folder}: debussy.toml, pyproject.toml, .git; product libon/Libon-Tempo" in r.output
+    assert 'tag = "v0.0.0"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
+
+
+def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(monkeypatch, tmp_path):
+    assert bare(monkeypatch, tmp_path, "instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
+    r = bare(monkeypatch, tmp_path, "instance", "init", tty=True, input="\nacme/app\n\n")
+    assert r.exit_code == 0 and "instance work (work) created" in r.output  # the folder's name, by default
+
+
+def test_instance_init_is_refused_in_debussy_s_checkout(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "x", "--product", "a/b", here=tmp_path / "home" / "core")
+    assert r.exit_code == 2 and "IN_CHECKOUT" in r.output and not (tmp_path / "home" / "core" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_and_nobody_to_ask_does_not_start(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start")
+    assert r.exit_code == 1 and "no instance in" in r.output and "debussy instance init" in r.output
+    assert not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_offers_one_then_starts_for_it(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="y\nDémo\nacme/app\n\n")
+    assert r.exit_code == 0, r.output
+    assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
+    assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
+
+
+def test_a_person_answers_only_on_a_terminal(monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert wiring.interactive() is False
+
+
+def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, here=tmp_path / "home")
+    assert r.exit_code == 1 and "Debussy's checkout holds none" in r.output
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="n\n")
+    assert r.exit_code == 1 and not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_says_first_which_debussy_runs_and_for_which_instance(monkeypatch, tmp_path):
+    r = start_cmd(monkeypatch, tmp_path, FakeStack())
+    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy 0.0.0 (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
+
+
+def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    (work / "notes").mkdir(parents=True)
+    (work / "a.txt").write_text("x")
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="\n")
+    assert r.exit_code == 1 and "which holds 2 entries already. Create one here anyway? [y/N]" in r.output
+    assert not (work / "debussy.toml").exists()
+
+
+def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_says_yes(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "a.txt").write_text("x")
+    args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
+    r = bare(monkeypatch, tmp_path, *args)  # nobody to ask: no repository in a folder that holds files
+    assert r.exit_code == 0 and ".git" not in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\nn\n")  # not a dev instance, then no repository
+    assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="\ny\n")
+    assert r.exit_code == 0 and (work / ".git").is_dir()
+
+
+def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
+    pin = (tmp_path / "work" / "pyproject.toml").read_text()
+    assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
+    assert (
+        "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
+    )
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
+    assert 'tag = "v0.0.0"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+
+
+def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path):
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
+    monkeypatch.setattr(wiring, "interactive", lambda: False)
+    r = run.invoke(debussy.app, ["instance", "init", "--name", "Dev", "--product", "a/b", "--dev"])
+    assert r.exit_code == 2 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()
