@@ -23,6 +23,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
@@ -181,20 +182,42 @@ class Sessions:
             return Detail.traced(detail, workspace.facts(x.entry.cwd), tr.digest([(r.n, traces[r.id]) for r in runs]))
 
     def list(
-        self, *, status: str = "", owner: str = "", role: str = "", thread: str = "", archived: bool | None = False, limit: int = 0
+        self,
+        *,
+        status: str = "",
+        owner: str = "",
+        role: str = "",
+        thread: str = "",
+        archived: bool | None = False,
+        query: str = "",
+        limit: int = 0,
+        offset: int = 0,
     ) -> Listing:
-        """The sessions, newest first, narrowed by what is given. By default the ones not archived; `archived=None` for all."""
+        """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
+        searched in the name, id, folder, role, thread and owner. By default the ones not archived; `archived=None` for all. A page:
+        `limit` sessions (0: all) after `offset` skipped some; `total` says how many match, whatever the page."""
         with self._lock:
-            if status and status not in d.SESSION_STATUSES:
-                raise invalid("STATUS", f"status: one of {'|'.join(d.SESSION_STATUSES)}, not {status!r}")
-            found = self._store.listed(
-                status=status, owner=self._owner(owner) if owner else None, role=role, thread=thread, archived=archived, limit=limit
-            )
+            groups = d.STATUS_GROUPS
+            if status and status not in d.SESSION_STATUSES and status not in groups:
+                raise invalid("STATUS", f"status: one of {'|'.join([*d.SESSION_STATUSES, *groups])}, not {status!r}")
+            if limit < 0 or offset < 0:
+                raise invalid("PAGE", f"limit and offset are counts of sessions: {limit}, {offset}")
+            narrowed: dict[str, Any] = {
+                "status": "" if status in groups else status,
+                "statuses": groups.get(status, ()),
+                "owner": self._owner(owner) if owner else None,
+                "role": role,
+                "thread": thread,
+                "archived": archived,
+                "query": query,
+            }
+            found = self._store.listed(**narrowed, limit=limit, offset=offset)
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
                 capacity=Capacity(
                     running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=self._paused()
                 ),
+                total=self._store.counted(**narrowed),
             )
 
     def tree(self, key: str) -> Tree:

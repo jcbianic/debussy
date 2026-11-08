@@ -26,6 +26,8 @@ type Effort = Literal["", "low", "medium", "high", "xhigh", "max"]  # Claude Cod
 SESSION_STATUSES: tuple[SessionStatus, ...] = get_args(SessionStatus.__value__)
 LIVE: tuple[RunStatus, ...] = ("starting", "running")
 ENDED: tuple[RunStatus, ...] = ("done", "failed", "stopped", "lost")
+# What a read can ask for besides one status: the sessions still going (or about to), and the ones that are over.
+STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE), "ended": ENDED}
 OWNER_KINDS: tuple[OwnerKind, ...] = get_args(OwnerKind.__value__)
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 TITLE_MAX = 120  # a title is a few words on one line

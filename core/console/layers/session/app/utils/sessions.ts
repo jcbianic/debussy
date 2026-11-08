@@ -28,7 +28,7 @@ export interface Detail {
   workspace: WorkspaceView | null; changes: ChangeView[]; skills: SkillView[]; connectors: ConnectorView[]; access: AccessView | null; context: ContextView | null;
 }
 export interface Capacity { running: number; cap: number; waiting: number; paused: boolean }
-export interface Listing { sessions: SessionView[]; capacity: Capacity }
+export interface Listing { sessions: SessionView[]; capacity: Capacity; total: number }
 export interface Told { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; run: string; n: number; why: string }
 /** Le formulaire de création d'une session depuis la console. */
 export interface NewSession { name: string; text: string; cwd: string; model: string; effort: string; role: string; thread: string }
@@ -39,7 +39,7 @@ export interface NewSessionRequest { name: string; text: string; start: { cwd: s
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
 export const ENDED: readonly SessionStatus[] = ["done", "failed", "stopped", "lost"];
 export type StatusFilter = "all" | "ongoing" | "ended";
-export interface Filter { query?: string; status?: StatusFilter; showArchived?: boolean }
+export const STATUS_FILTERS: readonly StatusFilter[] = ["all", "ongoing", "ended"];
 
 /** Un formulaire de création vide. */
 export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
@@ -57,18 +57,49 @@ export const isOngoing = (status: SessionStatus) => ONGOING.includes(status);
 /** Un run tourne (donc « Arrêter » a quelque chose à interrompre) : une session en attente n'a pas encore de run. */
 export const isRunning = (status: SessionStatus) => status === "starting" || status === "running";
 
-/** Les sessions à montrer : les archivées seulement sur demande, un groupe de statuts, une recherche dans le nom, l'ID, l'owner, le rôle, le fil, le dossier. */
-export function filterSessions(all: SessionView[], o: Filter): SessionView[] {
-  const q = (o.query ?? "").trim().toLowerCase();
-  return all.filter((s) => {
-    if (s.archived && !o.showArchived) return false;
-    if (o.status === "ongoing" && !isOngoing(s.status)) return false;
-    if (o.status === "ended" && !ENDED.includes(s.status)) return false;
-    return !q || [s.name, s.id, s.owner, s.role, s.thread, s.cwd].some((v) => v.toLowerCase().includes(q));
-  });
+/** Les tailles de page proposées, et celle par défaut. */
+export const SIZES = [10, 25, 50] as const;
+export const DEFAULT_SIZE = 25;
+
+/** Ce que la liste montre : une recherche, un groupe de statuts, les archivées ou non, une page de `size` sessions. Il vit dans l'URL. */
+export interface TableState { q: string; status: StatusFilter; archived: boolean; page: number; size: number }
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+const first = (v: RouteQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
+
+/** L'état lu dans l'URL, sans rien exiger : une valeur étrange retombe sur le défaut. */
+export function parseTableState(query: RouteQuery): TableState {
+  const status = first(query.status) as StatusFilter;
+  const page = Number.parseInt(first(query.page), 10);
+  const size = Number.parseInt(first(query.size), 10);
+  return {
+    q: first(query.q).trim(),
+    status: STATUS_FILTERS.includes(status) ? status : "all",
+    archived: ["1", "true"].includes(first(query.archived)),
+    page: page >= 1 ? page : 1,
+    size: (SIZES as readonly number[]).includes(size) ? size : DEFAULT_SIZE,
+  };
 }
 
-/** La liste vide dit « aucune session » tant qu'aucun filtre ne la restreint, « aucune ne correspond » sinon. */
-export function isNarrowed(all: SessionView[], o: Filter): boolean {
-  return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showArchived && all.length > 0);
+/** Ce qui va dans l'URL : seulement ce qui n'est pas le défaut, pour qu'une liste simple ait une adresse simple. */
+export function toRouteQuery(s: TableState): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (s.q) out.q = s.q;
+  if (s.status !== "all") out.status = s.status;
+  if (s.archived) out.archived = "1";
+  if (s.page > 1) out.page = String(s.page);
+  if (s.size !== DEFAULT_SIZE) out.size = String(s.size);
+  return out;
 }
+
+/** Ce qu'on demande à la passerelle pour cette page : le décalage vient de la page et de la taille ; pas de statut quand « toutes ». */
+export function toListQuery(s: TableState): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  if (s.q) out.q = s.q;
+  if (s.status !== "all") out.status = s.status;
+  if (s.archived) out.all = true;
+  return { ...out, limit: s.size, offset: (s.page - 1) * s.size };
+}
+
+/** La liste est « filtrée » quand une recherche, un statut ou les archivées la restreignent (la page n'est pas un filtre). */
+export const isFiltered = (s: TableState) => !!s.q.trim() || s.status !== "all" || s.archived;

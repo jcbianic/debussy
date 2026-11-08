@@ -6,8 +6,8 @@ import type { Tree } from "../utils/sessionTree";
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
 
 export const useSessionsApi = () => ({
-  /** Toutes les sessions, archivées comprises : la liste filtre côté console. */
-  list: () => $fetch<Listing>("/api/sessions", { query: { all: true } }),
+  /** Une page de sessions (voir utils/sessions.ts, toListQuery), son total et la capacité de la passerelle. */
+  list: (query: Record<string, string | number | boolean> = {}) => $fetch<Listing>("/api/sessions", { query }),
   detail: (key: string) => $fetch<Detail>(at(key), { query: { full: true, steps: 0 } }),
   /** La famille d'une session : sa racine, ses sous-sessions, ce qui s'est dit. */
   tree: (key: string) => $fetch<Tree>(`${at(key)}/tree`),

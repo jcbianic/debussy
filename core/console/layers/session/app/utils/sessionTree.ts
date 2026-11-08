@@ -127,26 +127,37 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number)
 
 // ---------------------------------------------------------------- la géométrie de la séquence
 
-export const GEOMETRY = { colWidth: 168, top: 74, row: 60, left: 52 } as const;
+/** `colWidth` est la largeur d'une colonne quand la place ne manque pas ; avec une largeur donnée, les colonnes se resserrent jusqu'à
+ * `minColWidth` pour tenir, et au-delà le diagramme défile. */
+export const GEOMETRY = { colWidth: 168, minColWidth: 124, top: 74, row: 60, left: 52 } as const;
+/** Sous cette largeur de l'arbre, le panneau du lien n'est plus à côté du diagramme : c'est une feuille du bas. */
+export const BESIDE_MIN = 1000;
+const PANEL = 380 + 16;   // le panneau et l'espace qui le sépare du diagramme (.tree dans session.css)
+/** La place du diagramme dans un arbre de cette largeur (0 : inconnue, avant la première mesure). */
+export const sequenceWidth = (treeWidth: number) => (treeWidth >= BESIDE_MIN ? treeWidth - PANEL : treeWidth);
 
-export interface Column { id: string; name: string; role: string; title: string; x: number }
-export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string }
+export interface Column { id: string; name: string; role: string; title: string; head: string; x: number }
+/** `labelX` : l'étiquette d'un run est à gauche de sa barre, car les étiquettes des flèches partent de sa droite. */
+export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string; labelX: number }
 export interface Arrow {
   id: string; pair: number; kind: "msg" | "result"; from: string; to: string; x1: number; x2: number; y: number;
   label: string; sub: string; side: boolean; role: string; time: string;
 }
-export interface Layout { width: number; height: number; columns: Column[]; bars: Bar[]; arrows: Arrow[] }
+export interface Layout { width: number; height: number; colWidth: number; columns: Column[]; bars: Bar[]; arrows: Arrow[] }
 
 const truncate = (s: string, room: number) => (s.length > room ? `${s.slice(0, Math.max(8, room - 1))}…` : s);
 const firstLine = (s: string) => s.split("\n", 1)[0] ?? "";
 
 /** La séquence : une colonne par partie (le Directeur, les sessions de l'arbre en profondeur d'abord, puis ceux qui parlent de l'extérieur),
  * une rangée par événement (un message dit, ou le résultat d'un run d'une sous-session) dans l'ordre du temps ; les runs sont des barres
- * d'activation placées par interpolation entre les rangées, la barre d'un run qui tourne est ouverte. `now` (ms) date les attentes. */
-export function sequence(tree: Tree, pairs: Pair[], now?: number): Layout {
-  const { colWidth, top, row, left } = GEOMETRY;
+ * d'activation placées par interpolation entre les rangées, la barre d'un run qui tourne est ouverte. `now` (ms) date les attentes ;
+ * `width` (px), la place du diagramme : les colonnes se resserrent pour y tenir (voir GEOMETRY). */
+export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number): Layout {
+  const { top, row, left } = GEOMETRY;
   const who = partiesOf(tree);
   const ids = [DIRECTOR, ...tree.sessions.map((s) => s.id), ...[...who.values()].filter((p) => p.id !== DIRECTOR && !p.inTree).map((p) => p.id)];
+  const fit = width ? Math.floor((width - left - 10) / ids.length) : GEOMETRY.colWidth;
+  const colWidth = Math.max(GEOMETRY.minColWidth, Math.min(GEOMETRY.colWidth, fit));
   const cx = (id: string) => left + ids.indexOf(id) * colWidth + colWidth / 2;
   const inTree = new Set(tree.sessions.map((s) => s.id));
   type Event = { at: string; kind: "msg"; m: TreeMessage } | { at: string; kind: "result"; s: TreeNode; r: TreeRun };
@@ -165,18 +176,18 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number): Layout {
     }
     return ys[ys.length - 1]! + row * Math.min(1, (t - times[times.length - 1]!) / 3000);
   };
-  const width = left + ids.length * colWidth + 10;
+  const total = left + ids.length * colWidth + 10;
   const height = (ys.length ? ys[ys.length - 1]! : top) + row + 10;
 
   const columns = ids.map((id): Column => {
     const p = who.get(id)!;
-    return { id, name: p.name, role: roleKey(p.role), title: p.title, x: cx(id) };
+    return { id, name: p.name, role: roleKey(p.role), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), x: cx(id) };
   });
   const bars = tree.sessions.flatMap((s) =>
     s.runs.map((r): Bar => {
       const y1 = yAt(ms(r.started_at));
       const open = r.ended_at === null;
-      return { session: s.id, n: r.n, x: cx(s.id), y1, y2: open ? height - 6 : yAt(ms(r.ended_at!)), open, label: `r${r.n}` };
+      return { session: s.id, n: r.n, x: cx(s.id), y1, y2: open ? height - 6 : yAt(ms(r.ended_at!)), open, label: `r${r.n}`, labelX: cx(s.id) - 9 };
     }),
   );
   const arrows = events.map((e, i): Arrow => {
@@ -184,7 +195,7 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number): Layout {
     const to = e.kind === "msg" ? e.m.session : e.s.owner;
     const dir = cx(to) > cx(from) ? 1 : -1;
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;
-    const room = Math.floor(Math.abs(x2 - x1) / 6.1);
+    const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);   // 24 px laissés à l'arrivée, pour l'étiquette du run qui y est (labelX)
     const text = e.kind === "msg" ? firstLine(e.m.body) : `résultat r${e.r.n} : ${firstLine(e.r.result)}`;
     const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, now)}` : "";
     const index = pairIndex(pairs, from, to);
@@ -193,5 +204,5 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number): Layout {
       label: truncate(text, room), sub, side: pairs[index]?.kind === "side", role: roleKey(who.get(from)?.role ?? ""), time: hm(e.at),
     };
   });
-  return { width, height, columns, bars, arrows };
+  return { width: total, height, colWidth, columns, bars, arrows };
 }

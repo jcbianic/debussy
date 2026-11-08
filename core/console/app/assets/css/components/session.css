@@ -125,8 +125,9 @@
 .seq__hit[data-selected] .seq__label { font-weight: 700; }
 .seq__hit:hover .seq__arrow { stroke-width: 3; }
 
-/* SessionLinkPanel : à côté du diagramme sur un écran large (collé sous l'en-tête, son propre défilement) ; sur un écran étroit une
-   feuille fixée en bas, que le clic sur une flèche ouvre (`.tree[data-open]`) et que × ferme. */
+/* SessionLinkPanel : à côté du diagramme quand l'arbre est assez large (collé sous l'en-tête, son propre défilement) ; sinon
+   (`.tree[data-narrow]`, la page mesure l'arbre, voir BESIDE_MIN) une feuille fixée en bas, que le clic sur une flèche ouvre
+   (`.tree[data-open]`) et que × ferme. */
 .tree { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .linkpanel__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
@@ -143,12 +144,10 @@
 .linkpanel__wait[data-pending] { color: var(--sk-warn); font-weight: 600; }
 .linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
-@media (max-width: 1100px) {
-  .tree { display: block; }
-  .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-radius) var(--sk-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
-  .tree[data-open] .linkpanel { display: flex; }
-  .linkpanel__close { display: block; }
-}
+.tree[data-narrow] { display: block; }
+.tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-radius) var(--sk-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+.tree[data-narrow][data-open] .linkpanel { display: flex; }
+.tree[data-narrow] .linkpanel__close { display: block; }
 
 /* SessionTitle : le titre d'une session sous son nom, et son édition sur place. */
 .sess-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; }
@@ -158,5 +157,5 @@
 .sess-title__input { flex: 1; min-width: 200px; }
 .sess-title__failure { color: var(--sk-bad); font-size: 13px; }
 
-/* L'arbre, sous le message et le rail : une section repliable qui prend toute la largeur de la page. */
+/* L'arbre, sous la messagerie : une section repliable. */
 .tree-fold { margin-top: 24px; }

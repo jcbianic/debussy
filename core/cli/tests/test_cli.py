@@ -558,3 +558,14 @@ def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refus
     assert r.exit_code == 3 and "NOT_YOURS" in r.output and world.sessions.get("beta").session.title == ""
     assert b.name == "beta"
     assert invoke(world, monkeypatch, "session", "annotate", "--title", "x").exit_code == 3  # no session to speak of
+
+
+def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
+    for n in ("a", "b", "c", "d"):
+        start(world, name=n, cwd=f"/work/{n}")
+    out = invoke(world, monkeypatch, "session", "list", "--limit", "2", "--offset", "1").output
+    assert "c " in out and "b " in out and " a " not in out and "showing 2 of 4" in out
+    assert "d " in invoke(world, monkeypatch, "session", "list", "--query", "/work/d").output
+    assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
+    assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
+    assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2

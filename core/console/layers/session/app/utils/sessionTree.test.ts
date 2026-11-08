@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPairs, countsText, GEOMETRY, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, roleKey, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, roleKey, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
@@ -129,7 +129,7 @@ test("labels carry the first line of the message, the result is prefixed, the su
   assert.equal(by("m3").sub, "r1 → lu 10:06 par r1 (+3 min)");
   assert.equal(by("m5").sub, "r1 → en attente · 3 min");
   assert.equal(by("m1").sub, "lu par r1");
-  assert.equal(by("ia-r1").label, "résultat r1 : A est faite");
+  assert.match(by("ia-r1").label, /^résultat r1 : A est/);   // prefixed, cut short of the run label at its arrival
   assert.equal(by("ia-r1").sub, "");
   assert.equal(by("m2").time, "10:02");
 });
@@ -176,4 +176,32 @@ test("a tree with no event still has a layout", () => {
   assert.equal(l.arrows.length, 0);
   assert.equal(l.columns.length, 2);
   assert.ok(l.height > GEOMETRY.top);
+});
+
+test("the columns tighten to fit the width they are given, down to a floor, then the diagram scrolls", () => {
+  const { colWidth, minColWidth, left } = GEOMETRY;
+  const wide = sequence(tree, buildPairs(tree), NOW, 2000);
+  assert.equal(wide.colWidth, colWidth);   // room to spare: the full width, never wider
+  const fit = sequence(tree, buildPairs(tree), NOW, 900);
+  assert.ok(fit.colWidth < colWidth && fit.width <= 900, "six columns tighten to hold in 900 px");
+  assert.equal(fit.colWidth, Math.floor((900 - left - 10) / 6));
+  const tight = sequence(tree, buildPairs(tree), NOW, 300);
+  assert.equal(tight.colWidth, minColWidth);   // no narrower than the floor: beyond it, it scrolls
+  assert.ok(tight.width > 300);
+  assert.ok(fit.columns.every((c) => c.head.length <= Math.floor((fit.colWidth - 24) / 6.4)), "a title is cut to its column");
+});
+
+test("a run's label sits left of its bar, where the arrows' labels never start", () => {
+  const l = sequence(tree, buildPairs(tree), NOW);
+  for (const b of l.bars) assert.ok(b.labelX < b.x - 6, `r${b.n} of ${b.session}`);
+  for (const a of l.arrows) {
+    const start = Math.min(a.x1, a.x2) + 4;   // where its label and sub-label begin: just right of the left end's bar
+    for (const b of l.bars) if (Math.abs(b.x - start) < 20) assert.ok(start > b.labelX + 8, "the left end's run label is on the other side of its bar");
+  }
+});
+
+test("the panel is beside the diagram only when the tree is wide enough; the diagram has what the panel leaves", () => {
+  assert.equal(sequenceWidth(0), 0);
+  assert.equal(sequenceWidth(BESIDE_MIN - 1), BESIDE_MIN - 1);
+  assert.equal(sequenceWidth(1400), 1400 - 396);
 });

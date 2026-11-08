@@ -224,3 +224,18 @@ def test_annotate_changes_the_title_and_maps_its_errors(world):
     assert c.post("/sessions/alpha/annotate", json={"title": ""}).json()["title"] == ""
     assert c.post("/sessions/alpha/annotate", json={"title": "a\nb"}).status_code == 422
     assert c.post("/sessions/ghost/annotate", json={"title": "x"}).status_code == 404
+
+
+def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
+    c = client(world)
+    for n in "abcde":
+        c.post("/sessions", json={"name": n, "text": "x", "start": {"cwd": f"/work/{n}"}})
+    page = c.get("/sessions", params={"limit": 2, "offset": 2}).json()
+    assert [s["name"] for s in page["sessions"]] == ["c", "b"] and page["total"] == 5
+    assert c.get("/sessions", params={"q": "/work/d"}).json()["total"] == 1
+    assert c.get("/sessions", params={"status": "ongoing"}).json()["total"] == 5
+    assert c.get("/sessions", params={"status": "ended"}).json()["total"] == 0
+    assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
+    assert c.get("/sessions", params={"limit": -1}).status_code == 422
+    assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
+    assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()

@@ -41,7 +41,15 @@ test("a component that fetches, navigates or calls a brick's composable is refus
 
 test("a presenter with props and emits passes; a page may orchestrate", async () => {
   assert.deepEqual(await eslintRules("layers/session/app/components/session/Good.vue", vue("defineProps<{ name: string }>();\ndefineEmits<{ go: [] }>();", "<button @click=\"$emit('go')\">{{ name }}</button>")), []);
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<p>{{ listing }}</p>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
+});
+
+test("a brick's page draws itself in <AppPage>, never in its own frame", async () => {
+  for (const template of ['<div class="page"><p>x</p></div>', "<AppPage><BasePageHeader><template #title>x</template></BasePageHeader></AppPage>"]) {
+    assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
+  }
+  assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
 test("the shell names no brick, except the layout", async () => {

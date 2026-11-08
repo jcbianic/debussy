@@ -247,6 +247,56 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
+test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const gap = () => page.evaluate(() => {
+    const main = document.querySelector("#main").getBoundingClientRect();
+    return main.right - document.querySelector(".page").getBoundingClientRect().right;
+  });
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    assert.equal(await gap(), 0);
+    await page.goto(`${BASE}/sessions`);
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await gap(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("on a phone the rail is a panel: hidden, opened from the header, closed by its cross, the scrim or Escape", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = page.locator("[data-test=page-rail]");
+  const open = page.locator("[data-test=aside-open]");
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    assert.equal(await open.getAttribute("aria-expanded"), "true");
+    await rail.getByText("Environnement").waitFor();
+    await rail.getByRole("button", { name: "Fermer le panneau" }).click();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await page.locator(".page__scrim").click({ position: { x: 10, y: 400 } });
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await rail.waitFor({ state: "hidden" });
+    await page.goto(`${BASE}/sessions`);   // a page without a rail has no button
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await open.count(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  await page.goto(`${BASE}/sessions/demo`);   // wide again: the rail is a column beside the chat, and no button
+  await rail.waitFor({ state: "visible" });
+  assert.equal(await open.count(), 0);
+});
+
 test("the skin is chosen in the header and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
   assert.equal(await skin(), "strip");
@@ -273,6 +323,7 @@ test("a session created without a name gets one, with the chosen model and effor
 });
 
 test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
+  await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
   await page.goto(BASE);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "Orchestre.\nDELEGATE name=sous-a title=Tranche A : le store role=implementer brief=Écris la tranche A : le store, avec ses tests.\nMerci.");
@@ -294,7 +345,11 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   // the panel is beside the diagram, not below it
   const [seq, panel] = await Promise.all([page.locator("[data-test=sequence]").boundingBox(), page.locator("[data-test=link-panel]").boundingBox()]);
   assert.ok(panel.x >= seq.x + seq.width - 1 && Math.abs(panel.y - seq.y) < 40);
+  // every column is in view: the diagram tightens its columns to the room the panel leaves
+  const svg = await page.locator("[data-test=sequence] svg").boundingBox();
+  assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
   await page.getByText("Réponse à : Écris la tranche A").waitFor({ timeout: 30000 });
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
@@ -326,6 +381,37 @@ test("the title is edited from the page header and the tree shows the new one", 
   await page.fill("[data-test=title-input]", "");
   await page.click("[data-test=title-save]");
   await page.getByText("sans titre").waitFor();
+});
+
+test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
+  const api = `http://127.0.0.1:${GATEWAY}`;
+  for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)
+    const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
+    assert.equal(r.status, 201);
+  }
+  const { total } = await (await fetch(`${api}/sessions?limit=1`)).json();
+  assert.ok(total > 10);
+  const rows = page.locator("[data-test=session-row]");
+  const range = page.locator("[data-test=range]");
+  await page.goto(`${BASE}/sessions?size=10`);
+  await range.waitFor();
+  assert.equal((await range.innerText()).trim(), `1–10 sur ${total}`);
+  assert.equal(await rows.count(), 10);
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await page.waitForURL(/page=2/);
+  await page.waitForFunction((t) => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–") && document.querySelectorAll("[data-test=session-row]").length === Math.min(10, t - 10), total);
+  await page.reload();   // the page is in the address: a reload keeps it
+  await page.waitForFunction(() => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–"));
+  await page.fill("[data-test=search]", "pg-07");   // a search goes back to the first page, and is in the address too
+  await page.waitForURL(/q=pg-07/);
+  assert.ok(!page.url().includes("page="));
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 1);
+  assert.equal((await range.innerText()).trim(), "1–1 sur 1");
+  await page.fill("[data-test=search]", "");
+  await page.waitForFunction(() => !location.search.includes("q="));
+  await page.locator(".pager__size select").selectOption("50");
+  await page.waitForURL(/size=50/);
+  await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

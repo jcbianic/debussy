@@ -1,6 +1,7 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
-GET  /sessions?status=&owner=&role=&thread=&all=   the sessions (all: archived ones too) and the capacity
+GET  /sessions?status=&owner=&role=&thread=&q=&all=&limit=&offset=   a page of sessions (status: one, or ongoing | ended; q: a search;
+                                                                    all: archived ones too; limit: 50, at most 200), the total, the capacity
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
 GET  /sessions/{key}?steps=N&full=                    one session; full: what its runs did (tools, files changed, skills, connectors, context)
 GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom
@@ -37,8 +38,19 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/sessions", tags=["sessions"])
 
     @r.get("", response_model=Listing)
-    def list_sessions(status: str = "", owner: str = "", role: str = "", thread: str = "", all: bool = Query(False)) -> Listing:
-        return bricks().sessions.list(status=status, owner=owner, role=role, thread=thread, archived=None if all else False)
+    def list_sessions(
+        status: str = "",
+        owner: str = "",
+        role: str = "",
+        thread: str = "",
+        q: str = "",
+        all: bool = Query(False),
+        limit: int = Query(50, ge=0, le=200),
+        offset: int = Query(0, ge=0),
+    ) -> Listing:
+        return bricks().sessions.list(
+            status=status, owner=owner, role=role, thread=thread, archived=None if all else False, query=q, limit=limit, offset=offset
+        )
 
     @r.post("", response_model=Told, status_code=201)
     def create_session(body: Tell) -> Told:
