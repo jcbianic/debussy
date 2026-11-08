@@ -1,7 +1,8 @@
 # Le DAG d'une session : sous-sessions et liens
 
-**Statut** : proposition (2026-11-08), à confirmer par le Directeur. Rien n'est implémenté ; les mots proposés n'entrent dans
-`docs/GLOSSARY.md` et la décision de placement dans un ADR qu'après son accord.
+**Statut** : accepté (2026-11-08, le Directeur : « go pour le plan »). Le placement est l'ADR 0015 ; *sous-session*, *lien*, *titre*
+et *rôle* sont au glossaire. Le rendu console retenu est la **séquence** (variante C du prototype,
+https://claude.ai/artifact/MXcj2jSDvrH4zdWKCaGvHH), avec le panneau du lien **à côté** du diagramme, pas dessous.
 
 **La demande.** Voir le DAG d'une session : la session maîtresse, les sous-sessions qu'elle démarre, et sur chaque lien **le message
 exact** envoyé, celui qui revient, et tous les messages échangés entre la mère et l'enfant. C'est d'abord une **lecture** (CLI,
@@ -198,35 +199,30 @@ l'ordre : `[10:02] card-12 (run 1) → impl-12-a (run 1)`, puis le texte exact ;
 
 `GET /sessions/{key}/tree` rend le `Tree`. C'est une route de plus dans `debussy_gateway/session.py`, sans rien ailleurs.
 
-### Console (couche `layers/session/`)
+### Console (couche `layers/session/`) : la séquence
 
-```text
-            10:00        10:10         10:20          10:30         10:40
-Directeur   ●─────┐
-card-12     ▕██ run 1 ███████████▏      ▕██ run 2 █████▏
-              │ brief    │ brief           ▲ résultat (pointillé)
-po-12         └─▶▕█ run 1 █▏┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
-impl-12-a                └─▶▕██ run 1 ████▏▕█ run 2 ▏
-rev-12-a                              └─▶ (attend 6 min)
-```
+Retenue après prototype (variante C) : une **ligne de vie par session**, le temps vers le bas.
 
-- **Couloirs** : le Directeur en haut, puis chaque session de l'arbre en profondeur d'abord, indentée, avec son titre et son rôle (le
-  rôle colore le couloir, par un jeton de skin). Un couloir « ailleurs » s'ajoute s'il en faut un.
-- **Nœuds** : les runs, en bandes de leur début à leur fin, ouvertes s'ils tournent. Les bandes de run et les reprises de la V4
-  deviennent les bandes d'un couloir.
-- **Arêtes** : un message va du run qui l'a dit au run qui l'a lu. S'il attend encore, la flèche s'arrête sur le couloir, avec la
-  durée de l'attente (de `at` à `delivered_at`), comme les attentes de la V4. Le résultat d'un run d'une sous-session est une flèche
-  en pointillés vers sa mère, avec le libellé « résultat ».
-- **Le panneau d'un lien** (le *bottom sheet* de la V4, repris) : tous les messages de la mère vers l'enfant et de l'enfant vers la
-  mère, et les résultats, dans l'ordre, avec leur texte exact et entier ; ◀ ▶ passe d'un lien à l'autre. Un clic sur un couloir
-  mène à la page de la session.
-- **Où** : une section « Arbre » dans `pages/sessions/[name].vue`, montrée dès que l'arbre a plus d'une session ; dans la liste, un
-  repère sur les sessions qui ont des sous-sessions.
-- **Rangement** (ADR 0014 D6) : `utils/sessionTree.ts`, la géométrie pure, testée par `node --test`, qui reprend `sessionDag.ts` de
-  la V4 sans les stades ; `composables/useSessionTree.ts`, la lecture relue tant qu'un run tourne ; les présentateurs
-  `components/session/Tree.vue` (le SVG, qui émet `select`) et `components/session/LinkSheet.vue` ; les classes dans
-  `app/assets/css/components/session.css`. Quand la carte dessinera le même DAG avec ses stades, le dessin passera dans
-  `components/base/`. C'est sa deuxième utilisation, pas avant.
+- **Colonnes** : le Directeur, puis chaque session de l'arbre en profondeur d'abord ; en tête de colonne, le nom, le rôle (sa couleur,
+  par un jeton de skin) et le titre. Une colonne « ailleurs » s'ajoute pour un expéditeur hors de l'arbre.
+- **Rangées** : un événement par rangée (un message dit, ou le résultat d'un run d'une sous-session), dans l'ordre du temps, l'heure
+  dans la marge. Les runs sont des barres d'activation sur leur colonne, placées par interpolation entre les rangées ; un run qui tourne
+  a une barre ouverte en pointillés.
+- **Flèches** : un message est une flèche horizontale de l'expéditeur au destinataire, avec **la première ligne de son texte écrite
+  dessus** et, dessous, `r3 → lu par r1`, ou `lu 14:45 par r2 (+15 min)`, ou `en attente · 2 min`. Le résultat d'un run d'une
+  sous-session est une flèche en pointillés vers sa mère (`résultat r1 : …`). Un échange entre sœurs est une flèche tiretée.
+- **Le panneau du lien est à côté, pas dessous** (le défaut du prototype : tout en bas, il était inatteignable). Sur un écran large,
+  le diagramme à gauche (défilement horizontal s'il le faut) et le panneau à droite, `position: sticky` sous l'en-tête, avec son propre
+  défilement : il reste en vue quelle que soit la rangée cliquée. Sur un écran étroit, le panneau est une feuille du bas, fixée, qui
+  s'ouvre au clic sur une flèche et se ferme par Échap ou ×. Un clic sur une flèche choisit le lien (ou l'échange) et **met le message
+  cliqué en évidence et en vue** dans le panneau ; les flèches des autres liens s'estompent. ◀ ▶ passe d'un lien à l'autre. Le panneau
+  dit tout le lien, mot pour mot : chaque message (heure, `expéditeur · run n → destinataire · run m`, l'attente) et chaque résultat.
+- **Où** : une section « Arbre » dans `pages/sessions/[name].vue`, montrée dès que l'arbre a plus d'une session.
+- **Rangement** (ADR 0014 D6) : `utils/sessionTree.ts`, le modèle et la géométrie purs (colonnes, rangées, `yAt`, flèches, les paires
+  et leurs échanges), testés par `node --test` ; `composables/useSessionTree.ts`, la lecture relue tant qu'un run de l'arbre tourne ;
+  les présentateurs `components/session/Sequence.vue` (le SVG, qui émet `select`) et `components/session/LinkPanel.vue` ; les
+  classes dans `app/assets/css/components/session.css`, les couleurs par jetons de skin. Quand la carte dessinera le même DAG avec ses
+  stades, le dessin passera dans `components/base/` (sa deuxième utilisation).
 
 ## 6. Ce qui n'est pas dans cette proposition
 
@@ -242,19 +238,24 @@ rev-12-a                              └─▶ (attend 6 min)
 - **Les droits fins et les limites de profondeur** : l'étape des permissions (ADR 0011). Le plafond de runs vivants s'applique déjà
   aux sous-sessions.
 
-## 7. Questions au Directeur
+## 7. Décisions (2026-11-08)
 
-1. **Module privé de Session, pas brique** (section 3) : d'accord ? Si oui, c'est un ADR court (placement et raison).
-2. **L'arbre suit le propriétaire**, pas le demandeur (une session créée par l'orchestrateur pour la carte n'est pas sa
-   sous-session) ?
-3. **Titre modifiable par un verbe `annotate`, rôle fixé à la création** ? Ou les deux modifiables ? Ou rien après la création ?
-4. **Le retour automatique** (section 6) : un ticket à part, ou dès cette tranche ?
+1. **Module privé de Session, pas brique** : oui (« go pour le plan ») ; ADR 0015.
+2. **L'arbre suit le propriétaire** : la recommandation est prise par défaut (une session créée pour une carte est à la carte) ; à
+   revoir avec la brique Carte.
+3. **Titre et rôle** : donnés à la création (`--title`, `--role`). Le verbe `annotate` (changer le titre après coup) n'est **pas** dans
+   cette tranche : il attend la réponse du Directeur, puisqu'il amende la liste des verbes de l'ADR 0013.
+4. **Le retour automatique** : hors de cette tranche, un ticket et un ADR à part.
+5. **Rendu** : la séquence (variante C), le panneau à côté ; le CLI `debussy session tree` (le nom du CLI est `session`, au singulier,
+   comme ses autres verbes).
 
-## 8. Tranches, si c'est oui
+## 8. Tranches
 
-1. **Registre et domaine** : les migrations (`title`, `role`, propriétaire et expéditeur par id), `Start.title`/`role`,
-   `Sessions.tree`, `session/tree.py` ; leurs tests à travers `Sessions`.
-2. **CLI et passerelle** : `session tell --title --role`, `session tree [--links]`, `GET /sessions/{key}/tree` ; leurs tests.
-3. **Console** : la section « Arbre », la géométrie, le panneau d'un lien ; tests `node --test`, et un e2e avec le faux `claude`
-   (`console/e2e/fake-claude.py`) qui crée une sous-session.
-4. **Si la question 3 dit oui** : `annotate`.
+1. **Registre et domaine** : la migration 3 (`sessions.title`, `sessions.role` ; le propriétaire et l'expéditeur par id, les lignes
+   existantes récrites quand le nom se résout), `Caller.session` = l'id (une seule correction, `caller_of`), les noms résolus à la
+   lecture dans les vues existantes (elles montrent toujours des noms), `Start.title`/`role`, `Sessions.tree`, `session/tree.py` ;
+   leurs tests à travers `Sessions`.
+2. **CLI et passerelle** : `session tell --title --role`, `session tree [--name] [--links] [--json]`, `GET /sessions/{key}/tree` ;
+   leurs tests.
+3. **Console** : la section « Arbre » en séquence, le panneau du lien à côté ; tests `node --test`, et un e2e où le faux `claude`
+   (`console/e2e/fake-claude.py`) crée une sous-session.
