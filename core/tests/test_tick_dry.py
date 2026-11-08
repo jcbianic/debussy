@@ -376,19 +376,19 @@ class TickDryRun(unittest.TestCase):
         os.utime(warned, (time.time() - 25 * 3600,) * 2)
         self.assertIn("    act: write runtime/mailboxes/governor/<now>-disk.md", self.disk_lines(10))
 
-    def test_no_improve_skips_landing(self):
-        """operating/NO_IMPROVE (Director, 2026-10-08): no landing; without the file it is due; the tick has no improve-queue and no
+    def test_no_improve_skips_the_pr_step(self):
+        """operating/NO_IMPROVE (Director, 2026-10-08): no product PR; without the file it is due; the tick has no improve-queue and no
         instance-PR step any more, a queued Go or not."""
         queue = self.home / "runtime/improve-queue"
         queue.mkdir(parents=True)
         (queue / "2026-10-08-d1").write_text("2026-10-08T09:00:00+00:00\n")
         text = "\n".join(self.dry("--dry-run"))
-        self.assertIn("2c land: the longest-waiting ready improve-* branch", text)
+        self.assertIn("2c pr: the ready cards that have a context (a PR to its pr_target)", text)
         self.assertNotIn("improve-queue", text)
         (self.home / "operating/NO_IMPROVE").write_text("Debussy\n")
         lines = self.dry("--dry-run")
         text = "\n".join(lines)
-        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c pr: skipped (operating/NO_IMPROVE)"):
+        for step in ("2c pr: skipped (operating/NO_IMPROVE)",):
             self.assertIn(step, lines)
         self.assertNotIn("improve-queue", text)
         self.assertEqual(self.steps(lines), ["1", "1b", "2", "2b", "2c", "3", "3'", "3''", "3'''", "4", "4b",

@@ -370,15 +370,14 @@ class Nudge(Verbs):
 
     def test_a_rebase_is_the_ticks_short_session_on_the_cards_worktree(self):
         run = self.stuck()
-        self.put("runtime/land/improve-c1", "2 abc 1")
         done = self.call("rebase", card="c1")
         self.assertEqual(done.code, 0, done)
         [r] = self.rebases()
         self.assertEqual((r.role, r.cwd, r.running), ("card-rebase-c1", str(self.home / ".worktrees/improve-c1"), True))
         text = self.agent.launches[-1][0].prompt_file.read_text()
-        from guildery.service import _tick_land
-        self.assertEqual(text.rstrip(), _tick_land.REBASE)                 # the tick's own text, not a copy
-        self.assertEqual((self.record(r.id)["budget_usd"], self.record(r.id)["scope"].get("dept")), (_tick_land.REBASE_USD, None))
+        from guildery.service import supervise_verbs
+        self.assertEqual(text.rstrip(), supervise_verbs.REBASE)            # the verb's own text, not a copy
+        self.assertEqual(self.record(r.id)["budget_usd"], supervise_verbs.REBASE_USD)
         self.assertEqual(self.resumes(), [])                   # the card's own session is not touched
         self.assertEqual(self.told(run), [])
         last = self.ledger()[-1]
@@ -552,45 +551,6 @@ class Retry(Verbs):
         self.assertEqual(self.call("retry", self.bm, card="c2").code, 0)
         self.assertEqual(json.loads((self.home / "runtime/cards/c2.retry").read_text())["by"], "boardmaster")
 
-
-class Reland(Verbs):
-    MARK = "runtime/land/improve-c1"
-
-    def stuck(self, mark="4 " + "a" * 40 + " 0\n"):
-        """c1 is ready and its landing was refused with exit 4 (the home's changes conflict): class land-stuck."""
-        self.card("c1", run=False)
-        self.line("c1", "ready")
-        self.put(self.MARK, mark)
-
-    def test_a_reland_clears_the_marker_and_opens_no_session(self):
-        self.stuck()
-        before = len(self.svc.list(settle=False))
-        done = self.call("reland", card="c1")
-        self.assertEqual(done.code, 0, done)
-        self.assertFalse((self.home / self.MARK).exists())
-        self.assertEqual(len(self.svc.list(settle=False)), before)
-        self.assertEqual(self.ledger()[-1]["result"], "ok was 4")
-
-    def test_a_moving_card_takes_no_reland(self):
-        self.card()
-        self.put(self.MARK, "4 " + "a" * 40 + " 0\n")
-        self.refused("reland", card="c1")
-        self.assertTrue((self.home / self.MARK).exists())
-
-    def test_a_marker_that_is_not_a_4_stays(self):
-        self.stuck("3 " + "a" * 40 + " 2\n")
-        os.utime(self.home / self.MARK, (NOW.timestamp() - 7200,) * 2)
-        self.assertIn("exit 4", self.refused("reland", card="c1").reason)
-
-    def test_the_board_master_may_not_even_with_acts_on(self):
-        self.stuck()
-        self.assertIn("task-master", self.refused("reland", self.bm, card="c1").reason)
-
-    def test_no_improve_holds_it(self):
-        self.stuck()
-        self.put("operating/NO_IMPROVE", "pause\n")
-        self.assertIn("NO_IMPROVE", self.refused("reland", card="c1").reason)
-        self.assertTrue((self.home / self.MARK).exists())
 
 
 class Stop(Verbs):
@@ -1164,13 +1124,10 @@ class ProductBoard(Verbs):
     def test_its_task_master_looks_at_it(self):
         self.assertEqual(self.call("look", self.ink, card="i1").code, 0)
 
-    def test_rebase_and_reland_are_refused_on_it(self):
-        self.put("runtime/land/improve-i1", "4 " + "a" * 40 + " 0\n")
+    def test_rebase_is_refused_on_it(self):
         told = self.home / "runtime/tell"
-        for verb in ("rebase", "reland"):
-            self.assertIn("product card", self.refused(verb, self.ink, card="i1").reason)
+        self.assertIn("product card", self.refused("rebase", self.ink, card="i1").reason)
         self.assertFalse(told.exists())
-        self.assertTrue((self.home / "runtime/land/improve-i1").exists())
 
     def test_its_task_master_escalates_to_the_inklyne_board_master_not_the_self_one(self):
         self.assertEqual(self.call("escalate", self.ink, text="i1 bloquée").code, 0)

@@ -36,12 +36,11 @@ class Boards(unittest.TestCase):
         self.assertEqual(supervise_caps.BM_BOARDS, ("self", "inklyne"))
         self.assertEqual([supervise_caps.bm_of(b) for b in ("self", "inklyne")], ["boardmaster", "boardmaster-inklyne"])
 
-    def test_rebase_and_reland_are_refused_on_a_product_card_naming_the_draft_pr(self):
-        for verb, cls in (("rebase", supervise_caps.REBASE[0]), ("reland", "land-stuck")):
+    def test_rebase_is_refused_on_a_product_card_naming_the_draft_pr(self):
+        for verb, cls in (("rebase", supervise_caps.REBASE[0]),):
             with self.subTest(verb=verb):
                 why = refusal(verb, cls=cls, by="tm-inklyne-1", card_board="inklyne")
                 self.assertIn("draft PR", why)
-                self.assertIn("bin/land", why)
                 self.assertEqual(refusal(verb, cls=cls, card_board="self"), "")
                 self.assertEqual(refusal(verb, cls=cls), "")
 
@@ -61,7 +60,7 @@ class Roles(unittest.TestCase):
             with self.subTest(verb=verb):
                 self.assertEqual(refusal(verb, kind="tm", cls="restarts-spent"), "")
                 self.assertEqual(refusal(verb, kind="boardmaster", by="boardmaster", cls="restarts-spent"), "")
-        for verb, cls in (("nudge", "moving"), ("rebase", "land-stuck"), ("stop", "run-silent"), ("grant", "budget"), ("escalate", "")):
+        for verb, cls in (("nudge", "moving"), ("rebase", "blocked"), ("stop", "run-silent"), ("grant", "budget"), ("escalate", "")):
             with self.subTest(verb=verb):
                 self.assertEqual(refusal(verb, cls=cls), "")
                 self.assertIn("task-master", refusal(verb, kind="boardmaster", by="boardmaster", cls=cls))
@@ -86,7 +85,7 @@ class Roles(unittest.TestCase):
 
 class Classes(unittest.TestCase):
     def test_a_nudge_wants_a_card_a_task_master_can_move(self):
-        for cls in ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving"):
+        for cls in ("blocked", "restarts-spent", "run-silent", "stopped", "restarting", "moving"):
             with self.subTest(cls=cls):
                 self.assertEqual(refusal("nudge", cls=cls), "")
         for cls in ("awaiting-director", "director-overdue", "landing", "held", "later", "budget"):
@@ -94,13 +93,8 @@ class Classes(unittest.TestCase):
                 self.assertIn(cls, refusal("nudge", cls=cls))
                 self.assertIn(cls, refusal("rebase", cls=cls))
 
-    def test_reland_wants_a_land_stuck_card_and_a_task_master(self):
-        self.assertEqual(refusal("reland", cls="land-stuck"), "")
-        self.assertIn("task-master", refusal("reland", kind="boardmaster", by="boardmaster", cls="land-stuck"))
-        self.assertIn("moving", refusal("reland", cls="moving"))
-
     def test_a_rebase_wants_a_card_with_no_run_to_wait_for(self):
-        for cls in ("blocked", "restarts-spent", "land-stuck", "stopped"):
+        for cls in ("blocked", "restarts-spent", "stopped"):
             with self.subTest(cls=cls):
                 self.assertEqual(refusal("rebase", cls=cls), "")
         for cls in ("run-silent", "restarting", "moving"):   # a run goes or the tick starts one: two sessions would write the branch
@@ -149,12 +143,6 @@ class Caps(unittest.TestCase):
         self.assertIn("2 per card per day", refusal("stop", two, cls="run-silent", episode="c1:run-silent:R3"))
         old = [line("stop", card="c1", episode=f"c1:run-silent:R{n}", at="2026-11-04T12:00:00+01:00") for n in (1, 2)]
         self.assertEqual(refusal("stop", old, cls="run-silent", episode="c1:run-silent:R3"), "")
-
-    def test_reland_once_per_episode_and_twice_per_card_per_day(self):
-        one = [line("reland", card="c1", episode="c1:land-stuck:L1")]
-        self.assertIn("1 per episode", refusal("reland", one, cls="land-stuck", episode="c1:land-stuck:L1"))
-        two = one + [line("reland", card="c1", episode="c1:land-stuck:L2")]
-        self.assertIn("2 per card per day", refusal("reland", two, cls="land-stuck", episode="c1:land-stuck:L3"))
 
     def test_one_grant_per_card_for_its_lifetime(self):
         long_ago = [line("grant", card="c1", episode="c1:budget:R1", at="2026-10-01T12:00:00+02:00")]

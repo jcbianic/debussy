@@ -164,14 +164,6 @@ class GatherState(Gather):
         self.line(cid, "build", 60, worktree="w", branch=f"improve-{cid}")
         self.line(cid, "ready", 55)
 
-    def test_a_land_refusal_spent_and_unchanged_for_31_min_is_land_stuck(self):
-        self.card()
-        self.ready()
-        self.put_run(status="done")
-        self.write("runtime/land/improve-c1", "3 abcdef 2\n", 31)
-        s = self.scan()["c1"]
-        self.assertEqual((s.card_class.cls, s.signals.land_refusal), ("land-stuck", (3, 2)))
-
     def test_a_land_ok_after_the_build_closes_the_card(self):
         self.card()
         self.ready()

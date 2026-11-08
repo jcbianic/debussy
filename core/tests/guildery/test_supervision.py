@@ -105,21 +105,10 @@ class LadderTest(unittest.TestCase):
     def test_a_stopped_run_of_a_card_that_waits_takes_the_wait(self):
         self.assertEqual(cls(idle(status="stopped", journal=journal(ask("q1", 5)))), "awaiting-director")
 
-    def test_a_refusal_unchanged_past_the_threshold_is_land_stuck(self):
+    def test_a_ready_card_is_landing_until_its_agent_delivers_it(self):
         ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
-        c = supervision.classify(idle(journal=ready, land_refusal=(3, 2), land_since=ago(31)), TH, NOW)
-        self.assertEqual((c.cls, c.judgment), ("land-stuck", True))
-
-    def test_a_refusal_4_is_land_stuck_at_once(self):
-        ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
-        c = supervision.classify(idle(journal=ready, land_refusal=(4, 0), land_since=ago(1)), TH, NOW)
-        self.assertEqual((c.cls, c.judgment), ("land-stuck", True))
-
-    def test_a_retrying_or_recent_refusal_is_landing(self):
-        ready = journal({"kind": "build", "worktree": "w", "branch": "improve-c1", "ago": 60}, {"kind": "ready", "ago": 50})
-        for refusal, since in (((1, 0), 31), ((3, 0), 31), ((3, 1), 31), ((2, 0), 10)):
-            self.assertEqual(cls(idle(journal=ready, land_refusal=refusal, land_since=ago(since))), "landing", refusal)
         self.assertEqual(cls(idle(journal=ready)), "landing")
+        self.assertEqual(cls(idle(journal=ready, landed=True)), "closed")
 
     def test_an_overdue_wait_is_director_overdue_only_while_he_is_active(self):
         waits = journal(ask("q2", 41))
@@ -141,7 +130,7 @@ class LadderTest(unittest.TestCase):
         self.assertEqual(cls(Signals(card="c1", journal=journal())), "restarting")
 
     def test_every_class_is_named_once_in_ladder_order(self):
-        self.assertEqual(len(supervision.CLASSES), 14)
+        self.assertEqual(len(supervision.CLASSES), 13)
         self.assertEqual(supervision.CLASSES.index("stopped"), supervision.CLASSES.index("restarts-spent") + 1)
         self.assertTrue(set(supervision.JUDGMENT) <= set(supervision.CLASSES))
 
@@ -223,9 +212,8 @@ class WaitTest(unittest.TestCase):
 
 class PinnedTest(unittest.TestCase):
     def test_the_tick_constants_it_copies_are_the_ticks(self):
-        from guildery.service import _tick_cards, _tick_land
+        from guildery.service import _tick_cards
         self.assertEqual(supervision.AUTO_TRIES, _tick_cards.CARD_AUTO_TRIES)
-        self.assertEqual(supervision.LAND_RETRIES, _tick_land.LAND_RETRIES)
 
     def test_both_supervisors_and_the_panel_share_one_failures_count(self):
         # review 3 S1.6: the panel's `down` used the task-master's FAILURES for the Board Master too
@@ -244,8 +232,8 @@ class ConfTest(unittest.TestCase):
 
     def test_the_real_file_sets_the_defaults(self):
         s = self.settings()
-        self.assertEqual([s.get(k) for k in ("SUP_SILENT_MIN", "SUP_TOOL_MIN", "SUP_HELD_MIN", "SUP_LAND_MIN", "SUP_WAIT_MIN")],
-                         ["20", "45", "60", "30", "30"])
+        self.assertEqual([s.get(k) for k in ("SUP_SILENT_MIN", "SUP_TOOL_MIN", "SUP_HELD_MIN", "SUP_WAIT_MIN")],
+                         ["20", "45", "60", "30"])
         self.assertEqual(Thresholds.of(s.number), Thresholds())
 
     def test_the_environment_overrides_a_threshold(self):
