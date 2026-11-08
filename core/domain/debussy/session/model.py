@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid, not_found, refused
 
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
 type SessionStatus = Literal["held", "starting", "running", "done", "failed", "stopped", "lost"]
@@ -166,7 +166,7 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
         raise invalid("NAME", "donnez un nom (--name), ou de quoi démarrer une session (--create)")
     if found is not None and not (starting and found.archived and found.name == name):
         if starting:
-            raise invalid("EXISTS", f"{name!r} existe déjà : les options de démarrage ne valent qu'à la création")
+            raise refused("EXISTS", f"{name!r} existe déjà : les options de démarrage ne valent qu'à la création")
         return found
     if not starting:
         raise not_found("UNKNOWN", f"pas de session {name!r} : donnez de quoi la démarrer (--create, --cwd, --model…)")

@@ -42,7 +42,7 @@ def test_create_starts_the_author_session_and_check_reads_a_file(world, monkeypa
     f.write_text("depuis un fichier")
     assert board(world, monkeypatch, "create", "--id", "autre", "--brief-file", str(f)).exit_code == 0
     assert "depuis un fichier" in world.sessions.get("author-autre").messages[0].body
-    assert board(world, monkeypatch, "create", "--id", "flux").exit_code == 2  # being created
+    assert board(world, monkeypatch, "create", "--id", "flux").exit_code == 3  # being created
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
     assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux »: todo → doing (born in todo)"

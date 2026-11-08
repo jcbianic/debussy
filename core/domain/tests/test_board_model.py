@@ -163,7 +163,7 @@ def test_a_card_enters_a_declared_state_from_where_the_board_allows():
 def test_a_card_is_refused_with_the_reason(state, to, code, why):
     with pytest.raises(DomainError) as e:
         m.admit(m.parse(FULL), state, to)
-    assert e.value.kind == Kind.INVALID and e.value.code == code and why in e.value.why
+    assert e.value.kind == (Kind.INVALID if code == "STATE" else Kind.REFUSED) and e.value.code == code and why in e.value.why
 
 
 def test_a_stray_card_may_always_go_back_to_where_a_card_is_born():

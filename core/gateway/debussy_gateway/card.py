@@ -5,7 +5,7 @@ POST   /cards                                   {title, brief?, board?, state?} 
 GET    /cards/board/{board}                     a board's cards in its columns, each with its moves: every other state, and why refused
 GET    /cards/{id}                              one card: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word
-DELETE /cards/{id}                              the card and its journal; 422 while a session is owned by it"""
+DELETE /cards/{id}                              the card and its journal; 409 while a session is owned by it"""
 
 from __future__ import annotations
 

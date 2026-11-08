@@ -87,4 +87,4 @@ def test_refusals_are_exit_codes(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "deux mots").exit_code == 2
     world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1")))
     r = card(world, monkeypatch, "delete", "--id", "1")
-    assert r.exit_code == 2 and "HAS_SESSIONS" in r.output
+    assert r.exit_code == 3 and "HAS_SESSIONS" in r.output

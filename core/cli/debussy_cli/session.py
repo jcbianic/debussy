@@ -34,7 +34,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import invalid, not_found
 from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output
@@ -89,7 +89,7 @@ def show(
     """A session: its owner, requester, role, thread, runs, messages, latest steps."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
 
     def text(d: Detail) -> str:
         s = d.session
@@ -121,7 +121,7 @@ def trace(name: Name = "", as_json: Json = False) -> None:
     """What a session's runs did: where it works, files changed, skills, connectors, tools, context, and each run's tools."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
 
     def text(t: Trace) -> str:
         w = t.workspace
@@ -188,7 +188,7 @@ def tree(
     """The family of a session: its root and every sub-session below, with what was said between them."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
     output(wiring.debussy().sessions.tree(target), as_json, lambda t: tree_text(t, links))
 
 
@@ -275,7 +275,7 @@ def annotate(
     """Change a session's title: nothing else, and it never wakes the session."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
     if title is None:
         raise invalid("TITLE", "give --title (empty clears it)")
     debussy = wiring.debussy()

@@ -49,7 +49,7 @@ def test_errors_map_to_http(world):
 def test_creating_reuses_the_name_of_an_archived_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
-    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422  # not archived
+    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 409  # not archived
     c.post("/sessions/alpha/archive")
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 201
 

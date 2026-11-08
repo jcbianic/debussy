@@ -169,7 +169,7 @@ from = ["doing"]
         ("done", "on n'entre dans done que depuis doing, pas depuis todo"),
     ]
     assert kind_of(lambda: world.cards.set_state(c, "nowhere")) == (Kind.INVALID, "STATE")
-    assert kind_of(lambda: world.cards.set_state(c, "done")) == (Kind.INVALID, "FROM")
+    assert kind_of(lambda: world.cards.set_state(c, "done")) == (Kind.REFUSED, "FROM")
     assert world.cards.set_state(c, "doing").state == "doing"
     assert world.cards.set_state(c, "done").state == "done"
     assert [e.text for e in world.cards.get(c).journal if e.kind == "state"] == ["todo", "doing", "done"]
@@ -234,5 +234,5 @@ def test_a_card_that_owns_a_session_is_not_deleted(world):
     c = card(world)
     world.sessions.tell(Tell(name="orch", text="x", start=Start(owner=f"card:{c.id}")))
     world.sessions.archive("orch")  # archived, the session still points to its card
-    assert kind_of(lambda: world.cards.delete(str(c.id))) == (Kind.INVALID, "HAS_SESSIONS")
+    assert kind_of(lambda: world.cards.delete(str(c.id))) == (Kind.REFUSED, "HAS_SESSIONS")
     assert world.cards.get(str(c.id)).card.title == c.title

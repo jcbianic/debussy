@@ -45,7 +45,7 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a board: its file's name, `board:<id>` as an owner
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type (a card's word)
@@ -139,7 +139,7 @@ def admit(d: Definition, state: str, to: str) -> None:
     if s.sources is not None and state not in s.sources and not (stray and to == d.start):
         whence = state or "sans état"
         back = f" ; hors du board, une carte revient d'abord à {d.start}" if stray else ""
-        raise invalid("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}{back}")
+        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}{back}")
 
 
 def moves(d: Definition, state: str) -> tuple[tuple[State, str], ...]:

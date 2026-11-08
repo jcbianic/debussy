@@ -55,4 +55,4 @@ def test_errors_map_to_http(world):
     c.post("/cards", json={"title": "T"})
     c.post("/cards", json={"title": "U"})
     r = c.delete("/cards/2")
-    assert r.status_code == 422 and r.json()["code"] == "HAS_SESSIONS"
+    assert r.status_code == 409 and r.json()["code"] == "HAS_SESSIONS"

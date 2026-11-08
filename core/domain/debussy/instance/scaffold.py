@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import invalid, refused
 from debussy.kernel.instance import FILE, PRODUCT, Instance, read
 
 FIRST_VERSION = "0.1.0"
@@ -33,7 +33,7 @@ def slug(name: str) -> str:
 
 def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str, checkout: Path | None = None) -> Created:
     if (folder / FILE).exists():
-        raise invalid("EXISTS", f"{folder / FILE}: an instance is defined there already")
+        raise refused("EXISTS", f"{folder / FILE}: an instance is defined there already")
     if not (id_ := slug(name)):
         raise invalid("BAD_INSTANCE", f"{name!r}: a name needs a letter or a digit")
     if not PRODUCT.fullmatch(product):
