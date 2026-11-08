@@ -1,0 +1,132 @@
+"""views: the requests and the views of the Board brick, as pydantic models: what crosses its interface. The CLI prints them, the
+gateway serves them as JSON, the console mirrors them (`core/console/layers/board/app/utils/boards.ts`). A malformed request is a
+`pydantic.ValidationError` (the edges make it exit 2, HTTP 422), before the brick is reached."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from debussy.board import model as d
+from debussy.board.store import BoardEntry
+from debussy.session import SessionView
+
+type FileStatus = Literal["same", "changed", "invalid", "missing"]
+
+
+class NewBoard(BaseModel):
+    """What a board is created with: its id (its file's name, fixed), and either its definition (the text of its file) or a name, from
+    which the starter definition is written."""
+
+    id: str = Field(min_length=1)
+    name: str = ""  # with no definition: the starter's name (default: the id)
+    definition: str = ""  # the text of its file; empty: the starter
+
+
+class StateView(BaseModel):
+    id: str
+    label: str
+    start: bool = False  # where a card of the board is born
+    sources: list[str] | None = None  # `from`: the states a card may come from; None: any
+    when: str = ""  # what must hold to enter, in words; empty: nothing
+
+    @classmethod
+    def of(cls, s: d.State, start: str) -> StateView:
+        return cls(
+            id=s.id,
+            label=s.label,
+            start=s.id == start,
+            sources=list(s.sources) if s.sources is not None else None,
+            when=d.describe(s.when) if s.when is not None else "",
+        )
+
+
+class ColumnView(BaseModel):
+    id: str
+    label: str
+    states: list[str]
+
+
+class ArtifactTypeView(BaseModel):
+    id: str
+    label: str
+
+
+class MasterView(BaseModel):
+    model: str = ""
+    instructions: str = ""
+
+
+class BoardView(BaseModel):
+    """A board: who made it and when, and its active definition as the core reads it."""
+
+    id: str
+    name: str
+    description: str = ""
+    created_at: str
+    updated_at: str
+    requester: str = "director"
+    start: str
+    states: list[StateView]
+    columns: list[ColumnView]
+    artifacts: list[ArtifactTypeView] = []
+    master: MasterView = MasterView()
+
+    @classmethod
+    def of(cls, b: BoardEntry, x: d.Definition) -> BoardView:
+        return cls(
+            id=b.id,
+            name=x.name,
+            description=x.description,
+            created_at=b.created_at,
+            updated_at=b.updated_at,
+            requester=f"{b.requester.kind}:{b.requester.ref}" if b.requester.ref else b.requester.kind,
+            start=x.start,
+            states=[StateView.of(s, x.start) for s in x.states],
+            columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
+            master=MasterView(model=x.master.model, instructions=x.master.instructions),
+        )
+
+
+class FileView(BaseModel):
+    """The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the
+    board stays on its active definition; `problem` says why), `missing`."""
+
+    path: str
+    status: FileStatus
+    problem: str = ""
+    text: str = ""  # what the file holds ("" when missing)
+
+
+class BoardDetail(BaseModel):
+    """A board, the text of its active definition, its file, and the sessions it owns (newest first, archived ones too), its master
+    among them."""
+
+    board: BoardView
+    definition: str
+    file: FileView
+    master: SessionView | None = None
+    sessions: list[SessionView] = []
+
+
+class Unloaded(BaseModel):
+    """A file of the boards' folder that is no board yet: its definition is invalid (`problem`), or its name is no board's id."""
+
+    id: str
+    path: str
+    problem: str
+
+
+class BoardListing(BaseModel):
+    boards: list[BoardView]  # the page asked for, by id
+    total: int = 0  # how many boards match, whatever the page
+    unloaded: list[Unloaded] = []
+
+
+class Synced(BaseModel):
+    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted."""
+
+    registered: list[str] = []
+    adopted: list[str] = []

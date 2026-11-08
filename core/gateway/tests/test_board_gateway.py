@@ -1,0 +1,58 @@
+"""The Board brick over HTTP: each route calls `Boards`; refusals become 404, 422. A card moves on its board through `/cards`."""
+
+from fastapi.testclient import TestClient
+
+from debussy_gateway.app import create_app
+
+FLOW = '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+
+
+def client(world):
+    return TestClient(create_app(world.debussy, sweep_every=0))
+
+
+def test_create_list_detail_edit(world):
+    c = client(world)
+    r = c.post("/boards", json={"id": "livraison", "name": "Livraison"})
+    assert r.status_code == 201 and r.json()["name"] == "Livraison" and r.json()["start"] == "todo"
+    listing = c.get("/boards").json()
+    assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison" and listing["unloaded"] == []
+    d = c.get("/boards/livraison").json()
+    assert d["file"]["status"] == "same" and d["definition"].startswith("# Un board") and d["master"] is None
+    assert [s["id"] for s in d["board"]["states"]] == ["todo", "doing", "done"] and d["board"]["states"][0]["start"]
+    edited = c.put("/boards/livraison/definition", json={"text": FLOW})
+    assert edited.status_code == 200 and edited.json()["name"] == "Flux"
+    assert c.get("/boards", params={"q": "flu"}).json()["total"] == 1
+
+
+def test_a_card_moves_on_its_board_and_is_refused_what_the_board_does_not_allow(world):
+    c = client(world)
+    c.post("/boards", json={"id": "flux", "definition": FLOW})
+    card = c.post("/cards", json={"title": "T", "board": "flux"}).json()
+    assert card["state"] == "todo"
+    refused = c.post(f"/cards/{card['id']}/state", json={"to": "done"})
+    assert refused.status_code == 422 and refused.json()["code"] == "FROM"
+    assert c.post(f"/cards/{card['id']}/state", json={"to": "doing"}).json()["state"] == "doing"
+    assert [x["id"] for x in c.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
+
+
+def test_the_master_is_told_through_its_board(world):
+    c = client(world)
+    c.post("/boards", json={"id": "b"})
+    told = c.post("/boards/b/master", json={"text": "Où en est-on ?"}).json()
+    assert (told["outcome"], told["name"]) == ("started", "master-b")
+    assert c.get("/boards/b").json()["master"]["name"] == "master-b"
+
+
+def test_errors_map_to_http(world):
+    c = client(world)
+    assert c.get("/boards/absent").status_code == 404
+    assert c.post("/boards", json={"id": ""}).status_code == 422
+    assert c.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
+    c.post("/boards", json={"id": "b"})
+    assert c.post("/boards", json={"id": "b"}).json()["code"] == "EXISTS"
+    bad = c.put("/boards/b/definition", json={"text": "[board]\nname = 'x'\n"})
+    assert bad.status_code == 422 and bad.json()["code"] == "DEFINITION" and "au moins un état" in bad.json()["detail"]
+    assert c.put("/boards/b/definition", json={"text": ""}).status_code == 422
+    assert c.post("/boards/absent/master", json={"text": "x"}).status_code == 404
+    assert c.get("/boards", params={"limit": 500}).status_code == 422

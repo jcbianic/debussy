@@ -1,6 +1,6 @@
 // Le modèle de la brique Carte côté console, sans Vue ni Nuxt : les formes de la passerelle (elles miroitent
 // core/domain/debussy/card/views.py) et les règles d'affichage. Testé par `pnpm test`. Une carte est une coquille générique : son état
-// est un mot que la console montre tel quel, sans lui donner de sens (le board, plus tard, le fera).
+// est un mot que la console montre tel quel, sans lui donner de sens : c'est son board qui admet ou refuse un état (côté domaine), et la console montre son refus.
 
 export interface CardView { id: number; title: string; brief: string; board: string; state: string; created_at: string; updated_at: string; requester: string }
 export interface EntryView { id: number | null; at: string; actor: string; kind: "created" | "state"; text: string }

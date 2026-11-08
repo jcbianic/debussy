@@ -12,12 +12,13 @@ from debussy.session import SessionView
 
 
 class NewCard(BaseModel):
-    """What a card is created with. Its board is fixed then; its state may be given (a word), or left for later."""
+    """What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state
+    may be given (a word), or left for later."""
 
     title: str = Field(min_length=1)
     brief: str = ""  # what is asked, in free text
-    board: str = ""  # the board it sits on, by name; the Board brick will check it
-    state: str = ""  # its first state, a word the core does not interpret
+    board: str = ""  # the board it sits on, by id: it must exist
+    state: str = ""  # its first state, a word; on a board, its first state (the default)
 
 
 class CardView(BaseModel):

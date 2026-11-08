@@ -260,7 +260,11 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
     assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
     j = (
-        TestClient(create_app(Debussy(sessions=world.sessions, cards=world.cards, updates=world.updates, instance=i), sweep_every=0))
+        TestClient(
+            create_app(
+                Debussy(sessions=world.sessions, boards=world.boards, cards=world.cards, updates=world.updates, instance=i), sweep_every=0
+            )
+        )
         .get("/instance")
         .json()
     )

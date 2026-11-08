@@ -1,0 +1,186 @@
+"""service: `Boards`, the deep module of the Board brick. Its files, its table and its master sit behind its verbs:
+
+  create(req, caller)       a new board: its file written (the definition given, or the starter), its row in the ledger
+  edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
+  get(key)                  a board: its active definition, its file beside it, the sessions it owns and its master among them
+  list(query=)              the boards, by id, and the files of the folder that are no board yet (and why)
+  tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
+  sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
+
+and, for the Card brick, which asks its card's board before it writes a state:
+
+  first(board)              the state a card of the board is born in
+  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
+
+The file is what the Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
+mistake never leaves a board without its states. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE)."""
+
+from __future__ import annotations
+
+import builtins
+from collections.abc import Callable
+from functools import lru_cache
+
+from debussy.board import model as d
+from debussy.board.files import BoardFiles
+from debussy.board.store import BoardEntry, BoardStore
+from debussy.board.views import BoardDetail, BoardListing, BoardView, FileView, NewBoard, Synced, Unloaded
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.clock import now
+from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.sqlite import Ledger
+from debussy.session import Sessions, SessionView, Start, Tell, Told
+
+
+@lru_cache(maxsize=64)
+def _parsed(text: str) -> d.Definition:
+    """An active definition, read once: it was checked when it was adopted."""
+    return d.parse(text)
+
+
+class Boards:
+    def __init__(self, ledger: Ledger, sessions: Sessions, files: BoardFiles, *, cwd: str = "", clock: Callable[[], str] = now):
+        self._store, self._sessions, self._files, self._cwd, self._clock = BoardStore(ledger), sessions, files, cwd, clock
+        self._lock = ledger.lock
+
+    # ------------------------------------------------------------------------------------------------------------------ writes
+
+    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardView:
+        id = d.checked_id(req.id)
+        text = req.definition if req.definition.strip() else d.starter(req.name.strip() or id)
+        x = d.parse(text)
+        with self._lock, self._store.transaction():
+            if self._store.board(id) is not None or self._files.read(id) is not None:
+                raise invalid("EXISTS", f"le board {id} existe déjà ({self._files.path(id)})")
+            at = self._clock()
+            b = BoardEntry(id, x.name, text, at, at, caller)
+            self._store.add(b)
+            self._files.write(id, text)
+            return BoardView.of(b, x)
+
+    def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
+        del caller  # who edits is kept by the instance's repository, which versions the file
+        x = d.parse(text)
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            self._files.write(b.id, text)
+            if text != b.definition:
+                self._store.adopt(b.id, x.name, text, self._clock())
+            return BoardView.of(self._need(key), x)
+
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
+        """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
+        message starts it, with the board's instructions and a brief of the board before the message."""
+        with self._lock:
+            b = self._need(key)
+            master = self._master(self._owned(b.id))
+            if master is not None:
+                return self._sessions.tell(Tell(name=master.id, text=text), caller)
+            x = _parsed(b.definition)
+            start = Start(owner=f"board:{b.id}", role=d.MASTER_ROLE, title=f"Master du board {x.name}", model=x.master.model, cwd=self._cwd)
+            return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
+
+    def sync(self) -> Synced:
+        """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
+        differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent."""
+        caller = engine("sweep")
+        registered: builtins.list[str] = []
+        adopted: builtins.list[str] = []
+        with self._lock, self._store.transaction():
+            for id in self._files.ids():
+                text, b = self._files.read(id), self._store.board(id) if d.ID.fullmatch(id) else None
+                if text is None or not d.ID.fullmatch(id) or (b is not None and text == b.definition):
+                    continue
+                try:
+                    x = d.parse(text)
+                except DomainError:
+                    continue
+                at = self._clock()
+                if b is None:
+                    self._store.add(BoardEntry(id, x.name, text, at, at, caller))
+                    registered.append(id)
+                else:
+                    self._store.adopt(id, x.name, text, at)
+                    adopted.append(id)
+        return Synced(registered=registered, adopted=adopted)
+
+    # ------------------------------------------------------------------------------------------------------------------- reads
+
+    def get(self, key: str) -> BoardDetail:
+        with self._lock:
+            b = self._need(key)
+            owned = self._owned(b.id)
+            return BoardDetail(
+                board=BoardView.of(b, _parsed(b.definition)),
+                definition=b.definition,
+                file=self._file(b),
+                master=self._master(owned),
+                sessions=owned,
+            )
+
+    def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
+        """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
+        `offset` skipped; `total` says how many match. `unloaded`: the files of the folder that are no board (yet), and why."""
+        if limit < 0 or offset < 0:
+            raise invalid("PAGE", f"limit and offset are counts of boards: {limit}, {offset}")
+        with self._lock:
+            found = self._store.listed(query=query, limit=limit, offset=offset)
+            return BoardListing(
+                boards=[BoardView.of(b, _parsed(b.definition)) for b in found],
+                total=self._store.counted(query=query),
+                unloaded=self._unloaded(),
+            )
+
+    def first(self, board: str) -> str:
+        with self._lock:
+            return _parsed(self._need(board).definition).start
+
+    def admit(self, board: str, facts: d.Facts, to: str) -> None:
+        with self._lock:
+            d.admit(_parsed(self._need(board).definition), facts, to)
+
+    # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _need(self, key: str) -> BoardEntry:
+        b = self._store.board(d.key(key))
+        if b is None:
+            raise not_found("UNKNOWN", f"pas de board {key!r}")
+        return b
+
+    def _owned(self, id: str) -> builtins.list[SessionView]:
+        return self._sessions.list(owner=f"board:{id}", archived=None).sessions
+
+    @staticmethod
+    def _master(owned: builtins.list[SessionView]) -> SessionView | None:
+        """The board's master: its session in the role `board-master`, the one not archived first."""
+        masters = sorted((s for s in owned if s.role == d.MASTER_ROLE), key=lambda s: s.archived)
+        return masters[0] if masters else None
+
+    def _file(self, b: BoardEntry) -> FileView:
+        path, text = str(self._files.path(b.id)), self._files.read(b.id)
+        if text is None:
+            return FileView(path=path, status="missing")
+        if text == b.definition:
+            return FileView(path=path, status="same", text=text)
+        try:
+            d.parse(text)
+        except DomainError as e:
+            return FileView(path=path, status="invalid", problem=e.why, text=text)
+        return FileView(path=path, status="changed", text=text)
+
+    def _unloaded(self) -> builtins.list[Unloaded]:
+        known, found = self._store.ids(), []
+        for id in self._files.ids():
+            if id in known:
+                continue
+            path = str(self._files.path(id))
+            if not d.ID.fullmatch(id):
+                found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
+                continue
+            try:
+                d.parse(self._files.read(id) or "")
+            except DomainError as e:
+                found.append(Unloaded(id=id, path=path, problem=e.why))
+                continue
+            found.append(Unloaded(id=id, path=path, problem="valide : la prochaine passe du moteur l'enregistre"))
+        return found

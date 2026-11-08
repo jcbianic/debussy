@@ -6,7 +6,7 @@ list of what happened to it, the only truth). The sessions that work on it are t
 them is stored on the card.
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
-by the instance. Until the Board brick exists, any word is a state."""
+by the instance (the Board brick, which the service asks). On no board, any word is a state."""
 
 from __future__ import annotations
 

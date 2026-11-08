@@ -1,0 +1,78 @@
+# ADR 0016 — Le board : un fichier TOML de l'instance qui pilote, sa définition active dans le registre, la carte qui lui demande
+
+**Statut** : proposé (2026-11-08), à confirmer par le Directeur. Première livraison : la brique Board, ses quatre endroits, la grammaire
+de son fichier, les déplacements d'une carte jugés par son board, son master.
+
+La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
+son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier
+texte qui pilote** (fin du `board-self.yaml` qui décrit sans piloter) ; il déclare les états, les types d'artefact et, par état, des
+conditions d'entrée en quatre formes ; un board invalide est refusé au chargement et l'ancienne version valide reste active ; le board
+possède les sessions de ses superviseurs. Cet ADR fixe la forme du fichier et la place de la brique.
+
+## Les décisions
+
+**D1. Le fichier d'un board est du TOML, `boards/<id>.toml` dans le dépôt de l'instance.** Son id est le nom du fichier. TOML et non
+YAML : la bibliothèque standard le lit (`tomllib`, sans dépendance), la définition de l'instance l'est déjà (`debussy.toml`), et sa
+grammaire ne laisse pas de place aux ambiguïtés de YAML (types implicites, indentation). Le Directeur l'édite à la main, depuis la
+console (la page du board, onglet « Définition ») ou par `debussy board edit`. Sans instance, le dossier est `<runtime>/boards` ;
+`DEBUSSY_BOARDS` le nomme.
+
+**D2. La grammaire est fermée.** Toute clé est connue, une clé inconnue est une erreur (une faute de frappe ne passe pas en silence) :
+
+    [board]        name (requis), description
+    [[states]]     id (un mot, la valeur que l'état d'une carte prend), label, start = true, from = [états], when = condition
+    [[columns]]    id, label, states = [états]      facultatif ; sans : une colonne par état ; avec : chaque état dans une colonne
+    [[artifacts]]  id, label                        les types d'artefact que les cartes du board portent
+    [master]       model, instructions              la session que le board possède pour veiller sur lui
+
+Une carte naît dans le premier état (ou celui qui porte `start = true`). `from` dit d'où l'on peut entrer dans un état (sans : de
+partout). `when` dit ce qui doit tenir pour y entrer, dans les quatre formes de #136, combinables :
+
+    { artifact = "diff" }                 un artefact de ce type (déclaré dans [[artifacts]]) est sur la carte
+    { verdict = "go", by = "director" }   ce verdict a été posé (by : director | session | engine, facultatif)
+    { children = "done" }                 toutes les cartes enfants sont à cet état (vrai sans enfant)
+    { event = "note" }                    le journal de la carte a une ligne de ce genre
+    { all = [...] }, { any = [...] }      et, ou ; une liste de conditions vaut `all`
+
+Le fichier est lu en entier et vérifié en entier (états, colonnes, types référencés) ; la première erreur est refusée avec sa place
+(`states[2].from : 'x' n'est pas un état du board`). La grammaire est dans `core/domain/debussy/board/model.py`.
+
+**D3. Le registre garde que le board existe et sa définition active.** La table `boards` (id, nom, la définition active, qui l'a créé,
+quand) : la définition active est le dernier texte valide du fichier. Le fichier est ce que le Directeur édite ; le registre, ce sur
+quoi Debussy tourne. Un fichier édité en une erreur ne laisse donc jamais un board sans ses états : la page du board montre le fichier
+à côté de sa définition active (`same`, `changed`, `invalid` avec la raison, `missing`). La passe du moteur lit le dossier : un
+fichier valide sans board est enregistré (par le moteur), un fichier valide modifié est adopté, un fichier invalide laissé de côté.
+Éditer par la console ou le CLI vérifie, écrit et adopte d'un coup, ou refuse sans rien changer.
+
+**D4. La carte demande à son board ; le board ne connaît pas les cartes.** Dans les couches du domaine, Card est au-dessus de Board,
+lui-même au-dessus de Session. À la création, une carte posée sur un board doit nommer un board qui existe, et naît dans son premier
+état. Pour changer d'état, la carte rassemble ses faits (son état, les genres de son journal ; ses artefacts, verdicts et enfants
+quand ils existeront) et le board juge (`Boards.admit`) : un état qu'il déclare, depuis là où est la carte, ses conditions tenant. Une
+carte sans board prend toujours n'importe quel mot. La console montre les cartes d'un board en lisant les routes de la carte
+(`/cards?board=`), sans que la couche Board importe la couche Carte.
+
+**D5. Le master du board est une session qu'il possède.** Owner `board:<id>`, rôle `board-master`, nommée `master-<id>`, démarrée au
+premier message (`debussy board tell`, ou le rail de la page du board) avec les instructions du fichier et un résumé du board (ses
+états, ses règles, les commandes pour lire et déplacer ses cartes) ; les messages suivants vont à la même session, réveillée même
+archivée. Rien n'est stocké sur le board : son master est trouvé parmi les sessions qu'il possède, comme les sessions d'une carte.
+
+## Ce qui est livré, ce qui suit
+
+Livré : la brique (`debussy board create|show|list|edit|tell|sync`, `/boards`, la page des boards avec sa recherche, la page d'un
+board avec ses colonnes de cartes à déplacer, l'éditeur de sa définition, son master dans le rail) ; les déplacements d'une carte
+jugés par son board.
+
+Suit : les artefacts, les verdicts et le graphe de cartes (les conditions `artifact`, `verdict`, `children` sont lues et vérifiées
+dès maintenant, mais tant que la carte n'a ni artefact, ni verdict, ni enfant, elles ne tiennent pas, ou pour `children`, toujours) ;
+les genres de ligne du journal que le board déclare (#165) ; les autres rôles d'un board (orchestrateur, superviseurs, `deliverer`,
+#76) et la lane (#144) ; le réveil du master par la passe (aujourd'hui, seul un message le réveille) ; qui a le droit d'éditer un
+board (le Scope d'un rôle, #76).
+
+## Options écartées
+
+- **YAML** : il faudrait une dépendance (ou le lecteur maison de `main`, un sous-ensemble à maintenir) pour un format plus ambigu.
+- **La définition seulement dans le fichier, relue à chaque acte** : un fichier cassé casserait le board, et rien ne dirait sur
+  quelle définition une carte a bougé. Seulement dans le registre : le Directeur ne pourrait plus l'éditer ni la versionner avec
+  son instance.
+- **Le board au-dessus de la carte** (il lirait ses cartes et les déplacerait) : la carte pourrait alors changer d'état sans lui
+  par son propre verbe ; pour l'empêcher, il faudrait injecter la règle du board dans la carte, une dépendance circulaire.

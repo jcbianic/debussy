@@ -3,6 +3,7 @@
     GET  /health
     /instance…      which Debussy runs, for which instance, and the newer versions published (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
+    /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
@@ -22,12 +23,13 @@ from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
 from debussy.kernel.errors import DomainError, Kind
-from debussy_gateway import card, instance, session
+from debussy_gateway import board, card, instance, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
     instance.router,
     session.router,
+    board.router,
     card.router,
 )  # one per brick, and the instance's: a function of `() -> Debussy` that returns an APIRouter
 

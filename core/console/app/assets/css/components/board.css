@@ -1,0 +1,47 @@
+/* Ce qui n'appartient qu'à la brique Board (layers/board/app/components/board/). Le reste de son aspect vient des composants de base
+   (base.css). Les couleurs viennent des jetons du skin, jamais d'un composant. */
+
+/* BoardTable, BoardColumns, BoardRail : un lien vers un board, une carte ou une session. */
+.board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
+.board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.board-states { color: var(--sk-ink2); font-size: 12.5px; }
+.board-description { margin: 14px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+
+/* La page des boards : les fichiers du dossier qui ne sont pas des boards. */
+.board-unloaded { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.board-unloaded h2, .board-strays h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+/* BoardAddCard : poser une carte. */
+.board-add { display: flex; gap: 8px; }
+
+/* BoardColumns : les colonnes côte à côte (défilent en largeur au besoin), les états empilés dans leur colonne, les cartes dans leur état. */
+.board-columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
+.board-column { display: flex; flex: 0 0 260px; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.board-column__head .num { color: var(--sk-ink2); font-size: 12px; }
+.board-lane { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
+.board-lane[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
+.board-lane__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.board-lane__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.board-lane__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
+.board-card { display: flex; flex-direction: column; gap: 8px; padding: 9px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 13.5px; cursor: grab; }
+.board-card:active { cursor: grabbing; }
+.board-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 12px; }
+.board-move { max-width: 150px; padding: 2px 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 12px; }
+.board-strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
+.board-strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+
+/* BoardDefinition : l'éditeur du fichier, en chasse fixe, et la grammaire repliée dessous. */
+.board-definition { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+.board-definition__file { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
+.board-definition__actions { display: flex; gap: 8px; }
+.board-editor textarea { font: 13px/1.55 var(--sk-font-mono); tab-size: 2; }
+.board-grammar > summary { cursor: pointer; color: var(--sk-ink2); font-size: 13px; }
+.board-grammar pre { margin: 10px 0 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 12px/1.6 var(--sk-font-mono); }
+
+/* BoardRail : les états et leurs règles, le master, les sessions. */
+.board-rules { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 18px; font-size: 13px; }
+.board-rules small { display: block; color: var(--sk-ink2); font-size: 12px; }
+.board-master, .board-sessions li { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.board-sessions { margin: 0; padding: 0; list-style: none; }
+.board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }

@@ -3,7 +3,7 @@
      theme/       les jetons : un skin = un fichier theme/skins/<id>.css (les jetons --sk-* des deux modes), son @import ci-dessous et son
                   entrée dans app/utils/skins.ts ; scales.css et bridge.css en dérivent les couleurs de Nuxt UI ; base.css le socle.
      components/  les classes que les composants utilisent : la coque (shell, rail, topbar, page), les composants de base (base.css),
-                  puis un fichier par brique pour ce qui n'appartient qu'à elle (session.css, card.css), et celui de l'instance (instance.css). */
+                  puis un fichier par brique pour ce qui n'appartient qu'à elle (session.css, board.css, card.css), et celui de l'instance (instance.css). */
 @import "tailwindcss";
 @import "@nuxt/ui";
 
@@ -19,5 +19,6 @@
 @import "./components/page.css";
 @import "./components/base.css";
 @import "./components/session.css";
+@import "./components/board.css";
 @import "./components/card.css";
 @import "./components/instance.css";

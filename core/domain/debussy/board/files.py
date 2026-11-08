@@ -1,0 +1,35 @@
+"""files: where the boards' definitions are written, one TOML file each, `<folder>/<id>.toml`. The folder is the instance's
+`boards/` (its repository versions them, the Director edits them), or the one `DEBUSSY_BOARDS` names (`debussy.board.wire`).
+
+    files.read("self")          # its text, or None when there is no file
+    files.write("self", text)   # the folder made if needed
+    files.ids()                 # the boards that have a file, by name"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+SUFFIX = ".toml"
+
+
+class BoardFiles:
+    def __init__(self, folder: Path):
+        self.folder = folder
+
+    def path(self, id: str) -> Path:
+        return self.folder / f"{id}{SUFFIX}"
+
+    def read(self, id: str) -> str | None:
+        try:
+            return self.path(id).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+
+    def write(self, id: str, text: str) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path(id).write_text(text, encoding="utf-8")
+
+    def ids(self) -> list[str]:
+        if not self.folder.is_dir():
+            return []
+        return sorted(p.stem for p in self.folder.glob(f"*{SUFFIX}") if p.is_file())

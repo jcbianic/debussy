@@ -1,0 +1,93 @@
+"""store: the Board brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
+brick's dataclasses. It writes only its own table, `boards`: that a board exists, who made it, and its **active definition**, the last
+valid text of its file (a file edited into a mistake leaves the board on it). The file's machinery is the kernel's `Ledger`.
+
+    store.board("self")            # by its id, or None
+    store.listed(query="livr")     # by id, a page of them"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from typing import Any
+
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.sqlite import Ledger
+
+# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
+# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+SCHEMA_V1 = """
+    CREATE TABLE boards (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      requester_kind TEXT NOT NULL CHECK (requester_kind IN ('director', 'session', 'engine')),
+      requester_ref TEXT NOT NULL DEFAULT '');
+"""
+
+# What a search looks into: the id and the name.
+_SEARCHED = ("id", "name")
+
+
+@dataclass(frozen=True)
+class BoardEntry:
+    """A board as the ledger holds it: its id, its name and its active definition (the text, checked when it was adopted)."""
+
+    id: str
+    name: str
+    definition: str
+    created_at: str
+    updated_at: str
+    requester: Caller = DIRECTOR
+
+
+def _where(query: str) -> tuple[str, list[Any]]:
+    if not query:
+        return "", []
+    return " WHERE (" + " OR ".join(f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED) + ")", [query] * len(_SEARCHED)
+
+
+class BoardStore:
+    def __init__(self, ledger: Ledger):
+        self._ledger = ledger
+        self._db = ledger.db
+
+    def transaction(self) -> AbstractContextManager[None]:
+        """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
+        return self._ledger.transaction()
+
+    def board(self, id: str) -> BoardEntry | None:
+        r = self._db.execute("SELECT * FROM boards WHERE id=?", (id,)).fetchone()
+        return _board(r) if r else None
+
+    def add(self, b: BoardEntry) -> None:
+        self._db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (b.id, b.name, b.definition, b.created_at, b.updated_at, b.requester.kind, b.requester.ref),
+        )
+
+    def adopt(self, id: str, name: str, definition: str, at: str) -> None:
+        self._db.execute("UPDATE boards SET name=?, definition=?, updated_at=? WHERE id=?", (name, definition, at, id))
+
+    def ids(self) -> set[str]:
+        return {r[0] for r in self._db.execute("SELECT id FROM boards")}
+
+    def listed(self, *, query: str = "", limit: int = 0, offset: int = 0) -> list[BoardEntry]:
+        where, args = _where(query)
+        page = " LIMIT ? OFFSET ?" if limit or offset else ""
+        args += [limit or -1, offset] if page else []
+        return [_board(r) for r in self._db.execute(f"SELECT * FROM boards{where} ORDER BY id{page}", args)]
+
+    def counted(self, *, query: str = "") -> int:
+        where, args = _where(query)
+        return int(self._db.execute(f"SELECT COUNT(*) FROM boards{where}", args).fetchone()[0])
+
+
+def _board(r: sqlite3.Row) -> BoardEntry:
+    return BoardEntry(
+        id=r["id"],
+        name=r["name"],
+        definition=r["definition"],
+        created_at=r["created_at"],
+        updated_at=r["updated_at"],
+        requester=Caller(r["requester_kind"], r["requester_ref"]),
+    )
