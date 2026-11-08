@@ -5,7 +5,7 @@ import type { Tone } from "~/utils/tone";
 
 export interface SessionView {
   id: string; name: string; status: string; started_at: string; ended_at: string | null; cwd: string; model: string;
-  cost_usd: number; owner: string; thread: string; runs: number; pending: number; closed: boolean; closed_reason: string;
+  cost_usd: number; owner: string; thread: string; runs: number; pending: number; closed: boolean; closed_reason: string; effort: string;
 }
 export interface RunView { id: string; n: number; status: string; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string; requested_by: string }
 export interface MessageView { id: number | null; at: string; sender: string; body: string; state: string; run: string }
@@ -15,14 +15,14 @@ export interface Capacity { running: number; cap: number; waiting: number; pause
 export interface Listing { sessions: SessionView[]; capacity: Capacity }
 export interface Told { outcome: string; session: string; name: string; run: string; n: number; why: string }
 /** Ce qu'il faut pour créer une session depuis la console (POST /sessions). */
-export interface NewSession { name: string; text: string; cwd: string; model: string; thread: string }
+export interface NewSession { name: string; text: string; cwd: string; model: string; effort: string; thread: string }
 
 export const LIVE = ["held", "starting", "running"];
 export const ENDED = ["done", "failed", "stopped", "lost"];
 export type StatusFilter = "all" | "live" | "ended";
 
 /** Un formulaire de création vide. */
-export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", thread: "" });
+export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", thread: "" });
 
 /** La teinte d'un statut de session : ce qui tourne, ce qui a abouti, ce qui attend, ce qui a échoué. */
 export function statusTone(status: string): Tone {

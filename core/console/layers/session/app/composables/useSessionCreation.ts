@@ -5,11 +5,11 @@ export function useSessionCreation() {
   const form = ref(emptyNewSession());
   const open = ref(false);
   const { busy, failure, run } = useAct();
-  const ready = computed(() => !!form.value.name && !!form.value.text);
+  const ready = computed(() => canStart(form.value));
 
   async function submit(): Promise<string | null> {
     let name: string | null = null;
-    const ok = await run(async () => { name = (await api.create({ ...form.value })).name; });
+    const ok = await run(async () => { name = (await api.create(toRequest(form.value))).name; });
     if (!ok) return null;
     open.value = false;
     form.value = emptyNewSession();

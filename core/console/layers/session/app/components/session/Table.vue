@@ -17,7 +17,7 @@ const rowAttrs = (s: SessionView) => ({ "data-test": "session-row", "data-dim": 
     <template #cell-name="{ row }"><SessionLink :session="row" /></template>
     <template #cell-id="{ row }"><BaseShortId :id="row.id" data-test="id" /></template>
     <template #cell-thread="{ row }">{{ row.thread || "—" }}</template>
-    <template #cell-cwd="{ row }"><span :title="row.cwd">{{ row.cwd || "—" }}</span><small>{{ row.model }}</small></template>
+    <template #cell-cwd="{ row }"><span :title="row.cwd">{{ row.cwd || "—" }}</span><small>{{ modelLabel(row) }}</small></template>
     <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
     <template #cell-started="{ row }">{{ shortTime(row.started_at) }}</template>
   </BaseTable>

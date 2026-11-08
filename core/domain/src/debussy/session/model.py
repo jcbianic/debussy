@@ -22,10 +22,15 @@ ENDED = ("done", "failed", "stopped", "lost")
 SESSION_STATUSES = ("held", *RUN_STATUSES)
 MESSAGE_STATES = ("pending", "delivered")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")  # Claude Code's `--effort`; empty is Claude's own default
 
 
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
+
+
+def valid_effort(effort: str) -> bool:
+    return effort == "" or effort in EFFORTS
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,7 @@ class SessionEntry:
     closed_at: str | None = None
     closed_by: Caller = DIRECTOR
     closed_reason: str = ""
+    effort: str = ""
 
     def __post_init__(self):
         if self.status not in SESSION_STATUSES:

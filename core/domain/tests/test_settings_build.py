@@ -8,7 +8,6 @@ from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 from debussy.session.model import SessionEntry
 from debussy.session.runner import ClaudeLocal
-from debussy.session.store import SqliteSessionStore
 
 
 def test_defaults_derive_from_the_home():
@@ -116,8 +115,12 @@ def test_the_sessions_file_of_an_older_host_becomes_the_ledger_with_its_sessions
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     old = s.runtime / "sessions.sqlite"
     s.runtime.mkdir(parents=True)
-    SqliteSessionStore(Ledger(old, MIGRATIONS[:1])).save_session(_entry("alpha"))
-    assert build.init_ledger(s).what == "up to date" and not old.exists()
+    # what the older code wrote: a v1 row, with no `effort` column yet
+    v1 = Ledger(old, MIGRATIONS[:1])
+    v1.db.execute(
+        "INSERT INTO sessions (id, name, status, started_at, owner_kind) VALUES ('00000001-aaaa', 'alpha', 'held', '2026-11-08T10:00:00Z', 'director')"
+    )
+    assert build.init_ledger(s).what == f"migrated v1 -> v{len(MIGRATIONS)}" and not old.exists()  # adopted, then migrated
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
 
 

@@ -64,3 +64,7 @@
 .form-stack--start { align-items: flex-start; }
 .form-stack--start > .field-wide { width: 100%; }
 .field-wide { width: 100%; }
+
+/* Un groupe d'options repliable (<details>) dans un formulaire. */
+.form-more > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink2); margin-bottom: 12px; }
+.form-more > summary:hover { color: var(--sk-ink); }

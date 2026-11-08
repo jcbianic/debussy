@@ -1,7 +1,7 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
 GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
-POST /sessions                        {name, text, cwd?, model?, thread?}  create a session and tell it (201)
+POST /sessions                        {name?, text, cwd?, model?, effort?, thread?}  create a session and tell it (201)
 GET  /sessions/{key}?steps=N          one session
 POST /sessions/{key}/messages         {text}  tell an existing session
 POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
@@ -19,10 +19,11 @@ from debussy.session import Detail, Listing, Start, Stop, Stopped, Tell, Told
 
 
 class NewSession(BaseModel):
-    name: str
+    name: str = ""  # empty: the brick names the session
     text: str = Field(min_length=1)
     cwd: str = ""
     model: str = ""
+    effort: str = ""
     thread: str = ""
 
 
@@ -39,7 +40,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("", response_model=Told, status_code=201)
     def create_session(body: NewSession):
-        start = Start(cwd=body.cwd, model=body.model, thread=body.thread)
+        start = Start(cwd=body.cwd, model=body.model, effort=body.effort, thread=body.thread)
         return bricks().sessions.tell(Tell(name=body.name, text=body.text, start=start, fresh=True), DIRECTOR)
 
     @r.get("/{key}", response_model=Detail)

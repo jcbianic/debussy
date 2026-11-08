@@ -38,6 +38,7 @@ class Launch:
     prompt: str
     cwd: str
     model: str
+    effort: str = ""
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,7 @@ class ClaudeLocal:
             launch.model,
             "--permission-mode",
             self._permission_mode,
+            *(["--effort", launch.effort] if launch.effort else []),
             *which,
         ]
         cfg = {
