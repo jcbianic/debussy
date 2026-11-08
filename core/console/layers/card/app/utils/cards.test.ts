@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCreateCard, emptyNewCard, cardEntryText, toCardRequest } from "./cards.ts";
+import { canCreateCard, emptyNewCard, cardEntryText, cardMoveText, toCardRequest } from "./cards.ts";
 
 test("a new-card form starts empty, and each call gives a fresh one", () => {
   const a = emptyNewCard();
@@ -22,4 +22,9 @@ test("the request is the form, trimmed", () => {
 test("a journal line says what happened", () => {
   assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
   assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "en-revue" }), "a passé l'état à en-revue");
+});
+
+test("a move on the card's board reads as its label, with the board's reason when it is refused", () => {
+  assert.equal(cardMoveText({ state: "doing", label: "En cours", refused: "" }), "En cours");
+  assert.equal(cardMoveText({ state: "done", label: "Fait", refused: "pas depuis todo" }), "Fait — pas depuis todo");
 });

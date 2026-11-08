@@ -1,5 +1,5 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
-may enter each and what must hold for it to enter, its columns, its types of artifact, and its master, the session it owns that
+may enter each, its columns, its types of artifact, and its master, the session it owns that
 watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is `model`'s): a session writes it when
 the Director asks for a board, and the Director edits it; the ledger keeps that the board exists and its active definition, the last
 valid text of its file. Boards live in an instance only.
@@ -7,13 +7,14 @@ valid text of its file. Boards live in an instance only.
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
-    from debussy.board import Boards, NewBoard, Facts
+    from debussy.board import Boards, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, or its first mistake
     boards.get("livraison"); boards.list(query="livr")
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
-    boards.first("livraison"); boards.admit("livraison", Facts(state="todo"), "doing")    # what the Card brick asks
+    boards.first("livraison"); boards.admit("livraison", "todo", "doing")    # what the Card brick asks
+    boards.moves("livraison", "todo")            # each other state, and why a card at todo may not enter it now (empty: it may)
     boards.sync()                                # the engine's pass over the boards' folder
 
     wire(ledger, settings, sessions)    the brick on the ledger and on the instance's `boards/` folder, beside the Session brick
@@ -25,7 +26,7 @@ service.py (`Boards`), views.py (what crosses the interface). Refusals are `kern
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, Facts
+from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1
 from debussy.board.views import (
@@ -37,6 +38,7 @@ from debussy.board.views import (
     ColumnView,
     FileView,
     MasterView,
+    MoveView,
     NewBoard,
     Pending,
     StateView,
@@ -69,9 +71,9 @@ __all__ = [
     "Boards",
     "Checked",
     "ColumnView",
-    "Facts",
     "FileView",
     "MasterView",
+    "MoveView",
     "NewBoard",
     "Pending",
     "StateView",

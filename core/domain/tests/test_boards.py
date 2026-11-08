@@ -1,9 +1,9 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, list,
-tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit)."""
+tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit, moves)."""
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, Boards, Facts, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, Boards, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -156,9 +156,27 @@ def test_an_empty_folder_has_no_boards(world):
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     world.define("b", TWO)
     assert world.boards.first("b") == "todo"
-    world.boards.admit("b", Facts(state="todo"), "done")
-    assert kind_of(lambda: world.boards.admit("b", Facts(state="done"), "nowhere")) == (Kind.INVALID, "STATE")
+    world.boards.admit("b", "todo", "done")
+    assert kind_of(lambda: world.boards.admit("b", "done", "nowhere")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: world.boards.first("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
+    world.define("b", TWO + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n')
+    assert world.boards.moves("b", "todo") == [
+        MoveView(state="done", label="done"),
+        MoveView(state="late", label="En retard", refused="on n'entre dans late que depuis done, pas depuis todo"),
+    ]
+    assert kind_of(lambda: world.boards.moves("z", "todo")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_board_still_being_created_says_so_to_a_card(world):
+    world.boards.create(NewBoard(id="flux"))
+    with pytest.raises(DomainError) as e:
+        world.boards.first("flux")
+    assert e.value.kind == Kind.NOT_FOUND and "encore en création (session author-flux)" in e.value.why
+    world.define("flux", TWO)  # its author session wrote it
+    assert world.boards.first("flux") == "todo"
 
 
 # ---- its master

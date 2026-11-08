@@ -2,23 +2,23 @@
 its verbs:
 
   create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it
-  get(key)                      a card: its journal, the sessions it owns
+  get(key)                      a card: its journal, the sessions it owns, and on a board the states it may be moved to
   list(board=, state=, query=)  the cards, newest first, a page of them and how many match
   set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
                                 changes nothing
   delete(key, caller)           the card and its journal are gone; refused while a session is owned by it
-  on_board(board)               a board's cards in its columns, each with the states it may be moved to
+  on_board(board)               a board's cards in its columns, each with the states it may be moved to (and why not)
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
-another only when its board admits it (`Boards.admit`: a state it declares, from where the card is, its conditions holding on the card's
-facts); a card on no board takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
+another only when its board admits it (`Boards.admit`: a state it declares, from where the card is); the moves a card is shown
+are its board's judgement of each state (`Boards.moves`), the same rule. A card on no board takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
 bricks wired on the same ledger."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.board import Boards, Facts
+from debussy.board import Boards
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry
 from debussy.card.store import CardStore
@@ -71,7 +71,7 @@ class Cards:
             c = self._need(key)
             if c.state != state:
                 if c.board:
-                    self._boards.admit(c.board, self._facts(c), state)
+                    self._boards.admit(c.board, c.state, state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state))
@@ -95,6 +95,7 @@ class Cards:
                 card=CardView.of(c),
                 journal=[EntryView.of(e) for e in self._store.journal(c.id)],
                 sessions=self._sessions.list(owner=f"card:{c.id}", archived=None).sessions,
+                moves=self._boards.moves(c.board, c.state) if c.board else [],
             )
 
     def list(self, *, board: str = "", state: str = "", query: str = "", limit: int = 0, offset: int = 0) -> CardListing:
@@ -107,13 +108,14 @@ class Cards:
             return CardListing(cards=[CardView.of(c) for c in found], total=self._store.counted(board=board, state=state, query=query))
 
     def on_board(self, board: str) -> CardsOnBoard:
-        """A board's cards (the 500 newest), placed in its columns at their state, each with the states its board lets it be moved to by
-        `from`; those at a state the board does not declare are `strays`."""
+        """A board's cards (the 500 newest), placed in its columns at their state, each with the states it may be moved to and why its
+        board refuses the others (`Boards.moves`, asked once per state); those at a state the board does not declare are `strays`."""
         b = self._boards.get(board).board
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
-        placed = {c.id: PlacedCard(card=CardView.of(c), targets=self._boards.targets(b.id, c.state)) for c in found}
+        moves = {s: self._boards.moves(b.id, s) for s in {c.state for c in found}}
+        placed = {c.id: PlacedCard(card=CardView.of(c), moves=moves[c.state]) for c in found}
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
             at.setdefault(c.state, []).append(placed[c.id])
@@ -129,11 +131,6 @@ class Cards:
         ]
         strays = [placed[c.id] for c in found if c.state not in states]
         return CardsOnBoard(board=b.id, columns=columns, strays=strays, total=total)
-
-    def _facts(self, c: CardEntry) -> Facts:
-        """What the card's board reads to admit a state: where the card is and the kinds of its journal's lines. Its artifacts, the
-        verdicts given on it and its children come with their bricks' tickets: until then, none."""
-        return Facts(state=c.state, events=frozenset(e.kind for e in self._store.journal(c.id)))
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))

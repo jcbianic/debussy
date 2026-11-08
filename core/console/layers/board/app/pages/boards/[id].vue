@@ -29,7 +29,7 @@ const view = ref<"cards" | "definition">("cards");
     <template v-if="view === 'cards'">
       <BaseToolbar><BoardAddCard :busy="moving.busy.value" @add="b.addCard" /></BaseToolbar>
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
-      <BoardColumns :board="data.board" :columns="columns" :strays="strays" :busy="moving.busy.value" @move="b.move" />
+      <BoardColumns :columns="columns" :strays="strays" :busy="moving.busy.value" @move="b.move" />
     </template>
     <BoardDefinition v-else v-model="draft" :file="data.file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="b.save" @reset="b.reset" />
     <template #rail>

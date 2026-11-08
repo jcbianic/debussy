@@ -8,7 +8,7 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.get("12"); cards.list(board="self", query="tableau")
-    cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to
+    cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.delete("12", caller)                      # refused while a session is owned by it
 

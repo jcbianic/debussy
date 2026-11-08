@@ -1,7 +1,7 @@
 // Le modèle de la brique Board côté console, sans Vue ni Nuxt : les formes de la passerelle (générées depuis son OpenAPI, voir
 // app/utils/gateway.gen.ts) et les règles d'affichage. Testé par `pnpm test`. La console ne décide rien : les cartes lui arrivent rangées
-// dans les colonnes du board, chacune avec les états où elle peut aller ; ce qu'il faut pour y entrer, la passerelle le juge au
-// déplacement, et la console montre son refus.
+// dans les colonnes du board, chacune avec ses déplacements (les autres états du board, et pourquoi le board en refuse), que la brique
+// calcule par la règle même qui juge le déplacement ; la console grise un déplacement refusé et dit pourquoi.
 import type { Schemas } from "~/utils/gateway.gen";
 
 
@@ -11,10 +11,12 @@ export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
 export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
-/** Les cartes d'un board dans ses colonnes, chacune avec les états où elle peut aller (calculé par la brique, GET /cards/board/{id}). */
+/** Les cartes d'un board dans ses colonnes, chacune avec ses déplacements (calculés par la brique, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
 export type BoardColumn = Schemas["CardColumn"];
 export type BoardPlaced = Schemas["PlacedCard"];
+/** Un déplacement offert à une carte : un autre état du board, et pourquoi le board le refuse maintenant (`refused` ; vide : admis). */
+export type BoardMove = Schemas["MoveView"];
 /** Ce que la passerelle répond quand on demande un board (sa session d'auteur) ou qu'on parle à son master. */
 export type BoardTold = Schemas["Told"];
 /** Le formulaire d'un nouveau board ; la passerelle en reçoit un `Schemas["NewBoard"]` (POST /boards) : une session écrit son fichier. */
@@ -30,8 +32,14 @@ export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
 /** Ce que la passerelle reçoit : les champs taillés. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
 
-/** Le libellé d'un état du board (son id quand il n'en déclare pas). */
-export const boardStateLabel = (board: BoardView, id: string) => board.states.find((s) => s.id === id)?.label ?? id;
+/** Pourquoi le board refuse que la carte entre dans `to` ; vide quand il l'admet, ou que c'est déjà son état. */
+export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
+
+/** La carte a-t-elle au moins un déplacement que son board admet ? */
+export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
+
+/** Un déplacement dans le menu « déplacer vers » : son libellé, marqué quand le board le refuse. */
+export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
 /** D'où l'on entre dans un état, en mots. */
 export function boardSources(s: BoardState): string {

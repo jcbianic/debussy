@@ -58,11 +58,12 @@ def create(
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
-    """A card: its board, state, brief, journal, and the sessions it owns."""
+    """A card: its board, state, brief, journal, the sessions it owns, and on a board where it may move (and why not)."""
 
     def text(d: CardDetail) -> str:
         c = d.card
         lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester}  created {c.created_at}"]
+        lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
         lines += [f"{e.at}  {e.actor:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]

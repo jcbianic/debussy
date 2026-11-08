@@ -45,7 +45,8 @@ def test_a_card_moves_on_its_board_and_is_refused_what_the_board_does_not_allow(
     on = c.get("/cards/board/flux").json()
     assert [[lane["state"] for lane in col["lanes"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     placed = on["columns"][1]["lanes"][0]["cards"][0]
-    assert (placed["card"]["id"], placed["targets"]) == (card["id"], ["todo", "done"])
+    assert (placed["card"]["id"], [(m["state"], m["refused"]) for m in placed["moves"]]) == (card["id"], [("todo", ""), ("done", "")])
+    assert [m["refused"] for m in c.get(f"/cards/{card['id']}").json()["moves"]] == ["", ""]
     assert c.get("/cards/board/absent").status_code == 404
 
 

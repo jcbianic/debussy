@@ -554,7 +554,8 @@ test("creating a card lands on its page: what is asked, its state as a plain wor
 });
 
 test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
-  await page.fill("[data-test=card-next-state]", "en-revue");
+  assert.deepEqual(await page.locator("[data-test=card-move] option").allInnerTexts(), ["déplacer vers…", "En revue"]);   // its board's other states
+  await page.selectOption("[data-test=card-move]", "en-revue");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
@@ -639,7 +640,8 @@ test("a card is put on the board in its first state, and moved to the states its
   await page.click("[data-test=board-add]");
   await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
-  assert.deepEqual(offered, ["déplacer vers…", "En cours"]);   // from todo, the starter allows doing only
+  assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
+  assert.equal(await boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]").isDisabled(), true);
   await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
   await page.locator("[data-test=board-lane-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
@@ -653,20 +655,27 @@ test("the definition is edited on the page: a mistake is refused with its place,
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
   expected(422);
+  await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
+  await page.click("[data-test=board-save]");
+  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when : pas de condition d'entrée" }).waitFor();
+  expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
-    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\nwhen = { artifact = "proof" }\n[[artifacts]]\nid = "proof"\n'
+    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
-  assert.match(await page.locator("[data-test=board-rules]").innerText(), /il faut un artefact « proof »/);
+  assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
   await page.locator("[data-test=board-view] button", { hasText: "Cartes" }).click();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a move the board refuses says why, and the card stays", async () => {
-  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("done");
-  await page.locator("[data-test=board-move-error]", { hasText: "pour entrer dans done, il faut un artefact « proof »" }).waitFor();
-  expected(422);
+test("a move the board refuses is offered disabled, with its reason, and the card stays", async () => {
+  const done = boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]");
+  await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
+  assert.equal(await done.isDisabled(), true);
+  assert.equal(await done.getAttribute("title"), "on n'entre dans done que depuis todo, pas depuis doing");
+  assert.equal(await done.innerText(), "Fait (refusé)");
+  assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
   assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
 });
 

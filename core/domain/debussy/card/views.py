@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from debussy.board import MoveView
 from debussy.card.model import CardEntry, Entry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
@@ -59,11 +60,13 @@ class EntryView(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too)."""
+    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too), and on a board each other state of
+    it with why the board refuses it now (empty on no board: any word is a state)."""
 
     card: CardView
     journal: list[EntryView]
     sessions: list[SessionView]
+    moves: list[MoveView] = []
 
 
 class CardListing(View):
@@ -72,11 +75,10 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, and the states it may be moved to from its own (by the board's `from`; what it takes to enter is judged
-    when it moves)."""
+    """A card on its board, and each other state of the board with why the board refuses it now (empty: the card may enter it)."""
 
     card: CardView
-    targets: list[str]
+    moves: list[MoveView]
 
 
 class CardLane(View):
