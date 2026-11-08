@@ -11,16 +11,26 @@ export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
 
 export const DIRECTOR = "director";
-export const ROLES = ["director", "orchestrator", "po", "architect", "planner", "implementer", "reviewer", "prover"] as const;
+/** How many colours a skin gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
+export const ROLE_HUES = 7;
 
-/** Le rôle qui donne sa couleur : un rôle connu des skins, sinon « other ». */
-export const roleKey = (role: string): string => ((ROLES as readonly string[]).includes(role) ? role : "other");
+/** The colour slot of a role, knowing none: a role is a free word, so the same word always lands in the same of the ROLE_HUES slots
+ * (FNV-1a of its characters); no role is neutral (`none`). */
+export function roleHue(role: string): string {
+  if (!role) return "none";
+  let h = 0x811c9dc5;
+  for (const ch of role) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  return String(1 + (h % ROLE_HUES));
+}
+
+/** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's. */
+const partyHue = (p: Party | undefined): string => (p?.id === DIRECTOR ? "director" : roleHue(p?.role ?? ""));
 
 /** Celui qui parle ou à qui l'on parle : le Directeur, une session de l'arbre, ou quelqu'un hors de l'arbre (son nom, sans rôle). */
 export interface Party { id: string; name: string; role: string; title: string; inTree: boolean }
 
 export function partiesOf(tree: Tree): Map<string, Party> {
-  const out = new Map<string, Party>([[DIRECTOR, { id: DIRECTOR, name: "Directeur", role: "director", title: "console", inTree: false }]]);
+  const out = new Map<string, Party>([[DIRECTOR, { id: DIRECTOR, name: "Directeur", role: "", title: "console", inTree: false }]]);
   for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.name, role: s.role, title: s.title, inTree: true });
   for (const m of tree.messages) if (!out.has(m.sender)) out.set(m.sender, { id: m.sender, name: m.sender_name, role: "", title: "hors de l'arbre", inTree: false });
   return out;
@@ -107,7 +117,7 @@ export function waitText(m: TreeMessage, now?: number): string {
 }
 
 /** Un élément de l'échange tel que le panneau le dit : heure, qui → qui, attente, texte exact. */
-export interface ItemView { id: string; kind: "msg" | "result"; dir: string; time: string; route: string; wait: string; pending: boolean; role: string; body: string }
+export interface ItemView { id: string; kind: "msg" | "result"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
 export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number): PairView | null {
@@ -119,13 +129,13 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number)
   const what = p.kind === "link" ? `lien propriétaire → sous-session${child?.title ? ` · « ${child.title} »` : ""}` : p.kind === "director" ? "messages du Directeur" : "échange hors lien";
   const items = pairItems(tree, p).map((i): ItemView => {
     if (i.kind === "result") {
-      return { id: i.id, kind: "result", dir: "◇", time: hm(i.at), route: `résultat de ${i.session.name} · run ${i.run.n}`, wait: "", pending: false, role: roleKey(i.session.role), body: i.run.result };
+      return { id: i.id, kind: "result", dir: "◇", time: hm(i.at), route: `résultat de ${i.session.name} · run ${i.run.n}`, wait: "", pending: false, hue: roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
     const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
     const route = `${m.sender_name}${m.sender_run ? ` · run ${m.sender_run}` : ""} → ${name(m.session)}${m.run ? ` · run ${m.run}` : ""}`;
     const waited = m.delivered_at === null ? waitText(m, now).replace("en attente · ", "en attente depuis ") : minutes(m.at, m.delivered_at) >= 2 ? `lu à ${hm(m.delivered_at)} · attendu ${minutes(m.at, m.delivered_at)} min` : "";
-    return { id: i.id, kind: "msg", dir, time: hm(m.at), route, wait: waited, pending: m.delivered_at === null, role: roleKey(who.get(m.sender)?.role ?? ""), body: m.body };
+    return { id: i.id, kind: "msg", dir, time: hm(m.at), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender)), body: m.body };
   });
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p))}`, items };
 }
@@ -141,12 +151,12 @@ const PANEL = 380 + 16;   // le panneau et l'espace qui le sépare du diagramme 
 /** La place du diagramme dans un arbre de cette largeur (0 : inconnue, avant la première mesure). */
 export const sequenceWidth = (treeWidth: number) => (treeWidth >= BESIDE_MIN ? treeWidth - PANEL : treeWidth);
 
-export interface Column { id: string; name: string; role: string; title: string; head: string; x: number }
+export interface Column { id: string; name: string; role: string; hue: string; title: string; head: string; x: number }
 /** `labelX` : l'étiquette d'un run est à gauche de sa barre, car les étiquettes des flèches partent de sa droite. */
 export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string; labelX: number }
 export interface Arrow {
   id: string; pair: number; kind: "msg" | "result"; from: string; to: string; x1: number; x2: number; y: number;
-  label: string; sub: string; side: boolean; role: string; time: string;
+  label: string; sub: string; side: boolean; hue: string; time: string;
 }
 export interface Layout { width: number; height: number; colWidth: number; columns: Column[]; bars: Bar[]; arrows: Arrow[] }
 
@@ -183,7 +193,7 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number
 
   const columns = ids.map((id): Column => {
     const p = who.get(id)!;
-    return { id, name: p.name, role: roleKey(p.role), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), x: cx(id) };
+    return { id, name: p.name, role: p.role, hue: partyHue(p), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), x: cx(id) };
   });
   const bars = tree.sessions.flatMap((s) =>
     s.runs.map((r): Bar => {
@@ -203,7 +213,7 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number
     const index = e.kind === "msg" ? pairOf(pairs, e.m) : e.link;
     return {
       id: e.kind === "msg" ? messageId(e.m) : resultId(e.s, e.r), pair: index, kind: e.kind, from, to, x1, x2, y: ys[i]!,
-      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", role: roleKey(who.get(from)?.role ?? ""), time: hm(e.at),
+      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from)), time: hm(e.at),
     };
   });
   return { width: total, height, colWidth, columns, bars, arrows };

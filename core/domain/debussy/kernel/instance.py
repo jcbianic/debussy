@@ -3,11 +3,11 @@ owns it, and its definition is a versioned file of its repository, not a table o
 
     # <the instance's repository>/debussy.toml
     [instance]
-    id = "mauricio"             # [a-z0-9][a-z0-9-]*, stable: it names the instance's state folder
-    name = "Mauricio"           # what the console shows
+    id = "acme"                 # [a-z0-9][a-z0-9-]*, stable: it names the instance's state folder
+    name = "Acme"               # what the console shows
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
-    product = "libon/Libon-Tempo"   # the Product: the repository (owner/name) the instance moves forward
+    product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     dev = true                  # optional: a dev instance, which runs Debussy from its checkout and updates by its commits, not its tags
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None

@@ -27,7 +27,7 @@ onMounted(reveal);
       <button class="linkpanel__close" type="button" aria-label="Fermer" data-test="close" @click="emit('close')">×</button>
     </header>
     <ol ref="list" class="linkpanel__items">
-      <li v-for="i in view.items" :key="i.id" class="linkpanel__item" :data-role="i.role" :data-kind="i.kind" :data-item="i.id"
+      <li v-for="i in view.items" :key="i.id" class="linkpanel__item" :data-hue="i.hue" :data-kind="i.kind" :data-item="i.id"
           :data-selected="i.id === item || undefined" data-test="link-item">
         <div class="linkpanel__meta">
           <span>{{ i.dir }}</span><span>{{ i.time }}</span><span>{{ i.route }}</span>

@@ -474,10 +474,10 @@ def test_the_trace_says_where_the_session_works(world, tmp_path):
     repo = tmp_path / "proj"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "feature")  # a branch with no commit yet
-    git(repo, "remote", "add", "origin", "https://github.com/jcbianic/guildery.git")
+    git(repo, "remote", "add", "origin", "https://github.com/acme/shop.git")
     tell(world, "alpha", "x", Start(cwd=str(repo)))
     w = world.sessions.trace("alpha").workspace
-    assert (w.repo, w.branch, w.cwd, w.linked) == ("jcbianic/guildery", "feature", str(repo), False)
+    assert (w.repo, w.branch, w.cwd, w.linked) == ("acme/shop", "feature", str(repo), False)
 
     git(repo, "-c", "user.email=a@b", "-c", "user.name=n", "commit", "-q", "--allow-empty", "-m", "i")
     wt = tmp_path / "wt"

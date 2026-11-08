@@ -14,18 +14,18 @@ const emit = defineEmits<{ select: [pair: number, item: string] }>();
         <marker id="seq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 0L8 4L0 8z" /></marker>
         <marker id="seq-result" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 4L4 0L8 4L4 8z" /></marker>
       </defs>
-      <g v-for="c in layout.columns" :key="c.id" :data-role="c.role" :data-test="`column`">
+      <g v-for="c in layout.columns" :key="c.id" :data-hue="c.hue" :data-test="`column`">
         <line class="seq__life" :x1="c.x" :x2="c.x" y1="64" :y2="layout.height" />
         <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="52" rx="3" />
         <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}</text>
-        <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.role === "director" ? "humain" : c.role === "other" ? "" : c.role }}</text>
+        <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.hue === "director" ? "humain" : c.role }}</text>
         <text class="seq__sub" :x="c.x" y="49" text-anchor="middle">{{ c.head }}<title>{{ c.title }}</title></text>
       </g>
-      <g v-for="(b, i) in layout.bars" :key="`bar-${i}`" :data-role="layout.columns.find((c) => c.id === b.session)?.role">
+      <g v-for="(b, i) in layout.bars" :key="`bar-${i}`" :data-hue="layout.columns.find((c) => c.id === b.session)?.hue">
         <rect class="seq__bar" :data-open="b.open || undefined" :x="b.x - 6" :y="b.y1" width="12" :height="Math.max(6, b.y2 - b.y1)" rx="2" />
         <text class="seq__sub" :x="b.labelX" :y="b.y1 + 9" text-anchor="end">{{ b.label }}</text>
       </g>
-      <g v-for="a in layout.arrows" :key="a.id" class="seq__hit" :data-role="a.role" :data-dim="(pair !== null && a.pair !== pair) || undefined"
+      <g v-for="a in layout.arrows" :key="a.id" class="seq__hit" :data-hue="a.hue" :data-dim="(pair !== null && a.pair !== pair) || undefined"
          :data-selected="a.id === item || undefined" :data-test="`arrow`" :data-id="a.id" @click="emit('select', a.pair, a.id)">
         <text class="seq__time" x="6" :y="a.y + 3">{{ a.time }}</text>
         <rect class="seq__pad" :x="Math.min(a.x1, a.x2)" :y="a.y - 22" :width="Math.abs(a.x2 - a.x1)" height="34" />

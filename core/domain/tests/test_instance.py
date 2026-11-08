@@ -97,7 +97,7 @@ def test_settings_find_the_instance_from_the_working_folder_and_keep_its_state_o
 
 
 def test_settings_take_the_instance_the_environment_names_over_the_working_folder(tmp_path):
-    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("mauricio", "guildery"))
+    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("mauricio", "other"))
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(named), "XDG_STATE_HOME": "/st"}, cwd=here)
     assert s.instance is not None and s.instance.id == "mauricio"
     with pytest.raises(DomainError):
