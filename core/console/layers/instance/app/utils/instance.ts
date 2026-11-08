@@ -3,7 +3,7 @@
 import type { Tone } from "~/utils/tone";
 
 /** La définition d'une instance (son `debussy.toml`). */
-export interface Instance { folder: string; id: string; name: string; version: string; icon: string | null }
+export interface Instance { folder: string; id: string; name: string; version: string; icon: string | null; product: string | null }
 /** Ce qui tourne : la version de Debussy, et l'instance (null : Debussy tourne nu). */
 export interface About { debussy: string; instance: Instance | null }
 /** Les versions de Debussy publiées au-dessus de celle qui tourne. */
@@ -19,6 +19,7 @@ export function aboutFacts(a: About): Fact[] {
   return [
     { label: "Instance", value: i.name },
     { label: "Identifiant", value: i.id, mono: true },
+    { label: "Product", value: i.product ?? "", mono: true },
     { label: "Version de l'instance", value: i.version, mono: true },
     debussy,
     { label: "Dossier", value: i.folder, mono: true },

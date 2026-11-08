@@ -1,4 +1,5 @@
 import json
+import sys
 
 import pytest
 from typer.testing import CliRunner
@@ -277,10 +278,13 @@ def start_cmd(monkeypatch, tmp_path, fake, *args, up=None):
 
 
 def verb(monkeypatch, tmp_path, fake, *args, up=None):
-    """A verb of no brick, on a checkout in `tmp_path`, a FakeStack, and `up` the pid of a running `debussy start` (None: nothing up)."""
-    from debussy.kernel.settings import Settings
-
-    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
+    and `up` the pid of a running `debussy start` (None: nothing up)."""
+    demo = tmp_path / "demo"
+    demo.mkdir(exist_ok=True)
+    (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+    env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
     monkeypatch.setattr(stack, "running", lambda s: up)
     return run.invoke(debussy.app, list(args))
@@ -661,3 +665,65 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout
     r = installed_verb(monkeypatch, tmp_path, FakeStack(), "update", "apply")
     assert r.exit_code == 1 and "installed, not checked out" in r.output
     assert installed_verb(monkeypatch, tmp_path, FakeStack(), "test").exit_code == 1
+
+
+# ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
+
+
+def bare(monkeypatch, tmp_path, *args, tty=False, input=None, here=None):
+    """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`,
+    the state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+    home, here = tmp_path / "home", here or tmp_path / "work"
+    home.mkdir(exist_ok=True)
+    here.mkdir(parents=True, exist_ok=True)
+    monkeypatch.chdir(here)
+    env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "interactive", lambda: tty)
+    monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args), input=input)
+
+
+def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Mauricio", "--product", "libon/Libon-Tempo", "--folder", "mauricio")
+    folder = tmp_path / "work" / "mauricio"
+    assert r.exit_code == 0, r.output
+    assert f"instance mauricio (Mauricio) created in {folder}: debussy.toml, pyproject.toml, .git; product libon/Libon-Tempo" in r.output
+    assert 'tag = "v0.0.0"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
+
+
+def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(monkeypatch, tmp_path):
+    assert bare(monkeypatch, tmp_path, "instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
+    r = bare(monkeypatch, tmp_path, "instance", "init", tty=True, input="\nacme/app\n")
+    assert r.exit_code == 0 and "instance work (work) created" in r.output  # the folder's name, by default
+
+
+def test_instance_init_is_refused_in_debussy_s_checkout(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "x", "--product", "a/b", here=tmp_path / "home" / "core")
+    assert r.exit_code == 2 and "IN_CHECKOUT" in r.output and not (tmp_path / "home" / "core" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_and_nobody_to_ask_does_not_start(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start")
+    assert r.exit_code == 1 and "no instance in" in r.output and "debussy instance init" in r.output
+    assert not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_without_an_instance_offers_one_then_starts_for_it(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="y\nDémo\nacme/app\n")
+    assert r.exit_code == 0, r.output
+    assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
+    assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
+
+
+def test_a_person_answers_only_on_a_terminal(monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert wiring.interactive() is False
+
+
+def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypatch, tmp_path):
+    r = bare(monkeypatch, tmp_path, "start", tty=True, here=tmp_path / "home")
+    assert r.exit_code == 1 and "Debussy's checkout holds none" in r.output
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="n\n")
+    assert r.exit_code == 1 and not (tmp_path / "work" / "debussy.toml").exists()

@@ -5,12 +5,15 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. --init-only stops after the ledger. An installed Debussy builds its console in the instance's state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
+and exits 1. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a terminal
+only, and never in Debussy's checkout. --init-only stops after the ledger. An installed Debussy builds its console in the instance's
+state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
 
 from __future__ import annotations
 
 import signal
 from dataclasses import replace
+from pathlib import Path
 from types import FrameType
 from typing import Annotated
 
@@ -18,7 +21,8 @@ import typer
 
 from debussy.build import init_ledger
 from debussy.kernel.instance import debussy_version
-from debussy_cli import stack, wiring
+from debussy.kernel.settings import Settings
+from debussy_cli import instance, stack, wiring
 from debussy_cli.common import guarded
 
 
@@ -33,6 +37,8 @@ def start(
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
     settings = wiring.settings()
+    if settings.instance is None:
+        settings = _an_instance(settings)
     s = stack.Site.of(settings)
     if gateway_port is not None:
         s = replace(s, gateway_port=gateway_port)
@@ -50,6 +56,29 @@ def start(
         _serve(s, wiring.stack(s), dev=dev, rebuild=rebuild, console=not no_console)
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+def _an_instance(settings: Settings) -> Settings:
+    """Debussy starts for an instance: where none is found, a person is offered to create one here; without a terminal, or in
+    Debussy's checkout (which holds none), it does not start (1)."""
+    here = Path.cwd().resolve()
+    if not wiring.interactive():
+        typer.echo(
+            f"START: no instance in {here} (no debussy.toml from here up, DEBUSSY_INSTANCE not set): start in an instance's folder, or create one with `debussy instance init`",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if settings.home is not None and here.is_relative_to(settings.home.resolve()):
+        typer.echo(
+            "START: no instance here, and Debussy's checkout holds none: `debussy instance init --folder <a folder of its own>`, then start there",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if not typer.confirm(f"No instance in {here}. Create one here?", default=True):
+        raise typer.Exit(1)
+    made = instance.create(here)
+    instance.said(made)
+    return Settings.from_env({**settings.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}, cwd=here)
 
 
 def _serve(s: stack.Site, st: stack.Stack, *, dev: bool, rebuild: bool, console: bool) -> None:

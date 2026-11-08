@@ -260,7 +260,14 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
     assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
     j = TestClient(create_app(Debussy(sessions=world.sessions, updates=world.updates, instance=i), sweep_every=0)).get("/instance").json()
-    assert j["instance"] == {"folder": str(tmp_path), "id": "mauricio", "name": "Mauricio", "version": "0.1.0", "icon": None}
+    assert j["instance"] == {
+        "folder": str(tmp_path),
+        "id": "mauricio",
+        "name": "Mauricio",
+        "version": "0.1.0",
+        "icon": None,
+        "product": None,
+    }
 
 
 def test_update_check_lists_the_versions_published_above_the_running_one(world):
