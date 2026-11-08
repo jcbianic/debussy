@@ -10,16 +10,9 @@ from debussy.kernel.settings import checkout
 from debussy.kernel.sqlite import Ledger
 
 
-def test_caller_sender_is_derived_from_its_kind():
-    assert Caller().sender == "director" and Caller() == DIRECTOR
-    assert Caller("session", session="beta").sender == "beta"
-    assert engine("sweep").sender == "sweep"
-    assert Caller("engine").sender == "engine"
-
-
-def test_caller_kind_is_checked():
-    with pytest.raises(ValueError, match="caller kind"):
-        Caller("stranger")
+def test_a_caller_is_the_director_unless_declared():
+    assert Caller() == DIRECTOR == Caller("director", "")
+    assert engine("sweep") == Caller("engine", "sweep")
 
 
 def test_an_error_carries_its_kind_its_code_and_one_line():
@@ -86,5 +79,7 @@ def test_a_transaction_keeps_all_or_nothing():
     assert n.bodies() == ["a"]
 
 
-def test_the_checkout_is_found_from_a_file_inside_it():
-    assert (checkout() / "core" / "console").is_dir()
+def test_the_checkout_is_found_from_a_file_inside_it(tmp_path):
+    assert (checkout() / "core" / "pyproject.toml").is_file()
+    with pytest.raises(RuntimeError, match="DEBUSSY_HOME"):
+        checkout(tmp_path / "nowhere.py")

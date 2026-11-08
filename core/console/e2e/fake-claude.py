@@ -1,10 +1,36 @@
 #!/usr/bin/env python3
-"""A stand-in for `claude -p`: reads the prompt, says something, waits a moment, answers with a result event."""
+"""A stand-in for `claude -p` that speaks the stream-json Claude Code does: its init (permission mode, tools, MCP servers), a turn that
+reads a file, uses a skill, edits a file, writes one and runs a command that fails (with their tool results and the context usage),
+then the result with the context window. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import sys
 import time
 
 prompt = sys.stdin.read()
-print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "Je lis : " + prompt[:40]}]}}), flush=True)
-time.sleep(1.5)
-print(json.dumps({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt[:60]}), flush=True)
+
+
+def emit(event):
+    print(json.dumps(event), flush=True)
+
+
+def usage(used):
+    return {"input_tokens": 1000, "cache_read_input_tokens": used - 1000 - 500, "cache_creation_input_tokens": 0, "output_tokens": 500}
+
+
+emit({"type": "system", "subtype": "init", "cwd": "/work", "model": "claude-opus", "permissionMode": "bypassPermissions",
+      "tools": ["Read", "Edit", "Write", "Bash", "Skill"], "mcp_servers": [{"name": "github", "status": "connected"}, {"name": "gmail", "status": "connected"}]})
+emit({"type": "assistant", "message": {"usage": usage(60_000), "content": [
+    {"type": "text", "text": "Je lis : " + prompt[:40]},
+    {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/work/notes.md"}},
+    {"type": "tool_use", "id": "t2", "name": "Skill", "input": {"skill": "tdd", "args": ""}},
+]}})
+emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "contenu de notes.md"}]}})
+emit({"type": "assistant", "message": {"usage": usage(100_000), "content": [
+    {"type": "tool_use", "id": "t3", "name": "Edit", "input": {"file_path": "/work/notes.md", "old_string": "ancien\n", "new_string": "nouveau\nplus\n"}},
+    {"type": "tool_use", "id": "t4", "name": "Write", "input": {"file_path": "/work/new.txt", "content": "un\ndeux\n"}},
+    {"type": "tool_use", "id": "t5", "name": "Bash", "input": {"command": "false"}},
+]}})
+emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": "boom", "is_error": True}]}})
+time.sleep(6 if "[lent]" in prompt else 1.5)
+emit({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt[:60],
+      "modelUsage": {"claude-opus": {"contextWindow": 200000}}})

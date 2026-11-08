@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Le statut d'une session, et les messages qui l'attendent. Partout où l'on montre une session, on montre ça.
-defineProps<{ status: string; pending?: number }>();
+import type { SessionStatus } from "../../utils/sessions";
+
+defineProps<{ status: SessionStatus; pending?: number }>();
 </script>
 
 <template>

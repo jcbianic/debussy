@@ -2,6 +2,7 @@ import signal
 import socket
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 
@@ -11,7 +12,7 @@ from debussy_cli.stack import Command, Stack, StartError
 
 
 def settings(tmp_path, **env):
-    return Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env})
+    return stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), **env}))
 
 
 def console(tmp_path, *, modules=True, built_for=None):
@@ -106,12 +107,12 @@ class Proc:
 
 class Fakes:
     def __init__(self, tmp_path, ready_after=1):
-        self.procs: list = []
-        self.started: list = []
+        self.procs: list[Any] = []
+        self.started: list[Any] = []
         self.killed: list[tuple[int, int]] = []
-        self.answers: dict = {}
+        self.answers: dict[str, Any] = {}
         self.t, self.ready_after = 0.0, ready_after
-        self.probes: dict = {}
+        self.probes: dict[str, int] = {}
         self.stack = Stack(
             tmp_path / "logs",
             popen=self.popen,
@@ -132,7 +133,7 @@ class Fakes:
         return p
 
     def run(self, argv, **kw):
-        self.ran.append((argv, kw["cwd"]))
+        self.ran.append((argv, kw["cwd"], kw["stdout"]))
         return subprocess.CompletedProcess(argv, self.rc)
 
     def probe(self, url):
@@ -197,7 +198,7 @@ def test_a_missing_executable_is_named(tmp_path):
     with pytest.raises(StartError, match="`gateway` not found"):
         f.stack.up([svc("gateway")])
     with pytest.raises(StartError, match="`pnpm` not found"):
-        f.stack.prepare([Command("install", ("pnpm", "install"), tmp_path)])
+        f.stack.run([Command("install", ("pnpm", "install"), tmp_path)])
 
 
 def test_wait_names_the_service_that_exited(tmp_path):
@@ -237,7 +238,7 @@ def test_down_ignores_a_process_that_is_already_gone(tmp_path):
 def test_prepare_runs_steps_in_order_and_writes_the_marker(tmp_path):
     f = Fakes(tmp_path)
     marker = tmp_path / "out" / ".core-url"
-    f.stack.prepare(
+    f.stack.run(
         [Command("install", ("pnpm", "install"), tmp_path), Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "http://g"))]
     )
     assert [r[0][1] for r in f.ran] == ["install", "build"] and marker.read_text() == "http://g"
@@ -248,8 +249,93 @@ def test_a_failing_step_stops_the_start_with_its_log_and_writes_no_marker(tmp_pa
     f.rc = 1
     marker = tmp_path / "out" / ".core-url"
     with pytest.raises(StartError, match="build failed \\(exit 1\\)"):
-        f.stack.prepare([Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "x"))])
+        f.stack.run([Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "x"))])
     assert not marker.exists()
+
+
+def test_steps_not_logged_write_to_the_terminal_and_fail_without_a_tail(tmp_path):
+    f = Fakes(tmp_path)
+    f.stack.run([Command("ruff", ("uv", "run", "ruff"), tmp_path)], logged=False)
+    assert f.ran[0][2] is None and not (tmp_path / "logs" / "ruff.log").exists()
+    f.rc = 2
+    with pytest.raises(StartError, match=r"^ruff failed \(exit 2\)$"):
+        f.stack.run([Command("ruff", ("uv", "run", "ruff"), tmp_path)], logged=False)
+
+
+# ---- the pid file: `debussy stop` finds the `debussy start` that is up
+
+
+class Host:
+    """The processes `running` and `stop` see: which pids live, which answer SIGTERM by exiting, what the gateway says."""
+
+    def __init__(self, alive=(), answers=True, obeys=True):
+        self.alive, self.answers, self.obeys = set(alive), answers, obeys
+        self.signals: list[tuple[int, int]] = []
+        self.t = 0.0
+
+    def kill(self, pid, sig):
+        if sig:
+            self.signals.append((pid, sig))
+        if pid not in self.alive:
+            raise ProcessLookupError
+        if sig == signal.SIGTERM and self.obeys:
+            self.alive.discard(pid)
+
+    def probe(self, url):
+        return self.answers
+
+    def sleep(self, s):
+        self.t += s
+
+
+def up(tmp_path, pid=4242):
+    s = settings(tmp_path)
+    s.runtime.mkdir(parents=True)
+    stack.mark_up(s, pid)
+    return s
+
+
+def test_running_is_the_pid_of_a_start_whose_process_lives_and_gateway_answers(tmp_path):
+    s = up(tmp_path)
+    h = Host(alive={4242})
+    assert stack.running(s, kill=h.kill, probe=h.probe) == 4242 and h.signals == []
+
+
+def test_nothing_runs_without_a_pid_file(tmp_path):
+    assert stack.running(settings(tmp_path), kill=Host().kill, probe=Host().probe) is None
+
+
+@pytest.mark.parametrize("host", [Host(alive=()), Host(alive={4242}, answers=False)], ids=["process gone", "gateway silent"])
+def test_a_pid_file_left_behind_is_not_running_and_is_removed(tmp_path, host):
+    s = up(tmp_path)
+    assert stack.running(s, kill=host.kill, probe=host.probe) is None and not stack.pidfile(s).exists()
+
+
+def test_mark_down_removes_the_pid_file(tmp_path):
+    s = up(tmp_path)
+    stack.mark_down(s)
+    stack.mark_down(s)
+    assert not stack.pidfile(s).exists()
+
+
+def test_stop_interrupts_the_start_as_ctrl_c_would_and_waits_until_it_is_gone(tmp_path):
+    s = up(tmp_path)
+    h = Host(alive={4242})
+    assert stack.stop(s, kill=h.kill, probe=h.probe, clock=lambda: h.t, sleep=h.sleep) == 4242
+    assert h.signals == [(4242, signal.SIGTERM)] and not stack.pidfile(s).exists()
+
+
+def test_stop_with_nothing_up_signals_nothing(tmp_path):
+    h = Host()
+    assert stack.stop(settings(tmp_path), kill=h.kill, probe=h.probe) is None and h.signals == []
+
+
+def test_a_start_that_does_not_stop_in_time_is_reported_and_left_alone(tmp_path):
+    s = up(tmp_path)
+    h = Host(alive={4242}, obeys=False)
+    with pytest.raises(StartError, match=r"pid 4242\) did not stop within 3 s"):
+        stack.stop(s, kill=h.kill, probe=h.probe, clock=lambda: h.t, sleep=h.sleep, timeout=3)
+    assert h.signals == [(4242, signal.SIGTERM)] and stack.pidfile(s).exists()
 
 
 # ---- once, for real

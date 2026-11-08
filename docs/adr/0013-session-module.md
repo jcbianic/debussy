@@ -136,3 +136,15 @@ Settled with the Director once ownership was fixed (ticket #134). It changes D1-
 - Resident sessions and urgencies stay dropped (assumption 1).
 - **The code is not yet aligned**: the ledger still has `closed_at` and an `owner` that is the requester, and has no `archive`. They
   follow in the implementation of the Session brick.
+
+## Landing on v5 (2026-11-08, the Director)
+
+The code now follows the amendment. A session has an `owner` (`director`, `session:<id>`, `card:<id>`, `board:<id>` or `external`),
+fixed at creation and given as a start option of `tell`, and a separate `requester` (the caller); the default owner is the calling
+session, the Director outside one, `external` for the engine. `archive(name, reason)` replaces closing: it frees the name and leaves
+the session wakeable (a `tell` by its id, or by its name while no other session carries it, starts a new run of it, still archived);
+start options on the name of an archived session create a new one. `stop(name, reason)` only interrupts the current run and keeps
+the reason on that run. There is no `CLOSED` gate, no `fresh`. A session also has a `role`, free text until the Agent brick gives it
+its meaning (a role over a scope, e.g. orchestrator of a card). Not done yet: the rights (`tell`, `stop`, `archive` for the Director,
+the owner and the session itself) wait for the permissions step, and `list` filters on owner, role, status and thread, not on the
+requester. Each `tell` decides and writes in one SQLite transaction, so two processes never decide on the same state.

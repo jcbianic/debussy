@@ -5,23 +5,24 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` is kept as it was; `docs/` is the glossary, the ADRs and the design notes.
+`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), each a README only until the instance is redefined; `docs/` is the glossary, the ADRs and the design notes.
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today one, **Session**; Card and
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/src/debussy/kernel/     what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py
-    core/domain/src/debussy/session/    the Session brick: model.py, gates.py (pure) · store.py, runner.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface)
-    core/domain/src/debussy/schema.py   the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/src/debussy/build.py    the composition root: `Debussy` (the bricks wired on the ledger), `init_ledger`
-    core/cli/src/debussy_cli/           `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (+ stack.py), common.py (exit codes), app.py
-    core/gateway/src/debussy_gateway/   the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home, runtime, PAUSE, env)
+    core/domain/debussy/session/        the Session brick: model.py, gates.py (pure) · store.py, runner.py + _supervise.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
+    core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
+    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks), `init_ledger`
+    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (start, stop; + stack.py), checkout.py (update, test), common.py (exit codes), app.py
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
     core/console/app/                   the shell: layout, sidebar, header, components/base/ (reused by every brick), ALL the CSS (assets/css/)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
-another brick, an extension) only its package is imported (`from debussy.session import Sessions, Tell`), never its files; only
-`build.py` wires its adapters. The CLI and the gateway are thin: they parse, call the brick, print. The console holds no rule: it
+another brick, an extension, `build.py`, `schema.py`) only its package is imported (`from debussy.session import Sessions, Tell`),
+never its files; the brick wires its own adapters (`wire(ledger, settings)`, reading its variables from `settings.env`), and `build.py`
+calls it. The CLI and the gateway are thin: they parse, call the brick, print. The console holds no rule: it
 relays the gateway; its pages orchestrate, its components present.
 
 ## How to design
@@ -40,7 +41,7 @@ relays the gateway; its pages orchestrate, its components present.
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`).
-- **A new brick lives in four places** (ADR 0014, its checklist): `domain/src/debussy/<brick>/` with `build.py` and `schema.py`, `cli/…/<brick>.py`,
+- **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
 - **Orchestrators and presenters in the console.** Only pages call composables with effects (read, poll, act, navigate); a component
@@ -49,30 +50,35 @@ relays the gateway; its pages orchestrate, its components present.
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
   `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
 - **One ledger, changed by migration.** Every brick's tables live in `runtime/debussy.sqlite`. A schema change is a new SQL constant in
-  the brick's `store.py` and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one; `debussy start` applies what
-  is missing. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
-- **A session's sender is derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`) it is that
-  session. A message to a running session is queued and read by its next run.
+  the brick's `store.py`, exported by its package, and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one;
+  `debussy start` applies what is missing. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):
+  the gateway and a CLI inside a session are two processes on the same file. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
+- **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
+  it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
+  is queued and read by its next run; an archived session is still woken by a message.
 - **One commit message line per change**: what changed and why.
 
 ## Check before you push
 
 ```bash
-cd core && uv run ruff check && uv run ruff format --check && uv run lint-imports && uv run mypy && uv run pytest
-cd core/console && pnpm lint && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
+cd core && uv run debussy test
 ```
 
-`ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
-`core/pyproject.toml`), `mypy` checks the types of the three packages and their tests. `pnpm lint` is ESLint and stylelint, which hold the console's rules
+It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `checks`): `uv run ruff check`, `uv run ruff
+format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm exec
+nuxt typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+`core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
+branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
 `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
-`claude` (`console/e2e/fake-claude.py`) and a real browser. To run Debussy by hand: `cd core && uv run debussy start`. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
+`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand: `cd core && uv run debussy start`, and
+`uv run debussy stop` from another terminal. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
 
 `docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
-intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/`.
+intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 
 ### Session, Card and Board: the map
 
@@ -88,7 +94,7 @@ or `docs/adr/` through a pull request against `v5`, after the Director confirms 
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues of `jcbianic/guildery`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues of `jcbianic/debussy`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
