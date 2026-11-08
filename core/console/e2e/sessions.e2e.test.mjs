@@ -247,6 +247,24 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
+test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const gap = () => page.evaluate(() => {
+    const main = document.querySelector("#main").getBoundingClientRect();
+    return main.right - document.querySelector(".page").getBoundingClientRect().right;
+  });
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    assert.equal(await gap(), 0);
+    await page.goto(`${BASE}/sessions`);
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await gap(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("the skin is chosen in the header and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
   assert.equal(await skin(), "strip");

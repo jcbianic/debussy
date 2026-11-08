@@ -17,7 +17,7 @@ async function create() {
 </script>
 
 <template>
-  <div class="page page--wide">
+  <div class="page">
     <BasePageHeader>
       <template #title>Sessions</template>
       <template v-if="listing" #meta><SessionCapacity :capacity="listing.capacity" /></template>

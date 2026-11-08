@@ -11,7 +11,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
 </script>
 
 <template>
-  <div class="page page--wide page--flush">
+  <div class="page page--flush">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Session introuvable : {{ key }}</BaseNotice>
     <BaseSplit v-else-if="data && chat" label="Session">
       <template #main>

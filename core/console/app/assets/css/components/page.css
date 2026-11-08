@@ -1,6 +1,5 @@
-/* La page : sa largeur, son en-tête (BasePageHeader : titre, méta, actions). */
-.page { padding: 24px 28px 48px; max-width: 900px; }
-.page--wide { max-width: 1280px; }
+/* La page : elle prend toute la colonne principale, sur grand écran aussi ; son en-tête (BasePageHeader : titre, méta, actions). */
+.page { padding: 24px 28px 48px; }
 
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head__main { min-width: 0; }
