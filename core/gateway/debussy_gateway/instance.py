@@ -11,7 +11,9 @@ GET  /instance/upkeep   {session: the instance's session | null, defined: the de
 POST /instance/session  {text}  to the instance's session, started the first time (in the instance's folder, with its brief: then
                         the text may be empty); 404 when Debussy runs bare
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
-                        definition does not read, 404 when Debussy runs bare"""
+                        definition does not read, 404 when Debussy runs bare
+POST /instance/update   ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and run again on the new code
+                        (202); 409 for an installed Debussy (its update moves its pin), 404 when Debussy runs bare"""
 
 from __future__ import annotations
 
@@ -52,5 +54,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/restart", response_model=Restart, status_code=202)
     def restart() -> Restart:
         return bricks().instance.restart()
+
+    @r.post("/update", response_model=Restart, status_code=202)
+    def update() -> Restart:
+        return bricks().instance.update()
 
     return r

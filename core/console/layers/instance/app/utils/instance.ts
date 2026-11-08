@@ -48,13 +48,14 @@ export const displayName = (a: About | null | undefined): string => a?.instance?
 /** La session de l'instance, telle que la passerelle la rend : ce que la page en montre. */
 export interface InstanceSession { id: string; name: string; status: string; title: string; pending: number }
 /** L'entretien de l'instance (GET /instance/upkeep) : sa session, sa définition telle que son fichier la dit maintenant, et le redémarrage. */
-export interface Upkeep { session: InstanceSession | null; defined: Instance | null; problem: string; changed: boolean; restarting: boolean }
+export interface Upkeep { session: InstanceSession | null; defined: Instance | null; problem: string; changed: boolean; restarting: boolean; updating: boolean }
 /** Ce que rend une parole à la session de l'instance (POST /instance/session). */
 export interface InstanceTold { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; why: string }
 
 /** Ce que la page dit de la définition : rien quand le fichier dit ce qui tourne, sinon ce qui se passe ou ce qu'il faut faire. */
 export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "info"; text: string } | null {
   if (!u) return null;
+  if (u.updating) return { tone: "info", text: "Mise à jour demandée : Debussy tire son dépôt, se resynchronise et repart sur le nouveau code ; la console revient dans une minute ou deux." };
   if (u.restarting) return { tone: "info", text: "Redémarrage demandé : la passerelle et la console reviennent dans quelques secondes." };
   if (u.problem) return { tone: "bad", text: `debussy.toml ne se lit pas : ${u.problem}` };
   if (u.changed) return { tone: "info", text: "La définition a changé depuis le démarrage : redémarrez pour l'appliquer." };
