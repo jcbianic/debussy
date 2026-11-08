@@ -39,6 +39,7 @@ v2** (`core/console2/` and its gateway, `core/console2/gateway/`, `bin/console2`
 Run the tests from `core/` (`bin/test` does it).
 
 ## Procedure
+**Git policy: `docs/agents/git.md`**, read before any worktree, commit, rebase or merge (worktree setup with env and dependencies, commit scope and message format, rebase-only updates, squash-merged PR with title and description). The steps below are its short form.
 1. **Worktree**, inside the home's `.worktrees/`, one per task:
    `git -C "$GUILDERY_HOME" worktree add .worktrees/<slug> -b <slug> main`.
 2. **Work and commit there.** Scripts run from the worktree resolve
