@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Orchestrateur : une carte. Ce qui est demandé et son journal ; dans le rail, ses faits, son état, ses sessions et de quoi la supprimer.
-// Elle seule lit et agit ; les composants présentent.
+// Orchestrateur : une carte sans board (une carte se crée et se voit dans son board : celle qui en a un est menée à sa page). Ce qui est
+// demandé et son journal ; dans le rail, ses faits, son état, ses sessions et de quoi la supprimer. Elle seule lit et agit ; les
+// composants présentent.
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { ready, data, error, busy, failure, setState, remove } = useCard(id);
 await ready;
+if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
 </script>
 
@@ -15,20 +17,12 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
-        <span>board {{ data.card.board || "—" }}</span>
+        <span>sans board</span>
         <span>créée par {{ data.card.requester }}</span>
       </BaseMeta>
     </template>
     <template #actions><CardState :state="data.card.state" /></template>
-    <section class="card-section">
-      <h2>Ce qui est demandé</h2>
-      <p v-if="data.card.brief" class="card-brief" data-test="card-brief">{{ data.card.brief }}</p>
-      <BaseEmpty v-else>Rien n'est écrit.</BaseEmpty>
-    </section>
-    <section class="card-section">
-      <h2>Journal</h2>
-      <CardJournal :journal="data.journal" />
-    </section>
+    <CardBody :detail="data" />
     <template #rail>
       <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @remove="remove" />
     </template>

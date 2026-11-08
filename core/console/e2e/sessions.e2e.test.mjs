@@ -523,22 +523,25 @@ test("the cards page is empty at first and reached from the sidebar", async () =
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Cartes");
 });
 
-test("creating a card lands on its page: what is asked, its state as a plain word, its journal", async () => {
-  await page.click("[data-test=new-card]");
-  assert.equal(await page.locator("button:has-text('Créer')").isDisabled(), true);   // the title is the only required field
-  await page.fill("[data-test=new-card-title]", "Le tableau des cartes");
-  await page.fill("[data-test=new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
-  await page.getByText("Plus d'options").click();
-  await page.fill("[data-test=new-card-board]", "self");
-  await page.fill("[data-test=new-card-state]", "cadrage");
-  await page.click("button:has-text('Créer')");
-  await page.waitForURL("**/cards/1");
-  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();   // the card's page is drawn, the form is gone
+test("a card is created in its board and seen there: what is asked, its state as a plain word, its journal", async () => {
+  assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // the cards' list creates none
+  await page.locator("#rail nav a[data-test=nav-board-self]").click();
+  await page.waitForURL(/\/boards\/self$/);
+  await page.click("[data-test=board-new-card]");
+  assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);   // the title is the only required field
+  await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
+  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-lane-cadrage] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
+  await page.waitForURL("**/boards/self/cards/1");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
-  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
-  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Cartes\s+1/);
+  await page.locator("nav[aria-label=\"Fil d'Ariane\"] [aria-current=page]", { hasText: "1" }).waitFor();
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /self\s+1/);
+  await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
 test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
@@ -559,22 +562,42 @@ test("the sessions a card owns are in its rail, and they keep it from being dele
   assert.equal(await page.locator("[data-test=card-delete]").isDisabled(), true);
 });
 
-test("the list shows the cards; a card is deleted in two steps and leaves the list", async () => {
+test("the list shows the cards, each opening in its board; a card is deleted in two steps and leaves its board", async () => {
   await page.goto(`${BASE}/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
-  await page.click("[data-test=new-card]");
-  await page.fill("[data-test=new-card-title]", "Une carte de trop");
-  await page.click("button:has-text('Créer')");
-  await page.waitForURL("**/cards/2");
+  await cardRow("Le tableau des cartes").locator("a").click();
+  await page.waitForURL("**/boards/self/cards/1");
+  await page.goto(`${BASE}/boards/self`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
+  await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
+  await page.click("[data-test=card-delete]");
+  await page.click("[data-test=card-delete-confirm]");
+  await page.waitForURL(/\/boards\/self$/);
+  await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
+  await page.goto(`${BASE}/cards`);
+  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+});
+
+test("a card of a board met among the cards is led to its board; one with no board is seen among the cards", async () => {
+  await page.goto(`${BASE}/cards/1`);
+  await page.waitForURL("**/boards/self/cards/1");
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte sans board" }),
+  });
+  assert.equal(r.status, 201);
+  const { id } = await r.json();
+  await page.goto(`${BASE}/cards/${id}`);
+  await page.locator("[data-test=card-meta]", { hasText: "sans board" }).waitFor();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
   await page.click("[data-test=card-delete]");
   await page.click("[data-test=card-delete-confirm]");
-  await page.waitForURL("**/cards");
-  await cardRow("Le tableau des cartes").waitFor();
-  assert.equal(await cardRow("Une carte de trop").count(), 0);
-  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+  await page.waitForURL(/\/cards$/);
 });
 
 // ---- the Board brick
@@ -645,8 +668,9 @@ test("once its file is written, the pass registers the board: the starter's colu
 });
 
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
-  await page.fill("[data-test=board-add-title]", "Une carte du flux");
-  await page.click("[data-test=board-add]");
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
+  await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
   assert.deepEqual(offered, ["déplacer vers…", "En cours"]);   // from todo, the starter allows doing only

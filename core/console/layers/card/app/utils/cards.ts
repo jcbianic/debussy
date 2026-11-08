@@ -10,16 +10,11 @@ export type EntryView = Schemas["EntryView"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** Le formulaire de création d'une carte ; la passerelle en reçoit un `Schemas["NewCard"]` (POST /cards). */
-export interface NewCard { title: string; brief: string; board: string; state: string }
+/** Le board où l'on voit une carte : la page de ses cartes ; une carte sans board est vue parmi les cartes. */
+export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
 
-export const emptyNewCard = (): NewCard => ({ title: "", brief: "", board: "", state: "" });
-
-/** Un titre non vide suffit à créer une carte ; le reste est facultatif. */
-export const canCreateCard = (f: NewCard) => f.title.trim().length > 0;
-
-/** Ce que la passerelle reçoit : les champs taillés. */
-export const toCardRequest = (f: NewCard): Schemas["NewCard"] => ({ title: f.title.trim(), brief: f.brief.trim(), board: f.board.trim(), state: f.state.trim() });
+/** La page d'une carte : dans son board (elle s'y crée et s'y voit), ou parmi les cartes quand elle n'en a pas. */
+export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
 
 /** Une ligne de journal en mots. */
 export function cardEntryText(e: EntryView): string {

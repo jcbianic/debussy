@@ -9,7 +9,8 @@ export function useCard(id: Ref<string>) {
   const { busy, failure, run } = useAct();
   /** Rend true quand l'état est changé. */
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
-  const remove = () => run(async () => { await api.remove(id.value); await navigateTo("/cards"); });
+  /** Supprimée, la page mène là où on la voyait : son board, ou les cartes. */
+  const remove = () => run(async () => { const home = data.value ? cardHome(data.value.card) : "/cards"; await api.remove(id.value); await navigateTo(home); });
 
   /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
   const ready = asyncData.then(() => undefined);

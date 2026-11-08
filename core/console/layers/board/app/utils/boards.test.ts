@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardDetail, BoardState, BoardView } from "./boards.ts";
-import { boardConfigPath, boardDraft, boardNavItems, boardPath, boardFileText, boardSources, boardStateLabel, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardCardPath, boardConfigPath, boardDraft, emptyNewBoardCard, boardNavItems, boardPath, boardFileText, boardSources, boardStateLabel, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
@@ -45,4 +45,9 @@ test("a board has its page, and each board defined its entry in the sidebar; its
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
+});
+
+test("a card of the board is seen in it; a card put on it starts empty", () => {
+  assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
 });

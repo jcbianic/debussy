@@ -32,7 +32,7 @@ function pick(e: Event, p: BoardPlaced) {
           <span>{{ lane.label }}</span><small v-if="lane.start">naissance</small>
         </div>
         <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)">
-          <NuxtLink :to="`/cards/${p.card.id}`" class="board-link">{{ p.card.title }}</NuxtLink>
+          <NuxtLink :to="boardCardPath(board.id, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
           <div class="board-card__foot">
             <span class="num">n° {{ p.card.id }}</span>
             <select class="board-move" :disabled="busy || !p.targets.length" :aria-label="`Déplacer la carte ${p.card.id}`" data-test="board-move" @change="pick($event, p)">
@@ -49,7 +49,7 @@ function pick(e: Event, p: BoardPlaced) {
     <h2>Hors du board</h2>
     <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : déplacez-les vers un de ses états.</p>
     <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" @dragstart="drag($event, p)">
-      <NuxtLink :to="`/cards/${p.card.id}`" class="board-link">{{ p.card.title }}</NuxtLink>
+      <NuxtLink :to="boardCardPath(board.id, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
       <div class="board-card__foot">
         <span class="num">{{ p.card.state || "sans état" }}</span>
         <select class="board-move" :disabled="busy || !p.targets.length" :aria-label="`Déplacer la carte ${p.card.id}`" @change="pick($event, p)">

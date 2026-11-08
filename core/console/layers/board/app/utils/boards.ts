@@ -34,6 +34,13 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.
 /** La page d'un board, ses cartes : chacun a la sienne, que son entrée dans la barre latérale ouvre. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
+/** La page d'une carte du board : elle s'y voit. */
+export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
+
+/** Le formulaire d'une carte posée sur le board : un titre (seul requis) et ce qui est demandé ; elle naît dans son premier état. */
+export interface NewBoardCard { title: string; brief: string }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "" });
+
 /** La configuration d'un board (sa définition, les sessions qui le configurent) : une page de l'instance, sous la liste de ses boards. */
 export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
