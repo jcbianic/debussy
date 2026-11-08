@@ -5,7 +5,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` and `instance/` are kept as they were; `docs/` is the glossary, the ADRs and the design notes.
+`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one (no code yet); `instance/` is kept as it was; `docs/` is the glossary, the ADRs and the design notes.
 `core/` has **three layers and nothing else**: the CLI, the gateway, the console. Today it serves one domain, **Session**.
 
     core/src/debussy/domain/       pure rules: session.py (words, roll-up), session_gates.py (admit: Go | Held | Refused)

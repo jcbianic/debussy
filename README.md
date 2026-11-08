@@ -29,7 +29,7 @@ a way to see them, talk to them and stop them.
 | | |
 |---|---|
 | `core/` | Debussy: one domain so far, **Session**, with three layers: the CLI (`debussy`), the gateway (HTTP) and the console (Nuxt). Start with [`core/README.md`](core/README.md). |
-| `extensions/` | `voice`, `vpn`, `schedule`: kept as they were, not yet rebuilt on the new core. |
+| `extensions/` | The intent of the three extensions (voice, vpn, schedule) and the template for a new one. No code until each one is rebuilt on the new core. |
 | `instance/` | One instance's configuration (`instance/<id>/`): its norms, departments, constitution. `instance/*/data/` and `clones/` are never versioned. |
 | `docs/` | The glossary, the ADRs, and the design notes that rethink sessions, cards and the engine (below). |
 
