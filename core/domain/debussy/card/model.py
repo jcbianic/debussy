@@ -78,8 +78,3 @@ def word(state: str) -> str:
     if not STATE.fullmatch(state):
         raise invalid("STATE", f"état invalide {state!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     return state
-
-
-def label(actor: Caller) -> str:
-    """How an actor is shown: `director`, `session:<id>`, `engine:<entry>`."""
-    return f"{actor.kind}:{actor.ref}" if actor.ref else actor.kind

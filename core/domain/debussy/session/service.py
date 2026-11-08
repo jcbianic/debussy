@@ -178,12 +178,10 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [
-                StepView(kind=step.kind, text=step.text) for step in self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps
-            ]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps]
         return Detail(
             session=SessionView.of(x),
-            runs=[RunView.of(r) for r in runs],
+            runs=[RunView.model_validate(r) for r in runs],
             messages=[MessageView.of(m, names) for m in messages],
             steps=seen,
         )
@@ -195,8 +193,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)
-        traced = [(r, self._runner.observe(Ref(r.id, r.pid, r.session)).trace) for r in runs]
-        return Trace.of(s.id, traced, workspace.facts(s.cwd), tr.digest([(r.n, t) for r, t in traced]))
+        return tr.digest(s.id, [(r, self._runner.observe(Ref(r.id, r.pid, r.session)).trace) for r in runs], workspace.facts(s.cwd))
 
     def list(
         self,
@@ -267,7 +264,7 @@ class Sessions:
             who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
             names = {**self._store.names(who), **{x.id: x.name for x in found}}
             kept = [m for m in said if m.session in ids]
-            return Tree.of(tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial))
+            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

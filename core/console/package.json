@@ -6,13 +6,13 @@
   "scripts": {
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
-    "typecheck": "nuxt typecheck",
+    "typecheck": "node scripts/gateway-types.mjs && nuxt typecheck",
     "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\"",
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
     "test": "node --test --experimental-strip-types \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"lint/*.test.mjs\"",
     "postinstall": "nuxt prepare",
     "e2e": "node --test --test-timeout=180000 \"e2e/*.e2e.test.mjs\"",
-    "gen:gateway": "cd .. && uv run python -m debussy_gateway.openapi > console/gateway.openapi.json && cd console && node scripts/gateway-types.mjs"
+    "gen:gateway": "node scripts/gateway-types.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.148",
