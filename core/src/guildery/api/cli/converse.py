@@ -1,21 +1,18 @@
-"""bin/converse's entry point: one turn of a Director conversation."""
+"""bin/converse's entry point: one turn of a Director conversation, told to its session in-process (Sessions.tell)."""
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
-from guildery.service.converse import Converse, ConverseError, Spawned
+from guildery.service.converse import Converse, ConverseError
 
 USAGE = "usage: converse <agent> <thread>"
 
 
 def guildery_spawn(home: Path):
-    """`bin/guildery <args>` of this home, its output given back."""
-    def run(args: list) -> Spawned:
-        r = subprocess.run([str(home / "bin/guildery"), *args], capture_output=True, text=True)
-        return Spawned(r.returncode, r.stdout, r.stderr)
-    return run
+    """LEGACY (`bin/guildery` is gone, ADR 0013): the runner `Converse.open` no longer takes; the callers still pass it, nothing
+    is run from here."""
+    return None
 
 
 def say(line: str) -> None:

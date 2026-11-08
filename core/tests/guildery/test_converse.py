@@ -1,5 +1,5 @@
-"""Converse: what an agent reads (a conversation, the mail waiting), a conversation turn's prompt and its spawn, the committee, the asks' readers.
-On a throwaway home, the spawn a fake that keeps its arguments."""
+"""Converse: what an agent reads (a conversation, the mail waiting), a conversation turn's prompt and what it tells the session module,
+the committee, the asks' readers. On a throwaway home, the sessions on a FakeAgent and the ledger in its SQLite file."""
 import json
 import os
 import sys
@@ -10,9 +10,14 @@ from pathlib import Path
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
 sys.path.insert(0, str(ROOT / "core/src"))
 
+from guildery.domain.policy import Policy  # noqa: E402
+from guildery.repository.agent_fake import FakeAgent  # noqa: E402
+from guildery.repository.host_fake import FakeHost  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.converse import Converse, ConverseError, Spawned  # noqa: E402
+from guildery.service.converse import Converse, ConverseError  # noqa: E402
+from guildery.service.ledger import Ledger  # noqa: E402
+from guildery.service.sessions import Sessions  # noqa: E402
 from guildery.service.talk import Talk  # noqa: E402
 import tests.guildery.test_talk as tt  # noqa: E402
 
@@ -26,7 +31,13 @@ CLAUDE_DIR="{home}/claude"
 CONVERSE_RESUME_MAX_TOKENS="150000"
 CONVERSE_RESUME_MAX_BYTES="600000"
 CONVERSE_RESUME_MAX_AGE_H="5"
+MODEL_scout="claude-haiku-4-5"
+MODEL_slow="claude-opus-5-5"
+SPAWN_GAP_S="0"
+POOL_MAX="13"
 '''
+USAGE = {"fetched_at": tt.NOW.timestamp(), "five_hour": {"utilization": 10.0, "resets_at": (tt.NOW + timedelta(hours=2)).isoformat()},
+         "seven_day": {"utilization": 20.0, "resets_at": (tt.NOW + timedelta(hours=100)).isoformat()}}
 
 
 class Case(tt.Case):
@@ -38,13 +49,28 @@ class Case(tt.Case):
         self.put("memory/journal/2026-11-02.md", "# j\n")
         settings = Settings.load(self.home, {}, now=tt.NOW.timestamp())
         store = StateStore(self.home, clock=lambda: self.now)
+        self.put("runtime/usage.json", USAGE)
+        (self.home / "runtime/verify/queue").mkdir(parents=True, exist_ok=True)
+        self.agent = FakeAgent()
+        self.sessions = Sessions(self.db, store, settings, self.agent, spend=Ledger(store, settings, home=self.home, clock=lambda: self.now),
+                                 home=self.home, host=FakeHost(), clock=lambda: self.now, sleep=lambda s: None,
+                                 policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}, {}))
         talk = Talk(store, settings, self.sessions, home=self.home, clock=lambda: self.now)
-        self.spawned, self.said, self.rc = [], [], 0
-        self.cv = Converse(talk, store, settings, self.sessions, self.spawn, home=self.home, say=self.said.append, clock=lambda: self.now)
+        self.said = []
+        self.cv = Converse(talk, store, settings, self.sessions, home=self.home, say=self.said.append, clock=lambda: self.now)
 
-    def spawn(self, args):
-        self.spawned.append(args)
-        return Spawned(self.rc, "sess-1\n" if self.rc == 0 else "", "" if self.rc == 0 else "refused\n")
+    def told(self):
+        """What was launched, oldest first: (the session's view, the Launch, the session it resumes, the text it was told)."""
+        out = []
+        for launch, resumes in self.agent.launches:
+            v = self.sessions.get(launch.run)
+            out.append((v, launch, resumes, launch.prompt_file.read_text()))
+        return out
+
+    def end(self, name):
+        """The agent finishes the run of `name` (a reader then settles it)."""
+        self.agent.finish(self.sessions.get(name).run.id)
+        return self.sessions.get(name, wait_s=0)
 
     def waiting(self, agent="product", thread="dept-product", body="bonjour", **extra):
         meta = {"from": "director", "thread": thread} | extra
@@ -56,7 +82,7 @@ class Case(tt.Case):
         tr = self.home / f"claude/projects/-slug/{sid}.jsonl"
         tr.write_text("{}\n")
         end = tt.NOW - timedelta(minutes=ago_min)
-        self.session("prev1", role, thread, end - timedelta(minutes=2), session=sid, ended_at=end.astimezone(tt.PARIS).isoformat(),
+        self.session("prev1", role, thread, end - timedelta(minutes=2), name=f"{role}@{thread}", ended_at=end.astimezone(tt.PARIS).isoformat(),
                      context_tokens=tokens, transcript=str(tr))
 
 
@@ -101,7 +127,7 @@ class Turn(Case):
         t = self.cv.turn("product", "dept-product")
         self.assertFalse(t.spawned)
         self.assertEqual(t.out, "nothing for product in dept-product\n")
-        self.assertEqual(self.spawned, [])
+        self.assertEqual(self.agent.launches, [])
 
     def test_an_agent_outside_the_roster_is_refused(self):
         with self.assertRaises(ConverseError) as e:
@@ -121,8 +147,12 @@ class Turn(Case):
                                       "## Conversation so far", "avant", "## New messages to handle", "### bridge/inbox/to-product/20261103T110000-director.md")]
         self.assertEqual(order, sorted(order))
         self.assertEqual(t.rc, 0)
-        self.assertEqual(self.spawned, [["spawn", "dept-product", "--thread", "dept-product", "--dept", "product", "--force", "--model", "default",
-                                         "--budget", "3", "--prompt-file", t.prompt]])
+        ((v, launch, resumes, text),) = self.told()
+        self.assertIn(p.rstrip("\n"), text)
+        self.assertEqual((v.entry.name, v.entry.role, v.entry.thread, v.entry.dept, v.entry.model_role, v.entry.budget_usd, v.entry.effort),
+                         ("dept-product@dept-product", "dept-product", "dept-product", "product", "default", 3.0, ""))
+        self.assertIsNone(resumes)
+        self.assertEqual(t.out, f"started {v.entry.id} {v.run.id}\n")
 
     def test_the_governor_has_no_department_row_nor_signals_and_its_own_budget(self):
         self.waiting("governor", "dept-governor")
@@ -131,14 +161,16 @@ class Turn(Case):
         self.assertTrue(p.startswith("PROMPT governor\n"))
         self.assertNotIn("## Your department", p)
         self.assertNotIn("## Signals", p)
-        self.assertEqual(self.spawned[0][:4], ["spawn", "governor", "--thread", "dept-governor"])
-        self.assertIn("5", self.spawned[0])
+        ((v, _, _, _),) = self.told()
+        self.assertEqual((v.entry.name, v.entry.role, v.entry.thread, v.entry.budget_usd), ("governor@dept-governor", "governor", "dept-governor", 5.0))
 
-    def test_the_spawns_failure_is_handed_back(self):
+    def test_the_refusal_of_the_session_module_is_handed_back(self):
         self.waiting()
-        self.rc = 3
+        self.put("operating/PAUSE", "x\n")
         t = self.cv.turn("product", "dept-product")
-        self.assertEqual((t.rc, t.err), (3, "refused\n"))
+        self.assertEqual(t.rc, 3)
+        self.assertIn("PAUSE", t.err)
+        self.assertEqual(self.agent.launches, [])
 
     def test_a_light_recent_session_is_resumed_with_only_what_it_missed(self):
         self.previous()
@@ -152,27 +184,64 @@ class Turn(Case):
         self.assertIn("autre voix", p)
         self.assertNotIn("PROMPT department", p)
         self.assertEqual(t.resumed, "prev1")
-        self.assertIn("--resume", self.spawned[0])
+        ((v, launch, resumes, text),) = self.told()
+        self.assertEqual((v.entry.id, v.run.n, resumes), ("prev1", 2, "prev1"))   # the same session, its second run
+        self.assertIn(p.rstrip("\n"), text)
+        self.assertTrue(t.out.startswith("resumed prev1 "), t.out)
         self.assertEqual(self.said, [])
+
+    def fresh_after(self, why):
+        """A turn on the session `previous()` left: a new session under the same name, the old one closed superseded."""
+        t = self.cv.turn("product", "dept-product")
+        self.assertEqual(self.said[-1:], [f"converse product dept-product: fresh session ({why})"] if why else self.said[-1:])
+        self.assertEqual(t.resumed, "")
+        new = self.sessions.get("dept-product@dept-product")
+        self.assertNotEqual(new.entry.id, "prev1")
+        self.assertEqual(self.sessions.get("prev1").entry.closed_reason, "superseded")
+        self.assertTrue(t.out.startswith("started "), t.out)
+        self.assertIsNone(self.agent.launches[-1][1])
+        self.end("dept-product@dept-product")
+        return new
 
     def test_heavy_old_and_missing_sessions_start_fresh_and_say_why(self):
         self.waiting()
         self.previous(tokens=648000)
-        self.cv.turn("product", "dept-product")
-        self.assertNotIn("--resume", self.spawned[-1])
-        self.assertEqual(self.said, ["converse product dept-product: fresh session (context 648k >= 150k)"])
+        self.fresh_after("context 648k >= 150k")
+
+    def test_an_old_session_starts_fresh_and_says_why(self):
+        self.waiting()
         self.previous(tokens=40000, ago_min=7 * 60 + 12)
-        self.cv.turn("product", "dept-product")
-        self.assertEqual(self.said[-1], "converse product dept-product: fresh session (idle 7.2 h > 5 h)")
+        self.fresh_after("idle 7.2 h > 5 h")
+
+    def test_without_context_the_transcripts_size_decides(self):
+        self.waiting()
         self.previous(tokens=0, ago_min=5)   # no context recorded: the transcript's size
         (self.home / "claude/projects/-slug/5e55102d-0000-4000-8000-000000000001.jsonl").write_bytes(b"x" * 600000)
-        self.cv.turn("product", "dept-product")
-        self.assertEqual(self.said[-1], "converse product dept-product: fresh session (no context recorded, transcript 600 kB >= 600 kB)")
+        self.fresh_after("no context recorded, transcript 600 kB >= 600 kB")
+
+    def test_no_transcript_on_disk_is_not_a_session_to_resume_and_says_nothing(self):
+        self.waiting()
+        self.previous()
         (self.home / "claude/projects/-slug/5e55102d-0000-4000-8000-000000000001.jsonl").unlink()
-        n = len(self.said)
+        self.fresh_after("")
+        self.assertEqual(self.said, [])
+
+    def test_a_session_deleted_since_is_not_resumed(self):
+        self.previous()
+        self.put("bridge/conversations/dept-product.json", {"deleted": (tt.NOW - timedelta(minutes=5)).astimezone(tt.PARIS).isoformat()})
+        self.waiting()
+        self.fresh_after("")
+
+    def test_a_running_turn_queues_the_next_message_behind_it(self):
+        self.waiting()
         self.cv.turn("product", "dept-product")
-        self.assertEqual(len(self.said), n)   # no transcript on disk: not a session to resume, nothing to say
-        self.assertNotIn("--resume", self.spawned[-1])
+        self.waiting("product", "dept-product", "encore")
+        t = self.cv.turn("product", "dept-product")
+        v = self.sessions.get("dept-product@dept-product")
+        self.assertTrue(t.out.startswith("queued "), t.out)
+        self.assertEqual(len(self.agent.launches), 1)
+        self.assertEqual(len(v.pending), 1)
+        self.assertTrue(Path(t.prompt).read_text().startswith("# Next turn of this conversation"))
 
     def test_a_permanent_gov_thread_never_resumes(self):
         self.previous(thread="gov-product", tokens=10)
@@ -180,18 +249,23 @@ class Turn(Case):
         t = self.cv.turn("product", "gov-product")
         self.assertEqual(t.resumed, "")
         self.assertTrue(Path(t.prompt).read_text().startswith("PROMPT department\n"))
+        self.assertEqual(self.sessions.get("prev1").entry.closed_reason, "superseded")
 
     def test_model_and_effort_follow_the_conversation_then_the_department_default(self):
         self.put("bridge/conversations/defaults.json", {"ops": {"model": "scout", "effort": "low"}, "governor": {"model": "default", "effort": "medium"}})
         self.waiting("ops", "proposal-2026-10-22-d2-20261022-101500")
         self.cv.turn("ops", "proposal-2026-10-22-d2-20261022-101500")
-        self.assertEqual(self.spawned[-1][self.spawned[-1].index("--model"):][:4], ["--model", "slow", "--effort", "high"])   # AIOps framing
+        e = self.sessions.get("dept-ops@proposal-2026-10-22-d2-20261022-101500").entry
+        self.assertEqual((e.model_role, e.effort), ("slow", "high"))   # AIOps framing
         self.waiting("governor", "proposal-2026-10-22-d2")
         self.cv.turn("governor", "proposal-2026-10-22-d2")
-        self.assertEqual(self.spawned[-1][self.spawned[-1].index("--model"):][:4], ["--model", "default", "--effort", "medium"])
+        e = self.sessions.get("governor@proposal-2026-10-22-d2").entry
+        self.assertEqual((e.model_role, e.effort), ("default", "medium"))
+        self.end("governor@proposal-2026-10-22-d2")
         self.put("bridge/conversations/proposal-2026-10-22-d2.json", {"model": "slow", "effort": "xhigh"})
-        self.cv.turn("governor", "proposal-2026-10-22-d2")
-        self.assertEqual(self.spawned[-1][self.spawned[-1].index("--model"):][:4], ["--model", "slow", "--effort", "xhigh"])
+        self.cv.turn("governor", "proposal-2026-10-22-d2")   # no transcript: a new session under the name, with the new options
+        e = self.sessions.get("governor@proposal-2026-10-22-d2").entry
+        self.assertEqual((e.model_role, e.effort), ("slow", "xhigh"))
 
     def test_a_summary_request_asks_for_the_whole_history_and_the_file(self):
         self.waiting(summarize="true")
@@ -253,7 +327,7 @@ class UnblockCard(Case):
         self.gh.rest.clear()
         p = self.prompt("unblock-card-issue-41")
         self.assertIn("- GitHub unreadable for this card", p)
-        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(len(self.agent.launches), 1)
 
     def test_a_proposal_an_ask_and_a_release_card(self):
         self.put("memory/log/proposals/2026-11-03-d2.json", {"proposals": [{"id": "2026-11-03-d2", "title": "Débloquer", "kind": "ux", "size": "M"}]})
@@ -296,8 +370,10 @@ class Committee(Case):
         self.assertIn('### tech\n```json\n{\n  "id": "tech",\n  "name": "Tech"\n}\n```\nSignals:\n```json\n{\n  "x": 1\n}\n```', p)
         self.assertIn('### ops\n```json\n{\n  "id": "ops"', p)
         self.assertNotIn("### product", p)
-        self.assertEqual(self.spawned, [["spawn", "committee", "--force", "--budget", "8", "--prompt-file", str(self.home / "runtime/committee-c1.prompt.md")]])
-        self.assertEqual(r.out, "sess-1\n")
+        ((v, _, _, text),) = self.told()
+        self.assertEqual((v.entry.name, v.entry.role, v.entry.budget_usd), ("committee-c1", "committee", 8.0))
+        self.assertIn(p.rstrip("\n"), text)
+        self.assertEqual(r.out, f"started {v.entry.id} {v.run.id}\n")
 
     def test_all_means_every_department_but_the_governor(self):
         conv = self.msg("bridge/inbox/to-committee/c2.md", {"thread": "committee-2", "departments": "all"}, "Sujet")
@@ -317,16 +393,19 @@ class Brief(Case):
     def test_a_scan_starts_a_reader_on_an_open_ask_without_a_card_once_per_try(self):
         self.put("bridge/asks.md", self.ASKS)
         k = self.key()
-        self.assertEqual(self.cv.brief(), [f"brief {k} → sess-1"])
-        args = self.spawned[0]
-        self.assertEqual(args[:9], ["spawn", f"brief-{k}", "--item", f"ask-{k}", "--dept", "governor", "--model", "default", "--effort"])
-        self.assertEqual(args[9:13], ["high", "--budget", "1", "--prompt-file"])
+        (line,) = self.cv.brief()
+        v = self.sessions.get(f"brief-{k}")
+        self.assertEqual(line, f"brief {k} → started {v.entry.id} {v.run.id}")
+        e = v.entry
+        self.assertEqual((e.role, e.items, e.dept, e.model_role, e.effort, e.budget_usd), (f"brief-{k}", (f"ask-{k}",), "governor", "default", "high", 1.0))
         self.assertEqual((self.home / f"runtime/briefs/{k}.tries").read_text(), "1")
-        self.assertFalse(Path(args[13]).exists())   # the prompt file is only for the spawn
+        self.assertFalse((self.home / f"runtime/briefs/{k}.prompt.md").exists())   # the prompt file is only for the tell
+        self.end(f"brief-{k}")
         self.cv.brief()
-        self.assertEqual(len(self.spawned), 2)
+        self.assertEqual(len(self.agent.launches), 2)
+        self.end(f"brief-{k}")
         self.assertEqual(self.cv.brief(), [])   # MAX_TRIES reached
-        self.assertEqual(len(self.spawned), 2)
+        self.assertEqual(len(self.agent.launches), 2)
 
     def test_a_card_or_a_running_reader_means_nothing_to_do_and_a_redo_means_a_new_read(self):
         self.put("bridge/asks.md", self.ASKS)
@@ -335,30 +414,28 @@ class Brief(Case):
         self.assertEqual(self.cv.brief(), [])
         self.put(f"bridge/briefs/{k}.redo", "pas assez clair\n")
         self.cv.brief()
-        prompt_args = self.spawned[0]
-        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(len(self.agent.launches), 1)
         self.assertFalse((self.home / f"bridge/briefs/{k}.redo").exists())
         self.assertEqual((self.home / f"runtime/briefs/{k}.tries").read_text(), "0")
-        self.assertEqual(prompt_args[1], f"brief-{k}")
+        self.assertEqual(self.told()[0][0].entry.role, f"brief-{k}")
 
     def test_the_redo_note_and_the_previous_card_are_in_the_readers_prompt(self):
         self.put("bridge/asks.md", self.ASKS)
         k = self.key()
         self.put(f"bridge/briefs/{k}.json", {"key": k, "title": "t"})
         self.put(f"bridge/briefs/{k}.redo", "pas assez clair\n")
-        seen = []
-        self.cv._spawn = lambda args: (seen.append(Path(args[-1]).read_text()), Spawned(0, "s\n"))[1]
         self.cv.brief()
+        seen = [text for _, _, _, text in self.told()]
         self.assertIn("> pas assez clair", seen[0])
         self.assertIn('"title": "t"', seen[0])
         self.assertIn("PROMPT director-reader", seen[0])
 
     def test_a_refused_start_is_said_and_stops_the_scan(self):
         self.put("bridge/asks.md", self.ASKS + "- [ ] 2026-11-03 Autre ?\n")
-        self.rc = 3
+        self.put("operating/PAUSE", "x\n")
         self.assertEqual(self.cv.brief(), [])
-        self.assertEqual(len(self.spawned), 1)
-        self.assertTrue(self.said[0].endswith(": refused"), self.said)
+        self.assertEqual(self.agent.launches, [])
+        self.assertIn("PAUSE", self.said[0], self.said)
 
     def test_one_key_that_is_not_an_open_ask_is_an_error(self):
         with self.assertRaises(ConverseError) as e:

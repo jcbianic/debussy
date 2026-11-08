@@ -8,16 +8,15 @@ One place for bin/conversation, bin/converse, bin/committee and bin/brief:
                                       (`conversation --thread`); `since`: only what was posted after that
                                       epoch, `agent`'s own posts cut short
   pending()                           the agent mail waiting for the governor's ops run, in full
-  turn(agent, thread)                 one turn of a Director conversation: the prompt (the previous session
-                                      resumed while it is light and recent), then `bin/guildery spawn`
-  committee(convocation)              a steering committee the Director convened: the chair's prompt, then spawn
+  turn(agent, thread)                 one turn of a Director conversation: the prompt (the session `<role>@<thread>` resumed
+                                      while it is light and recent), then `Sessions.tell`
+  committee(convocation)              a steering committee the Director convened: the chair's prompt, then tell
   brief(key="")                       the Director's reader on the open asks without a card (`brief scan`), or one
 
-The files are the ones bin/tick and `Talk` write (bridge/inbox/to-<agent>/, outbox, conversations/, runtime/
-sessions/); `Talk` reads them, this decides what an agent is told. The agent itself is started through `spawn`,
-the one thing it is given: `spawn(args) -> Spawned` runs `bin/guildery <args>` (a conversation turn is not a
-`Sessions.open`: it needs the tick's lock and pool, which bin/guildery still holds). `say(line)` is where a
-warning goes (stderr). Reads of `Talk` that are not its verbs (`_current`, the asks) are the friend's: same package.
+The files are the ones bin/tick and `Talk` write (bridge/inbox/to-<agent>/, outbox, conversations/, the session
+ledger); `Talk` reads them, this decides what an agent is told. The agent itself is reached through
+`Sessions.tell` in-process (ADR 0013): a turn is `tell("<role>@<thread>", prompt, start=Start(...), fresh=...)`.
+`say(line)` is where a warning goes (stderr). Reads of `Talk` that are not its verbs (`_current`, the asks) are the friend's: same package.
 """
 from __future__ import annotations
 
@@ -29,11 +28,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from guildery.domain import layout
+from guildery.domain.session_ledger import engine
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service import _converse as c
 from guildery.service._threads import Threads, real_parts
-from guildery.service.sessions import Sessions
+from guildery.service._session_core import SessionError
+from guildery.service.agent_ops import Start
+from guildery.service.sessions import Sessions, View
 from guildery.service.talk import Talk
 
 PER_SCAN = 2        # readers started by one `brief scan`
@@ -57,8 +59,8 @@ class Spawned:
 
 @dataclass(frozen=True)
 class Turn:
-    """`spawned`: a session was asked for (its `rc`, `out`, `err` are bin/guildery's); `prompt`: the file it reads;
-    `resumed`: the session record it continues; `why`: why it did not resume the previous one, if it had one."""
+    """`spawned`: a session was told (`rc` 0, or the SessionError's exit code with its words in `err`; `out`: how it went);
+    `prompt`: the file holding the text told; `resumed`: the session it continues; `why`: why it did not resume the previous one."""
     spawned: bool
     rc: int = 0
     out: str = ""
@@ -69,13 +71,12 @@ class Turn:
 
 
 class Converse:
-    def __init__(self, talk: Talk, store: StateStore, settings: Settings, sessions: Sessions,
-                 spawn: Callable[[list], Spawned], *, home: Path | str,
+    def __init__(self, talk: Talk, store: StateStore, settings: Settings, sessions: Sessions, *, home: Path | str,
                  say: Callable[[str], None] | None = None, clock: Callable[[], datetime] | None = None, github=None, flow=None):
         self._talk, self._store, self._settings, self._sessions = talk, store, settings, sessions
         self._gh = github   # read only, for an unblock-card thread's excerpt (`_card`); None: the gh CLI, at first use
         self._flow = flow   # read only, a ProposalFlow for a board thread's frozen state (`_board`); None: the home's, at first use
-        self._spawn, self._say = spawn, say or (lambda line: None)
+        self._say = say or (lambda line: None)
         self._home = Path(home)
         self._clock = clock or (lambda: datetime.now(PARIS))
         g = settings.get
@@ -89,11 +90,13 @@ class Converse:
         self._tf = Threads(store, settings, home=self._home, clock=self._clock)
 
     @classmethod
-    def open(cls, home: Path | str, spawn: Callable[[list], Spawned], environ: dict | None = None,
-             say: Callable[[str], None] | None = None) -> "Converse":
-        """The service on the real adapters (`Talk.open`'s)."""
-        store, settings, sessions, home = real_parts(home, environ)
-        return cls(Talk(store, settings, sessions, home=home), store, settings, sessions, spawn, home=home, say=say)
+    def open(cls, home: Path | str, spawn=None, environ: dict | None = None, say: Callable[[str], None] | None = None,
+             readonly: bool = False) -> "Converse":
+        """The service on the real adapters (`Talk.open`'s). `spawn` is the old CLI's runner, ignored (kept for the callers that
+        still pass one); `readonly`: a reader (`conversation`), which tells nothing."""
+        store, settings, sessions, home = real_parts(home, environ, readonly=readonly, caller=None if readonly else engine("converse"),
+                                                     warn=say or (lambda line: None))
+        return cls(Talk(store, settings, sessions, home=home), store, settings, sessions, home=home, say=say)
 
     # --------------------------------------------------------------- reading
 
@@ -162,12 +165,13 @@ class Converse:
         if summarize:
             self._summaries.mkdir(parents=True, exist_ok=True)
 
-        prev, why = self._previous(agent, role, thread, str(settings.get("deleted") or ""))
+        name = f"{role}@{thread}"
+        prev, why = self._previous(name, thread, str(settings.get("deleted") or ""))
         now = self._clock()
         if prev:
             parts = [f"# Next turn of this conversation\nSame thread (`{thread}`), resumed: your earlier turns are above. Live state may have "
                      "moved since: check sources again before any status answer.\n", self._now(now), self._signals(agent)]
-            ended = c.parse_time(prev.raw.get("ended_at") or prev.raw.get("started_at"))
+            ended = c.parse_time((prev.run.ended_at or prev.run.started_at) if prev.run else prev.entry.started_at)
             posted = self.history(thread, since=int(ended.timestamp()) if ended else 0, agent=agent).rstrip("\n")
             if posted:
                 parts.append(f"\n## Posted in this conversation since your last turn\n\n{posted}\n")
@@ -205,11 +209,35 @@ class Converse:
 
         if why:
             self._say(f"converse {agent} {thread}: fresh session ({why})")
-        # --force: the Director is waiting on this answer.
-        args = ["spawn", role, "--thread", thread, "--dept", agent, *(["--resume", prev.id] if prev else []), "--force",
-                "--model", mrole, *(["--effort", effort] if effort else []), "--budget", budget, "--prompt-file", str(prompt)]
-        r = self._spawn(args)
-        return Turn(True, r.rc, r.out, r.err, str(prompt), prev.id if prev else "", why)
+        # force: the Director is waiting on this answer. An existing session that is not resumed (heavy, old, a permanent thread,
+        # no transcript) is opened again under its name: `fresh`.
+        start = Start(role=role, thread=thread, dept=agent, force=True, model=mrole, effort=effort, budget=self._amount(budget))
+        existing = self._view(name)
+        live = existing is not None and not existing.entry.closed
+        fresh = live and prev is None
+        r = self._tell(name, prompt.read_text(), None if live and not fresh else start, fresh=fresh)
+        return Turn(True, r.rc, r.out, r.err, str(prompt), prev.entry.id if prev else "", why)
+
+    def _tell(self, name: str, text: str, start: Start | None, *, fresh: bool = False) -> Spawned:
+        """`Sessions.tell`, its outcome as a `Spawned` (rc 0: `<outcome> <session> <run>`; else the refusal's code and words)."""
+        try:
+            t = self._sessions.tell(name, text, start=start, fresh=fresh)
+        except SessionError as e:
+            return Spawned(e.code, "", f"{e}\n")
+        return Spawned(0, f"{t.outcome} {t.session} {t.run}\n")
+
+    def _view(self, name: str) -> Optional[View]:
+        try:
+            return self._sessions.get(name)
+        except SessionError:
+            return None
+
+    @staticmethod
+    def _amount(v) -> Optional[float]:
+        try:
+            return float(v) if str(v or "").strip() else None
+        except ValueError:
+            return None
 
     # ------------------------------------------------------------- committee
 
@@ -233,7 +261,8 @@ class Converse:
                          f"{c.signals_of(signals, i)}\n```\n")
         prompt = self._runtime / f"committee-{f.name.removesuffix('.md')}.prompt.md"
         self._write(prompt, "".join(parts))
-        return self._spawn(["spawn", "committee", "--force", "--budget", "8", "--prompt-file", str(prompt)])
+        return self._tell(f"committee-{f.name.removesuffix('.md')}"[:80].lower(), prompt.read_text(),
+                          Start(role="committee", force=True, budget=8))
 
     # ----------------------------------------------------------------- brief
 
@@ -253,7 +282,7 @@ class Converse:
                 return [self._reader(ask)]
             except RuntimeError as e:
                 raise ConverseError(str(e), 1)
-        busy = {s.role for s in self._sessions.list(settle=False) if s.running}
+        busy = {v.entry.role for v in self._sessions.list().sessions if v.running}
         out = []
         for a in opens:
             if len(out) >= PER_SCAN or not self._due(a, busy):
@@ -296,37 +325,35 @@ class Converse:
         prompt = self._runtime / f"briefs/{key}.prompt.md"
         self._write(prompt, "\n".join(lines) + "\n")
         try:
-            r = self._spawn(["spawn", f"brief-{key}", "--item", f"ask-{key}", "--dept", "governor", "--model", "default", "--effort", "high",
-                             "--budget", "1", "--prompt-file", str(prompt)])
+            r = self._tell(f"brief-{key}", prompt.read_text(), Start(role=f"brief-{key}", items=(f"ask-{key}",), dept="governor",
+                                                                      model="default", effort="high", budget=1))
         finally:
             prompt.unlink(missing_ok=True)
         if r.rc != 0:
-            raise RuntimeError(r.err.strip() or f"spawn rc={r.rc}")
+            raise RuntimeError(r.err.strip() or f"tell rc={r.rc}")
         self._write(self._runtime / f"briefs/{key}.tries", str(0 if note else self._tries(key) + 1))
         redo.unlink(missing_ok=True)
         return r.out.strip().splitlines()[-1] if r.out.strip() else ""
 
-    def _previous(self, agent: str, role: str, thread: str, deleted: str):
-        """(the last finished Claude Code turn of `agent` on `thread` whose transcript is still on disk, why it
-        must not be resumed). A permanent thread (gov-*) never resumes."""
-        if thread.startswith("gov-"):
+    def _previous(self, name: str, thread: str, deleted: str):
+        """(the session `name` when this turn continues it, why it must not be resumed). A session whose run goes is continued (the
+        message queues behind it); an idle one only when its last run left a transcript on disk, is not heavy nor old, and was
+        not deleted since; a permanent thread (gov-*) never resumes."""
+        v = self._view(name)
+        if v is None or v.entry.closed:
             return None, ""
-        cand = sorted(((s.started_at, s.id, s.session) for s in self._sessions.list(settle=False)
-                       if s.thread == thread and s.role == role and s.status != "running" and (s.started_at or "") > deleted
-                       and s.agent == "claude" and s.session), reverse=True)
-        claude = Path(self._settings.get("CLAUDE_DIR") or Path.home() / ".claude")
-        for _, sid, session in cand:
-            if next(iter((claude / "projects").glob(f"*/{session}.jsonl")), None) is None:
-                continue
-            rec = next(s for s in self._sessions.list(settle=False) if s.id == sid)
-            tr = rec.raw.get("transcript") or ""
-            try:
-                size = Path(tr).stat().st_size if tr else 0
-            except OSError:
-                size = 0
-            why = c.why_not_resumed(rec.raw, self._clock().timestamp(), self._settings.get, size)
-            return (None, why) if why else (rec, "")
-        return None, ""
+        if v.running:
+            return v, ""
+        run = v.run
+        if thread.startswith("gov-") or run is None or (run.started_at or "") <= deleted:
+            return None, ""
+        tr = run.transcript or ""
+        if not tr or not Path(tr).is_file():
+            return None, ""
+        size = Path(tr).stat().st_size
+        why = c.why_not_resumed({"context_tokens": run.context_tokens, "ended_at": run.ended_at, "started_at": run.started_at},
+                                self._clock().timestamp(), self._settings.get, size)
+        return (None, why) if why else (v, "")
 
     def _card(self, kind: str, ref: str) -> str:
         """`## The card`: the live excerpt of an unblock-card thread's card, recomputed at each turn (proposal 2026-11-03-d2): its state
@@ -370,9 +397,9 @@ class Converse:
         elif kind == "ask":
             ask = next((a for a in self._tf.parse_asks().get("open", []) if a["key"] == ref), None)
             lines.append(f"- Ask, open: {ask['raw']}" if ask else "- Not among the open asks of bridge/asks.md (answered, or gone)")
-        mine = [s for s in self._sessions.list(settle=False)
-                if s.role == f"improve-{ref}" or (kind in ("issue", "pr") and re.search(rf"-{ref}$", s.role))
-                or (kind == "release" and s.release == ref) or str(ref) in [str(x) for x in s.raw.get("items") or []]]
+        mine = [v.entry for v in self._sessions.list().sessions
+                if v.entry.role == f"improve-{ref}" or (kind in ("issue", "pr") and re.search(rf"-{ref}$", v.entry.role))
+                or (kind == "release" and v.entry.release == ref) or str(ref) in [str(x) for x in v.entry.items]]
         lines.append("- Sessions on it: " + (", ".join(f"`{s.id}` {s.role} {s.status}" for s in mine[:5]) if mine else "none"))
         lines.append("- Journal lines citing it (latest last):" + (
             "".join(f"\n  {x}" for x in self._journal_citing(cites[0])) or " none in the last three days"))
