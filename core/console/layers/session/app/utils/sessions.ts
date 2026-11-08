@@ -1,5 +1,5 @@
 // Le modèle de la brique Session côté console, sans Vue ni Nuxt : les formes de la passerelle (elles miroitent
-// core/domain/src/debussy/session/views.py) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
+// core/domain/debussy/session/views.py) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
 // Testé par `pnpm test`. Les utilitaires communs à toutes les briques sont dans app/utils/ (format, gateway, tone).
 import type { Tone } from "~/utils/tone";
 

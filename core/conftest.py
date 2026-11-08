@@ -8,9 +8,9 @@ from debussy.build import Debussy
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
-# The extensions' packages (extensions/<name>/src) are importable by their tests, which run with the core's.
-for _src in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/src")):
-    sys.path.insert(0, str(_src))
+# The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
+for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
+    sys.path.insert(0, str(_ext.parent))
 
 
 class World:

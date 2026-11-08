@@ -251,8 +251,10 @@ class FakeStack:
     def __init__(self, died=None, fail=None):
         self.calls, self.died, self.fail = [], died, fail
 
-    def prepare(self, steps):
-        self.calls.append(("prepare", [s.name for s in steps]))
+    def run(self, steps, logged=True):
+        self.calls.append(("run" if logged else "run, to the terminal", [s.name for s in steps]))
+        if self.fail and not logged:
+            raise stack.StartError(self.fail)
 
     def up(self, services):
         self.calls.append(("up", [s.name for s in services]))
@@ -267,12 +269,18 @@ class FakeStack:
         self.calls.append(("down",))
 
 
-def start_cmd(monkeypatch, tmp_path, fake, *args):
+def start_cmd(monkeypatch, tmp_path, fake, *args, up=None):
+    return verb(monkeypatch, tmp_path, fake, "start", *args, up=up)
+
+
+def verb(monkeypatch, tmp_path, fake, *args, up=None):
+    """A verb of no brick, on a checkout in `tmp_path`, a FakeStack, and `up` the pid of a running `debussy start` (None: nothing up)."""
     from debussy.kernel.settings import Settings
 
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
-    return run.invoke(debussy.app, ["start", *args])
+    monkeypatch.setattr(stack, "running", lambda s: up)
+    return run.invoke(debussy.app, list(args))
 
 
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(monkeypatch, tmp_path):
@@ -284,7 +292,7 @@ def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(monke
         and "debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150" in r.output
     )
     assert (tmp_path / "runtime" / "debussy.sqlite").exists()
-    assert [c[0] for c in fake.calls] == ["prepare", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
+    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
     assert r.output.rstrip().endswith("stopped")
 
 
@@ -318,10 +326,6 @@ def test_a_service_that_dies_stops_everything_with_exit_1(monkeypatch, tmp_path)
     assert r.exit_code == 1 and "START: console stopped; everything is stopped" in r.output and fake.calls[-1] == ("down",)
 
 
-def test_start_is_in_the_help():
-    assert "start" in run.invoke(debussy.app, ["--help"]).output
-
-
 def test_tell_creates_a_session_without_a_name_and_with_an_effort(world, monkeypatch):
     r = invoke(world, monkeypatch, "session", "tell", "salut", "--create", "--effort", "low")
     assert r.exit_code == 0 and r.output.startswith("started session-")
@@ -343,3 +347,114 @@ def test_show_full_prints_where_it_works_what_it_changed_and_the_context(world, 
     assert "/w/a.py" in out and "+2 -1" in out and "tdd" in out and "context 100000/200000 (50%)" in out
     as_json = json.loads(invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full", "--json").output)
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"
+
+
+def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, tmp_path):
+    seen = []
+
+    class Watching(FakeStack):
+        def wait(self):
+            seen.append(stack.pidfile(stack.Site.of(wiring.settings())).is_file())
+            return super().wait()
+
+    assert start_cmd(monkeypatch, tmp_path, Watching()).exit_code == 0
+    assert seen == [True] and not (tmp_path / "runtime" / "debussy.pid").exists()
+
+
+def test_a_second_start_is_refused_and_touches_nothing(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake, up=4242)
+    assert r.exit_code == 1 and "already up (pid 4242)" in r.output and fake.calls == []
+    assert not (tmp_path / "runtime" / "debussy.sqlite").exists()
+
+
+# ---- stop, update, test
+
+
+def test_stop_stops_the_running_start(monkeypatch, tmp_path):
+    monkeypatch.setattr(stack, "stop", lambda s: 4242)
+    r = verb(monkeypatch, tmp_path, FakeStack(), "stop")
+    assert r.exit_code == 0 and r.output.strip() == "stopped (pid 4242)"
+
+
+def test_stop_with_nothing_up_says_so_and_exits_0(monkeypatch, tmp_path):
+    monkeypatch.setattr(stack, "stop", lambda s: None)
+    r = verb(monkeypatch, tmp_path, FakeStack(), "stop")
+    assert r.exit_code == 0 and r.output.strip() == "debussy is not running"
+
+
+def test_stop_that_times_out_is_exit_1(monkeypatch, tmp_path):
+    def stuck(s):
+        raise stack.StartError("debussy (pid 4242) did not stop within 30 s")
+
+    monkeypatch.setattr(stack, "stop", stuck)
+    r = verb(monkeypatch, tmp_path, FakeStack(), "stop")
+    assert r.exit_code == 1 and "STOP: debussy (pid 4242) did not stop" in r.output
+
+
+def test_update_pulls_syncs_installs_and_builds_on_the_terminal(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = verb(monkeypatch, tmp_path, fake, "update")
+    assert r.exit_code == 0 and fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
+    assert "`debussy start` applies the ledger's migrations" in r.output
+
+
+def test_update_steps_never_rewrite_a_lockfile_and_build_for_the_gateway(tmp_path):
+    from debussy.kernel.settings import Settings
+    from debussy_cli import checkout
+
+    s = stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    pull, sync, install, build = checkout.update_steps(s)
+    assert pull.argv == ("git", "pull", "--ff-only") and pull.cwd == tmp_path
+    assert sync.argv == ("uv", "sync", "--locked") and sync.cwd == tmp_path / "core"
+    assert "--frozen-lockfile" in install.argv and build.env == {"CONSOLE_CORE_URL": s.gateway_url}
+
+
+def test_update_is_refused_while_debussy_is_up(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = verb(monkeypatch, tmp_path, fake, "update", up=4242)
+    assert r.exit_code == 1 and "debussy is up (pid 4242); `debussy stop` first" in r.output and fake.calls == []
+
+
+def test_test_runs_every_check_in_order_on_the_terminal(monkeypatch, tmp_path):
+    (tmp_path / "core" / "console" / "node_modules").mkdir(parents=True)
+    fake = FakeStack()
+    r = verb(monkeypatch, tmp_path, fake, "test")
+    names = ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e"]
+    assert r.exit_code == 0 and fake.calls == [("run, to the terminal", names)] and "all 9 checks passed" in r.output
+
+
+def test_test_installs_the_console_first_when_it_was_never_installed(monkeypatch, tmp_path):
+    fake = FakeStack()
+    verb(monkeypatch, tmp_path, fake, "test")
+    assert fake.calls[0][1][0] == "install"
+
+
+def test_a_failing_check_is_exit_1_and_named(monkeypatch, tmp_path):
+    r = verb(monkeypatch, tmp_path, FakeStack(fail="mypy failed (exit 1)"), "test")
+    assert r.exit_code == 1 and "TEST: mypy failed (exit 1)" in r.output
+
+
+def test_the_help_lists_the_verbs_of_no_brick():
+    out = run.invoke(debussy.app, ["--help"]).output
+    assert all(v in out for v in ("start", "stop", "update", "test", "session", "whoami"))
+
+
+def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypatch, tmp_path):
+    import signal
+
+    seen = []
+
+    class Terminated(FakeStack):
+        def wait(self):
+            try:
+                signal.raise_signal(signal.SIGTERM)  # what `debussy stop` sends
+            except KeyboardInterrupt:  # what the real Stack.wait catches on Ctrl-C
+                seen.append("as ctrl-c")
+            return super().wait()
+
+    before = signal.getsignal(signal.SIGTERM)
+    fake = Terminated()
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 0 and seen == ["as ctrl-c"] and fake.calls[-1] == ("down",)
+    assert signal.getsignal(signal.SIGTERM) is before

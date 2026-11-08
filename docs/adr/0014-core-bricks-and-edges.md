@@ -9,16 +9,17 @@ Session aujourd'hui. Elle vit à quatre endroits, toujours les mêmes, et nulle 
 
     core/
       domain/   paquet `debussy` : les briques et leur noyau. Ni CLI ni HTTP (pydantic seulement).
-        src/debussy/kernel/           ce que toutes partagent et qu'aucune ne possède : Caller, DomainError, horloge, Ledger SQLite, Settings
-        src/debussy/<brique>/         model.py, gates.py (règles pures) · store.py, runner.py, fake.py (adaptateurs) · service.py · views.py
+        debussy/kernel/               ce que toutes partagent et qu'aucune ne possède : Caller, DomainError, horloge, Ledger SQLite, Settings
+        debussy/<brique>/             model.py, gates.py (règles pures) · store.py, runner.py, fake.py (adaptateurs) · service.py · views.py
                                       · __init__.py (l'interface, dont `wire(ledger, settings)` qui câble ses adaptateurs réels)
-        src/debussy/schema.py         le registre unique : ses migrations, dans l'ordre, à travers les briques
-        src/debussy/build.py          la racine de composition : `Debussy` (les briques câblées), `init_ledger`
-      cli/      paquet `debussy-cli` : un nom par brique (`session.py`), `start.py`, `common.py` (codes de sortie)
-      gateway/  paquet `debussy-gateway` : un routeur par brique (`session.py`), `app.py` (traduction des erreurs, passe)
+        debussy/schema.py             le registre unique : ses migrations, dans l'ordre, à travers les briques
+        debussy/build.py              la racine de composition : `Debussy` (les briques câblées), `init_ledger`
+      cli/      paquet `debussy-cli` (`debussy_cli/`) : un nom par brique (`session.py`), `start.py`, `common.py` (codes de sortie)
+      gateway/  paquet `debussy-gateway` (`debussy_gateway/`) : un routeur par brique (`session.py`), `app.py` (traduction des erreurs, passe)
       console/  Nuxt : la coque dans `app/`, une couche Nuxt par brique dans `layers/<brique>/`
 
-Les trois paquets Python forment un workspace uv ; leurs dépendances déclarées portent le sens des flèches (le domaine n'a ni typer
+Les trois paquets Python forment un workspace uv, à plat : le dossier du paquet est directement sous `domain/`, `cli/` et `gateway/`,
+sans `src/` (2026-11-08), puisque c'est son nom qu'on importe (`debussy.session`) ; leurs dépendances déclarées portent le sens des flèches (le domaine n'a ni typer
 ni fastapi). Les règles d'import sont des contrats d'import-linter (`[tool.importlinter]` dans `core/pyproject.toml`,
 `uv run lint-imports`) ; `core/tests/test_architecture.py` vérifie qu'une brique est entière et couverte par ces contrats.
 
@@ -65,10 +66,10 @@ navigation.
 
 ## Ajouter une brique (Carte, Board)
 
-1. `core/domain/src/debussy/<brique>/` : `model.py` et ses règles d'abord (tests), puis `store.py` (ses tables sur le registre partagé), `service.py`, `views.py`, `__init__.py` (l'interface).
+1. `core/domain/debussy/<brique>/` : `model.py` et ses règles d'abord (tests), puis `store.py` (ses tables sur le registre partagé), `service.py`, `views.py`, `__init__.py` (l'interface).
 2. Son `__init__.py` exporte son interface, `wire(ledger, settings)` et ses migrations (`SCHEMA_V1`). `schema.py` : ses migrations à la fin de `MIGRATIONS`. `build.py` : son champ sur `Debussy`, son `wire` dans `build`, sa passe dans `sweep`.
-3. `core/cli/src/debussy_cli/<brique>.py` et sa ligne `add_typer` dans `app.py`.
-4. `core/gateway/src/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS`.
+3. `core/cli/debussy_cli/<brique>.py` et sa ligne `add_typer` dans `app.py`.
+4. `core/gateway/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS`.
 5. `core/console/layers/<brique>/` (pages, `components/<brique>/`, composables, utils) et son entrée de navigation dans le layout ; ses classes dans `app/assets/css/components/<brique>.css`.
 
 6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers dans les
