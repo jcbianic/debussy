@@ -20,7 +20,7 @@ candidate): review both, each **whole diff** on its own against the framing, wit
   `git -C <worktree> status --porcelain`
 - `git -C <home> status --porcelain`
 - `cd <worktree> && bin/test --fast <files>` (or `bin/test --fast` for the core): nothing else, never the full `bin/test`.
-Anything else (an edit through the shell, `git add/commit/checkout/reset`, `bin/land`, a network call) is out.
+Anything else (an edit through the shell, `git add/commit/checkout/reset`, `git merge`, `git push`, a network call; delivering is the orchestrator's step, not yours) is out.
 
 ## The review, two axes, side by side
 **Spec**: does the diff do what the framing says (`change`, `expected_effect`, the answers the Director gave to the

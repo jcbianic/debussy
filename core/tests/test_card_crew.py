@@ -98,7 +98,7 @@ class Agents(unittest.TestCase):
 
     def test_the_implementer_stays_in_the_worktree(self):
         body = read(AGENTS / "card-implementer.md")
-        for word in ("cd <worktree> &&", "bin/land", "git push", "reset --hard", "operating/NO_"):
+        for word in ("cd <worktree> &&", "git push", "reset --hard", "operating/NO_"):
             self.assertIn(word, body)
 
     def test_the_reviewer_picks_between_two_whole_diffs(self):

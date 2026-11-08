@@ -76,7 +76,7 @@ which the retro and production analysts' proposals follow too.
    `core/etc/proofs.json` whose `for` holds `amélioration`, each chosen by its
    `when` (the `required` ones always), and `screens`, the ids of
    `bin/lib/console2-shots.mjs --screens` when `capture-console` is in `types`
-   (else `[]`). A card with `proof` lands only once its session has delivered
+   (else `[]`). A card with `proof` is delivered only once its session has deposited
    it (`bridge/review/improve-<id>.md`).
    `design` (optional boolean): `true` proposes the optional Conception phase (a
    design pass between build and plan) on an orchestrated card; absent = `false`.
@@ -87,7 +87,7 @@ which the retro and production analysts' proposals follow too.
    in `core/etc/proofs.json`), with the screens it touches in `screens`, and
    its session delivers at least one before/after pair
    (`improve-<id>-<écran>-avant.png`, `-apres.png`, its attendu `.txt`). Its
-   session done, it waits « À valider » on the board: the tick lands it only
+   session done, it waits « À valider » on the board: its agent delivers it only
    once the Director validated the pair (Valider); Refuser sends his note to
    its session, which redelivers the pair, and it waits again.
    An idea with no evidence yet: say so in `evidence` (two lines: "none yet:

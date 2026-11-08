@@ -23,7 +23,7 @@ does not keep your directory, and a bare command would run in the home, which is
 1. Read `<worktree>/AGENTS.md`, then `<worktree>/operating/proofs.json`: for each id of the card's `proof.types`, follow its `how`, from the worktree.
    Without a proof type besides `tests-guildery`: run `cd <worktree> && bin/test` once (the full suite, hermetic) and report it.
 2. Write **the note** `<home>/runtime/cards/<id>/proofs/note.md` (any name: the orchestrator deposits it as the card's
-   `improve-<id>.md`, the file `bin/land` reads). It says, in English or French, briefly: what you ran (the exact
+   `improve-<id>.md`, the proof note the Director and reviewers read). It says, in English or French, briefly: what you ran (the exact
    commands), what it showed (the useful output, counts), and **the test that covers the change** (file and name, or why none).
    For a `smoke`, the command that exercises the changed path and its useful output. For `capture-console`, the files you
    made, named in the note.

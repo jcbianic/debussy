@@ -7,7 +7,7 @@ Source: Debussy's `docs/GLOSSARY.md` (commit 791c1b0), checked against this repo
 ## Language
 
 **Core**:
-The context-independent part of the software: what any instance needs to run (the tick, sessions, landing, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
+The context-independent part of the software: what any instance needs to run (the tick, sessions, delivery, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
 _Avoid_: Engine, kernel
 
 **Extension**:
@@ -69,7 +69,7 @@ The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The rig
 
 | Path | Today | Proposed | Why |
 |---|---|---|---|
-| `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
+| `bin/` spine (tick, guildery, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
 | `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
 | `bin/voice`, `bin/responder`, `bin/notify`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
 | `core/console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |

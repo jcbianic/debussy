@@ -31,7 +31,7 @@ commit "adopt the minimal candidate".
 5. Touch only the files of the slice and their tests. Do not create `operating/NO_IMPROVE`, `operating/NO_*`, `operating/PAUSE` or any flag file.
 
 ## Forbidden, without exception
-`bin/land`, `git merge`, `git push`, `git reset --hard`, `--force` in any form, `git checkout main` or any change of
+`git merge`, `git push` (delivering is the orchestrator's last step, not yours), `git reset --hard`, `--force` in any form, `git checkout main` or any change of
 branch, `git rebase` (unless the brief asks you to rebase this branch on main, in the worktree), `git worktree …`,
 `bin/guildery spawn`, `pkill -f` on a pattern (kill a PID you started, nothing else), any write to `bridge/inbox`
 or a mailbox, any read of production. If the work needs one of them, stop and say so.

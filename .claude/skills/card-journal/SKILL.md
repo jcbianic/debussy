@@ -71,7 +71,7 @@ H/bin/guildery card ID check tests ok "88 tests"
 ```
 
 `proof FILE [--note] [--caption "…"]` : deposit a proof in `H/bridge/review/`; prints the destination. Needs a Go.
-`--note`: the file is a `.md` and becomes `improve-ID.md`, the note `bin/land` reads (**mandatory** when the framing has
+`--note`: the file is a `.md` and becomes `improve-ID.md`, the note the Director and reviewers read (**mandatory** when the framing has
 `proof.types` or `kind: ux`). Without `--note` the destination is `improve-ID-<stem of FILE>.<ext>`, the stem lowercased
 and cleaned. Suffixes: `.png .jpg .jpeg .gif .webp .webm .mp4 .md .txt`. `--caption` ≤ 300, French.
 ```
@@ -79,12 +79,20 @@ H/bin/guildery card ID proof H/runtime/cards/ID/proofs/note.md --note
 H/bin/guildery card ID proof H/runtime/cards/ID/proofs/accueil-avant.png --caption "L'accueil avant : le tri est en haut."
 ```
 
-`ready` : the change is ready, the tick lands it. Needs a Go, a `build` since it, and (if the framing asks for a proof or
+`ready` : the change is ready; the card's own agent delivers it (merge into `main`, then `delivered`). Needs a Go, a `build` since it, and (if the framing asks for a proof or
 is `kind: ux`) the note `improve-ID.md` already deposited (else « preuve manquante »). A `refuse` or `reframe` from the
 Director cancels it: say `ready` again after fixing. **Before `ready`, always `ask --validate`** (rule of this version) and
 wait for the `validate` answer.
 ```
 H/bin/guildery card ID ready
+```
+
+`delivered [REF]` : the change is merged into `main` (and pushed, services restarted): writes a `delivered` journal line and the
+`land.ok` event the board reads; REF is the commit or the PR (optional). Exit 3: « pas prête : dis ready
+d'abord » (the card is not `ready`) or « déjà livrée ». Only for the Guildery's own cards; a card with a `context` is delivered by
+the Director's merge of the draft PR.
+```
+H/bin/guildery card ID delivered 3f9c2ab
 ```
 
 `blocked "why"` : you are stuck and the maestro must know (≤ 500 characters, one line, French). Then finish the run.
@@ -93,12 +101,12 @@ H/bin/guildery card ID blocked "Les tests du noyau sont rouges et ne viennent pa
 ```
 
 `help "text"` : a call to the task-master that holds your card, when you are stuck on something it can act on but you cannot
-(a `bin/land` message you do not understand, a worktree you fear is broken). ≤ 1000 characters, 2 a card and a day, from your own
+(a rebase of your delivery you cannot settle, a worktree you fear is broken). ≤ 1000 characters, 2 a card and a day, from your own
 session only. It reads it in its session at once and acts on the card with its verbs (a rebase, a nudge, a grant…); it does not
 answer in writing and it never answers for the Director. It is not a question to the Director (that is `ask`) and it does not
 replace `blocked`: if you cannot go on, `blocked` still ends your run.
 ```
-H/bin/guildery card ID help "bin/land refuse avec le code 4 et je ne vois pas quel fichier du home est en cause."
+H/bin/guildery card ID help "Le rebase sur main de ma livraison bute sur core/etc/pipeline.json et je ne vois pas lequel des deux côtés garder."
 ```
 
 `thread` : the journal, one line per word, oldest first: `<time> <from> <kind> <gist>`. Read only: allowed even

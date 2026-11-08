@@ -62,7 +62,7 @@ unclassified ones and the **neutrality debt**: the engine's files that name
 the product (`PRODUCT_NAME` and `INKLYNE_REPO`, case-insensitive), with their
 number of lines (60 files, 377 lines at improve-2026-10-07-d4). Each next
 slice lowers it; the engine leaves for `jcbianic/debussy` once it is zero
-outside the modules. `core/tests/test_layers.py` (so `bin/land`) wants every
+outside the modules. `core/tests/test_layers.py` (so `bin/test`) wants every
 tracked file classified, no dead path outside `data` and every `data` path
 ignored by git: a file outside the map's folders needs its line.
 
@@ -101,7 +101,7 @@ alone; no secrets file, no Claude credentials) with shims `gh`, `omp`, `curl`,
 `systemctl` and `notify` first in `PATH`: each logs its call and fails, so
 nothing reaches the network. It lists every call, then those naming inklyne;
 exit 1 if a step failed or a call names inklyne. `core/tests/test_instance_new.py`
-makes a « Demo » instance and runs it at every landing.
+makes a « Demo » instance and runs it in the test suite.
 
 - An instance is a **fork of this repository**: Debussy has no repository of
   its own yet, so upstream is the Guildery's.
@@ -118,7 +118,7 @@ makes a « Demo » instance and runs it at every landing.
     through its board: `bin/instance-prs` (every `INSTANCE_PRS_EVERY_MIN`
     minutes from `bin/tick`) asks AIOps for a first review, which becomes a
     card `<day>-pr<N>`; on the Director's Go an `improve-<id>` session fetches
-    `pull/<N>/head`, rebases it on `main` and adapts it, `bin/land` lands it,
+    `pull/<N>/head`, rebases it on `main` and adapts it, the card's agent delivers it,
     and `bin/instance-prs` closes the PR with the commit (a card he closed: a
     fixed text). At its next update the instance takes upstream's version of
     the files of a PR taken up (`git checkout --theirs <file>` where the merge
@@ -341,7 +341,7 @@ On `main` the engine runs on Linux, under the systemd user units of
    tick gateway console2`: `install` writes the `GUILDERY_INSTANCE` it runs with
    into every agent it renders (launchd reads no profile; without it an agent
    starts the legacy instance), and `console2` never builds at start.
-4. `bin/test` (what `bin/land` runs) is green on macOS with the `PATH` of step 2
+4. `bin/test` (what a delivery runs) is green on macOS with the `PATH` of step 2
    and `python3` ≥ 3.12 first in it (macOS's is 3.9): 873 tests, 9 skipped (the
    ones that read `/proc`), about 13 min. It runs with no git config of the
    machine (`GIT_CONFIG_GLOBAL=/dev/null`, so a `tag.gpgsign` is harmless) and
@@ -369,9 +369,10 @@ rm operating/PAUSE
   `bin/lib/svc restart guildery-gateway`, `guildery-console2` and
   `guildery-responder`, which is also the Mac's. The tick and the other `bin/`
   scripts take the update at their next run.
-- A merge, not `bin/land`: `bin/land` rebases, which would rewrite the
+- A merge, not a rebase: a rebase would rewrite the
   Guildery's commits in the fork and lose the merge base the next update starts
-  from. The fork's own changes still go through `bin/land` (`AGENTS.md`).
+  from. The fork's own changes are delivered as `AGENTS.md` says (rebase of the
+  branch, tests, fast-forward into the fork's `main`).
 - A conflict on another file: the fork edited it without declaring it. Resolve
   it, then add it to `.gitattributes`.
 - `bin/test` red: no restart; fix in a worktree, or go back with `git reset
