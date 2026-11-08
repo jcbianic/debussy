@@ -63,6 +63,14 @@ _Avoid_: Release branch (a release lane's branch is not named after its version)
 The supervisor of a lane: it makes sure the lane advances and judges and coordinates its cards, and proposes scope changes to the Director through an ask without ever editing the scope itself. It sits between the Taskmaster (cards) and the Board Master (board) in the ladder of supervisors; all of them talk to the Director, and the Director to them.
 _Avoid_: Release manager
 
+**Proof set**:
+The proofs a card must bring to be validated: those its framing asks for, as the Director may edit them before validation (waive one with a reason, or add one). Complete when every required, non-waived proof is produced. Closed once the card is validated. Each proof type has a comparator that tells whether a re-produced proof moved.
+_Avoid_: Evidence list
+
+**Verdict**:
+The Director's validation or refusal of a card, one per card, written from the card page or the lane view alike. Kept while a re-check of the card's proofs finds none moved; cleared when one moved. A refusal carries a reason and sends the card back to its Taskmaster.
+_Avoid_: Approval, review (a second review at the lane gate does not exist)
+
 **Context**:
 A level of configuration that a more specific level inherits and may override downward. The new sense (design `departments/ops/swimlanes.md`, proposal 2026-11-06-d19, nothing built yet): board > swimlane > task master > card, each level inheriting from the wider and overriding downward, as the `roles` block of a board already resolves inherited / overridden / disabled (`core/src/guildery/domain/role_settings.py`). The older uses stay as they are: a board's `contexts/<id>.json` file (« the context of a board »; the journal's `context` field names that board, `''` being self), and the *production context* cards (`core/prompts/orchestrator-context.md` overlays the card prompt for a board that has a context).
 _Avoid_: Using « context » alone for a swimlane or for a board's file: say which level.
