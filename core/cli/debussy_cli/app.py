@@ -1,7 +1,10 @@
-"""app: the root of the `debussy` command. It mounts a noun per brick and holds the two verbs that belong to no brick.
+"""app: the root of the `debussy` command. It mounts a noun per brick and holds the verbs that belong to no brick.
 
+    debussy start …       everything, until Ctrl-C or `debussy stop` (start.py)
+    debussy stop          the running `debussy start`, from another terminal (start.py)
+    debussy update        the checkout brought up to date: code, packages, the console's build (checkout.py)
+    debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
-    debussy start …       everything, until Ctrl-C (start.py)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 3 when none
 
 Exit codes (common.py): 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate."""
@@ -11,18 +14,21 @@ from __future__ import annotations
 import typer
 
 from debussy.kernel.errors import DomainError, refused
-from debussy_cli import session, start, wiring
+from debussy_cli import checkout, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: a noun per brick (session), and start.",
+    help="debussy: start, stop, update, test; a noun per brick (session).",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
 )
-app.add_typer(session.app, name="session")
 app.command()(start.start)
+app.command()(start.stop)
+app.command()(checkout.update)
+app.command()(checkout.test)
+app.add_typer(session.app, name="session")
 
 
 @app.command()
