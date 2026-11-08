@@ -199,3 +199,15 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert c.get("/sessions", params={"limit": -1}).status_code == 422
     assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
+
+
+def test_the_listing_gives_the_mothers_their_children_an_order_and_the_state_of_the_sessions(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "mother", "text": "x", "start": {}})
+    c.post("/sessions", json={"name": "child", "text": "x", "start": {"owner": "session:mother"}})
+    top = c.get("/sessions", params={"top": True}).json()
+    assert [(s["name"], s["children"]) for s in top["sessions"]] == [("mother", 1)] and top["total"] == 1
+    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:mother"}).json()["sessions"]] == ["child"]
+    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["child", "mother"]
+    assert c.get("/sessions", params={"sort": "size"}).status_code == 422
+    assert top["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}

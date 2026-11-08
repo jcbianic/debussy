@@ -109,6 +109,7 @@ class SessionView(BaseModel):
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
+    children: int = 0  # the sessions not archived it owns
     archived: bool = False
     archived_reason: str = ""
 
@@ -131,6 +132,7 @@ class SessionView(BaseModel):
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,
+            children=x.children,
             archived=s.archived,
             archived_reason=s.archived_reason,
         )
@@ -219,10 +221,20 @@ class Capacity(BaseModel):
     paused: bool = False
 
 
+class Summary(BaseModel):
+    """The state of the sessions, whatever a list narrows: how many not archived are in each status, what the runs of the last day
+    and of the last week cost."""
+
+    statuses: dict[str, int] = {}
+    spent_day: float = 0.0
+    spent_week: float = 0.0
+
+
 class Listing(BaseModel):
     sessions: list[SessionView]  # the page asked for
     capacity: Capacity
     total: int = 0  # how many sessions match, whatever the page
+    summary: Summary = Summary()
 
 
 class Told(BaseModel):

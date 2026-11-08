@@ -117,11 +117,13 @@ class SessionEntry:
 
 @dataclass(frozen=True)
 class Listed:
-    """A session as a read shows it: the entry, its counts, and the names of the sessions its owner and requester point to."""
+    """A session as a read shows it: the entry, its counts (runs, pending messages, children), and the names of the sessions its owner
+    and requester point to."""
 
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
+    children: int = 0  # the sessions not archived it owns
     owner_name: str = ""
     requester_name: str = ""
 
