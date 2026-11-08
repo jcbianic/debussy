@@ -364,8 +364,8 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             reason = str(e.get("reason") or "")
             code = _LAND_CODE.get(reason)
             if ok:
-                add(DagNode("", "land", "land", "land ✓", at, "bin/land réussi", caption="main avance", step=step_of("delivered"),
-                            command="land.ok", note=str(e.get("detail") or "") or None), v.dt)
+                add(DagNode("", "land", "land", "land ✓", at, "livraison réussie", caption="main avance", step=step_of("delivered"),
+                            command=e["kind"], note=str(e.get("detail") or "") or None), v.dt)
             else:
                 add(DagNode("", "land", "land-refused", f"land ✗ {code}" if code else "land ✗", at,
                             "bin/land retenu" if e["kind"] == "land.held" else "bin/land refusé",
