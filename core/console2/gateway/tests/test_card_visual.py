@@ -70,7 +70,7 @@ def test_no_proto_no_section():
 def test_a_proto_file_is_neither_a_pair_nor_a_proof():
     r = raw(f"improve-{ID}-proto-fiche-avant.png", f"improve-{ID}-proto-fiche-apres.png", f"improve-{ID}-proto-tableau.png", stage="framing")
     assert detail.visual_of(r) is None
-    assert not [e for e in detail._journal(r, [], "framing", []) if "Preuve" in e.text]
+    assert not [e for e in detail._journal(r, [], "framing") if "Preuve" in e.text]
     assert [s.id for s in detail.proto_of(r).screens] == ["fiche-apres", "fiche-avant", "tableau"]
 
 

@@ -27,11 +27,10 @@ from . import mail as mail_mod
 from . import sidebar as sidebar_mod
 from . import voice as voice_mod
 from guildery.domain import card_time
-from guildery.service import land
 from .clock import iso, now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardTotalView, CardView, Context, FramingView, LandingView, OrchestratedView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardTotalView, CardView, Context, FramingView, OrchestratedView, Snapshot, Versions,
     WaitingDirectorView,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
@@ -95,7 +94,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
 
 
 def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
-              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None, pool: dict | None = None,
+              threads: dict[str, list[dict]] | None = None, pool: dict | None = None,
               waits: dict[str, WaitingDirectorView] | None = None, runs: dict[str, list[dict]] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
@@ -117,8 +116,6 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
             out["publishPr"] = {"url": p.url}
         if p.step == "landing":
             out["awaitingMerge"] = True
-    if (stop := landing.blocked_of(c, (lands or {}).get(f"improve-{c['id']}", []))):
-        out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     wait = pool_mod.wait_of(pool) if pool and pool["full"] else {}   # sans session et sans place : la cause est la taille du pool, pas un orchestrateur perdu
     if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
         held = c.get("orch_held") and out["step"] not in ("delivered", "closed", "rejected")   # Go en réserve (Mode présence, écart local n° 17) : en attente exprès, ni calée ni à relancer
@@ -130,13 +127,10 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     out["total"] = _total(c, (runs or {}).get(c["id"], []))
     if (wait := (waits or {}).get(c["id"])):   # elle attend le Director (SUP-5) : le scan du superviseur, tel quel
         out["waitingDirector"] = wait
-    if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
-        out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
     # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
     stable = {k: v for k, v in c.items() if k != "age_h"} | {
         "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
-        "_landing": (landing_marks or {}).get(f"improve-{c['id']}"),
         "_journal": exchanges_mod.fingerprint(c["id"]),
         "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], [])),
         "_wait": wait.dump() if wait else None,   # le retard qui bascule (la présence du Director) relit la fiche
@@ -277,7 +271,7 @@ class Source:
         for part in (_scan(home / "bridge/inbox", True), _scan(home / "bridge/outbox", True), _scan(home / "runtime/sessions"),
                      _scan(home / "memory/log/proposals"), _scan(home / "memory/log/cards"), _scan(home / "memory/log/events"),
                      _scan(home / "bridge/review"), _scan(instance_dir / "departments", only_dirs=True),
-                     _scan(home / "operating"), _scan(home / "runtime/landing"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
+                     _scan(home / "operating"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
                      _stat(instance_dir / sidebar_mod.FILE),
                      production.version()):
             h.update(repr(part).encode())
@@ -331,11 +325,10 @@ class Source:
         prod = production.declared()
         natives = {c["id"] for c in cards if c.get("context")}
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
-        marks = land.active_landings(state_home())
         pool = pool_mod.counts(sess)
         waits = supervision_mod.waits({k for k, j in orch.items() if j.awaiting}) if orch else {}
         runs = _runs_by_card(sess)
-        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks, pool, waits, runs) for c in cards}
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, pool, waits, runs) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
             contexts=[Context(id=SELF, label="Self", where=board_where(), focus=m.focus, held=len(held) if m.focus else None), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),

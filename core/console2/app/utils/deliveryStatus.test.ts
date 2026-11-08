@@ -4,7 +4,7 @@ import type { DeliveryDetailView } from "@contract";
 import { cardDeliveryStatus, cardStopped, deliveryStatus, stopCause } from "./deliveryStatus.ts";
 
 const it = (n: number, startedAt: string) => ({ iteration: n, startedAt });
-const stopped = (reason = "main-moved"): DeliveryDetailView => ({ iterations: [it(1, "2026-10-28T08:00:00Z")], landings: [], stopped: { at: "2026-10-28T09:00:00Z", reason } });
+const stopped = (reason = "main-moved"): DeliveryDetailView => ({ iterations: [it(1, "2026-10-28T08:00:00Z")], stopped: { at: "2026-10-28T09:00:00Z", reason } });
 
 test("arrêtée : un arrêt sans rien après", () => {
   const s = deliveryStatus("building", stopped(), Date.parse("2026-10-28T09:30:00Z"));
@@ -12,14 +12,13 @@ test("arrêtée : un arrêt sans rien après", () => {
   assert.equal(s.cause, "la branche principale a avancé pendant la construction");
   assert.equal(s.sinceMin, 30);
 });
-test("reprise après arrêt : une itération ou un atterrissage plus récent", () => {
+test("reprise après arrêt : une itération plus récente", () => {
   const d = stopped();
   assert.equal(deliveryStatus("building", { ...d, iterations: [...d.iterations, it(2, "2026-10-28T09:10:00Z")] }).kind, "resumed");
-  assert.equal(deliveryStatus("landing", { ...d, landings: [{ at: "2026-10-28T09:05:00Z", outcome: "refused" }] }).kind, "resumed");
 });
 test("normale : pas de livraison, ou pas d'arrêt", () => {
   assert.equal(deliveryStatus("building", undefined).kind, "normal");
-  assert.equal(deliveryStatus("building", { iterations: [], landings: [] }).kind, "normal");
+  assert.equal(deliveryStatus("building", { iterations: [] }).kind, "normal");
 });
 test("carte livrée ou rejetée : un ancien arrêt ne compte pas", () => {
   assert.equal(deliveryStatus("delivered", stopped()).kind, "closed");

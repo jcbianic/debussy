@@ -49,11 +49,8 @@ async function copyId() {
 
 // La durée dit toujours de quoi elle parle : temps passé dans l'étape courante, ou délai de livraison pour une carte livrée.
 const short = shortMinutes;
-const landingQueued = computed(() => props.card.landing?.phase === "queued");
-const landingSoon = computed(() => act.value === "landing-soon");
-const landingLabel = computed(() => (landingSoon.value ? L.tile.landingSoon : landingQueued.value ? L.tile.landingQueued : L.tile.landingRunning));
-const landingHint = computed(() => (landingSoon.value ? L.tile.landingSoonHint : landingQueued.value ? L.tile.landingQueuedHint : L.tile.landingRunningHint));
-const landingMin = computed(() => Math.max(0, (nowMs.value - Date.parse(props.card.landing?.since ?? "")) / 60_000) || 0);
+const landingLabel = computed(() => L.tile.landingSoon);
+const landingHint = computed(() => L.tile.landingSoonHint);
 const age = computed(() => {
   const c = props.card;
   // La cible de délai est celle du cœur (`stats.targetDeliveryMs`) : sans elle, la durée est dite telle quelle, jamais en retard.
@@ -64,7 +61,6 @@ const age = computed(() => {
   if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${question.value ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(liveMinutes(l, stage.value))}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
-  if (act.value === "landing") { const q = c.landing?.phase === "queued"; return { text: `${q ? L.tile.landingQueued : L.tile.landingRunning} ${L.tile.sinceWord} ${short(landingMin.value)}`, warn: false, title: `${q ? L.tile.landingQueuedHint : L.tile.landingRunningHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
   if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (rf.value && (act.value === "pending" || act.value === "idle")) return { text: `${L.tile.reframing} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.reframingHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (held.value) return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${held.value}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, elle attend exprès (elle n'est pas bloquée).` };
@@ -101,7 +97,7 @@ const band = computed(() => {
   if (stopCause_.value) return { kind: c.blocked?.pool ? "pending" : "bad", icon: "i-lucide-triangle-alert", label: blockedLabel.value, title: blockedTitle.value };
   if (rf.value) return { kind: "reframing", icon: "i-lucide-loader-circle", spin: true, label: L.tile.reframing, title: L.tile.reframingHint };
   if (act.value === "live") return { kind: "live", led: true, label: L.tile.running };
-  if (act.value === "landing" || act.value === "landing-soon") return { kind: "landing", icon: "i-lucide-plane-landing", label: landingLabel.value, title: landingHint.value, phase: landingSoon.value ? "soon" : c.landing?.phase };
+  if (act.value === "landing-soon") return { kind: "landing", icon: "i-lucide-plane-landing", label: landingLabel.value, title: landingHint.value, phase: "soon" };
   if (act.value === "needs-you") return { kind: "you", icon: question.value ? "i-lucide-hand" : "i-lucide-gavel", label: L.tile.toYou };
   if (held.value) return { kind: "pending", icon: "i-lucide-clock", label: L.tile.held, title: held.value };
   if (act.value === "pending") return { kind: "pending", icon: "i-lucide-clock", label: L.tile.pending };
@@ -132,7 +128,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="card.costUsd !== undefined" class="cost num" :title="L.tile.totalCost">{{ usd(card.costUsd) }}</span>
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(liveMinutes(live[0]!, stage)) : "" }}</span>
-        <span v-else-if="act === 'landing' || act === 'landing-soon'" class="landing-dot" :data-phase="landingSoon ? 'soon' : undefined" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
+        <span v-else-if="act === 'landing-soon'" class="landing-dot" data-phase="soon" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
         <span v-else-if="act === 'pending' && !rf" class="pending" :title="held || L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>

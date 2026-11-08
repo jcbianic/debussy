@@ -16,7 +16,7 @@ from .clock import iso, parse, utc
 from .models import StepView
 
 FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED, CLOSED = "framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"
-# `landing` : pour self, une carte dont le journal dit `ready` (ou validée), que bin/land atterrit ; pour un contexte de production, sa PR ouverte vers la base.
+# `landing` : pour self, une carte dont le journal dit `ready` (ou validée), que le moteur livre ; pour un contexte de production, sa PR ouverte vers la base.
 LANDING = "landing"
 # Les ids de Debussy sont ceux que la console connaît (boardModel.ts DEFAULT_STACKS) ; `go-sent` est propre à Guildery
 # (la console le range dans la colonne de `building`, boardModel.ts).

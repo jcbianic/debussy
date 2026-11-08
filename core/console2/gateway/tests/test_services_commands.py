@@ -7,8 +7,6 @@ import pytest
 from conftest import HOME
 from test_commands import gw, post, restore, signed_in  # noqa: F401
 
-from guildery.repository.state_store import StateStore
-
 from guildery_gateway import services_commands as svc
 from guildery_gateway import switch_commands as sw
 from guildery_gateway import extension_commands as rc
@@ -97,16 +95,6 @@ def test_the_module_has_no_host_of_its_own():
     assert not hasattr(svc, "HOST")
 
 
-def test_a_landing_holding_its_lock_refuses_the_restart_and_writes_nothing():
-    with StateStore(HOME).lock("runtime/land.lock", wait=False) as held:
-        assert held
-        r = restart(units=["console2", "gateway"])
-    body = r.json()
-    assert r.status_code == 409 and body["error"]["code"] == "conflict" and "atterrissage" in body["error"]["message"], body
-    assert sw.HOST.calls == [] and events() == []
-    assert restart(units=["console2"]).status_code == 200   # le verrou rendu : la relance passe (et ne reste pas retenue par le refus)
-
-
 def test_a_second_click_within_thirty_seconds_is_a_409_even_with_other_units():
     assert restart(units=["console2", "gateway"]).status_code == 200
     for units in (["console2", "gateway"], ["console2"]):
@@ -122,15 +110,3 @@ def test_a_restart_leaves_an_event_and_a_refusal_leaves_none():
     assert len(got) == 1 and got[0]["units"] == ["console2", "gateway"] and got[0]["by"] == "director via console2" and got[0]["ts"]
     assert restart(units=["tick"]).status_code == 400 and restart(units=["console2"]).status_code == 409
     assert len(events()) == 1
-
-
-def test_the_land_lock_is_not_held_during_the_restart(monkeypatch):
-    seen = []
-
-    def probe(*units, settle=0):
-        with StateStore(HOME).lock("runtime/land.lock", wait=False) as free:
-            seen.append(free)
-        return []
-    monkeypatch.setattr(sw.HOST, "restart", probe)
-    assert restart(units=["gateway"]).status_code == 200
-    assert seen == [True]

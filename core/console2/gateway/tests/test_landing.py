@@ -1,5 +1,5 @@
-"""Lot 1 de la parité : les atterrissages (`land.*` de bin/land) servent `delivery`, `blocked` et le journal d'une carte.
-Carte arrêtée = sa branche refusée ou retenue à l'atterrissage depuis le Go (le cas de 2026-10-05-d21)."""
+"""La livraison d'une carte : `land.ok` (écrit par l'agent de la carte, `card <id> delivered`) sert `delivery` ; les anciens `land.refused` / `land.held`
+(plus écrits) se lisent sans planter et ne bloquent rien."""
 import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -19,26 +19,21 @@ def ev(kind, pid, minutes_ago, **extra):
 
 @pytest.fixture(scope="module", autouse=True)
 def cards():
-    # Des cartes orchestrées (journal armé, cadré, Go donné) : leurs atterrissages sont ceux de bin/land, lus des événements land.*.
-    # K1 : Go, land.refused (rebase) -> arrêtée au Go transmis (d21)
+    # K1 : Go, un ancien land.refused -> rien ne la bloque ; K2 : ancien refus puis livrée par sa carte ; K3 : ancien land.held ; K4 : Go, session qui tourne
     proposal(K1, "Carte K1")
     arm(K1, "go")
-    # K2 : refusée (tests) puis atterrie -> livrée, l'arrêt est de l'histoire
     proposal(K2, "Carte K2")
     arm(K2, "built")
-    # K3 : retenue (chemins protégés) -> arrêtée
     proposal(K3, "Carte K3")
     arm(K3, "go")
-    # K4 : refus ANTÉRIEUR au nouveau Go -> pas arrêtée (un nouveau Go relance)
     proposal(K4, "Carte K4")
     arm(K4, "go", go_at=datetime.now(ZoneInfo("Europe/Paris")).replace(microsecond=0).isoformat())
-    session("s-k4", f"card-{K4}", "running", 1)   # son orchestrateur tourne : rien ne la cale
+    session("s-k4", f"card-{K4}", "running", 1)   # son orchestrateur tourne
     EVENTS.write_text("\n".join([
-        ev("land.refused", K1, 470, reason="conflict", detail="rebase on main conflicts in: bin/tick; resolve in /x/y (git rebase main), commit, rerun bin/land z", commits=[], files=[], checks=[]),
-        ev("land.refused", K2, 370, reason="test", detail="bin/test ran 323 tests, 326 at the last land.ok", commits=["abc1234"], checks=["bash -n bin/x"]),
-        ev("land.ok", K2, 360, commits=["def5678"], checks=["bash -n bin/x", "tests: 327 (80.5 s)"], landed=True),
-        ev("land.held", K3, 270, reason="protected", detail="touches protected paths: bin/land", commits=["aaa0001"], checks=[]),
-        ev("land.refused", K4, 100, reason="test", detail="bin/test failed", commits=[], checks=[]),
+        ev("land.refused", K1, 470, reason="conflict", detail="rebase on main conflicts in: bin/tick", commits=[], files=[], checks=[]),
+        ev("land.refused", K2, 370, reason="test", detail="bin/test failed", commits=["abc1234"], checks=[]),
+        ev("land.ok", K2, 360, by="card", ref="def5678"),
+        ev("land.held", K3, 270, reason="protected", detail="touches protected paths", commits=["aaa0001"], checks=[]),
     ]) + "\n")
     landing.forget()
     yield
@@ -59,45 +54,18 @@ def detail(client, t):
     return client.get(f"/api/card/{t}").json()
 
 
-def test_a_refused_branch_blocks_a_go_sent_card(client):
-    c = card(client, K1)
-    assert c["step"] == "go-sent"   # le nombre de la v1 ne bouge pas (§ 11)
-    assert c["blocked"]["kind"] == "delivery"
-    assert c["blocked"]["reason"] == "atterrissage refusé, conflit au rebase : rebase on main conflicts in: bin/tick"
-    assert c["blocked"]["at"].endswith("Z")
+def test_old_refusals_and_holds_block_nothing(client):
+    for k in (K1, K3, K4):
+        c = card(client, k)
+        assert "landing" not in c
+        assert "atterrissage" not in (c.get("blocked") or {}).get("reason", "")
+        assert not [e for e in detail(client, k)["journal"] if e["kind"] == "landing"]
 
 
-def test_a_held_branch_blocks_too(client):
-    assert card(client, K3)["blocked"]["reason"] == "atterrissage retenue pour revue : touches protected paths: bin/land"
-
-
-def test_a_refusal_before_the_latest_go_blocks_nothing(client):
-    assert "blocked" not in card(client, K4)
-
-
-def test_a_landed_card_is_not_blocked_but_keeps_its_history(client):
-    assert "blocked" not in card(client, K2)
-    d = detail(client, K2)["delivery"]
-    assert "stopped" not in d
-    assert [l["outcome"] for l in d["landings"]] == ["refused", "succeeded"]
-    refused, ok = d["landings"]
-    assert (refused["before"], refused["after"]) == (326, 323) and refused["reason"].startswith("refusé, tests en échec : bin/test ran 323 tests")
-    assert ok["tests"] == 327 and ok["branch"] == f"improve-{K2}" and "reason" not in ok
-
-
-def test_delivery_section_of_a_stopped_card(client):
+def test_delivery_section_has_the_go_and_nothing_of_the_lander(client):
     d = detail(client, K1)["delivery"]
-    assert d["goAt"].endswith("Z") and d["iterations"] == []   # la session d'une carte orchestrée est `card-<id>`, pas une itération improve-<id>
-    assert d["stopped"]["reason"] == card(client, K1)["blocked"]["reason"]
-    assert d["landings"][0]["outcome"] == "refused"
-
-
-def test_journal_says_the_refusal(client):
-    rows = [e for e in detail(client, K1)["journal"] if e["kind"] == "landing"]
-    assert not [e for e in detail(client, K1)["journal"] if e["kind"] == "other"]   # le « calée : l'orchestrateur ne tourne plus » serait faux : la ligne d'atterrissage le dit
-    assert [r["text"] for r in rows] == ["Atterrissage refusé, conflit au rebase : rebase on main conflicts in: bin/tick"]
-    held = [e for e in detail(client, K3)["journal"] if e["kind"] == "landing"]
-    assert held[0]["ref"] == "aaa0001"
+    assert d["goAt"].endswith("Z") and d["iterations"] == []
+    assert "landings" not in d and "stopped" not in d
 
 
 def test_a_card_without_go_has_no_delivery(client):
@@ -105,9 +73,8 @@ def test_a_card_without_go_has_no_delivery(client):
     assert "delivery" not in detail(client, first)
 
 
-def test_rev_changes_with_a_new_landing_event(client):
+def test_rev_changes_with_a_new_delivered_event(client):
     before = card(client, K1)["rev"]
     with EVENTS.open("a") as f:
-        f.write(ev("land.refused", K1, 1, reason="test", detail="again", commits=[], checks=[]) + "\n")
-    after = card(client, K1)
-    assert after["rev"] != before and after["blocked"]["reason"].startswith("atterrissage refusé, tests en échec : again")
+        f.write(ev("land.ok", K1, 1, by="card", ref="abc1234") + "\n")
+    assert card(client, K1)["rev"] != before

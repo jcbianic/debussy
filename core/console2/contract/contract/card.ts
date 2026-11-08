@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool` ; n° 16, `waitingDirector` ; n° 17, `orchestrated.held` ; n° 19, `total` ; n° 20, `orchestrated.parent`/`children`).
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 7, `scopeWait` ; n° 10, `orchestrated` ; n° 14, `blocked.pool` ; n° 16, `waitingDirector` ; n° 17, `orchestrated.held` ; n° 19, `total` ; n° 20, `orchestrated.parent`/`children`).
 // Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
 
 export type StepView = { id: string; label: string; waitCause?: string };
@@ -62,9 +62,6 @@ export type CardView = {
   blocked?: { kind: "delivery" | "framing"; reason: string; at: string; pool?: { running: number; max: number } };
   // La suite de tests de la carte attend son tour ou s'exécute ; absent sinon.
   testQueue?: CardTestQueue;
-  // Écart local n° 3 (LOCAL-PATCHES.md, à proposer à Debussy) : bin/land est en file (« queued », il attend le verrou) ou en cours
-  // (« running ») pour cette carte ; `since` : début de la phase, ISO. Absent sinon. Ce n'est pas une session : rien n'y consomme de quota.
-  landing?: { phase: "queued" | "running"; since: string };
   scopeWait?: { session: string; since: string; text: string };
   // Une carte dont le journal est en mode orchestrated (n° 10) : sa dernière phase, ce que le moteur dit de son état (`why`, `who`), et ce qu'elle attend du Director.
   // ÉCART LOCAL Guildery n° 17 : `held` quand son Go attend l'extinction du Mode présence (`why` en dit la raison) : elle attend exprès, elle n'est pas arrêtée.

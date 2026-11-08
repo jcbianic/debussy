@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La livraison d'une carte, telle que le cœur la journalise : itérations de build (tests), review, atterrissage, arrêt,
+// La livraison d'une carte, telle que le cœur la journalise : itérations de build (tests), review, arrêt,
 // et le délai de livraison contre la cible. Rien ici n'est simulé.
-import type { BuildIterationView, LandingAttemptView } from "@contract";
+import type { BuildIterationView } from "@contract";
 import type { Card, CardDetail } from "~/data/types";
 import { failedTests } from "~/utils/cardView";
 
@@ -25,18 +25,17 @@ const mark = computed(() => Math.min(100, ((targetMin.value ?? 0) / scale.value)
 const minutes = (m: number) => fmtDuration(m);
 
 const CAUSE: Record<string, string> = {
-  "tests-failed": "tests rouges à l'itération précédente", "review-rejected": "review rejetée", "landing-refused": "atterrissage refusé",
+  "tests-failed": "tests rouges à l'itération précédente", "review-rejected": "review rejetée",
   "no-commit": "aucun commit produit", dirty: "copie de travail non propre", "rebase-conflict": "conflit au rebase", "test-count-dropped": "nombre de tests en baisse",
 };
 const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
-type Row = { at: string; key: string } & ({ kind: "iteration"; it: BuildIterationView } | { kind: "landing"; l: LandingAttemptView } | { kind: "stop"; reason: string });
+type Row = { at: string; key: string } & ({ kind: "iteration"; it: BuildIterationView } | { kind: "stop"; reason: string });
 const rows = computed<Row[]>(() => {
   const d = delivery.value;
   if (!d) return [];
   const list: Row[] = [
     ...d.iterations.map((it): Row => ({ at: it.startedAt, key: `it-${it.iteration}`, kind: "iteration", it })),
-    ...d.landings.map((l, i): Row => ({ at: l.at, key: `l-${i}`, kind: "landing", l })),
     ...(d.stopped ? [{ at: d.stopped.at, key: "stop", kind: "stop", reason: d.stopped.reason } as Row] : []),
   ];
   return list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -65,10 +64,6 @@ const reviewLine = (it: BuildIterationView) => {
   if (r.status === "approved") return { tone: "ok", text: "Review approuvée", reasons: undefined };
   return { tone: "bad", text: "Review rejetée", reasons: r.reasons };
 };
-const landingText = (l: LandingAttemptView) =>
-  l.outcome === "succeeded" ? { tone: "ok", title: "Atterrissage réussi", detail: [l.tests == null ? "" : `${l.tests} tests`, l.from && l.to ? `${l.from.slice(0, 7)} → ${l.to.slice(0, 7)}` : ""].filter(Boolean).join(" · ") }
-  : l.outcome === "refused" ? { tone: "bad", title: "Atterrissage refusé", detail: [l.reason ?? "", l.before == null ? "" : `tests avant : ${l.before}, après : ${l.after}`].filter(Boolean).join(" · ") }
-  : { tone: "bad", title: "Atterrissage annulé", detail: ["tests rouges après coup, commit de revert posé", l.revert ? `revert ${l.revert.slice(0, 7)}` : ""].filter(Boolean).join(" · ") };
 </script>
 
 <template>
@@ -95,7 +90,7 @@ const landingText = (l: LandingAttemptView) =>
         <p v-else class="line">Pas de go enregistré : le délai de livraison court à partir du go.</p>
       </div>
 
-      <p v-if="hidden > 0" class="older"><button type="button" class="linkbtn" @click="all = true">Afficher les {{ hidden }} plus anciennes</button> (itérations et tentatives)</p>
+      <p v-if="hidden > 0" class="older"><button type="button" class="linkbtn" @click="all = true">Afficher les {{ hidden }} plus anciennes</button> (itérations)</p>
       <ol v-if="rows.length" class="tl">
         <li v-for="r in visibleRows" :key="r.key" :data-kind="r.kind">
           <template v-if="r.kind === 'iteration'">
@@ -108,10 +103,6 @@ const landingText = (l: LandingAttemptView) =>
               <p class="st" :data-tone="reviewLine(r.it)!.tone"><UIcon :name="{ ok: 'i-lucide-circle-check', bad: 'i-lucide-circle-x', run: 'i-lucide-loader-circle' }[reviewLine(r.it)!.tone]" class="size-4 ic" />{{ reviewLine(r.it)!.text }}<time v-if="r.it.review?.at" :datetime="r.it.review.at" class="num when">{{ time(r.it.review.at) }}</time></p>
               <p v-if="reviewLine(r.it)!.reasons" class="reasons">{{ reviewLine(r.it)!.reasons }}</p>
             </template>
-          </template>
-          <template v-else-if="r.kind === 'landing'">
-            <h3><span class="n">{{ landingText(r.l).title }}</span><span v-if="r.l.branch" class="mono br">{{ r.l.branch }}</span><time :datetime="r.at" class="num when">{{ time(r.at) }}</time></h3>
-            <p class="st" :data-tone="landingText(r.l).tone"><UIcon :name="landingText(r.l).tone === 'ok' ? 'i-lucide-rocket' : 'i-lucide-undo-2'" class="size-4 ic" />{{ landingText(r.l).detail || "Aucun détail journalisé" }}</p>
           </template>
           <template v-else>
             <h3><span class="n">Livraison arrêtée</span><time :datetime="r.at" class="num when">{{ time(r.at) }}</time></h3>

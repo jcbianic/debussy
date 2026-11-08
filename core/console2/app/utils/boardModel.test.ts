@@ -78,25 +78,12 @@ test("trois états distincts : à toi, en cours, à l'arrêt", () => {
   assert.equal(activityOf({ step: "go-sent", orchestrated: {} }, false, true, done), "idle");
 });
 
-test("une carte en atterrissage (bin/land, en file ou en cours) n'est ni « à l'arrêt » ni « en cours »", () => {
-  const done = (s: string) => s === "delivered";
-  for (const phase of ["queued", "running"] as const) {
-    assert.equal(activityOf({ step: "building", landing: { phase } }, false, true, done), "landing");
-    assert.equal(activityOf({ step: "building", landing: { phase } }, false, false, done), "landing");   // preuve positive : même sans les sessions
-    assert.equal(activityOf({ step: "building", landing: { phase } }, true, true, done), "landing");
-  }
-  assert.equal(activityOf({ step: "awaiting-verdict", landing: { phase: "running" } }, false, true, done), "needs-you");
-  assert.equal(activityOf({ step: "delivered", landing: { phase: "running" } }, false, true, done), "done");
-  assert.equal(activityOf({ step: "building" }, false, true, done), "idle");   // sans marqueur : comme avant
-});
-
-test("une carte en atterrissage sans marqueur ni session est à venir, pas à l'arrêt", () => {
+test("une carte prête (étape landing) sans session est à livrer, pas à l'arrêt", () => {
   const done = (s: string) => s === "delivered";
   assert.equal(activityOf({ step: "landing" }, false, true, done), "landing-soon");
   assert.equal(activityOf({ step: "landing" }, false, false, done), "landing-soon");
   assert.equal(activityOf({ step: "landing" }, true, true, done), "live");
-  assert.equal(activityOf({ step: "landing", landing: { phase: "queued" } }, false, true, done), "landing");
-  assert.equal(activityOf({ step: "landing", context: "production" }, false, true, done), "idle");   // la tick n'atterrit pas une PR de production
+  assert.equal(activityOf({ step: "landing", context: "production" }, false, true, done), "idle");   // le moteur ne livre pas une PR de production
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
 });
 
@@ -122,7 +109,6 @@ test("une carte sans session depuis moins de 30 s est en attente, pas à l'arrê
   // À 0,1 min, les autres états l'emportent.
   assert.equal(activityOf({ step: "building", sinceMin: 0.1 }, true, true, done), "live");
   assert.equal(activityOf({ step: "building", sinceMin: 0.1 }, false, false, done), "unknown");
-  assert.equal(activityOf({ step: "building", sinceMin: 0.1, landing: { phase: "queued" } }, false, true, done), "landing");
   assert.equal(activityOf({ step: "building", sinceMin: 0.1, blocker: "?" }, false, true, done), "needs-you");
   assert.equal(activityOf({ step: "awaiting-verdict", sinceMin: 0.1 }, false, true, done), "needs-you");
   assert.equal(activityOf({ step: "delivered", sinceMin: 0.1 }, false, true, done), "done");
@@ -152,9 +138,9 @@ test("liveLine says role, duration, extra sessions, agents and cost", () => {
   assert.equal(liveLine([{ id: "r", role: "Orchestration", minutes: 90 }]), "Orchestration · 1 h");
 });
 
-test("l'étiquette d'une carte en atterrissage sans marqueur dit qu'elle est en route, et pourquoi", () => {
-  assert.equal(L.tile.landingSoon, "Atterrissage à venir");
-  assert.equal(L.tile.landingSoonHint, "le tick la fait atterrir à son prochain passage");
+test("l'étiquette d'une carte en atterrissage prête à livrer dit qu'elle est en route, et pourquoi", () => {
+  assert.equal(L.tile.landingSoon, "Prête à livrer");
+  assert.equal(L.tile.landingSoonHint, "prête : son agent la fusionne dans main et dit « delivered »");
 });
 
 test("liveLine says the stage of an orchestrated card, not Orchestration; classic roles and the agents plural are unchanged", () => {

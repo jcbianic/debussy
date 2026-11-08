@@ -174,7 +174,7 @@ export type BuildIterationView = {
   iteration: number;
   startedAt: string;
   branch?: string;
-  // Pourquoi cette itération a eu lieu (tests-failed, review-rejected, landing-refused, no-commit, dirty, rebase-conflict) ; absent à la première.
+  // Pourquoi cette itération a eu lieu (tests-failed, review-rejected, no-commit, dirty, rebase-conflict) ; absent à la première.
   cause?: string;
   tests?: { passed: boolean; count?: number; signature?: string; durationMs?: number; failures?: TestFailureView[] };
   // Où en est la suite de cette itération quand elle n'a pas de résultat : « queued » attend son tour dans la file des suites,
@@ -183,23 +183,9 @@ export type BuildIterationView = {
   review?: { status: "running" | "approved" | "rejected"; startedAt?: string; at?: string; reasons?: string };
 };
 
-export type LandingAttemptView = {
-  at: string;
-  outcome: "succeeded" | "refused" | "reverted";
-  branch?: string;
-  reason?: string;
-  tests?: number;
-  before?: number;
-  after?: number;
-  from?: string;
-  to?: string;
-  revert?: string;
-};
-
 export type DeliveryDetailView = {
   goAt?: string;
   iterations: BuildIterationView[];
-  landings: LandingAttemptView[];
   stopped?: { at: string; reason: string };
 };
 

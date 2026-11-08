@@ -34,14 +34,6 @@ export function serviceRows(view: ServicesVersions | null, buildId: string | und
 
 export const servicesCommand = (unit: ServiceUnit): ExtensionCommand => ({ kind: "services-restart", units: [unit] });
 
-type Landing = { task: string; title?: string; landing?: { phase: "queued" | "running" } };
-
-// Pourquoi le bouton est désactivé : une carte dont l'atterrissage tourne (`phase: running`). Une carte en file n'empêche rien : null.
-export const landingBlock = (cards: readonly Landing[]): string | null => {
-  const running = cards.find((c) => c.landing?.phase === "running");
-  return running ? L.services.landing(running.title ?? running.task) : null;
-};
-
 // /api/health répond 200 même quand le cœur est tombé : `{ ok: false, core: false, reason }`. Pour waitBack, « ok:false » doit être un échec de la sonde, sinon
 // une relance de la seule passerelle ne passerait jamais par « tombé » et la page ne se rechargerait pas. La requête est injectée.
 export const healthProbe = <T extends { ok?: boolean; reason?: string } | null | undefined>(fetchHealth: () => Promise<T>) => async (): Promise<NonNullable<T>> => {

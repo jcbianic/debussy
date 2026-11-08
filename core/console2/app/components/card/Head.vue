@@ -36,7 +36,6 @@ const state = computed(() => {
   if ((c.step as string) === "validation") return { label: stepLabel(c.step), since, ask: "À toi : valider l'avant/après", tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
   if (c.step === "awaiting-verdict") return { label: stepLabel(c.step), since, ask: L.card.status.decide, tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
   if (c.blocker || openQ.value) return { label: stepLabel(c.step), since, ask: L.card.status.answer, tone: "human", icon: "i-lucide-hand" };
-  if (c.landing) return { label: c.landing.phase === "queued" ? L.card.status.landingQueued : L.card.status.landingRunning, since: L.card.since(short(Math.max(0, (clock.value - Date.parse(c.landing.since)) / 60_000) || 0)), ask: c.landing.phase === "queued" ? L.card.status.landingQueuedAsk : L.card.status.landingAsk, tone: "calm", icon: "i-lucide-plane-landing" };
   return { label: stepLabel(c.step), since, ask: c.orchestrated?.why ?? L.card.status.running, tone: "calm", icon: "i-lucide-loader-circle" };
 });
 
