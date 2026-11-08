@@ -337,6 +337,37 @@ class Off(Case):
         self.refused(lambda: v.warm(None))
 
 
+class Conf(unittest.TestCase):
+    """The extension's keys (VOICE_TTS, VOICE_TTS_DEVICE) are the instance's: the section of instance/<id>/instance.conf, not the core's
+    guildery.conf; without them the defaults hold."""
+
+    def opened(self, conf_text=None, **extra):
+        tmp = Path(tempfile.mkdtemp(prefix="voice-conf-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        env = {"GUILDERY_HOME": str(tmp), **extra}
+        if conf_text is not None:
+            (tmp / "instance.conf").write_text(conf_text)
+            env["GUILDERY_INSTANCE_CONF"] = str(tmp / "instance.conf")
+        v = V.Voice.open(ROOT, tmp, env)
+        self.addCleanup(v.close)
+        return v
+
+    def test_the_instance_conf_sets_the_voice_and_the_device(self):
+        v = self.opened('VOICE_TTS="fr_FR-tom-medium"\nVOICE_TTS_DEVICE="cpu"\n')
+        self.assertEqual((v.tts, v._device), ("fr_FR-tom-medium", "cpu"))
+
+    def test_without_the_keys_the_defaults_hold(self):
+        v = self.opened("# nothing about the voice\n")
+        self.assertEqual((v.tts, v._device), ("fr_FR-siwis-medium", "cuda"))
+
+    def test_the_core_conf_does_not_carry_the_keys(self):
+        self.assertNotIn("VOICE_TTS", (ROOT / "guildery.conf").read_text())
+
+    def test_the_guildery_instance_keeps_its_choice_in_a_delimited_section(self):
+        text = (ROOT / "instance/guildery/instance.conf").read_text()
+        self.assertRegex(text, r"(?s)# ---- extension voice.*VOICE_TTS=\"fr_FR-siwis-medium\".*VOICE_TTS_DEVICE=\"cuda\".*# ---- end extension voice")
+
+
 class Speakable(unittest.TestCase):
     def test_lexicon_then_acronyms(self):
         lex = lexicon_of("# commentaire\nGuildery\tGuildri\nAPI\ta pé i\nsans tabulation\n")

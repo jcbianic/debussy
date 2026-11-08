@@ -25,7 +25,11 @@ class Rules(unittest.TestCase):
             self.assertIsNone(layers.classify(path, self.RS, {}), path)
 
     def test_a_module_file_comes_before_the_layers(self):
-        self.assertEqual(layers.classify("bin/voice", self.RS, {"bin/voice": "voix"}), "module:voix")
+        self.assertEqual(layers.classify("bin/echo", self.RS, {"bin/echo": "echo"}), "module:echo")
+
+    def test_an_extensions_flag_is_data_without_the_map_listing_it(self):
+        mods = [{"id": "echo", "contract": {"turn": "flag:ECHO_OFF"}}, {"id": "plain", "contract": {"turn": None}}, {"id": "x"}]
+        self.assertEqual(layers.flag_rules(mods), [("operating/ECHO_OFF", "data")])
 
     def test_shape_errors(self):
         ok = {"v": 1, "_doc": "d", "layers": [{"layer": "engine", "paths": ["bin/"]}]}
@@ -51,7 +55,7 @@ class TrackedTree(unittest.TestCase):
 
     def rules(self):
         self.assertEqual(layers.check(self.doc), [], layers.MAP)
-        return layers.rules(self.doc)
+        return layers.load(ROOT)
 
     def test_shape_v1(self):
         self.rules()
