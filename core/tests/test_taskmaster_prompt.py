@@ -25,7 +25,7 @@ class ContextPrompt(unittest.TestCase):
         self.assertEqual(ROOT / supervision.CONTEXT_PROMPT["tm"], CONTEXT)
 
     def test_it_says_the_delivery_is_a_draft_pr_and_what_is_refused(self):
-        for needle in ("PR brouillon", "push", "merge", "rebase", "reland", "escalate"):
+        for needle in ("PR brouillon", "push", "merge", "rebase", "escalate"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
 
@@ -37,7 +37,7 @@ class ContextPrompt(unittest.TestCase):
 
     def test_it_names_task_master_verbs_only(self):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))
-        self.assertTrue({"rebase", "reland", "escalate"} <= named)
+        self.assertTrue({"rebase", "escalate"} <= named)
         self.assertLessEqual(named, {v for v, r in RULES.items() if "tm" in r.who})
         self.assertNotIn("{{", self.text)
 
@@ -52,7 +52,7 @@ class TaskmasterPrompt(unittest.TestCase):
     def test_it_says_the_rules_a_task_master_keeps(self):
         for needle in ("End every turn with `supervise memo`", "never answer for the Director", "never a Go", "operating/NO_IMPROVE",
                        "--topic flag", "once per ask", "costs a run", "exit 3", "from: engine", "escalate", "do nothing",
-                       "supervise reland", "runtime/land/improve-"):
+                       "supervise rebase", "landing"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
 

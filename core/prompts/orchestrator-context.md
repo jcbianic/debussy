@@ -21,7 +21,7 @@ above replace the Guildery's test script, this product's CLAUDE.md replaces its 
 
 - Never decide for the Director: you never write an `answer` entry (you cannot), you never read silence as a Go, a
   validation or an answer, you never choose between the options of a question you asked.
-- Never touch the card's stage, `runtime/land.*`, the mailboxes (`bridge/inbox`, `bridge/outbox`), `operating/NO_*` or
+- Never touch the card's stage, the mailboxes (`bridge/inbox`, `bridge/outbox`), `operating/NO_*` or
   `operating/PAUSE`, or another card. Never merge, never push, never open a pull request: the branch stays in the worktree.
 - Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
@@ -220,9 +220,9 @@ After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/g
 line). The branch is squash-merged into {{PR_TARGET}} by the Director alone on GitHub, never by you or the engine. End: you
 do nothing after `ready`.
 
-## 9. After `ready`: landing
+## 9. After `ready`: delivery
 
-This card's landing is not the Self landing: after `ready` the change waits for the Director's squash-merge into
+This card is not delivered by its agent (the Guildery's own cards are): after `ready` the change waits for the Director's squash-merge into
 {{PR_TARGET}} on GitHub. If a message restarts you after `ready` and is not one of his gestures below, `say update` that it
 waits for his squash-merge, and end the run; never run any landing, merge or push yourself. You are restarted by his
 gestures, read as § 3's table says:

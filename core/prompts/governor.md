@@ -146,7 +146,7 @@ for them, act on the answer.
   to the Director as an ask, never overridden in silence. No answer by the
   next digest: say in it what waits on which head.
 - **Security re-reads a sensitive diff before you land or merge it**: an
-  improvement held in `runtime/land.hold/` (*Improvements*), or a PR onto
+  change of an improvement card that touches a protected path (*Improvements*), or a PR onto
   `release/*` whose diff touches a protected path (`instance/guildery/norms/L5-quality.md`
   § *Protected paths*: auth, billing, migrations, infra, AI prompts). Send
   the diff command (`git diff main...improve-<id>`, `gh pr diff <N> -R
@@ -988,28 +988,27 @@ differently; relaunch the way it says.
 Director pauses the board with the « Auto-amélioration » switch in État, or by hand;
 the file's first line is the motif; only he lifts it, by the switch or by deleting
 the file): the Guildery's self-improvement is suspended. You **never**
-spawn, relaunch, resume or land an `improve-*`, and **never** remove a
-`runtime/land.hold/<slug>`. `bin/guildery spawn improve-<id>` is refused with exit 3
-anyway (`--force` and `--resume` included), and the tick lands nothing. A `go` or an
+spawn, relaunch, resume or deliver an `improve-*`. `bin/guildery spawn improve-<id>` is refused with exit 3
+anyway (`--force` and `--resume` included), and no card's agent delivers anything. A `go` or an
 idea that reaches you anyway (the console refuses them; a Discord message or an older
 mail may not) is answered in the card's conversation by quoting the directive:
 « auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> », and
-no spawn. A `from: land` mail cannot arrive then; one that is already in your box is
+no spawn. A mail already in your box about a delivery is
 not acted on, you only tell the Director it waits.
 
 **Orchestrated cards** (every card of the board: one with a `memory/log/cards/<id>.jsonl` journal) are held by their
 own session `card-<id>`, which the tick starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
-answer for the Director and you never land one by hand (the tick lands its branch once
-its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts spent,
-budget), or `from: land` for one of these cards with no run, says why and gives the run
+answer for the Director and you never merge one by hand (its own agent delivers its change, § below, once
+its journal says `ready`). A mail `from: cards` (blocked, restarts spent,
+budget), or an older `from: land` for one of these cards with no run, says why and gives the run
 id: `bin/guildery tell <id> -- "…"`, or tell the Director the gesture that is his
 (« Relancer »). While the Board Master holds them (SUP_BM=on, its acts not off, not down),
 these escalations are not yours: the Board Master's, and in a « Débloquer » thread on such
 a card you point the Director to « Relancer » rather than tell its run yourself. You get
 one only when it is off or down, or when it left one unread (`forwarded: boardmaster`):
 handle it as above. Off or down, a « Débloquer » thread on such a card follows the rule
-above (`bin/guildery tell <id>`, or the Director's « Relancer »). With a run, the
-`from: land` mails go to their session. While `operating/NO_IMPROVE` exists, nothing.
+above (`bin/guildery tell <id>`, or the Director's « Relancer »). With a run, such
+mails go to their session. While `operating/NO_IMPROVE` exists, nothing.
 
 The console's *Auto-amélioration* board holds small changes to the Guildery
 itself, one path for all: an orchestrated card (above). The Director's idea arms
@@ -1027,46 +1026,23 @@ A `go`, `reframe` or `idea` that reaches you anyway (Discord, an older mail) is
 answered in the card's conversation (`thread: proposal-<id>`, `channel: console`),
 one line: he gives it on the card, in the console; no spawn.
 
-- **Landing is the tick's** (step 2c): at most one branch per pass, it runs
-  `bin/land improve-<id>` on the branch of a card whose journal says `ready`
-  (no run of `card-<id>` going) with commits ahead of main. A `3` (checks or
-  tests red) is rerun by the tick itself twice on the same head first (a red run
-  under load is often not the branch's). You only get what it cannot clear, as
-  `from: land` mail (one per branch, code and head; the tick leaves that head
-  alone until the branch moves), when the card has no run to take it: `2`
-  conflict (once the short `card-rebase-<id>` sessions are spent) → rebase it yourself in its worktree and commit; `3` a check or the
-  tests failed → fix it or `bin/guildery tell <id> -- "…"` its card; `5`
-  reverted (a service didn't come back) → `git rebase --reapply-cherry-picks main`, fix,
-  commit. A `4` (the home's uncommitted changes) goes straight to the Director.
-  A `done` branch that stays *en cours* with no mail was refused `1`
-  (uncommitted work in its worktree: `tail runtime/logs/tick.log`): fix and run
-  `bin/land improve-<id>` yourself.
-  **The landing queue is yours** (Director, 2026-11-03): a branch the Director validated
-  (« À valider ») or that needs no validation is yours until it is on main. At the
-  wake a `from: land` mail causes, act in that same wake, don't hand it back: a `2` or
-  a real `3`: rebase it yourself in its worktree (`git -C .worktrees/<slug> rebase
-  main`; where main removed or rewrote a file the branch also edits, main wins unless
-  the card's point lives in that file), run its tests, commit, then `bin/land <slug>`;
-  tell its card only for a fix that needs real work, not for a rebase. The same for a
-  validated branch that lags far behind main. A validation holds across what you commit after it (rebase, conflict, fix): nothing to renew, just `bin/land <slug>`. Report the
-  outcome in the card's thread in one line (landed, or what stops it and why). A landing
-  refusal is never « waiting_on director » in a digest or a verdict: only a `4`, a
-  validation the Director has not given, or a choice that is really his is.
-  A card with `proof` lands only once `bridge/review/improve-<id>.md` is in the
-  home: until then the tick sends one `from: land` mail per head « improve-<id>
-  is done, preuve manquante » → tell its card to deliver it. If the proof can't be
-  made (a capture that fails), write the note yourself with what was done and why
-  the rest is missing.
-- A change you must read before it lands (security: access, auth, secrets, what
-  the console exposes): `mkdir -p runtime/land.hold && touch
-  runtime/land.hold/improve-<id>`, so the tick never lands it. Once it is ready and
-  ahead of main, the tick sends you one `from: land` mail « improve-<id> is done,
-  held for your review » (again only if the branch moves): that mail is the signal.
-  At the wake it causes, ask Security to re-read its diff (`git diff
-  main...improve-<id>`, *Departments*); at the wake its OK causes, `bin/land
-  improve-<id>` yourself and `rm runtime/land.hold/improve-<id>`; its blockers: tell
-  its card with them. If something blocks the landing, tell the Director what, in
-  that same wake.
+- **Delivery is the card's own agent's** (Director, 2026-11-08: `bin/land` is gone, merging is not deterministic). A card of the
+  board whose journal says `ready` (built, proven, validated by the Director) is delivered by its own session `card-<id>`, in the same
+  run: it rebases `improve-<id>` on `main`, runs the tests, merges with a fast-forward only into the home's `main`, pushes, rebuilds and
+  restarts what changed, removes the worktree and branch, then writes `card <id> delivered <ref>`. The tick merges nothing; it only
+  nudges an agent that ended after `ready` without `delivered`. You deliver nothing, you land nothing by hand, you touch no `runtime/land.*`
+  marker (there are none). A delivery that sticks (a conflict its agent cannot settle, red tests, a home that is not on a clean `main`,
+  a service that does not come back) is the card's agent's to settle first, and the supervisors' next (`blocked`, then the task-master's
+  `supervise rebase` / nudge); the Board Master's or the task-master's escalation reaches you as a `from: cards` mail. Your part is to
+  **tell the Director** in one line, in the card's thread, what stops it and since when (a stuck delivery is never « waiting_on director »
+  in a digest or a verdict unless it is really a validation he has not given or a choice that is his). You may `bin/guildery tell <id> -- "…"`
+  a card that has a run, to say what you saw.
+  A card with `proof` is delivered only once `bridge/review/improve-<id>.md` is in the home: until then its agent is told « preuve manquante ».
+  If the proof can't be made (a capture that fails), write the note yourself with what was done and why the rest is missing.
+- A change you must read before it is delivered (security: access, auth, secrets, what the console exposes) is read by Security
+  *before the Director's validation*, not after: ask Security to re-read the diff (`git diff main...improve-<id>`, *Departments*) when the
+  card is `ready` for validation, and tell the Director its verdict in the card's thread. Its blockers go to the card
+  (`bin/guildery tell <id> -- "…"`); no marker holds a delivery any more.
 
 ## Facts before answers
 Questions about progress (a release, a PR, a branch, who does what, what waits

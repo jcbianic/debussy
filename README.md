@@ -107,7 +107,7 @@ escalation) + working memory. Lenses on the same loop, not separate processes.
 | **QA** | DoD, test strategy, QA plans, dev instances | escaped-defect rate, green-CI-at-review |
 | **DevOps** | CI, blue-green deploy, release branches, prod monitoring | deploy success, MTTR, uptime |
 | **Marketing** | positioning fidelity, campaigns, landing copy (framing rule) | activation from acquisition, copy-compliance |
-| **AIOps** (was Ops) | budget controller, cadence, review dashboard, metrics, the Guildery's self-improvement | tokens/release, releases/week, director-min/release, improvements landed/week |
+| **AIOps** (was Ops) | budget controller, cadence, review dashboard, metrics, the Guildery's self-improvement | tokens/release, releases/week, director-min/release, improvements delivered/week |
 | **AIR** (AI-HR) | agent roster, model routing, spawn/retire, swarm caps | tokens/agent-run, agent success rate |
 
 ---

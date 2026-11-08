@@ -278,7 +278,7 @@ class TempoPrompt(Wired):
 
     def test_the_landing_section_says_the_director_merges_and_the_run_ends(self):
         prompt = self.render()
-        for needle in ("not the Self landing", "squash-merge", "say update", "never run any landing, merge or push"):
+        for needle in ("not delivered by its agent", "squash-merge", "say update", "never run any landing, merge or push"):
             with self.subTest(present=needle):
                 self.assertIn(needle, prompt)
         self.assertNotIn("No engine lands", prompt)
@@ -337,8 +337,8 @@ class TempoPrompt(Wired):
         changed = [d for d in difflib.ndiff(self_3, section(self.render())) if d[0] in "+-"]
         self.assertEqual(len(changed), 2, changed)
         self.assertTrue(all("Engine relay" in d for d in changed), changed)
-        self.assertIn("bin/land", changed[0])
-        self.assertNotIn("bin/land", changed[1])
+        self.assertIn("Ta carte est prête", changed[0])
+        self.assertNotIn("Ta carte est prête", changed[1])
 
 
 class RunLines(Cards):

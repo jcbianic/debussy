@@ -41,15 +41,17 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `core/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
 | `core/prompts/responder.md` | responder instructions (relay only) |
 | `core/ops/systemd/guildery-.service.d/environment.conf` | the environment of every `guildery-*` service, static, template instance or transient (prefix drop-in, symlinked into `~/.config/systemd/user/guildery-.service.d/`): `PATH` with the machine's Node 24 (Inklyne's `.nvmrc`) and `CI_CORES=1`. The one place the Guildery's Node is set (Director 2026-10-18, ask 4ff04b606e): no unit nor session sets its own. Changed: a transient unit takes it at once, a static one after `systemctl --user daemon-reload` and its restart |
-| `core/ops/systemd/guildery-tick.{service,timer}` | user timer `minutely` (`AccuracySec=5s`), symlinked into `~/.config/systemd/user/`: after a change to the timer, `systemctl --user daemon-reload` (`bin/land` doesn't reload systemd) |
+| `core/ops/systemd/guildery-tick.{service,timer}` | user timer `minutely` (`AccuracySec=5s`), symlinked into `~/.config/systemd/user/`: after a change to the timer, `systemctl --user daemon-reload` (delivering a change does not reload systemd) |
 | `core/ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
 | `core/ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `core/ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
 | `core/ops/systemd/guildery-serve-demo.service` | the demo links (`bin/serve-demo`), `Restart=always` |
 | `core/ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
-| `core/ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
+| `core/ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock` (the lock `bin/sync` has always taken; no lander holds it any more); origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
 
 ## What a tick does
+
+> **2026-11-08: `bin/land` is gone.** The tick no longer lands anything (no `land` step, no `runtime/land.*` markers, no `land-stuck` class, no `supervise reland`). A Guildery card that is `ready` is delivered by its own agent, `card-<id>`, in the same run: rebase `improve-<id>` on `main`, `bin/test`, `git -C "$GUILDERY_HOME" merge --ff-only`, push, `bin/console2 build` and `bin/lib/svc restart <unit>` as needed, remove the worktree and branch, then `bin/guildery card <id> delivered <ref>` (journal line + the `land.ok` event). The tick only nudges a card whose agent ended after `ready` without `delivered`, and keeps the product-PR step (a card with a `context`). The history below that mentions `bin/land`, `land.refused`, `land.hold` or step 2c describes the retired lander.
 1. `reconcile`: running sessions whose process died are marked `lost`.
 2. Route each Director message of `bridge/inbox/*.md` to its agent's box
    `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
@@ -292,7 +294,7 @@ switch in État writes it, or the Director by hand; the file's first line is the
 motif the console shows), the Guildery's self-improvement is suspended: `guildery spawn` refuses
 every `improve-*` (exit 3, `--force` and `--resume` included, a `tell` too) with
 « auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> »,
-before the improve pool; the tick skips step 2c (landing)
+before the improve pool; the tick skips its product-PR step (2c)
 and 3' instance-prs (its pass stays due), `bin/compact weekly` and
 `production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
@@ -710,13 +712,13 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   orchestrated card (`memory/log/cards/<id>.jsonl`, session `card-<id>`):
   « Déposer une idée » arms one, whose session frames the idea
   (`instance/guildery/departments/ops/charter.md` § *Frame an idea* is its schema), asks in the card
-  if unclear, then builds it in a worktree that the tick lands (AGENTS.md); an
+  if unclear, then builds it in a worktree that its own agent delivers (AGENTS.md); an
   idea for a production context (Tempo, Data) is refused, « ce board n'a pas
   encore de chemin orchestré », nothing written. The Director's answers
   (*Go*, *Recadrer*, *Fermer*, a reply to a question) are lines of the card's
   journal, not mail. A card stays *en cours* while its session runs or waits,
-  then *livrée* once landed. The cards from before the journals are a read-only
-  archive (*livrée* if landed, else *fermée*); only a framed retro, production
+  then *livrée* once delivered. The cards from before the journals are a read-only
+  archive (*livrée* if delivered, else *fermée*); only a framed retro, production
   or UX proposal, inside its 7 days after its week, still takes a *Go* (it arms
   a card under its id) or a *Fermer*, and one unanswered past that is *fermée*
   (« expirée sans Go »). **Activité** (`#self/activity`): running and recent sessions with
@@ -788,7 +790,7 @@ number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Card sessions are identities.** An orchestrated card's session `card-<id>` goes through `service/identities.py`
   (`docs/operating/session-module.md`, slice 1): its state is `memory/log/identities/<name>.json` (open, closing), then
-  `closed/<name>.json`. A card delivered (a `land.ok` of `improve-<id>`, or a validated mother card) or closed (the Director's
+  `closed/<name>.json`. A card delivered (a `land.ok` of `improve-<id>`, written by `card <id> delivered`, or a validated mother card) or closed (the Director's
   `close`) closes its session `card-<id>`: one `cards: <id> closed (<reason>)` line of tick.log, a `session.closed` event; what
   waited is given back (`closed/<name>.unsent/`, one `card-unsent-<id>` escalation). A message after the closure is refused
   (code 3, « session fermée (raison, date par qui) ») whatever the path (`bin/guildery tell`, `supervise nudge`, the end of a

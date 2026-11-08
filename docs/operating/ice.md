@@ -1,7 +1,7 @@
 # Sur la glace (on ice)
 
 Ce qui est **conservé mais gelé** : le code reste dans le dépôt, rien ne le sert ni ne l'exécute en production, ses tests sont comptés
-(sautés) pour que `bin/land` ne voie pas de test disparaître. On le dégèle pour le consulter, le comparer ou revenir en arrière.
+(sautés) pour qu'aucun test ne disparaisse. On le dégèle pour le consulter, le comparer ou revenir en arrière.
 
 - Rien n'est sur la glace aujourd'hui : le mécanisme (`GUILDERY_ICE`, décorateur `ice` de `core/tests/support.py`) a été retiré avec le modèle fork. Pour geler du code, le recréer.
 

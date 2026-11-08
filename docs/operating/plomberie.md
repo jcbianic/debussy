@@ -40,10 +40,10 @@ attend jusqu'à 5 min. Une étape de plus de 30 s laisse une ligne
 |---|---|---|---|
 | `bridge/inbox/*.md` | la console et le répondeur (le Director), `bin/guildery send --thread` (un agent) | étape **2** route | déplacé dans `bridge/inbox/to-<agent>/` (`to:` du roster ou `committee`, sinon le gouverneur) |
 | `bridge/outbox/*.md` | les sessions (leurs réponses), l'étape 2 (`/new`) | étape **2b** | posté sur Discord ou rangé dans `sent/` |
-| `runtime/land/<slug>` | l'étape 2c, quand `bin/land` refuse | étape **2c** land | pas une file : le dernier refus d'une branche (« code tête »). La branche repasse quand sa tête bouge (code 1 : au passage suivant). Branche disparue : résidu, que plus rien ne lit |
+| `runtime/land/<slug>` | **retirée (2026-11-08)** : `bin/land` et l'étape 2c « land » n'existent plus, plus rien n'écrit ni ne lit ce dossier ; les fichiers restants sont des résidus | aucune | ancien rôle : pas une file : le dernier refus d'une branche (« code tête »). La branche repasse quand sa tête bouge (code 1 : au passage suivant). Branche disparue : résidu, que plus rien ne lit |
 | `runtime/spawn-queue/*.json` | `bin/guildery spawn` (écart `SPAWN_GAP_S`, machine saturée) | étape **4** (`bin/spawn-drain`, aussi à un tick sauté) | le plus ancien démarre, un par passage |
 | `bridge/inbox/to-<agent>/*.md` | l'étape 2 | étape **4b** dispatch, reprise à l'étape 6 | un tour de `bin/converse <agent>` (`bin/committee`) ; les messages du fil passent dans `runtime/to-<agent>.spawned` |
-| `runtime/mailboxes/governor/*.md` | `bin/tick` (land, drive, digest, relance, disque, publication), `bin/sweep`, `bin/guildery` (fin de session, `send governor`) | étape **6** gate | le run ops du gouverneur (`bin/guildery spawn governor`) |
+| `runtime/mailboxes/governor/*.md` | `bin/tick` (drive, digest, relance, disque, publication), `bin/sweep`, `bin/guildery` (fin de session, `send governor`) | étape **6** gate | le run ops du gouverneur (`bin/guildery spawn governor`) |
 | `runtime/mailboxes/<autre>/*.md` | d'anciens `bin/guildery send` (refusés depuis le 2026-10-07) | personne | rien |
 
 Hors du tick, non cartographiées par le prototype : `runtime/tell/` (les
@@ -59,7 +59,7 @@ messages du Director à une session en cours, livrés par `bin/guildery`) et
   en rouge.
 - **Le courrier d'un autre agent que le gouverneur.** Personne ne lit
   `runtime/mailboxes/<agent>/` sauf `governor` : tout fichier là est orphelin.
-- **Un refus d'atterrissage dont la branche a disparu.** L'étape 2c ne lit
+- **Un refus d'atterrissage dont la branche a disparu** (ancien régime, `bin/land` retiré le 2026-11-08). L'étape 2c ne lisait
   `runtime/land/<slug>` que pour une branche `improve-*` qui existe : le reste
   est un résidu, compté mais pas « en attente ».
 

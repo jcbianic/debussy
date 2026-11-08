@@ -20,8 +20,8 @@ The product repo (inklyne) has its own flow (`instance/guildery/norms/L5-quality
 
 **Director, 2026-11-02.** Worktrees live in **`.worktrees/`, inside the
 Guildery's folder** (`$GUILDERY_HOME/.worktrees/<slug>`, git-ignored), never as
-siblings of the home. One per task, removed once its branch is landed (`bin/land`
-does it) or abandoned: a finished branch leaves no folder behind, only its
+siblings of the home. One per task, removed once its branch is delivered (step 4)
+or abandoned: a finished branch leaves no folder behind, only its
 commits. `git worktree list` is the inventory; clean up what no running process
 uses (`git worktree remove`, never `--force` on uncommitted work). The same goes
 for every repository the Guildery works on.
@@ -46,52 +46,20 @@ Run the tests from `core/` (`bin/test` does it).
    place for smoke tests that never reaches the live Guildery. `gh` still
    writes to the real GitHub. To stop a test run or a script of yours, kill
    its PID; never `pkill -f` on a pattern other runs share (`unittest`,
-   `bin/test`, `discover -s tests`): it kills their runs too, `bin/land`'s
+   `bin/test`, `discover -s tests`): it kills their runs too, a delivery's
    included.
-3. **Land it: `bin/land <slug>`** (from the home or the worktree; the home is
-   always the main checkout, and the judge always the home's `bin/land`: run
-   from a worktree, it hands over to it). One landing at a time (`runtime/land.lock`, 5 min
-   wait at most); it rebases the branch on `main` in its worktree, checks the
-   files the branch touches (`bash -n` on shell and `guildery.conf`,
-   `python3 -m py_compile`, `node --check` on `bin/lib/*.mjs`, `jq empty` on `*.json`), runs `bin/test` (the tests under
-   `tests/`, hermetic, whatever the branch touches; the tests may evolve: deleting
-   or renaming one is fine, the count is recorded in `land.ok`, not judged), squashes the rebased branch into ONE commit, pushed to a fresh branch
-   `land/<slug>-<sha7>` on origin, opens a PR and squash-merges it on GitHub
-   (the merge retried 3 times), then pulls `main` (fast-forward) in the home,
-   setting aside only the touched files the home has modified (the home's
-   other uncommitted changes, another task's or the Director's, are never
-   touched); under the lock it first aligns `main` on `origin/main`, and a fresh
-   instance's home must equal `origin/main` (`bin/sync`) before its first landing, puts the console v2's build in place when `core/console2/` was touched
-   (built before the merge, `bin/console2 build`), restarts the units that run
-   the changed code (`guildery-gateway` and `guildery-console2` for the console
-   v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and checks they are active,
-   then removes the worktree and the branch. The tick,
-   `bin/converse` and the other `bin/` scripts pick the change up at their next
-   run. Each run is a `land.ok` / `land.refused` event in `memory/log/events/`.
-   The checks are a floor: your own smoke test is still required. Exit codes:
-   - `0` landed and cleaned up.
-   - `1` refused before anything (no branch or worktree, uncommitted work in the
-     worktree, the home not on a clean `main`, nothing to land, lock timeout,
-     GitHub unreachable or no origin (no local fallback), `main` diverged from
-     or ahead of origin (`main ahead of origin: bin/sync`), a merge GitHub
-     refuses (PR closed, branch deleted),
-     `bin/test` killed by a signal twice: a signal is rerun once, never a `3`):
-     fix the cause, rerun.
-   - `2` the rebase conflicts: aborted, files listed. The session that wrote
-     the change resolves it in its worktree (`git rebase --reapply-cherry-picks main`) and reruns.
-   - `3` a check or `bin/test` failed, or the console v2's build did: nothing
-     merged; fix in the worktree, commit, rerun.
-   - `4` the home's uncommitted changes conflict with the branch: nothing
-     merged (or, if the pop after the merge still conflicts, the stash is
-     left), or merged on origin but the home cannot pull it (`pull`): tell the Director.
-   - `5` a service was not active after the restart: the landing is reverted by
-     a revert PR (worktree detached on `origin/main`, then `main` pulled; never a
-     local commit) and the service restarted; worktree and branch stay. To land
-     again: `git rebase --reapply-cherry-picks main`, fix, rerun. If the revert PR
-     fails: still `5`, "not on origin: main still holds the landing".
-
-   `bin/land` never resets or forces; on `1`–`4` before the merge, `main` and
-   the home are left as found.
+3. **Test it**: `bin/test` in the worktree (`bin/test --fast` while iterating; the full suite before delivering when `core/` is
+   touched widely). The tests may evolve: deleting or renaming one is fine. Your own smoke test is still required.
+4. **Deliver it yourself** (2026-11-08: `bin/land` is gone; merging is done by agents, not by a deterministic lander). In the worktree,
+   `git rebase main` (resolve conflicts: `main` wins unless the change's point lives in that file), rerun the tests; then, with the
+   home on a clean `main`: `git -C "$GUILDERY_HOME" merge --ff-only <slug>` (if `main` moved meanwhile, rebase again and retry;
+   never force, never reset); `git -C "$GUILDERY_HOME" push origin main` when the home has an origin; `bin/console2 build` when
+   `core/console2/` changed; restart the units that run the changed code with `bin/lib/svc restart <unit>` (`guildery-gateway` and
+   `guildery-console2` for the console v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and check them with
+   `bin/lib/svc is-active --quiet <unit>`; then `git -C "$GUILDERY_HOME" worktree remove .worktrees/<slug>` and
+   `git -C "$GUILDERY_HOME" branch -d <slug>`. The tick, `bin/converse` and the other `bin/` scripts pick the change up at their
+   next run. A card's own agent does exactly this for an `improve-<id>` card and ends with `bin/guildery card <id> delivered <ref>`.
+   If a step cannot be settled (a conflict, red tests), stop and tell the Director; the worktree and branch stay.
 
 One commit message line per change, like the log: what changed and why.
 

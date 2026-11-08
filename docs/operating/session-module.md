@@ -9,6 +9,8 @@ seam, adaptateur, levier, localité). `docs/operating/architecture.md` décrit l
 **à mettre à jour à la livraison de R1** (§ 3.1 `resident.py`, `session_gc.py` ; § 3.2 `agent_host.py`, `Launch` ; § 3.3
 `identities.py` à six verbes, `_tick_sessions.py`).
 
+> **2026-11-08 : `bin/land` est retiré, et avec lui le pas `land` du tick, `runtime/land.*`, `_tick_land.py`, la classe `land-stuck` et `supervise reland`.** Ce document est un plan de conception daté : ses « `bin/land` », « atterrissage » et « landed » décrivent le lander d'alors, à lire comme de l'histoire. La règle d'aujourd'hui : une carte Self `ready` est livrée par son propre agent `card-<id>` dans le même run (rebase sur `main`, `bin/test`, `git merge --ff-only` dans le home, push, build/redémarrage de ce qui a changé, retrait du worktree et de la branche, puis `card <id> delivered <réf>`, qui écrit l'événement `land.ok`) ; les cartes à contexte gardent le pas `pr` du tick (`_tick_pr.py`). Pour un changement du code de la Guildery elle-même, voir `AGENTS.md`, § Procédure.
+
 ## Sommaire
 
 0. Statut et décisions · 1. En bref · 2. Ce qui existe, ce qui manque · 3. Le modèle (identité, génération, run, processus ;
