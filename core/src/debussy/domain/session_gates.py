@@ -43,7 +43,7 @@ def _closed(a: Ask, f: Facts):
 
 
 def _paused(a: Ask, f: Facts):
-    return Refused("PAUSE", "le Guildery est en pause (operating/PAUSE)") if f.paused else None
+    return Refused("PAUSE", "Debussy est en pause (operating/PAUSE)") if f.paused else None
 
 
 def _capacity(a: Ask, f: Facts):

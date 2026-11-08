@@ -10,7 +10,7 @@ detached. The test double is `agent_fake.FakeAgent`.
 
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
 small supervisor (this module run with `-m`) that waits for claude and writes `<run>.rc` once, so a run whose process is gone and
-whose `.rc` is missing is a lost one. A launched process gets GUILDERY_SESSION_ID and GUILDERY_RUN_ID in its environment.
+whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
 """
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ class ClaudeLocal:
                 "--permission-mode", self._permission_mode, *which]
         cfg = {"claude": self._claude, "cwd": l.cwd, "prompt": str(prompt), "out": str(self._logs / f"{l.run}.jsonl"),
                "err": str(self._logs / f"{l.run}.err"), "rc": str(self._logs / f"{l.run}.rc"), "args": args}
-        env = {**os.environ, "GUILDERY_SESSION_ID": l.session, "GUILDERY_RUN_ID": l.run,
+        env = {**os.environ, "DEBUSSY_SESSION_ID": l.session, "DEBUSSY_RUN_ID": l.run,
                "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")]))}
         try:
             proc = subprocess.Popen([sys.executable, "-m", "debussy.repository.agent_runner", json.dumps(cfg)],

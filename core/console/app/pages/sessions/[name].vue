@@ -10,16 +10,9 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
 const text = ref("");
 const failure = ref("");
 const busy = ref(false);
-const live = computed(() => !!data.value && LIVE.includes(data.value.session.status));
+const live = computed(() => !!data.value && isLive(data.value.session.status));
 
-type Entry = { at: string; who: string; body: string; kind: "message" | "result"; state?: string };
-const thread = computed<Entry[]>(() => {
-  const d = data.value;
-  if (!d) return [];
-  const msgs = d.messages.map((m): Entry => ({ at: m.at, who: m.sender, body: m.body, kind: "message", state: m.state }));
-  const results = d.runs.filter((r) => r.result).map((r): Entry => ({ at: r.ended_at ?? r.started_at, who: `run ${r.n}`, body: r.result, kind: "result" }));
-  return [...msgs, ...results].sort((a, b) => a.at.localeCompare(b.at));
-});
+const thread = computed(() => (data.value ? buildThread(data.value) : []));
 
 async function send() {
   busy.value = true; failure.value = "";
@@ -38,7 +31,7 @@ async function stop() {
       <header class="phead">
         <div class="ttl">
           <h1>{{ data.session.name }}</h1>
-          <p class="pmeta num"><span class="mono">{{ data.session.id }}</span><span>{{ data.session.cwd || "—" }}</span><span>{{ data.session.model }}</span><span>${{ data.session.cost_usd.toFixed(2) }}</span></p>
+          <p class="pmeta num"><span class="mono" data-test="id">{{ data.session.id }}</span><span>owner {{ data.session.owner }}</span><span>fil {{ data.session.thread || "—" }}</span><span>{{ data.session.cwd || "—" }}</span><span>{{ data.session.model }}</span><span>${{ data.session.cost_usd.toFixed(2) }}</span></p>
         </div>
         <div class="act">
           <span class="st" :data-status="data.session.status" data-test="status">{{ data.session.status }}</span>
@@ -49,7 +42,7 @@ async function stop() {
 
       <ol class="thread" data-test="thread" role="list">
         <li v-for="(e, i) in thread" :key="i" class="msg" :data-kind="e.kind">
-          <div class="mh">{{ e.who }} · {{ e.at }}<template v-if="e.state === 'pending'"> · en attente</template></div>
+          <div class="mh">{{ e.who }} · {{ shortTime(e.at) }}<template v-if="e.state === 'pending'"> · en attente</template></div>
           <div class="mb">{{ e.body }}</div>
         </li>
       </ol>

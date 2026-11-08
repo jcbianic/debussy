@@ -75,14 +75,16 @@ class Run:
 @dataclass(frozen=True)
 class SessionEntry:
     """A session as the ledger holds it. `status`, `ended_at` and `cost_usd` are the roll-up of its runs (`rollup`);
-    `closed_at` is the closure. `name` is unique among the sessions not closed."""
+    `closed_at` is the closure. `name` is unique among the sessions not closed. `owner` is who created it (declared, never proven);
+    `thread` is the line of work it belongs to (free text, may be empty)."""
     id: str
     name: str
     status: str
     started_at: str
     cwd: str = ""
     model: str = ""
-    requester: Caller = Caller()
+    thread: str = ""
+    owner: Caller = Caller()
     ended_at: Optional[str] = None
     cost_usd: float = 0.0
     closed_at: Optional[str] = None

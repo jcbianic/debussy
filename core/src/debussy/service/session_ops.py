@@ -13,6 +13,7 @@ class Start(BaseModel):
     """What a session is started with. Given only for a name that does not exist yet."""
     cwd: str = ""
     model: str = ""
+    thread: str = ""
 
 
 class Tell(BaseModel):
@@ -70,7 +71,8 @@ class SessionView(BaseModel):
     cwd: str = ""
     model: str = ""
     cost_usd: float = 0.0
-    requested_by: str = ""
+    owner: str = ""
+    thread: str = ""
     runs: int = 0
     pending: int = 0
     closed: bool = False
@@ -79,7 +81,7 @@ class SessionView(BaseModel):
     @classmethod
     def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> "SessionView":
         return cls(id=s.id, name=s.name, status=s.status, started_at=s.started_at, ended_at=s.ended_at, cwd=s.cwd, model=s.model,
-                   cost_usd=s.cost_usd, requested_by=s.requester.sender, runs=runs, pending=pending, closed=s.closed,
+                   cost_usd=s.cost_usd, owner=s.owner.sender, thread=s.thread, runs=runs, pending=pending, closed=s.closed,
                    closed_reason=s.closed_reason)
 
 

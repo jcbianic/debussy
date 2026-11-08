@@ -18,17 +18,18 @@ from debussy.domain.session import Caller, Event, Message, Run, SessionEntry
 
 SCHEMA_VERSION = 1
 MIN_PREFIX = 4   # a session is addressed by a unique prefix of its uuid from this many characters
-FILTERS = ("status", "name", "cwd", "model")
+FILTERS = ("status", "name", "cwd", "model", "thread")
 
 SCHEMA = """
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT,
-      cost_usd REAL NOT NULL DEFAULT 0, cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
-      requester_kind TEXT NOT NULL, requester_session TEXT NOT NULL DEFAULT '', requester_entry TEXT NOT NULL DEFAULT '',
+      cost_usd REAL NOT NULL DEFAULT 0, cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', thread TEXT NOT NULL DEFAULT '',
+      owner_kind TEXT NOT NULL, owner_session TEXT NOT NULL DEFAULT '', owner_entry TEXT NOT NULL DEFAULT '',
       closed_at TEXT, closed_by_kind TEXT NOT NULL DEFAULT 'director', closed_by_session TEXT NOT NULL DEFAULT '',
       closed_by_entry TEXT NOT NULL DEFAULT '', closed_reason TEXT NOT NULL DEFAULT '');
     CREATE INDEX sessions_status ON sessions(status, started_at);
     CREATE INDEX sessions_name ON sessions(name);
+    CREATE INDEX sessions_thread ON sessions(thread);
     CREATE UNIQUE INDEX sessions_live_name ON sessions(name) WHERE closed_at IS NULL;
     CREATE TABLE runs (
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), n INTEGER NOT NULL, status TEXT NOT NULL,
@@ -49,8 +50,8 @@ SCHEMA = """
     CREATE INDEX messages_pending ON messages(state, session_id, id);
 """
 
-_SESSION_COLS = ("id", "name", "status", "started_at", "ended_at", "cost_usd", "cwd", "model", "requester_kind", "requester_session",
-                 "requester_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason")
+_SESSION_COLS = ("id", "name", "status", "started_at", "ended_at", "cost_usd", "cwd", "model", "thread", "owner_kind", "owner_session",
+                 "owner_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason")
 _RUN_COLS = ("id", "session_id", "n", "status", "started_at", "ended_at", "cost_usd", "turns", "result", "pid", "exit_code",
              "transcript", "by_kind", "by_session", "by_entry")
 
@@ -159,8 +160,8 @@ class SqliteSessionStore:
         self._db.execute("COMMIT")
 
     def save_session(self, s: SessionEntry) -> None:
-        row = (s.id, s.name, s.status, s.started_at, s.ended_at, s.cost_usd, s.cwd, s.model, s.requester.kind, s.requester.session,
-               s.requester.entry, s.closed_at, s.closed_by.kind, s.closed_by.session, s.closed_by.entry, s.closed_reason)
+        row = (s.id, s.name, s.status, s.started_at, s.ended_at, s.cost_usd, s.cwd, s.model, s.thread, s.owner.kind, s.owner.session,
+               s.owner.entry, s.closed_at, s.closed_by.kind, s.closed_by.session, s.closed_by.entry, s.closed_reason)
         self._db.execute(_upsert("sessions", _SESSION_COLS), row)
 
     def save_run(self, r: Run) -> None:
@@ -220,7 +221,7 @@ class SqliteSessionStore:
 def _session(r: sqlite3.Row) -> SessionEntry:
     return SessionEntry(
         id=r["id"], name=r["name"], status=r["status"], started_at=r["started_at"], cwd=r["cwd"], model=r["model"],
-        requester=Caller(r["requester_kind"], r["requester_session"], r["requester_entry"]), ended_at=r["ended_at"],
+        thread=r["thread"], owner=Caller(r["owner_kind"], r["owner_session"], r["owner_entry"]), ended_at=r["ended_at"],
         cost_usd=r["cost_usd"], closed_at=r["closed_at"],
         closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]), closed_reason=r["closed_reason"])
 

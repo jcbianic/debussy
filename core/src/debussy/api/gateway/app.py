@@ -1,8 +1,8 @@
 """gateway: the session module over HTTP, for the console. The console holds no rule: it relays these routes.
 
     GET  /health
-    GET  /sessions?status=&all=      the sessions and the capacity
-    POST /sessions                   {name, text, cwd?, model?}  create a session and tell it (201)
+    GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
+    POST /sessions                   {name, text, cwd?, model?, thread?}  create a session and tell it (201)
     GET  /sessions/{key}?steps=N     one session
     POST /sessions/{key}/messages    {text}                      tell an existing session
     POST /sessions/{key}/stop        {reason?}
@@ -32,6 +32,7 @@ class NewSession(BaseModel):
     text: str = Field(min_length=1)
     cwd: str = ""
     model: str = ""
+    thread: str = ""
 
 
 class Say(BaseModel):
@@ -72,12 +73,12 @@ def create_app(sessions: Optional[Sessions] = None, *, sweep_every: float = 2.0)
         return {"ok": True}
 
     @app.get("/sessions", response_model=Listing)
-    def list_sessions(status: str = "", all: bool = Query(False)):
-        return call(lambda: svc().list(status=status, closed=None if all else False))
+    def list_sessions(status: str = "", thread: str = "", all: bool = Query(False)):
+        return call(lambda: svc().list(status=status, thread=thread, closed=None if all else False))
 
     @app.post("/sessions", response_model=Told, status_code=201)
     def create_session(body: NewSession):
-        return call(lambda: svc().tell(Tell(name=body.name, text=body.text, start=Start(cwd=body.cwd, model=body.model), fresh=True), DIRECTOR))
+        return call(lambda: svc().tell(Tell(name=body.name, text=body.text, start=Start(cwd=body.cwd, model=body.model, thread=body.thread), fresh=True), DIRECTOR))
 
     @app.get("/sessions/{key}", response_model=Detail)
     def get_session(key: str, steps: int = 20):
@@ -98,7 +99,7 @@ def main() -> None:   # `python -m debussy.api.gateway.app`
     import os
 
     import uvicorn
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("GUILDERY_GATEWAY_PORT", "3151")))
+    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
 
 
 if __name__ == "__main__":

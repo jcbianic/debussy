@@ -8,7 +8,8 @@
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
     "test": "node --test --experimental-strip-types \"app/**/*.test.ts\"",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "e2e": "node --test --test-timeout=180000 \"e2e/*.e2e.test.mjs\""
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.148",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.0",
-    "vue-tsc": "^3.0.0"
+    "vue-tsc": "^3.0.0",
+    "playwright": "1.63.0"
   }
 }

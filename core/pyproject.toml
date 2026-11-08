@@ -1,7 +1,7 @@
 [project]
 name = "debussy"
 version = "5.0.0"
-description = "Debussy, the Guildery v5: the session domain (CLI `debussy`, gateway, console)."
+description = "Debussy: the session domain (CLI `debussy`, gateway, console)."
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.115",

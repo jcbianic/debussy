@@ -95,12 +95,13 @@ class Sessions:
             return Detail(session=SessionView.of(s, len(runs), sum(m.state == "pending" for m in msgs)),
                           runs=[RunView.of(r) for r in runs], messages=[MessageView.of(m) for m in msgs], steps=seen)
 
-    def list(self, *, status: str = "", closed: Optional[bool] = False) -> Listing:
+    def list(self, *, status: str = "", thread: str = "", closed: Optional[bool] = False) -> Listing:
         """The sessions, newest first. By default the open ones (`closed=False`); `closed=None` for all of them."""
         with self._lock:
             if status and status not in d.SESSION_STATUSES:
                 raise SessionError("STATUS", f"status: one of {'|'.join(d.SESSION_STATUSES)}, not {status!r}", 2)
-            found = self._store.sessions(closed=closed, **({"status": status} if status else {}))
+            filters = {k: v for k, v in (("status", status), ("thread", thread)) if v}
+            found = self._store.sessions(closed=closed, **filters)
             views = [SessionView.of(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id)) for s in found]
             return Listing(sessions=views, capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap,
                                                              waiting=self._store.messages.count_pending(), paused=self._paused()))
@@ -126,7 +127,7 @@ class Sessions:
             if self._store.session(req.name) is not None and not self._store.session(req.name).closed:
                 raise SessionError("EXISTS", f"{req.name!r} existe déjà", 2)
             s = SessionEntry(id=self._new_id(), name=req.name, status="held", started_at=at, cwd=req.start.cwd,
-                             model=req.start.model or self._model, requester=caller)
+                             model=req.start.model or self._model, thread=req.start.thread, owner=caller)
             created = True
             with self._store.transaction():
                 self._store.save_session(s)

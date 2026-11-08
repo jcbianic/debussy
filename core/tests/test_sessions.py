@@ -127,3 +127,114 @@ def test_get_steps_come_from_the_last_run(world):
     world.agent.say(t.run, "je regarde")
     assert [s.text for s in world.sessions.get("alpha", steps=5).steps] == ["je regarde"]
     assert world.sessions.get("alpha").steps == []
+
+
+def test_owner_and_thread_are_recorded_at_creation(world):
+    tell(world, "alpha", "x", Start(cwd="/w", thread="fil-1"), caller=Caller("session", session="beta"))
+    v = world.sessions.get("alpha").session
+    assert (v.owner, v.thread, v.model) == ("beta", "fil-1", "sonnet")
+    assert tell(world, "gamma", "x", START).name == "gamma"
+    assert world.sessions.get("gamma").session.owner == "director" and world.sessions.get("gamma").session.thread == ""
+
+
+def test_list_filters_by_status_and_thread(world):
+    a = tell(world, "a", "x", Start(thread="t1"))
+    tell(world, "b", "x", Start(thread="t2"))
+    world.agent.finish(a.run)
+    world.sessions.sweep()
+    assert {s.name for s in world.sessions.list().sessions} == {"a", "b"}
+    assert [s.name for s in world.sessions.list(thread="t2").sessions] == ["b"]
+    assert [s.name for s in world.sessions.list(status="done").sessions] == ["a"]
+    with pytest.raises(SessionError) as e:
+        world.sessions.list(status="sleeping")
+    assert e.value.exit == 2
+
+
+def test_list_counts_runs_pending_and_capacity(world):
+    tell(world, "a", "x", START)
+    tell(world, "a", "y")
+    s = world.sessions.list().sessions[0]
+    assert (s.runs, s.pending) == (1, 1)
+    c = world.sessions.list().capacity
+    assert (c.running, c.cap, c.waiting, c.paused) == (1, 4, 1, False)
+
+
+def test_a_failed_message_is_reread_in_order_after_a_failed_launch(world):
+    world.agent.refuse = "down"
+    tell(world, "a", "un", START)
+    tell(world, "a", "deux")   # no live run: tries to wake again, fails again, still pending
+    world.agent.refuse = ""
+    world.sessions.sweep()
+    assert world.agent.launches[0][0].prompt == "un\n\n---\n\ndeux"
+
+
+def test_the_trail_records_what_happened(world):
+    t = tell(world, "a", "x", START)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    world.sessions.stop("a", reason="fin")
+    verbs = [(e.verb, e.outcome) for e in world.store.events(t.session)]
+    assert verbs == [("create", "ok"), ("tell", "ok"), ("settle", "done"), ("stop", "ok")]
+
+
+def test_refusals_are_in_the_trail(world):
+    world.paused = True
+    s = None
+    with pytest.raises(SessionError):
+        tell(world, "a", "x", START)
+    s = world.store.session("a")
+    assert [(e.verb, e.outcome, e.detail) for e in world.store.events(s.id)][-1] == ("tell", "refused", "PAUSE")
+
+
+def test_a_message_told_while_paused_to_an_existing_session_is_refused_not_kept(world):
+    t = tell(world, "a", "x", START)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    world.paused = True
+    with pytest.raises(SessionError):
+        tell(world, "a", "y")
+    assert world.sessions.get("a").session.pending == 0
+
+
+def test_stopping_an_idle_session_closes_it_with_nothing_to_kill(world):
+    t = tell(world, "a", "x", START)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    s = world.sessions.stop("a")
+    assert s.killed == "" and not world.agent.stopped
+    assert world.sessions.get("a").session.closed
+
+
+def test_stopping_twice_keeps_the_first_closure(world):
+    tell(world, "a", "x", START)
+    world.sessions.stop("a", reason="premier")
+    world.sessions.stop("a", reason="second")
+    assert world.sessions.get("a").session.closed_reason == "premier"
+
+
+def test_cost_so_far_is_shown_while_the_run_goes(world):
+    t = tell(world, "a", "x", START)
+    world.agent._runs[t.run]["summary"] = __import__("debussy.repository.agent_runner", fromlist=["x"]).Summary(cost=0.07)
+    world.sessions.sweep()
+    assert world.sessions.get("a").session.status == "running" and world.sessions.get("a").runs[0].cost_usd == 0.07
+
+
+def test_sweep_is_idempotent(world):
+    t = tell(world, "a", "x", START)
+    world.agent.finish(t.run, cost=0.5)
+    assert world.sessions.sweep().settled == 1
+    again = world.sessions.sweep()
+    assert (again.settled, again.delivered) == (0, 0) and world.sessions.get("a").session.cost_usd == 0.5
+
+
+def test_a_session_may_be_told_by_uuid(world):
+    t = tell(world, "a", "x", START)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    assert tell(world, t.session, "encore").outcome == "resumed"
+
+
+def test_empty_text_is_a_validation_error(world):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        Tell(name="a", text="")

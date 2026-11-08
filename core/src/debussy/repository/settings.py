@@ -1,11 +1,11 @@
-"""settings: where the Guildery keeps its state and how it runs Claude, read from the environment.
+"""settings: where Debussy keeps its state and how it runs Claude, read from the environment.
 
-    GUILDERY_HOME      the checkout (default: the repository this file lives in)
-    GUILDERY_RUNTIME   the host's state (default: <home>/runtime): the ledger and the runs' files
-    GUILDERY_CLAUDE    the `claude` executable (default: claude)
-    GUILDERY_MODEL     the model of a session started without one (default: sonnet)
-    GUILDERY_CAP       the most runs live at once (default: 4)
-    GUILDERY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
+    DEBUSSY_HOME      the checkout (default: the repository this file lives in)
+    DEBUSSY_RUNTIME   the host's state (default: <home>/runtime): the ledger and the runs' files
+    DEBUSSY_CLAUDE    the `claude` executable (default: claude)
+    DEBUSSY_MODEL     the model of a session started without one (default: sonnet)
+    DEBUSSY_CAP       the most runs live at once (default: 4)
+    DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
     CLAUDE_DIR         Claude Code's own folder, where it keeps transcripts (default: ~/.claude)
 """
 from __future__ import annotations
@@ -29,14 +29,14 @@ class Settings:
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
         env = os.environ if env is None else env
-        home = Path(env.get("GUILDERY_HOME") or Path(__file__).resolve().parents[4])
+        home = Path(env.get("DEBUSSY_HOME") or Path(__file__).resolve().parents[4])
         return cls(home=home,
-                   runtime=Path(env.get("GUILDERY_RUNTIME") or home / "runtime"),
-                   claude=env.get("GUILDERY_CLAUDE", "claude"),
+                   runtime=Path(env.get("DEBUSSY_RUNTIME") or home / "runtime"),
+                   claude=env.get("DEBUSSY_CLAUDE", "claude"),
                    claude_dir=Path(env.get("CLAUDE_DIR") or Path.home() / ".claude"),
-                   model=env.get("GUILDERY_MODEL", "sonnet"),
-                   cap=int(env.get("GUILDERY_CAP", "4")),
-                   permission_mode=env.get("GUILDERY_PERMISSION_MODE", "bypassPermissions"))
+                   model=env.get("DEBUSSY_MODEL", "sonnet"),
+                   cap=int(env.get("DEBUSSY_CAP", "4")),
+                   permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"))
 
     @property
     def db(self) -> Path:

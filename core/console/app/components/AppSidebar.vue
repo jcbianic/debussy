@@ -13,7 +13,7 @@ const inSessions = computed(() => route.path === "/" || route.path.startsWith("/
     <div class="brand">
       <NuxtLink to="/" class="id" aria-label="Debussy, sessions">
         <span class="logo"><img src="/debussy.svg" alt="" width="40" height="40"></span>
-        <span v-if="!collapsed" class="who"><b>Debussy</b><small>le Guildery</small></span>
+        <span v-if="!collapsed" class="who"><b>Debussy</b><small>sessions</small></span>
       </NuxtLink>
       <button v-if="nav.narrow.value" type="button" class="fold" aria-label="Fermer la navigation" @click="nav.open.value = false"><UIcon name="i-lucide-x" class="size-[18px]" /></button>
       <UTooltip v-else :text="collapsed ? 'Déplier la barre' : 'Replier la barre'" :content="{ side: 'right' }" :kbds="['meta', 'B']">
