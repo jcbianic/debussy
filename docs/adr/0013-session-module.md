@@ -1,7 +1,7 @@
-# ADR 0013 — The session module: `tell`, `get`, `list`, `stop`, one pass for the engine
+# ADR 0013 — The session module: `tell`, `get`, `list`, `stop`, `archive`, one pass for the engine
 
 Date: 2026-11-08
-Status: Accepted by the Director (« ça me va, tu planifies et tu implémentes »); first landing narrowed to an isolated slice (see « Scope of the first landing »); the assumptions at the end are mine to confirm.
+Status: Amended 2026-11-08 (wayfinder #135, see « Amendment »): five verbs, archiving instead of closing. Accepted by the Director (« ça me va, tu planifies et tu implémentes »); first landing narrowed to an isolated slice (see « Scope of the first landing »); the assumptions at the end are mine to confirm.
 Deciders: Director
 Supersedes: ADR 0012 D8 (the mirror) and its note leaving the message queues for later; the verb list of ADR 0011 D3 for the session group.
 Method: three independent designs (minimal, flexible, most-common-caller), compared on depth, locality and seam placement.
@@ -18,19 +18,19 @@ by its **name** (`build-1903`, `card-12`), never by uuid, and whose typical gest
 queue it as needed ».
 
 ## Decision
-**D1. Interface.** Agent-facing, four verbs on `Sessions` (`service/sessions.py`): `tell(name, text, *, start=None, awaited=True)`,
-`get(name, *, steps=0, wait_s=None)`, `list(*, status, role, kind, requester, **context)`, `stop(name, *, reason="", drain=False)`.
-The CLI is `debussy session tell | show | list | stop` and `debussy whoami`. The requests are pydantic models (`service/agent_ops.py`).
+**D1. Interface.** Agent-facing, five verbs on `Sessions` (`service/sessions.py`): `tell(name, text, *, start=None, awaited=True)`,
+`get(name, *, steps=0, wait_s=None)`, `list(*, status, role, kind, owner, requester, **context)`, `stop(name)` (interrupt the current run),
+`archive(name, *, reason="")`. The CLI is `debussy session tell | show | list | stop | archive` and `debussy whoami`. The requests are pydantic models (`service/agent_ops.py`).
 
 **D2. One act: `tell`.** Starting, resuming and messaging are one gesture seen from different states.
 - no run is going and the session exists: it **resumes**, inheriting cwd, model, context and items (the caller never says « resume »);
 - a run is going: the message is **queued**, read when that run ends, in order, one batch per run;
 - a soft gate holds it (pace, gap, machine load, a full pool, queue depth): the outcome is **held**, exit 0, the message is kept
   and the engine's pass delivers it; a caller never retries and the prompts need no « en attente » rule;
-- a hard gate refuses (PAUSE, a disabled role, NO_BUILD, NO_IMPROVE, a closed session): exit 3, nothing written but an `events` row.
+- a hard gate refuses (PAUSE, a disabled role, NO_BUILD, NO_IMPROVE): exit 3, nothing written but an `events` row.
 `Told.outcome` is `started | resumed | queued | held`, with the session id and the run number.
 
-**D3. Names.** A session has a `name`, unique among the sessions that are not ended (a partial unique index, checked in the same
+**D3. Names.** A session has a `name`, unique among the sessions that are not archived (a partial unique index, checked in the same
 transaction as its creation). `get`, `tell` and `stop` take a name, a uuid or a unique prefix of four characters or more; a name
 resolves to the newest session that carries it. A name is also the seed of the later persistent « agent » module; it decides nothing
 about the relève.
@@ -48,7 +48,7 @@ its first run are written in one transaction before the process is launched (ADR
 engine's pass settles it; `get(wait_s=…)` runs a check on that session first, then waits.
 
 **D7. The engine's pass.** `Tick.sweep()` (a small object of its own, `service/session_tick.py`), idempotent and safe to run
-concurrently: settles runs whose process died (`lost`), delivers waiting messages, starts what was held, applies the close rules.
+concurrently: settles runs whose process died (`lost`), delivers waiting messages, starts what was held, applies the archive rules.
 `list` carries the capacity (workers running, the cap, what waits) in its listing, replacing `saturation` and `pool`.
 
 **D8. The runner's reports** are a separate small module (`service/session_runs.py`: `started(run, pid)`, `ended(run, rc, pid)`,
@@ -66,7 +66,7 @@ first of them); the reactions to a run's end (governor alert, auto-review, conte
 
 **D11. What is deleted.** `bin/guildery` and `api/cli/guildery.py`; `bin/spawn-drain`; `service/_session_mirror.py`,
 `_spawn_queue.py` (its gates go to `domain/`), `_cloud.py` (becomes the cloud adapter), `identities.py` and the identity files,
-`_followups.Control` (`finish/reap/watch/cloudwatch` → `session_runs`; `deliver/drain` → the pass; `archived` → `stop` on a cloud
+`_followups.Control` (`finish/reap/watch/cloudwatch` → `session_runs`; `deliver/drain` → the pass; `archived` → `archive` on a cloud
 session; `stderr_tail` → `get`; `send` → `debussy mail send`; `improve_where` → `debussy switch`; `compact` → its own chore); the
 `Session`/`Told`/`Output` records and `Sessions.open/output/ps/saturation/pool/reconcile/wait`; the stores `runtime/sessions/`,
 `runtime/tell/`, `runtime/spawn-queue/`, `memory/log/identities/`; the `VERB_EXCEPTIONS` for `Sessions` and `AgentRunner`.
@@ -79,15 +79,15 @@ Tests of the deleted classes are replaced by tests at the new interfaces (FakeAg
 ## Assumptions of mine, to confirm
 1. **Resident sessions** (the FIFO of the task-masters, `Launch.resident`) and the message urgencies `next/now/later` are **not**
    carried into the new module for now (the designs disagree; two of three drop them). If they must survive, they are added to
-   `Start` and `tell` without changing the four verbs.
+   `Start` and `tell` without changing the verbs.
 2. The **permission policy** (ADR 0011 D5–D9) stays a later step; the gates leave it the first place.
 3. The persistent **agent** (relève, closure by name) is a later module; names are the only trace of it.
 
 ## Decisions taken while planning (defaults, from the planner's open questions)
 - `bin/guildery` also hosts `card`, `supervise`, `incidents` and `postmortems`. They are **mounted as they are under `debussy`** in the same
   landing (same words: `bin/debussy card <id> <verb>`); only the session verbs change shape.
-- **One-shot sessions** (closed when their run ends) are every role except `card-*`, `build-*`, `role@thread` names and the supervisors
-  (`tm-*`, `boardmaster`, `dispatch-*`). `tell(fresh=True, start=…)` on an idle existing name closes it as superseded and opens a new
+- **One-shot sessions** (archived when their run ends) are every role except `card-*`, `build-*`, `role@thread` names and the supervisors
+  (`tm-*`, `boardmaster`, `dispatch-*`). `tell(fresh=True, start=…)` on an idle existing name archives it as superseded and opens a new
   session under the name (the conversation flow needs it) instead of being an error.
 - **No idempotence keys** (`key=` of `Identities.send`): the tick checks `get` and its own state.
 - **`bin/release-rename`** stops rewriting old run records; it keeps its refusal while a session of the release is running.
@@ -105,8 +105,8 @@ list the sessions with all their properties, enter one to see it and send it a m
   may use building blocks of `guildery`; `guildery` does not know it. `bin/guildery`, the current `Sessions`, the tick, the supervision,
   the conversations, the prompts and the existing console panels are untouched; the new module has its own ledger, so its sessions do
   not show in the existing panels.
-- CLI: `bin/debussy session tell | show | list | stop` and `bin/debussy whoami` (`mail`, `switch`, `card`, `supervise`, `incidents`,
-  `postmortems` are not in it). Gateway: `/api/debussy/sessions` (list, create, detail, message, stop). Console: `/debussy`.
+- CLI: `bin/debussy session tell | show | list | stop | archive` and `bin/debussy whoami` (`mail`, `switch`, `card`, `supervise`, `incidents`,
+  `postmortems` are not in it). Gateway: `/api/debussy/sessions` (list, create, detail, message, stop, archive). Console: `/debussy`.
 - A session created from the console is asked for by `engine("console")`, speaks as the Director, and is **never one-shot**: he can
   always come back to it.
 - `--force` and `--force-unknown` lift soft gates for a resume as for a start; they are not start options.
@@ -115,6 +115,24 @@ list the sessions with all their properties, enter one to see it and send it a m
 - Resident sessions and message urgencies are not carried (assumption 1); the permission policy and the persistent agent stay later.
 
 ## Consequences
-- Four verbs for agents instead of eleven; the tick's 38 reads become `list(...)`.
+- Five verbs for agents instead of eleven; the tick's 38 reads become `list(...)`.
 - The queue subsystem and the run-file readers disappear; the gateway and the scripts read one SQLite file.
 - A very large landing, deliberately: no period with two systems. It is built in slices on one branch and landed once.
+
+## Amendment (2026-11-08, the Director, wayfinder #135)
+
+Settled with the Director once ownership was fixed (ticket #134). It changes D1-D3, D7 and the one-shot rule above.
+- **A session is a thread of conversation that can always be woken**, as a Claude Code session can. It is *active* (a run is going) or
+  *at rest*. There is no definitive closure: **archiving** takes it out of the default lists and frees its name, and a `tell` on its id
+  wakes it (same context, same owner). A closed session is therefore no longer a hard-gate refusal.
+- **Five verbs**: `tell`, `get`, `list`, `stop` (interrupt the current run; the session stays wakeable), `archive`. Of the six verbs of
+  `session-module.md` (`send, read, list, interrupt, close, tend`), `interrupt` and `close` are `stop` and `archive`; `tend` is the
+  engine's pass (D7), not an agent verb. `whoami` stays outside the list. « Stop and tell » for the Director is `stop` then `tell`.
+- **Owner** (ticket #134): every session has one owner, fixed, given at creation only, as a start option of `tell` (default: the calling
+  session; the Director from the console; `external` outside the model; a card or a board declared explicitly). `get` returns it with
+  the requester, `list` filters on it, no verb changes it. It is distinct from the requester, who stays a traceability fact.
+- **Rights**: anyone reads (`get`, `list`); `tell`, `stop` and `archive` are for the Director, the owner and the session itself. The
+  detail by role and supervisor stays the permissions step (assumption 2).
+- Resident sessions and urgencies stay dropped (assumption 1).
+- **The code is not yet aligned**: the ledger still has `closed_at` and an `owner` that is the requester, and has no `archive`. They
+  follow in the implementation of the Session brick.
