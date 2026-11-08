@@ -7,7 +7,8 @@ the grammar is `debussy <noun> <verb> [--option value]`, the identifiers are opt
 
 The work is `guildery.service.sessions.Sessions`, the same as `bin/guildery`'s; this module only parses and prints. The exit codes
 are the control plane's: 0 done, 1 not found / did not start, 2 invalid, 3 refused (the caller waits), 4 busy; typer's usage errors
-are 2. No permission is checked here yet (ADR 0011 D5-D7, a later step).
+are 2. The one guard is a supervisor's: `agent spawn` and `stop` are 3 for a tm-*, boardmaster or dispatch-* caller (`_guard`); the
+permissions of ADR 0011 D5-D7 are a later step.
 
 `main(argv, home=…)` is the entry `bin/lib/pyrun` calls; `sessions` is the service, for a test.
 """
@@ -18,13 +19,14 @@ import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Mapping, Optional, Sequence, TextIO
+from typing import Annotated, Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 import pydantic
 import typer
 
 from guildery.service.agent_ops import Tell
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
+from guildery.service.switches import supervisor_refusal
 
 from .guildery import _HEADER, _refresh_quota
 
@@ -42,6 +44,7 @@ class Ctx:
     out: TextIO
     err: TextIO
     sessions: Optional[Sessions] = None
+    ancestors: Optional[Callable[[], Iterable[str]]] = None   # the caller's ancestor session ids; a test's, else /proc
 
     def svc(self) -> Sessions:
         if self.sessions is None:
@@ -51,6 +54,23 @@ class Ctx:
 
 def _ctx(ctx: typer.Context) -> Ctx:
     return ctx.obj
+
+
+# The `agent` verbs no supervisor's session calls (exit 3, as `bin/guildery`'s: switches.NOT_A_SUPERVISOR_S): a later verb that
+# must be as closed to a supervisor is listed here, nowhere else.
+NOT_A_SUPERVISOR_S = ("spawn", "stop")
+
+
+@agent.callback()
+def _guard(ctx: typer.Context) -> None:
+    """Before any `agent` verb runs: refuse a supervisor's session (tm-*, boardmaster, dispatch-*) the verbs it must go around
+    `bin/guildery supervise` for."""
+    c, verb = _ctx(ctx), ctx.invoked_subcommand
+    if verb in NOT_A_SUPERVISOR_S:
+        why = supervisor_refusal(verb, [], c.home, c.environ, command=f"debussy agent {verb}", guarded=NOT_A_SUPERVISOR_S,
+                                 ancestors=c.ancestors)
+        if why:
+            raise SessionError(why, 3)
 
 
 Id = Annotated[str, typer.Option("--id", help="The session's id (or a prefix of it).")]
@@ -184,10 +204,11 @@ def wait(
 # ------------------------------------------------------------------ entry
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None, out: TextIO | None = None,
-         err: TextIO | None = None, sessions: Sessions | None = None) -> int:
+         err: TextIO | None = None, sessions: Sessions | None = None,
+         ancestors: Callable[[], Iterable[str]] | None = None) -> int:
     """Run `debussy` on `argv` and return its exit code (the control plane's, see the module doc)."""
     out, err = out or sys.stdout, err or sys.stderr
-    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions)
+    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions, ancestors)
     argv = list(argv) or ["--help"]   # a bare `debussy` is the help (click's no_args_is_help exits 2)
     try:
         # typer prints its help and usage errors on click's streams: point them at ours for the call.
