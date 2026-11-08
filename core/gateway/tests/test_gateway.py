@@ -1,12 +1,10 @@
 from fastapi.testclient import TestClient
 
-from debussy.kernel.caller import Caller
-from debussy.session import Start, Tell
-
-
 from debussy.build import Debussy
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Instance
+from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
 

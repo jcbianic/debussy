@@ -9,14 +9,12 @@ useHead({ title: () => `${displayName(about.value)} · Debussy` });
 </script>
 
 <template>
-  <div class="page">
-    <BasePageHeader>
-      <template #title>{{ displayName(about) }}</template>
-    </BasePageHeader>
+  <AppPage>
+    <template #title>{{ displayName(about) }}</template>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="about">
       <BaseFacts :facts="aboutFacts(about)" data-test="about" />
       <InstanceUpdatePanel :update="update" :busy="checking" :error="failure" @check="check" />
     </template>
-  </div>
+  </AppPage>
 </template>
