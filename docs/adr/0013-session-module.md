@@ -83,6 +83,19 @@ Tests of the deleted classes are replaced by tests at the new interfaces (FakeAg
 2. The **permission policy** (ADR 0011 D5–D9) stays a later step; the gates leave it the first place.
 3. The persistent **agent** (relève, closure by name) is a later module; names are the only trace of it.
 
+## Decisions taken while planning (defaults, from the planner's open questions)
+- `bin/guildery` also hosts `card`, `supervise`, `incidents` and `postmortems`. They are **mounted as they are under `debussy`** in the same
+  landing (same words: `bin/debussy card <id> <verb>`); only the session verbs change shape.
+- **One-shot sessions** (closed when their run ends) are every role except `card-*`, `build-*`, `role@thread` names and the supervisors
+  (`tm-*`, `boardmaster`, `dispatch-*`). `tell(fresh=True, start=…)` on an idle existing name closes it as superseded and opens a new
+  session under the name (the conversation flow needs it) instead of being an error.
+- **No idempotence keys** (`key=` of `Identities.send`): the tick checks `get` and its own state.
+- **`bin/release-rename`** stops rewriting old run records; it keeps its refusal while a session of the release is running.
+- `get` resolves a **run id** too (callers hold run ids from the runner), and `list` filters on `cwd` as well.
+- **At landing** nothing in flight survives: the Director puts `operating/PAUSE`, stops the tick timer, stops the running sessions
+  (`bin/guildery ps -a`, `stop`), notes what waits in `runtime/tell` and `runtime/spawn-queue`, runs `uv sync` on the host, lands,
+  restarts the cards that must go on, lifts PAUSE and restarts the timer.
+
 ## Consequences
 - Four verbs for agents instead of eleven; the tick's 38 reads become `list(...)`.
 - The queue subsystem and the run-file readers disappear; the gateway and the scripts read one SQLite file.
