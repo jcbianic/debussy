@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 import sys
 import time
@@ -43,7 +44,27 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
 
 def test_read_stream_of_a_missing_file_is_empty(tmp_path):
     summary, steps, _ = read_stream(tmp_path / "none.jsonl")
-    assert (summary.cost, summary.result, steps) == (None, "", [])
+    assert (summary.cost, summary.result, steps) == (None, "", ())
+
+
+def test_a_stream_is_parsed_again_only_when_it_changed(tmp_path):
+    p = tmp_path / "r.jsonl"
+    say = {"type": "assistant", "message": {"content": [{"type": "text", "text": "un"}]}}
+    p.write_text(json.dumps(say) + "\n")
+    first = read_stream(p)
+    assert read_stream(p) is first  # unchanged: the parse is kept
+    p.write_text(json.dumps(say) + "\n" + json.dumps({"type": "result", "result": "fini", "num_turns": 1}) + "\n")
+    again = read_stream(p)
+    assert again is not first and again[0].result == "fini" and len(again[1]) == 1
+
+
+def test_the_transcript_is_looked_for_only_once_the_run_has_ended(tmp_path):
+    proj = tmp_path / "claude" / "projects" / "p"
+    proj.mkdir(parents=True)
+    (proj / "s-9.jsonl").write_text("{}")
+    runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "claude")
+    assert runner.observe(Ref("live", os.getpid(), "s-9")).transcript is None  # this very process: alive
+    assert runner.observe(Ref("gone", None, "s-9")).transcript == str(proj / "s-9.jsonl")
 
 
 def test_read_stream_reports_an_error_result(tmp_path):

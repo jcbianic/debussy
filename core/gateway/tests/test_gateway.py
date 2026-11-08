@@ -54,19 +54,19 @@ def test_health(world):
 
 def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "card:3"}})
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "ticket:3"}})
     c.post("/sessions", json={"name": "beta", "text": "x"})
     c.post("/sessions/beta/archive", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
-    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("card:3", "director", "reviewer", "fil-1")
+    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "reviewer", "fil-1")
     assert s[0]["id"].startswith("id-")
     every = c.get("/sessions", params={"all": "true"}).json()["sessions"]
     assert {x["name"]: x["archived"] for x in every} == {"alpha": False, "beta": True}
-    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "card:3"}):
+    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "ticket:3"}):
         assert [x["name"] for x in c.get("/sessions", params=params).json()["sessions"]] == ["alpha"]
     assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
-    assert c.get("/sessions", params={"owner": "lane:1"}).status_code == 422
+    assert c.get("/sessions", params={"owner": "engine:x"}).status_code == 422
 
 
 def test_detail_has_messages_runs_and_steps(world):
@@ -174,23 +174,24 @@ def test_main_serves_on_the_gateway_port(monkeypatch):
     assert seen == {"host": "127.0.0.1", "port": 4123}
 
 
-def test_detail_is_light_unless_full_is_asked(world):
+def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     c = client(world)
     run = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).json()["run"]
     world.agent.call(run, "Read", "/w/a.py", output="42 lignes")
     world.agent.edit(run, "/w/a.py", "x\n", "y\n")
     world.agent.usage(run, used=1000, window=200_000)
     light = c.get("/sessions/alpha").json()
-    assert light["runs"][0]["tools"] == [] and light["changes"] == [] and light["context"] is None
-    full = c.get("/sessions/alpha", params={"full": True}).json()
-    assert full["runs"][0]["tools"][0]["name"] == "Read" and full["runs"][0]["tools"][0]["output"] == "42 lignes"
-    assert full["changes"][0]["path"] == "/w/a.py" and (full["changes"][0]["added"], full["changes"][0]["removed"]) == (1, 1)
-    assert full["context"] == {"used": 1000, "window": 200_000} and full["workspace"]["cwd"] == "/w"
+    assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
+    t = c.get("/sessions/alpha/trace").json()
+    assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
+    assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
+    assert t["context"] == {"used": 1000, "window": 200_000} and t["workspace"]["cwd"] == "/w"
+    assert c.get("/sessions/ghost/trace").status_code == 404
 
 
 def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     c = client(world)
-    mother = c.post("/sessions", json={"name": "card", "text": "orchestre", "start": {"cwd": "/w"}}).json()
+    mother = c.post("/sessions", json={"name": "lead", "text": "orchestre", "start": {"cwd": "/w"}}).json()
     kid = world.sessions.tell(
         Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
         Caller("session", mother["session"]),
@@ -198,17 +199,28 @@ def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     t = c.get("/sessions/impl/tree").json()
     assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
     assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
-        ("card", 0, "", ""),
+        ("lead", 0, "", ""),
         ("impl", 1, "Tranche A", "implementer"),
     ]
     brief = t["messages"][-1]
     assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
         "le brief exact",
-        "card",
+        "lead",
         1,
         kid.session,
         1,
     )
+    assert t["links"] == [
+        {
+            "owner": mother["session"],
+            "session": kid.session,
+            "steps": [{"at": brief["at"], "message": brief["id"], "run": None}],
+            "down": 1,
+            "up": 0,
+            "results": 0,
+        }
+    ]
+    assert brief["link"] == 0 and t["sessions"][1]["link"] == 0 and t["messages"][0]["link"] is None
 
 
 def test_the_tree_of_a_session_that_does_not_exist_is_a_404(world):

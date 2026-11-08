@@ -1,6 +1,6 @@
 """trace: what a run did, read from its stream, and what a session's runs add up to. Pure: nothing here touches a file or a process.
 
-A run's `Trace` is what Claude Code reported: what it said on the way, the tools it called (with their outputs), the edits it made,
+A run's `RunTrace` is what Claude Code reported: what it said on the way, the tools it called (with their outputs), the edits it made,
 how it was set up (`Init`: permission mode, tools, MCP servers) and how full its context was (`Usage`). `digest` adds the traces of a
 session's runs up: the files changed (as diffs), the skills used, the tools by name, the connectors and their calls, the context.
 The runner builds the traces (it knows the stream); the service digests them for `get(full=True)`."""
@@ -56,7 +56,7 @@ class Usage:
 
 
 @dataclass(frozen=True)
-class Trace:
+class RunTrace:
     says: tuple[str, ...] = ()
     calls: tuple[Call, ...] = ()
     edits: tuple[Edit, ...] = ()
@@ -123,7 +123,7 @@ def _diff(edit: Edit) -> tuple[list[str], int, int]:
     return lines, add, dele
 
 
-def digest(traces: Sequence[tuple[int, Trace]]) -> Digest:
+def digest(traces: Sequence[tuple[int, RunTrace]]) -> Digest:
     """What the runs, in order (`(n, trace)`), add up to."""
     files: dict[str, _Acc] = {}
     skills: dict[str, list[int]] = {}

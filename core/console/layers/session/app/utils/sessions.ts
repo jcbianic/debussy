@@ -1,39 +1,33 @@
-// Le modèle de la brique Session côté console, sans Vue ni Nuxt : les formes de la passerelle (elles miroitent
-// core/domain/debussy/session/views.py) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
+// Le modèle de la brique Session côté console, sans Vue ni Nuxt : les formes de la passerelle (générées depuis son OpenAPI, voir
+// app/utils/gateway.gen.ts : jamais écrites à la main) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
 // Testé par `pnpm test`. Les utilitaires communs à toutes les briques sont dans app/utils/ (format, gateway, tone).
+import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 
-export type RunStatus = "starting" | "running" | "done" | "failed" | "stopped" | "lost";
-export type SessionStatus = "held" | RunStatus;
-
-export interface SessionView {
-  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string; title: string;
-  thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; archived: boolean; archived_reason: string;
-}
-export interface ToolView { name: string; arg: string; output: string; ok: boolean }
-export interface RunView {
-  id: string; n: number; status: RunStatus; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string;
-  stop_reason: string; says: string[]; tools: ToolView[];
-}
-export interface MessageView { id: number | null; at: string; sender: string; body: string; state: "pending" | "delivered"; run: string }
-export interface WorkspaceView { repo: string; branch: string; cwd: string; linked: boolean }
-export interface ChangeView { path: string; kind: "edit" | "write"; added: number; removed: number; run: number; diff: string[] }
-export interface SkillView { name: string; count: number; runs: number[] }
-export interface ConnectorView { name: string; status: string; calls: number }
-export interface AccessView { mode: string; tools: { name: string; uses: number }[] }
-export interface ContextView { used: number; window: number }
-/** Le détail d'une session tel que la console le lit (`?full=true`) : l'échange, et ce que les runs ont fait. */
-export interface Detail {
-  session: SessionView; runs: RunView[]; messages: MessageView[];
-  workspace: WorkspaceView | null; changes: ChangeView[]; skills: SkillView[]; connectors: ConnectorView[]; access: AccessView | null; context: ContextView | null;
-}
-export interface Capacity { running: number; cap: number; waiting: number; paused: boolean }
-export interface Listing { sessions: SessionView[]; capacity: Capacity; total: number }
-export interface Told { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; run: string; n: number; why: string }
+export type RunStatus = Schemas["RunStatus"];
+export type SessionStatus = Schemas["SessionStatus"];
+export type SessionView = Schemas["SessionView"];
+export type ToolView = Schemas["ToolView"];
+export type RunView = Schemas["RunView"];
+export type MessageView = Schemas["MessageView"];
+export type WorkspaceView = Schemas["WorkspaceView"];
+export type ChangeView = Schemas["ChangeView"];
+export type SkillView = Schemas["SkillView"];
+export type ConnectorView = Schemas["ConnectorView"];
+export type AccessView = Schemas["AccessView"];
+export type ContextView = Schemas["ContextView"];
+/** Une session telle que la console la relit en continu (`GET /sessions/{key}`) : légère, le registre seulement. */
+export type Detail = Schemas["Detail"];
+/** Ce que ses runs ont fait (`GET /sessions/{key}/trace`) : plus cher, relu tant qu'un run tourne. */
+export type Trace = Schemas["Trace"];
+export type TracedRun = Schemas["TracedRun"];
+export type Capacity = Schemas["Capacity"];
+export type Listing = Schemas["Listing"];
+export type Told = Schemas["Told"];
 /** Le formulaire de création d'une session depuis la console. */
-export interface NewSession { name: string; text: string; cwd: string; model: string; effort: string; role: string; thread: string }
+export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string }
 /** Ce que la passerelle reçoit pour la créer (POST /sessions) : le nom, le premier message, les options de départ. */
-export interface NewSessionRequest { name: string; text: string; start: { cwd: string; model: string; effort: string; role: string; thread: string } }
+export type NewSessionRequest = Schemas["Tell"];
 
 /** Une session qui tourne ou attend de tourner : le filtre « En cours ». */
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];

@@ -20,7 +20,7 @@ def run(n, status, cost=None, ended=None):
     ("name", "ok"),
     [
         ("a", True),
-        ("card-12", True),
+        ("lead-12", True),
         ("a.b_c-1", True),
         ("", False),
         ("-a", False),
@@ -48,8 +48,8 @@ def test_run_live_and_session_archived():
     [
         ("director", d.Owner()),
         ("external", d.Owner("external")),
-        ("card:12", d.Owner("card", "12")),
-        ("board:self", d.Owner("board", "self")),
+        ("ticket:12", d.Owner("ticket", "12")),  # something of another brick: kept as given, never read
+        ("lane-2:self", d.Owner("lane-2", "self")),
         ("session:alpha", d.Owner("session", "alpha")),
     ],
 )
@@ -57,7 +57,9 @@ def test_parse_owner(text, owner):
     assert d.parse_owner(text) == owner
 
 
-@pytest.mark.parametrize("text", ["", "lane:1", "card", "card:", "director:x", "external:y", "Director"])
+@pytest.mark.parametrize(
+    "text", ["", "ticket", "ticket:", "director:x", "external:y", "Director", "engine:sweep", "Ticket:1", "1x:2", "session:"]
+)
 def test_parse_owner_refuses_what_is_not_an_owner(text):
     with pytest.raises(ValueError, match="owner"):
         d.parse_owner(text)
@@ -69,9 +71,19 @@ def test_the_default_owner_follows_the_caller():
     assert d.default_owner(engine("schedule")) == d.Owner("external")
 
 
-def test_labels_name_a_session_by_its_name_when_known():
-    assert [d.label("director", ""), d.label("card", "12"), d.label("engine", "sweep")] == ["director", "card:12", "engine:sweep"]
-    assert (d.label("session", "s9", "alpha"), d.label("session", "s9")) == ("session:alpha", "session:s9")
+def test_a_party_has_one_key_and_is_shown_by_its_name_when_it_is_a_session():
+    parties: list[d.Party] = [
+        DIRECTOR,
+        d.Owner("external"),
+        d.Owner("ticket", "12"),
+        engine("sweep"),
+        Caller("session", "s9"),
+        d.Owner("session", "s9"),
+    ]
+    assert [d.key(p) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "s9", "s9"]
+    names = {"s9": "alpha"}
+    assert [d.shown(p, names) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "alpha", "alpha"]
+    assert d.shown(Caller("session", "s0"), names) == "s0"  # a session whose name is not known: its id
 
 
 # ---- what a tell speaks to

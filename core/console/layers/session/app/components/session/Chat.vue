@@ -32,7 +32,7 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
       <div v-for="r in chat.runs" :key="r.id" class="chat__run">
         <span class="chat__anchor" :data-run="r.n" />
         <div class="chat__sep"><span>run {{ r.n }} · {{ duration(r.start, r.end, now) }}<template v-if="r.turns"> · {{ r.turns }} tour{{ r.turns > 1 ? "s" : "" }}</template></span></div>
-        <BaseBubble v-for="m in r.asked" :key="m.id ?? m.at" side="out" :head="head(m.sender, m.at)" data-test="bubble">{{ m.body }}</BaseBubble>
+        <BaseBubble v-for="m in r.asked" :key="m.id ?? m.at" side="out" :head="head(m.sender_name, m.at)" data-test="bubble">{{ m.body }}</BaseBubble>
         <BaseBubble side="in" :head="`run ${r.n}${r.end ? ' · ' + shortTime(r.end) : ''}`" :typing="r.live" :tone="statusTone(r.status) === 'bad' ? 'bad' : undefined" data-test="bubble">
           <p v-for="(say, i) in r.says" :key="i" class="chat__say">{{ say }}</p>
           <span v-if="r.result">{{ r.result }}</span>
@@ -40,7 +40,7 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
           <SessionTools :tools="r.tools" />
         </BaseBubble>
       </div>
-      <BaseBubble v-for="m in chat.queue" :key="m.id ?? m.at" side="out" wait :head="head(m.sender, m.at, ' · lu par le prochain run')" data-test="bubble">{{ m.body }}</BaseBubble>
+      <BaseBubble v-for="m in chat.queue" :key="m.id ?? m.at" side="out" wait :head="head(m.sender_name, m.at, ' · lu par le prochain run')" data-test="bubble">{{ m.body }}</BaseBubble>
     </div>
     <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />
     <div class="chat__footer"><slot name="footer" /></div>

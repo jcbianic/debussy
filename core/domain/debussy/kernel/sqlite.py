@@ -2,7 +2,8 @@
 
 The schema is a tuple of migrations; the file's `PRAGMA user_version` says how many were applied. A new version is a new entry at the
 end of the tuple, never an edit of an old one: opening the file applies the missing ones in order, each in its own transaction, and a
-file newer than the code is refused. WAL mode and a busy timeout let several processes share the file (the gateway, the CLI); one
+file newer than the code is refused. A migration runs with the foreign keys off, as SQLite asks of one that rebuilds a table (create
+the new one, copy, drop the old, rename), and is kept only if no row then points nowhere (`PRAGMA foreign_key_check`). WAL mode and a busy timeout let several processes share the file (the gateway, the CLI); one
 connection is shared by the threads of a process, so a caller serialises its use. `:memory:` is a private database, for a test.
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
@@ -57,11 +58,35 @@ class Ledger:
         have = self.migrated_from = self.version
         if have > len(self._migrations):
             raise RuntimeError(f"{self._path}: ledger schema v{have}, this code reads up to v{len(self._migrations)}")
-        for v in range(have, len(self._migrations)):
-            try:
-                self.db.executescript(f"BEGIN IMMEDIATE;{self._migrations[v]}PRAGMA user_version={v + 1};COMMIT;")
-            except sqlite3.OperationalError:  # another process got there first: its migration stands
-                with contextlib.suppress(sqlite3.OperationalError):
+        if have == len(self._migrations):
+            return
+        self.db.execute("PRAGMA foreign_keys=OFF")  # a no-op inside a transaction: set before, restored after
+        try:
+            for v in range(have, len(self._migrations)):
+                self.db.execute("BEGIN IMMEDIATE")
+                try:
+                    if self.version > v:  # another process applied it while this one waited for the lock
+                        self.db.execute("ROLLBACK")
+                        continue
+                    for statement in _statements(self._migrations[v]):
+                        self.db.execute(statement)
+                    self.db.execute(f"PRAGMA user_version={v + 1}")
+                    if self.db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                        raise RuntimeError(f"{self._path}: migration {v + 1} leaves rows that point nowhere")
+                except BaseException:
                     self.db.execute("ROLLBACK")
-                if self.version <= v:
                     raise
+                self.db.execute("COMMIT")
+        finally:
+            self.db.execute("PRAGMA foreign_keys=ON")
+
+
+def _statements(script: str) -> Iterator[str]:
+    """The statements of a migration, one by one (`executescript` would commit the transaction it is run in)."""
+    pending = ""
+    for piece in script.split(";"):
+        pending += piece + ";"
+        if sqlite3.complete_statement(pending):
+            if pending.strip(" \t\n;"):
+                yield pending
+            pending = ""

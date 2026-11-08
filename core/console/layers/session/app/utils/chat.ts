@@ -1,7 +1,8 @@
-// La conversation d'une session, sans Vue ni Nuxt : de la lecture de la passerelle (Detail) aux runs que la messagerie montre. Un run
-// porte ce qui lui a été demandé (les messages qu'il a lus), ce qu'il a dit en route, ses appels d'outils et sa réponse ; les messages pas
-// encore lus attendent à part. Testé par `pnpm test`.
-import { isRunning, type Detail, type MessageView, type RunStatus, type RunView, type ToolView } from "./sessions.ts";
+// La conversation d'une session, sans Vue ni Nuxt : des deux lectures de la passerelle (Detail, léger et relu en continu ; Trace, ce que
+// les runs ont dit et fait, relue tant qu'un run tourne) aux runs que la messagerie montre. Un run porte ce qui lui a été demandé (les
+// messages qu'il a lus), ce qu'il a dit en route, ses appels d'outils et sa réponse ; les messages pas encore lus attendent à part.
+// Testé par `pnpm test`.
+import { isRunning, type Detail, type MessageView, type RunStatus, type RunView, type ToolView, type Trace } from "./sessions.ts";
 
 export interface ChatRun {
   n: number; id: string; status: RunStatus; live: boolean; start: string; end: string | null; cost: number | null; turns: number | null;
@@ -22,11 +23,13 @@ function outcome(r: RunView): string {
   return r.stop_reason ? `arrêté : ${r.stop_reason}` : "arrêté";
 }
 
-/** La conversation : un run par run du registre (ses messages lus, ses paroles en route, ses outils, sa réponse), la file d'attente à part. */
-export function buildChat(d: Detail): Chat {
+/** La conversation : un run par run du registre (ses messages lus, ses paroles en route et ses outils tirés de la trace quand elle est là,
+ * sa réponse), la file d'attente à part. */
+export function buildChat(d: Detail, trace: Trace | null = null): Chat {
+  const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), start: r.started_at, end: r.ended_at, cost: r.cost_usd, turns: r.turns,
-    asked: d.messages.filter((m) => m.run === r.id), says: r.says, tools: r.tools, result: outcome(r),
+    asked: d.messages.filter((m) => m.run === r.id), says: traced.get(r.id)?.says ?? [], tools: traced.get(r.id)?.tools ?? [], result: outcome(r),
   }));
   return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null };
 }

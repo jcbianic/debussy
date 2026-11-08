@@ -6,12 +6,13 @@ brick and show what it returns; they hold no rule. How to run Debussy and its ch
 
     domain/      `debussy`: the bricks and their kernel, no CLI and no HTTP
       debussy/kernel/      caller, errors (DomainError: not found | invalid | refused), clock, sqlite (Ledger), settings (home, runtime, PAUSE, env)
-      debussy/session/     the Session brick: model, gates (pure) · store, runner + _supervise, fake (adapters) · service (`Sessions`) · views · `wire`
+      debussy/session/     the Session brick: model, gates, tree, trace (pure) · store, runner + _supervise, workspace, fake (adapters) · service (`Sessions`) · views · `wire`
       debussy/schema.py    the one ledger (runtime/debussy.sqlite): its migrations, in order, across bricks
       debussy/build.py     the composition root: opens the ledger, calls each brick's `wire`; `Debussy`, `init_ledger`
-    cli/         `debussy-cli`: `debussy start|stop|update|test`, `debussy session tell|show|list|stop|archive|sweep`, `debussy whoami`
+    cli/         `debussy-cli`: `debussy start|stop|update|test`, `debussy session tell|show|trace|tree|annotate|list|stop|archive|sweep`, `debussy whoami`
     gateway/     `debussy-gateway`: FastAPI on 127.0.0.1:3151, a router per brick, the engine's pass every 2 s
-    console/     Nuxt 4 + Nuxt UI: the shell in app/ (layout, sidebar, header, base components, all the CSS), a layer per brick in layers/
+    console/     Nuxt 4 + Nuxt UI: the shell in app/ (layout, sidebar, header, base components, all the CSS, the gateway's types generated
+                 from its OpenAPI), a layer per brick in layers/
     tests/       the architecture (every brick whole and under the import contracts) and the extensions' template
 
 The three Python packages form one uv workspace (`pyproject.toml`). Each package keeps its tests beside it (`domain/tests`, …), run

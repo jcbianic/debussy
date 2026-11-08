@@ -18,6 +18,7 @@ from debussy.kernel.sqlite import Ledger
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, messages, events
     session.SCHEMA_V2,  # 2. sessions.title; messages.sender_kind and sender_ref
+    session.SCHEMA_V3,  # 3. an owner's kind is any word (Session names no other brick); messages.sender dropped
 )
 
 

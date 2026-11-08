@@ -14,50 +14,50 @@ def session_of(told) -> Caller:
 
 
 def family(w):
-    """card (director) -> impl-a, impl-b ; impl-a -> rev. A brief down to each, impl-a answers its mother, impl-b tells its
+    """lead (director) -> impl-a, impl-b ; impl-a -> rev. A brief down to each, impl-a answers its mother, impl-b tells its
     sister impl-a, the director tells rev, and impl-b has a message that nobody has read yet."""
-    card = say(w, "card", "orchestre", cwd="/w", role="orchestrator", title="Orchestre")
-    c = session_of(card)
+    lead = say(w, "lead", "orchestre", cwd="/w", role="orchestrator", title="Orchestre")
+    c = session_of(lead)
     impl_a = say(w, "impl-a", "tranche A", c, cwd="/w", role="implementer", title="Tranche A")
     impl_b = say(w, "impl-b", "tranche B", c, cwd="/w", role="implementer", title="Tranche B")
     rev = say(w, "rev", "relis A", session_of(impl_a), cwd="/w", role="reviewer")
-    say(w, "card", "A est prête", session_of(impl_a))  # queued: card's run is live
+    say(w, "lead", "A est prête", session_of(impl_a))  # queued: lead's run is live
     say(w, "impl-a", "une soeur parle", session_of(impl_b))
     say(w, "rev", "du Directeur")
-    return card, impl_a, impl_b, rev
+    return lead, impl_a, impl_b, rev
 
 
 def test_a_mother_with_two_sub_sessions_and_a_grandchild_in_depth_first_order(world):
-    card, impl_a, *_ = family(world)
-    t = world.sessions.tree("card")
-    assert t.root == card.session == t.focus and not t.partial
-    assert [(s.name, s.depth) for s in t.sessions] == [("card", 0), ("impl-a", 1), ("rev", 2), ("impl-b", 1)]
+    lead, impl_a, *_ = family(world)
+    t = world.sessions.tree("lead")
+    assert t.root == lead.session == t.focus and not t.partial
+    assert [(s.name, s.depth) for s in t.sessions] == [("lead", 0), ("impl-a", 1), ("rev", 2), ("impl-b", 1)]
     by = {s.name: s for s in t.sessions}
-    assert (by["card"].owner, by["card"].owner_name) == ("director", "director")
-    assert (by["impl-a"].owner, by["impl-a"].owner_name) == (card.session, "card")
+    assert (by["lead"].owner, by["lead"].owner_name) == ("director", "director")
+    assert (by["impl-a"].owner, by["impl-a"].owner_name) == (lead.session, "lead")
     assert (by["rev"].owner, by["rev"].owner_name) == (impl_a.session, "impl-a")
     assert (by["impl-b"].title, by["impl-b"].role) == ("Tranche B", "implementer") and by["rev"].title == ""
     assert [r.n for r in by["impl-a"].runs] == [1] and by["impl-a"].runs[0].status == "starting"
 
 
 def test_tree_on_a_grandchild_returns_the_whole_tree_with_the_focus_on_it(world):
-    card, _, _, rev = family(world)
+    lead, _, _, rev = family(world)
     t = world.sessions.tree("rev")
-    assert t.root == card.session and t.focus == rev.session
-    assert [s.name for s in t.sessions] == ["card", "impl-a", "rev", "impl-b"]
+    assert t.root == lead.session and t.focus == rev.session
+    assert [s.name for s in t.sessions] == ["lead", "impl-a", "rev", "impl-b"]
     assert world.sessions.tree(rev.session).focus == rev.session  # by id as by name
 
 
 def test_every_message_told_to_the_tree_is_there_word_for_word_with_its_sender_and_runs(world):
-    card, impl_a, *_ = family(world)
-    t = world.sessions.tree("card")
+    lead, impl_a, *_ = family(world)
+    t = world.sessions.tree("lead")
     said = {m.body: m for m in t.messages}
     assert list(said) == ["orchestre", "tranche A", "tranche B", "relis A", "A est prête", "une soeur parle", "du Directeur"]  # in order
     down = said["tranche A"]
-    assert (down.sender, down.sender_name, down.sender_run, down.session, down.run) == (card.session, "card", 1, impl_a.session, 1)
+    assert (down.sender, down.sender_name, down.sender_run, down.session, down.run) == (lead.session, "lead", 1, impl_a.session, 1)
     assert said["orchestre"].sender == "director" and said["orchestre"].sender_run is None and said["orchestre"].run == 1
     up = said["A est prête"]
-    assert (up.sender_name, up.sender_run, up.session, up.run, up.state) == ("impl-a", 1, card.session, None, "pending")
+    assert (up.sender_name, up.sender_run, up.session, up.run, up.state) == ("impl-a", 1, lead.session, None, "pending")
     sister = said["une soeur parle"]
     assert (sister.sender_name, sister.sender_run, sister.session) == ("impl-b", 1, impl_a.session) and sister.state == "pending"
     assert said["du Directeur"].sender == "director" and said["du Directeur"].state == "pending"
@@ -65,10 +65,10 @@ def test_every_message_told_to_the_tree_is_there_word_for_word_with_its_sender_a
 
 
 def test_a_message_is_attributed_to_the_run_live_when_it_was_said(world):
-    card = say(world, "card", "un", cwd="/w")
-    world.agent.finish(card.run, result="fini")
+    lead = say(world, "lead", "un", cwd="/w")
+    world.agent.finish(lead.run, result="fini")
     world.sessions.sweep()
-    again = say(world, "card", "deux")  # run 2
+    again = say(world, "lead", "deux")  # run 2
     kid = say(world, "kid", "brief", session_of(again), cwd="/w")
     assert again.n == 2 and kid.name == "kid"
     t = world.sessions.tree("kid")
@@ -79,13 +79,13 @@ def test_a_message_is_attributed_to_the_run_live_when_it_was_said(world):
 
 def test_a_session_outside_the_tree_speaks_into_it_without_joining_it(world):
     outsider = say(world, "elsewhere", "x", cwd="/w")
-    say(world, "card", "go", cwd="/w")
-    say(world, "card", "coucou", session_of(outsider))
-    t = world.sessions.tree("card")
-    assert [s.name for s in t.sessions] == ["card"]
+    say(world, "lead", "go", cwd="/w")
+    say(world, "lead", "coucou", session_of(outsider))
+    t = world.sessions.tree("lead")
+    assert [s.name for s in t.sessions] == ["lead"]
     m = t.messages[-1]
     assert (m.sender, m.sender_name, m.sender_run) == (outsider.session, "elsewhere", None)
-    assert "elsewhere" not in [s.name for s in world.sessions.tree("card").sessions]
+    assert "elsewhere" not in [s.name for s in world.sessions.tree("lead").sessions]
 
 
 def test_a_reused_name_does_not_confuse_the_owner(world):
@@ -104,20 +104,24 @@ def test_a_reused_name_does_not_confuse_the_owner(world):
 
 
 def test_an_archived_sub_session_stays_in_the_tree(world):
-    card = say(world, "card", "go", cwd="/w")
-    say(world, "kid", "brief", session_of(card), cwd="/w")
+    lead = say(world, "lead", "go", cwd="/w")
+    say(world, "kid", "brief", session_of(lead), cwd="/w")
     world.sessions.archive("kid")
-    kid = world.sessions.tree("card").sessions[1]
+    kid = world.sessions.tree("lead").sessions[1]
     assert kid.archived and kid.status == "starting"
 
 
 def test_the_existing_views_show_names(world):
-    card = say(world, "card", "go", cwd="/w")
-    say(world, "kid", "brief", session_of(card), cwd="/w", title="T", role="r")
+    lead = say(world, "lead", "go", cwd="/w")
+    say(world, "kid", "brief", session_of(lead), cwd="/w", title="T", role="r")
     d = world.sessions.get("kid")
-    assert d.session.owner == "session:card" and d.messages[0].sender == "card" and d.session.requester == "session:card"
-    assert (d.session.title, d.session.role) == ("T", "r")
-    assert [s.owner for s in world.sessions.list().sessions if s.name == "kid"] == ["session:card"]
+    s, m = d.session, d.messages[0]
+    assert (s.owner, s.owner_name, s.requester, s.requester_name) == (lead.session, "lead", lead.session, "lead")
+    assert (m.sender, m.sender_name) == (lead.session, "lead")  # the same key and the same name as the tree's
+    assert (s.title, s.role) == ("T", "r")
+    assert [x.owner_name for x in world.sessions.list().sessions if x.name == "kid"] == ["lead"]
+    [told] = [x for x in world.sessions.tree("kid").messages if x.session == s.id]
+    assert (told.sender, told.sender_name) == (m.sender, m.sender_name)
 
 
 def test_tree_is_a_read_that_never_writes(world):
@@ -148,11 +152,11 @@ def test_a_bound_cuts_the_tree_and_says_so(world, monkeypatch):
     from debussy.session import tree as pure
 
     monkeypatch.setattr(pure, "MAX_SESSIONS", 2)
-    card = say(world, "card", "go", cwd="/w")
+    lead = say(world, "lead", "go", cwd="/w")
     for i in range(3):
-        say(world, f"kid-{i}", "b", session_of(card), cwd="/w")
-    t = world.sessions.tree("card")
-    assert t.partial and [s.name for s in t.sessions] == ["card", "kid-0"]
+        say(world, f"kid-{i}", "b", session_of(lead), cwd="/w")
+    t = world.sessions.tree("lead")
+    assert t.partial and [s.name for s in t.sessions] == ["lead", "kid-0"]
     assert {m.session for m in t.messages} <= {s.id for s in t.sessions}
 
 
@@ -223,10 +227,43 @@ def test_an_archived_session_can_be_retitled_and_stays_asleep(world):
     assert world.sessions.tree("alpha").sessions[0].title == "rangée"  # the tree shows it on the next read
 
 
-def test_a_session_owned_by_a_card_is_a_root_and_its_owner_is_a_word(world):
-    boss = say(world, "boss", "go", cwd="/w", owner="card:12")
+def test_a_session_owned_by_something_of_another_brick_is_a_root_and_its_owner_is_its_key(world):
+    boss = say(world, "boss", "go", cwd="/w", owner="ticket:12")
     say(world, "kid", "brief", session_of(boss), cwd="/w")
     t = world.sessions.tree("kid")
     assert t.root == boss.session and [s.name for s in t.sessions] == ["boss", "kid"]
-    assert (t.sessions[0].owner, t.sessions[0].owner_name) == ("card:12", "card:12")
+    assert (t.sessions[0].owner, t.sessions[0].owner_name) == ("ticket:12", "ticket:12")
     assert t.sessions[1].owner == boss.session and t.sessions[1].owner_name == "boss"
+
+
+def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world):
+    lead, impl_a, impl_b, rev = family(world)
+    world.agent.finish(impl_a.run, result="A est faite")
+    world.sessions.sweep()
+    t = world.sessions.tree("lead")
+    by = {m.body: m for m in t.messages}
+    assert [(k.owner, k.session) for k in t.links] == [
+        (lead.session, impl_a.session),
+        (impl_a.session, rev.session),
+        (lead.session, impl_b.session),
+    ]
+    first = t.links[0]  # a brief down, an answer up (pending), and the result of impl-a's run, in order of time
+    assert [(x.message, x.run) for x in first.steps] == [(by["tranche A"].id, None), (by["A est prête"].id, None), (None, 1)]
+    assert (first.down, first.up, first.results) == (1, 1, 1)
+    assert [s.link for s in t.sessions] == [None, 0, 1, 2]
+    assert [(m.body, m.link) for m in t.messages] == [
+        ("orchestre", None),  # the Director: outside any link
+        ("tranche A", 0),
+        ("tranche B", 2),
+        ("relis A", 1),
+        ("A est prête", 0),
+        ("une soeur parle", None),  # a sister: outside any link
+        ("du Directeur", None),
+    ]
+
+
+def test_a_session_that_tells_itself_makes_no_link(world):
+    lead = say(world, "lead", "go", cwd="/w")
+    say(world, "lead", "note pour plus tard", session_of(lead))
+    t = world.sessions.tree("lead")
+    assert t.links == [] and [m.link for m in t.messages] == [None, None]

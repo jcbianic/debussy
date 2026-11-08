@@ -15,7 +15,7 @@ NAME = "template"
 
 def example(sessions: Sessions, text: str) -> Told:
     """A placeholder: say `text` to the session `<name>-example`, starting it only if it is new (start options are for a new name).
-    The requester and the sender are the extension's name."""
+    The requester and the sender are the extension, `engine:<name>`."""
     name = f"{NAME}-example"
     try:
         sessions.get(name)

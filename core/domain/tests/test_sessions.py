@@ -1,4 +1,6 @@
-"""`Sessions` through its interface, on a FakeAgent and an in-memory ledger: the five verbs and the pass."""
+"""`Sessions` through its interface, on a FakeAgent and an in-memory ledger: its verbs and the pass."""
+
+import threading
 
 import pytest
 from pydantic import ValidationError
@@ -236,29 +238,31 @@ def test_a_session_owns_and_requests_what_it_starts_and_speaks_as_itself(world):
     parent = tell(world, "parent", "x", START)
     tell(world, "child", "salut", START, caller=Caller("session", parent.session))
     d = world.sessions.get("child")
-    assert (d.session.owner, d.session.requester, d.messages[0].sender) == ("session:parent", "session:parent", "parent")
+    assert (d.session.owner, d.session.requester, d.messages[0].sender) == (parent.session,) * 3
+    assert (d.session.owner_name, d.session.requester_name, d.messages[0].sender_name) == ("parent",) * 3
 
 
 def test_the_engine_starts_sessions_owned_by_external(world):
     tell(world, "auto", "x", START, caller=engine("schedule"))
     d = world.sessions.get("auto")
-    assert (d.session.owner, d.session.requester, d.messages[0].sender) == ("external", "engine:schedule", "schedule")
+    assert (d.session.owner, d.session.requester, d.messages[0].sender) == ("external", "engine:schedule", "engine:schedule")
 
 
 def test_an_owner_is_given_at_creation_and_differs_from_the_requester(world):
-    tell(world, "orchestrator", "x", Start(owner="card:12"))
+    o = tell(world, "orchestrator", "x", Start(owner="ticket:12"))  # something of another brick: kept as given, never read
     tell(world, "builder", "x", Start(owner="session:orchestrator"), caller=engine("x"))
-    assert world.sessions.get("orchestrator").session.owner == "card:12"
-    assert world.sessions.get("builder").session.owner == "session:orchestrator"
-    assert [s.name for s in world.sessions.list(owner="card:12").sessions] == ["orchestrator"]
+    assert world.sessions.get("orchestrator").session.owner == "ticket:12"
+    b = world.sessions.get("builder").session
+    assert (b.owner, b.owner_name, b.requester) == (o.session, "orchestrator", "engine:x")
+    assert [s.name for s in world.sessions.list(owner="ticket:12").sessions] == ["orchestrator"]
     assert [s.name for s in world.sessions.list(owner="session:orchestrator").sessions] == ["builder"]
 
 
-def test_an_owner_must_be_a_known_kind_and_an_owner_session_must_exist(world):
+def test_an_owner_must_be_a_word_and_a_ref_and_an_owner_session_must_exist(world):
     with pytest.raises(ValidationError):
-        Start(owner="lane:1")
+        Start(owner="engine:sweep")
     with pytest.raises(ValidationError):
-        Start(owner="card")
+        Start(owner="ticket")
     assert kind_of(lambda: tell(world, "a", "x", Start(owner="session:ghost"))) == (Kind.NOT_FOUND, "OWNER")
     assert kind_of(lambda: world.sessions.list(owner="nobody")) == (Kind.INVALID, "OWNER")
 
@@ -366,17 +370,53 @@ def test_an_unknown_effort_is_a_validation_error():
         Start.model_validate({"effort": "enormous"})
 
 
-# ---- get(full=True): what the runs did, added up
+# ---- trace: what the runs did, added up
 
 
-def test_get_is_light_unless_asked_for_the_full_trace(world):
+def test_get_reads_no_stream_trace_does(world):
     t = tell(world, "alpha", "x", START)
     world.agent.call(t.run, "Read", "/w/a.py")
-    d = world.sessions.get("alpha")
-    assert d.runs[0].tools == [] and d.changes == [] and d.context is None
+    seen: list[str] = []
+    observe = world.agent.observe
+
+    def watching(ref, steps=0):
+        seen.append(ref.run)
+        return observe(ref, steps)
+
+    world.agent.observe = watching
+    world.sessions.get("alpha")
+    assert seen == []  # cheap: the ledger only
+    assert world.sessions.trace("alpha").runs[0].tools[0].name == "Read" and seen == [t.run]
 
 
-def test_get_full_gives_each_run_its_tools_and_the_session_what_they_add_up_to(world):
+def test_trace_is_read_with_the_lock_released(world):
+    t = tell(world, "alpha", "x", START)
+    held: list[bool] = []
+    observe = world.agent.observe
+
+    def watching(ref, steps=0):
+        free: list[bool] = []  # what another thread sees: may it take the lock while the runner is read?
+
+        def probe():
+            if got := world.sessions._lock.acquire(blocking=False):
+                world.sessions._lock.release()
+            free.append(got)
+
+        other = threading.Thread(target=probe)
+        other.start()
+        other.join()
+        held.append(not free[0])
+        return observe(ref, steps)
+
+    world.agent.observe = watching
+    world.sessions.trace("alpha")
+    world.sessions.get("alpha", steps=3)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    assert held and not any(held)
+
+
+def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(world):
     t1 = tell(world, "alpha", "un", START)
     world.agent.init(t1.run, mode="bypassPermissions", servers=(("github", "connected"),))
     world.agent.say(t1.run, "je lis")
@@ -391,7 +431,8 @@ def test_get_full_gives_each_run_its_tools_and_the_session_what_they_add_up_to(w
     world.agent.edit(t2.run, "/w/new.py", "", "a\nb\n")
     world.agent.usage(t2.run, used=80_000, window=200_000)
 
-    d = world.sessions.get("alpha", full=True)
+    d = world.sessions.trace("alpha")
+    assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
     assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
     assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
@@ -408,12 +449,12 @@ def test_get_full_gives_each_run_its_tools_and_the_session_what_they_add_up_to(w
     assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
 
 
-def test_get_full_of_a_session_with_no_run_is_empty(world):
-    d = world.sessions.get(tell(world, "", "x", Start(cwd="/w")).name, full=True)
-    assert d.changes == [] and d.skills == [] and d.context is None
+def test_the_trace_of_runs_that_did_nothing_yet_is_empty(world):
+    d = world.sessions.trace(tell(world, "", "x", Start(cwd="/w")).name)
+    assert d.changes == [] and d.skills == [] and d.context is None and d.access is None
 
 
-def test_get_full_says_where_the_session_works(world, tmp_path):
+def test_the_trace_says_where_the_session_works(world, tmp_path):
     import subprocess
 
     def git(where, *cmd):
@@ -424,18 +465,18 @@ def test_get_full_says_where_the_session_works(world, tmp_path):
     git(repo, "init", "-q", "-b", "feature")  # a branch with no commit yet
     git(repo, "remote", "add", "origin", "https://github.com/jcbianic/guildery.git")
     tell(world, "alpha", "x", Start(cwd=str(repo)))
-    w = world.sessions.get("alpha", full=True).workspace
-    assert w is not None and (w.repo, w.branch, w.cwd, w.linked) == ("jcbianic/guildery", "feature", str(repo), False)
+    w = world.sessions.trace("alpha").workspace
+    assert (w.repo, w.branch, w.cwd, w.linked) == ("jcbianic/guildery", "feature", str(repo), False)
 
     git(repo, "-c", "user.email=a@b", "-c", "user.name=n", "commit", "-q", "--allow-empty", "-m", "i")
     wt = tmp_path / "wt"
     git(repo, "worktree", "add", "-q", str(wt), "-b", "other")
     tell(world, "gamma", "x", Start(cwd=str(wt)))
-    w = world.sessions.get("gamma", full=True).workspace
-    assert w is not None and (w.branch, w.linked) == ("other", True)
+    w = world.sessions.trace("gamma").workspace
+    assert (w.branch, w.linked) == ("other", True)
 
     tell(world, "beta", "x", Start(cwd="/not/a/repo"))
-    assert world.sessions.get("beta", full=True).workspace.repo == ""
+    assert world.sessions.trace("beta").workspace.repo == ""
 
 
 # ---- list: a page, a search, status groups, and how many there are
