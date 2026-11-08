@@ -47,3 +47,19 @@ def test_refuse_makes_launches_fail():
         a.launch(launch())
     with pytest.raises(LaunchError):
         a.send("s1", launch())
+
+
+def test_the_script_can_trace_a_run_the_way_claude_reports_it():
+    from debussy.session.trace import Edit
+
+    a = FakeAgent()
+    r = a.launch(launch())
+    a.init("r1", mode="bypassPermissions", servers=(("github", "connected"),))
+    a.call("r1", "Read", "/w/a.py", output="42 lignes")
+    a.call("r1", "Skill", "tdd", skill="tdd")
+    a.edit("r1", "/w/a.py", "x\n", "y\n")
+    a.usage("r1", used=1000, window=200_000)
+    t = a.observe(r).trace
+    assert [(c.name, c.output, c.skill) for c in t.calls] == [("Read", "42 lignes", ""), ("Skill", "", "tdd")]
+    assert t.edits == (Edit("/w/a.py", "x\n", "y\n"),)
+    assert (t.init.mode, t.init.servers, t.usage.used, t.usage.window) == ("bypassPermissions", (("github", "connected"),), 1000, 200_000)

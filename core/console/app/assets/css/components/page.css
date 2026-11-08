@@ -6,3 +6,6 @@
 .page-head__main { min-width: 0; }
 .page-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }
 .page-title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); overflow-wrap: anywhere; }
+
+/* Une page qui porte un rail (BaseSplit) : la page remonte, son rail part avec le titre. */
+.page--flush { padding-top: 16px; padding-bottom: 24px; }

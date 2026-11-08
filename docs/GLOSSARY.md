@@ -1,143 +1,153 @@
-# Glossary
+# Debussy
 
-The words of the Guildery, in one place. Level 0: Core, Instance, Extension, Data, Deliverable, and the Console. The rest of Debussy's glossary (framing, verdict, session, quota…) comes in later levels.
-
-Source: Debussy's `docs/GLOSSARY.md` (commit 791c1b0), checked against this repository (`core/etc/layers.json`, `core/etc/modules.json`, `docs/operating/instances.md`). Only labels and documents follow this glossary; code identifiers (`engine`, `module`, `bin/console`…) do not change.
+Debussy lets one person, the Director, get a lot of work done by Claude Code agents without losing control of it. These are its
+words; the code, the commands and the console speak them.
 
 ## Language
 
+### Debussy as a whole
+
+**Director**:
+The person who directs Debussy: they own the intent and take every decision.
+_Avoid_: User, operator, admin
+
 **Core**:
-The context-independent part of the software: what any instance needs to run (the tick, sessions, landing, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
-_Avoid_: Engine, kernel
+What every instance runs, whatever its context: the domain and the edges that serve it.
+_Avoid_: Engine (the engine is an actor, below), platform
+
+**Domain**:
+The bricks taken together: every rule Debussy holds, with no command line, HTTP or screen in it.
+_Avoid_: Backend, business layer
 
 **Brick**:
-A capability of the core with its own words, rules and memory, that the Director names as one thing: *Session* today, *Card* and *Board* next. Every instance has every brick; it is not optional (that is an *Extension*). French: *brique*.
-_Avoid_: Module (a design word for any interface and its implementation), feature, plugin, domain (one brick is not the whole domain)
+A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session* today,
+*Card* and *Board* next. Every instance has every brick. French: *brique*.
+_Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
+
+**Edge**:
+A way into the domain that holds no rule of its own: the command line, the gateway, the console.
+_Avoid_: Layer, interface, front end
+
+**Gateway**:
+The edge the console speaks to: it reads the bricks and carries the console's acts to them.
+_Avoid_: API, backend
+
+**Console**:
+The screen through which the Director sees and steers Debussy. It decides nothing: it shows what the gateway gives and passes on
+what the Director does.
+_Avoid_: Dashboard, back office, UI
 
 **Ledger**:
-The single record Debussy keeps of what happened in every brick (sessions and their runs, what was told, the trail of who did what; later cards and boards) and the authority on it. A brick owns its part; the bricks' parts may refer to one another. French: *registre*.
+The single record Debussy keeps of what happened in every brick, and the authority on it. A brick owns its share; the shares may
+refer to one another. French: *registre*.
 _Avoid_: Database, store, state
 
+**Engine**:
+Debussy acting on its own account rather than for a person: its pass, or an extension acting in Debussy's name.
+_Avoid_: Core, system, bot
+
+**Pass**:
+The engine's round over every brick, repeated on its own: it settles the runs that ended and delivers what was held.
+_Avoid_: Tick, tend
+
 **Extension**:
-An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
+An optional capability an instance turns on or off. It names the core, the core never names it, and removing it leaves Debussy
+whole.
 _Avoid_: Module, plugin, integration
 
 **Instance**:
-What configures the core for one context so that the same behaviour can be reproduced: departments and their charters, the constitution, the norms, the prompts shaped for the product, the pipeline and workflows, the extensions it enables. It is *versioned*, and it may be edited by the instance itself (a norm a department stewards is instance). The Guildery is the instance for Inklyne.
+What configures Debussy for one context so that its behaviour can be reproduced: its departments and their charters, its
+constitution, its norms, the extensions it enables. It is versioned. The Guildery is one.
 _Avoid_: Deployment, project, fork
 
 **Data**:
-The operating state of an instance: what it needs in order to keep running and to remember. The event log, sessions, the bridge (inbox, outbox, asks, conversations), the memory, quotas and ledgers, and the settings the running system writes in place (`release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`). Whether git versions it is a storage choice, not what makes it Data.
-Test: if it is lost, the instance can rebuild itself, with a gap in its memory.
-_Avoid_: State (use it for one snapshot of Data), runtime
+What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it
+is lost, Debussy starts again with a gap in its memory.
+_Avoid_: State (one snapshot of Data), runtime
 
-**Deliverable**:
-What an instance produces for the Director or for the product: a report, an audit, a plan, a prototype, a decision record, a PR. It is kept because it is the result of the work, and it is versioned. A department's report is a Deliverable, not Data.
-Test: if it is lost, the instance still runs but the work is lost.
-_Avoid_: Output, artifact (reserved for the console v2 artifact store)
-
-**Console**:
-The interface through which the Director steers an instance. There may be several implementations (today the v2, `core/console2/`; the v1, `bin/console`, is retired); the word names the role, not a program. Ideally it holds no delivery logic and can be stopped without affecting work in progress.
-_Avoid_: Dashboard, back office
-
-**Console UI**:
-The front-end of a console: the v2's Nuxt app, `core/console2/app/` (the v1's `bridge/console/` was frozen on 2026-11-02 and removed on 2026-11-06).
-
-**Console server**:
-The back-end of a console: the v2's Nuxt server, `core/console2/server/` (login, CSRF, relays), in front of the gateway. The v1's was `bin/console`, which also held logic that was not interface (see *Where the console server overreached*).
-
-**Console gateway**:
-The module of the core through which a console reads the state of an instance and sends it commands: a snapshot, a stream of snapshots, a command. The v2 console speaks only to it (the v1 had none).
-_Avoid_: API, backend
-
-**Channel**:
-A means of communication between the Director and an instance. The console is the channel (`channel: console`); Web Push (`bin/notify`, `bin/push`) only tells him something is waiting there. Decisions are taken in the console, with the whole context in view.
-
-**Director**:
-The human who directs an instance. He owns intent (constitution, L0–L2).
+### Sessions
 
 **Session**:
-A thread of conversation with an agent, as close as possible to a Claude Code session (same context from one turn to the next). It has a name, unique among the sessions not archived, a *title* (what it is for, in a few words, for a human), a role (the part it plays, given at creation), a fixed **owner** (Board, Card, Director, Session or `external`) and a *requester* (who asked for it). It chains *runs* (a run is a process launched to handle a batch of messages; internal, visible through `get`). It is *active* (a run is going) or *at rest*, and can always be woken by a message, even archived: *archiving* takes it out of the default lists and frees its name, nothing more. Verbs: `tell` (speak to it; starts, wakes or queues it by state; creating one is a `tell` with start options, the owner among them, given at creation only), `get`, `list`, `stop` (interrupt the current run), `archive`, `annotate` (change its title; the title is the one thing about a session that can change after creation, and it never wakes it).
+A conversation with an agent, as close as possible to a Claude Code session: the same context from one run to the next. It is
+*active* while a run is going, *at rest* otherwise, and a message can always wake it, even archived. Callers address it by its
+**name**, unique among the sessions not archived.
+_Avoid_: Thread (that is the line of work), agent, conversation thread
+
+**Run**:
+One execution of a session, which handles a batch of messages; the runs of a session are numbered from one.
+_Avoid_: Job, task, turn (a turn is one exchange inside a run)
+
+**Message**:
+Something told to a session, kept until a run reads it.
+_Avoid_: Prompt, mail
+
+**Owner**:
+Who a session works for, one and only one, given when it is created and never changed: a board, a card, the Director, another
+session, or *external* (a session started outside Debussy's model, whose owner is told nothing). A board owns its cards' sessions,
+a card its orchestrator, a session the sessions it starts unless it names another owner.
+_Avoid_: Parent, holder, creator, requester
+
+**Requester**:
+Who asked for a session or one of its runs (the Director, a session, the engine): a fact kept for the record, distinct from the
+owner.
+_Avoid_: Owner, author
+
+**Role**:
+What a session does, given when it is created, for example the orchestrator of a card. The *Agent* brick, to come, will define it
+as a role over a scope.
+_Avoid_: Kind, type, persona
+
+**Title**:
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+_Avoid_: Label, description, name (the name is the handle callers use)
 
 **Sub-session**:
-A session whose owner is a session, its *mother*. Like any owner, the mother is fixed at creation; a sub-session is known by that owner, never by its name. A session with its sub-sessions, theirs in turn, from the highest one, is a session's **tree**; seen over time (the runs of each, the messages from the run that said them to the run that read them) it is the session's **DAG**. French: *sous-session*.
-_Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child process, worker
+A session whose owner is another session. A session with its sub-sessions, and theirs in turn, from the highest one, is that
+session's **tree**; seen over time, the runs of each and every message from the run that said it to the run that read it, it is the
+session's **DAG**. French: *sous-session*.
+_Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Link**:
-What a sub-session and its mother said to each other: every message from one to the other, both ways, in order and word for word, with the results of the sub-session's runs. French: *lien*.
-_Avoid_: Edge (a drawing word), channel (that is the Director's means of communication)
+What a sub-session and its owner said to each other: every message from one to the other, both ways, in order and word for word,
+with the results of the sub-session's runs. French: *lien*.
+_Avoid_: Edge (a drawing word), channel
 
-**Release**:
-A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
+**Thread**:
+The line of work a session belongs to, named freely; several sessions may share one. French: *fil*.
+_Avoid_: Topic, project, context
 
-**Lane**:
-A body of work on one board that has its own coherence and gates: a *release* or a big *feature* coordinating several subjects. It is not a loose set of cards. The Director opens it and sets its scope (a statement and its cards); the Board Master may open one only when the Director asks. A lane has a stable id independent of any version, a free title, a kind (`release` or `feature`), and the states `incepted → scoped → designed → active → validated → merged | abandoned`, plus a *paused* flag that is not a state. Each state is entered when everything of the previous stage is validated: *incepted* (the lane exists, its scope is not agreed), *scoped* (every scope decision validated), *designed* (wayfinding and grilling done, the Director's intent understood), *active* (planning, implementation, review and proof, which are the cards' business), *validated* (all the work validated), *merged* (every card merged into the lane branch and the lane branch landed on its destination). A card is in at most one lane (lane-less cards are normal), and a lane belongs to exactly one board. A feature lane has a *destination*: the trunk, or one release lane (one level only); a release lane has none. A release lane carries a stable bump kind (major, minor, patch); its version is derived from the order of the lanes and recomputes when that order changes, and is final only once merged. Same thing as what the domain-model work called a swim lane.
-_Avoid_: Swim lane; do not confuse with the card DAG roles (`card_dag.LANES`), which are another thing.
+**Caller**:
+Who asks for an act, as declared, never proven: the Director, a session or the engine. A message's **sender** is derived from its
+caller, never claimed.
+_Avoid_: User, identity
 
-**Lane branch**:
-The single branch of a lane's work in the board's repository, `lane/<slug>`, never renamed (it carries no version). It is cut from the lane's destination when the lane becomes active; the cards of the lane are merged into it by the Lane master once validated, and the lane is merged when it has landed on its destination.
-_Avoid_: Release branch (a release lane's branch is not named after its version)
+**Tell**:
+The one act of speaking to a session. It **starts** a new session, **resumes** one at rest, **queues** the message while a run is
+going, or **holds** it while a soft gate objects; creating a session is a tell with its start options.
+_Avoid_: Send, spawn, resume (as an act of its own)
 
-**Lane master**:
-The supervisor of a lane: it makes sure the lane advances and judges and coordinates its cards, and proposes scope changes to the Director through an ask without ever editing the scope itself. It sits between the Taskmaster (cards) and the Board Master (board) in the ladder of supervisors; all of them talk to the Director, and the Director to them.
-_Avoid_: Release manager
+**Stop**:
+Interrupting a session's current run; the session stays and can be told again.
+_Avoid_: Kill, interrupt, close
 
-**Proof set**:
-The proofs a card must bring to be validated: those its framing asks for, as the Director may edit them before validation (waive one with a reason, or add one). Complete when every required, non-waived proof is produced. Closed once the card is validated. Each proof type has a comparator that tells whether a re-produced proof moved.
-_Avoid_: Evidence list
+**Archive**:
+Taking a session out of the default lists and freeing its name. It is not an end: a tell on the session's id wakes it, with the
+same context and the same owner.
+_Avoid_: Close, delete
 
-**Verdict**:
-The Director's validation or refusal of a card, one per card, written from the card page or the lane view alike. Kept while a re-check of the card's proofs finds none moved; cleared when one moved. A refusal carries a reason and sends the card back to its Taskmaster.
-_Avoid_: Approval, review (a second review at the lane gate does not exist)
+**Annotate**:
+Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
+_Avoid_: Rename (the name does not change), edit
 
-**Context**:
-A level of configuration that a more specific level inherits and may override downward. The new sense (design `departments/ops/swimlanes.md`, proposal 2026-11-06-d19, nothing built yet): board > swimlane > task master > card, each level inheriting from the wider and overriding downward, as the `roles` block of a board already resolves inherited / overridden / disabled (`core/src/guildery/domain/role_settings.py`). The older uses stay as they are: a board's `contexts/<id>.json` file (« the context of a board »; the journal's `context` field names that board, `''` being self), and the *production context* cards (`core/prompts/orchestrator-context.md` overlays the card prompt for a board that has a context).
-_Avoid_: Using « context » alone for a swimlane or for a board's file: say which level.
+**Gate**:
+A check before a run starts. A **hard gate** refuses, and nothing starts. A **soft gate** holds: the message is kept, and the pass
+delivers it once the gate opens, so a caller never retries.
+_Avoid_: Guard, lock
 
-**Swimlane**:
-A context between a board and its task masters: it carries themes, a budget and a delivery branch `release/x.y.z`, and is opened and closed with its release. A board has one or several (self: one, implicit, to be confirmed by the Director; Inklyne: one per release in flight). A swimlane master prepares its scope, budget and grouped phases; the Director validates each of its four gates (scope, grouped framing, construction, landing), and the merge of the delivery branch stays his, by hand. Not a department. Not built: the word is the design's, the UI word (swimlane or *couloir*) is a later Director call.
-_Avoid_: Lane (taken twice in the code: `lanesOf` / `phaseLanesOf` in `core/console2/app/utils/boardModel.ts` are theme and phase groups of cards, and `LANES` in `core/src/guildery/domain/card_dag.py` are a card's sub-agent lanes, none of them a swimlane), Release for the lane itself (a Release is the product's branch; a swimlane is the context that carries it)
+**Pause**:
+The hard gate the Director sets on a host to refuse every new run.
+_Avoid_: Freeze, maintenance mode
 
-## Where things go
-
-The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.
-
-| Path | Today | Proposed | Why |
-|---|---|---|---|
-| `bin/` spine (tick, guildery, land, usage, observe, converse, conversation, compact, notify, doctor, test…) | engine | **Core** | what any instance needs |
-| `bin/` release train (grill, release-*, straighten, sweep, publish, sync, push, ci-prep, pr-*, auto-merge, build, stack*, verify, serve-demo, tls) and `bin/lib/release_*.py`, `production.py`, `verify_queue.py` | engine | **Extension** (« release-train ») | about 5.7k lines tied to the product's release branches and GitHub; not needed to run an instance |
-| `bin/voice`, `bin/tls`, `bin/serve-demo` | module | **Extension** | as `modules.json` |
-| `core/console2/`, `bin/console2`, `bin/gateway` | engine | **Console server**, **Console UI**, **Console gateway** | the v1 (`bin/console`, `bridge/console/`) is retired |
-| `core/tests/`, `core/ops/`, `AGENTS.md`, `docs/GLOSSARY.md` | engine | **Core** | |
-| `guildery.conf` | engine (mixed) | **Core** defaults + **Instance** values | the product's checkout and repo, `PRODUCT_*` |
-| `instance/guildery/departments/<id>/charter.md`, `instance/guildery/departments/roster.json`, `instance/guildery/constitution.md`, `instance/guildery/norms/` | instance | **Instance** | |
-| `core/etc/pipeline.json`, `workflows.json`, `modules.json`, `improvement-themes.json`, `grill-calibration.md` | instance | **Instance** | |
-| `core/prompts/` shaped for the product (`builder`, `shaper`, `video`, and the engine prompts with the product written in) | mixed | **Instance** around a generic Core prompt | the engine keeps a generic one when the slice moves them |
-| `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `release-moves.json`, `release-notes-ok.json`, `auto-mode.json` | instance / engine | **Data** | written while running (the console's gateway, `bin/grill`) |
-| `core/etc/routines.json` | instance | **Instance** (catalogue) + **Data** (the Director's settings) | mixed, to split |
-| `instance/guildery/departments/{data,tech,product,design}/*` reports, audits, plans, prototypes | instance | **Deliverable** | the result of a department's work |
-| `instance/guildery/departments/product/roadmap.md` | instance | **Deliverable** (living) | Product's own document |
-| `docs/adr/` | instance (mixed) | **Core** (founding choices 0001–0005, 0009) and **Deliverable** (the Director's decisions) | to split by record |
-| `docs/adr/registre-violations.md` | instance | **Deliverable** (to confirm) | a legal register |
-| `memory/log/`, `memory/journal/`, `runtime/`, `bridge/{inbox,outbox,asks.md,conversations,…}`, `operating/ledger/` | data | **Data** | |
-
-## Where the console server overreached
-
-The v1's `bin/console` (retired 2026-11-06) was not only a console: besides serving the UI and reading state, it
-- follows a release's gates after its merge (`refresh_gates`);
-- generates release summaries with an LLM and writes them to `release-summaries.json`;
-- opens and closes Dependabot lots;
-- writes `release-priorities.json` and `routines.json`;
-- runs authentication, voice, push notifications and the installation of an instance.
-
-What was not interface left to the Core (the gateway's loops, `guildery.service`) or to an extension. The tick does not depend on the console; the console depends on files the tick writes.
-
-## What this glossary changes in the repository
-
-Needed to land it:
-- `docs/GLOSSARY.md` is added to the engine paths of `core/etc/layers.json` (every tracked file must be classified, `core/tests/test_layers.py`).
-
-Proposed, not done:
-- `layers.json` gains a `deliverable` layer and `data` stops meaning « git-ignored » (`core/tests/test_layers.py` requires it today).
-- `modules.json` gains `release-train` once its files are listed.
-- `guildery.conf` splits into core defaults and instance values.
+**Capacity**:
+The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
+_Avoid_: Pool, saturation, slots

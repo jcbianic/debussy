@@ -1,8 +1,8 @@
 // De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
-// `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
+// `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, browser, page, errors;
+let tmp, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -29,8 +29,11 @@ async function until(url, what) {
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
+  // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
+  execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
+  execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
-  const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
+  env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
@@ -43,11 +46,13 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) p.kill("SIGINT");   // Ctrl-C : `debussy start` stops the gateway and the console
-  await new Promise((r) => setTimeout(r, 3000));
+  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
+  await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
   if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
+// The answer is also in the rail ("Résultat"): look for it in the thread.
+const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
@@ -56,7 +61,7 @@ test("`debussy start` created the ledger in the runtime folder", () => {
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
   await page.goto(BASE);
-  await page.getByText("Aucune session ouverte.").waitFor();
+  await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
   assert.equal(await page.locator("#rail nav a").count(), 1);
@@ -74,7 +79,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL("**/sessions/demo");
-  await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -114,8 +119,94 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await page.waitForURL("**/sessions/demo");
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
-  await page.getByText("Réponse à : deuxième message").waitFor({ timeout: 20000 });
-  assert.equal(await page.locator("[data-test=thread] li").count(), 4);
+  await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
+});
+
+test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const all = page.locator("[data-test=tools]");
+  await all.first().waitFor();
+  assert.equal(await all.count(), 2);   // demo has two runs: each keeps its own tools, not only the latest
+  const tools = all.last();
+  assert.match(await tools.innerText(), /5 appels d'outils/);
+  assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
+  assert.equal(await tools.locator("[data-test=tool]").count(), 0);
+  await tools.getByRole("button", { name: /5 appels d'outils/ }).click();
+  assert.equal(await tools.locator("[data-test=tool]").count(), 5);
+  await tools.locator("[data-test=tool]").first().getByRole("button").click();
+  await tools.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+  await tools.getByText("contenu de notes.md").waitFor();   // and what it answered
+  const bash = tools.locator("[data-test=tool]").last();
+  assert.match(await bash.innerText(), /échec/);   // a failed call says so
+  await bash.getByRole("button").first().click();
+  await tools.getByText("boom").waitFor();
+});
+
+test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=runnav]").waitFor();
+  const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 2");   // the bottom is the last run
+  assert.ok(await gap() < 40, "the latest message is at the bottom");
+  await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
+});
+
+test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const env = page.locator("[data-test=env]");
+  await env.waitFor();
+  assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
+  assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
+  assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
+  assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
+  assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
+  assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
+  await page.getByRole("button", { name: /Connecteurs/ }).click();   // folded by default
+  assert.match(await page.locator("[data-test=connectors]").innerText(), /github/);
+  assert.match(await page.locator("[data-test=connectors]").innerText(), /non utilisé/);
+});
+
+test("the files the session changed are listed and unfold into their diff", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const changes = page.locator("[data-test=changes]");
+  await changes.waitFor();
+  assert.match(await changes.innerText(), /notes\.md/);
+  assert.match(await changes.innerText(), /new\.txt/);
+  assert.equal(await page.locator(".diff").count(), 0);
+  await page.locator("[data-test=change]").first().getByRole("button").first().click();
+  await page.locator(".diff [data-kind=add]").first().waitFor();
+  assert.match(await page.locator(".diff").first().innerText(), /\+nouveau/);
+  assert.match(await page.locator(".diff").first().innerText(), /-ancien/);
+});
+
+test("the rail folds as a whole and section by section", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=env]").waitFor();
+  assert.match(await page.locator("[data-test=metrics]").innerText(), /coût/i);
+  await page.getByRole("button", { name: "Tout replier" }).click();
+  await page.locator("[data-test=env]").waitFor({ state: "hidden" });
+  await page.locator("[data-test=metrics]").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Environnement" }).click();
+  await page.locator("[data-test=env]").waitFor();   // one section back, the other still folded
+  assert.equal(await page.locator("[data-test=metrics]").isVisible(), false);
+  await page.getByRole("button", { name: "Tout déplier" }).click();
+  await page.locator("[data-test=metrics]").waitFor();
+});
+
+test("a page opened while a run is live hydrates without error and shows the run going", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.fill("[data-test=message]", "un run un peu long [lent]");
+  await page.click("button:has-text('Envoyer')");
+  await page.locator(".bubble__typing").waitFor();
+  const before = errors.length;
+  await page.reload();   // the duration of a live run is computed from the clock: server and browser must agree
+  await page.locator(".bubble__typing").waitFor();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(errors.slice(before), []);
+  await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
+  await page.locator(".bubble__typing").waitFor({ state: "hidden" });
 });
 
 test("an unknown session says so", async () => {
@@ -123,19 +214,29 @@ test("an unknown session says so", async () => {
   await page.getByText("Session introuvable : fantome").waitFor();
 });
 
-test("stopping kills the run and keeps the session; closing it takes it off the index", async () => {
+test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   await page.fill("[data-test=message]", "encore un");
   await page.click("button:has-text('Envoyer')");
   await page.click("button:has-text('Arrêter')");
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
-  await page.click("button:has-text('Fermer')");
+  await said("arrêté : arrêtée depuis la console").waitFor();   // the reason of the stop, in the thread
+  await page.click("button:has-text('Archiver')");
   await page.waitForURL(`${BASE}/sessions`);
-  await page.getByText("Aucune session ouverte.").waitFor();
-  await page.locator("[data-test=show-closed]").check();
+  await page.getByText("Aucune session.").waitFor();
+  await page.locator("[data-test=show-archived]").check();
   await row("demo").waitFor();
-  assert.match(await row("demo").innerText(), /fermée/);
+  assert.match(await row("demo").innerText(), /archivée/);
+});
+
+test("an archived session is woken by a message, and stays archived", async () => {
+  await row("demo").locator("a").click();
+  await page.waitForURL("**/sessions/demo");
+  await page.fill("[data-test=message]", "réveille-toi");
+  await page.click("button:has-text('Envoyer')");
+  await said("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
 test("the sidebar folds and remembers it", async () => {
@@ -167,64 +268,17 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
-  await page.getByText("Réponse à : sans nom").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("[data-test=meta]").innerText(), /opus · high/);
-});
-
-test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
-  await page.goto(BASE);
-  await page.click("[data-test=new-session]");
-  await page.fill("textarea", "Orchestre.\nDELEGATE name=sous-a title=Tranche A : le store role=implementer brief=Écris la tranche A : le store, avec ses tests.\nMerci.");
-  await page.getByText("Plus d'options").click();
-  await page.fill("[data-test=name]", "mere");
-  await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
-  await page.click("button:has-text('Démarrer')");
-  await page.waitForURL("**/sessions/mere");
-  await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
-  await page.getByText("Arbre", { exact: true }).waitFor();
-  assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
-  const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
-  assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
-  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A : le store/);   // its title, under its name
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
-  assert.equal(await page.locator("[data-test=link-title]").innerText(), "mere ⇄ sous-a");
-  const chosen = page.locator("[data-test=link-item][data-selected] [data-test=link-body]");
-  assert.equal(await chosen.innerText(), "Écris la tranche A : le store, avec ses tests.");   // word for word
-  // the panel is beside the diagram, not below it
-  const [seq, panel] = await Promise.all([page.locator("[data-test=sequence]").boundingBox(), page.locator("[data-test=link-panel]").boundingBox()]);
-  assert.ok(panel.x >= seq.x + seq.width - 1 && Math.abs(panel.y - seq.y) < 40);
-  await page.getByText("Réponse à : Écris la tranche A").waitFor({ timeout: 30000 });
-});
-
-test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
-  await page.setViewportSize({ width: 600, height: 800 });
-  await page.goto(`${BASE}/sessions/mere`);
-  await page.locator("[data-test=tree]").waitFor();
-  assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
-  await page.locator("[data-test=link-panel]").waitFor({ state: "visible" });
-  assert.match(await page.locator("[data-test=link-body]").first().innerText(), /Écris la tranche A/);
-  await page.keyboard.press("Escape");
-  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
-  await page.locator("[data-test=close]").click();
-  await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
-  await page.setViewportSize({ width: 1200, height: 800 });
-});
-
-test("the title is edited from the page header and the tree shows the new one", async () => {
-  await page.goto(`${BASE}/sessions/sous-a`);
-  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Tranche A : le store");
-  await page.click("[data-test=title-edit]");
-  await page.fill("[data-test=title-input]", "Tranche A, revue");
-  await page.click("[data-test=title-save]");
-  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Tranche A, revue");
-  await page.locator("[data-test=tree]").waitFor();
-  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A, revue/);
-  await page.click("[data-test=title-edit]");
-  await page.fill("[data-test=title-input]", "");
-  await page.click("[data-test=title-save]");
-  await page.getByText("sans titre").waitFor();
+  await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+
+test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
+  const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
+  assert.equal(procs[0].exitCode, 0);
+  for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
+});

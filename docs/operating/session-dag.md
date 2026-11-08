@@ -1,5 +1,11 @@
 # Le DAG d'une session : sous-sessions et liens
 
+**Porté sur `v5` après la #159** (paquets à plat, glossaire réécrit, une seule migration). La #159 règle déjà une partie des
+manques de la section 2 : `Caller.ref` est l'id d'une session, le propriétaire est un `Owner` (`session:<id>`, `card:<id>`…), le
+demandeur est à part, le rôle existe. Ce qui reste : le titre, et l'expéditeur d'un message, encore enregistré par son nom (section 5).
+Le glossaire de `v5` écarte *parent* pour le propriétaire : dans le code et le glossaire, on dit *propriétaire* (*owner*) ; *mère*
+ne reste qu'une façon de parler, dans cette note.
+
 **Statut** : accepté (2026-11-08, le Directeur : « go pour le plan »). Le placement est l'ADR 0015 ; *sous-session*, *lien*, *titre*
 et *rôle* sont au glossaire. Le rendu console retenu est la **séquence** (variante C du prototype,
 https://claude.ai/artifact/MXcj2jSDvrH4zdWKCaGvHH), avec le panneau du lien **à côté** du diagramme, pas dessous.
@@ -154,11 +160,12 @@ Tree
 - **`sender_run` se déduit, il ne se stocke pas.** Une session a au plus un run vivant à la fois (invariant du `tell`), donc le run
   qui a dit un message est celui qui était vivant à `at`. `ended_at` arrive au règlement, jusqu'à deux secondes plus tard, mais aucun
   autre run de cette session ne peut commencer avant. La déduction est exacte, et il n'y a pas de colonne à ajouter.
-- **Ce qui change dans le registre** (nouvelles migrations à la fin de `schema.MIGRATIONS`) :
-  - `sessions.title`, `sessions.role` (TEXT, vides par défaut) ;
-  - le propriétaire et l'expéditeur par **id** : `Caller.session` porte l'id de la session (une seule correction, dans `caller_of`),
-    les noms se résolvent à la lecture, et une migration récrit les lignes existantes dont le nom se résout sans ambiguïté.
-- **Derrière l'interface** (privé à la brique) : `store` reçoit une requête récursive (`WITH RECURSIVE` sur `owner_session`) qui ramène
+- **Ce qui change dans le registre** (sur `v5`, la migration 2, à la fin de `schema.MIGRATIONS`) :
+  - `sessions.title` (TEXT, vide par défaut) ; `role`, le propriétaire (`owner_kind`, `owner_ref`) et le demandeur par id existent déjà ;
+  - l'expéditeur d'un message par **id** : `messages.sender_kind` et `messages.sender_ref`, comme `runs.by_*` et `events.actor_*`
+    (`sender` reste le mot dérivé, affiché) ; les lignes existantes sont reprises : `director`, un nom qui se résout à une seule
+    session (`session`, son id), sinon l'entrée du moteur.
+- **Derrière l'interface** (privé à la brique) : `store` reçoit une requête récursive (`WITH RECURSIVE` sur `owner_kind = 'session'` et `owner_ref`) qui ramène
   les sessions, leurs runs et leurs messages en trois lectures ; `session/tree.py` (pur) assemble, ordonne, déduit `sender_run`, borne ;
   `views.py` porte `Tree`. Les tests passent par `Sessions.tree` avec `FakeAgent` et `:memory:` : une mère, deux enfants, un
   petit-enfant, un message de sœur à sœur, un nom réutilisé après archivage.
@@ -250,10 +257,8 @@ Retenue après prototype (variante C) : une **ligne de vie par session**, le tem
 
 ## 8. Tranches
 
-1. **Registre et domaine** : la migration 3 (`sessions.title`, `sessions.role` ; le propriétaire et l'expéditeur par id, les lignes
-   existantes récrites quand le nom se résout), `Caller.session` = l'id (une seule correction, `caller_of`), les noms résolus à la
-   lecture dans les vues existantes (elles montrent toujours des noms), `Start.title`/`role`, `Sessions.tree`, `session/tree.py` ;
-   leurs tests à travers `Sessions`.
+1. **Registre et domaine** : la migration 2 (`sessions.title` ; `messages.sender_kind`/`sender_ref`, les lignes existantes
+   reprises), `Start.title`, `Sessions.tree`, `session/tree.py` ; leurs tests à travers `Sessions`.
 2. **CLI et passerelle** : `session tell --title --role`, `session tree [--name] [--links] [--json]`, `GET /sessions/{key}/tree` ;
    leurs tests.
 3. **Console** : la section « Arbre » en séquence, le panneau du lien à côté ; tests `node --test`, et un e2e où le faux `claude`

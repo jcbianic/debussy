@@ -26,10 +26,10 @@ The questions still open. One line each. Leave this section empty only when noth
 
 ## The code skeleton
 
-    src/debussy_template/__init__.py   the package: NAME, and one placeholder using the core's public verbs
+    debussy_template/__init__.py       the package: NAME, and one placeholder using the core's public verbs
     tests/test_template.py             its tests, on the core's fake agent and an in-memory ledger
 
-To start an extension called `<name>`, copy the folder to `extensions/<name>/`, rename `src/debussy_template` to `src/debussy_<name>` and
+To start an extension called `<name>`, copy the folder to `extensions/<name>/`, rename `debussy_template/` to `debussy_<name>/` and
 `tests/test_template.py` to `tests/test_<name>.py`, and replace `template` with `<name>` in those files. Then write the intent above
 first, and the first test before the first line of code. The core's `pytest` runs every `extensions/*/tests`, so the tests of a new
 extension run with the rest; keep test file names unique across extensions (`test_<name>.py`).

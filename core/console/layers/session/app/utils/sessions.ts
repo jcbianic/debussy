@@ -1,31 +1,51 @@
 // Le modèle de la brique Session côté console, sans Vue ni Nuxt : les formes de la passerelle (elles miroitent
-// core/domain/src/debussy/session/views.py) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
+// core/domain/debussy/session/views.py) et les règles d'affichage (teinte d'un statut, filtre, fil de l'échange).
 // Testé par `pnpm test`. Les utilitaires communs à toutes les briques sont dans app/utils/ (format, gateway, tone).
 import type { Tone } from "~/utils/tone";
 
+export type RunStatus = "starting" | "running" | "done" | "failed" | "stopped" | "lost";
+export type SessionStatus = "held" | RunStatus;
+
 export interface SessionView {
-  id: string; name: string; status: string; started_at: string; ended_at: string | null; cwd: string; model: string;
-  cost_usd: number; owner: string; thread: string; runs: number; pending: number; closed: boolean; closed_reason: string; effort: string; title: string; role: string;
+  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string;
+  thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; archived: boolean; archived_reason: string;
 }
-export interface RunView { id: string; n: number; status: string; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string; requested_by: string }
-export interface MessageView { id: number | null; at: string; sender: string; body: string; state: string; run: string }
-export interface StepView { kind: string; text: string }
-export interface Detail { session: SessionView; runs: RunView[]; messages: MessageView[]; steps: StepView[] }
+export interface ToolView { name: string; arg: string; output: string; ok: boolean }
+export interface RunView {
+  id: string; n: number; status: RunStatus; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string;
+  stop_reason: string; says: string[]; tools: ToolView[];
+}
+export interface MessageView { id: number | null; at: string; sender: string; body: string; state: "pending" | "delivered"; run: string }
+export interface WorkspaceView { repo: string; branch: string; cwd: string; linked: boolean }
+export interface ChangeView { path: string; kind: "edit" | "write"; added: number; removed: number; run: number; diff: string[] }
+export interface SkillView { name: string; count: number; runs: number[] }
+export interface ConnectorView { name: string; status: string; calls: number }
+export interface AccessView { mode: string; tools: { name: string; uses: number }[] }
+export interface ContextView { used: number; window: number }
+/** Le détail d'une session tel que la console le lit (`?full=true`) : l'échange, et ce que les runs ont fait. */
+export interface Detail {
+  session: SessionView; runs: RunView[]; messages: MessageView[];
+  workspace: WorkspaceView | null; changes: ChangeView[]; skills: SkillView[]; connectors: ConnectorView[]; access: AccessView | null; context: ContextView | null;
+}
 export interface Capacity { running: number; cap: number; waiting: number; paused: boolean }
 export interface Listing { sessions: SessionView[]; capacity: Capacity }
-export interface Told { outcome: string; session: string; name: string; run: string; n: number; why: string }
-/** Ce qu'il faut pour créer une session depuis la console (POST /sessions). */
-export interface NewSession { name: string; text: string; cwd: string; model: string; effort: string; thread: string }
+export interface Told { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; run: string; n: number; why: string }
+/** Le formulaire de création d'une session depuis la console. */
+export interface NewSession { name: string; text: string; cwd: string; model: string; effort: string; role: string; thread: string }
+/** Ce que la passerelle reçoit pour la créer (POST /sessions) : le nom, le premier message, les options de départ. */
+export interface NewSessionRequest { name: string; text: string; start: { cwd: string; model: string; effort: string; role: string; thread: string } }
 
-export const LIVE = ["held", "starting", "running"];
-export const ENDED = ["done", "failed", "stopped", "lost"];
-export type StatusFilter = "all" | "live" | "ended";
+/** Une session qui tourne ou attend de tourner : le filtre « En cours ». */
+export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
+export const ENDED: readonly SessionStatus[] = ["done", "failed", "stopped", "lost"];
+export type StatusFilter = "all" | "ongoing" | "ended";
+export interface Filter { query?: string; status?: StatusFilter; showArchived?: boolean }
 
 /** Un formulaire de création vide. */
-export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", thread: "" });
+export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
 
 /** La teinte d'un statut de session : ce qui tourne, ce qui a abouti, ce qui attend, ce qui a échoué. */
-export function statusTone(status: string): Tone {
+export function statusTone(status: SessionStatus): Tone {
   if (status === "running" || status === "starting") return "active";
   if (status === "done") return "ok";
   if (status === "held") return "warn";
@@ -33,31 +53,22 @@ export function statusTone(status: string): Tone {
   return "neutral";
 }
 
-export const isLive = (status: string) => LIVE.includes(status);
-/** Un run tourne (donc « Arrêter » a quelque chose à tuer) : une session en attente n'a pas encore de run. */
-export const isRunning = (status: string) => status === "starting" || status === "running";
+export const isOngoing = (status: SessionStatus) => ONGOING.includes(status);
+/** Un run tourne (donc « Arrêter » a quelque chose à interrompre) : une session en attente n'a pas encore de run. */
+export const isRunning = (status: SessionStatus) => status === "starting" || status === "running";
 
-/** Les sessions à montrer : les fermées seulement sur demande, un groupe de statuts, une recherche dans le nom, l'ID, l'owner, le fil, le dossier. */
-export function filterSessions(all: SessionView[], o: { query?: string; status?: StatusFilter; showClosed?: boolean }): SessionView[] {
+/** Les sessions à montrer : les archivées seulement sur demande, un groupe de statuts, une recherche dans le nom, l'ID, l'owner, le rôle, le fil, le dossier. */
+export function filterSessions(all: SessionView[], o: Filter): SessionView[] {
   const q = (o.query ?? "").trim().toLowerCase();
   return all.filter((s) => {
-    if (s.closed && !o.showClosed) return false;
-    if (o.status === "live" && !isLive(s.status)) return false;
+    if (s.archived && !o.showArchived) return false;
+    if (o.status === "ongoing" && !isOngoing(s.status)) return false;
     if (o.status === "ended" && !ENDED.includes(s.status)) return false;
-    return !q || [s.name, s.id, s.owner, s.thread, s.cwd].some((v) => v.toLowerCase().includes(q));
+    return !q || [s.name, s.id, s.owner, s.role, s.thread, s.cwd].some((v) => v.toLowerCase().includes(q));
   });
 }
 
-/** La liste vide dit « aucune session ouverte » tant qu'aucun filtre ne la restreint, « aucune ne correspond » sinon. */
-export function isNarrowed(all: SessionView[], o: { query?: string; status?: StatusFilter; showClosed?: boolean }): boolean {
-  return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showClosed && all.length > 0);
-}
-
-export type Entry = { at: string; who: string; body: string; kind: "message" | "result"; state?: string };
-
-/** L'échange d'une session : ses messages et le résultat de chaque run, dans l'ordre du temps (à égalité, le message d'abord). */
-export function buildThread(d: Detail): Entry[] {
-  const msgs = d.messages.map((m): Entry => ({ at: m.at, who: m.sender, body: m.body, kind: "message", state: m.state }));
-  const results = d.runs.filter((r) => r.result).map((r): Entry => ({ at: r.ended_at ?? r.started_at, who: `run ${r.n}`, body: r.result, kind: "result" }));
-  return [...msgs, ...results].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === "message" ? -1 : 1));
+/** La liste vide dit « aucune session » tant qu'aucun filtre ne la restreint, « aucune ne correspond » sinon. */
+export function isNarrowed(all: SessionView[], o: Filter): boolean {
+  return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showArchived && all.length > 0);
 }

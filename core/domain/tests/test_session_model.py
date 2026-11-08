@@ -1,12 +1,15 @@
+"""The Session brick's pure rules: names, owners, the target of a tell, archiving, the roll-up, a run's end; and the gates."""
+
 import pytest
 
-from debussy.kernel.caller import engine
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.errors import DomainError, Kind
 from debussy.session import gates as g
 from debussy.session import model as d
 
 
 def entry(**kw):
-    return d.SessionEntry(**{"id": "s1", "name": "alpha", "status": "held", "started_at": "t0", **kw})
+    return d.SessionEntry(**{"id": "s1", "name": "alpha", "started_at": "t0", **kw})
 
 
 def run(n, status, cost=None, ended=None):
@@ -32,18 +35,81 @@ def test_valid_name(name, ok):
     assert d.valid_name(name) is ok
 
 
-def test_statuses_are_checked():
-    with pytest.raises(ValueError, match="run status"):
-        d.Run(id="r", session="s", n=1, status="paused", started_at="t")
-    with pytest.raises(ValueError, match="session status"):
-        entry(status="paused")
-    with pytest.raises(ValueError, match="message state"):
-        d.Message("s", "t", "x", "b", state="read")
-
-
-def test_run_live_and_session_closed_properties():
+def test_run_live_and_session_archived():
     assert run(1, "starting").live and run(1, "running").live and not run(1, "done").live
-    assert not entry().closed and entry(closed_at="t").closed
+    assert not entry().archived and entry(archived_at="t").archived
+
+
+# ---- owners
+
+
+@pytest.mark.parametrize(
+    ("text", "owner"),
+    [
+        ("director", d.Owner()),
+        ("external", d.Owner("external")),
+        ("card:12", d.Owner("card", "12")),
+        ("board:self", d.Owner("board", "self")),
+        ("session:alpha", d.Owner("session", "alpha")),
+    ],
+)
+def test_parse_owner(text, owner):
+    assert d.parse_owner(text) == owner
+
+
+@pytest.mark.parametrize("text", ["", "lane:1", "card", "card:", "director:x", "external:y", "Director"])
+def test_parse_owner_refuses_what_is_not_an_owner(text):
+    with pytest.raises(ValueError, match="owner"):
+        d.parse_owner(text)
+
+
+def test_the_default_owner_follows_the_caller():
+    assert d.default_owner(DIRECTOR) == d.Owner("director")
+    assert d.default_owner(Caller("session", "s9")) == d.Owner("session", "s9")
+    assert d.default_owner(engine("schedule")) == d.Owner("external")
+
+
+def test_labels_name_a_session_by_its_name_when_known():
+    assert [d.label("director", ""), d.label("card", "12"), d.label("engine", "sweep")] == ["director", "card:12", "engine:sweep"]
+    assert (d.label("session", "s9", "alpha"), d.label("session", "s9")) == ("session:alpha", "session:s9")
+
+
+# ---- what a tell speaks to
+
+
+def test_target_is_the_session_found_archived_or_not():
+    assert d.target("alpha", entry(), starting=False) == entry()
+    assert d.target("alpha", entry(archived_at="t"), starting=False) == entry(archived_at="t")
+
+
+def test_target_is_a_new_session_with_start_options_for_a_free_name():
+    assert d.target("alpha", None, starting=True) is None
+    assert d.target("alpha", entry(archived_at="t"), starting=True) is None  # archived: the name is free
+
+
+@pytest.mark.parametrize(
+    ("name", "found", "starting", "kind", "code"),
+    [
+        ("", None, True, Kind.INVALID, "NAME"),
+        ("", None, False, Kind.INVALID, "NAME"),
+        ("alpah", None, False, Kind.NOT_FOUND, "UNKNOWN"),
+        ("Not Valid", None, True, Kind.INVALID, "NAME"),
+        ("alpha", entry(), True, Kind.INVALID, "EXISTS"),
+        ("s1", entry(archived_at="t"), True, Kind.INVALID, "EXISTS"),  # found by its uuid, not by this name
+    ],
+)
+def test_target_refuses(name, found, starting, kind, code):
+    with pytest.raises(DomainError) as e:
+        d.target(name, found, starting)
+    assert (e.value.kind, e.value.code) == (kind, code)
+
+
+# ---- archiving, roll-up, a run's end
+
+
+def test_archive_is_idempotent_and_keeps_the_first_archiving():
+    first = d.archive(entry(), "t1", "why")
+    assert first.archived and first.archived_reason == "why" and d.archive(first, "t2", "other") == first
 
 
 def test_rollup_of_no_run_is_held():
@@ -51,16 +117,10 @@ def test_rollup_of_no_run_is_held():
 
 
 def test_rollup_takes_the_latest_run_and_sums_the_cost():
-    runs = [run(1, "done", 0.25, "e1"), run(2, "done", 0.5, "e2")]
-    assert d.rollup(runs) == ("done", "e2", 0.75)
-    assert d.rollup([run(1, "done", 0.1, "e1"), run(2, "running", 0.2)]) == ("running", None, pytest.approx(0.3))
+    assert d.rollup([run(1, "done", 0.25, "e1"), run(2, "done", 0.5, "e2")]) == ("done", "e2", 0.75)
+    status, ended, cost = d.rollup([run(1, "done", 0.1, "e1"), run(2, "running", 0.2)])
+    assert (status, ended) == ("running", None) and cost == pytest.approx(0.3)
     assert d.rollup([run(2, "failed", None, "e2"), run(1, "done", 0.1, "e1")])[0] == "failed"  # by n, not by order
-
-
-def test_close_is_idempotent_and_keeps_the_first_closure():
-    first = d.close(entry(), "t1", d.Caller(), "why")
-    again = d.close(first, "t2", engine("x"), "other")
-    assert first.closed and again == first and again.closed_reason == "why"
 
 
 @pytest.mark.parametrize(
@@ -82,26 +142,18 @@ def test_settled(alive, rc, error, want):
 
 
 def test_admit_goes_when_nothing_objects():
-    assert g.admit(g.Ask(), g.Facts()) == g.Go()
-
-
-def test_a_closed_session_is_refused():
-    assert g.admit(g.Ask(closed=True), g.Facts()) == g.Refused("CLOSED", "la session est fermée")
+    assert g.admit(g.Facts()) == g.Go()
 
 
 def test_pause_refuses():
-    v = g.admit(g.Ask(), g.Facts(paused=True))
+    v = g.admit(g.Facts(paused=True))
     assert isinstance(v, g.Refused) and v.code == "PAUSE"
 
 
 def test_capacity_holds_at_the_cap_and_not_below():
-    assert isinstance(g.admit(g.Ask(), g.Facts(running=4, cap=4)), g.Held)
-    assert g.admit(g.Ask(), g.Facts(running=3, cap=4)) == g.Go()
+    assert isinstance(g.admit(g.Facts(running=4, cap=4)), g.Held)
+    assert g.admit(g.Facts(running=3, cap=4)) == g.Go()
 
 
 def test_hard_gates_come_before_soft_ones():
-    v = g.admit(g.Ask(), g.Facts(paused=True, running=9, cap=1))
-    assert isinstance(v, g.Refused)
-    assert isinstance(g.admit(g.Ask(closed=True), g.Facts(paused=True)), g.Refused)
-    closed = g.admit(g.Ask(closed=True), g.Facts(paused=True))
-    assert isinstance(closed, g.Refused) and closed.code == "CLOSED"
+    assert isinstance(g.admit(g.Facts(paused=True, running=9, cap=1)), g.Refused)

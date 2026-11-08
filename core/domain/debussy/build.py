@@ -1,0 +1,57 @@
+"""build: the composition root. It opens the one ledger and asks each brick to wire itself on it; it knows a brick only by its
+interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
+Debussy builds a brick.
+
+    debussy = build()        # Debussy(sessions=…): every brick, on the ledger and on the real adapters the environment names
+    debussy.sweep()          # the engine's pass, every brick's, in order
+    init_ledger()            # the ledger created and migrated (`debussy start`)
+
+Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from debussy import session
+from debussy.kernel.settings import Settings
+from debussy.schema import open_ledger
+
+
+@dataclass(frozen=True)
+class Debussy:
+    """The bricks, wired on one ledger. Today one: `sessions`."""
+
+    sessions: session.Sessions
+
+    def sweep(self) -> dict[str, session.Swept]:
+        """The engine's pass over every brick, in order. Idempotent."""
+        return {"sessions": self.sessions.sweep()}
+
+
+def build(settings: Settings | None = None) -> Debussy:
+    s = settings or Settings.from_env()
+    ledger = open_ledger(s.ledger)
+    return Debussy(sessions=session.wire(ledger, s))
+
+
+@dataclass(frozen=True)
+class LedgerState:
+    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now)."""
+
+    path: Path
+    version: int
+    migrated_from: int
+
+    @property
+    def what(self) -> str:
+        if self.migrated_from == 0:
+            return "created"
+        return "up to date" if self.migrated_from == self.version else f"migrated v{self.migrated_from} -> v{self.version}"
+
+
+def init_ledger(settings: Settings | None = None) -> LedgerState:
+    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
+    s = settings or Settings.from_env()
+    ledger = open_ledger(s.ledger)
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)

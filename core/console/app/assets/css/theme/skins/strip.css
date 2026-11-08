@@ -18,17 +18,15 @@ html[data-skin="strip"] {
   --sk-rail-bg: #17302f; --sk-rail-ink: #e6efed; --sk-rail-ink2: #9db3af; --sk-rail-line: rgba(230,239,237,.14); --sk-rail-on: rgba(230,239,237,.13);
   /* teintes de bande par étape */
   --sk-rail-ok: #6cc58b; --sk-rail-warn: #e0a63c; --sk-rail-bad: #ef7d73; --sk-rail-info: #78a6ee;
-  --sk-human-on: #ffffff; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #a8322b; --sk-bad-on: #ffffff; --sk-scrim: rgb(0 0 0 / .45);
+  --sk-human-on: #ffffff; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #a8322b; --sk-bad-on: #ffffff; --sk-scrim: rgb(0 0 0 / .45); --sk-shadow: rgb(0 0 0 / .35);
   --st-framing: #e9e6c8; --st-awaiting-verdict: #fbe3b4; --st-building: #cfe0ee; --st-review: #dcd3ee;
   --st-validation: #efe3c8; --st-go-sent: #dfe6ee; --st-landing: #cbe6e0; --st-delivered: #d3e5d3; --st-rejected: #ecd3d0; --st-closed: #dedfe0;
   --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
-  /* couleur par rôle (colonnes de l'arbre d'une session) */
-  --sk-role-director: #566360; --sk-role-orchestrator: #0d6574; --sk-role-po: #925500; --sk-role-architect: #6a4fb0; --sk-role-planner: #2f61a8; --sk-role-implementer: #2c7a4b; --sk-role-reviewer: #a8456b; --sk-role-prover: #867400; --sk-role-other: #6b7774;
   color-scheme: light;
 }
 html.dark[data-skin="strip"] {
   --sk-rail-ok: #6cc58b; --sk-rail-warn: #e0a63c; --sk-rail-bad: #ef7d73; --sk-rail-info: #78a6ee;
-  --sk-human-on: #1a1207; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #ef7d73; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6);
+  --sk-human-on: #1a1207; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #ef7d73; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .35);
   --sk-ground: #101516; --sk-surface: #171d1e; --sk-sunk: #0b0f10; --sk-raised: #1e2627;
   --sk-ink: #e4ecea; --sk-ink2: #a3b2af; --sk-ink3: #83938f;
   --sk-line: #2a3436; --sk-line2: #3d4a4c;
@@ -39,7 +37,5 @@ html.dark[data-skin="strip"] {
   --st-framing: #2a2a1c; --st-awaiting-verdict: #4a3310; --st-building: #182a39; --st-review: #272037;
   --st-validation: #33291a; --st-go-sent: #1c2630; --st-landing: #14302d; --st-delivered: #1b2f20; --st-rejected: #382120; --st-closed: #26292a;
   --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
-  /* couleur par rôle (colonnes de l'arbre d'une session) */
-  --sk-role-director: #a3b2af; --sk-role-orchestrator: #5cc3d1; --sk-role-po: #f0a93a; --sk-role-architect: #b9a2f2; --sk-role-planner: #78a6ee; --sk-role-implementer: #6cc58b; --sk-role-reviewer: #ef8fb2; --sk-role-prover: #d8c24a; --sk-role-other: #8a9a96;
   color-scheme: dark;
 }

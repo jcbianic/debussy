@@ -1,0 +1,316 @@
+"""stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
+
+`Site` is where it runs: the checkout, the runtime, and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
+DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
+`prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
+`Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
+group and wait until it answers), `wait` (block until one exits, or until interrupted), `down` (stop them all). The processes, the
+clock and the probe are injected, so the tests run it on fakes and once on a real process.
+
+The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
+and a build for another address is redone.
+
+While it is up, `debussy start` leaves its pid in `runtime/debussy.pid` (`mark_up`), so another terminal finds it (`running`) and
+stops it as Ctrl-C would (`stop`: SIGTERM, which `debussy start` takes as Ctrl-C)."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from debussy.kernel.settings import Settings
+
+MARKER = ".core-url"
+PIDFILE = "debussy.pid"
+
+
+@dataclass(frozen=True)
+class Site:
+    home: Path
+    runtime: Path
+    gateway_port: int = 3151
+    console_port: int = 3150
+
+    @classmethod
+    def of(cls, s: Settings) -> Site:
+        ports = (int(s.env.get("DEBUSSY_GATEWAY_PORT", "3151")), int(s.env.get("DEBUSSY_CONSOLE_PORT", "3150")))
+        return cls(s.home, s.runtime, *ports)
+
+    @property
+    def console_dir(self) -> Path:
+        return self.home / "core" / "console"
+
+    @property
+    def logs(self) -> Path:
+        return self.runtime / "logs"
+
+    @property
+    def gateway_url(self) -> str:
+        return f"http://127.0.0.1:{self.gateway_port}"
+
+    @property
+    def console_url(self) -> str:
+        return f"http://127.0.0.1:{self.console_port}"
+
+
+class StartError(Exception):
+    """What stopped the start: one line, the log's tail when a service died."""
+
+
+@dataclass(frozen=True)
+class Command:
+    """One thing to run. `url`: for a service, where it answers once ready. `marker`: written after a successful run."""
+
+    name: str
+    argv: tuple[str, ...]
+    cwd: Path
+    env: Mapping[str, str] = field(default_factory=dict)
+    url: str = ""
+    marker: tuple[Path, str] | None = None
+
+
+def install_step(s: Site) -> Command:
+    """The console's dependencies, as its lockfile pins them."""
+    return Command("install", ("pnpm", "install", "--frozen-lockfile"), s.console_dir)
+
+
+def build_step(s: Site) -> Command:
+    """The console's build, for this gateway address (the marker says which)."""
+    marker = s.console_dir / ".output" / MARKER
+    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, s.gateway_url))
+
+
+def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
+    """What the console needs before it can run: its dependencies, and (not in dev) a build made for this gateway address."""
+    c = s.console_dir
+    steps = []
+    if not (c / "node_modules").is_dir():
+        steps.append(install_step(s))
+    if not dev:
+        marker = c / ".output" / MARKER
+        built_for = marker.read_text().strip() if marker.is_file() else None
+        if build or not (c / ".output" / "server" / "index.mjs").is_file() or built_for != s.gateway_url:
+            steps.append(build_step(s))
+    return steps
+
+
+def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Command]:
+    """The services, in the order they start: the gateway, then the console."""
+    out = [
+        Command(
+            "gateway",
+            (sys.executable, "-m", "debussy_gateway.app"),
+            s.home,
+            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)},
+            url=f"{s.gateway_url}/health",
+        )
+    ]
+    if console:
+        env = {"CONSOLE_CORE_URL": s.gateway_url, "HOST": "127.0.0.1"}
+        argv = (
+            ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
+            if dev
+            else ("node", ".output/server/index.mjs")
+        )
+        out.append(Command("console", argv, s.console_dir, {**env, "PORT": str(s.console_port)}, url=s.console_url))
+    return out
+
+
+def http_ok(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=1):
+            return True
+    except urllib.error.HTTPError:
+        return True  # it answers
+    except OSError, ValueError:
+        return False
+
+
+class Stack:
+    def __init__(
+        self,
+        logs: Path,
+        *,
+        popen: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
+        run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run,
+        probe: Callable[[str], bool] = http_ok,
+        which: Callable[[str], str | None] = shutil.which,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        kill: Callable[[int, int], None] = os.killpg,
+        say: Callable[[str], None] = lambda _: None,
+    ):
+        self._logs = Path(logs)
+        self._popen, self._run, self._probe, self._which = popen, run, probe, which
+        self._clock, self._sleep, self._kill, self._say = clock, sleep, kill, say
+        self._procs: dict[str, subprocess.Popen[bytes]] = {}
+
+    def run(self, steps: list[Command], *, logged: bool = True) -> None:
+        """Run each step in order; the first that fails stops the rest. Its output goes to `logs/<name>.log`, or to the terminal
+        when not `logged`."""
+        self._logs.mkdir(parents=True, exist_ok=True)
+        for st in steps:
+            self._say(f"{st.name}…")
+            self._need(st)
+            log = self._logs / f"{st.name}.log"
+            with open(log, "wb") if logged else contextlib.nullcontext() as out:
+                rc = self._run(
+                    list(st.argv),
+                    cwd=st.cwd,
+                    env={**os.environ, **st.env},
+                    stdout=out,
+                    stderr=subprocess.STDOUT if logged else None,
+                    stdin=subprocess.DEVNULL,
+                ).returncode
+            if rc != 0:
+                raise StartError(f"{st.name} failed (exit {rc})" + (f":\n{_tail(log)}" if logged else ""))
+            if st.marker:
+                st.marker[0].parent.mkdir(parents=True, exist_ok=True)
+                st.marker[0].write_text(st.marker[1])
+
+    def up(self, services: list[Command], timeout: float = 90.0) -> None:
+        """Start each service and wait until it answers. On any failure the ones already started are stopped."""
+        self._logs.mkdir(parents=True, exist_ok=True)
+        try:
+            for sv in services:
+                self._need(sv)
+                if sv.url and self._probe(sv.url):
+                    raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there")
+                log = self._logs / f"{sv.name}.log"
+                with open(log, "ab") as out:
+                    proc = self._popen(
+                        list(sv.argv),
+                        cwd=sv.cwd,
+                        env={**os.environ, **sv.env},
+                        stdout=out,
+                        stderr=subprocess.STDOUT,
+                        stdin=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                self._procs[sv.name] = proc
+                deadline = self._clock() + timeout
+                while not (sv.url and self._probe(sv.url)):
+                    if proc.poll() is not None:
+                        raise StartError(f"{sv.name} stopped at start (exit {proc.returncode}):\n{_tail(log)}")
+                    if self._clock() > deadline:
+                        raise StartError(f"{sv.name} did not answer on {sv.url} within {timeout:g} s:\n{_tail(log)}")
+                    self._sleep(0.2)
+                self._say(f"{sv.name} up on {sv.url}" if sv.url else f"{sv.name} up")
+        except BaseException:
+            self.down()
+            raise
+
+    def wait(self) -> str | None:
+        """Block until a service exits (its name) or the user interrupts (None)."""
+        try:
+            while True:
+                for name, proc in self._procs.items():
+                    if proc.poll() is not None:
+                        return name
+                self._sleep(0.5)
+        except KeyboardInterrupt:
+            return None
+
+    def down(self, grace: float = 5.0) -> None:
+        """Stop every service: SIGTERM to its process group, SIGKILL for what is still there after `grace` seconds."""
+        for proc in self._procs.values():
+            self._signal(proc, signal.SIGTERM)
+        deadline = self._clock() + grace
+        for proc in self._procs.values():
+            while proc.poll() is None and self._clock() < deadline:
+                self._sleep(0.1)
+            if proc.poll() is None:
+                self._signal(proc, signal.SIGKILL)
+        self._procs.clear()
+
+    def _signal(self, proc: subprocess.Popen[bytes], sig: int) -> None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            self._kill(proc.pid, sig)
+
+    def _need(self, c: Command) -> None:
+        exe = c.argv[0]
+        if not (Path(exe).is_file() if os.sep in exe else self._which(exe)):
+            raise StartError(f"{c.name}: `{exe}` not found")
+
+
+Kill = Callable[[int, int], None]
+
+
+def mark_up(s: Site, pid: int | None = None) -> None:
+    """Debussy is up on this runtime: its pid and its gateway, for `running` and `stop`."""
+    pidfile(s).write_text(json.dumps({"pid": pid or os.getpid(), "gateway": s.gateway_url}))
+
+
+def mark_down(s: Site) -> None:
+    pidfile(s).unlink(missing_ok=True)
+
+
+def pidfile(s: Site) -> Path:
+    return s.runtime / PIDFILE
+
+
+def running(s: Site, *, kill: Kill = os.kill, probe: Callable[[str], bool] = http_ok) -> int | None:
+    """The pid of the `debussy start` that is up on this runtime, or None. Up means its process lives and its gateway answers; a pid
+    file that fails either was left by a start that could not clean up (killed, a reboot), and is removed."""
+    try:
+        mark = json.loads(pidfile(s).read_text())
+        pid, gateway = int(mark["pid"]), str(mark["gateway"])
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+    if _alive(pid, kill) and probe(f"{gateway}/health"):
+        return pid
+    mark_down(s)
+    return None
+
+
+def stop(
+    s: Site,
+    *,
+    kill: Kill = os.kill,
+    probe: Callable[[str], bool] = http_ok,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    timeout: float = 30.0,
+) -> int | None:
+    """Stop the `debussy start` that is up, as Ctrl-C would (SIGTERM, which it takes as Ctrl-C: it stops the gateway and the
+    console, then exits), and wait until it is gone. Its pid, or None when nothing was up."""
+    pid = running(s, kill=kill, probe=probe)
+    if pid is None:
+        return None
+    kill(pid, signal.SIGTERM)
+    deadline = clock() + timeout
+    while _alive(pid, kill):
+        if clock() > deadline:
+            raise StartError(f"debussy (pid {pid}) did not stop within {timeout:g} s")
+        sleep(0.2)
+    mark_down(s)
+    return pid
+
+
+def _alive(pid: int, kill: Kill) -> bool:
+    try:
+        kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _tail(path: Path, lines: int = 15) -> str:
+    try:
+        return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
+    except OSError:
+        return ""

@@ -8,7 +8,7 @@ const COLUMNS: TableColumn[] = [
   { id: "owner", label: "Owner" }, { id: "thread", label: "Fil" }, { id: "cwd", label: "Dossier · modèle", class: "sess-cwd" },
   { id: "cost", label: "Coût", align: "end", class: "num" }, { id: "started", label: "Démarrée", class: "num" },
 ];
-const rowAttrs = (s: SessionView) => ({ "data-test": "session-row", "data-dim": s.closed || undefined });
+const rowAttrs = (s: SessionView) => ({ "data-test": "session-row", "data-dim": s.archived || undefined });
 </script>
 
 <template>

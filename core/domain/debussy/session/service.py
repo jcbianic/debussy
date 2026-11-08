@@ -1,0 +1,323 @@
+"""service: `Sessions`, the deep module of the Session brick. Five verbs for callers, one pass for the engine; everything else (the
+ledger, the gates, the runner, the batching of messages, the roll-up) sits behind them.
+
+  tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks
+  get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps
+  list(status=, owner=, …)   the sessions, with the capacity (live runs, the cap, what waits)
+  stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
+  archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
+  sweep()                    the pass: settle runs whose process ended, deliver what waits
+
+`tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
+message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
+`refused` DomainError) and writes nothing but a line of the trail. The rules are `model` and `gates`, pure; this module reads what
+they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
+never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
+Reads (`get`, `list`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.clock import new_id, now
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.sqlite import Ledger
+from debussy.session import gates, workspace
+from debussy.session import model as d
+from debussy.session import trace as tr
+from debussy.session.model import Event, Message, Owner, Run, SessionEntry
+from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
+from debussy.session.store import SessionStore
+from debussy.session.views import (
+    Archived,
+    Capacity,
+    Detail,
+    Listing,
+    MessageView,
+    RunView,
+    SessionView,
+    StepView,
+    Stopped,
+    Swept,
+    Tell,
+    Told,
+)
+
+SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run
+
+
+@dataclass(frozen=True)
+class _Launching:
+    """A run written in the ledger, its process not started yet."""
+
+    run: Run
+    launch: Launch
+    resume: bool
+
+
+class Sessions:
+    def __init__(
+        self,
+        ledger: Ledger,
+        runner: AgentRunner,
+        *,
+        model: str = "sonnet",
+        cap: int = 4,
+        paused: Callable[[], bool] = lambda: False,
+        clock: Callable[[], str] = now,
+        new_id: Callable[[], str] = new_id,
+    ):
+        self._store, self._runner = SessionStore(ledger), runner
+        self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
+        self._lock = threading.RLock()  # one connection per process, shared by its threads (the gateway's routes and its pass)
+
+    # ------------------------------------------------------------------------------------------------------------------ writes
+
+    def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
+        with self._lock:
+            with self._store.transaction():
+                told, launching = self._tell(req, caller)
+            if isinstance(told, DomainError):
+                raise told
+            if launching is not None and not self._launch(launching):  # the message waits for the pass
+                return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
+            return told
+
+    def stop(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Stopped:
+        """Interrupt the live run, if any, and keep `reason` on it: the session stays, and `tell` wakes it."""
+        with self._lock:
+            with self._store.transaction():
+                s = self._need(key)
+                live = [r for r in self._store.runs(s.id) if r.live]
+                at = self._clock()
+                for r in live:
+                    self._store.save_run(replace(r, status="stopped", ended_at=at, stop_reason=reason))
+                self._refresh(s.id)
+                self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
+            for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
+                self._runner.kill(Ref(r.id, r.pid, s.id))
+            return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
+
+    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
+        """Out of the default lists, its name free for a new session. Idempotent: the first archiving stays. Nothing is stopped."""
+        with self._lock, self._store.transaction():
+            s, at = self._need(key), self._clock()
+            a = d.archive(s, at, reason)
+            if a is not s:
+                self._store.save_session(a)
+                self._store.log(Event(at, caller, "archive", s.id, detail=reason))
+            return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
+
+    def sweep(self) -> Swept:
+        """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""
+        with self._lock:
+            settled = sum(self._settle(r) for r in self._store.live_runs())
+            delivered = 0
+            for s in self._store.waiting():
+                with self._store.transaction():
+                    launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts()), gates.Go) else None
+                if launching is not None and self._launch(launching):
+                    delivered += 1
+            return Swept(settled=settled, delivered=delivered)
+
+    # ------------------------------------------------------------------------------------------------------------------- reads
+
+    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None, full: bool = False) -> Detail:
+        """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes). With `full`, also what
+        its runs did, read from their streams: each run's tools, and for the session where it works, the files changed, the skills, the
+        tools, the connectors, the permission mode and how full the context is."""
+        if wait_s:
+            deadline = time.monotonic() + wait_s
+            while True:
+                with self._lock:
+                    still = [r for r in self._store.runs(self._need(key).id) if r.live and not self._settle(r)]
+                if not still or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.1)
+        with self._lock:
+            [x] = self._store.listed(id=self._need(key).id)
+            runs = self._store.runs(x.entry.id)
+            seen: list[StepView] = []
+            if steps and runs:
+                last = runs[-1]
+                observed = self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps
+                seen = [StepView(kind=step.kind, text=step.text) for step in observed]
+            traces = {r.id: self._runner.observe(Ref(r.id, r.pid, r.session)).trace for r in runs} if full else {}
+            detail = Detail(
+                session=SessionView.of(x),
+                runs=[RunView.of(r, traces.get(r.id)) for r in runs],
+                messages=[MessageView.of(m) for m in self._store.messages(x.entry.id)],
+                steps=seen,
+            )
+            if not full:
+                return detail
+            return Detail.traced(detail, workspace.facts(x.entry.cwd), tr.digest([(r.n, traces[r.id]) for r in runs]))
+
+    def list(
+        self, *, status: str = "", owner: str = "", role: str = "", thread: str = "", archived: bool | None = False, limit: int = 0
+    ) -> Listing:
+        """The sessions, newest first, narrowed by what is given. By default the ones not archived; `archived=None` for all."""
+        with self._lock:
+            if status and status not in d.SESSION_STATUSES:
+                raise invalid("STATUS", f"status: one of {'|'.join(d.SESSION_STATUSES)}, not {status!r}")
+            found = self._store.listed(
+                status=status, owner=self._owner(owner) if owner else None, role=role, thread=thread, archived=archived, limit=limit
+            )
+            return Listing(
+                sessions=[SessionView.of(x) for x in found],
+                capacity=Capacity(
+                    running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=self._paused()
+                ),
+            )
+
+    # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _tell(self, req: Tell, caller: Caller) -> tuple[Told | DomainError, _Launching | None]:
+        """Inside the transaction: decide, write, and say what to launch once committed (a refusal is returned, so that its line of
+        the trail is committed before it is raised)."""
+        at, start = self._clock(), req.start
+        name = req.name or (self._free_name() if start is not None else "")
+        found = self._store.session(name) if name else None
+        s = d.target(name, found, start is not None)
+        verdict = gates.admit(self._facts())
+        if isinstance(verdict, gates.Refused):
+            self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))
+            return refused(verdict.code, verdict.why), None
+        created = s is None
+        if s is None:
+            assert start is not None  # `target` asks for start options to create
+            s = SessionEntry(
+                id=self._new_id(),
+                name=name,
+                started_at=at,
+                owner=self._owner(start.owner, caller),
+                requester=caller,
+                cwd=start.cwd,
+                model=start.model or self._model,
+                effort=start.effort,
+                role=start.role,
+                thread=start.thread,
+            )
+            self._store.save_session(s)
+            self._store.log(Event(at, caller, "create", s.id))
+        live = next((r for r in self._store.runs(s.id) if r.live), None)
+        self._store.add_message(Message(s.id, at, self._sender(caller), req.text))
+        self._store.log(Event(at, caller, "tell", s.id, live.id if live else ""))
+        if live is not None:
+            return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
+        if isinstance(verdict, gates.Held):
+            return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
+        launching = self._prepare(s, caller)
+        assert launching is not None  # a message was just added and no run is live
+        run = launching.run
+        return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n), launching
+
+    def _prepare(self, s: SessionEntry, caller: Caller) -> _Launching | None:
+        """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there
+        is nothing pending or a run is going."""
+        pending, runs = self._store.pending(s.id), self._store.runs(s.id)
+        if not pending or any(r.live for r in runs):
+            return None
+        at = self._clock()
+        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller)
+        self._store.save_run(run)
+        self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
+        self._refresh(s.id)
+        prompt = SEPARATOR.join(m.body for m in pending)
+        return _Launching(
+            run, Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort), resume=bool(runs)
+        )
+
+    def _launch(self, x: _Launching) -> bool:
+        """After the commit: start the run's process. A launch that fails ends the run and leaves its messages pending."""
+        try:
+            ref = self._runner.send(x.run.session, x.launch) if x.resume else self._runner.launch(x.launch)
+        except LaunchError as e:
+            with self._store.transaction():
+                self._store.save_run(replace(x.run, status="failed", ended_at=self._clock(), result=e.why))
+                self._store.undeliver(x.run.id)
+                self._refresh(x.run.session)
+                self._store.log(Event(self._clock(), x.run.requested_by, "launch", x.run.session, x.run.id, outcome="failed", detail=e.why))
+            return False
+        with self._store.transaction():
+            r = self._store.run(x.run.id)
+            if r is not None and r.live:
+                self._store.save_run(replace(r, pid=ref.pid))
+        if r is None or not r.live:  # stopped between the commit and the launch
+            self._runner.kill(ref)
+        return True
+
+    def _settle(self, r: Run) -> int:
+        """Where a live run stands, from its process; returns 1 when it ended."""
+        ev = self._runner.observe(Ref(r.id, r.pid, r.session))
+        status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
+        with self._store.transaction():
+            now_r = self._store.run(r.id)
+            if now_r is None or not now_r.live:  # stopped meanwhile
+                return 0
+            cost = ev.summary.cost if ev.summary.cost is not None else now_r.cost_usd
+            if status == "running":
+                if now_r.status != "running" or cost != now_r.cost_usd:
+                    self._store.save_run(replace(now_r, status="running", cost_usd=cost))
+                    self._refresh(r.session)
+                return 0
+            ended = replace(
+                now_r,
+                status=status,
+                ended_at=self._clock(),
+                cost_usd=cost,
+                turns=ev.summary.turns,
+                result=ev.summary.result,
+                exit_code=ev.exit_code,
+                transcript=ev.transcript,
+            )
+            self._store.save_run(ended)
+            self._refresh(r.session)
+            self._store.log(Event(self._clock(), engine("sweep"), "settle", r.session, r.id, outcome=status))
+        return 1
+
+    def _need(self, key: str) -> SessionEntry:
+        s = self._store.session(key)
+        if s is None:
+            raise not_found("NOT_FOUND", f"pas de session {key!r}")
+        return s
+
+    def _owner(self, text: str, caller: Caller = DIRECTOR) -> Owner:
+        """The owner a request names (a session by its name, uuid or prefix), or the caller's default when it names none."""
+        if not text:
+            return d.default_owner(caller)
+        try:
+            o = d.parse_owner(text)
+        except ValueError as e:
+            raise invalid("OWNER", str(e)) from None
+        if o.kind != "session":
+            return o
+        owner = self._store.session(o.ref)
+        if owner is None:
+            raise not_found("OWNER", f"pas de session {o.ref!r} pour owner")
+        return Owner("session", owner.id)
+
+    def _sender(self, caller: Caller) -> str:
+        """A message's sender, derived from the caller: the Director, the calling session's name, the engine's entry."""
+        if caller.kind == "session":
+            s = self._store.session(caller.ref)
+            return s.name if s else caller.ref
+        return caller.kind if caller.kind == "director" else caller.ref or "engine"
+
+    def _free_name(self) -> str:
+        """A name for a session started without one: `session-` and the first characters of a fresh id, longer while it is taken."""
+        ident = self._new_id()
+        return next(n for k in range(4, len(ident) + 1) if not self._store.name_taken(n := f"session-{ident[:k]}"))
+
+    def _facts(self) -> gates.Facts:
+        return gates.Facts(paused=self._paused(), running=self._store.count_live_runs(), cap=self._cap)
+
+    def _refresh(self, session: str) -> None:
+        """The session's roll-up, from its runs (inside a transaction)."""
+        s = self._need(session)
+        status, ended, cost = d.rollup(self._store.runs(session))
+        self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
