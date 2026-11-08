@@ -85,7 +85,12 @@ is at the bottom.
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
   a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary.
-- **One commit message line per change**: what changed and why.
+- **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
+  why, when the subject does not.
+- **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
+  aside). A new brick that would pass it goes in stacked pull requests: its domain, then its edges, then its console.
+- **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
+  what it is for, or the rule it holds, in a line or two. The code says how.
 
 ## Check before you push
 
