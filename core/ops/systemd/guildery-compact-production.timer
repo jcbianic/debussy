@@ -1,0 +1,15 @@
+[Unit]
+Description=The Guildery — production analyst: throughput, quota and machine, 0–2 levers
+
+[Timer]
+# Every night at 00:30, after the nightly review (23:40) and Thursday's weekly
+# retro (23:55): the analyst reads the whole day just ended and its report is
+# there in the morning, before the 13:00 digest. bin/compact production skips a
+# pass the cadence doesn't call for (operating/production.json {"every_days": N},
+# set in Analytics › Analyser la production). Also on demand from there.
+OnCalendar=*-*-* 00:30 Europe/Paris
+Persistent=true
+Unit=guildery-compact@production.service
+
+[Install]
+WantedBy=timers.target

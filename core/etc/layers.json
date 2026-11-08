@@ -1,0 +1,31 @@
+{
+ "v": 1,
+ "_doc": "The map of Debussy's layers (proposal 2026-10-07-d4, slice 1 of the series « Moteur adoptable »; docs/operating/instances.md § 1). Each tracked file belongs to one layer: engine (the engine's code and docs, what leaves for jcbianic/debussy), instance (the instance's configuration, which the next slices move into instance/) or data (git-ignored, on each host). A file listed in `files` of core/etc/modules.json is module:<id> before any layer and is not repeated here. layers: entries {layer, paths, note?}, read in order, the first matching path wins: an exact path, a folder ending in « / » (everything under it), or an fnmatch pattern (`*` crosses « / »). note: the file is mixed, it holds both sides. Engine paths go by folder, so a new file falls in without a line more. bin/lib/layers.py classify <path> gives a path's layer; report counts the tracked files per layer and module, lists the unclassified ones and the neutrality debt (the engine's files naming the product). tests/test_layers.py: every tracked file classified, no dead path outside data, every data path ignored by .gitignore, no module file in instance.",
+ "layers": [
+  {"layer": "data", "paths": [
+    "runtime/", "memory/log/", "memory/journal/",
+    "bridge/inbox/", "bridge/outbox/", "bridge/asks.md", "bridge/briefs/", "bridge/grills/",
+    "bridge/release-reviews/", "bridge/straighten/", "bridge/archives/", "bridge/meetings/",
+    "bridge/conversations/",
+    "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
+    "state/", "instance/*/data/", "instance/*/clones/", "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
+    "operating/production.json", "operating/skin.json", "operating/imagery/"]},
+  {"layer": "instance", "paths": [
+    "instance/",
+    "core/etc/routines.json", "core/etc/workflows.json", "core/etc/pipeline.json",
+    "core/etc/improvement-themes.json", "core/etc/modules.json"]},
+  {"layer": "instance", "paths": ["README.md", "docs/adr/"],
+   "note": "mixed: the Guildery's design and its decisions record the engine's founding choices too (heartbeat, runtime, postures); the slice that moves them leaves the engine its own README and ADRs"},
+  {"layer": "instance", "paths": ["core/prompts/builder.md", "core/prompts/shaper.md", "core/prompts/video.md"],
+   "note": "mixed: the product's prompts (its monorepo, specialists, scope skill, live stacks, brand) around the engine's protocol (one issue, one PR; one video); the engine keeps a generic one when slice 3 moves them"},
+  {"layer": "engine", "paths": ["guildery.conf"],
+   "note": "mixed: the engine's settings and the Guildery's own values (the product's checkout and repository, PRODUCT_*, RELEASE_NOTES_URL) until slice 4 moves them to its instance.conf"},
+  {"layer": "engine", "paths": [
+    "core/etc/proofs.json", "core/prompts/department.md", "core/prompts/topic-griller.md",
+    "core/prompts/reviewer.md", "core/prompts/release-reviewer.md"],
+   "note": "mixed: engine files with the product's shape written in (its repository in gh commands, its docs and CLAUDE.md, its proof kind); counted in the debt until the instance supplies it"},
+  {"layer": "engine", "paths": [
+    "core/", "extensions/", "bin", "docs/",
+    "AGENTS.md", ".claude/skills/", ".claude/agents/", ".gitignore"]}
+ ]
+}

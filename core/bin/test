@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# test — the Guildery's own tests, run from the root of the tree this script sits in
+# (the home, or a worktree: each tests itself).
+#   bin/test                  the whole suite
+#   bin/test --fast [FILE…]   the core and the tests FILE… touch (tests/impact.json; an
+#                             unmapped path: the whole suite); no FILE: the branch's changes
+#   bin/test --record         the whole suite, then bin/lib/test-durations.json rewritten
+#   GUILDERY_TEST_JOBS=N      units run at a time (default: the cores)
+# The runner is bin/lib/suite.py: the Python tests (tests/**/test_*.py, as `unittest discover
+# -s tests -t .` finds them) and the Node ones (tests/**/*.test.mjs, node --test) in parallel
+# processes, one per test module (per class for a long one), the longest first, each with its
+# own TMPDIR; only the failures' output is printed, then a recap and the counts bin/land reads
+# (`Ran N tests`, `# tests M`, `Suite T tests`). Hermetic: GUILDERY_HOME unset and no
+# bytecode written; the tests make their own throwaway home (tests/support.py
+# tmp_home) and never read the live one, nor the network, nor a service.
+# Nor a real agent: a throwaway folder heads PATH with a fake claude and omp
+# (each writes its call to the folder's calls file and exits 1), so a test that
+# reaches the agent without its own stub spends nothing, and any call written
+# fails the run, the calls listed.
+# Nor the instance of whoever runs it: guildery.conf exports GUILDERY_INSTANCE, INSTANCE_DIR,
+# CORE_DIR and STATE_DIR, so a bin/land started from an instance's process (mauricio's tick) handed
+# them down and every throwaway home's guildery.conf exited 1 (« GUILDERY_INSTANCE 'mauricio' has no
+# …/instance.conf »): unset, with GUILDERY_INSTANCE_CONF and GUILDERY_STATE_DIR, for every runner.
+# No git config of the machine either (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): a developer's
+# tag.gpgsign / commit.gpgsign made the tests' throwaway repos ask for a signature and a message.
+# Exit: 0 all passed; 128+n a test process killed by signal n; else 1 a Python test failed,
+# else the Node runner's code; 1 if they passed but an agent was called.
+# bin/land runs `bin/test --fast <touched files>` before every landing (step 3b): a failure
+# refuses it, code 3; the full suite then runs in the background once 5 landings wait or the oldest waits 20 min (land.py).
+set -euo pipefail
+[ "${BASH_VERSINFO[0]}" -ge 5 ] || { echo "bin/test: refused, bash >= 5 is required (this is $BASH_VERSION, macOS's own): brew install bash, with /opt/homebrew/bin before /usr/bin in PATH" >&2; exit 2; }
+cd "$(dirname "$(readlink -f "$0")")/.."
+unset GUILDERY_INSTANCE GUILDERY_INSTANCE_CONF GUILDERY_STATE_DIR INSTANCE_DIR CORE_DIR STATE_DIR
+fakes=$(mktemp -d "${TMPDIR:-/tmp}/guildery-test.XXXXXX")
+trap 'rm -rf "$fakes"' EXIT
+calls=$fakes/calls
+for agent in claude omp; do
+  printf '#!/bin/sh\nprintf "%%s %%s | %%s\\n" "%s" "$*" "$PWD" >> "%s"\nexit 1\n' "$agent" "$calls" > "$fakes/$agent"
+  chmod 755 "$fakes/$agent"
+done
+# Python >= 3.12 is mandatory (bin/lib/python312): `python3` first in PATH, for the runner and for every script
+# the tests start, is that interpreter, never the Command Line Tools' 3.9. None found: refused, nothing run.
+py=$(bin/lib/python312) || { echo "bin/test: refused, no Python >= 3.12 (see above)" >&2; exit 2; }
+# A wrapper, not a symlink: the python of a venv (core/.venv, bin/lib/python312) finds its site-packages from the path it is called by.
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$py" > "$fakes/python3"; chmod +x "$fakes/python3"
+export PATH="$fakes:$PATH"
+rc=0
+env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 python3 bin/lib/suite.py "$@" || rc=$?
+if [ -s "$calls" ]; then
+  echo "bin/test: a real agent was called during the tests (a test without its own stub):" >&2
+  sed 's/^/  /' "$calls" >&2
+  [ "$rc" -ne 0 ] || rc=1
+fi
+exit "$rc"

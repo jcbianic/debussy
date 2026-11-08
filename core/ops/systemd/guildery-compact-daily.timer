@@ -1,0 +1,10 @@
+[Unit]
+Description=The Guildery — nightly review of the day's event log
+
+[Timer]
+OnCalendar=*-*-* 23:40 Europe/Paris
+Persistent=true
+Unit=guildery-compact@daily.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""auto-merge — squash-merge one product PR into its auto/<date> branch, only
+when every mechanical rule of norms/L5-quality.md § « Branches auto/<date> »
+holds. Never main, never release/* (bin/release-merge, after the Director's
+approve).
+
+  bin/auto-merge <pr>           decide, then merge if every rule holds
+  bin/auto-merge <pr> --check   decide only (nothing merged)
+
+Rules, all checked (every refusal is listed):
+  base       auto/<YYYY-MM-DD> or auto/<YYYY-MM-DD>-<n> (the next lots of the
+             week, a closed one included: its PRs in flight land there),
+             nothing else (main and release/* are the Director's); the PR
+             open and not a draft
+  paths      every file of the diff, a rename's old path included, under
+             AUTO_PATHS (guildery.conf) or under the file scope of the
+             objective the PR serves (its line in memory/log/routines.jsonl,
+             by PR then by issue → `paths` of that objective in
+             core/etc/routines.json, set by the Director; Director
+             2026-10-05, ask 1908e8d7a7 B); no line, an unknown objective or
+             no scope: AUTO_PATHS only (bin/lib/auto_scope.py)
+  protected  no L5 protected path (auth, billing, migrations, infra, AI
+             prompts), inside a scope too
+  size       PR_MAX_FILES files and PR_MAX_TOTAL_LOC added lines at most
+  ci         a green `make ci-fast` on the PR's head commit in the verification
+             queue's results (bin/verify request <pr>)
+  review     the latest Guildery review is newer than the last commit, says
+             `ready for Director` and names no blocker
+
+Exit: 0 merged (--check: would merge) · 1 refused, the PR stays open (the
+digest lists it) · 2 error. Each decision is a line in runtime/logs/auto-merge.log.
+
+A thin launcher: the rules and the merge are guildery.service.pull_requests (merge, into="auto"), the arguments, messages and exit code
+guildery.api.cli.auto_merge.
+"""
+import sys
+from pathlib import Path
+
+HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))   # the guildery package (src/)
+from guildery.api.cli.auto_merge import main   # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], home=HOME))

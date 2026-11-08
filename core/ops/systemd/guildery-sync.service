@@ -1,0 +1,6 @@
+[Unit]
+Description=The Guildery — push main to origin (bin/sync)
+
+[Service]
+Type=oneshot
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/sync

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Grill 1.4.0 q5 — libellé de la barre « D'où viennent les mots »</title>
+<style>
+  :root {
+    --bg: #ddd8cf; --page: #f7f4ee; --card: #fff; --line: #e6e0d6;
+    --text: #23211e; --muted: #6b665e; --serif: "Newsreader", "Source Serif 4", Georgia, serif;
+    --sans: "Inter", "Noto Sans", system-ui, sans-serif;
+    --editor: #4f7a5a; --imported: #5e81ac; --unattr: #c9c3b8;
+    --typed: #4f7a5a; --pasted: #8a6f9e; --before: #a39e7f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 24px 18px; background: var(--bg); font-family: var(--sans); color: var(--text); width: 1300px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .lead { font-size: 13px; color: var(--muted); margin: 0 0 16px; max-width: 1240px; line-height: 1.45; }
+  .cols { display: flex; gap: 22px; align-items: flex-start; }
+  .col { width: 405px; }
+  .col h2 { font-size: 14.5px; margin: 0 0 3px; }
+  .col .sub { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; line-height: 1.4; min-height: 52px; }
+  .col .en { font-size: 11.5px; color: var(--muted); margin: 0 0 10px; font-style: italic; }
+  .phone { width: 390px; background: var(--page); border: 1px solid #cfc8bc; border-radius: 22px; padding: 16px 14px 18px; }
+  .state { font-size: 11.5px; font-weight: 600; color: #7a4b2a; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 8px; }
+  .figs { display: flex; gap: 12px; margin-bottom: 4px; }
+  .fig { flex: 1; }
+  .k { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; color: var(--muted); text-transform: uppercase; }
+  .v { font-family: var(--serif); font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .blk { font-family: var(--serif); font-size: 16px; font-weight: 600; margin: 10px 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 10px; }
+  .card h3 { font-family: var(--serif); font-size: 17px; margin: 0 0 6px; }
+  .cap { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+  .bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: 12px 0 14px; background: #eee9e0; }
+  .bar span { display: block; height: 100%; min-width: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--muted); }
+  li .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; transform: translateY(1px); }
+  li .lab { color: var(--text); }
+  li > span:last-child { white-space: nowrap; }
+  .note { margin-top: 12px; }
+  .hl { background: #fbeec8; border-radius: 3px; padding: 0 2px; }
+  .foot { font-size: 12px; color: var(--muted); margin-top: 16px; line-height: 1.5; max-width: 1250px; }
+</style>
+</head>
+<body>
+<h1>Grill 1.4.0 · q5 — ce que dit la barre « D'où viennent les mots »</h1>
+<p class="lead">Maquette de Design, pas une capture de l'app. Téléphone 390 px, FR, clair. Même texte dans les trois colonnes : 1 250 mots, dont 830 dans des paragraphes créés dans l'éditeur et 420 importés ; en session, 610 mots tapés et 380 collés. Seule la carte de la barre change d'une option à l'autre. Les chiffres du haut suivent q26 A : tapé et collé côte à côte, à poids égal, sans légende. Leur mise en page reste l'affaire de q6. Le surlignage jaune montre où se trouve le mot « collé » ; il n'existe pas dans l'app.</p>
+
+<div class="cols">
+  <!-- A -->
+  <div class="col">
+    <h2>A — recommandée : « Créé dans l'éditeur (tapé ou collé) »</h2>
+    <p class="sub">Le libellé de la PR #2172 (ton choix du 30/09). Le mot « collé » est dans l'étiquette, à côté du chiffre.</p>
+    <p class="en">EN : « Created in the editor (typed or pasted) » — déjà traduit dans #2172.</p>
+    <div class="phone">
+      <div class="blk">Pendant les sessions</div>
+      <div class="figs">
+        <div class="fig"><div class="k">Mots tapés</div><div class="v">610</div></div>
+        <div class="fig"><div class="k">Mots collés</div><div class="v">380</div></div>
+      </div>
+      <div class="card">
+        <h3>D'où viennent les mots</h3>
+        <p class="cap">Basé sur les paragraphes de ce texte. Les paragraphes écrits avant la mise en place de ce suivi sont comptés comme non attribués.</p>
+        <div class="bar"><span style="width:66.4%;background:var(--editor)"></span><span style="width:33.6%;background:var(--imported)"></span></div>
+        <ul>
+          <li><span class="dot" style="background:var(--editor)"></span><span class="lab">Créé dans l'éditeur (tapé ou <span class="hl">collé</span>)</span><span>830 mots</span></li>
+          <li><span class="dot" style="background:var(--imported)"></span><span class="lab">Importé</span><span>420 mots</span></li>
+        </ul>
+        <p class="cap note">« Créé dans l'éditeur (tapé ou collé) » signifie que le paragraphe a été créé dans l'éditeur d'Inklyne. Un texte collé dans l'éditeur porte la même marque — les mots collés sont comptés à part, dans les chiffres ci-dessus.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B — « Paragraphes créés dans l'éditeur » + note</h2>
+    <p class="sub">« Collé » sort de l'étiquette et ne reste que dans la note en bas de carte : sur téléphone, c'est la ligne qu'on ne lit pas.</p>
+    <p class="en">EN : « Paragraphs created in the editor » — chaînes FR/EN nouvelles.</p>
+    <div class="phone">
+      <div class="blk">Pendant les sessions</div>
+      <div class="figs">
+        <div class="fig"><div class="k">Mots tapés</div><div class="v">610</div></div>
+        <div class="fig"><div class="k">Mots collés</div><div class="v">380</div></div>
+      </div>
+      <div class="card">
+        <h3>D'où viennent les mots</h3>
+        <p class="cap">Basé sur les paragraphes de ce texte. Les paragraphes écrits avant la mise en place de ce suivi sont comptés comme non attribués.</p>
+        <div class="bar"><span style="width:66.4%;background:var(--editor)"></span><span style="width:33.6%;background:var(--imported)"></span></div>
+        <ul>
+          <li><span class="dot" style="background:var(--editor)"></span><span class="lab">Paragraphes créés dans l'éditeur</span><span>830 mots</span></li>
+          <li><span class="dot" style="background:var(--imported)"></span><span class="lab">Importé</span><span>420 mots</span></li>
+        </ul>
+        <p class="cap note">Un paragraphe peut avoir été tapé ou <span class="hl">collé</span> dans l'éditeur : il compte ici de la même façon. Les mots collés sont comptés à part, dans les chiffres ci-dessus.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C — segment « collé » dans la barre</h2>
+    <p class="sub">Hors plan : #2355 marque les collages en silence en 1.4.0. Les montrer change les chiffres figés du relevé public. Deux états du même relevé :</p>
+    <p class="en">EN : « Typed », « Pasted », « Created in the editor before paste tracking » — chaînes nouvelles.</p>
+    <div class="phone">
+      <p class="state">Le jour de la mise en ligne · texte existant</p>
+      <div class="card" style="margin-top:0">
+        <h3>D'où viennent les mots</h3>
+        <div class="bar"><span style="width:66.4%;background:var(--before)"></span><span style="width:33.6%;background:var(--imported)"></span></div>
+        <ul>
+          <li><span class="dot" style="background:var(--before)"></span><span class="lab">Créé dans l'éditeur avant le suivi des collages</span><span>830 mots</span></li>
+          <li><span class="dot" style="background:var(--imported)"></span><span class="lab">Importé</span><span>420 mots</span></li>
+        </ul>
+        <p class="cap note">Aucun segment « <span class="hl">collé</span> » : rien n'était marqué avant. Un « collé : 0 » ferait lire « rien n'a été collé ».</p>
+      </div>
+      <p class="state" style="margin-top:16px">Plus tard · texte écrit après le marquage</p>
+      <div class="card" style="margin-top:0">
+        <h3>D'où viennent les mots</h3>
+        <div class="bar"><span style="width:36%;background:var(--typed)"></span><span style="width:20.8%;background:var(--pasted)"></span><span style="width:9.6%;background:var(--before)"></span><span style="width:33.6%;background:var(--imported)"></span></div>
+        <ul>
+          <li><span class="dot" style="background:var(--typed)"></span><span class="lab">Tapé</span><span>450 mots</span></li>
+          <li><span class="dot" style="background:var(--pasted)"></span><span class="lab"><span class="hl">Collé</span></span><span>260 mots</span></li>
+          <li><span class="dot" style="background:var(--before)"></span><span class="lab">Créé dans l'éditeur avant le suivi des collages</span><span>120 mots</span></li>
+          <li><span class="dot" style="background:var(--imported)"></span><span class="lab">Importé</span><span>420 mots</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="foot">Couleurs de la maquette, à reprendre : l'app peint aujourd'hui « éditeur » en vert succès et « IA » en orange avertissement (StoriesJourneyProvenance.vue), ce qui classe. q26 A demande des couleurs qui ne classent pas : ce point vaut pour les trois options. Le libellé est traduit à l'affichage : le changer plus tard change aussi les relevés déjà publiés.</p>
+</body>
+</html>

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""ci-prep — get worktree ready for `make ci` (design: docs/operating/verify-queue.md).
+
+  ci-prep <worktree>
+
+The queue's worker (bin/verify) runs it before a release's make ci, in place of a bare
+`yarn install`; it can be run by hand. Each step, in order, stops at the first failure:
+
+  disque      at least MIN_FREE_GIB free on /, on the worktree's volume and on the cache's
+              ($GUILDERY_CACHE); below, stop: a purge is the Director's call
+  yarn        `yarn install --frozen-lockfile --ignore-engines --mutex file:$YARN_CACHE_FOLDER/.mutex`
+              in frontend/ (--ignore-engines as bin/stack: the lockfile pins packages asking
+              for a newer node than the host's); an error naming a corrupt archive of the
+              shared cache: `yarn cache clean <package>` then one more try (réparé)
+  postgres    the test Postgres answers (the product's scripts/ensure-db.sh)
+  playwright  the browsers this worktree's Playwright needs are installed
+              (PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH or /opt/pw-browsers/chromium, as
+              scripts/ci.sh uses, else `playwright install --dry-run chromium`'s locations)
+  port 3100   nothing listens on :3100 (the live E2E tier's frontend; read from
+              /proc/net, nothing bound)
+
+Nothing scripts/ci.sh does itself is redone here: uv's sync, the e2e builds, the ports it
+frees. Progress goes to stderr; stdout gets one JSON line {"prep": {step: ok|réparé|échec},
+"failed": step|null, "detail": text|null}. Exit 0 ready, 1 a step failed, 2 usage.
+
+A thin launcher: the steps are guildery.service.verification (verify, kind prep), the arguments, messages and exit code
+guildery.api.cli.ci_prep.
+"""
+import sys
+from pathlib import Path
+
+HOME = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parent.parent)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))   # the guildery package (src/)
+from guildery.api.cli.ci_prep import main   # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], home=HOME))

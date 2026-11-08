@@ -1,0 +1,6 @@
+[Unit]
+Description=The Guildery — watchdog of the tick timer
+
+[Service]
+Type=oneshot
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/instance/guildery/systemd/tick-watch

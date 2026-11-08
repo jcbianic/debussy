@@ -1,0 +1,701 @@
+[
+ {
+  "name": "merged",
+  "pr": {
+   "number": 1,
+   "issues": [],
+   "state": "MERGED",
+   "head": "b1",
+   "draft": false,
+   "merged": "2026-10-29T10:00:00Z"
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "merged"
+ },
+ {
+  "name": "builder running",
+  "pr": {
+   "number": 2,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b2",
+   "draft": false
+  },
+  "running": [
+   {
+    "role": "build-2",
+    "worker": true,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-2"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "building"
+ },
+ {
+  "name": "fixer running via issue",
+  "pr": {
+   "number": 3,
+   "issues": [
+    30
+   ],
+   "state": "OPEN",
+   "head": "b3",
+   "draft": false
+  },
+  "running": [
+   {
+    "role": "fix-3",
+    "worker": true,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "issue-30"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "building"
+ },
+ {
+  "name": "reviewer running",
+  "pr": {
+   "number": 4,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b4",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [
+   {
+    "role": "review-4",
+    "worker": true,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-4"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "non-worker session ignored",
+  "pr": {
+   "number": 5,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b5",
+   "draft": false
+  },
+  "running": [
+   {
+    "role": "build-5",
+    "worker": false,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-5"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "umbrella issue, other PR's worktree not owned",
+  "pr": {
+   "number": 6,
+   "issues": [
+    60
+   ],
+   "state": "OPEN",
+   "head": "b6",
+   "draft": false
+  },
+  "running": [
+   {
+    "role": "build-x",
+    "worker": true,
+    "cwd": "/w/worktrees/other",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "issue-60"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "umbrella issue, own worktree owned",
+  "pr": {
+   "number": 7,
+   "issues": [
+    70
+   ],
+   "state": "OPEN",
+   "head": "b7",
+   "draft": false
+  },
+  "running": [
+   {
+    "role": "build-x",
+    "worker": true,
+    "cwd": "/w/worktrees/b7",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "issue-70"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "building"
+ },
+ {
+  "name": "draft",
+  "pr": {
+   "number": 8,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b8",
+   "draft": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "building"
+ },
+ {
+  "name": "approved",
+  "pr": {
+   "number": 9,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b9",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "9": {
+    "verdict": "approve",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "mergeq"
+ },
+ {
+  "name": "changes newer than review",
+  "pr": {
+   "number": 10,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b10",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "10": {
+    "verdict": "changes",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "fixes"
+ },
+ {
+  "name": "question newer than review",
+  "pr": {
+   "number": 11,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b11",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "11": {
+    "verdict": "question",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "fixes"
+ },
+ {
+  "name": "changes older than review, then ready",
+  "pr": {
+   "number": 12,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b12",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T13:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "12": {
+    "verdict": "changes",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "ready"
+ },
+ {
+  "name": "changes spent by later commits",
+  "pr": {
+   "number": 13,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b13",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "last_commit": "2026-10-30T13:00:00Z"
+  },
+  "running": [],
+  "verdicts": {
+   "13": {
+    "verdict": "changes",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "question handled",
+  "pr": {
+   "number": 14,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b14",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "14": {
+    "verdict": "question",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": true
+   }
+  },
+  "demos": [],
+  "stage": "ready"
+ },
+ {
+  "name": "hold stands, ready",
+  "pr": {
+   "number": 15,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b15",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {
+   "15": {
+    "verdict": "hold",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "ready"
+ },
+ {
+  "name": "never reviewed",
+  "pr": {
+   "number": 16,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b16",
+   "draft": false
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "commits after review",
+  "pr": {
+   "number": 17,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b17",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "last_commit": "2026-10-30T11:00:00Z"
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "review"
+ },
+ {
+  "name": "base blocked waiting",
+  "pr": {
+   "number": 18,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b18",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z",
+    "base_blocked": true,
+    "base_wait": "#12"
+   }
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "fixes"
+ },
+ {
+  "name": "base blocked no wait",
+  "pr": {
+   "number": 19,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b19",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z",
+    "base_blocked": true
+   }
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "fixes"
+ },
+ {
+  "name": "needs fixes",
+  "pr": {
+   "number": 20,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b20",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z",
+    "needs_fixes": true
+   }
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "fixes"
+ },
+ {
+  "name": "demo running",
+  "pr": {
+   "number": 21,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b21",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [
+   {
+    "role": "demo-21",
+    "worker": false,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-21"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "proving"
+ },
+ {
+  "name": "demo running via issue",
+  "pr": {
+   "number": 22,
+   "issues": [
+    220
+   ],
+   "state": "OPEN",
+   "head": "b22",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [
+   {
+    "role": "demo-220",
+    "worker": false,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "issue-220"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "proving"
+ },
+ {
+  "name": "demo due no media",
+  "pr": {
+   "number": 23,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b23",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "demo_due": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "proving"
+ },
+ {
+  "name": "demo due md only",
+  "pr": {
+   "number": 24,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b24",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "demo_due": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [
+   {
+    "num": 24,
+    "kind": "md",
+    "path": "a.md"
+   }
+  ],
+  "stage": "proving"
+ },
+ {
+  "name": "demo due with media",
+  "pr": {
+   "number": 25,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b25",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "demo_due": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [
+   {
+    "num": 25,
+    "kind": "video",
+    "path": "pr-25.mp4"
+   }
+  ],
+  "stage": "ready"
+ },
+ {
+  "name": "demo due, media of the issue",
+  "pr": {
+   "number": 26,
+   "issues": [
+    260
+   ],
+   "state": "OPEN",
+   "head": "b26",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "demo_due": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [
+   {
+    "num": 260,
+    "kind": "image",
+    "path": "issue-260.png"
+   }
+  ],
+  "stage": "ready"
+ },
+ {
+  "name": "demo due, sibling PR media",
+  "pr": {
+   "number": 27,
+   "issues": [
+    270
+   ],
+   "state": "OPEN",
+   "head": "b27",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   },
+   "demo_due": true
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [
+   {
+    "num": 28,
+    "kind": "image",
+    "path": "pr-28.png"
+   }
+  ],
+  "stage": "proving"
+ },
+ {
+  "name": "ready",
+  "pr": {
+   "number": 29,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b29",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [],
+  "verdicts": {},
+  "demos": [],
+  "stage": "ready"
+ },
+ {
+  "name": "approve beats running demo",
+  "pr": {
+   "number": 31,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b31",
+   "draft": false,
+   "review": {
+    "at": "2026-10-30T09:00:00Z"
+   }
+  },
+  "running": [
+   {
+    "role": "demo-31",
+    "worker": false,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-31"
+     ]
+    }
+   }
+  ],
+  "verdicts": {
+   "31": {
+    "verdict": "approve",
+    "at": "2026-10-30T12:00:00Z",
+    "handled": false
+   }
+  },
+  "demos": [],
+  "stage": "mergeq"
+ },
+ {
+  "name": "builder beats draft",
+  "pr": {
+   "number": 32,
+   "issues": [],
+   "state": "OPEN",
+   "head": "b32",
+   "draft": true
+  },
+  "running": [
+   {
+    "role": "build-32",
+    "worker": true,
+    "cwd": "/home/x",
+    "started_at": "2026-10-30T10:00:00Z",
+    "scope": {
+     "items": [
+      "pr-32"
+     ]
+    }
+   }
+  ],
+  "verdicts": {},
+  "demos": [],
+  "stage": "building"
+ }
+]

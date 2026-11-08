@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# pyrun-debussy — run a command of the debussy package (the session module, ADR 0013) under the Guildery's pinned Python (.python-version).
+#   exec "$(dirname "$(readlink -f "$0")")/lib/pyrun-debussy" <name> "$@"      (the whole of a ported bin/<name>)
+# Runs `debussy.api.cli.<name>.main(argv, home=<this tree>)` with src/ on PYTHONPATH and exits with its return value.
+# The interpreter is bin/lib/python312's: Python 3.14 (PATH, then uv's), else any >= 3.12 with one warning line.
+# The interpreter is core/.venv python when `uv sync` was run (typer, pydantic), see bin/lib/python312.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); home0=$(cd "$here/../.." && pwd)
+until [ -f "$here/guildery.conf" ] || [ "$here" = / ]; do here=$(dirname "$here"); done   # the home: up to guildery.conf (this script may sit in core/)
+[ "$here" != / ] || here=$home0
+[ $# -ge 1 ] || { echo "usage: pyrun-debussy <name> [args…]" >&2; exit 2; }
+name=$1; shift
+py=$("$here/bin/lib/python312") || exit 2
+src="$here/core/src"; [ -d "$src" ] || src="$here/src"   # a throwaway home has src/ itself
+export PYTHONPATH="$src${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
+exec "$py" -c '
+import importlib, sys
+from pathlib import Path
+name, home, *argv = sys.argv[1:]
+sys.exit(importlib.import_module("debussy.api.cli." + name).main(argv, home=Path(home)))
+' "$name" "$here" "$@"

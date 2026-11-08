@@ -1,0 +1,11 @@
+[Unit]
+Description=The Guildery — live stack %i (bin/stack)
+After=network-online.target
+
+[Service]
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/stack run %i
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=default.target

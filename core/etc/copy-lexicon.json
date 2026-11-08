@@ -1,0 +1,26 @@
+{
+ "_doc": "Le lexique strict hors de l'application (grill 1.4.0 q8, réponse A du Directeur, 2026-10-07) : ces mots ne décrivent pas le relevé dans les notes de release, les pages d'accueil ni les pubs. Tenu par Marketing : un terme qui manque s'ajoute ici, sans code. terms : term (le mot, pour le lecteur), pattern (une expression régulière Python, insensible à la casse, sur le texte normalisé NFC ; bin/lib/copy_lexicon.py l'entoure de frontières de lettres : ni lettre avant ni lettre après, un tiret compte comme frontière), note (facultative). scope : paths (préfixes depuis la racine du produit, `*` dans un seul segment), exclude (idem, prioritaire). Appliqué par le contrôle « copy » de l'onglet Livraison (guildery.service._gh_facts, _release_ship) sur les notes de la release et les landings de la portée modifiées depuis main ; hors dépôt (brouillons de pubs) : python3 bin/lib/copy_lexicon.py <fichiers>.",
+ "version": 1,
+ "decision": "grill 1.4.0 q8 (A), 2026-10-07",
+ "scope": {
+  "paths": ["frontend/content/release-notes/", "frontend/content/landings/", "frontend/content/*-landings/"],
+  "exclude": ["frontend/content/articles/"]
+ },
+ "terms": [
+  {"term": "preuve", "pattern": "preuves?"},
+  {"term": "prouver", "pattern": "prouv\\w*", "note": "prouver et toutes ses formes : prouve, prouvé·e·s, prouvant…"},
+  {"term": "proof", "pattern": "proofs?"},
+  {"term": "prove", "pattern": "prov(?:e|es|ed|en|ing)"},
+  {"term": "certifié", "pattern": "certifiée?s?"},
+  {"term": "certified", "pattern": "certified"},
+  {"term": "vérifié", "pattern": "vérifiée?s?", "note": "le participe seul : vérifier, vérifie restent permis"},
+  {"term": "verified", "pattern": "verified"},
+  {"term": "authentique", "pattern": "authentiques?"},
+  {"term": "authentic", "pattern": "authentic"},
+  {"term": "100 % humain", "pattern": "100[ \u00a0\u202f]?%[ \u00a0\u202f]?humaine?s?", "note": "espace normale, insécable, fine insécable ou absente"},
+  {"term": "human-written", "pattern": "human-written"},
+  {"term": "certification", "pattern": "certifications?", "note": "ajout AIOps (la tournure de v1.0.0) : Marketing peut le retirer"},
+  {"term": "authenticité", "pattern": "authenticités?", "note": "ajout AIOps (la tournure de v1.0.0) : Marketing peut le retirer"},
+  {"term": "authenticity", "pattern": "authenticity", "note": "ajout AIOps (la tournure de v1.0.0) : Marketing peut le retirer"}
+ ]
+}
