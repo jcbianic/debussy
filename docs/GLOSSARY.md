@@ -69,6 +69,9 @@ Who asked for a session (the Director, a session, the engine): a fact of the tra
 **Role**:
 What a session does. Today free text given at creation; the *Agent* brick (to come) will define it as a role over a scope, for example the orchestrator of a card.
 
+**Card**:
+An abstract object of the core that carries a piece of work: a **journal** (an ordered, append-only list of typed events, the only truth), a current **state** (a word the core stores without understanding it), typed **artifacts** (append-only: a name, a type, an author; a new version is added, none is rewritten; the diff and the repository are one, a reference to a repository), one fixed **board**, at most one fixed parent (two levels at most), and the sessions it owns. The core does not know what a state means: the **board**, defined at the instance level, declares the possible states, the artifact types and, for each state, entry conditions (an artifact of a type is present, a verdict was given by a given author, all the children are in a given state, a journal event exists, combined by AND/OR). A card only moves to a state its board declares and whose conditions hold. Its supervisor is a replaceable fact of the journal, not a field.
+
 **Release**:
 A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
 
