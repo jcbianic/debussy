@@ -1,13 +1,13 @@
 """debussy_template: the skeleton of an extension. Replace this line with the intent, in one sentence (see ../../README.md).
 
-An extension names the core; the core never names an extension. This one only uses the core's public verbs (`Sessions.tell`), and
+An extension names the core; the core never names an extension. This one only uses the core's public verbs (`debussy.session`, the brick's interface), and
 speaks as the engine's entry named after it, so the ledger shows who asked. Delete `example` and write the first thing the intent
 needs; keep the shape: the package `debussy_<name>`, its tests in `tests/test_<name>.py`."""
 from __future__ import annotations
 
-from debussy.domain.session import engine
-from debussy.service.session_ops import Start, Tell, Told
-from debussy.service.sessions import SessionError, Sessions
+from debussy.kernel.caller import engine
+from debussy.kernel.errors import DomainError
+from debussy.session import Sessions, Start, Tell, Told
 
 NAME = "template"
 
@@ -19,6 +19,6 @@ def example(sessions: Sessions, text: str) -> Told:
     try:
         sessions.get(name)
         start = None
-    except SessionError:
+    except DomainError:
         start = Start()
     return sessions.tell(Tell(name=name, text=text, start=start), engine(NAME))

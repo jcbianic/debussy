@@ -1,4 +1,4 @@
-// La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin.
+// La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin. Utilisés par le layout seul (il les passe en props).
 export const useSidebar = () => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
   return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };

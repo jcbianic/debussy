@@ -1,0 +1,22 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isCurrent, resolveCrumbs } from "./nav.ts";
+
+test("crumbs keep their fixed labels and take a param's value from the route", () => {
+  const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
+  assert.deepEqual(resolveCrumbs(specs, { name: "demo" }), [{ label: "Sessions", to: "/sessions" }, { label: "demo" }]);
+});
+
+test("a missing param reads empty, a repeated one is joined, no spec gives no crumb", () => {
+  assert.deepEqual(resolveCrumbs([{ param: "x" }], {}), [{ label: "" }]);
+  assert.deepEqual(resolveCrumbs([{ param: "p" }], { p: ["a", "b"] }), [{ label: "a/b" }]);
+  assert.deepEqual(resolveCrumbs(undefined, {}), []);
+});
+
+test("an entry is current on its path and below it, not on a mere prefix", () => {
+  const sessions = { match: "/sessions" };
+  assert.equal(isCurrent(sessions, "/sessions"), true);
+  assert.equal(isCurrent(sessions, "/sessions/demo"), true);
+  assert.equal(isCurrent(sessions, "/sessionsx"), false);
+  assert.equal(isCurrent(sessions, "/cards"), false);
+});

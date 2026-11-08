@@ -1,4 +1,4 @@
-// De bout en bout : tout est démarré par `debussy start` (ledger, build de la console si besoin, passerelle, console), avec un faux
+// De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
   const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
   browser = await chromium.launch();
@@ -51,7 +51,7 @@ after(async () => {
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
-  assert.ok(existsSync(join(tmp, "runtime", "sessions.sqlite")));
+  assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
@@ -59,7 +59,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session ouverte.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav[aria-label=Sessions] a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
 
@@ -128,7 +129,7 @@ test("stopping kills the run and keeps the session; closing it takes it off the 
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
   await page.click("button:has-text('Fermer')");
-  await page.waitForURL(`${BASE}/`);
+  await page.waitForURL(`${BASE}/sessions`);
   await page.getByText("Aucune session ouverte.").waitFor();
   await page.locator("[data-test=show-closed]").check();
   await row("demo").waitFor();

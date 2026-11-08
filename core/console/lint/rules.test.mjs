@@ -1,0 +1,65 @@
+// Les règles d'architecture de la console mordent : chaque faute connue est signalée par ESLint ou stylelint, un fichier conforme ne
+// l'est pas. Les fichiers sont donnés en mémoire, sous un chemin qui dit où ils vivraient (la portée des règles en dépend).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { ESLint } from "eslint";
+import stylelint from "stylelint";
+import { ROOT } from "./debussy.mjs";
+
+const eslint = new ESLint({ cwd: ROOT });
+
+/** Les règles qui se plaignent de `code` placé en `path`. */
+async function eslintRules(path, code) {
+  const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
+  return r.messages.map((m) => m.ruleId ?? m.message);
+}
+
+async function styleRules(path, code) {
+  const { results } = await stylelint.lint({ code, codeFilename: resolve(ROOT, path), cwd: ROOT });
+  return results[0].warnings.map((w) => w.rule);
+}
+
+const vue = (script, template = "<p>ok</p>", extra = "") => `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  ${template}\n</template>\n${extra}`;
+
+test("a .vue file with a <style> block is refused", async () => {
+  assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
+});
+
+test("a Tailwind utility class in a template is refused, the project's own classes are not", async () => {
+  assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
+  assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="md:hidden">x</p>'))).includes("vue/no-restricted-class"));
+  assert.deepEqual(await eslintRules("app/components/base/Good.vue", vue("", '<p class="page-head__main table num sr-only icon-s field-wide">x</p>')), []);
+});
+
+test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
+  for (const script of ['await $fetch("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionList();"]) {
+    assert.ok((await eslintRules("layers/session/app/components/session/Bad.vue", vue(script))).includes("no-restricted-syntax"), script);
+  }
+  assert.ok((await eslintRules("app/components/app/Bad.vue", vue("", '<button @click="navigateTo(\'/\')">x</button>'))).includes("vue/no-restricted-syntax"));
+});
+
+test("a presenter with props and emits passes; a page may orchestrate", async () => {
+  assert.deepEqual(await eslintRules("layers/session/app/components/session/Good.vue", vue("defineProps<{ name: string }>();\ndefineEmits<{ go: [] }>();", "<button @click=\"$emit('go')\">{{ name }}</button>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<p>{{ listing }}</p>")), []);
+});
+
+test("the shell names no brick, except the layout", async () => {
+  assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionList();\n")).includes("no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
+});
+
+test("a layer imports nothing from another layer, the shell nothing from a layer", async () => {
+  assert.ok((await eslintRules("layers/session/app/utils/bad.ts", 'import { x } from "../../../card/app/utils/cards";\nexport const y = x;\n')).includes("debussy/layer-boundary"));
+  assert.ok((await eslintRules("layers/session/app/utils/bad.ts", 'import { x } from "~~/layers/board/app/utils/boards";\nexport const y = x;\n')).includes("debussy/layer-boundary"));
+  assert.ok((await eslintRules("app/utils/bad.ts", 'import { x } from "../../layers/session/app/utils/sessions";\nexport const y = x;\n')).includes("debussy/layer-boundary"));
+  assert.deepEqual(await eslintRules("layers/session/app/composables/good.ts", 'import type { Detail } from "../utils/sessions";\nexport type D = Detail;\n'), []);
+});
+
+test("a component's CSS takes its colours from the skin's tokens, never written out", async () => {
+  for (const css of [".x { color: #fff; }\n", ".x { color: white; }\n", ".x { box-shadow: 0 0 4px rgb(0 0 0 / .5); }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).length > 0, css);
+  }
+  assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { color: var(--sk-ink); background: color-mix(in oklab, var(--sk-ground) 92%, transparent); }\n"), []);
+  assert.deepEqual(await styleRules("app/assets/css/theme/skins/any.css", 'html[data-skin="any"] { --sk-ink: #1b2236; }\n'), []);   // a skin is where colours are written
+});

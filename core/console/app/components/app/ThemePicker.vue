@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Le choix du skin : la liste vient de utils/skins.ts, la valeur est mémorisée dans un cookie. Le mode clair/sombre a son propre bouton.
-const { skin, skins } = useSkin();
+// Le choix du skin : la liste et la valeur viennent du layout (useSkin). Le mode clair/sombre a son propre bouton.
+defineProps<{ skins: readonly { id: SkinId; label: string; hint?: string }[] }>();
+const skin = defineModel<SkinId>({ required: true });
 </script>
 
 <template>
