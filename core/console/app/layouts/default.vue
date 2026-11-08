@@ -3,8 +3,8 @@
 // miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin, panneau du rail) et le passe en props.
 // Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous. Ses pages se dessinent dans AppPage. L'instance
 // (ADR 0015) a la sienne, en dernier.
-const bricks = [useSessionNav(), useBoardNav(), useCardNav(), useInstanceNav()];
-const nav = computed(() => bricks.map((b) => unref(b)));
+const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useInstanceNav()];
+const nav = computed(() => bricks.flatMap((b) => b.value));   // une brique donne une entrée, ou plusieurs (un board, une entrée)
 
 const route = useRoute();
 const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));

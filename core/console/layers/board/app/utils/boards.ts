@@ -3,6 +3,7 @@
 // dans les colonnes du board, chacune avec les états où elle peut aller ; ce qu'il faut pour y entrer, la passerelle le juge au
 // déplacement, et la console montre son refus.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { NavItem } from "~/utils/nav";
 
 
 export type BoardState = Schemas["StateView"];
@@ -29,6 +30,16 @@ export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
 
 /** Ce que la passerelle reçoit : les champs taillés. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
+
+/** La page d'un board : chacun a la sienne, et son entrée dans la barre latérale. */
+export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
+
+/** Où l'on gère les boards de l'instance (les demander, ceux en création, les fichiers qui n'en sont pas) : une page de l'instance. */
+export const BOARDS_PATH = "/instance/boards";
+
+/** Les entrées des boards dans la barre latérale : une par board défini, dans l'ordre de la liste (par id). */
+export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>
+  boards.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint: `board ${b.id}` }));
 
 /** Le libellé d'un état du board (son id quand il n'en déclare pas). */
 export const boardStateLabel = (board: BoardView, id: string) => board.states.find((s) => s.id === id)?.label ?? id;

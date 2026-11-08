@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Orchestrateur : un board. Ses cartes en colonnes (les poser, les déplacer), ou sa définition à éditer ; dans le rail, ses faits, ses
 // états et leurs règles, son master et ce qu'on lui dit. Elle seule lit et agit ; les composants présentent.
-definePageMeta({ crumbs: [{ label: "Boards", to: "/boards" }, { param: "id" }] });
+definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const b = useBoard(id);
