@@ -284,6 +284,13 @@ class Read(Case):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "scope-1.2.0"}, "q")
         self.assertEqual(self.talk.thread("scope-1.2.0").agent, "product")
 
+    def test_a_resumed_session_counts_one_turn_per_run_and_its_cost_is_the_sum(self):
+        self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "dept-tech"}, "q", at=NOW - timedelta(hours=3))
+        self.session("t1", "dept-tech", "dept-tech", NOW - timedelta(hours=3), name="dept-tech@dept-tech", runs=3, cost_usd=0.5,
+                     model_id="m1", context_tokens=300, context_window=1000)
+        (row,) = [r for r in self.talk.overview().threads if r.id == "dept-tech"]
+        self.assertEqual((row.turns, row.model, row.context_pct), (3, "m1", 30))
+
     def test_the_conversations_most_recent_first_with_their_turns(self):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "dept-tech"}, "**Salut** toi\nsuite", at=NOW - timedelta(hours=3))
         self.msg("bridge/outbox/sent/b.md", {"from": "tech", "thread": "dept-tech"}, "ok", at=NOW - timedelta(hours=2))

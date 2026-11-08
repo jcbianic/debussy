@@ -24,7 +24,7 @@ def main(argv: list[str], *, converse: Converse | None = None, home: Path | str 
         print(f"converse: {USAGE}", file=sys.stderr)
         return 1
     home = Path(home or next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[4]))
-    cv = converse or Converse.open(home, guildery_spawn(home), say=say)
+    cv = converse or Converse.open(home, say=say)
     try:
         t = cv.turn(argv[0], argv[1])
     except ConverseError as e:
