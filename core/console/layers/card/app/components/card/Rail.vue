@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (un mot libre), les sessions qu'elle
+// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (un mot, que son board admet ou refuse), les sessions qu'elle
 // possède (chacune mène à sa page), et la supprimer (en deux temps ; impossible tant qu'une session lui appartient).
 import type { CardDetail } from "../../utils/cards";
 

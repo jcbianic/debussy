@@ -1,6 +1,7 @@
 // Le modèle de la brique Carte côté console, sans Vue ni Nuxt : les formes de la passerelle (générées depuis son OpenAPI, voir
 // app/utils/gateway.gen.ts) et les règles d'affichage. Testé par `pnpm test`. Une carte est une coquille générique : son état est un
-// mot que la console montre tel quel, sans lui donner de sens (le board, plus tard, le fera).
+// mot que la console montre tel quel, sans lui donner de sens : c'est son board qui admet ou refuse
+// un état (côté domaine), et la console montre son refus.
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type CardView = Schemas["CardView"];

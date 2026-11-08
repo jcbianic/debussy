@@ -20,6 +20,7 @@ def card(world, monkeypatch, *args, env=None):
 
 
 def test_create_show_list_state_delete(world, monkeypatch):
+    world.add_board("self", "cadrage", "en-revue")
     r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "cadrage")
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
@@ -32,6 +33,8 @@ def test_create_show_list_state_delete(world, monkeypatch):
 
 
 def test_list_narrows_and_pages(world, monkeypatch):
+    world.add_board("self", "cadrage")
+    world.add_board("inklyne", "cadrage")
     for title, board in (("Un", "self"), ("Deux", "inklyne"), ("Trois", "self")):
         card(world, monkeypatch, "create", "--title", title, "--board", board)
     out = card(world, monkeypatch, "list", "--board", "self", "--limit", "1").output
@@ -69,6 +72,7 @@ def test_json_output(world, monkeypatch):
 def test_refusals_are_exit_codes(world, monkeypatch):
     assert card(world, monkeypatch, "create").exit_code == 2  # no title: the request is rejected
     assert card(world, monkeypatch, "create", "--title", "T", "--board", "Pas Un Nom").exit_code == 2
+    assert card(world, monkeypatch, "create", "--title", "T", "--board", "inconnu").exit_code == 1  # a board must exist
     assert card(world, monkeypatch, "show").exit_code == 2  # no --id
     assert card(world, monkeypatch, "show", "--id", "7").exit_code == 1
     assert card(world, monkeypatch, "state", "--id", "7", "--to", "x").exit_code == 1

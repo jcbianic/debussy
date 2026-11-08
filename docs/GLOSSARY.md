@@ -20,8 +20,8 @@ The bricks taken together: every rule Debussy holds, with no command line, HTTP 
 _Avoid_: Backend, business layer
 
 **Brick**:
-A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session* and
-*Card* today, *Board* next. Every instance has every brick. French: *brique*.
+A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
+*Board* and *Card*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -191,5 +191,36 @@ _Avoid_: Log, history, card log
 
 **State**:
 The one word a card is at, which the core stores without understanding it. Which states exist, which comes first and what it takes
-to enter one are the board's; until a board declares them, any word is a state.
+to enter one are the board's; on no board, any word is a state.
 _Avoid_: Stage, step, column, status (a session's status is another thing)
+
+### Boards
+
+**Board**:
+What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
+Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each and what must
+hold for it to enter (its **conditions**), how they are grouped in **columns**, the types of artifact its cards carry, and its
+**master**. A card sits on one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
+of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
+file in the instance's repository; the board exists once that file is there and valid. French: *board*.
+_Avoid_: Workflow, pipeline, project, kanban
+
+**Definition**:
+The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
+definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was.
+_Avoid_: Config, settings, schema
+
+**Condition**:
+What must hold for a card to enter a state, in one of four forms the core evaluates, combined with *all* and *any*: an artifact of a
+type is on the card, a verdict was given (by an author), every child card is at a state, the card's journal holds a line of a kind.
+_Avoid_: Guard, rule, gate (a gate is a session's)
+
+**Column**:
+How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
+nothing to a card.
+_Avoid_: Stage, lane, swimlane
+
+**Master**:
+The session a board owns (`board:<id>`, role `board-master`) to watch over it as a whole, started by the first message told to it,
+with the instructions of the board's file. French: *master du board*.
+_Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
