@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import session
+from debussy import card, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, messages, events
     session.SCHEMA_V2,  # 2. sessions.title; messages.sender_kind and sender_ref
+    card.SCHEMA_V1,  # 3. cards, card_journal
 )
 
 

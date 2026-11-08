@@ -1,4 +1,4 @@
-// De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
+// De bout en bout, les briques Session et Carte : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -64,7 +64,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 2);   // a brick, an entry: Sessions, Cartes
   assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
@@ -412,6 +412,77 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.locator(".pager__size select").selectOption("50");
   await page.waitForURL(/size=50/);
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
+});
+
+// ---- the Card brick
+
+const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
+
+test("the cards page is empty at first and reached from the sidebar", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("#rail nav a", { hasText: "Cartes" }).click();
+  await page.waitForURL("**/cards");
+  await page.getByText("Aucune carte.").waitFor();
+  assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Cartes");
+});
+
+test("creating a card lands on its page: what is asked, its state as a plain word, its journal", async () => {
+  await page.click("[data-test=new-card]");
+  assert.equal(await page.locator("button:has-text('Créer')").isDisabled(), true);   // the title is the only required field
+  await page.fill("[data-test=new-card-title]", "Le tableau des cartes");
+  await page.fill("[data-test=new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=new-card-board]", "self");
+  await page.fill("[data-test=new-card-state]", "cadrage");
+  await page.click("button:has-text('Créer')");
+  await page.waitForURL("**/cards/1");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();   // the card's page is drawn, the form is gone
+  assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Cartes\s+1/);
+});
+
+test("the state is changed from the rail, to any word, and the journal says so", async () => {
+  await page.fill("[data-test=card-next-state]", "en-revue");
+  await page.click("button:has-text('Changer')");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
+});
+
+test("the sessions a card owns are in its rail, and they keep it from being deleted", async () => {
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/sessions`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
+  });
+  assert.equal(r.status, 201);
+  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-delete]").isDisabled(), true);
+});
+
+test("the list shows the cards; a card is deleted in two steps and leaves the list", async () => {
+  await page.goto(`${BASE}/cards`);
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
+  await page.click("[data-test=new-card]");
+  await page.fill("[data-test=new-card-title]", "Une carte de trop");
+  await page.click("button:has-text('Créer')");
+  await page.waitForURL("**/cards/2");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
+  await page.click("[data-test=card-delete]");
+  await page.click("[data-test=card-delete-confirm]");
+  await page.waitForURL("**/cards");
+  await cardRow("Le tableau des cartes").waitFor();
+  assert.equal(await cardRow("Une carte de trop").count(), 0);
+  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+});
+
+test("an unknown card says so", async () => {
+  await page.goto(`${BASE}/cards/99`);
+  await page.getByText("Carte introuvable : 99").waitFor();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

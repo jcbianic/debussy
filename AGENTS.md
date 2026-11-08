@@ -6,17 +6,19 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 ## What the repository is
 
 `core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), each a README only until the instance is redefined; `docs/` is the glossary, the ADRs and the design notes.
-`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today one, **Session**; Card and
+`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today **Session** and **Card**;
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
     core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home, runtime, PAUSE, env)
     core/domain/debussy/session/        the Session brick: model.py, gates.py (pure) · store.py, runner.py + _supervise.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
+    core/domain/debussy/card/           the Card brick, above Session: model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks), `init_ledger`
-    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (start, stop; + stack.py), checkout.py (update, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
+    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, card.py, start.py (start, stop; + stack.py), checkout.py (update, test), common.py (exit codes), app.py
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, card.py (a router each), app.py (errors → HTTP, the pass)
     core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
+    core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
@@ -48,7 +50,8 @@ relays the gateway; its pages orchestrate, its components present.
   takes props and emits events. What two bricks would both draw is a `components/base/` component. A brick's page draws itself in
   `<AppPage>` and fills its slots (`title`, `meta`, `actions`, its content, an optional `rail` with `rail-label`): the shell gives it the
   whole width, its header, and its rail, a column on a wide screen and under 1100 px a panel opened from the header; the page wires none
-  of it (ESLint holds it).
+  of it (ESLint holds it). A layer's composables and utils are auto-imported into every layer: name them after their brick
+  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
   `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.

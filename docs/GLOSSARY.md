@@ -20,8 +20,8 @@ The bricks taken together: every rule Debussy holds, with no command line, HTTP 
 _Avoid_: Backend, business layer
 
 **Brick**:
-A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session* today,
-*Card* and *Board* next. Every instance has every brick. French: *brique*.
+A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session* and
+*Card* today, *Board* next. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -151,3 +151,23 @@ _Avoid_: Freeze, maintenance mode
 **Capacity**:
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
+
+### Cards
+
+**Card**:
+A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on (fixed when
+it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
+levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
+what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
+French: *carte*.
+_Avoid_: Ticket, task, issue, proposal
+
+**Journal**:
+The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
+card.
+_Avoid_: Log, history, card log
+
+**State**:
+The one word a card is at, which the core stores without understanding it. Which states exist, which comes first and what it takes
+to enter one are the board's; until a board declares them, any word is a state.
+_Avoid_: Stage, step, column, status (a session's status is another thing)

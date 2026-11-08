@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from debussy.build import Debussy
+from debussy.card import Cards
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
@@ -14,8 +15,8 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 
 
 class World:
-    """The bricks on `:memory:` and a FakeAgent, with a clock and ids a test can read: `world.sessions`, and `world.debussy` for
-    the CLI and the gateway. `world.store` is the brick's store, for the tests that read the trail."""
+    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.cards`, and
+    `world.debussy` for the CLI and the gateway. `world.store` is the brick's store, for the tests that read the trail."""
 
     def __init__(self, cap=4):
         self.agent = FakeAgent()
@@ -26,15 +27,17 @@ class World:
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
+        ledger = open_ledger(":memory:")
         self.sessions = Sessions(
-            open_ledger(":memory:"),
+            ledger,
             self.agent,
             cap=cap,
             paused=lambda: self.paused,
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.debussy = Debussy(sessions=self.sessions)
+        self.cards = Cards(ledger, self.sessions, clock=clock)
+        self.debussy = Debussy(sessions=self.sessions, cards=self.cards)
 
     @property
     def store(self):
