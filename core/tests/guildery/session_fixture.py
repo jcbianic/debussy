@@ -117,7 +117,10 @@ class Case(unittest.TestCase):
 
     def shell(self, argv, env=None):
         self.shells.append(list(argv))
-        return self.shell_answers.get(Path(argv[0]).name, (0, ""))
+        answer = self.shell_answers.get(Path(argv[0]).name, (0, ""))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     def sleep(self, s):
         self.slept.append(s)
