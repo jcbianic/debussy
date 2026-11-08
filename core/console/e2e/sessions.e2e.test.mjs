@@ -37,7 +37,7 @@ before(async () => {
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
   const instance = join(aside, "demo"), upstream = join(aside, "upstream");
   mkdirSync(instance);
-  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\n');
+  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v0.1.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });
@@ -483,7 +483,7 @@ test("the instance's page says which Debussy runs, for which instance, and check
   await page.goto(BASE);
   await page.locator("#rail nav a", { hasText: "Démo" }).click();
   await page.waitForURL(/\/instance$/);
-  assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
+  assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);
   assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked

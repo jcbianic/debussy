@@ -80,14 +80,19 @@ Livré :
 Écartés pour la console : la construire dans la roue (le build cuit l'adresse de la passerelle, propre à chaque instance, et un
 `uv sync` de plusieurs minutes, muet), la télécharger construite d'une release (une CI de publication pour rien encore).
 
+- `debussy instance init` et `start` qui le propose : `debussy start` ne démarre que pour une instance. Là où il n'en trouve pas,
+  sur un terminal, il propose d'en créer une ici et demande son nom (par défaut celui du dossier) et son **Product** (le dépôt
+  qu'elle fait avancer, `[instance] product = "owner/name"`, glossaire) ; `init` écrit le `debussy.toml` (id tiré du nom, version
+  0.1.0), un `pyproject.toml` qui épingle la version qui tourne (`debussy-cli`, tag `v<version>`, sauf s'il y en a déjà un) et fait
+  `git init` hors d'un dépôt ; puis `start` démarre pour elle. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
+  Debussy, qui n'en contient aucune, ni `start` ni `init` n'en créent (1, 2). C'est la fin du mode nu au démarrage ; les autres
+  verbes (`session`, `instance show`) lisent encore un checkout sans instance, pour les tests.
+
 À suivre, dans l'ordre :
-1. `debussy instance init`, et `start` qui le propose : sans instance, `start` demande le nom et le Product (le dépôt que l'instance
-   fait avancer, `[instance] product = "owner/name"`), crée le dossier (`git init`), son `debussy.toml` et son `pyproject.toml`
-   épinglé sur la version qui tourne ; jamais sans terminal (exit 1), jamais dans le checkout de Debussy. La fin du mode nu.
-2. La session de mise en place, démarrée après `init` : l'accès au Product, le README et le `CLAUDE.md` de l'instance.
-3. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+1. La session de mise en place, démarrée après `init` : l'accès au Product, le README et le `CLAUDE.md` de l'instance.
+2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
    tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
-4. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
+3. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
    après la fusion.
 
 ## Options écartées

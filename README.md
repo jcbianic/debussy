@@ -26,7 +26,7 @@ cd core && uv sync          # once: the three Python packages and the `debussy` 
 ```
 
 ```bash
-uv run debussy start        # everything: the ledger and its migrations, the gateway :3151, the console :3150 (http://127.0.0.1:3150)
+uv run debussy start        # everything, for an instance: the ledger and its migrations, the gateway :3151, the console :3150
 ```
 
 ```bash
@@ -52,7 +52,14 @@ Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload
 
 ### For an instance
 
-An instance is a repository of its own (ADR 0015): its `debussy.toml`, and Debussy as a dependency pinned to a version. Debussy is
+`debussy start` runs for an instance, found by `DEBUSSY_INSTANCE` or a `debussy.toml` from the working folder up. Where there is
+none, it offers on a terminal to create one in that folder: its name and its **Product**, the repository it moves forward
+(`owner/name`). The same, without starting: `debussy instance init [--name N] [--product OWNER/NAME] [--folder D]`. Debussy's
+checkout holds no instance: to run Debussy from it, start in an instance's folder (`mkdir ../demo && cd ../demo && uv run --project
+<checkout>/core debussy start`) or set `DEBUSSY_INSTANCE`.
+
+An instance is a repository of its own (ADR 0015): its `debussy.toml`, and Debussy as a dependency pinned to a version, which
+`instance init` writes in its `pyproject.toml`. Debussy is
 then installed, not checked out: `debussy start` lays the console's sources (they come in the `debussy-cli` wheel) out in the
 instance's state, `~/.local/state/debussy/<id>/console`, and installs and builds them there, once per version of Debussy.
 

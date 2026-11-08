@@ -1,12 +1,13 @@
 """The instance Debussy runs for (ADR 0015): its definition read from `debussy.toml`, found from a folder up, and where its state
 lives by default."""
 
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, about, debussy_version, find, read
+from debussy.kernel.instance import FILE, about, debussy_version, find, init, read
 from debussy.kernel.settings import Settings
 
 TOML = """
@@ -92,3 +93,43 @@ def test_settings_take_the_instance_the_environment_names_over_the_working_folde
 def test_without_an_instance_debussy_runs_bare_its_state_under_its_home(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": "/h"}, cwd=tmp_path)
     assert s.instance is None and s.runtime == Path("/h/runtime")
+
+
+# ---- the Product, and creating an instance
+
+
+def test_the_product_is_the_repository_the_instance_moves_forward(tmp_path):
+    assert read(define(tmp_path, TOML + 'product = "libon/Libon-Tempo"\n')).product == "libon/Libon-Tempo"
+    assert read(define(tmp_path)).product is None
+    with pytest.raises(DomainError, match="product"):
+        read(define(tmp_path, TOML + 'product = "not a repo"\n'))
+
+
+def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(tmp_path):
+    folder = tmp_path / "mauricio"
+    made = init(folder, "Mauricio Tempo", "libon/Libon-Tempo", debussy="0.3.0", upstream="https://example.org/debussy.git")
+    i = made.instance
+    assert (i.id, i.name, i.version, i.product, i.folder) == ("mauricio-tempo", "Mauricio Tempo", "0.1.0", "libon/Libon-Tempo", folder)
+    assert made.files == ["debussy.toml", "pyproject.toml"]
+    pin = tomllib.loads((folder / "pyproject.toml").read_text())
+    assert pin["project"]["name"] == "mauricio-tempo" and pin["project"]["dependencies"] == ["debussy-cli"]
+    src = pin["tool"]["uv"]["sources"]["debussy-cli"]
+    assert src == {"git": "https://example.org/debussy.git", "tag": "v0.3.0", "subdirectory": "core/cli"}
+    assert pin["tool"]["uv"]["package"] is False
+
+
+def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("# mine\n")
+    made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
+    assert made.files == ["debussy.toml"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    assert made.instance.id == "demo"
+    with pytest.raises(DomainError) as e:
+        init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "EXISTS")
+
+
+@pytest.mark.parametrize(("name", "product"), [("", "acme/app"), ("!!!", "acme/app"), ("Démo", ""), ("Démo", "acme")])
+def test_init_needs_a_name_and_a_product(tmp_path, name, product):
+    with pytest.raises(DomainError) as e:
+        init(tmp_path, name, product, debussy="0.0.0", upstream="u")
+    assert e.value.kind == Kind.INVALID and not (tmp_path / FILE).exists()
