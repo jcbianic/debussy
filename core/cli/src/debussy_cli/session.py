@@ -8,6 +8,9 @@
     debussy session tree [--name N] [--links] [--json]
         the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
         from the mother ↑ messages to her); --links prints each link word for word; without --name, the declared session
+    debussy session annotate [--name N] --title T [--json]
+        change a session's title (empty clears it); only the title. For the Director, its owner and the session itself;
+        without --name, the declared session. Prints `annotated <name> « <title> »`
     debussy session list [-a] [--status S] [--thread T] [--limit N] [--json]
         the open sessions, newest first (-a: closed ones too), then the capacity
     debussy session stop --name N [--reason R]
@@ -189,6 +192,23 @@ def _links(t: Tree, by_id: dict) -> list[str]:
 
 def _indent(text: str) -> str:
     return "\n".join("    " + line for line in text.rstrip().splitlines())
+
+
+@app.command()
+@guarded
+def annotate(
+    name: Name = "",
+    title: Annotated[str | None, typer.Option("--title", help="The new title, a few words on one line (empty clears it).")] = None,
+    as_json: Json = False,
+):
+    """Change a session's title: nothing else, and it never wakes the session."""
+    target = name or declared()
+    if not target:
+        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+    if title is None:
+        raise invalid("TITLE", "give --title (empty clears it)")
+    debussy = wiring.debussy()
+    output(debussy.sessions.annotate(target, title, caller_of(debussy)), as_json, lambda s: f"annotated {s.name} « {s.title} »")
 
 
 @app.command("list")

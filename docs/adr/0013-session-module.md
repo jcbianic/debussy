@@ -136,3 +136,7 @@ Settled with the Director once ownership was fixed (ticket #134). It changes D1-
 - Resident sessions and urgencies stay dropped (assumption 1).
 - **The code is not yet aligned**: the ledger still has `closed_at` and an `owner` that is the requester, and has no `archive`. They
   follow in the implementation of the Session brick.
+
+## Amendment (2026-11-08, the Director): annotate
+
+A sixth verb, `annotate(name, title)`, changes a session's **title** only: the role and the owner stay fixed at creation. Its rights are those of `tell`, `stop` and `archive` (the Director, the owner, the session itself). It never wakes the session, touches no run and no message, and works on an archived session too.

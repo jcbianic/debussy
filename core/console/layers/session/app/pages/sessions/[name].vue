@@ -3,9 +3,11 @@
 definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
 const route = useRoute();
 const key = computed(() => String(route.params.name));
-const { ready, data, error, draft, failure, busy, live, thread, send, stop, close } = useSession(key);
-const { ready: treeReady, shown, layout, pairs, view } = useSessionTree(key);
+const { ready, data, error, draft, failure, busy, live, thread, send, stop, close, annotate } = useSession(key);
+const { ready: treeReady, refresh: refreshTree, shown, layout, pairs, view } = useSessionTree(key);
 await Promise.all([ready, treeReady]);
+
+const retitle = async (title: string) => { if (await annotate(title)) await refreshTree(); };
 
 // L'arbre : la paire choisie (le premier lien d'abord) et le message cliqué ; sur un écran étroit le panneau est une feuille que le clic
 // ouvre, et que × ou Échap ferment.
@@ -27,7 +29,10 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
     <template v-else-if="data">
       <BasePageHeader>
         <template #title>{{ data.session.name }}</template>
-        <template #meta><SessionMeta :session="data.session" /></template>
+        <template #meta>
+          <SessionTitle :title="data.session.title" :busy="busy" :failure="failure" @save="retitle" />
+          <SessionMeta :session="data.session" />
+        </template>
         <template #actions><SessionActions :session="data.session" :busy="busy" @stop="stop" @close="close" /></template>
       </BasePageHeader>
 

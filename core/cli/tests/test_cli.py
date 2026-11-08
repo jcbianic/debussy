@@ -394,3 +394,27 @@ def test_a_session_alone_is_a_tree_of_one(world, monkeypatch):
     start(world, "solo")
     out = invoke(world, monkeypatch, "session", "tree", "--name", "solo").output.splitlines()
     assert out[0].startswith("solo ") and "↓" not in out[0] and out[1] == "-- 1 session, 1 run, $0.00, 1 en cours"
+
+
+# ---- annotate
+
+
+def test_annotate_prints_and_changes_the_title(world, monkeypatch):
+    start(world, "alpha")
+    r = invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "Le nouveau titre")
+    assert r.exit_code == 0 and r.output.strip() == "annotated alpha « Le nouveau titre »"
+    assert world.sessions.get("alpha").session.title == "Le nouveau titre"
+    assert json.loads(invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "", "--json").output)["title"] == ""
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "alpha").exit_code == 2  # --title is needed
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "x" * 121).exit_code == 2
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "ghost", "--title", "x").exit_code == 1
+
+
+def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refused(world, monkeypatch):
+    a, b = start(world, "alpha"), start(world, "beta")
+    r = invoke(world, monkeypatch, "session", "annotate", "--title", "moi", env={"DEBUSSY_SESSION_ID": a.session})
+    assert r.exit_code == 0 and world.sessions.get("alpha").session.title == "moi"
+    r = invoke(world, monkeypatch, "session", "annotate", "--name", "beta", "--title", "intrus", env={"DEBUSSY_SESSION_ID": a.session})
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output and world.sessions.get("beta").session.title == ""
+    assert b.name == "beta"
+    assert invoke(world, monkeypatch, "session", "annotate", "--title", "x").exit_code == 3  # no session to speak of

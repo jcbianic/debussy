@@ -72,3 +72,11 @@
   .tree[data-open] .linkpanel { display: flex; }
   .linkpanel__close { display: block; }
 }
+
+/* SessionTitle : le titre d'une session sous son nom, et son édition sur place. */
+.sess-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; }
+.sess-title__text { font-size: 15px; color: var(--sk-ink); }
+.sess-title__text[data-empty] { color: var(--sk-ink3); font-style: italic; }
+.sess-title__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(560px, 100%); }
+.sess-title__input { flex: 1; min-width: 200px; }
+.sess-title__failure { color: var(--sk-bad); font-size: 13px; }

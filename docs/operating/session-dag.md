@@ -243,8 +243,7 @@ Retenue après prototype (variante C) : une **ligne de vie par session**, le tem
 1. **Module privé de Session, pas brique** : oui (« go pour le plan ») ; ADR 0015.
 2. **L'arbre suit le propriétaire** : la recommandation est prise par défaut (une session créée pour une carte est à la carte) ; à
    revoir avec la brique Carte.
-3. **Titre et rôle** : donnés à la création (`--title`, `--role`). Le verbe `annotate` (changer le titre après coup) n'est **pas** dans
-   cette tranche : il attend la réponse du Directeur, puisqu'il amende la liste des verbes de l'ADR 0013.
+3. **Titre et rôle** : donnés à la création (`--title`, `--role`) ; le titre peut ensuite changer par le verbe `annotate` (accepté par le Directeur, 2026-11-08 : un sixième verbe, amendement de l'ADR 0013). Le rôle reste fixé à la création, comme le propriétaire.
 4. **Le retour automatique** : hors de cette tranche, un ticket et un ADR à part.
 5. **Rendu** : la séquence (variante C), le panneau à côté ; le CLI `debussy session tree` (le nom du CLI est `session`, au singulier,
    comme ses autres verbes).
@@ -259,3 +258,4 @@ Retenue après prototype (variante C) : une **ligne de vie par session**, le tem
    leurs tests.
 3. **Console** : la section « Arbre » en séquence, le panneau du lien à côté ; tests `node --test`, et un e2e où le faux `claude`
    (`console/e2e/fake-claude.py`) crée une sous-session.
+4. **`annotate`** : le verbe qui change le titre d'une session (`debussy session annotate`, `POST /sessions/{key}/annotate`, une édition du titre dans l'en-tête de la page) : le domaine (`Sessions.annotate`, les droits du Directeur, du propriétaire et de la session elle-même, un événement `annotate`), le CLI, la passerelle, la console.

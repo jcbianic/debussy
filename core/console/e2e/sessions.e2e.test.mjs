@@ -212,4 +212,19 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("the title is edited from the page header and the tree shows the new one", async () => {
+  await page.goto(`${BASE}/sessions/sous-a`);
+  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Tranche A : le store");
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "Tranche A, revue");
+  await page.click("[data-test=title-save]");
+  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Tranche A, revue");
+  await page.locator("[data-test=tree]").waitFor();
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A, revue/);
+  await page.click("[data-test=title-edit]");
+  await page.fill("[data-test=title-input]", "");
+  await page.click("[data-test=title-save]");
+  await page.getByText("sans titre").waitFor();
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

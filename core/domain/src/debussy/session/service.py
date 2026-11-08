@@ -6,6 +6,7 @@
   list(status=, closed=)                 the sessions, with the capacity (live runs, the cap, what waits)
   stop(key, caller, reason)              kill the live run (the session stays, resumable); a reason also closes it (its name is free again)
   sweep()                                the pass: settle runs whose process ended, deliver what waits
+  annotate(key, title, caller)           change its title (only the title; never wakes it, works on a closed one)
   tree(key)                              the family of a session: its root, every sub-session below, who said what to whom
 
 `tell` outcomes: `started` (new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the message
@@ -74,6 +75,25 @@ class Sessions:
                     self._store.save_session(d.close(self._need(s.id), at, caller, reason))
                 self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
             return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "", closed=bool(reason))
+
+    def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
+        """The session's title changed (empty clears it): for the Director, its owner and the session itself. Touches no run and no
+        message, wakes nothing; a closed session can be retitled."""
+        with self._lock:
+            s = self._need(key)
+            at = self._clock()
+            if not d.may_annotate(s, caller):
+                with self._store.transaction():
+                    self._store.log(Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"))
+                raise refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
+            title = title.strip()
+            if not d.valid_title(title):
+                raise invalid("TITLE", f"titre invalide : une ligne, {d.TITLE_MAX} caractères au plus")
+            with self._store.transaction():
+                self._store.save_session(replace(s, title=title))
+                self._store.log(Event(at, caller, "annotate", s.id, detail=title))
+            s = self._need(s.id)
+            return self._view(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id))
 
     def sweep(self) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""

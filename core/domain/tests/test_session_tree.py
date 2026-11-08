@@ -154,3 +154,70 @@ def test_a_bound_cuts_the_tree_and_says_so(world, monkeypatch):
     t = world.sessions.tree("card")
     assert t.partial and [s.name for s in t.sessions] == ["card", "kid-0"]
     assert {m.session for m in t.messages} <= {s.id for s in t.sessions}
+
+
+# ---- annotate
+
+
+def test_annotate_changes_the_title_only_and_logs_it(world):
+    import pytest
+
+    from debussy.kernel.errors import DomainError
+
+    say(world, "alpha", "x", cwd="/w", role="po", title="avant")
+    runs_before = world.sessions.get("alpha").runs
+    v = world.sessions.annotate("alpha", "  après  ")
+    assert (v.title, v.role, v.name) == ("après", "po", "alpha")
+    d = world.sessions.get("alpha")
+    assert d.session.title == "après" and d.runs == runs_before and len(d.messages) == 1
+    assert len(world.agent.launches) == 1  # nothing was woken
+    [e] = [e for e in world.store.events(v.id) if e.verb == "annotate"]
+    assert (e.detail, e.actor, e.outcome) == ("après", DIRECTOR, "ok")
+    assert world.sessions.annotate("alpha", "").title == ""  # empty clears it
+    with pytest.raises(DomainError):
+        world.sessions.annotate("ghost", "x")
+
+
+def test_the_owner_and_the_session_itself_may_annotate_a_stranger_may_not(world):
+    import pytest
+
+    from debussy.kernel.caller import engine
+    from debussy.kernel.errors import DomainError, Kind
+
+    mother = say(world, "mother", "x", cwd="/w")
+    kid = say(world, "kid", "x", session_of(mother), cwd="/w")
+    stranger = say(world, "stranger", "x", cwd="/w")
+    assert world.sessions.annotate("kid", "par la mère", session_of(mother)).title == "par la mère"
+    assert world.sessions.annotate("kid", "par elle-même", session_of(kid)).title == "par elle-même"
+    assert world.sessions.annotate("kid", "par le Directeur").title == "par le Directeur"
+    for who in (session_of(stranger), engine("sweep")):
+        with pytest.raises(DomainError) as e:
+            world.sessions.annotate("kid", "intrus", who)
+        assert e.value.kind == Kind.REFUSED and e.value.code == "NOT_YOURS"
+    assert world.sessions.get("kid").session.title == "par le Directeur"
+    assert [e.outcome for e in world.store.events(kid.session) if e.verb == "annotate"] == ["ok", "ok", "ok", "refused", "refused"]
+    with pytest.raises(DomainError):  # a child does not retitle her mother
+        world.sessions.annotate("mother", "x", session_of(kid))
+
+
+def test_a_title_is_one_short_line(world):
+    import pytest
+
+    from debussy.kernel.errors import DomainError, Kind
+
+    say(world, "alpha", "x", cwd="/w")
+    for bad in ("deux\nlignes", "x" * 121):
+        with pytest.raises(DomainError) as e:
+            world.sessions.annotate("alpha", bad)
+        assert e.value.kind == Kind.INVALID
+    assert world.sessions.annotate("alpha", "x" * 120).title == "x" * 120
+
+
+def test_an_archived_session_can_be_retitled_and_stays_asleep(world):
+    say(world, "alpha", "x", cwd="/w")
+    world.sessions.stop("alpha", reason="fini")
+    launches = len(world.agent.launches)
+    v = world.sessions.annotate("alpha", "rangée")
+    assert v.title == "rangée" and v.closed
+    assert len(world.agent.launches) == launches and world.sessions.get("alpha").session.status == "stopped"
+    assert world.sessions.tree("alpha").sessions[0].title == "rangée"  # the tree shows it on the next read

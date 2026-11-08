@@ -160,3 +160,14 @@ def test_the_tree_of_a_session_is_its_family_from_the_root(world):
 
 def test_the_tree_of_a_session_that_does_not_exist_is_a_404(world):
     assert client(world).get("/sessions/ghost/tree").status_code == 404
+
+
+def test_annotate_changes_the_title_and_maps_its_errors(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "alpha", "text": "x", "cwd": "/w"})
+    r = c.post("/sessions/alpha/annotate", json={"title": "Un titre"})
+    assert r.status_code == 200 and r.json()["title"] == "Un titre" and r.json()["name"] == "alpha"
+    assert c.get("/sessions/alpha").json()["session"]["title"] == "Un titre"
+    assert c.post("/sessions/alpha/annotate", json={"title": ""}).json()["title"] == ""
+    assert c.post("/sessions/alpha/annotate", json={"title": "a\nb"}).status_code == 422
+    assert c.post("/sessions/ghost/annotate", json={"title": "x"}).status_code == 404

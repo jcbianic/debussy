@@ -5,6 +5,7 @@ POST /sessions                        {name?, text, cwd?, model?, effort?, threa
 GET  /sessions/{key}?steps=N          one session
 GET  /sessions/{key}/tree             its family: the root, every sub-session below, who said what to whom
 POST /sessions/{key}/messages         {text}  tell an existing session
+POST /sessions/{key}/annotate         {title}  change its title (only the title)
 POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Detail, Listing, Start, Stop, Stopped, Tell, Told, Tree
+from debussy.session import Detail, Listing, SessionView, Start, Stop, Stopped, Tell, Told, Tree
 
 
 class NewSession(BaseModel):
@@ -26,6 +27,10 @@ class NewSession(BaseModel):
     model: str = ""
     effort: str = ""
     thread: str = ""
+
+
+class Annotate(BaseModel):
+    title: str = ""  # empty clears it
 
 
 class Say(BaseModel):
@@ -55,6 +60,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say):
         return bricks().sessions.tell(Tell(name=key, text=body.text), DIRECTOR)
+
+    @r.post("/{key}/annotate", response_model=SessionView)
+    def annotate_session(key: str, body: Annotate):
+        return bricks().sessions.annotate(key, body.title, DIRECTOR)
 
     @r.post("/{key}/stop", response_model=Stopped)
     def stop_session(key: str, body: Stop = Stop()):

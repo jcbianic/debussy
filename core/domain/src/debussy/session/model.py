@@ -22,6 +22,7 @@ ENDED = ("done", "failed", "stopped", "lost")
 SESSION_STATUSES = ("held", *RUN_STATUSES)
 MESSAGE_STATES = ("pending", "delivered")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+TITLE_MAX = 120  # a title is a few words on one line
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # Claude Code's `--effort`; empty is Claude's own default
 
 
@@ -121,6 +122,19 @@ class Event:
     run: str = ""
     outcome: str = "ok"
     detail: str = ""
+
+
+def may_annotate(entry: SessionEntry, caller: Caller) -> bool:
+    """Who may retitle a session: the Director, its owner, the session itself (not another session, not the engine)."""
+    if caller.kind == "director":
+        return True
+    return caller.kind == "session" and (
+        caller.session == entry.id or (entry.owner.kind == "session" and entry.owner.session == caller.session)
+    )
+
+
+def valid_title(title: str) -> bool:
+    return len(title) <= TITLE_MAX and "\n" not in title and "\r" not in title
 
 
 def close(entry: SessionEntry, at: str, by: Caller, reason: str = "") -> SessionEntry:
