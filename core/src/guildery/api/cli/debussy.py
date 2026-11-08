@@ -32,7 +32,7 @@ SessionError's: 0 done, 1 not found, 2 invalid, 3 refused (the caller waits), 4 
 them all). The guards are a supervisor's: `session stop`, a `session tell` with START OPTIONS or `--fresh`, `mail send` and `switch
 improve-where` are 3 for a tm-*, boardmaster or dispatch-* caller (a plain `tell` is open: Sessions.tell guards the sender).
 
-`main(argv, home=…)` is the entry `bin/lib/pyrun` calls; `sessions`, `ledger`, `journal`, `supervision`, `verbs`, `postmortems` and
+`main(argv, home=…)` is the entry `bin/lib/pyrun` calls; `sessions`, `journal`, `supervision`, `verbs`, `postmortems` and
 `mail` are the services, for a test.
 """
 from __future__ import annotations
@@ -67,12 +67,12 @@ _mount()
 
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None, out: TextIO | None = None,
-         err: TextIO | None = None, sessions=None, ledger=None, ancestors: Callable[[], Iterable[str]] | None = None,
+         err: TextIO | None = None, sessions=None, ancestors: Callable[[], Iterable[str]] | None = None,
          journal=None, supervision=None, verbs=None, postmortems=None, mail=None) -> int:
     """Run `debussy` on `argv` and return its exit code (the control plane's, see the module doc). The services are a test's."""
     out, err = out or sys.stdout, err or sys.stderr
     argv = list(argv) or ["--help"]   # a bare `debussy` is the help (click's no_args_is_help exits 2)
     services = {k: v for k, v in (("journal", journal), ("supervision", supervision), ("verbs", verbs),
                                   ("postmortems", postmortems), ("mail", mail)) if v is not None}
-    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions, ancestors, ledger, tuple(argv), services)
+    obj = Ctx(Path(home), dict(os.environ if environ is None else environ), out, err, sessions, ancestors, tuple(argv), services)
     return _root.run(app, argv, obj)

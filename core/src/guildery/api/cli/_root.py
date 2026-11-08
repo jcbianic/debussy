@@ -19,7 +19,6 @@ import pydantic
 import typer
 
 if TYPE_CHECKING:
-    from guildery.service.session_ledger import SessionLedger
     from guildery.service.sessions import Sessions
 
 
@@ -42,7 +41,6 @@ class Ctx:
     err: TextIO
     sessions: Optional["Sessions"] = None
     ancestors: Optional[Callable[[], Iterable[str]]] = None   # the caller's ancestor session ids; a test's, else /proc
-    reader: Optional["SessionLedger"] = None
     argv: tuple = ()   # the words of the call, as given: the guard looks for a help flag in them
     services: Optional[dict] = None   # a test's other services by name: journal, supervision, verbs, postmortems, mail
 
@@ -51,13 +49,6 @@ class Ctx:
             from guildery.service.sessions import Sessions
             self.sessions = Sessions.for_tree(self.home, self.environ, warn=lambda text: print(text, file=self.err))
         return self.sessions
-
-    def ledger(self) -> "SessionLedger":
-        """The session ledger, to read (an absent file is an empty ledger)."""
-        if self.reader is None:
-            from guildery.service.session_ledger import SessionLedger
-            self.reader = SessionLedger.for_tree(self.home, self.environ, readonly=True)
-        return self.reader
 
     def service(self, name: str) -> Any:
         """The service a test gave under `name`, else None (the caller builds the real one)."""
