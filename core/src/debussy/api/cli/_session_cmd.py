@@ -99,8 +99,8 @@ def tell(
     context: Annotated[Optional[str], typer.Option("--context", help="START: the production board whose roles block it is read on.")] = None,
     board: Annotated[Optional[str], typer.Option("--board", help="START: the product board of a card.")] = None,
     cloud: Annotated[bool, typer.Option("--cloud", help="START: a run in Claude Code's cloud.")] = False,
-    force: Annotated[bool, typer.Option("--force", help="START: lift the soft gates (never a PAUSE, NO_BUILD, NO_IMPROVE or the pool).")] = False,
-    force_unknown: Annotated[bool, typer.Option("--force-unknown", help="START: go on even when the quota is unknown.")] = False,
+    force: Annotated[bool, typer.Option("--force", help="Lift the soft gates (never a PAUSE, NO_BUILD, NO_IMPROVE or the pool).")] = False,
+    force_unknown: Annotated[bool, typer.Option("--force-unknown", help="Go on even when the quota is unknown.")] = False,
 ) -> None:
     """Say something to a session: it starts (START options, NAME new), resumes (idle), is queued (a run goes) or is held (a gate).
     Prints `<outcome> <session> <run>`; held is exit 0, the engine delivers it."""
@@ -108,7 +108,7 @@ def tell(
     given = {k: v for k, v in (("role", role), ("cwd", cwd), ("model", model), ("effort", effort), ("budget", budget),
                                ("alert_usd", alert_usd), ("tools", tools), ("thread", thread), ("release", release), ("dept", dept),
                                ("context", context), ("board", board)) if v is not None}
-    given |= {k: True for k, v in (("cloud", cloud), ("force", force), ("force_unknown", force_unknown)) if v}
+    given |= {k: True for k, v in (("cloud", cloud),) if v}   # --force and --force-unknown are gates' flags, for a resume as much as a start
     if item:
         given["items"] = tuple(item)
     if given or fresh:
@@ -116,7 +116,7 @@ def tell(
     req = Tell(name=name, text=_text(text, prompt_file), fresh=fresh, awaited=not no_await)
     start = Start(**given) if given else None
     _refresh_quota(c.home, c.environ)
-    told = c.svc().tell(req.name, req.text, start=start, fresh=req.fresh, awaited=req.awaited)
+    told = c.svc().tell(req.name, req.text, start=start, fresh=req.fresh, awaited=req.awaited, force=force, force_unknown=force_unknown)
     c.out.write(f"{told.outcome} {told.session} {told.run}".rstrip() + "\n")
 
 

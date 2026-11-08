@@ -240,6 +240,15 @@ class Refused(Case):
         self.refused("review-1", "quota-unknown")
         self.assertEqual(self.start("review-2", force_unknown=True).outcome, "started")
 
+    def test_an_unknown_quota_also_stops_a_resume_unless_forced(self):
+        first = self.start("review@t4", role="review")   # a name with a thread: not a one-shot, it stays open
+        self.end(first, result="ok")
+        self.build(usage={"fetched_at": NOW.timestamp() - 7200})   # the quota is unknown from now on
+        with self.assertRaises(SessionError) as c:
+            self.svc.tell("review@t4", "again")
+        self.assertEqual((c.exception.code, c.exception.cause), (3, "quota-unknown"))
+        self.assertEqual(self.svc.tell("review@t4", "again", force_unknown=True).outcome, "resumed")
+
 
 class Names(Case):
     def test_an_unknown_name_is_1_and_a_typo_starts_nothing(self):

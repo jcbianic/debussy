@@ -309,7 +309,7 @@ class Core:
         return Told("queued", entry.id, latest.id if latest else "", latest.n if latest else 0)
 
     def deliver(self, session: str, *, message: Optional[Message] = None, force: bool = False, queued: bool = True,
-                draining: bool = False) -> Told:
+                draining: bool = False, force_unknown: bool = False) -> Told:
         """See the module's docstring. A closed session takes nothing, unless it was closed with drain (its accepted messages
         are read: `draining`, or its closure note)."""
         entry = self._db.session(session)
@@ -331,7 +331,8 @@ class Core:
                     self._event("message.queue", entry.id, runs[-1].id)
                 return Told("queued", entry.id, runs[-1].id, runs[-1].n)
             awaited = force or any(m.awaited for m in self._db.messages.pending(entry.id)) or bool(message and message.awaited)
-            ask = replace(self._ask(entry, force=awaited and not queued, queued=queued), closed=entry.closed and not drain)
+            ask = replace(self._ask(entry, force=awaited and not queued, force_unknown=force_unknown and not queued, queued=queued),
+                          closed=entry.closed and not drain)
             verdict = session_gates.admit(ask, replace(self.facts(), role_state=state))
             if isinstance(verdict, Refused):
                 refused = verdict

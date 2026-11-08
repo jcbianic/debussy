@@ -156,7 +156,8 @@ class Sessions:
 
     # ------------------------------------------------------------------ tell
 
-    def tell(self, name: str, text: str, *, start: Optional[Start] = None, fresh: bool = False, awaited: bool = True) -> Told:
+    def tell(self, name: str, text: str, *, start: Optional[Start] = None, fresh: bool = False, awaited: bool = True,
+             force: bool = False, force_unknown: bool = False) -> Told:
         self._writable()
         if not text.strip():
             raise SessionError("empty message", 2)
@@ -168,7 +169,7 @@ class Sessions:
         if entry is None:
             if start is None:
                 raise SessionError(f"no session {name}: give the start options (a role) to start one", 1)
-            return self._start(name, text, start, sender, awaited)
+            return self._start(name, text, start, sender, awaited, force=force, force_unknown=force_unknown)
         if entry.closed:
             core.refused("tell", entry.id, "CLOSED", "closed")
             raise SessionError(f"refusing to tell {entry.name or entry.id[:8]}: session fermée "
@@ -179,7 +180,8 @@ class Sessions:
                 raise SessionError(f"session {entry.name or entry.id[:8]} is running (run {latest.id[:8]}): tell it, or stop it first", 4)
             if not entry.name:
                 raise SessionError("fresh: only a named session can be opened again under its name", 2)
-            return self._start(entry.name, text, start or _start_of(entry), sender, awaited, supersede=entry.id)
+            return self._start(entry.name, text, start or _start_of(entry), sender, awaited, supersede=entry.id,
+                               force=force, force_unknown=force_unknown)
         if start is not None:
             raise SessionError(f"session {entry.name or entry.id[:8]} exists: options apply at start only (fresh=True to open a new one)", 2)
         message = Message(entry.id, self._now(), sender, text, awaited)
@@ -187,16 +189,17 @@ class Sessions:
             core.stop_run(latest.id, "a message was sent into the cloud session: the next run watches it")
         elif core.going(latest):
             return core.queue(entry, text, sender, awaited=awaited)
-        return core.deliver(entry.id, message=message, force=awaited, queued=False)
+        return core.deliver(entry.id, message=message, force=awaited or force, queued=False, force_unknown=force_unknown)
 
-    def _start(self, name: str, text: str, start: Start, sender: str, awaited: bool, supersede: str = "") -> Told:
+    def _start(self, name: str, text: str, start: Start, sender: str, awaited: bool, supersede: str = "", *,
+               force: bool = False, force_unknown: bool = False) -> Told:
         try:
             session_life.parse_name(name)
         except ValueError as e:
             raise SessionError(str(e), 2) from e
         entry, prefix, suffix = self._core.draft(name, start, self._caller)
-        return self._core.open(entry, prefix + text.rstrip("\n") + suffix, sender, awaited=awaited, force=start.force,
-                               force_unknown=start.force_unknown, supersede=supersede)
+        return self._core.open(entry, prefix + text.rstrip("\n") + suffix, sender, awaited=awaited, force=start.force or force,
+                               force_unknown=start.force_unknown or force_unknown, supersede=supersede)
 
     def _sender(self) -> str:
         """The derived sender; a supervisor's session (the environment's run or session naming one in the ledger) never speaks

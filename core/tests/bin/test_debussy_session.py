@@ -97,11 +97,19 @@ class Tell(Cli):
         self.assertEqual(code, 4, err)
 
     def test_options_without_a_role_are_2(self):
-        for flag in (("--cwd", "/w"), ("--cloud",), ("--force",), ("--item", "pr-1")):
+        for flag in (("--cwd", "/w"), ("--cloud",), ("--item", "pr-1")):
             with self.subTest(flag=flag):
                 code, out, err = self.cli("session", "tell", "--name", "review-10", *flag, "go")
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("role", err)
+        self.assertEqual(len(self.agent.launches), 0)
+
+    def test_the_gate_flags_are_no_start_options(self):
+        """--force and --force-unknown are about the gates, for a resume as much as for a start: alone they start nothing (1)."""
+        for flag in ("--force", "--force-unknown"):
+            code, out, err = self.cli("session", "tell", "--name", "review-11", flag, "go")
+            self.assertEqual((code, out), (1, ""), flag)
+            self.assertIn("give the start options", err)
         self.assertEqual(len(self.agent.launches), 0)
 
     def test_bad_values_are_2(self):
