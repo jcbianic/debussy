@@ -372,17 +372,27 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   assert.equal(await open.count(), 0);
 });
 
-test("the skin is chosen in the header and remembered", async () => {
+test("the skin and the mode are chosen at the foot of the sidebar, not in the header, and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
+  assert.equal(await page.locator(".topbar [data-test=skin], .topbar [data-test=mode]").count(), 0);
   assert.equal(await skin(), "strip");
-  await page.locator("[data-test=skin]").getByRole("button", { name: "Partition" }).click();
+  const choose = async (group, name) => {
+    if (!(await page.locator(`[data-test=${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
+    await page.locator(`[data-test=${group}]`).getByRole("button", { name }).click();
+  };
+  await choose("skin", "Partition");
   await page.waitForFunction(() => document.documentElement.dataset.skin === "partition");
+  await choose("mode", "Sombre");
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   await page.reload();
   await page.locator("#rail").waitFor();
   assert.equal(await skin(), "partition");
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.notEqual(ground, "rgba(0, 0, 0, 0)");
-  await page.locator("[data-test=skin]").getByRole("button", { name: "Strip" }).click();
+  await choose("skin", "Strip");
+  await choose("mode", "Auto");
+  await page.keyboard.press("Escape");
 });
 
 test("a session created without a name gets one, with the chosen model and effort", async () => {

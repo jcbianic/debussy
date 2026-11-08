@@ -1,4 +1,4 @@
-// La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin, utilisés par le layout seul (il les passe en props) ;
+// La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin et mode, utilisés par le layout seul (il les passe en props) ;
 // et le panneau du rail d'une page : AppPage le déclare (useAsideClaim), le layout en tient le comportement et montre son bouton.
 export const useSidebar = () => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
@@ -67,4 +67,11 @@ export function useSkin() {
   const skin = computed<SkinId>({ get: () => skinOr(stored.value), set: (v) => (stored.value = skinOr(v)) });
   useHead({ htmlAttrs: { "data-skin": skin } });
   return { skin, skins: SKINS };
+}
+
+/** Le mode clair, sombre ou celui du système : @nuxtjs/color-mode le mémorise et le pose sur <html>. */
+export function useMode() {
+  const colorMode = useColorMode();
+  const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });
+  return { mode, modes: MODES };
 }

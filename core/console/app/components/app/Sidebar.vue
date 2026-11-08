@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La barre latérale de la V2 (marque, repli, navigation). Présentateur : les entrées viennent des briques par le layout, l'état de repli
-// et de tiroir aussi, et `tag`, un mot posé sur la marque (une instance de dev : « dev ») ; elle ne fait qu'émettre `toggle` (replier,
-// déplier) et `close` (fermer le tiroir).
+// La barre latérale de la V2 (marque, repli, navigation, et à son pied le slot `foot` : l'apparence). Présentateur : les entrées viennent
+// des briques par le layout, l'état de repli et de tiroir aussi, et `tag`, un mot posé sur la marque (une instance de dev : « dev ») ;
+// elle ne fait qu'émettre `toggle` (replier, déplier) et `close` (fermer le tiroir).
 defineProps<{ items: NavItem[]; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string }>();
 defineEmits<{ toggle: []; close: [] }>();
 </script>
@@ -30,5 +30,7 @@ defineEmits<{ toggle: []; close: [] }>();
         </NuxtLink>
       </UTooltip>
     </nav>
+
+    <div v-if="$slots.foot" class="rail__foot"><slot name="foot" /></div>
   </aside>
 </template>
