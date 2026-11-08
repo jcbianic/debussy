@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThread, emptyNewSession, filterSessions, isNarrowed, isOngoing, isRunning, statusTone, type Detail, type RunView, type SessionStatus, type SessionView } from "./sessions.ts";
+import { emptyNewSession, filterSessions, isNarrowed, isOngoing, isRunning, statusTone, type SessionStatus, type SessionView } from "./sessions.ts";
 
 test("statusTone groups the statuses by what they mean", () => {
   assert.equal(statusTone("running"), "active");
@@ -74,30 +74,4 @@ test("the search looks in name, id, owner, role, thread and folder, ignoring cas
 
 test("the filters combine", () => {
   assert.deepEqual(filterSessions(all, { query: "alpha", status: "ongoing" }).map((x) => x.name), ["beta"]);
-});
-
-const detail = (o: Partial<Detail>): Detail => ({ session: s({}), runs: [], messages: [], steps: [], ...o });
-const msg = (id: number, at: string, body: string, state: "pending" | "delivered" = "delivered") => ({ id, at, sender: "director", body, state, run: "" });
-const run = (n: number, at: string, result: string, o: Partial<RunView> = {}): RunView =>
-  ({ id: `r${n}`, n, status: "done", started_at: at, ended_at: at, cost_usd: 0, turns: 1, result, stop_reason: "", ...o });
-
-test("the thread interleaves messages and run results by time", () => {
-  const d = detail({
-    messages: [msg(1, "2026-11-08T10:00:00Z", "un"), msg(2, "2026-11-08T10:00:10Z", "deux", "pending")],
-    runs: [run(1, "2026-11-08T10:00:05Z", "réponse 1"), run(2, "2026-11-08T10:00:20Z", "")],
-  });
-  assert.deepEqual(buildThread(d).map((e) => [e.who, e.body]), [["director", "un"], ["run 1", "réponse 1"], ["director", "deux"]]);
-  assert.equal(buildThread(d)[2]!.state, "pending");
-});
-
-test("a message comes before the result stamped at the same second", () => {
-  const d = detail({ messages: [msg(1, "t", "q")], runs: [run(1, "t", "a")] });
-  assert.deepEqual(buildThread(d).map((e) => e.kind), ["message", "result"]);
-});
-
-test("an empty session has an empty thread", () => assert.deepEqual(buildThread(detail({})), []));
-
-test("a run stopped without a result shows the stop and its reason in the thread", () => {
-  const d = detail({ runs: [run(1, "a", "", { status: "stopped", stop_reason: "fausse piste" }), run(2, "b", "", { status: "stopped" }), run(3, "c", "")] });
-  assert.deepEqual(buildThread(d).map((e) => e.body), ["arrêté : fausse piste", "arrêté"]);
 });

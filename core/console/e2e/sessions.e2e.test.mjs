@@ -48,6 +48,8 @@ after(async () => {
   if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
+// The answer is also in the rail ("Résultat"): look for it in the thread.
+const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
@@ -74,7 +76,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL("**/sessions/demo");
-  await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -114,8 +116,59 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await page.waitForURL("**/sessions/demo");
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
-  await page.getByText("Réponse à : deuxième message").waitFor({ timeout: 20000 });
-  assert.equal(await page.locator("[data-test=thread] li").count(), 4);
+  await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
+});
+
+test("the tool calls of the latest run are folded in its answer, and unfold on a click", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  const tools = page.locator("[data-test=tools]");
+  await tools.waitFor();
+  assert.match(await tools.innerText(), /2 appels d'outils/);
+  assert.match(await tools.innerText(), /Read, Bash/);   // the summary, while folded
+  assert.equal(await page.locator("[data-test=tool]").count(), 0);
+  await tools.getByRole("button", { name: /2 appels d'outils/ }).click();
+  assert.equal(await page.locator("[data-test=tool]").count(), 2);
+  await page.locator("[data-test=tool]").first().getByRole("button").click();
+  await page.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+});
+
+test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=runnav]").waitFor();
+  const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 2");   // the bottom is the last run
+  assert.ok(await gap() < 40, "the latest message is at the bottom");
+  await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
+});
+
+test("the rail folds as a whole and section by section", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=env]").waitFor();
+  assert.match(await page.locator("[data-test=metrics]").innerText(), /coût/i);
+  await page.getByRole("button", { name: "Tout replier" }).click();
+  await page.locator("[data-test=env]").waitFor({ state: "hidden" });
+  await page.locator("[data-test=metrics]").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Environnement" }).click();
+  await page.locator("[data-test=env]").waitFor();   // one section back, the other still folded
+  assert.equal(await page.locator("[data-test=metrics]").isVisible(), false);
+  await page.getByRole("button", { name: "Tout déplier" }).click();
+  await page.locator("[data-test=metrics]").waitFor();
+});
+
+test("a page opened while a run is live hydrates without error and shows the run going", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.fill("[data-test=message]", "un run un peu long [lent]");
+  await page.click("button:has-text('Envoyer')");
+  await page.locator(".bubble__typing").waitFor();
+  const before = errors.length;
+  await page.reload();   // the duration of a live run is computed from the clock: server and browser must agree
+  await page.locator(".bubble__typing").waitFor();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(errors.slice(before), []);
+  await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
+  await page.locator(".bubble__typing").waitFor({ state: "hidden" });
 });
 
 test("an unknown session says so", async () => {
@@ -177,8 +230,8 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
-  await page.getByText("Réponse à : sans nom").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("[data-test=meta]").innerText(), /opus · high/);
+  await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

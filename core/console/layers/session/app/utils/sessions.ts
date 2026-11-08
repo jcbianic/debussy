@@ -59,18 +59,3 @@ export function filterSessions(all: SessionView[], o: Filter): SessionView[] {
 export function isNarrowed(all: SessionView[], o: Filter): boolean {
   return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showArchived && all.length > 0);
 }
-
-export type Entry = { at: string; who: string; body: string; kind: "message" | "result"; state?: string };
-
-/** Ce qu'un run a rendu : son résultat, ou, s'il a été arrêté sans résultat, l'arrêt et sa raison. */
-function outcome(r: RunView): string {
-  if (r.result || r.status !== "stopped") return r.result;
-  return r.stop_reason ? `arrêté : ${r.stop_reason}` : "arrêté";
-}
-
-/** L'échange d'une session : ses messages et ce que chaque run a rendu, dans l'ordre du temps (à égalité, le message d'abord). */
-export function buildThread(d: Detail): Entry[] {
-  const msgs = d.messages.map((m): Entry => ({ at: m.at, who: m.sender, body: m.body, kind: "message", state: m.state }));
-  const results = d.runs.filter((r) => outcome(r)).map((r): Entry => ({ at: r.ended_at ?? r.started_at, who: `run ${r.n}`, body: outcome(r), kind: "result" }));
-  return [...msgs, ...results].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === "message" ? -1 : 1));
-}
