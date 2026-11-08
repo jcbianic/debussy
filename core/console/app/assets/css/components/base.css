@@ -69,7 +69,7 @@
 /* BaseDisclosure : un détail replié que l'on déplie ; `data-dense` pour une ligne dans une liste. */
 .disclosure__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .disclosure__head:hover { color: var(--sk-ink); }
-.disclosure__label { flex: none; }
+.disclosure__label { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .disclosure__hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11.5px; }
 .disclosure__body { margin: 2px 0 6px; padding-left: 14px; }
 .disclosure[data-dense] .disclosure__label { color: var(--sk-ink); font-weight: 600; }
