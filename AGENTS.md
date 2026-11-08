@@ -79,9 +79,9 @@ nuxt typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `r
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
 `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
-`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for an instance outside the checkout (it
-holds none): `mkdir ../demo && cd ../demo && uv run --project ../debussy/core debussy start` asks for its name and Product the first time,
-and `debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
+`claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
+holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
+debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
 

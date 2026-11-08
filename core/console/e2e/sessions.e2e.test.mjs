@@ -484,6 +484,7 @@ test("the instance's page says which Debussy runs, for which instance, and check
   await page.locator("#rail nav a", { hasText: "Démo" }).click();
   await page.waitForURL(/\/instance$/);
   assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
+  assert.match(await page.locator("[data-test=about]").innerText(), /Checkout de Debussy/);   // the e2e runs Debussy from its checkout
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);
   assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked

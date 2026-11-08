@@ -86,7 +86,15 @@ Livré :
   0.1.0), un `pyproject.toml` qui épingle la version qui tourne (`debussy-cli`, tag `v<version>`, sauf s'il y en a déjà un) et fait
   `git init` hors d'un dépôt, dans un dossier neuf ou vide seulement (un dossier qui contient déjà des fichiers : si la personne dit
   oui) ; puis `start` démarre pour elle. Dans un dossier qui contient déjà des fichiers, la question de `start` suppose non. `start`
-  dit d'abord quel Debussy tourne, pour quelle instance (`debussy 0.0.0 for mauricio (…/mauricio)`). Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
+  dit d'abord quel Debussy tourne, pour quelle instance (`debussy 0.0.0 for mauricio (…/mauricio)`).
+- **L'instance de dev** : le développement de Debussy passe sur une instance, dont le Product est Debussy lui-même. Elle épingle le
+  checkout local au lieu d'un tag (`debussy-cli = { path = "<checkout>/core/cli", editable = true }`) : elle fait tourner le code du
+  clone tel qu'il est, et un `git pull` dans le clone la met à jour, sans tag. `instance init --dev`, ou la question que pose la
+  création quand Debussy tourne depuis un checkout (non par défaut : une instance de production épingle la version publiée). La
+  première ligne de `start` et la page Instance disent le checkout d'où Debussy tourne.
+- **La console reconstruite quand ses sources changent** : le build retient l'adresse de la passerelle et l'empreinte des sources
+  (`app/`, `layers/`, `public/`, la config, le lockfile) ; après un `git pull`, une modification ou une nouvelle version, `start` le
+  refait, et réinstalle les dépendances quand le lockfile change. Avant, un checkout tiré servait l'ancien build. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
   Debussy, qui n'en contient aucune, ni `start` ni `init` n'en créent (1, 2). C'est la fin du mode nu au démarrage ; les autres
   verbes (`session`, `instance show`) lisent encore un checkout sans instance, pour les tests.
 

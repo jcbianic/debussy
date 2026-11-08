@@ -1,3 +1,4 @@
+import shutil
 import signal
 import socket
 import subprocess
@@ -17,14 +18,19 @@ def settings(tmp_path, **env):
 
 
 def console(tmp_path, *, modules=True, built_for=None):
+    """A console in a checkout at `tmp_path`, its dependencies installed from its lockfile (`modules`) and built for `built_for` from
+    its sources as they are."""
     c = tmp_path / "core" / "console"
-    c.mkdir(parents=True)
+    (c / "app").mkdir(parents=True)
+    (c / "app" / "app.vue").write_text("<template />")
+    (c / "pnpm-lock.yaml").write_text("lock v1")
     if modules:
         (c / "node_modules").mkdir()
+        (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     if built_for is not None:
         (c / ".output" / "server").mkdir(parents=True)
         (c / ".output" / "server" / "index.mjs").write_text("")
-        (c / ".output" / stack.MARKER).write_text(built_for)
+        (c / ".output" / stack.MARKER).write_text(f"{built_for} {stack.sources_key(c)}")
     return c
 
 
@@ -37,10 +43,28 @@ def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path)
     steps = stack.prepare_steps(s)
     assert [x.name for x in steps] == ["install", "build"]
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
+    c = tmp_path / "core" / "console"
+    assert steps[0].marker == (c / "node_modules" / stack.LOCKED, stack.lock_key(c))
     assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (
-        tmp_path / "core/console/.output/.core-url",
-        "http://127.0.0.1:3151",
+        c / ".output" / ".core-url",
+        f"http://127.0.0.1:3151 {stack.sources_key(c)}",
     )
+
+
+def test_a_build_from_other_sources_is_redone_as_after_a_pull(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    (c / "layers" / "instance").mkdir(parents=True)
+    (c / "layers" / "instance" / "nuxt.config.ts").write_text("export default {}")  # a pull brought a layer
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["build"]
+    (c / "node_modules" / "x").mkdir()  # what is not a source does not count
+    (c / ".nuxt").mkdir()
+    assert stack.sources_key(c) == stack.sources_key(c)
+
+
+def test_dependencies_from_another_lockfile_are_installed_again(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    (c / "pnpm-lock.yaml").write_text("lock v2")
+    assert [x.name for x in stack.prepare_steps(settings(tmp_path))] == ["install", "build"]
 
 
 def test_an_up_to_date_build_is_not_redone(tmp_path):
@@ -68,7 +92,7 @@ def test_dev_mode_never_builds(tmp_path):
     console(tmp_path)
     assert stack.prepare_steps(settings(tmp_path), dev=True) == []
     console_dir = tmp_path / "core" / "console"
-    (console_dir / "node_modules").rmdir()
+    shutil.rmtree(console_dir / "node_modules")
     assert [x.name for x in stack.prepare_steps(settings(tmp_path), dev=True)] == ["install"]
 
 
@@ -414,6 +438,7 @@ def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(
     assert (c / "app" / "app.vue").read_text() == "app/app.vue" and (c / stack.STAGED).read_text() == "0.1.0"
     assert not stack.stage_console(s, src, "0.1.0")  # the same version: nothing to do
     (c / "node_modules").mkdir()
+    (c / "node_modules" / stack.LOCKED).write_text(stack.lock_key(c))
     (c / ".output").mkdir()
     (c / "app" / "gone.vue").write_text("a page the next version dropped")
     (src / "app" / "app.vue").write_text("v2")

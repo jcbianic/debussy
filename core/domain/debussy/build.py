@@ -30,20 +30,21 @@ class Debussy:
     cards: card.Cards
     updates: update.Updates
     instance: Instance | None = None
+    checkout: Path | None = None  # Debussy's checkout it runs from (Settings.home); None: installed
 
     def sweep(self) -> dict[str, session.Swept]:
         """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
         return {"sessions": self.sessions.sweep()}
 
     def about(self) -> About:
-        return about(self.instance)
+        return about(self.instance, self.checkout)
 
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
-    return Debussy(sessions=sessions, cards=card.wire(ledger, s, sessions), updates=update.wire(s), instance=s.instance)
+    return Debussy(sessions=sessions, cards=card.wire(ledger, s, sessions), updates=update.wire(s), instance=s.instance, checkout=s.home)
 
 
 @dataclass(frozen=True)

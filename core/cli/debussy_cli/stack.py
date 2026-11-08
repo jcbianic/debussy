@@ -8,7 +8,8 @@ group and wait until it answers), `wait` (block until one exits, or until interr
 clock and the probe are injected, so the tests run it on fakes and once on a real process.
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
-and a build for another address is redone. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+and a build for another address is redone, as is a build from other sources (`sources_key`: after a pull, a change, a new version),
+and the dependencies are installed again when the lockfile changes (`lock_key`). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
@@ -18,6 +19,7 @@ stops it as Ctrl-C would (`stop`: SIGTERM, which `debussy start` takes as Ctrl-C
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -35,7 +37,10 @@ from typing import Any
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
-MARKER = ".core-url"
+MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
+SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
+# ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
@@ -106,27 +111,49 @@ def stage_console(s: Site, shipped: Path | None = None, version: str | None = No
     return True
 
 
+def sources_key(c: Path) -> str:
+    """A fingerprint of the console's sources (`SOURCES`, their paths and contents): a build made from other sources is redone."""
+    h = hashlib.sha256()
+    for name in SOURCES:
+        p = c / name
+        for f in sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else [p] if p.is_file() else []:
+            h.update(f"{f.relative_to(c)}\0".encode() + f.read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def lock_key(c: Path) -> str:
+    lock = c / "pnpm-lock.yaml"
+    return hashlib.sha256(lock.read_bytes()).hexdigest()[:16] if lock.is_file() else ""
+
+
+def built_for(s: Site) -> str:
+    """What a build is made for: the gateway's address, and the sources as they are."""
+    return f"{s.gateway_url} {sources_key(s.console_dir)}"
+
+
 def install_step(s: Site) -> Command:
-    """The console's dependencies, as its lockfile pins them."""
-    return Command("install", ("pnpm", "install", "--frozen-lockfile"), s.console_dir)
+    """The console's dependencies, as its lockfile pins them (the marker says which lockfile)."""
+    c = s.console_dir
+    return Command("install", ("pnpm", "install", "--frozen-lockfile"), c, marker=(c / "node_modules" / LOCKED, lock_key(c)))
 
 
 def build_step(s: Site) -> Command:
-    """The console's build, for this gateway address (the marker says which)."""
+    """The console's build, for this gateway address and these sources (the marker says which)."""
     marker = s.console_dir / ".output" / MARKER
-    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, s.gateway_url))
+    return Command("build", ("pnpm", "build"), s.console_dir, {"CONSOLE_CORE_URL": s.gateway_url}, marker=(marker, built_for(s)))
 
 
 def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
     """What the console needs before it can run: its dependencies, and (not in dev) a build made for this gateway address."""
     c = s.console_dir
     steps = []
-    if not (c / "node_modules").is_dir():
+    locked = c / "node_modules" / LOCKED
+    if not locked.is_file() or locked.read_text().strip() != lock_key(c):
         steps.append(install_step(s))
     if not dev:
         marker = c / ".output" / MARKER
-        built_for = marker.read_text().strip() if marker.is_file() else None
-        if build or not (c / ".output" / "server" / "index.mjs").is_file() or built_for != s.gateway_url:
+        made_for = marker.read_text().strip() if marker.is_file() else None
+        if build or not (c / ".output" / "server" / "index.mjs").is_file() or made_for != built_for(s):
             steps.append(build_step(s))
     return steps
 
