@@ -8,6 +8,7 @@ from debussy import instance
 from debussy.instance import update
 from debussy.instance.update import Updates
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
 LS_REMOTE = "aaa\trefs/tags/v0.0.0\nbbb\trefs/tags/v0.2.0\nccc\trefs/tags/v0.10.0\nddd\trefs/tags/v0.1.0\neee\trefs/tags/nightly\nfff\trefs/tags/v1.0.0-rc1\n"
@@ -72,5 +73,5 @@ def test_an_unreachable_repository_is_not_found_and_says_why(monkeypatch, outcom
 def test_the_source_is_read_from_the_environment_and_the_running_version_from_the_package(world):
     s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"})
     assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
-    c = instance.wire(s, world.sessions, tags=lambda url: ["0.1.0" if url == "https://x/d.git" else "9.9.9"]).check()
-    assert (c.source, c.running, c.behind) == ("https://x/d.git", "0.0.0", ["0.1.0"])
+    c = instance.wire(s, world.sessions, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]).check()
+    assert (c.source, c.running, c.behind) == ("https://x/d.git", debussy_version(), ["99.0.0"])

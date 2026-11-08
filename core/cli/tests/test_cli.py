@@ -5,6 +5,7 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
@@ -663,7 +664,7 @@ def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
 def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeypatch, tmp_path):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
     r = invoke(world, monkeypatch, "instance", "show")
-    assert r.exit_code == 0 and "debussy 0.0.0" in r.output and "instance - (none" in r.output
+    assert r.exit_code == 0 and f"debussy {debussy_version()}" in r.output and "instance - (none" in r.output
     assert f"state {tmp_path / 'runtime'}" in r.output
 
 
@@ -674,7 +675,7 @@ def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp
     assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icon logo.svg" in r.output
     assert "state /st/debussy/mauricio" in r.output
     j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
-    assert j["debussy"] == "0.0.0" and j["instance"]["id"] == "mauricio"
+    assert j["debussy"] == debussy_version() and j["instance"]["id"] == "mauricio"
 
 
 def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
@@ -767,7 +768,7 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatc
     folder = tmp_path / "work" / "mauricio"
     assert r.exit_code == 0, r.output
     assert f"instance mauricio (Mauricio) created in {folder}: debussy.toml, pyproject.toml, .git; product libon/Libon-Tempo" in r.output
-    assert 'tag = "v0.0.0"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
+    assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(monkeypatch, tmp_path):
@@ -808,7 +809,9 @@ def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypat
 
 def test_start_says_first_which_debussy_runs_and_for_which_instance(monkeypatch, tmp_path):
     r = start_cmd(monkeypatch, tmp_path, FakeStack())
-    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy 0.0.0 (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
+    assert (
+        r.exit_code == 0 and r.output.splitlines()[0] == f"debussy {debussy_version()} (checkout {tmp_path}) for demo ({tmp_path / 'demo'})"
+    )
 
 
 def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(monkeypatch, tmp_path):
@@ -844,7 +847,7 @@ def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(monk
         "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
     )
     r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
-    assert 'tag = "v0.0.0"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+    assert f'tag = "v{debussy_version()}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
 
 
 def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path):

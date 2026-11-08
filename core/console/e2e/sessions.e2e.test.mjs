@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,8 @@ const core = join(consoleDir, "..");
 const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
 const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
+// La version de Debussy qui tourne, celle de ses paquets (ADR 0015 D4) : les tests ne la codent pas en dur.
+const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
 
 const procs = [];
 let tmp, aside, env, browser, page, errors;
@@ -40,7 +42,7 @@ before(async () => {
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
-  for (const tag of ["v0.0.0", "v0.1.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });
+  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0 : au-dessus de toute version qui tourne
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
   env = {
     ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
@@ -483,10 +485,12 @@ test("the instance's page says which Debussy runs, for which instance, and check
   await page.goto(BASE);
   await page.locator("#rail nav a", { hasText: "Démo" }).click();
   await page.waitForURL(/\/instance$/);
-  assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
+  const about = await page.locator("[data-test=about]").innerText();
+  assert.match(about, /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0/);
+  assert.ok(about.split("0.3.0")[1].includes(VERSION));   // then the version of Debussy that runs
   assert.match(await page.locator("[data-test=about]").innerText(), /Checkout de Debussy/);   // the e2e runs Debussy from its checkout
   await page.click("[data-test=check]");
-  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);
+  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
   assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked
 });
 
