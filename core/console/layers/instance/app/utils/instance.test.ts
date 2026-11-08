@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutFacts, displayName, instanceSessionPath, updateLag, updatePill, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
+import { aboutFacts, displayName, instanceSessionPath, instanceTag, updateLag, updatePill, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
@@ -31,6 +31,14 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
   assert.equal(updateLag(commits(["a1"])), "1 commit");
   assert.equal(updatePill(commits(["a1", "b2"])), "2 commits à tirer");
   assert.equal(updatePill(commits([])), null);
+});
+
+test("the brand is tagged dev for a dev instance only", () => {
+  const i = { folder: "/", id: "d", name: "Dev", version: "0.0.0", icon: null, product: null };
+  assert.equal(instanceTag({ debussy: "0", instance: { ...i, dev: true } }), "dev");
+  assert.equal(instanceTag({ debussy: "0", instance: i }), undefined);
+  assert.equal(instanceTag({ debussy: "0", instance: null }), undefined);
+  assert.equal(instanceTag(null), undefined);
 });
 
 test("the name shown is the instance's, else Debussy", () => {

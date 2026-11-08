@@ -101,7 +101,7 @@ Livré :
   puis les commits de la branche qu'il suit (`@{upstream}`, par exemple `origin/v5`) qu'il n'a pas encore, du plus ancien au plus
   récent, ce que tirerait « Mettre à jour Debussy ». `UpdateCheck.by` dit ce qu'est une version (`tag` ou `commit`) ; `running` et
   `latest` sont alors des hashes courts, `source` la branche suivie. `instance show`, `update check` et la page Instance (une pastille
-  « instance de dev », « 2 commits en retard sur origin/v5 ») le disent. Une instance sans la marque se compte toujours en tags.
+  « instance de dev », « 2 commits en retard sur origin/v5 ») le disent, et la console la marque partout : une étiquette « dev » posée sur le logo de la barre latérale, dépliée ou repliée, et `[dev]` devant le titre de l'onglet. Une instance sans la marque se compte toujours en tags.
 - **Le retard vu dès l'ouverture** : la passerelle vérifie seule les versions publiées, à son démarrage puis toutes les 6 h
   (`create_app(update_every=)`), et garde la dernière vérification (`Updates.last`) ; `GET /instance/update` la rend,
   `?fresh=true` en refait une (le bouton « Vérifier »). La console la lit dès l'ouverture et la relit toutes les 5 min : une pastille

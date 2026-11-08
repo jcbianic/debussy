@@ -54,6 +54,9 @@ export function updatePill(c: UpdateCheck | null | undefined): string | null {
   return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
 }
 
+/** Le mot posé sur la marque de la console : « dev » pour une instance de dev, rien sinon. */
+export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
+
 /** Le nom que la console montre : celui de l'instance, ou « Debussy » quand il tourne nu. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
 
