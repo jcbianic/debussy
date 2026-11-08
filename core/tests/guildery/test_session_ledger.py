@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "core/src"))
 from guildery.domain import session_ledger as d  # noqa: E402
 from guildery.domain.session_ledger import Caller, engine  # noqa: E402
 from guildery.domain.moment import PARIS  # noqa: E402
-from guildery.repository.session_store import SqliteSessionStore  # noqa: E402
+from guildery.repository.session_store import SCHEMA_VERSION, SqliteSessionStore  # noqa: E402
 from guildery.service.session_ledger import LedgerError, SessionLedger  # noqa: E402
 
 ORCH = Caller("session", "S-orch", "card-d18")
@@ -173,7 +173,7 @@ class Opening(unittest.TestCase):
             [t.join() for t in threads]
             self.assertEqual(errors, [])
             with sqlite3.connect(path) as raw:
-                self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], 1)
+                self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
 
 
 class OnDisk(unittest.TestCase):
@@ -188,7 +188,7 @@ class OnDisk(unittest.TestCase):
         db = self.home / d.SESSIONS_DB
         self.assertTrue(db.is_file())
         with sqlite3.connect(db) as raw:
-            self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
             self.assertEqual(raw.execute("PRAGMA journal_mode").fetchone()[0], "wal")
         reader = SessionLedger.for_tree(self.home, readonly=True)
         self.assertEqual([s.id for s in reader.list()], ["S1"])
