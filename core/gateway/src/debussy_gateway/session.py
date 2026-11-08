@@ -1,10 +1,11 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
-    GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
-    POST /sessions                        {name, text, cwd?, model?, thread?}  create a session and tell it (201)
-    GET  /sessions/{key}?steps=N          one session
-    POST /sessions/{key}/messages         {text}  tell an existing session
-    POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
+GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
+POST /sessions                        {name, text, cwd?, model?, thread?}  create a session and tell it (201)
+GET  /sessions/{key}?steps=N          one session
+POST /sessions/{key}/messages         {text}  tell an existing session
+POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
+
 from __future__ import annotations
 
 from collections.abc import Callable

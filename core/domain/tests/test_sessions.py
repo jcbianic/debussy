@@ -45,11 +45,11 @@ def test_message_during_a_run_is_queued_then_read_by_the_next_run(world):
     q2 = tell(world, "alpha", "trois")
     assert q1.outcome == q2.outcome == "queued" and len(world.agent.launches) == 1
     world.agent.finish(t.run, result="ok", cost=0.5)
-    swept = world.sessions.sweep()   # settles run 1, then wakes the session for the queue
+    swept = world.sessions.sweep()  # settles run 1, then wakes the session for the queue
     assert (swept.settled, swept.delivered) == (1, 1)
     assert world.sessions.get("alpha").runs[0].status == "done"
     launch, resumes = world.agent.launches[1]
-    assert resumes == t.session and launch.prompt == "deux\n\n---\n\ntrois"   # one batch, in order
+    assert resumes == t.session and launch.prompt == "deux\n\n---\n\ntrois"  # one batch, in order
 
 
 def test_tell_after_a_run_resumes(world):
@@ -77,7 +77,7 @@ def test_capacity_holds_then_the_pass_delivers(world):
     assert b.outcome == "held" and small.sessions.get("b").session.status == "held"
     assert small.sessions.list().capacity.waiting == 1
     small.agent.finish(a.run)
-    small.sessions.sweep()   # settles a, and wakes b in the same pass
+    small.sessions.sweep()  # settles a, and wakes b in the same pass
     assert len(small.agent.launches) == 2 and small.sessions.get("b").session.status == "starting"
 
 
@@ -115,7 +115,7 @@ def test_stop_with_a_reason_closes_and_frees_the_name(world):
     assert [x.name for x in world.sessions.list(closed=None).sessions] == ["alpha"]
     with pytest.raises(DomainError) as e:
         tell(world, "alpha", "again")
-    assert e.value.kind == Kind.REFUSED   # closed
+    assert e.value.kind == Kind.REFUSED  # closed
     assert tell(world, "alpha", "again", START, fresh=True).outcome == "started"
 
 
@@ -171,7 +171,7 @@ def test_list_counts_runs_pending_and_capacity(world):
 def test_a_failed_message_is_reread_in_order_after_a_failed_launch(world):
     world.agent.refuse = "down"
     tell(world, "a", "un", START)
-    tell(world, "a", "deux")   # no live run: tries to wake again, fails again, still pending
+    tell(world, "a", "deux")  # no live run: tries to wake again, fails again, still pending
     world.agent.refuse = ""
     world.sessions.sweep()
     assert world.agent.launches[0][0].prompt == "un\n\n---\n\ndeux"
@@ -217,7 +217,7 @@ def test_stopping_an_idle_session_kills_nothing_and_closes_only_with_a_reason(wo
 
 def test_get_waits_for_the_live_run_to_end(world):
     t = tell(world, "a", "x", START)
-    assert world.sessions.get("a", wait_s=0.15).session.status == "running"   # timed out, still going
+    assert world.sessions.get("a", wait_s=0.15).session.status == "running"  # timed out, still going
     world.agent.finish(t.run, result="fini")
     d = world.sessions.get("a", wait_s=2)
     assert d.session.status == "done" and d.runs[0].result == "fini"
@@ -260,5 +260,6 @@ def test_a_session_may_be_told_by_uuid(world):
 
 def test_empty_text_is_a_validation_error(world):
     from pydantic import ValidationError
+
     with pytest.raises(ValidationError):
         Tell(name="a", text="")

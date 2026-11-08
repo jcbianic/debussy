@@ -1,4 +1,5 @@
 """The kernel: who asks, the errors and their kinds, the ledger's machinery that every brick's store uses."""
+
 import sqlite3
 
 import pytest
@@ -30,6 +31,7 @@ def test_an_error_carries_its_kind_its_code_and_one_line():
 
 class Notes(Ledger):
     """A brick's store as any brick would write one: its migrations, its rows."""
+
     V1 = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);"
     V2 = "ALTER TABLE notes ADD COLUMN tag TEXT NOT NULL DEFAULT '';"
 

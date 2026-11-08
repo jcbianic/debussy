@@ -28,13 +28,17 @@ def console(tmp_path, *, modules=True, built_for=None):
 
 # ---- the plan
 
+
 def test_a_fresh_checkout_installs_then_builds_for_the_gateway_address(tmp_path):
     s = settings(tmp_path)
     console(tmp_path, modules=False)
     steps = stack.prepare_steps(s)
     assert [x.name for x in steps] == ["install", "build"]
     assert steps[0].argv == ("pnpm", "install", "--frozen-lockfile")
-    assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (tmp_path / "core/console/.output/.core-url", "http://127.0.0.1:3151")
+    assert steps[1].env == {"CONSOLE_CORE_URL": "http://127.0.0.1:3151"} and steps[1].marker == (
+        tmp_path / "core/console/.output/.core-url",
+        "http://127.0.0.1:3151",
+    )
 
 
 def test_an_up_to_date_build_is_not_redone(tmp_path):
@@ -71,7 +75,11 @@ def test_the_services_start_gateway_first(tmp_path):
     gw, co = stack.commands(s)
     assert (gw.name, co.name) == ("gateway", "console")
     assert gw.argv == (sys.executable, "-m", "debussy_gateway.app") and gw.url == "http://127.0.0.1:4000/health"
-    assert gw.env["DEBUSSY_GATEWAY_PORT"] == "4000" and gw.env["DEBUSSY_HOME"] == str(tmp_path) and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "runtime")
+    assert (
+        gw.env["DEBUSSY_GATEWAY_PORT"] == "4000"
+        and gw.env["DEBUSSY_HOME"] == str(tmp_path)
+        and gw.env["DEBUSSY_RUNTIME"] == str(tmp_path / "runtime")
+    )
     assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
     assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
 
@@ -86,6 +94,7 @@ def test_no_console_is_the_gateway_alone(tmp_path):
 
 
 # ---- the stack, on fakes
+
 
 class Proc:
     def __init__(self, pid, alive=True, rc=None):
@@ -103,8 +112,17 @@ class Fakes:
         self.answers: dict = {}
         self.t, self.ready_after = 0.0, ready_after
         self.probes: dict = {}
-        self.stack = Stack(tmp_path / "logs", popen=self.popen, run=self.run, probe=self.probe, which=lambda e: "/bin/" + e,
-                           clock=lambda: self.t, sleep=self.sleep, kill=lambda pid, sig: self.killed.append((pid, sig)), say=lambda m: self.said.append(m))
+        self.stack = Stack(
+            tmp_path / "logs",
+            popen=self.popen,
+            run=self.run,
+            probe=self.probe,
+            which=lambda e: "/bin/" + e,
+            clock=lambda: self.t,
+            sleep=self.sleep,
+            kill=lambda pid, sig: self.killed.append((pid, sig)),
+            say=lambda m: self.said.append(m),
+        )
         self.said, self.ran, self.rc = [], [], 0
 
     def popen(self, argv, **kw):
@@ -147,7 +165,7 @@ def test_a_port_that_already_answers_is_refused_and_nothing_is_left_running(tmp_
     f.answers["http://c/"] = True
     with pytest.raises(StartError, match="already answers"):
         f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
-    assert f.killed and f.killed[0][1] == signal.SIGTERM   # the gateway, started first, was stopped
+    assert f.killed and f.killed[0][1] == signal.SIGTERM  # the gateway, started first, was stopped
 
 
 def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
@@ -156,7 +174,7 @@ def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
     (tmp_path / "logs" / "gateway.log").write_text("boom: address in use\n")
     orig = f.popen
 
-    def popen_dead(argv, **kw):   # the service starts, then dies at once with exit 3
+    def popen_dead(argv, **kw):  # the service starts, then dies at once with exit 3
         p = orig(argv, **kw)
         p.alive, p.returncode = False, 3
         return p
@@ -199,13 +217,13 @@ def test_wait_returns_none_on_interrupt(tmp_path):
 def test_down_terminates_then_kills_what_resists(tmp_path):
     f = Fakes(tmp_path)
     f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
-    f.procs[0].alive, f.procs[0].returncode = False, 0   # the gateway obeys; the console does not
+    f.procs[0].alive, f.procs[0].returncode = False, 0  # the gateway obeys; the console does not
     f.killed.clear()
     f.stack.down(grace=1)
     assert (100, signal.SIGTERM) in f.killed and (101, signal.SIGTERM) in f.killed
     assert (101, signal.SIGKILL) in f.killed and (100, signal.SIGKILL) not in f.killed
     f.killed.clear()
-    f.stack.down()   # nothing left: nothing to stop
+    f.stack.down()  # nothing left: nothing to stop
     assert f.killed == []
 
 
@@ -219,7 +237,9 @@ def test_down_ignores_a_process_that_is_already_gone(tmp_path):
 def test_prepare_runs_steps_in_order_and_writes_the_marker(tmp_path):
     f = Fakes(tmp_path)
     marker = tmp_path / "out" / ".core-url"
-    f.stack.prepare([Command("install", ("pnpm", "install"), tmp_path), Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "http://g"))])
+    f.stack.prepare(
+        [Command("install", ("pnpm", "install"), tmp_path), Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "http://g"))]
+    )
     assert [r[0][1] for r in f.ran] == ["install", "build"] and marker.read_text() == "http://g"
 
 
@@ -233,6 +253,7 @@ def test_a_failing_step_stops_the_start_with_its_log_and_writes_no_marker(tmp_pa
 
 
 # ---- once, for real
+
 
 def _free_port():
     with socket.socket() as s:
@@ -256,7 +277,10 @@ def test_a_real_process_comes_up_answers_and_goes_down(tmp_path):
 def test_a_real_process_that_dies_is_reported(tmp_path):
     real = Stack(tmp_path / "logs")
     with pytest.raises(StartError, match=r"stopped at start \(exit 1\):\n.*kaboom"):
-        real.up([Command("bad", (sys.executable, "-c", "import sys; print('kaboom'); sys.exit(1)"), tmp_path, url="http://127.0.0.1:1/")], timeout=20)
+        real.up(
+            [Command("bad", (sys.executable, "-c", "import sys; print('kaboom'); sys.exit(1)"), tmp_path, url="http://127.0.0.1:1/")],
+            timeout=20,
+        )
 
 
 def test_http_ok_is_false_on_a_closed_port_and_true_on_an_http_error(tmp_path):

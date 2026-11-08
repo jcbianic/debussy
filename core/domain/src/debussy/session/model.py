@@ -7,6 +7,7 @@ records them with who asked (a `Caller`, declared, never proven). Nothing here t
 Status and closure are two things. A session's `status` is the roll-up of its runs (`held` when it has none yet: a held start
 waits for its first message to be delivered). Closure is separate: `closed_at` set means the session is closed, whatever its
 last run was, and its name is free again."""
+
 from __future__ import annotations
 
 import re
@@ -57,6 +58,7 @@ class SessionEntry:
     """A session as the ledger holds it. `status`, `ended_at` and `cost_usd` are the roll-up of its runs (`rollup`);
     `closed_at` is the closure. `name` is unique among the sessions not closed. `owner` is who created it (declared, never proven);
     `thread` is the line of work it belongs to (free text, may be empty)."""
+
     id: str
     name: str
     status: str
@@ -84,6 +86,7 @@ class SessionEntry:
 class Message:
     """Something told to a session: `pending` until a run reads it (`run` is that run), then `delivered`. `id` is the
     ledger's order (None before it is added)."""
+
     session: str
     at: str
     sender: str
@@ -101,6 +104,7 @@ class Message:
 @dataclass(frozen=True)
 class Event:
     """One line of the trail: who declared what, which verb, on which session or run, and how it went."""
+
     at: str
     actor: Caller
     verb: str

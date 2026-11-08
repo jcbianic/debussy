@@ -4,6 +4,7 @@
 agent does: `say` adds a step, `finish` ends the run with a result, a cost and an exit code, `vanish` makes the process disappear
 with no exit code (a lost run). `observe` answers from that script; `kill` is recorded in `stopped`. `refuse`, when set, makes
 the next launches and sends raise LaunchError."""
+
 from __future__ import annotations
 
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
@@ -13,7 +14,7 @@ class FakeAgent:
     def __init__(self, first_pid: int = 4000):
         self._pid = first_pid
         self._runs: dict[str, dict] = {}
-        self.launches: list[tuple[Launch, str | None]] = []   # (launch, the session it resumes, None for a new one)
+        self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
         self.refuse = ""
 
@@ -25,7 +26,7 @@ class FakeAgent:
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         run = self._runs.get(ref.run)
-        if run is None:   # a run this fake never started: a process of an earlier life, gone
+        if run is None:  # a run this fake never started: a process of an earlier life, gone
             return Events(alive=False)
         return Events(alive=run["alive"], exit_code=run["rc"], summary=run["summary"], steps=tuple(run["steps"][-steps:]) if steps else ())
 

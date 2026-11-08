@@ -13,8 +13,21 @@ def run(n, status, cost=None, ended=None):
     return d.Run(id=f"r{n}", session="s1", n=n, status=status, started_at=f"t{n}", cost_usd=cost, ended_at=ended)
 
 
-@pytest.mark.parametrize(("name", "ok"), [("a", True), ("card-12", True), ("a.b_c-1", True), ("", False), ("-a", False),
-                                     ("A", False), ("a b", False), ("é", False), ("a" * 64, True), ("a" * 65, False)])
+@pytest.mark.parametrize(
+    ("name", "ok"),
+    [
+        ("a", True),
+        ("card-12", True),
+        ("a.b_c-1", True),
+        ("", False),
+        ("-a", False),
+        ("A", False),
+        ("a b", False),
+        ("é", False),
+        ("a" * 64, True),
+        ("a" * 65, False),
+    ],
+)
 def test_valid_name(name, ok):
     assert d.valid_name(name) is ok
 
@@ -41,7 +54,7 @@ def test_rollup_takes_the_latest_run_and_sums_the_cost():
     runs = [run(1, "done", 0.25, "e1"), run(2, "done", 0.5, "e2")]
     assert d.rollup(runs) == ("done", "e2", 0.75)
     assert d.rollup([run(1, "done", 0.1, "e1"), run(2, "running", 0.2)]) == ("running", None, pytest.approx(0.3))
-    assert d.rollup([run(2, "failed", None, "e2"), run(1, "done", 0.1, "e1")])[0] == "failed"   # by n, not by order
+    assert d.rollup([run(2, "failed", None, "e2"), run(1, "done", 0.1, "e1")])[0] == "failed"  # by n, not by order
 
 
 def test_close_is_idempotent_and_keeps_the_first_closure():
@@ -50,13 +63,23 @@ def test_close_is_idempotent_and_keeps_the_first_closure():
     assert first.closed and again == first and again.closed_reason == "why"
 
 
-@pytest.mark.parametrize(("alive", "rc", "error", "want"), [(True, None, False, "running"), (True, 0, False, "running"), (False, None, False, "lost"),
-                                                 (False, 0, False, "done"), (False, 0, True, "failed"), (False, 1, False, "failed")])
+@pytest.mark.parametrize(
+    ("alive", "rc", "error", "want"),
+    [
+        (True, None, False, "running"),
+        (True, 0, False, "running"),
+        (False, None, False, "lost"),
+        (False, 0, False, "done"),
+        (False, 0, True, "failed"),
+        (False, 1, False, "failed"),
+    ],
+)
 def test_settled(alive, rc, error, want):
     assert d.settled(alive, rc, error) == want
 
 
 # ---- gates
+
 
 def test_admit_goes_when_nothing_objects():
     assert g.admit(g.Ask(), g.Facts()) == g.Go()

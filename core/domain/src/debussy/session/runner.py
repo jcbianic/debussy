@@ -12,6 +12,7 @@ What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the str
 small supervisor (this module run with `-m`) that waits for claude and writes `<run>.rc` once, so a run whose process is gone and
 whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -31,6 +32,7 @@ STEP_TEXT_MAX = 2000
 class Launch:
     """One run. `session`: the ledger's session uuid (`--session-id` of a new Claude session); `run`: the run's id, which names
     its files. `prompt`: what the run is told (the batch of pending messages)."""
+
     session: str
     run: str
     prompt: str
@@ -41,6 +43,7 @@ class Launch:
 @dataclass(frozen=True)
 class Ref:
     """A run already started: its id, the pid of its supervisor (a process group leader), the session it belongs to."""
+
     run: str
     pid: int | None = None
     session: str = ""
@@ -49,6 +52,7 @@ class Ref:
 @dataclass(frozen=True)
 class Step:
     """One thing a run did: `kind` is say | tool | result | error."""
+
     kind: str
     text: str
 
@@ -64,7 +68,7 @@ class Summary:
 @dataclass(frozen=True)
 class Events:
     alive: bool
-    exit_code: int | None = None      # None: the run has not ended, or left no exit code
+    exit_code: int | None = None  # None: the run has not ended, or left no exit code
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
     transcript: str | None = None
@@ -89,8 +93,9 @@ class ClaudeLocal:
     """`claude -p` runs on this machine. `logs`: where the run's files go; `claude`: the executable; `claude_dir`: Claude Code's own
     folder, to find a transcript."""
 
-    def __init__(self, logs: Path | str, *, claude: str = "claude", claude_dir: Path | str | None = None,
-                 permission_mode: str = "bypassPermissions"):
+    def __init__(
+        self, logs: Path | str, *, claude: str = "claude", claude_dir: Path | str | None = None, permission_mode: str = "bypassPermissions"
+    ):
         self._logs = Path(logs)
         self._claude = claude
         self._claude_dir = Path(claude_dir) if claude_dir else Path.home() / ".claude"
@@ -107,8 +112,13 @@ class ClaudeLocal:
         proc = self._procs.get(ref.run)
         alive = proc.poll() is None if proc is not None else _alive(ref.pid)
         summary, all_steps = read_stream(self._logs / f"{ref.run}.jsonl")
-        return Events(alive=alive, exit_code=self._exit_code(ref.run), summary=summary,
-                      steps=tuple(all_steps[-steps:]) if steps else (), transcript=self._transcript(ref.session))
+        return Events(
+            alive=alive,
+            exit_code=self._exit_code(ref.run),
+            summary=summary,
+            steps=tuple(all_steps[-steps:]) if steps else (),
+            transcript=self._transcript(ref.session),
+        )
 
     def kill(self, ref: Ref) -> None:
         if ref.pid:
@@ -122,16 +132,42 @@ class ClaudeLocal:
         (self._logs / f"{launch.run}.rc").unlink(missing_ok=True)
         prompt = self._logs / f"{launch.run}.prompt"
         prompt.write_text(launch.prompt)
-        args = ["-p", "--output-format", "stream-json", "--verbose", "--model", launch.model,
-                "--permission-mode", self._permission_mode, *which]
-        cfg = {"claude": self._claude, "cwd": launch.cwd, "prompt": str(prompt), "out": str(self._logs / f"{launch.run}.jsonl"),
-               "err": str(self._logs / f"{launch.run}.err"), "rc": str(self._logs / f"{launch.run}.rc"), "args": args}
-        env = {**os.environ, "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run,
-               "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")]))}
+        args = [
+            "-p",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--model",
+            launch.model,
+            "--permission-mode",
+            self._permission_mode,
+            *which,
+        ]
+        cfg = {
+            "claude": self._claude,
+            "cwd": launch.cwd,
+            "prompt": str(prompt),
+            "out": str(self._logs / f"{launch.run}.jsonl"),
+            "err": str(self._logs / f"{launch.run}.err"),
+            "rc": str(self._logs / f"{launch.run}.rc"),
+            "args": args,
+        }
+        env = {
+            **os.environ,
+            "DEBUSSY_SESSION_ID": launch.session,
+            "DEBUSSY_RUN_ID": launch.run,
+            "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")])),
+        }
         try:
-            proc = subprocess.Popen([sys.executable, "-m", "debussy.session.runner", json.dumps(cfg)],
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    env=env, start_new_session=True, close_fds=True)
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "debussy.session.runner", json.dumps(cfg)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                start_new_session=True,
+                close_fds=True,
+            )
         except OSError as e:
             raise LaunchError(str(e)) from e
         self._procs[launch.run] = proc
@@ -140,7 +176,7 @@ class ClaudeLocal:
     def _exit_code(self, run: str) -> int | None:
         try:
             return int((self._logs / f"{run}.rc").read_text().strip())
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
 
     def _transcript(self, session: str) -> str | None:
@@ -181,8 +217,9 @@ def read_stream(path: Path) -> tuple[Summary, list[Step]]:
                 elif block.get("type") == "tool_use":
                     steps.append(Step("tool", f"{block.get('name', '?')} {json.dumps(block.get('input', {}), ensure_ascii=False)}"[:300]))
         elif ev.get("type") == "result":
-            summary = Summary(cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")),
-                              result=str(ev.get("result") or ""))
+            summary = Summary(
+                cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")), result=str(ev.get("result") or "")
+            )
     return summary, steps
 
 

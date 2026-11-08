@@ -18,13 +18,35 @@ Behind it, the brick's own files:
     views.py    the requests and the views (pydantic)
 
 Refusals are `kernel.errors.DomainError`s."""
+
 from __future__ import annotations
 
 from importlib import import_module
 
 # Loaded on first use (PEP 562), so a process that needs only one file of the brick (the runner's supervisor, started for every run)
 # does not pay for the rest.
-_WHERE = {"Sessions": "service", **dict.fromkeys(("STATUSES", "Capacity", "Detail", "Listing", "MessageView", "RunView", "SessionView", "Start", "StepView", "Stop", "Stopped", "Swept", "Tell", "Told"), "views")}
+_WHERE = {
+    "Sessions": "service",
+    **dict.fromkeys(
+        (
+            "STATUSES",
+            "Capacity",
+            "Detail",
+            "Listing",
+            "MessageView",
+            "RunView",
+            "SessionView",
+            "Start",
+            "StepView",
+            "Stop",
+            "Stopped",
+            "Swept",
+            "Tell",
+            "Told",
+        ),
+        "views",
+    ),
+}
 __all__ = list(_WHERE)
 
 

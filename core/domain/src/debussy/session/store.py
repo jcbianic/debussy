@@ -6,6 +6,7 @@ yet). The file's machinery (WAL, migrations, transactions, `:memory:` for a test
     store.session("card-12")                      # by uuid, name or a unique prefix of four characters or more
     store.sessions(closed=False, status="running")
     store.messages.add(Message(...)); store.messages.pending(sid)    # the queue, on the same connection and transactions"""
+
 from __future__ import annotations
 
 import sqlite3
@@ -16,7 +17,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 from debussy.session.model import Event, Message, Run, SessionEntry
 
-MIN_PREFIX = 4   # a session is addressed by a unique prefix of its uuid from this many characters
+MIN_PREFIX = 4  # a session is addressed by a unique prefix of its uuid from this many characters
 FILTERS = ("status", "name", "cwd", "model", "thread")
 
 SCHEMA_V1 = """
@@ -54,10 +55,42 @@ SCHEMA_V1 = """
 MIGRATIONS = (SCHEMA_V1,)
 SCHEMA_VERSION = len(MIGRATIONS)
 
-_SESSION_COLS = ("id", "name", "status", "started_at", "ended_at", "cost_usd", "cwd", "model", "thread", "owner_kind", "owner_session",
-                 "owner_entry", "closed_at", "closed_by_kind", "closed_by_session", "closed_by_entry", "closed_reason")
-_RUN_COLS = ("id", "session_id", "n", "status", "started_at", "ended_at", "cost_usd", "turns", "result", "pid", "exit_code",
-             "transcript", "by_kind", "by_session", "by_entry")
+_SESSION_COLS = (
+    "id",
+    "name",
+    "status",
+    "started_at",
+    "ended_at",
+    "cost_usd",
+    "cwd",
+    "model",
+    "thread",
+    "owner_kind",
+    "owner_session",
+    "owner_entry",
+    "closed_at",
+    "closed_by_kind",
+    "closed_by_session",
+    "closed_by_entry",
+    "closed_reason",
+)
+_RUN_COLS = (
+    "id",
+    "session_id",
+    "n",
+    "status",
+    "started_at",
+    "ended_at",
+    "cost_usd",
+    "turns",
+    "result",
+    "pid",
+    "exit_code",
+    "transcript",
+    "by_kind",
+    "by_session",
+    "by_entry",
+)
 
 
 def _upsert(table: str, cols: tuple[str, ...]) -> str:
@@ -75,8 +108,10 @@ class SessionMessages:
 
     def add(self, m: Message) -> Message:
         """A message, `pending`, last in line for its session. Returns it with its `id`."""
-        cur = self._db.execute("INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
-                               (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at))
+        cur = self._db.execute(
+            "INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
+            (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at),
+        )
         return Message(m.session, m.at, m.sender, m.body, m.state, cur.lastrowid, m.run, m.delivered_at)
 
     def all(self, session: str) -> list[Message]:
@@ -84,8 +119,9 @@ class SessionMessages:
 
     def pending(self, session: str) -> list[Message]:
         """What waits for a session, in the order it was told."""
-        return [_message(r) for r in self._db.execute(
-            "SELECT * FROM messages WHERE session_id=? AND state='pending' ORDER BY id", (session,))]
+        return [
+            _message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? AND state='pending' ORDER BY id", (session,))
+        ]
 
     def deliver(self, ids: Iterable[int], run: str, at: str) -> int:
         """These messages read by `run` at `at`: one batch. Only pending ones move. Returns the count."""
@@ -93,8 +129,9 @@ class SessionMessages:
         if not ids:
             return 0
         marks = ",".join("?" * len(ids))
-        return self._db.execute(f"UPDATE messages SET state='delivered', run_id=?, delivered_at=? WHERE state='pending' AND id IN ({marks})",
-                                [run, at, *ids]).rowcount
+        return self._db.execute(
+            f"UPDATE messages SET state='delivered', run_id=?, delivered_at=? WHERE state='pending' AND id IN ({marks})", [run, at, *ids]
+        ).rowcount
 
     def undeliver(self, run: str) -> int:
         """The messages a run was to read, pending again (its launch failed)."""
@@ -108,10 +145,14 @@ class SessionMessages:
     def waiting(self) -> list[SessionEntry]:
         """The sessions to wake: not closed, with a pending message and no live run (a held start has no run at all),
         oldest first."""
-        return [_session(r) for r in self._db.execute(
-            "SELECT s.* FROM sessions s WHERE s.closed_at IS NULL"
-            " AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN ('starting','running'))"
-            " AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.state='pending') ORDER BY s.started_at, s.id")]
+        return [
+            _session(r)
+            for r in self._db.execute(
+                "SELECT s.* FROM sessions s WHERE s.closed_at IS NULL"
+                " AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN ('starting','running'))"
+                " AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.state='pending') ORDER BY s.started_at, s.id"
+            )
+        ]
 
 
 class SqliteSessionStore(Ledger):
@@ -127,13 +168,45 @@ class SqliteSessionStore(Ledger):
         return self._messages
 
     def save_session(self, s: SessionEntry) -> None:
-        row = (s.id, s.name, s.status, s.started_at, s.ended_at, s.cost_usd, s.cwd, s.model, s.thread, s.owner.kind, s.owner.session,
-               s.owner.entry, s.closed_at, s.closed_by.kind, s.closed_by.session, s.closed_by.entry, s.closed_reason)
+        row = (
+            s.id,
+            s.name,
+            s.status,
+            s.started_at,
+            s.ended_at,
+            s.cost_usd,
+            s.cwd,
+            s.model,
+            s.thread,
+            s.owner.kind,
+            s.owner.session,
+            s.owner.entry,
+            s.closed_at,
+            s.closed_by.kind,
+            s.closed_by.session,
+            s.closed_by.entry,
+            s.closed_reason,
+        )
         self.db.execute(_upsert("sessions", _SESSION_COLS), row)
 
     def save_run(self, r: Run) -> None:
-        row = (r.id, r.session, r.n, r.status, r.started_at, r.ended_at, r.cost_usd, r.turns, r.result, r.pid, r.exit_code,
-               r.transcript, r.requested_by.kind, r.requested_by.session, r.requested_by.entry)
+        row = (
+            r.id,
+            r.session,
+            r.n,
+            r.status,
+            r.started_at,
+            r.ended_at,
+            r.cost_usd,
+            r.turns,
+            r.result,
+            r.pid,
+            r.exit_code,
+            r.transcript,
+            r.requested_by.kind,
+            r.requested_by.session,
+            r.requested_by.entry,
+        )
         self.db.execute(_upsert("runs", _RUN_COLS), row)
 
     def session(self, key: str) -> SessionEntry | None:
@@ -141,8 +214,9 @@ class SqliteSessionStore(Ledger):
         `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
         row = self.db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
         if row is None and key:
-            row = self.db.execute("SELECT * FROM sessions WHERE name=? ORDER BY closed_at IS NOT NULL, started_at DESC, id DESC LIMIT 1",
-                                   (key,)).fetchone()
+            row = self.db.execute(
+                "SELECT * FROM sessions WHERE name=? ORDER BY closed_at IS NOT NULL, started_at DESC, id DESC LIMIT 1", (key,)
+            ).fetchone()
         if row is None and len(key) >= MIN_PREFIX:
             like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
             rows = self.db.execute("SELECT * FROM sessions WHERE id LIKE ? ESCAPE '\\' LIMIT 2", (like,)).fetchall()
@@ -175,30 +249,72 @@ class SqliteSessionStore(Ledger):
         return self.db.execute("SELECT COUNT(*) FROM runs WHERE status IN ('starting','running')").fetchone()[0]
 
     def log(self, e: Event) -> None:
-        self.db.execute("INSERT INTO events (at, actor_kind, actor_session, actor_entry, verb, session_id, run_id, outcome, detail)"
-                         " VALUES (?,?,?,?,?,?,?,?,?)",
-                         (e.at, e.actor.kind, e.actor.session, e.actor.entry, e.verb, e.session, e.run, e.outcome, e.detail))
+        self.db.execute(
+            "INSERT INTO events (at, actor_kind, actor_session, actor_entry, verb, session_id, run_id, outcome, detail)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (e.at, e.actor.kind, e.actor.session, e.actor.entry, e.verb, e.session, e.run, e.outcome, e.detail),
+        )
 
     def events(self, session: str, limit: int = 50) -> list[Event]:
         rows = self.db.execute("SELECT * FROM events WHERE session_id=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
-        return [Event(r["at"], Caller(r["actor_kind"], r["actor_session"], r["actor_entry"]), r["verb"], r["session_id"], r["run_id"],
-                      r["outcome"], r["detail"]) for r in reversed(rows)]
+        return [
+            Event(
+                r["at"],
+                Caller(r["actor_kind"], r["actor_session"], r["actor_entry"]),
+                r["verb"],
+                r["session_id"],
+                r["run_id"],
+                r["outcome"],
+                r["detail"],
+            )
+            for r in reversed(rows)
+        ]
 
 
 def _session(r: sqlite3.Row) -> SessionEntry:
     return SessionEntry(
-        id=r["id"], name=r["name"], status=r["status"], started_at=r["started_at"], cwd=r["cwd"], model=r["model"],
-        thread=r["thread"], owner=Caller(r["owner_kind"], r["owner_session"], r["owner_entry"]), ended_at=r["ended_at"],
-        cost_usd=r["cost_usd"], closed_at=r["closed_at"],
-        closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]), closed_reason=r["closed_reason"])
+        id=r["id"],
+        name=r["name"],
+        status=r["status"],
+        started_at=r["started_at"],
+        cwd=r["cwd"],
+        model=r["model"],
+        thread=r["thread"],
+        owner=Caller(r["owner_kind"], r["owner_session"], r["owner_entry"]),
+        ended_at=r["ended_at"],
+        cost_usd=r["cost_usd"],
+        closed_at=r["closed_at"],
+        closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]),
+        closed_reason=r["closed_reason"],
+    )
 
 
 def _run(r: sqlite3.Row) -> Run:
-    return Run(id=r["id"], session=r["session_id"], n=r["n"], status=r["status"], started_at=r["started_at"],
-               requested_by=Caller(r["by_kind"], r["by_session"], r["by_entry"]), ended_at=r["ended_at"], cost_usd=r["cost_usd"],
-               turns=r["turns"], result=r["result"], pid=r["pid"], exit_code=r["exit_code"], transcript=r["transcript"])
+    return Run(
+        id=r["id"],
+        session=r["session_id"],
+        n=r["n"],
+        status=r["status"],
+        started_at=r["started_at"],
+        requested_by=Caller(r["by_kind"], r["by_session"], r["by_entry"]),
+        ended_at=r["ended_at"],
+        cost_usd=r["cost_usd"],
+        turns=r["turns"],
+        result=r["result"],
+        pid=r["pid"],
+        exit_code=r["exit_code"],
+        transcript=r["transcript"],
+    )
 
 
 def _message(r: sqlite3.Row) -> Message:
-    return Message(session=r["session_id"], at=r["at"], sender=r["sender"], body=r["body"], state=r["state"], id=r["id"],
-                   run=r["run_id"], delivered_at=r["delivered_at"])
+    return Message(
+        session=r["session_id"],
+        at=r["at"],
+        sender=r["sender"],
+        body=r["body"],
+        state=r["state"],
+        id=r["id"],
+        run=r["run_id"],
+        delivered_at=r["delivered_at"],
+    )

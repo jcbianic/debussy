@@ -15,10 +15,25 @@ def test_defaults_derive_from_the_home():
 
 
 def test_the_environment_overrides_everything():
-    s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_RUNTIME": "/r", "DEBUSSY_CLAUDE": "/bin/c", "DEBUSSY_MODEL": "opus",
-                           "DEBUSSY_CAP": "9", "DEBUSSY_PERMISSION_MODE": "acceptEdits", "CLAUDE_DIR": "/cd"})
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": "/h",
+            "DEBUSSY_RUNTIME": "/r",
+            "DEBUSSY_CLAUDE": "/bin/c",
+            "DEBUSSY_MODEL": "opus",
+            "DEBUSSY_CAP": "9",
+            "DEBUSSY_PERMISSION_MODE": "acceptEdits",
+            "CLAUDE_DIR": "/cd",
+        }
+    )
     assert (s.runtime, s.claude, s.model, s.cap, s.permission_mode, s.claude_dir) == (
-        Path("/r"), "/bin/c", "opus", 9, "acceptEdits", Path("/cd"))
+        Path("/r"),
+        "/bin/c",
+        "opus",
+        9,
+        "acceptEdits",
+        Path("/cd"),
+    )
 
 
 def test_home_defaults_to_the_repository_root():
@@ -58,7 +73,9 @@ def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
 def test_ports_and_urls():
     s = Settings.from_env({"DEBUSSY_HOME": "/h"})
     assert (s.gateway_port, s.console_port) == (3151, 3150)
-    assert s.gateway_url == "http://127.0.0.1:3151" and s.console_url == "http://127.0.0.1:3150" and s.console_dir == Path("/h/core/console")
+    assert (
+        s.gateway_url == "http://127.0.0.1:3151" and s.console_url == "http://127.0.0.1:3150" and s.console_dir == Path("/h/core/console")
+    )
     s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_GATEWAY_PORT": "4000", "DEBUSSY_CONSOLE_PORT": "4001"})
     assert (s.gateway_url, s.console_url) == ("http://127.0.0.1:4000", "http://127.0.0.1:4001")
 
@@ -80,4 +97,9 @@ def test_init_ledger_keeps_the_sessions_it_finds(tmp_path):
 
 def test_ledger_says_what_a_migration_did():
     from debussy.build import LedgerState as L
-    assert L("b", Path("l"), 3, 1).what == "migrated v1 -> v3" and L("b", Path("l"), 3, 3).what == "up to date" and L("b", Path("l"), 3, 0).what == "created"
+
+    assert (
+        L("b", Path("l"), 3, 1).what == "migrated v1 -> v3"
+        and L("b", Path("l"), 3, 3).what == "up to date"
+        and L("b", Path("l"), 3, 0).what == "created"
+    )

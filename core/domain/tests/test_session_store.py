@@ -8,7 +8,9 @@ from debussy.session.store import SCHEMA_VERSION, SqliteSessionStore
 
 
 def sess(i, name=None, **kw):
-    return SessionEntry(**{"id": f"{i:08d}-aaaa", "name": name or f"s{i}", "status": "held", "started_at": f"2026-11-08T10:00:{i:02d}Z", **kw})
+    return SessionEntry(
+        **{"id": f"{i:08d}-aaaa", "name": name or f"s{i}", "status": "held", "started_at": f"2026-11-08T10:00:{i:02d}Z", **kw}
+    )
 
 
 @pytest.fixture
@@ -17,8 +19,18 @@ def store():
 
 
 def test_session_round_trips_every_field(store):
-    s = sess(1, cwd="/w", model="sonnet", thread="fil-1", owner=Caller("session", session="beta"), cost_usd=1.5, ended_at="e",
-             closed_at="c", closed_by=Caller("engine", entry="sweep"), closed_reason="done")
+    s = sess(
+        1,
+        cwd="/w",
+        model="sonnet",
+        thread="fil-1",
+        owner=Caller("session", session="beta"),
+        cost_usd=1.5,
+        ended_at="e",
+        closed_at="c",
+        closed_by=Caller("engine", entry="sweep"),
+        closed_reason="done",
+    )
     store.save_session(s)
     assert store.session(s.id) == s
 
@@ -34,8 +46,8 @@ def test_lookup_by_id_name_and_prefix(store):
     store.save_session(sess(2, "beta"))
     assert store.session("alpha").id.startswith("00000001")
     assert store.session("00000002").name == "beta"
-    assert store.session("0000") is None   # ambiguous prefix
-    assert store.session("000") is None    # below the minimum prefix
+    assert store.session("0000") is None  # ambiguous prefix
+    assert store.session("000") is None  # below the minimum prefix
     assert store.session("nope") is None and store.session("") is None
 
 
@@ -49,8 +61,8 @@ def test_a_name_is_unique_among_open_sessions_only(store):
     with pytest.raises(sqlite3.IntegrityError):
         store.save_session(sess(2, "alpha"))
     store.save_session(sess(1, "alpha", closed_at="c"))
-    store.save_session(sess(2, "alpha"))   # the name is free again
-    assert store.session("alpha").id.startswith("00000002")   # the open one wins
+    store.save_session(sess(2, "alpha"))  # the name is free again
+    assert store.session("alpha").id.startswith("00000002")  # the open one wins
 
 
 def test_a_closed_name_resolves_to_the_newest_closed(store):
@@ -63,7 +75,7 @@ def test_sessions_filters_and_order(store):
     store.save_session(sess(1, status="done", thread="a", closed_at="c"))
     store.save_session(sess(2, status="running", thread="a"))
     store.save_session(sess(3, status="running", thread="b"))
-    assert [s.name for s in store.sessions()] == ["s3", "s2", "s1"]   # newest first
+    assert [s.name for s in store.sessions()] == ["s3", "s2", "s1"]  # newest first
     assert [s.name for s in store.sessions(closed=False)] == ["s3", "s2"]
     assert [s.name for s in store.sessions(closed=True)] == ["s1"]
     assert [s.name for s in store.sessions(status="running", thread="a")] == ["s2"]
@@ -99,7 +111,7 @@ def test_messages_queue_deliver_and_undeliver(store):
     assert (a.id, b.id) == (1, 2) and store.messages.count_pending(sid) == 2 and store.messages.count_pending() == 2
     assert [m.body for m in store.messages.pending(sid)] == ["un", "deux"]
     assert store.messages.deliver([a.id], "r1", "t3") == 1
-    assert store.messages.deliver([a.id], "r9", "t4") == 0   # a message is delivered once
+    assert store.messages.deliver([a.id], "r9", "t4") == 0  # a message is delivered once
     assert store.messages.deliver([], "r1", "t") == 0
     assert [m.state for m in store.messages.all(sid)] == ["delivered", "pending"]
     assert store.messages.all(sid)[0].run == "r1"
@@ -107,10 +119,10 @@ def test_messages_queue_deliver_and_undeliver(store):
 
 
 def test_waiting_lists_sessions_to_wake(store):
-    store.save_session(sess(1))                      # a pending message, no run: a held start
-    store.save_session(sess(2))                      # a pending message, a live run: not yet
-    store.save_session(sess(3))                      # nothing pending
-    store.save_session(sess(4, closed_at="c"))       # closed
+    store.save_session(sess(1))  # a pending message, no run: a held start
+    store.save_session(sess(2))  # a pending message, a live run: not yet
+    store.save_session(sess(3))  # nothing pending
+    store.save_session(sess(4, closed_at="c"))  # closed
     for i in (1, 2, 4):
         store.messages.add(Message(f"{i:08d}-aaaa", "t", "d", "x"))
     store.save_run(Run("r2", "00000002-aaaa", 1, "running", "t"))
@@ -164,7 +176,9 @@ V3 = "CREATE TABLE b (z INTEGER);"
 def _tables(path):
     db = sqlite3.connect(path)
     try:
-        return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}, [r[1] for r in db.execute("PRAGMA table_info(a)")]
+        return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}, [
+            r[1] for r in db.execute("PRAGMA table_info(a)")
+        ]
     finally:
         db.close()
 
@@ -215,4 +229,5 @@ def test_a_failing_migration_leaves_the_file_at_its_version(tmp_path):
 
 def test_the_real_schema_is_the_list_of_its_migrations(store):
     from debussy.session.store import MIGRATIONS
+
     assert store.version == len(MIGRATIONS) == SCHEMA_VERSION

@@ -5,6 +5,7 @@
 It creates every brick's ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C, then stops them; if one dies, it stops the other and exits 1.
 --init-only stops after the ledgers. What runs is said by `stack.py`."""
+
 from __future__ import annotations
 
 from dataclasses import replace

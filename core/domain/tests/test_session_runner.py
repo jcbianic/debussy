@@ -9,7 +9,10 @@ from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
 
 STREAM = [
     {"type": "system", "subtype": "init"},
-    {"type": "assistant", "message": {"content": [{"type": "text", "text": "salut"}, {"type": "tool_use", "name": "Read", "input": {"p": 1}}]}},
+    {
+        "type": "assistant",
+        "message": {"content": [{"type": "text", "text": "salut"}, {"type": "tool_use", "name": "Read", "input": {"p": 1}}]},
+    },
     {"type": "result", "total_cost_usd": 0.12, "num_turns": 2, "is_error": False, "result": "fini"},
 ]
 
@@ -30,7 +33,7 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
     ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="sonnet"))
     for _ in range(100):
         ev = runner.observe(Ref(ref.run, ref.pid, "s-1"))
-        if ev.exit_code is not None and not ev.alive:   # the supervisor writes the code, then exits
+        if ev.exit_code is not None and not ev.alive:  # the supervisor writes the code, then exits
             break
         time.sleep(0.1)
     assert ev.exit_code == 0 and not ev.alive and ev.summary.result == "fini"
@@ -91,7 +94,10 @@ def test_a_missing_claude_is_exit_127(tmp_path):
 
 
 def test_steps_are_the_last_n(tmp_path):
-    runner = _stub(tmp_path, "import json\nfor i in range(5): print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':str(i)}]}}))")
+    runner = _stub(
+        tmp_path,
+        "import json\nfor i in range(5): print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':str(i)}]}}))",
+    )
     ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
     ev = _wait(runner, ref)
     assert [s.text for s in runner.observe(ref, steps=2).steps] == ["3", "4"] and ev.steps == ()
@@ -107,8 +113,8 @@ def test_kill_stops_the_process_group(tmp_path):
             break
         time.sleep(0.1)
     ev = runner.observe(ref)
-    assert not ev.alive and ev.exit_code is None   # killed before it wrote its exit code: a lost run if nobody stopped it
-    runner.kill(ref)   # killing a gone run is not an error
+    assert not ev.alive and ev.exit_code is None  # killed before it wrote its exit code: a lost run if nobody stopped it
+    runner.kill(ref)  # killing a gone run is not an error
     runner.kill(Ref("none"))
 
 
@@ -119,6 +125,7 @@ def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
 
     def boom(*a, **k):
         raise OSError("no fork")
+
     monkeypatch.setattr(subprocess, "Popen", boom)
     with pytest.raises(LaunchError, match="no fork"):
         ClaudeLocal(tmp_path / "logs").launch(Launch(session="s", run="r", prompt="x", cwd="/", model="m"))

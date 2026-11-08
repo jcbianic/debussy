@@ -3,6 +3,7 @@
 
 A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` wired by `build.py`, `cli/…/<brick>.py`, `gateway/…/<brick>.py`,
 `console/layers/<brick>/`."""
+
 from __future__ import annotations
 
 import tomllib

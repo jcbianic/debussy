@@ -6,6 +6,7 @@
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
 not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every `sweep_every`
 seconds) settles runs and delivers what waits, so the console needs no other tick."""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,13 +21,13 @@ from debussy.kernel.settings import Settings
 from debussy_gateway import session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
-ROUTERS = (session.router,)   # one per brick: a function of `() -> Debussy` that returns an APIRouter
+ROUTERS = (session.router,)  # one per brick: a function of `() -> Debussy` that returns an APIRouter
 
 
 def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> FastAPI:
     holder: dict[str, Debussy] = {}
 
-    def bricks() -> Debussy:   # built on first use, so importing the app opens no file
+    def bricks() -> Debussy:  # built on first use, so importing the app opens no file
         if "d" not in holder:
             holder["d"] = debussy or build()
         return holder["d"]
@@ -59,8 +60,9 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> F
     return app
 
 
-def main() -> None:   # `python -m debussy_gateway.app`
+def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
+
     uvicorn.run(create_app(), host="127.0.0.1", port=Settings.from_env().gateway_port)
 
 

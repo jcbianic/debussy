@@ -6,6 +6,7 @@ gateway; nothing else in Debussy builds a brick.
     init_ledgers()                    # every brick's ledger created and migrated (`debussy start`)
 
 Adding a brick: its field on `Debussy`, its line in `build`, its pass in `sweep`, its store in `LEDGERS`."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -26,6 +27,7 @@ LEDGERS: dict[str, Callable[[Path], Ledger]] = {"sessions": SqliteSessionStore}
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired. Today one: `sessions`."""
+
     sessions: Sessions
 
     def sweep(self) -> dict[str, Swept]:
@@ -35,15 +37,20 @@ class Debussy:
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
-    sessions = Sessions(SqliteSessionStore(s.ledger("sessions")),
-                        ClaudeLocal(s.logs, claude=s.claude, claude_dir=s.claude_dir, permission_mode=s.permission_mode),
-                        model=s.model, cap=s.cap, paused=s.paused)
+    sessions = Sessions(
+        SqliteSessionStore(s.ledger("sessions")),
+        ClaudeLocal(s.logs, claude=s.claude, claude_dir=s.claude_dir, permission_mode=s.permission_mode),
+        model=s.model,
+        cap=s.cap,
+        paused=s.paused,
+    )
     return Debussy(sessions=sessions)
 
 
 @dataclass(frozen=True)
 class LedgerState:
     """What `init_ledgers` found and did for one brick: the file, its schema version, the version it came from (0: created now)."""
+
     brick: str
     path: Path
     version: int

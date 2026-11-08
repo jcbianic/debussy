@@ -3,6 +3,7 @@
 Exit codes, from a `DomainError`'s kind, in one place (`EXIT`): 0 done (a held message too), 1 not found or not allowed to start,
 2 invalid (a bad option, a rejected request), 3 refused by a hard gate. `--json` prints the view as JSON. The caller is derived,
 never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session, else the director."""
+
 from __future__ import annotations
 
 import functools
@@ -39,6 +40,7 @@ def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
 
 def guarded(fn):
     """One exit-code mapping for every verb: a DomainError's kind gives it, a rejected request is 2."""
+
     @functools.wraps(fn)
     def wrapper(*a, **k):
         try:
@@ -49,6 +51,7 @@ def guarded(fn):
         except pydantic.ValidationError as e:
             typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
             raise typer.Exit(2) from None
+
     return wrapper
 
 

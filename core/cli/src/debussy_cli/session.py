@@ -12,6 +12,7 @@
     debussy session sweep                                      the engine's pass
 
 `--name` also answers to `--id`: a name, a uuid, or a unique prefix of four characters or more."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -72,19 +73,26 @@ def show(
 
     def text(d):
         s = d.session
-        lines = [f"{s.name}  {s.status}  {s.id}", f"owner {s.owner}  thread {s.thread or '-'}",
-                 f"cwd {s.cwd or '-'}  model {s.model}  cost ${s.cost_usd:.4f}  pending {s.pending}"]
+        lines = [
+            f"{s.name}  {s.status}  {s.id}",
+            f"owner {s.owner}  thread {s.thread or '-'}",
+            f"cwd {s.cwd or '-'}  model {s.model}  cost ${s.cost_usd:.4f}  pending {s.pending}",
+        ]
         if s.closed:
             lines.append(f"closed {s.closed_reason}")
         last = d.runs[-1] if d.runs else None
         lines.append(f"run {last.n} {last.status}" if last else "run -")
         if runs:
-            lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs[:-1] + ([last] if last else [])]
+            lines += [
+                f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}"
+                for r in d.runs[:-1] + ([last] if last else [])
+            ]
         lines += [f"[{m.sender}] {m.body[:100]} ({m.state})" for m in d.messages]
         lines += [f"step {x.kind} {x.text[:100]}" for x in d.steps]
         if last and last.result:
             lines += ["--- result", last.result.rstrip()]
         return "\n".join(lines)
+
     output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait), as_json, text)
 
 
@@ -98,10 +106,15 @@ def list_(
     as_json: Json = False,
 ):
     """The open sessions, newest first, with the capacity."""
+
     def text(listing):
         c = listing.capacity
-        rows = [f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner:<10} {s.thread or '-':<14} runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" for s in listing.sessions]
+        rows = [
+            f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner:<10} {s.thread or '-':<14} runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}"
+            for s in listing.sessions
+        ]
         return "\n".join([*rows, f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")])
+
     listing = wiring.debussy().sessions.list(status=status, thread=thread, closed=None if every else False)
     if limit:
         listing = listing.model_copy(update={"sessions": listing.sessions[:limit]})
@@ -119,8 +132,11 @@ def stop(
     if not name:
         raise invalid("NAME", "give --name")
     debussy = wiring.debussy()
-    output(debussy.sessions.stop(name, caller_of(debussy), Stop(reason=reason).reason), as_json,
-           lambda x: f"stopped {x.name}" + (f" (run {x.killed})" if x.killed else "") + (" closed" if x.closed else ""))
+    output(
+        debussy.sessions.stop(name, caller_of(debussy), Stop(reason=reason).reason),
+        as_json,
+        lambda x: f"stopped {x.name}" + (f" (run {x.killed})" if x.killed else "") + (" closed" if x.closed else ""),
+    )
 
 
 @app.command()

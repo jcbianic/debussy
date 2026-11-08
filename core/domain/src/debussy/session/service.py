@@ -13,6 +13,7 @@ Creation is explicit: `tell` on a name nothing exists for needs `start`, so a ty
 Reads (`get`, `list`) never write: a run whose process died reads `running` until the pass settles it.
 A session is addressed by name, uuid or a unique prefix of four characters or more.
 Every refusal is a `kernel.errors.DomainError`: its kind (not found, invalid, refused) is what the edges translate."""
+
 from __future__ import annotations
 
 import threading
@@ -31,13 +32,21 @@ from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SqliteSessionStore
 from debussy.session.views import Capacity, Detail, Listing, MessageView, RunView, SessionView, StepView, Stopped, Swept, Tell, Told
 
-SEPARATOR = "\n\n---\n\n"   # between the messages of one batch, read by one run
+SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run
 
 
 class Sessions:
-    def __init__(self, store: SqliteSessionStore, runner: AgentRunner, *, model: str = "sonnet", cap: int = 4,
-                 paused: Callable[[], bool] = lambda: False, clock: Callable[[], str] = now,
-                 new_id: Callable[[], str] = new_id):
+    def __init__(
+        self,
+        store: SqliteSessionStore,
+        runner: AgentRunner,
+        *,
+        model: str = "sonnet",
+        cap: int = 4,
+        paused: Callable[[], bool] = lambda: False,
+        clock: Callable[[], str] = now,
+        new_id: Callable[[], str] = new_id,
+    ):
         self._store, self._runner = store, runner
         self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
         self._lock = threading.RLock()
@@ -96,8 +105,12 @@ class Sessions:
                 last = runs[-1]
                 seen = [StepView(kind=x.kind, text=x.text) for x in self._runner.observe(Ref(last.id, last.pid, s.id), steps).steps]
             msgs = self._store.messages.all(s.id)
-            return Detail(session=SessionView.of(s, len(runs), sum(m.state == "pending" for m in msgs)),
-                          runs=[RunView.of(r) for r in runs], messages=[MessageView.of(m) for m in msgs], steps=seen)
+            return Detail(
+                session=SessionView.of(s, len(runs), sum(m.state == "pending" for m in msgs)),
+                runs=[RunView.of(r) for r in runs],
+                messages=[MessageView.of(m) for m in msgs],
+                steps=seen,
+            )
 
     def list(self, *, status: str = "", thread: str = "", closed: bool | None = False) -> Listing:
         """The sessions, newest first. By default the open ones (`closed=False`); `closed=None` for all of them."""
@@ -107,8 +120,15 @@ class Sessions:
             filters: dict[str, Any] = {k: v for k, v in (("status", status), ("thread", thread)) if v}
             found = self._store.sessions(closed=closed, **filters)
             views = [SessionView.of(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id)) for s in found]
-            return Listing(sessions=views, capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap,
-                                                             waiting=self._store.messages.count_pending(), paused=self._paused()))
+            return Listing(
+                sessions=views,
+                capacity=Capacity(
+                    running=self._store.count_live_runs(),
+                    cap=self._cap,
+                    waiting=self._store.messages.count_pending(),
+                    paused=self._paused(),
+                ),
+            )
 
     # ---------------------------------------------------------------- internals
 
@@ -130,8 +150,16 @@ class Sessions:
                 raise not_found("UNKNOWN", f"pas de session {req.name!r} : donnez de quoi la démarrer (--cwd, --model)")
             if (named := self._store.session(req.name)) is not None and not named.closed:
                 raise invalid("EXISTS", f"{req.name!r} existe déjà")
-            s = SessionEntry(id=self._new_id(), name=req.name, status="held", started_at=at, cwd=req.start.cwd,
-                             model=req.start.model or self._model, thread=req.start.thread, owner=caller)
+            s = SessionEntry(
+                id=self._new_id(),
+                name=req.name,
+                status="held",
+                started_at=at,
+                cwd=req.start.cwd,
+                model=req.start.model or self._model,
+                thread=req.start.thread,
+                owner=caller,
+            )
             created = True
             with self._store.transaction():
                 self._store.save_session(s)
@@ -154,7 +182,7 @@ class Sessions:
         if isinstance(verdict, gates.Held):
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why)
         run = self._wake(s, caller)
-        if run is None:   # the launch failed: the message waits for the pass
+        if run is None:  # the launch failed: the message waits for the pass
             return Told(outcome="held", session=s.id, name=s.name, why="le lancement a échoué : repris par la passe")
         return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n)
 
@@ -201,8 +229,18 @@ class Sessions:
                     self._store.save_run(replace(r, status="running", cost_usd=cost))
                     self._refresh(r.session)
                 return 0
-            self._store.save_run(replace(r, status=status, ended_at=self._clock(), cost_usd=cost, turns=ev.summary.turns,
-                                         result=ev.summary.result, exit_code=ev.exit_code, transcript=ev.transcript))
+            self._store.save_run(
+                replace(
+                    r,
+                    status=status,
+                    ended_at=self._clock(),
+                    cost_usd=cost,
+                    turns=ev.summary.turns,
+                    result=ev.summary.result,
+                    exit_code=ev.exit_code,
+                    transcript=ev.transcript,
+                )
+            )
             self._refresh(r.session)
             self._store.log(Event(self._clock(), engine("sweep"), "settle", r.session, r.id, outcome=status))
         return 1

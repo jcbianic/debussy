@@ -39,7 +39,7 @@ def test_errors_map_to_http(world):
 def test_creating_reuses_the_name_of_a_closed_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
-    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422   # still open
+    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422  # still open
     c.post("/sessions/alpha/stop", json={"reason": "fin"})
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 201
 
@@ -104,6 +104,7 @@ def test_a_held_message_is_reported_with_its_reason(world):
 
 def test_the_background_pass_settles_runs(world):
     import time
+
     with TestClient(create_app(world.debussy, sweep_every=0.05)) as c:
         run = c.post("/sessions", json={"name": "alpha", "text": "x"}).json()["run"]
         world.agent.finish(run, result="fait")

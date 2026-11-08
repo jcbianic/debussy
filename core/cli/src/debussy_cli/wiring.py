@@ -1,4 +1,5 @@
 """wiring: where the CLI gets what it acts on. Three functions, replaced by the tests (monkeypatch), nothing else."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -11,5 +12,7 @@ from debussy_cli import stack as _stack
 
 debussy: Callable[[], Debussy] = build
 settings: Callable[[], Settings] = Settings.from_env
+
+
 def stack(s: Settings) -> _stack.Stack:
     return _stack.Stack(s.logs, say=typer.echo)

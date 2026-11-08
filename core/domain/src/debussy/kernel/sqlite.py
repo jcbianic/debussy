@@ -10,6 +10,7 @@ connection is shared by the threads of a process, so a caller serialises its use
         def __init__(self, path, migrations=MIGRATIONS): super().__init__(path, migrations)
         def save(self, c): self.db.execute(...)
     with store.transaction(): store.save(c)      # kept, or nothing is"""
+
 from __future__ import annotations
 
 import contextlib
@@ -22,7 +23,7 @@ class Ledger:
     def __init__(self, path: Path | str, migrations: tuple[str, ...]):
         self._path = str(path)
         self._migrations = migrations
-        self.migrated_from = 0   # the version the file was at when opened (0: a new file)
+        self.migrated_from = 0  # the version the file was at when opened (0: a new file)
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
@@ -64,7 +65,7 @@ class Ledger:
         for v in range(have, len(self._migrations)):
             try:
                 self.db.executescript(f"BEGIN IMMEDIATE;{self._migrations[v]}PRAGMA user_version={v + 1};COMMIT;")
-            except sqlite3.OperationalError:   # another process got there first: its migration stands
+            except sqlite3.OperationalError:  # another process got there first: its migration stands
                 with contextlib.suppress(sqlite3.OperationalError):
                     self.db.execute("ROLLBACK")
                 if self.version <= v:

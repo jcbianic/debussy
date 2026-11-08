@@ -2,6 +2,7 @@
 
 A **hard** gate refuses (nothing starts; the caller is told). A **soft** gate holds: the message is kept and the engine's pass
 (`Sessions.sweep`) delivers it when the gate opens, so a caller never retries."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,12 +11,14 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Ask:
     """What is being asked: to run a session (`closed`: it is closed)."""
+
     closed: bool = False
 
 
 @dataclass(frozen=True)
 class Facts:
     """What the machine says: PAUSE is set, how many runs are live, the cap on live runs."""
+
     paused: bool = False
     running: int = 0
     cap: int = 4

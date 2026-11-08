@@ -23,8 +23,14 @@ class World:
         self.store = SqliteSessionStore(":memory:")
         self.paused = False
         ids, ticks = itertools.count(1), itertools.count(0)
-        self.sessions = Sessions(self.store, self.agent, cap=cap, paused=lambda: self.paused,
-                                 clock=lambda: f"2026-11-08T10:00:{next(ticks):02d}Z", new_id=lambda: f"id-{next(ids):04d}")
+        self.sessions = Sessions(
+            self.store,
+            self.agent,
+            cap=cap,
+            paused=lambda: self.paused,
+            clock=lambda: f"2026-11-08T10:00:{next(ticks):02d}Z",
+            new_id=lambda: f"id-{next(ids):04d}",
+        )
         self.debussy = Debussy(sessions=self.sessions)
 
 

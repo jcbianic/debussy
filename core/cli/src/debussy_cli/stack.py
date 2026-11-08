@@ -7,6 +7,7 @@ the probe are injected, so the tests run it on fakes and once on a real process.
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
 and a build for another address is redone."""
+
 from __future__ import annotations
 
 import contextlib
@@ -34,6 +35,7 @@ class StartError(Exception):
 @dataclass(frozen=True)
 class Command:
     """One thing to run. `url`: for a service, where it answers once ready. `marker`: written after a successful run."""
+
     name: str
     argv: tuple[str, ...]
     cwd: Path
@@ -58,13 +60,22 @@ def prepare_steps(s: Settings, *, dev: bool = False, build: bool = False) -> lis
 
 def commands(s: Settings, *, dev: bool = False, console: bool = True) -> list[Command]:
     """The services, in the order they start: the gateway, then the console."""
-    out = [Command("gateway", (sys.executable, "-m", "debussy_gateway.app"), s.home,
-                   {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)},
-                   url=f"{s.gateway_url}/health")]
+    out = [
+        Command(
+            "gateway",
+            (sys.executable, "-m", "debussy_gateway.app"),
+            s.home,
+            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)},
+            url=f"{s.gateway_url}/health",
+        )
+    ]
     if console:
         env = {"CONSOLE_CORE_URL": s.gateway_url, "HOST": "127.0.0.1"}
-        argv = (("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1") if dev
-                else ("node", ".output/server/index.mjs"))
+        argv = (
+            ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
+            if dev
+            else ("node", ".output/server/index.mjs")
+        )
         out.append(Command("console", argv, s.console_dir, {**env, "PORT": str(s.console_port)}, url=s.console_url))
     return out
 
@@ -74,14 +85,25 @@ def http_ok(url: str) -> bool:
         with urllib.request.urlopen(url, timeout=1):
             return True
     except urllib.error.HTTPError:
-        return True   # it answers
-    except (OSError, ValueError):
+        return True  # it answers
+    except OSError, ValueError:
         return False
 
 
 class Stack:
-    def __init__(self, logs: Path, *, popen=subprocess.Popen, run=subprocess.run, probe: Callable[[str], bool] = http_ok,
-                 which=shutil.which, clock=time.monotonic, sleep=time.sleep, kill=os.killpg, say: Callable[[str], None] = lambda _: None):
+    def __init__(
+        self,
+        logs: Path,
+        *,
+        popen=subprocess.Popen,
+        run=subprocess.run,
+        probe: Callable[[str], bool] = http_ok,
+        which=shutil.which,
+        clock=time.monotonic,
+        sleep=time.sleep,
+        kill=os.killpg,
+        say: Callable[[str], None] = lambda _: None,
+    ):
         self._logs = Path(logs)
         self._popen, self._run, self._probe, self._which = popen, run, probe, which
         self._clock, self._sleep, self._kill, self._say = clock, sleep, kill, say
@@ -94,8 +116,9 @@ class Stack:
             self._need(st)
             log = self._logs / f"{st.name}.log"
             with open(log, "wb") as out:
-                rc = self._run(list(st.argv), cwd=st.cwd, env={**os.environ, **st.env}, stdout=out, stderr=subprocess.STDOUT,
-                               stdin=subprocess.DEVNULL).returncode
+                rc = self._run(
+                    list(st.argv), cwd=st.cwd, env={**os.environ, **st.env}, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL
+                ).returncode
             if rc != 0:
                 raise StartError(f"{st.name} failed (exit {rc}):\n{_tail(log)}")
             if st.marker:
@@ -112,8 +135,15 @@ class Stack:
                     raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there")
                 log = self._logs / f"{sv.name}.log"
                 with open(log, "ab") as out:
-                    proc = self._popen(list(sv.argv), cwd=sv.cwd, env={**os.environ, **sv.env}, stdout=out, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, start_new_session=True)
+                    proc = self._popen(
+                        list(sv.argv),
+                        cwd=sv.cwd,
+                        env={**os.environ, **sv.env},
+                        stdout=out,
+                        stderr=subprocess.STDOUT,
+                        stdin=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
                 self._procs[sv.name] = proc
                 deadline = self._clock() + timeout
                 while not (sv.url and self._probe(sv.url)):
