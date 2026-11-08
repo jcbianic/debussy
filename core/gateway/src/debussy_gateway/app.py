@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
+import os
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.settings import Settings
 from debussy_gateway import session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
@@ -32,14 +34,16 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> F
             holder["d"] = debussy or build()
         return holder["d"]
 
-    async def pass_loop():
+    async def pass_loop() -> None:
         while True:
             await asyncio.sleep(sweep_every)
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(bricks().sweep)
+            except Exception:  # a pass that fails is logged, and the next one tries again
+                logging.getLogger("debussy.gateway").exception("the engine's pass failed")
 
     @contextlib.asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         task = asyncio.create_task(pass_loop()) if sweep_every > 0 else None
         yield
         if task:
@@ -48,11 +52,11 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> F
     app = FastAPI(title="debussy gateway", lifespan=lifespan)
 
     @app.exception_handler(DomainError)
-    async def refusal(_: Request, e: DomainError):
+    async def refusal(_: Request, e: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
 
     @app.get("/health")
-    def health():
+    def health() -> dict[str, bool]:
         return {"ok": True}
 
     for router in ROUTERS:
@@ -63,7 +67,7 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> F
 def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
-    uvicorn.run(create_app(), host="127.0.0.1", port=Settings.from_env().gateway_port)
+    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
 
 
 if __name__ == "__main__":

@@ -7,9 +7,9 @@ def client(world):
     return TestClient(create_app(world.debussy, sweep_every=0))
 
 
-def test_create_list_detail_message_stop(world):
+def test_create_list_detail_message_stop_archive(world):
     c = client(world)
-    r = c.post("/sessions", json={"name": "alpha", "text": "salut", "cwd": "/w"})
+    r = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
     assert r.status_code == 201 and r.json()["outcome"] == "started"
     run = r.json()["run"]
     listing = c.get("/sessions").json()
@@ -22,7 +22,9 @@ def test_create_list_detail_message_stop(world):
     r = c.post("/sessions/alpha/messages", json={"text": "encore"})
     assert r.json()["outcome"] == "resumed"
     stopped = c.post("/sessions/alpha/stop", json={"reason": "fin"}).json()
-    assert stopped["closed"] is True and stopped["killed"]
+    assert stopped["killed"] and c.get("/sessions/alpha").json()["runs"][-1]["stop_reason"] == "fin"
+    archived = c.post("/sessions/alpha/archive", json={"reason": "rangée"}).json()
+    assert archived["name"] == "alpha" and archived["archived_at"]
     assert c.get("/sessions").json()["sessions"] == []
 
 
@@ -36,11 +38,11 @@ def test_errors_map_to_http(world):
     assert c.post("/sessions", json={"name": "a", "text": ""}).status_code == 422
 
 
-def test_creating_reuses_the_name_of_a_closed_session(world):
+def test_creating_reuses_the_name_of_an_archived_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
-    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422  # still open
-    c.post("/sessions/alpha/stop", json={"reason": "fin"})
+    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422  # not archived
+    c.post("/sessions/alpha/archive")
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 201
 
 
@@ -48,18 +50,21 @@ def test_health(world):
     assert client(world).get("/health").json() == {"ok": True}
 
 
-def test_the_listing_carries_id_owner_thread_and_closed_ones_on_demand(world):
+def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x", "thread": "fil-1"})
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "card:3"}})
     c.post("/sessions", json={"name": "beta", "text": "x"})
-    c.post("/sessions/beta/stop", json={"reason": "fin"})
+    c.post("/sessions/beta/archive", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
-    assert s[0]["owner"] == "director" and s[0]["thread"] == "fil-1" and s[0]["id"].startswith("id-")
+    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("card:3", "director", "reviewer", "fil-1")
+    assert s[0]["id"].startswith("id-")
     every = c.get("/sessions", params={"all": "true"}).json()["sessions"]
-    assert {x["name"]: x["closed"] for x in every} == {"alpha": False, "beta": True}
-    assert [x["name"] for x in c.get("/sessions", params={"thread": "fil-1"}).json()["sessions"]] == ["alpha"]
+    assert {x["name"]: x["archived"] for x in every} == {"alpha": False, "beta": True}
+    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "card:3"}):
+        assert [x["name"] for x in c.get("/sessions", params=params).json()["sessions"]] == ["alpha"]
     assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
+    assert c.get("/sessions", params={"owner": "lane:1"}).status_code == 422
 
 
 def test_detail_has_messages_runs_and_steps(world):
@@ -79,12 +84,14 @@ def test_a_message_to_a_busy_session_is_queued(world):
     assert c.get("/sessions/alpha").json()["session"]["pending"] == 1
 
 
-def test_a_message_to_a_closed_session_is_a_conflict(world):
+def test_a_message_to_an_archived_session_wakes_it(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x"})
-    c.post("/sessions/alpha/stop", json={"reason": "fin"})
-    assert c.post("/sessions/alpha/messages", json={"text": "y"}).status_code == 409
-    assert c.post("/sessions/ghost/stop").status_code == 404
+    run = c.post("/sessions", json={"name": "alpha", "text": "x"}).json()["run"]
+    world.agent.finish(run)
+    world.sessions.sweep()
+    c.post("/sessions/alpha/archive")
+    assert c.post("/sessions/alpha/messages", json={"text": "y"}).json()["outcome"] == "resumed"
+    assert c.post("/sessions/ghost/stop").status_code == 404 and c.post("/sessions/ghost/archive").status_code == 404
 
 
 def test_the_session_is_addressable_by_uuid(world):
@@ -119,15 +126,47 @@ def test_stop_without_a_reason_kills_the_run_and_keeps_the_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
     stopped = c.post("/sessions/alpha/stop").json()
-    assert stopped["closed"] is False and stopped["killed"]
+    assert stopped["killed"]
     d = c.get("/sessions/alpha").json()
-    assert d["session"]["status"] == "stopped" and not d["session"]["closed"]
+    assert d["session"]["status"] == "stopped" and not d["session"]["archived"]
     assert c.post("/sessions/alpha/messages", json={"text": "reprends"}).json()["outcome"] == "resumed"
 
 
 def test_a_session_can_be_created_without_a_name_and_with_an_effort(world):
     c = client(world)
-    r = c.post("/sessions", json={"text": "salut", "cwd": "/w", "model": "opus", "effort": "high"})
+    r = c.post("/sessions", json={"text": "salut", "start": {"cwd": "/w", "model": "opus", "effort": "high"}})
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
     assert c.get(f"/sessions/{r.json()['name']}").json()["session"]["effort"] == "high"
-    assert c.post("/sessions", json={"text": "x", "effort": "enormous"}).status_code == 422
+    assert c.post("/sessions", json={"text": "x", "start": {"effort": "enormous"}}).status_code == 422
+
+
+def test_a_failing_pass_is_logged_and_the_next_one_runs(world, caplog):
+    import time
+
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return {}
+
+    object.__setattr__(world.debussy, "sweep", flaky)  # a frozen dataclass: its pass replaced for this test only
+    with TestClient(create_app(world.debussy, sweep_every=0.02)):
+        for _ in range(100):
+            if len(calls) >= 2:
+                break
+            time.sleep(0.02)
+    assert len(calls) >= 2 and "the engine's pass failed" in caplog.text
+
+
+def test_main_serves_on_the_gateway_port(monkeypatch):
+    import uvicorn
+
+    from debussy_gateway import app
+
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(host=host, port=port))
+    monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
+    app.main()
+    assert seen == {"host": "127.0.0.1", "port": 4123}

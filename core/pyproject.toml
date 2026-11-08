@@ -28,12 +28,24 @@ dev = [
     "import-linter>=2.16",
     "mypy>=2.4.1",
     "pytest>=8",
+    "pytest-cov>=7",
     "ruff>=0.17.4",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "../extensions/*/tests"]
 addopts = "-p no:cacheprovider --import-mode=importlib"
+
+# `uv run pytest --cov` measures every line and branch of the three packages, and fails under the floor below.
+[tool.coverage.run]
+source = ["debussy", "debussy_cli", "debussy_gateway"]
+branch = true
+data_file = ".venv/.coverage"
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 140
@@ -49,14 +61,15 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PT", "RUF"]
 ignore = ["E501", "PT018", "PT012"]
 
 [tool.ruff.lint.flake8-bugbear]
-# FastAPI and typer read their defaults; pydantic request models are immutable enough to be defaults.
-extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument", "debussy.session.Stop", "debussy.session.views.Stop"]
+# FastAPI and typer read their defaults.
+extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["debussy", "debussy_cli", "debussy_gateway", "debussy_template"]
 
 # The architecture's import rules, checked by `uv run lint-imports` (ADR 0014). A new brick adds its name where a contract lists the
-# bricks (`debussy.session`); a brick that uses another (a Card telling a Session) sits above it in the layers.
+# bricks (`debussy.session`) and its files where a contract lists them; a brick that uses another (a Card telling a Session) sits
+# above it in the layers. `core/tests/test_architecture.py` checks that every brick is covered.
 [tool.importlinter]
 root_packages = ["debussy", "debussy_cli", "debussy_gateway"]
 include_external_packages = true
@@ -82,24 +95,31 @@ name = "A brick's pure rules touch no file, no process, no adapter"
 type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
-    "debussy.session.store", "debussy.session.runner", "debussy.session.fake", "debussy.session.service", "debussy.session.views",
-    "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
+    "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
+    "debussy.session.service", "debussy.session.views", "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
 ]
 
 [[tool.importlinter.contracts]]
-name = "The edges reach a brick only through its package (its interface), never its files"
+name = "Outside a brick, only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
 type = "forbidden"
-source_modules = ["debussy_cli", "debussy_gateway"]
+source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"]
 forbidden_modules = [
-    "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session.fake",
-    "debussy.session.service", "debussy.session.views",
+    "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session._supervise",
+    "debussy.session.fake", "debussy.session.service", "debussy.session.views",
 ]
 allow_indirect_imports = true
 
+# Strict; every function of the three packages is annotated, the tests are checked without annotating each test function.
 [tool.mypy]
 files = ["domain/src", "cli/src", "gateway/src", "domain/tests", "cli/tests", "gateway/tests", "tests", "conftest.py"]
 python_version = "3.14"
-check_untyped_defs = true
-warn_unused_ignores = true
-warn_redundant_casts = true
-no_implicit_optional = true
+strict = true
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["debussy.*", "debussy_cli.*", "debussy_gateway.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true

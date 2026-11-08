@@ -1,10 +1,11 @@
 """session: the Session brick over HTTP. Each route parses, calls `Sessions`, returns its view; the director is the caller.
 
-GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
-POST /sessions                        {name?, text, cwd?, model?, effort?, thread?}  create a session and tell it (201)
-GET  /sessions/{key}?steps=N          one session
-POST /sessions/{key}/messages         {text}  tell an existing session
-POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
+GET  /sessions?status=&owner=&role=&thread=&all=   the sessions (all: archived ones too) and the capacity
+POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, thread, owner}}  create (201)
+GET  /sessions/{key}?steps=N                       one session
+POST /sessions/{key}/messages                      {text}  tell an existing session (archived or not: it wakes)
+POST /sessions/{key}/stop                          {reason?}  interrupt its run; the session stays
+POST /sessions/{key}/archive                       {reason?}  out of the default lists, its name free"""
 
 from __future__ import annotations
 
@@ -15,44 +16,42 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Detail, Listing, Start, Stop, Stopped, Tell, Told
-
-
-class NewSession(BaseModel):
-    name: str = ""  # empty: the brick names the session
-    text: str = Field(min_length=1)
-    cwd: str = ""
-    model: str = ""
-    effort: str = ""
-    thread: str = ""
+from debussy.session import Archived, Detail, Listing, Start, Stopped, Tell, Told
 
 
 class Say(BaseModel):
     text: str = Field(min_length=1)
 
 
+class Why(BaseModel):
+    reason: str = ""
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/sessions", tags=["sessions"])
 
     @r.get("", response_model=Listing)
-    def list_sessions(status: str = "", thread: str = "", all: bool = Query(False)):
-        return bricks().sessions.list(status=status, thread=thread, closed=None if all else False)
+    def list_sessions(status: str = "", owner: str = "", role: str = "", thread: str = "", all: bool = Query(False)) -> Listing:
+        return bricks().sessions.list(status=status, owner=owner, role=role, thread=thread, archived=None if all else False)
 
     @r.post("", response_model=Told, status_code=201)
-    def create_session(body: NewSession):
-        start = Start(cwd=body.cwd, model=body.model, effort=body.effort, thread=body.thread)
-        return bricks().sessions.tell(Tell(name=body.name, text=body.text, start=start, fresh=True), DIRECTOR)
+    def create_session(body: Tell) -> Told:
+        return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), DIRECTOR)
 
     @r.get("/{key}", response_model=Detail)
-    def get_session(key: str, steps: int = 20):
+    def get_session(key: str, steps: int = 20) -> Detail:
         return bricks().sessions.get(key, steps=steps)
 
     @r.post("/{key}/messages", response_model=Told)
-    def tell_session(key: str, body: Say):
+    def tell_session(key: str, body: Say) -> Told:
         return bricks().sessions.tell(Tell(name=key, text=body.text), DIRECTOR)
 
     @r.post("/{key}/stop", response_model=Stopped)
-    def stop_session(key: str, body: Stop = Stop()):
-        return bricks().sessions.stop(key, DIRECTOR, body.reason)
+    def stop_session(key: str, body: Why | None = None) -> Stopped:
+        return bricks().sessions.stop(key, DIRECTOR, body.reason if body else "")
+
+    @r.post("/{key}/archive", response_model=Archived)
+    def archive_session(key: str, body: Why | None = None) -> Archived:
+        return bricks().sessions.archive(key, DIRECTOR, body.reason if body else "")
 
     return r

@@ -6,9 +6,7 @@ import pytest
 
 from debussy.build import Debussy
 from debussy.schema import open_ledger
-from debussy.session.fake import FakeAgent
-from debussy.session.service import Sessions
-from debussy.session.store import SqliteSessionStore
+from debussy.session import FakeAgent, Sessions
 
 # The extensions' packages (extensions/<name>/src) are importable by their tests, which run with the core's.
 for _src in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/src")):
@@ -17,22 +15,30 @@ for _src in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 
 class World:
     """The bricks on `:memory:` and a FakeAgent, with a clock and ids a test can read: `world.sessions`, and `world.debussy` for
-    the CLI and the gateway."""
+    the CLI and the gateway. `world.store` is the brick's store, for the tests that read the trail."""
 
     def __init__(self, cap=4):
         self.agent = FakeAgent()
-        self.store = SqliteSessionStore(open_ledger(":memory:"))
         self.paused = False
         ids, ticks = itertools.count(1), itertools.count(0)
+
+        def clock():
+            t = next(ticks)
+            return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
+
         self.sessions = Sessions(
-            self.store,
+            open_ledger(":memory:"),
             self.agent,
             cap=cap,
             paused=lambda: self.paused,
-            clock=lambda: f"2026-11-08T10:00:{next(ticks):02d}Z",
+            clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
         self.debussy = Debussy(sessions=self.sessions)
+
+    @property
+    def store(self):
+        return self.sessions._store
 
 
 @pytest.fixture

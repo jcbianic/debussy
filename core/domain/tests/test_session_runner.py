@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from debussy.session._supervise import supervise
 from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
 
 STREAM = [
@@ -146,3 +147,34 @@ def test_the_transcript_is_found_by_session_id(tmp_path):
     runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd")
     assert runner.observe(Ref("none", None, "s-9")).transcript == str(proj / "s-9.jsonl")
     assert runner.observe(Ref("none", None, "other")).transcript is None
+
+
+def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
+    stub = tmp_path / "claude"
+    stub.write_text(f"#!{sys.executable}\nimport sys\nprint(sys.stdin.read().upper())\nsys.exit(4)\n")
+    stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+    (tmp_path / "p").write_text("salut")
+    files = {k: str(tmp_path / k) for k in ("prompt", "out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
+    assert supervise({"claude": str(stub), "args": [], "cwd": "", **files}) == 4
+    assert (tmp_path / "out").read_text().strip() == "SALUT" and (tmp_path / "rc").read_text() == "4"
+
+
+def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
+    (tmp_path / "p").write_text("x")
+    files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
+    assert supervise({"claude": str(tmp_path / "none"), "args": [], "cwd": str(tmp_path), **files}) == 127
+    assert (tmp_path / "rc").read_text() == "127" and "none" in (tmp_path / "err").read_text()
+
+
+def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
+    before = _stub(tmp_path, "import time\ntime.sleep(60)")
+    ref = before.launch(Launch(session="s", run="r", prompt="x", cwd=str(tmp_path), model="m"))
+    after = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "cd")  # the gateway restarted: it knows the run by its pid only
+    assert after.observe(ref).alive
+    after.kill(ref)
+    for _ in range(50):
+        before.observe(ref)  # the parent reaps its child (in production the parent is gone, and init reaps it)
+        if not after.observe(ref).alive:
+            break
+        time.sleep(0.1)
+    assert not after.observe(ref).alive and not after.observe(Ref("r", None, "s")).alive

@@ -1,79 +1,79 @@
-"""store: the Session brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`).
+"""store: the Session brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
+brick's dataclasses. It writes only its own tables: `sessions`, `runs`, `messages` (what was told, read or not) and `events` (the
+append-only trail). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
 
-`SqliteSessionStore` keeps `sessions`, `runs`, `events` (an append-only trail) and `messages` (what was told and no run has read
-yet). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
-
-    store.session("card-12")                      # by uuid, name or a unique prefix of four characters or more
-    store.sessions(closed=False, status="running")
-    store.messages.add(Message(...)); store.messages.pending(sid)    # the queue, on the same connection and transactions"""
+    store.session("card-12")                  # by uuid, by name (the one not archived, else the newest), by a unique prefix (4+)
+    store.listed(owner=Owner("card", "12"))   # what a read shows: entries with their counts and the names behind owner and requester"""
 
 from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
+from typing import Any
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
-from debussy.session.model import Event, Message, Run, SessionEntry
+from debussy.session.model import Event, Listed, Message, Owner, Run, SessionEntry
 
 MIN_PREFIX = 4  # a session is addressed by a unique prefix of its uuid from this many characters
-FILTERS = ("status", "name", "cwd", "model", "thread")
 
+# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
+# new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE sessions (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT,
-      cost_usd REAL NOT NULL DEFAULT 0, cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', thread TEXT NOT NULL DEFAULT '',
-      owner_kind TEXT NOT NULL, owner_session TEXT NOT NULL DEFAULT '', owner_entry TEXT NOT NULL DEFAULT '',
-      closed_at TEXT, closed_by_kind TEXT NOT NULL DEFAULT 'director', closed_by_session TEXT NOT NULL DEFAULT '',
-      closed_by_entry TEXT NOT NULL DEFAULT '', closed_reason TEXT NOT NULL DEFAULT '');
-    CREATE INDEX sessions_status ON sessions(status, started_at);
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, started_at TEXT NOT NULL,
+      owner_kind TEXT NOT NULL CHECK (owner_kind IN ('director', 'session', 'card', 'board', 'external')),
+      owner_ref TEXT NOT NULL DEFAULT '',
+      requester_kind TEXT NOT NULL CHECK (requester_kind IN ('director', 'session', 'engine')),
+      requester_ref TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('held', 'starting', 'running', 'done', 'failed', 'stopped', 'lost')),
+      cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+      effort TEXT NOT NULL DEFAULT '' CHECK (effort IN ('', 'low', 'medium', 'high', 'xhigh', 'max')),
+      role TEXT NOT NULL DEFAULT '', thread TEXT NOT NULL DEFAULT '',
+      ended_at TEXT, cost_usd REAL NOT NULL DEFAULT 0, archived_at TEXT, archived_reason TEXT NOT NULL DEFAULT '');
+    CREATE UNIQUE INDEX sessions_live_name ON sessions(name) WHERE archived_at IS NULL;
     CREATE INDEX sessions_name ON sessions(name);
-    CREATE INDEX sessions_thread ON sessions(thread);
-    CREATE UNIQUE INDEX sessions_live_name ON sessions(name) WHERE closed_at IS NULL;
+    CREATE INDEX sessions_owner ON sessions(owner_kind, owner_ref);
     CREATE TABLE runs (
-      id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), n INTEGER NOT NULL, status TEXT NOT NULL,
+      id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), n INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('starting', 'running', 'done', 'failed', 'stopped', 'lost')),
       started_at TEXT NOT NULL, ended_at TEXT, cost_usd REAL, turns INTEGER, result TEXT NOT NULL DEFAULT '', pid INTEGER,
-      exit_code INTEGER, transcript TEXT,
-      by_kind TEXT NOT NULL, by_session TEXT NOT NULL DEFAULT '', by_entry TEXT NOT NULL DEFAULT '',
+      exit_code INTEGER, transcript TEXT, stop_reason TEXT NOT NULL DEFAULT '',
+      by_kind TEXT NOT NULL CHECK (by_kind IN ('director', 'session', 'engine')), by_ref TEXT NOT NULL DEFAULT '',
       UNIQUE (session_id, n));
-    CREATE TABLE events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor_kind TEXT NOT NULL, actor_session TEXT NOT NULL DEFAULT '',
-      actor_entry TEXT NOT NULL DEFAULT '', verb TEXT NOT NULL, session_id TEXT NOT NULL DEFAULT '',
-      run_id TEXT NOT NULL DEFAULT '', outcome TEXT NOT NULL DEFAULT 'ok', detail TEXT NOT NULL DEFAULT '');
-    CREATE INDEX events_session ON events(session_id, id);
     CREATE TABLE messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL REFERENCES sessions(id), at TEXT NOT NULL,
       sender TEXT NOT NULL, body TEXT NOT NULL,
       state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'delivered')),
       run_id TEXT NOT NULL DEFAULT '', delivered_at TEXT);
     CREATE INDEX messages_pending ON messages(state, session_id, id);
+    CREATE TABLE events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
+      actor_kind TEXT NOT NULL CHECK (actor_kind IN ('director', 'session', 'engine')), actor_ref TEXT NOT NULL DEFAULT '',
+      verb TEXT NOT NULL, session_id TEXT NOT NULL DEFAULT '', run_id TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT 'ok', detail TEXT NOT NULL DEFAULT '');
+    CREATE INDEX events_session ON events(session_id, id);
 """
-
-SCHEMA_V2 = "ALTER TABLE sessions ADD COLUMN effort TEXT NOT NULL DEFAULT '';"  # 2. the effort a session is started with
-
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
 
 _SESSION_COLS = (
     "id",
     "name",
-    "status",
     "started_at",
-    "ended_at",
-    "cost_usd",
+    "owner_kind",
+    "owner_ref",
+    "requester_kind",
+    "requester_ref",
+    "status",
     "cwd",
     "model",
-    "thread",
-    "owner_kind",
-    "owner_session",
-    "owner_entry",
-    "closed_at",
-    "closed_by_kind",
-    "closed_by_session",
-    "closed_by_entry",
-    "closed_reason",
     "effort",
+    "role",
+    "thread",
+    "ended_at",
+    "cost_usd",
+    "archived_at",
+    "archived_reason",
 )
 _RUN_COLS = (
     "id",
@@ -88,9 +88,19 @@ _RUN_COLS = (
     "pid",
     "exit_code",
     "transcript",
+    "stop_reason",
     "by_kind",
-    "by_session",
-    "by_entry",
+    "by_ref",
+)
+_LIVE = "('starting', 'running')"
+_LISTED = (
+    "SELECT s.*,"
+    " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
+    " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
+    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name"
+    " FROM sessions s"
+    " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
+    " LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref"
 )
 
 
@@ -100,101 +110,107 @@ def _upsert(table: str, cols: tuple[str, ...]) -> str:
     return f"INSERT INTO {table} ({','.join(cols)}) VALUES ({marks}) ON CONFLICT(id) DO UPDATE SET {sets}"
 
 
-class SessionMessages:
-    """The messages not yet read, on the ledger's connection: a message is added or delivered inside the same
-    `store.transaction()` as the session and run it belongs to."""
-
-    def __init__(self, db: sqlite3.Connection):
-        self._db = db
-
-    def add(self, m: Message) -> Message:
-        """A message, `pending`, last in line for its session. Returns it with its `id`."""
-        cur = self._db.execute(
-            "INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
-            (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at),
-        )
-        return Message(m.session, m.at, m.sender, m.body, m.state, cur.lastrowid, m.run, m.delivered_at)
-
-    def all(self, session: str) -> list[Message]:
-        return [_message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]
-
-    def pending(self, session: str) -> list[Message]:
-        """What waits for a session, in the order it was told."""
-        return [
-            _message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? AND state='pending' ORDER BY id", (session,))
-        ]
-
-    def deliver(self, ids: Iterable[int], run: str, at: str) -> int:
-        """These messages read by `run` at `at`: one batch. Only pending ones move. Returns the count."""
-        ids = list(ids)
-        if not ids:
-            return 0
-        marks = ",".join("?" * len(ids))
-        return self._db.execute(
-            f"UPDATE messages SET state='delivered', run_id=?, delivered_at=? WHERE state='pending' AND id IN ({marks})", [run, at, *ids]
-        ).rowcount
-
-    def undeliver(self, run: str) -> int:
-        """The messages a run was to read, pending again (its launch failed)."""
-        return self._db.execute("UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=?", (run,)).rowcount
-
-    def count_pending(self, session: str = "") -> int:
-        if session:
-            return self._db.execute("SELECT COUNT(*) FROM messages WHERE state='pending' AND session_id=?", (session,)).fetchone()[0]
-        return self._db.execute("SELECT COUNT(*) FROM messages WHERE state='pending'").fetchone()[0]
-
-    def waiting(self) -> list[SessionEntry]:
-        """The sessions to wake: not closed, with a pending message and no live run (a held start has no run at all),
-        oldest first."""
-        return [
-            _session(r)
-            for r in self._db.execute(
-                "SELECT s.* FROM sessions s WHERE s.closed_at IS NULL"
-                " AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN ('starting','running'))"
-                " AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.state='pending') ORDER BY s.started_at, s.id"
-            )
-        ]
-
-
-class SqliteSessionStore:
-    """The Session brick's tables in the ledger (sessions, runs, events, messages), rows in and out as the brick's dataclasses. The
-    ledger is shared by every brick (`debussy.schema.open_ledger`); this store writes only its own tables."""
-
+class SessionStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
-        self.db = ledger.db
-        self._messages = SessionMessages(self.db)
+        self._db = ledger.db
 
     def transaction(self) -> AbstractContextManager[None]:
-        """One write transaction on the ledger: kept whole, or not at all."""
+        """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
+        commit, and everything written is kept whole, or not at all."""
         return self._ledger.transaction()
 
-    @property
-    def messages(self) -> SessionMessages:
-        return self._messages
+    # ------------------------------------------------------------------------------------------------------------- sessions
+
+    def session(self, key: str) -> SessionEntry | None:
+        """One session by uuid, else by name (the one not archived, else the newest that carried it), else by a unique uuid prefix of
+        `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
+        row = self._db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
+        if row is None and key:
+            row = self._db.execute(
+                "SELECT * FROM sessions WHERE name=? ORDER BY archived_at IS NOT NULL, started_at DESC, id DESC LIMIT 1", (key,)
+            ).fetchone()
+        if row is None and len(key) >= MIN_PREFIX:
+            like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            rows = self._db.execute("SELECT * FROM sessions WHERE id LIKE ? ESCAPE '\\' LIMIT 2", (like,)).fetchall()
+            row = rows[0] if len(rows) == 1 else None
+        return _session(row) if row else None
+
+    def name_taken(self, name: str) -> bool:
+        """A session not archived carries this name."""
+        return self._db.execute("SELECT 1 FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone() is not None
 
     def save_session(self, s: SessionEntry) -> None:
         row = (
             s.id,
             s.name,
-            s.status,
             s.started_at,
-            s.ended_at,
-            s.cost_usd,
+            s.owner.kind,
+            s.owner.ref,
+            s.requester.kind,
+            s.requester.ref,
+            s.status,
             s.cwd,
             s.model,
-            s.thread,
-            s.owner.kind,
-            s.owner.session,
-            s.owner.entry,
-            s.closed_at,
-            s.closed_by.kind,
-            s.closed_by.session,
-            s.closed_by.entry,
-            s.closed_reason,
             s.effort,
+            s.role,
+            s.thread,
+            s.ended_at,
+            s.cost_usd,
+            s.archived_at,
+            s.archived_reason,
         )
-        self.db.execute(_upsert("sessions", _SESSION_COLS), row)
+        self._db.execute(_upsert("sessions", _SESSION_COLS), row)
+
+    def listed(
+        self,
+        *,
+        id: str = "",
+        status: str = "",
+        owner: Owner | None = None,
+        role: str = "",
+        thread: str = "",
+        archived: bool | None = None,
+        limit: int = 0,
+    ) -> list[Listed]:
+        """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list; `archived` True or False
+        keeps only the archived or the other ones; `limit` caps the count (0: all)."""
+        terms: list[str] = []
+        args: list[Any] = []
+        for column, value in (("s.id", id), ("s.status", status), ("s.role", role), ("s.thread", thread)):
+            if value:
+                terms.append(f"{column}=?")
+                args.append(value)
+        if owner is not None:
+            terms.append("s.owner_kind=? AND s.owner_ref=?")
+            args += [owner.kind, owner.ref]
+        if archived is not None:
+            terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
+        sql = _LISTED + (" WHERE " + " AND ".join(terms) if terms else "") + " ORDER BY s.started_at DESC, s.id DESC"
+        if limit:
+            sql += " LIMIT ?"
+            args.append(limit)
+        return [
+            Listed(_session(r), runs=r["n_runs"], pending=r["n_pending"], owner_name=r["owner_name"], requester_name=r["requester_name"])
+            for r in self._db.execute(sql, args)
+        ]
+
+    # ----------------------------------------------------------------------------------------------------------------- runs
+
+    def runs(self, session: str) -> list[Run]:
+        """The runs of a session, oldest first."""
+        return [_run(r) for r in self._db.execute("SELECT * FROM runs WHERE session_id=? ORDER BY n", (session,))]
+
+    def run(self, id: str) -> Run | None:
+        row = self._db.execute("SELECT * FROM runs WHERE id=?", (id,)).fetchone()
+        return _run(row) if row else None
+
+    def live_runs(self) -> list[Run]:
+        """Every live run of the ledger, oldest first."""
+        return [_run(r) for r in self._db.execute(f"SELECT * FROM runs WHERE status IN {_LIVE} ORDER BY started_at, id")]
+
+    def count_live_runs(self) -> int:
+        return int(self._db.execute(f"SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}").fetchone()[0])
 
     def save_run(self, r: Run) -> None:
         row = (
@@ -210,70 +226,66 @@ class SqliteSessionStore:
             r.pid,
             r.exit_code,
             r.transcript,
+            r.stop_reason,
             r.requested_by.kind,
-            r.requested_by.session,
-            r.requested_by.entry,
+            r.requested_by.ref,
         )
-        self.db.execute(_upsert("runs", _RUN_COLS), row)
+        self._db.execute(_upsert("runs", _RUN_COLS), row)
 
-    def session(self, key: str) -> SessionEntry | None:
-        """One session by uuid, else by name (the live one, else the newest that carried it), else by a unique uuid prefix of
-        `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
-        row = self.db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
-        if row is None and key:
-            row = self.db.execute(
-                "SELECT * FROM sessions WHERE name=? ORDER BY closed_at IS NOT NULL, started_at DESC, id DESC LIMIT 1", (key,)
-            ).fetchone()
-        if row is None and len(key) >= MIN_PREFIX:
-            like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            rows = self.db.execute("SELECT * FROM sessions WHERE id LIKE ? ESCAPE '\\' LIMIT 2", (like,)).fetchall()
-            row = rows[0] if len(rows) == 1 else None
-        return _session(row) if row else None
+    # ------------------------------------------------------------------------------------------------------------- messages
 
-    def sessions(self, *, limit: int = 0, closed: bool | None = None, **equals: str) -> list[SessionEntry]:
-        """Sessions, newest first; each keyword (one of `FILTERS`) is an equality; `closed` True or False keeps only the closed or
-        the open ones; `limit` caps the count (0: all)."""
-        bad = [k for k in equals if k not in FILTERS]
-        if bad:
-            raise ValueError(f"filter: one of {'|'.join(FILTERS)}, not {bad[0]}")
-        terms = [f"{k}=?" for k in equals]
-        if closed is not None:
-            terms.append("closed_at IS NOT NULL" if closed else "closed_at IS NULL")
-        sql = "SELECT * FROM sessions" + (" WHERE " + " AND ".join(terms) if terms else "") + " ORDER BY started_at DESC, id DESC"
-        args: list[object] = list(equals.values())
-        if limit:
-            sql += " LIMIT ?"
-            args.append(limit)
-        return [_session(r) for r in self.db.execute(sql, args)]
+    def add_message(self, m: Message) -> Message:
+        """A message, `pending`, last in line for its session. Returns it with its `id`."""
+        cur = self._db.execute(
+            "INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
+            (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at),
+        )
+        return Message(m.session, m.at, m.sender, m.body, m.state, cur.lastrowid, m.run, m.delivered_at)
 
-    def runs(self, session: str = "", *, live: bool = False) -> list[Run]:
-        """The runs of a session, oldest first; with no session and `live`, every live run of the ledger."""
-        if live and not session:
-            return [_run(r) for r in self.db.execute("SELECT * FROM runs WHERE status IN ('starting','running') ORDER BY started_at, id")]
-        return [_run(r) for r in self.db.execute("SELECT * FROM runs WHERE session_id=? ORDER BY n", (session,))]
+    def messages(self, session: str) -> list[Message]:
+        return [_message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]
 
-    def count_live_runs(self) -> int:
-        return self.db.execute("SELECT COUNT(*) FROM runs WHERE status IN ('starting','running')").fetchone()[0]
+    def pending(self, session: str) -> list[Message]:
+        """What waits for a session, in the order it was told."""
+        sql = "SELECT * FROM messages WHERE session_id=? AND state='pending' ORDER BY id"
+        return [_message(r) for r in self._db.execute(sql, (session,))]
+
+    def deliver(self, ids: Iterable[int], run: str, at: str) -> int:
+        """These messages read by `run` at `at`: one batch. Only pending ones move. Returns the count."""
+        ids = list(ids)
+        marks = ",".join("?" * len(ids))
+        sql = f"UPDATE messages SET state='delivered', run_id=?, delivered_at=? WHERE state='pending' AND id IN ({marks})"
+        return self._db.execute(sql, [run, at, *ids]).rowcount if ids else 0
+
+    def undeliver(self, run: str) -> int:
+        """The messages a run was to read, pending again (its launch failed)."""
+        return self._db.execute("UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=?", (run,)).rowcount
+
+    def count_pending(self) -> int:
+        return int(self._db.execute("SELECT COUNT(*) FROM messages WHERE state='pending'").fetchone()[0])
+
+    def waiting(self) -> list[SessionEntry]:
+        """The sessions to wake, archived or not: a pending message and no live run (a held start has no run at all), oldest first."""
+        sql = (
+            "SELECT s.* FROM sessions s"
+            f" WHERE NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN {_LIVE})"
+            " AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.state='pending') ORDER BY s.started_at, s.id"
+        )
+        return [_session(r) for r in self._db.execute(sql)]
+
+    # ---------------------------------------------------------------------------------------------------------------- trail
 
     def log(self, e: Event) -> None:
-        self.db.execute(
-            "INSERT INTO events (at, actor_kind, actor_session, actor_entry, verb, session_id, run_id, outcome, detail)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (e.at, e.actor.kind, e.actor.session, e.actor.entry, e.verb, e.session, e.run, e.outcome, e.detail),
+        self._db.execute(
+            "INSERT INTO events (at, actor_kind, actor_ref, verb, session_id, run_id, outcome, detail) VALUES (?,?,?,?,?,?,?,?)",
+            (e.at, e.actor.kind, e.actor.ref, e.verb, e.session, e.run, e.outcome, e.detail),
         )
 
     def events(self, session: str, limit: int = 50) -> list[Event]:
-        rows = self.db.execute("SELECT * FROM events WHERE session_id=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
+        """The latest `limit` lines of a session's trail, oldest first."""
+        rows = self._db.execute("SELECT * FROM events WHERE session_id=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
         return [
-            Event(
-                r["at"],
-                Caller(r["actor_kind"], r["actor_session"], r["actor_entry"]),
-                r["verb"],
-                r["session_id"],
-                r["run_id"],
-                r["outcome"],
-                r["detail"],
-            )
+            Event(r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["verb"], r["session_id"], r["run_id"], r["outcome"], r["detail"])
             for r in reversed(rows)
         ]
 
@@ -282,18 +294,19 @@ def _session(r: sqlite3.Row) -> SessionEntry:
     return SessionEntry(
         id=r["id"],
         name=r["name"],
-        status=r["status"],
         started_at=r["started_at"],
+        owner=Owner(r["owner_kind"], r["owner_ref"]),
+        requester=Caller(r["requester_kind"], r["requester_ref"]),
+        status=r["status"],
         cwd=r["cwd"],
         model=r["model"],
+        effort=r["effort"],
+        role=r["role"],
         thread=r["thread"],
-        owner=Caller(r["owner_kind"], r["owner_session"], r["owner_entry"]),
         ended_at=r["ended_at"],
         cost_usd=r["cost_usd"],
-        closed_at=r["closed_at"],
-        closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]),
-        closed_reason=r["closed_reason"],
-        effort=r["effort"],
+        archived_at=r["archived_at"],
+        archived_reason=r["archived_reason"],
     )
 
 
@@ -304,7 +317,7 @@ def _run(r: sqlite3.Row) -> Run:
         n=r["n"],
         status=r["status"],
         started_at=r["started_at"],
-        requested_by=Caller(r["by_kind"], r["by_session"], r["by_entry"]),
+        requested_by=Caller(r["by_kind"], r["by_ref"]),
         ended_at=r["ended_at"],
         cost_usd=r["cost_usd"],
         turns=r["turns"],
@@ -312,6 +325,7 @@ def _run(r: sqlite3.Row) -> Run:
         pid=r["pid"],
         exit_code=r["exit_code"],
         transcript=r["transcript"],
+        stop_reason=r["stop_reason"],
     )
 
 

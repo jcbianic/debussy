@@ -1,6 +1,6 @@
 // Les choix fermés de la création d'une session, et ce que la console en tire. Le modèle est un alias de Claude Code ; l'effort, son
 // `--effort`. La valeur vide est « le défaut » : la passerelle applique alors celui de l'instance (modèle) ou celui de Claude (effort).
-import type { NewSession } from "./sessions";
+import type { NewSession, NewSessionRequest } from "./sessions";
 
 export interface Choice { id: string; label: string; hint?: string }
 
@@ -22,7 +22,10 @@ export const EFFORTS: readonly Choice[] = [
 ];
 
 /** Ce que la passerelle reçoit : les champs sont rognés ; un nom vide reste vide, le service le génère. */
-export const toRequest = (f: NewSession): NewSession => ({ ...f, name: f.name.trim(), text: f.text.trim(), cwd: f.cwd.trim(), thread: f.thread.trim() });
+export const toRequest = (f: NewSession): NewSessionRequest => ({
+  name: f.name.trim(), text: f.text.trim(),
+  start: { cwd: f.cwd.trim(), model: f.model, effort: f.effort, role: f.role.trim(), thread: f.thread.trim() },
+});
 
 /** Seul le premier message est obligatoire. */
 export const canStart = (f: NewSession) => !!f.text.trim();

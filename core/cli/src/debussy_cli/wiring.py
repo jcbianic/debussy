@@ -14,5 +14,5 @@ debussy: Callable[[], Debussy] = build
 settings: Callable[[], Settings] = Settings.from_env
 
 
-def stack(s: Settings) -> _stack.Stack:
+def stack(s: _stack.Site) -> _stack.Stack:
     return _stack.Stack(s.logs, say=typer.echo)

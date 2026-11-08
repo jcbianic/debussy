@@ -1,6 +1,8 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run for a given `Settings`.
+`Site` is where it runs: the checkout, the runtime, and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
+DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
+`prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `prepare` (install the console's dependencies, build it), `up` (start each service in its own process group and
 wait until it answers), `wait` (block until one exits, or until interrupted), `down` (stop them all). The processes, the clock and
 the probe are injected, so the tests run it on fakes and once on a real process.
@@ -22,10 +24,40 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"
+
+
+@dataclass(frozen=True)
+class Site:
+    home: Path
+    runtime: Path
+    gateway_port: int = 3151
+    console_port: int = 3150
+
+    @classmethod
+    def of(cls, s: Settings) -> Site:
+        ports = (int(s.env.get("DEBUSSY_GATEWAY_PORT", "3151")), int(s.env.get("DEBUSSY_CONSOLE_PORT", "3150")))
+        return cls(s.home, s.runtime, *ports)
+
+    @property
+    def console_dir(self) -> Path:
+        return self.home / "core" / "console"
+
+    @property
+    def logs(self) -> Path:
+        return self.runtime / "logs"
+
+    @property
+    def gateway_url(self) -> str:
+        return f"http://127.0.0.1:{self.gateway_port}"
+
+    @property
+    def console_url(self) -> str:
+        return f"http://127.0.0.1:{self.console_port}"
 
 
 class StartError(Exception):
@@ -44,7 +76,7 @@ class Command:
     marker: tuple[Path, str] | None = None
 
 
-def prepare_steps(s: Settings, *, dev: bool = False, build: bool = False) -> list[Command]:
+def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
     """What the console needs before it can run: its dependencies, and (not in dev) a build made for this gateway address."""
     c = s.console_dir
     steps = []
@@ -58,7 +90,7 @@ def prepare_steps(s: Settings, *, dev: bool = False, build: bool = False) -> lis
     return steps
 
 
-def commands(s: Settings, *, dev: bool = False, console: bool = True) -> list[Command]:
+def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Command]:
     """The services, in the order they start: the gateway, then the console."""
     out = [
         Command(
@@ -95,19 +127,19 @@ class Stack:
         self,
         logs: Path,
         *,
-        popen=subprocess.Popen,
-        run=subprocess.run,
+        popen: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
+        run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run,
         probe: Callable[[str], bool] = http_ok,
-        which=shutil.which,
-        clock=time.monotonic,
-        sleep=time.sleep,
-        kill=os.killpg,
+        which: Callable[[str], str | None] = shutil.which,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        kill: Callable[[int, int], None] = os.killpg,
         say: Callable[[str], None] = lambda _: None,
     ):
         self._logs = Path(logs)
         self._popen, self._run, self._probe, self._which = popen, run, probe, which
         self._clock, self._sleep, self._kill, self._say = clock, sleep, kill, say
-        self._procs: dict[str, subprocess.Popen] = {}
+        self._procs: dict[str, subprocess.Popen[bytes]] = {}
 
     def prepare(self, steps: list[Command]) -> None:
         self._logs.mkdir(parents=True, exist_ok=True)
@@ -180,7 +212,7 @@ class Stack:
                 self._signal(proc, signal.SIGKILL)
         self._procs.clear()
 
-    def _signal(self, proc, sig) -> None:
+    def _signal(self, proc: subprocess.Popen[bytes], sig: int) -> None:
         with contextlib.suppress(ProcessLookupError, PermissionError):
             self._kill(proc.pid, sig)
 

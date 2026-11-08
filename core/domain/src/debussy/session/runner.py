@@ -9,8 +9,8 @@ detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
   kill(ref)          SIGTERM the run's process group
 
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
-small supervisor (this module run with `-m`) that waits for claude and writes `<run>.rc` once, so a run whose process is gone and
-whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
+small supervisor (`_supervise.py`, started by its path) that waits for claude and writes `<run>.rc` once, so a run whose process is
+gone and whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
 """
 
 from __future__ import annotations
@@ -23,9 +23,10 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 STEP_TEXT_MAX = 2000
+SUPERVISOR = Path(__file__).with_name("_supervise.py")
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ class ClaudeLocal:
         self._claude = claude
         self._claude_dir = Path(claude_dir) if claude_dir else Path.home() / ".claude"
         self._permission_mode = permission_mode
-        self._procs: dict[str, subprocess.Popen] = {}
+        self._procs: dict[str, subprocess.Popen[bytes]] = {}
 
     def launch(self, launch: Launch) -> Ref:
         return self._run(launch, ["--session-id", launch.session])
@@ -145,7 +146,7 @@ class ClaudeLocal:
             *(["--effort", launch.effort] if launch.effort else []),
             *which,
         ]
-        cfg = {
+        cfg: dict[str, Any] = {
             "claude": self._claude,
             "cwd": launch.cwd,
             "prompt": str(prompt),
@@ -154,15 +155,10 @@ class ClaudeLocal:
             "rc": str(self._logs / f"{launch.run}.rc"),
             "args": args,
         }
-        env = {
-            **os.environ,
-            "DEBUSSY_SESSION_ID": launch.session,
-            "DEBUSSY_RUN_ID": launch.run,
-            "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")])),
-        }
+        env = {**os.environ, "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run}
         try:
             proc = subprocess.Popen(
-                [sys.executable, "-m", "debussy.session.runner", json.dumps(cfg)],
+                [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -223,21 +219,3 @@ def read_stream(path: Path) -> tuple[Summary, list[Step]]:
                 cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")), result=str(ev.get("result") or "")
             )
     return summary, steps
-
-
-def _supervise(cfg: dict) -> int:
-    """The supervisor: run claude with the prompt on stdin, then write its exit code."""
-    with open(cfg["prompt"], "rb") as stdin, open(cfg["out"], "wb") as out, open(cfg["err"], "wb") as err:
-        try:
-            rc = subprocess.run([cfg["claude"], *cfg["args"]], stdin=stdin, stdout=out, stderr=err, cwd=cfg["cwd"] or None).returncode
-        except OSError as e:
-            err.write(str(e).encode())
-            rc = 127
-    tmp = Path(cfg["rc"] + ".tmp")
-    tmp.write_text(str(rc))
-    tmp.replace(cfg["rc"])
-    return rc
-
-
-if __name__ == "__main__":
-    sys.exit(_supervise(json.loads(sys.argv[1])))
