@@ -1,8 +1,7 @@
-"""openapi: the gateway's contract, its OpenAPI document as JSON. It is the source of the console's types: the console never writes a
-view's shape by hand, it generates it (`pnpm gen:gateway` in core/console: this document, then `app/utils/gateway.gen.ts`), and a test
-of each side fails while either is stale.
+"""openapi: the gateway's contract, its OpenAPI document as JSON, printed. It is the source of the console's types: the console never
+writes a view's shape by hand, it generates `app/utils/gateway.gen.ts` from this (`pnpm gen:gateway`, which `pnpm typecheck` runs).
 
-    uv run python -m debussy_gateway.openapi > console/gateway.openapi.json"""
+    uv run python -m debussy_gateway.openapi"""
 
 from __future__ import annotations
 
@@ -17,13 +16,5 @@ def document() -> dict[str, Any]:
     return create_app(sweep_every=0).openapi()
 
 
-def text() -> str:
-    return json.dumps(document(), indent=2, ensure_ascii=False) + "\n"
-
-
-def main() -> None:  # pragma: no cover - a print, its text is tested
-    print(text(), end="")
-
-
-if __name__ == "__main__":  # pragma: no cover
-    main()
+if __name__ == "__main__":  # pragma: no cover - a print of `document()`
+    print(json.dumps(document(), ensure_ascii=False))

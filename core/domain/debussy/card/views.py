@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry, EntryKind
+from debussy.kernel.caller import key
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -41,7 +41,7 @@ class CardView(View):
             state=c.state,
             created_at=c.created_at,
             updated_at=c.updated_at,
-            requester=d.label(c.requester),
+            requester=key(c.requester),
         )
 
 
@@ -54,7 +54,7 @@ class EntryView(View):
 
     @classmethod
     def of(cls, e: Entry) -> EntryView:
-        return cls(id=e.id, at=e.at, actor=d.label(e.actor), kind=e.kind, text=e.text)
+        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text)
 
 
 class CardDetail(View):

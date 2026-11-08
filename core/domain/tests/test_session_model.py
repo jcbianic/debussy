@@ -2,7 +2,7 @@
 
 import pytest
 
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, Party, engine, key, shown
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import gates as g
 from debussy.session import model as d
@@ -72,7 +72,7 @@ def test_the_default_owner_follows_the_caller():
 
 
 def test_a_party_has_one_key_and_is_shown_by_its_name_when_it_is_a_session():
-    parties: list[d.Party] = [
+    parties: list[Party] = [
         DIRECTOR,
         d.Owner("external"),
         d.Owner("ticket", "12"),
@@ -80,10 +80,10 @@ def test_a_party_has_one_key_and_is_shown_by_its_name_when_it_is_a_session():
         Caller("session", "s9"),
         d.Owner("session", "s9"),
     ]
-    assert [d.key(p) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "s9", "s9"]
+    assert [key(p) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "s9", "s9"]
     names = {"s9": "alpha"}
-    assert [d.shown(p, names) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "alpha", "alpha"]
-    assert d.shown(Caller("session", "s0"), names) == "s0"  # a session whose name is not known: its id
+    assert [shown(p, names) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "alpha", "alpha"]
+    assert shown(Caller("session", "s0"), names) == "s0"  # a session whose name is not known: its id
 
 
 # ---- what a tell speaks to

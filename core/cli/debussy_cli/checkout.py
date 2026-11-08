@@ -52,7 +52,7 @@ def checks(s: Site) -> list[Command]:
         Command("pytest", ("uv", "run", "pytest", "--cov"), core),
         Command("lint", ("pnpm", "lint"), console),
         Command("test", ("pnpm", "test"), console),
-        Command("typecheck", ("pnpm", "exec", "nuxt", "typecheck"), console),
+        Command("typecheck", ("pnpm", "typecheck"), console),  # generates the gateway's types first
         Command("e2e", ("pnpm", "e2e"), console),
     ]
 

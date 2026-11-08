@@ -56,7 +56,7 @@ def test_the_brief_may_come_from_a_file(world, monkeypatch, tmp_path):
 def test_inside_a_session_the_caller_is_that_session(world, monkeypatch):
     t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
     card(world, monkeypatch, "create", "--title", "T", env={"DEBUSSY_SESSION_ID": t.session})
-    assert world.cards.get("1").card.requester == f"session:{t.session}"
+    assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
 
 
 def test_json_output(world, monkeypatch):

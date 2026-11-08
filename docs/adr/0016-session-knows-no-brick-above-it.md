@@ -36,8 +36,8 @@ session dit à quel lien il appartient. Le CLI et la console ne refont plus ce c
 été dit hors lien (le Directeur, une sœur), pour l'afficher.
 
 **D4. Une partie a un seul rendu.** Un propriétaire, un demandeur et l'expéditeur d'un message sont tous des **parties**
-(glossaire). Chaque vue en donne deux champs, `x` et `x_name` : la clé (`model.key` : une session par son id, `director`,
-`engine:sweep`, `ticket:12`) et ce qu'on montre (`model.shown` : une session par son nom). Les trois rendus d'avant (`label`,
+(glossaire). Chaque vue en donne deux champs, `x` et `x_name` : la clé (`kernel.caller.key` : une session par son id, `director`,
+`engine:sweep`, `ticket:12`) et ce qu'on montre (`shown` : une session par son nom). Les trois rendus d'avant (`label`,
 `tree.word`, `_sender`) disparaissent, tout comme la colonne `messages.sender`, qui figeait un nom.
 
 **D5. Ce qui coûte se lit à part, sans tenir le verrou.** `get` lit le registre et rien d'autre : c'est la lecture que la console
@@ -46,11 +46,10 @@ qu'un run tourne, et quand un run commence ou finit. Le verrou de `Sessions` ne 
 dans le runner ou dans un dossier se lit verrou relâché, pour qu'une lecture lente ne bloque ni les autres routes ni la passe.
 `ClaudeLocal` ne relit un flux que s'il a changé, et ne cherche le transcript qu'une fois le run fini.
 
-**D6. La console ne recopie jamais la forme d'une vue.** Ses types viennent de l'OpenAPI de la passerelle
-(`core/console/gateway.openapi.json` puis `app/utils/gateway.gen.ts`, régénérés par `pnpm gen:gateway`). Un test de chaque côté
-échoue tant que l'un est en retard : `core/tests/test_console_types.py` côté passerelle, `app/utils/gateway.gen.test.ts` côté
-console. Les vues de sortie déclarent tous leurs champs comme présents (`View`, `json_schema_serialization_defaults_required`),
-pour que le type généré soit exact.
+**D6. La console n'écrit jamais la forme d'une vue.** Ses types sont générés depuis l'OpenAPI de la passerelle dans
+`app/utils/gateway.gen.ts`, qui n'est pas versionné : `pnpm typecheck` le régénère avant de vérifier, `pnpm gen:gateway` seul sert à
+l'éditeur. Le build n'en a pas besoin, puisque les types s'effacent. Les vues de sortie héritent de `kernel.views.View`, qui déclare
+tous leurs champs comme présents (`json_schema_serialization_defaults_required`) : le type généré est donc exact.
 
 ## Conséquences
 

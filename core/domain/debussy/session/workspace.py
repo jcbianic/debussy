@@ -5,16 +5,9 @@ from __future__ import annotations
 
 import re
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
 
-
-@dataclass(frozen=True)
-class Workspace:
-    repo: str = ""  # owner/name when the remote is a GitHub-like URL, else the URL
-    branch: str = ""
-    cwd: str = ""
-    linked: bool = False  # the folder is a linked worktree of a repository whose main checkout is elsewhere
+from debussy.session.views import WorkspaceView
 
 
 def _git(cwd: str, *args: str) -> str:
@@ -31,11 +24,11 @@ def repo_name(url: str) -> str:
     return m.group(1) if m else url
 
 
-def facts(cwd: str) -> Workspace:
+def facts(cwd: str) -> WorkspaceView:
     if not cwd or not Path(cwd).is_dir():
-        return Workspace(cwd=cwd)
+        return WorkspaceView(cwd=cwd)
     git_dir, common = ([*_git(cwd, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir").split("\n"), "", ""])[:2]
-    return Workspace(
+    return WorkspaceView(
         repo=repo_name(_git(cwd, "config", "--get", "remote.origin.url")) if git_dir else "",
         branch=_git(cwd, "symbolic-ref", "--short", "-q", "HEAD") or _git(cwd, "rev-parse", "--short", "HEAD"),  # a branch, else the commit
         cwd=cwd,
