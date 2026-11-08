@@ -10,6 +10,10 @@ Source: Debussy's `docs/GLOSSARY.md` (commit 791c1b0), checked against this repo
 The context-independent part of the software: what any instance needs to run (the tick, sessions, landing, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
 _Avoid_: Engine, kernel
 
+**Brick**:
+A capability of the core with its own words, rules and memory, that the Director names as one thing: *Session* today, *Card* and *Board* next. Every instance has every brick; it is not optional (that is an *Extension*). French: *brique*.
+_Avoid_: Module (a design word for any interface and its implementation), feature, plugin, domain (one brick is not the whole domain)
+
 **Extension**:
 An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
 _Avoid_: Module, plugin, integration

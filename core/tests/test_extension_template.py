@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 EXTENSIONS = Path(__file__).resolve().parents[2] / "extensions"
-CORE_SRC = Path(__file__).resolve().parents[1] / "src"
+CORE_SRC = Path(__file__).resolve().parents[1] / "domain" / "src"
 
 
 def test_the_folder_holds_only_the_readme_and_the_template():

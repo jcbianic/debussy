@@ -1,17 +1,26 @@
+# core/: Debussy. Three Python packages in one uv workspace, and the console:
+#   domain/   `debussy`          the bricks (session…): rules, ledgers, the modules callers talk to. No CLI, no HTTP.
+#   cli/      `debussy-cli`      the `debussy` command (typer), and `debussy start`
+#   gateway/  `debussy-gateway`  the HTTP gateway the console relays (FastAPI)
+#   console/                     the Nuxt console (pnpm, not part of this workspace)
+# `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
-name = "debussy"
+name = "debussy-core"
 version = "5.0.0"
-description = "Debussy: the session domain (CLI `debussy`, gateway, console)."
+description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
-dependencies = [
-    "fastapi>=0.115",
-    "pydantic>=2.9",
-    "typer>=0.15",
-    "uvicorn>=0.34",
-]
+dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
 
-[project.scripts]
-debussy = "debussy.api.cli.debussy:main"
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["domain", "cli", "gateway"]
+
+[tool.uv.sources]
+debussy = { workspace = true }
+debussy-cli = { workspace = true }
+debussy-gateway = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -19,14 +28,6 @@ dev = [
     "pytest>=8",
 ]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/debussy"]
-
 [tool.pytest.ini_options]
-testpaths = ["tests", "../extensions/*/tests"]
-pythonpath = ["src"]
-addopts = "-p no:cacheprovider"
+testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "../extensions/*/tests"]
+addopts = "-p no:cacheprovider --import-mode=importlib"

@@ -1,0 +1,294 @@
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from debussy.session import Start, Tell
+from debussy_cli import app as debussy
+from debussy_cli import common, stack, wiring
+
+run = CliRunner()
+
+
+def invoke(world, monkeypatch, *args, env=None):
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    for k in ("DEBUSSY_SESSION_ID",):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in (env or {}).items():
+        monkeypatch.setenv(k, v)
+    return run.invoke(debussy.app, list(args))
+
+
+def session(world, *args):
+    return invoke_with(world, ["session", *args])
+
+
+def invoke_with(world, args, env=None):
+    mp = pytest.MonkeyPatch()
+    try:
+        return invoke(world, mp, *args, env=env)
+    finally:
+        mp.undo()
+
+
+def start(world, name="alpha", text="x", **kw):
+    return world.sessions.tell(Tell(name=name, text=text, start=Start(**kw)))
+
+
+# ---- tell
+
+def test_tell_starts_a_session_and_prints_the_outcome(world, monkeypatch):
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "salut", "à", "tous", "--cwd", "/w")
+    assert r.exit_code == 0 and r.output.strip() == "started alpha run 1"
+    assert world.agent.launches[0][0].prompt == "salut à tous"   # the words are joined
+
+
+def test_id_is_an_alias_of_name(world, monkeypatch):
+    t = start(world)
+    assert invoke(world, monkeypatch, "session", "show", "--id", t.session[:6]).exit_code == 0
+
+
+def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
+    f = tmp_path / "p.md"
+    f.write_text("depuis un fichier")
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--prompt-file", str(f)).exit_code == 0
+    assert world.agent.launches[0][0].prompt == "depuis un fichier"
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--prompt-file", str(tmp_path / "none"))
+    assert r.exit_code == 1 and "FILE" in r.output
+
+
+def test_tell_with_a_thread_and_list_shows_id_owner_and_thread(world, monkeypatch):
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--create", "--thread", "fil-1").exit_code == 0
+    out = invoke(world, monkeypatch, "session", "list").output
+    sid = world.sessions.get("alpha").session.id
+    assert sid[:8] in out and "director" in out and "fil-1" in out and "1/4 en cours" in out
+
+
+def test_queued_outcome_exit_0(world, monkeypatch):
+    invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--create")
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "y")
+    assert r.exit_code == 0 and r.output.startswith("queued a")
+
+
+def test_held_outcome_exit_0_with_its_reason(world, monkeypatch):
+    world.sessions._cap = 1
+    start(world, "a")
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "b", "x", "--create")
+    assert r.exit_code == 0 and r.output.startswith("held b") and "en attente d'une place" in r.output
+
+
+def test_tell_json(world, monkeypatch):
+    out = json.loads(invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--create", "--json").output)
+    assert out["outcome"] == "started" and out["name"] == "a"
+
+
+# ---- exit codes
+
+def test_exit_codes(world, monkeypatch):
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "ghost", "x").exit_code == 1          # unknown, no start options
+    assert invoke(world, monkeypatch, "session", "show", "--name", "ghost").exit_code == 1
+    invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--cwd", "/w")
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 2   # options at start only
+    world.paused = True
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "y").exit_code == 3          # refused by a hard gate
+
+
+def test_a_rejected_request_is_exit_2_not_a_traceback(world, monkeypatch):
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create")   # no text
+    assert r.exit_code == 2 and "text" in r.output and "Traceback" not in r.output
+    assert invoke(world, monkeypatch, "session", "tell", "--create", "x").exit_code == 2   # no name
+    assert invoke(world, monkeypatch, "session", "stop").exit_code == 2
+
+
+def test_a_usage_error_is_exit_2(world, monkeypatch):
+    assert invoke(world, monkeypatch, "session", "list", "--limit", "-1").exit_code == 2
+    assert invoke(world, monkeypatch, "session", "nope").exit_code == 2
+
+
+def test_an_error_prints_its_code_and_reason(world, monkeypatch):
+    r = invoke(world, monkeypatch, "session", "show", "--name", "ghost")
+    assert r.exit_code == 1 and r.output.startswith("NOT_FOUND:")
+
+
+# ---- show
+
+def test_show_prints_owner_thread_runs_and_messages(world, monkeypatch):
+    invoke(world, monkeypatch, "session", "tell", "--name", "alpha", "salut", "--create", "--thread", "fil-1")
+    out = invoke(world, monkeypatch, "session", "show", "--name", "alpha").output
+    assert "owner director  thread fil-1" in out and "run 1 starting" in out and "[director] salut (delivered)" in out
+
+
+def test_show_prints_the_result_and_every_run(world, monkeypatch):
+    t = start(world)
+    world.agent.finish(t.run, result="le résultat")
+    world.sessions.sweep()
+    out = invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--runs").output
+    assert "--- result\nle résultat" in out and f"run 1 {t.run} done" in out
+
+
+def test_show_steps_and_json(world, monkeypatch):
+    t = start(world, "a")
+    world.agent.say(t.run, "je travaille")
+    out = json.loads(invoke(world, monkeypatch, "session", "show", "--name", "a", "--steps", "3", "--json").output)
+    assert out["steps"][0]["text"] == "je travaille"
+    assert "step say je travaille" in invoke(world, monkeypatch, "session", "show", "--name", "a", "--steps", "3").output
+
+
+def test_show_wait_returns_when_the_run_ended(world, monkeypatch):
+    t = start(world, "a")
+    world.agent.finish(t.run, result="fini")
+    out = invoke(world, monkeypatch, "session", "show", "--name", "a", "--wait", "2").output
+    assert "run 1 done" in out and "fini" in out
+
+
+def test_show_without_a_name_is_the_declared_session(world, monkeypatch):
+    t = start(world, "alpha")
+    assert "alpha" in invoke(world, monkeypatch, "session", "show", env={"DEBUSSY_SESSION_ID": t.session}).output
+    r = invoke(world, monkeypatch, "session", "show")
+    assert r.exit_code == 3 and "DEBUSSY_SESSION_ID" in r.output
+
+
+# ---- list
+
+def test_list_json_filters_and_limit(world, monkeypatch):
+    start(world, "a", thread="fil-1")
+    start(world, "b", thread="fil-2")
+    start(world, "c", thread="fil-2")
+    j = lambda *a: json.loads(invoke(world, monkeypatch, "session", "list", "--json", *a).output)["sessions"]
+    assert [s["name"] for s in j()] == ["c", "b", "a"]
+    assert [s["name"] for s in j("--thread", "fil-2")] == ["c", "b"]
+    assert [s["name"] for s in j("--limit", "1")] == ["c"]
+    assert j("--thread", "autre") == []
+    assert invoke(world, monkeypatch, "session", "list", "--status", "sleeping").exit_code == 2
+
+
+def test_list_all_includes_closed(world, monkeypatch):
+    start(world, "a")
+    invoke(world, monkeypatch, "session", "stop", "--name", "a", "--reason", "fin")
+    assert json.loads(invoke(world, monkeypatch, "session", "list", "--json").output)["sessions"] == []
+    assert len(json.loads(invoke(world, monkeypatch, "session", "list", "-a", "--json").output)["sessions"]) == 1
+    assert len(json.loads(invoke(world, monkeypatch, "session", "list", "--all", "--json").output)["sessions"]) == 1
+
+
+# ---- stop
+
+def test_stop_kills_the_run_and_leaves_the_session_resumable(world, monkeypatch):
+    t = start(world, "a")
+    r = invoke(world, monkeypatch, "session", "stop", "--name", "a")
+    assert r.exit_code == 0 and r.output.strip() == f"stopped a (run {t.run})"
+    assert world.sessions.get("a").session.status == "stopped" and not world.sessions.get("a").session.closed
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "encore").output.startswith("resumed a")
+
+
+def test_stop_with_a_reason_closes(world, monkeypatch):
+    start(world, "a")
+    assert invoke(world, monkeypatch, "session", "stop", "--name", "a", "--reason", "fin").output.strip().endswith("closed")
+    assert world.sessions.get("a").session.closed
+
+
+# ---- sweep, whoami, caller
+
+def test_sweep_command(world, monkeypatch):
+    t = start(world, "a")
+    world.agent.finish(t.run)
+    assert invoke(world, monkeypatch, "session", "sweep").output.strip() == "settled 1, delivered 0"
+    assert json.loads(invoke(world, monkeypatch, "session", "sweep", "--json").output) == {"settled": 0, "delivered": 0}
+
+
+def test_the_caller_is_the_session_that_runs_it(world, monkeypatch):
+    a = start(world, "alpha")
+    invoke(world, monkeypatch, "session", "tell", "--name", "beta", "salut", "--create", env={"DEBUSSY_SESSION_ID": a.session})
+    assert world.sessions.get("beta").messages[0].sender == "alpha" and world.sessions.get("beta").session.owner == "alpha"
+
+
+def test_an_unknown_declared_session_falls_back_to_the_director(world):
+    assert common.caller_of(world.debussy, {"DEBUSSY_SESSION_ID": "ghost"}).kind == "director"
+    assert common.caller_of(world.debussy, {}).sender == "director"
+
+
+def test_whoami(world, monkeypatch):
+    t = start(world, "alpha", thread="fil-1")
+    out = invoke(world, monkeypatch, "whoami", env={"DEBUSSY_SESSION_ID": t.session}).output
+    assert f"session {t.session}" in out and "name alpha" in out and "thread fil-1" in out
+    r = invoke(world, monkeypatch, "whoami")
+    assert r.exit_code == 3
+    assert invoke(world, monkeypatch, "whoami", env={"DEBUSSY_SESSION_ID": "ghost"}).exit_code == 3
+
+
+def test_help_lists_the_verbs():
+    assert "session" in run.invoke(debussy.app, ["--help"]).output and "whoami" in run.invoke(debussy.app, ["--help"]).output
+    h = run.invoke(debussy.app, ["session", "--help"]).output
+    assert all(v in h for v in ("tell", "show", "list", "stop", "sweep"))
+    assert run.invoke(debussy.app, ["session", "tell", "-h"]).exit_code == 0
+
+
+# ---- start
+
+class FakeStack:
+    def __init__(self, died=None, fail=None):
+        self.calls, self.died, self.fail = [], died, fail
+
+    def prepare(self, steps):
+        self.calls.append(("prepare", [s.name for s in steps]))
+
+    def up(self, services):
+        self.calls.append(("up", [s.name for s in services]))
+        if self.fail:
+            raise stack.StartError(self.fail)
+
+    def wait(self):
+        self.calls.append(("wait",))
+        return self.died
+
+    def down(self):
+        self.calls.append(("down",))
+
+
+def start_cmd(monkeypatch, tmp_path, fake, *args):
+    from debussy.kernel.settings import Settings
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    monkeypatch.setattr(wiring, "stack", lambda s: fake)
+    return run.invoke(debussy.app, ["start", *args])
+
+
+def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 0 and "(created)" in r.output and "debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150" in r.output
+    assert (tmp_path / "runtime" / "sessions.sqlite").exists()
+    assert [c[0] for c in fake.calls] == ["prepare", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
+    assert r.output.rstrip().endswith("stopped")
+
+
+def test_start_init_only_stops_after_the_ledger(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake, "--init-only")
+    assert r.exit_code == 0 and "ledger" in r.output and fake.calls == []
+    assert "(up to date)" in start_cmd(monkeypatch, tmp_path, fake, "--init-only").output
+
+
+def test_start_no_console_runs_the_gateway_alone_and_prepares_nothing(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake, "--no-console")
+    assert fake.calls[0] == ("up", ["gateway"]) and "console http" not in r.output
+
+
+def test_start_ports_override_the_environment(monkeypatch, tmp_path):
+    r = start_cmd(monkeypatch, tmp_path, FakeStack(), "--gateway-port", "4000", "--console-port", "4001")
+    assert "gateway http://127.0.0.1:4000, console http://127.0.0.1:4001" in r.output
+
+
+def test_start_failure_is_exit_1_and_nothing_waits(monkeypatch, tmp_path):
+    fake = FakeStack(fail="gateway stopped at start (exit 1)")
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 1 and "START: gateway stopped at start" in r.output and ("wait",) not in fake.calls
+
+
+def test_a_service_that_dies_stops_everything_with_exit_1(monkeypatch, tmp_path):
+    fake = FakeStack(died="console")
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 1 and "START: console stopped; everything is stopped" in r.output and fake.calls[-1] == ("down",)
+
+
+def test_start_is_in_the_help():
+    assert "start" in run.invoke(debussy.app, ["--help"]).output

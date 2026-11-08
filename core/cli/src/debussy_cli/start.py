@@ -1,0 +1,52 @@
+"""start: `debussy start`, one command for everything.
+
+    debussy start [--dev] [--build] [--no-console] [--init-only] [--gateway-port P] [--console-port P]
+
+It creates every brick's ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
+and the console, waits until both answer, runs until Ctrl-C, then stops them; if one dies, it stops the other and exits 1.
+--init-only stops after the ledgers. What runs is said by `stack.py`."""
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Annotated, Optional
+
+import typer
+
+from debussy.build import init_ledgers
+from debussy_cli import stack, wiring
+from debussy_cli.common import guarded
+
+
+@guarded
+def start(
+    dev: Annotated[bool, typer.Option("--dev", help="Run the console in dev mode (hot reload) instead of its build.")] = False,
+    rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
+    no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
+    init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledgers, apply their migrations, and stop.")] = False,
+    gateway_port: Annotated[Optional[int], typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
+    console_port: Annotated[Optional[int], typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
+):
+    """Start everything: the ledgers and their migrations, then the gateway and the console, until Ctrl-C."""
+    s = wiring.settings()
+    s = replace(s, **{k: v for k, v in (("gateway_port", gateway_port), ("console_port", console_port)) if v is not None})
+    for ledger in init_ledgers(s):
+        typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
+    if init_only:
+        return
+    st = wiring.stack(s)
+    try:
+        if not no_console:
+            st.prepare(stack.prepare_steps(s, dev=dev, build=rebuild))
+        st.up(stack.commands(s, dev=dev, console=not no_console))
+    except stack.StartError as e:
+        typer.echo(f"START: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"debussy is up: gateway {s.gateway_url}" + ("" if no_console else f", console {s.console_url}") + "  (Ctrl-C to stop)")
+    try:
+        died = st.wait()
+    finally:
+        st.down()
+    if died:
+        typer.echo(f"START: {died} stopped; everything is stopped (logs in {s.logs})", err=True)
+        raise typer.Exit(1)
+    typer.echo("stopped")
