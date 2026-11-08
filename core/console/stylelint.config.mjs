@@ -7,7 +7,7 @@ export default {
     "at-rule-no-unknown": [true, { ignoreAtRules: ["theme", "tailwind", "apply", "variant", "custom-variant", "utility", "source", "reference", "plugin", "config"] }],
     "import-notation": "string",
     "selector-class-pattern": ["^[a-z][a-z0-9]*(-[a-z0-9]+)*(__[a-z0-9]+(-[a-z0-9]+)*)?(--[a-z0-9]+(-[a-z0-9]+)*)?$", { message: "une classe s'écrit bloc, bloc__elem ou bloc--mod (minuscules, tirets)" }],
-    "custom-property-pattern": ["^(sk|st|ui|color|font|radius)-[a-z0-9-]+$|^(sk|st)-", { message: "un jeton s'appelle --sk-* (skin) ou --st-* (étape)" }],
+    "custom-property-pattern": ["^(sk|ui|color|font|radius)-[a-z0-9-]+$|^sk-", { message: "un jeton s'appelle --sk-* (skin)" }],
     // Mise en forme : le thème garde ses règles denses sur une ligne et ses décimales courtes (.1em).
     "declaration-empty-line-before": null,
     "at-rule-empty-line-before": null,
