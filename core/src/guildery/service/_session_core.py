@@ -302,6 +302,8 @@ class Core:
         entry = self._db.session(session)
         if entry is None:
             raise SessionError(f"no such session: {session}", 1)
+        if message is None and not self._db.messages.count_pending(entry.id):
+            return Told("queued", entry.id)   # nothing waits: nothing to admit, nothing to refuse
         try:
             state = self._role_state(entry.role, entry.context)
         except SessionError as e:
