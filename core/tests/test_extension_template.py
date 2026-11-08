@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 EXTENSIONS = Path(__file__).resolve().parents[2] / "extensions"
-CORE_SRC = Path(__file__).resolve().parents[1] / "domain" / "src"
+DOMAIN = Path(__file__).resolve().parents[1] / "domain"
 
 
 def test_the_folder_holds_only_the_readme_and_the_template():
@@ -41,18 +41,18 @@ def test_the_template_has_no_extension_code_beyond_its_placeholder():
         for p in (EXTENSIONS / "template").rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
     )
-    assert files == ["README.md", "src/debussy_template/__init__.py", "tests/test_template.py"]
+    assert files == ["README.md", "debussy_template/__init__.py", "tests/test_template.py"]
 
 
 def test_a_copy_renamed_as_the_readme_says_passes_its_own_tests(tmp_path):
     name = "demo"
     dest = tmp_path / "extensions" / name
     shutil.copytree(EXTENSIONS / "template", dest, ignore=shutil.ignore_patterns("__pycache__"))
-    (dest / "src" / "debussy_template").rename(dest / "src" / f"debussy_{name}")
+    (dest / "debussy_template").rename(dest / f"debussy_{name}")
     (dest / "tests" / "test_template.py").rename(dest / "tests" / f"test_{name}.py")
-    for f in (dest / "src" / f"debussy_{name}" / "__init__.py", dest / "tests" / f"test_{name}.py"):
+    for f in (dest / f"debussy_{name}" / "__init__.py", dest / "tests" / f"test_{name}.py"):
         f.write_text(f.read_text().replace("template", name))
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(CORE_SRC), str(dest / "src")])}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(DOMAIN), str(dest)])}
     r = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(dest / "tests")],
         env=env,

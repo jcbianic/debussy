@@ -1,7 +1,7 @@
 """The architecture's shape, where a linter cannot see it. The import rules themselves are import-linter's contracts
 (`[tool.importlinter]` in core/pyproject.toml, `uv run lint-imports`); this test holds that every brick is whole and under them.
 
-A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` (its package exports `wire`, which `build.py` calls, and its
+A brick lives in four places (ADR 0014): `domain/debussy/<brick>/` (its package exports `wire`, which `build.py` calls, and its
 tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`, `console/layers/<brick>/`."""
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 CORE = Path(__file__).resolve().parents[1]
-DOMAIN = CORE / "domain" / "src" / "debussy"
-CLI = CORE / "cli" / "src" / "debussy_cli"
-GATEWAY = CORE / "gateway" / "src" / "debussy_gateway"
+DOMAIN = CORE / "domain" / "debussy"
+CLI = CORE / "cli" / "debussy_cli"
+GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
