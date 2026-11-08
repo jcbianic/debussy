@@ -2,3 +2,6 @@
 allowBuilds:
   esbuild: true
   vue-demi: false
+
+# Un paquet publié depuis moins d'un jour (en minutes) n'entre pas dans le lockfile : le temps qu'une version compromise soit retirée.
+minimumReleaseAge: 1440
