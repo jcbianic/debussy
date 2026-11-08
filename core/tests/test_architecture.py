@@ -64,5 +64,5 @@ def test_outside_a_brick_nothing_reaches_its_files():
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     sources = set(contract("A brick's pure rules")["source_modules"])
     for brick in bricks():
-        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates") if (DOMAIN / brick / f"{n}.py").is_file()}
+        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"

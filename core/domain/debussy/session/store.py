@@ -7,9 +7,11 @@ append-only trail). The file's machinery (WAL, migrations, transactions, `:memor
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from typing import Any
 
 from debussy.kernel.caller import Caller
@@ -56,6 +58,17 @@ SCHEMA_V1 = """
     CREATE INDEX events_session ON events(session_id, id);
 """
 
+# 2. a session's title; a message's sender as the caller who told it (kind and ref: a session by its id), `sender` staying the word shown.
+# The messages already there: the Director; a sender that is the name of exactly one session, that session; any other, the engine.
+SCHEMA_V2 = """
+    ALTER TABLE sessions ADD COLUMN title TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN sender_kind TEXT NOT NULL DEFAULT 'director' CHECK (sender_kind IN ('director', 'session', 'engine'));
+    ALTER TABLE messages ADD COLUMN sender_ref TEXT NOT NULL DEFAULT '';
+    UPDATE messages SET sender_kind = 'engine', sender_ref = sender WHERE sender <> 'director';
+    UPDATE messages SET sender_kind = 'session', sender_ref = (SELECT n.id FROM sessions n WHERE n.name = messages.sender)
+      WHERE sender <> 'director' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = messages.sender) = 1;
+"""
+
 _SESSION_COLS = (
     "id",
     "name",
@@ -70,6 +83,7 @@ _SESSION_COLS = (
     "effort",
     "role",
     "thread",
+    "title",
     "ended_at",
     "cost_usd",
     "archived_at",
@@ -136,6 +150,31 @@ class SessionStore:
             row = rows[0] if len(rows) == 1 else None
         return _session(row) if row else None
 
+    def names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these session ids that exists (the others are left out)."""
+        rows = self._db.execute(
+            "SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),)
+        )
+        return {r["id"]: r["name"] for r in rows}
+
+    def family(self, root: str, limit: int) -> tuple[list[SessionEntry], list[Run], list[Message]]:
+        """The sessions below `root`, itself included (those whose owner is a session, recursively), at most `limit` of them, the nearest
+        first; their runs, and every message told to one of them in the ledger's order. One recursive query, three reads, no write."""
+        found = [
+            _session(r)
+            for r in self._db.execute(
+                "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
+                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+                " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
+                (root, limit),
+            )
+        ]
+        ids = json.dumps([s.id for s in found])
+        in_tree = "session_id IN (SELECT value FROM json_each(?))"
+        runs = [_run(r) for r in self._db.execute(f"SELECT * FROM runs WHERE {in_tree} ORDER BY session_id, n", (ids,))]
+        said = [_message(r) for r in self._db.execute(f"SELECT * FROM messages WHERE {in_tree} ORDER BY id", (ids,))]
+        return found, runs, said
+
     def name_taken(self, name: str) -> bool:
         """A session not archived carries this name."""
         return self._db.execute("SELECT 1 FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone() is not None
@@ -155,6 +194,7 @@ class SessionStore:
             s.effort,
             s.role,
             s.thread,
+            s.title,
             s.ended_at,
             s.cost_usd,
             s.archived_at,
@@ -237,10 +277,11 @@ class SessionStore:
     def add_message(self, m: Message) -> Message:
         """A message, `pending`, last in line for its session. Returns it with its `id`."""
         cur = self._db.execute(
-            "INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
-            (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at),
+            "INSERT INTO messages (session_id, at, sender, sender_kind, sender_ref, body, state, run_id, delivered_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (m.session, m.at, m.sender, m.by.kind, m.by.ref, m.body, m.state, m.run, m.delivered_at),
         )
-        return Message(m.session, m.at, m.sender, m.body, m.state, cur.lastrowid, m.run, m.delivered_at)
+        return replace(m, id=cur.lastrowid)
 
     def messages(self, session: str) -> list[Message]:
         return [_message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]
@@ -302,6 +343,7 @@ def _session(r: sqlite3.Row) -> SessionEntry:
         model=r["model"],
         effort=r["effort"],
         role=r["role"],
+        title=r["title"],
         thread=r["thread"],
         ended_at=r["ended_at"],
         cost_usd=r["cost_usd"],
@@ -339,4 +381,5 @@ def _message(r: sqlite3.Row) -> Message:
         id=r["id"],
         run=r["run_id"],
         delivered_at=r["delivered_at"],
+        by=Caller(r["sender_kind"], r["sender_ref"]),
     )
