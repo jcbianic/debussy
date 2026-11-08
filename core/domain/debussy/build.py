@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, cards=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.about()          # which Debussy runs, and for which instance (`kernel.instance`, ADR 0015)
     debussy.updates.check()  # the versions of Debussy published above the running one (`debussy.update`)
@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import session, update
+from debussy import card, session, update
 from debussy.kernel.instance import About, Instance, about
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
@@ -23,14 +23,16 @@ from debussy.schema import open_ledger
 
 @dataclass(frozen=True)
 class Debussy:
-    """The bricks, wired on one ledger, the instance they run for (None: bare), and its updates. Today one brick: `sessions`."""
+    """The bricks, wired on one ledger (`sessions`, and `cards` above them: a card reads the sessions it owns), the instance they run
+    for (None: bare), and its updates."""
 
     sessions: session.Sessions
+    cards: card.Cards
     updates: update.Updates
     instance: Instance | None = None
 
     def sweep(self) -> dict[str, session.Swept]:
-        """The engine's pass over every brick, in order. Idempotent."""
+        """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
         return {"sessions": self.sessions.sweep()}
 
     def about(self) -> About:
@@ -40,7 +42,8 @@ class Debussy:
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    return Debussy(sessions=session.wire(ledger, s), updates=update.wire(s), instance=s.instance)
+    sessions = session.wire(ledger, s)
+    return Debussy(sessions=sessions, cards=card.wire(ledger, s, sessions), updates=update.wire(s), instance=s.instance)
 
 
 @dataclass(frozen=True)

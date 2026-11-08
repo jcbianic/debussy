@@ -1,0 +1,133 @@
+"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, delete."""
+
+import pytest
+from pydantic import ValidationError
+
+from debussy.card import NewCard
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
+
+
+def card(w, title="Le tableau des sessions", caller=DIRECTOR, **kw):
+    return w.cards.create(NewCard(title=title, **kw), caller)
+
+
+def kind_of(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+# ---- create
+
+
+def test_a_new_card_has_a_number_its_board_and_no_state_and_the_journal_says_who_created_it(world):
+    c = card(world, brief="Une page qui liste les sessions.", board="self")
+    assert (c.id, c.title, c.board, c.state, c.requester) == (1, "Le tableau des sessions", "self", "", "director")
+    d = world.cards.get("1")
+    assert d.card.brief == "Une page qui liste les sessions." and d.sessions == []
+    assert [(e.kind, e.actor, e.text) for e in d.journal] == [("created", "director", "Le tableau des sessions")]
+
+
+def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
+    c = card(world, state="cadrage", caller=Caller("session", "id-0001"))
+    assert c.state == "cadrage" and c.requester == "session:id-0001"
+    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "cadrage", "session:id-0001")
+
+
+def test_cards_are_numbered_in_order(world):
+    assert [card(world, f"carte {i}").id for i in range(3)] == [1, 2, 3]
+
+
+def test_the_title_is_one_line_trimmed(world):
+    assert card(world, "  Un titre  ").title == "Un titre"
+    assert kind_of(lambda: card(world, "deux\nlignes")) == (Kind.INVALID, "TITLE")
+    assert kind_of(lambda: card(world, "x" * 121)) == (Kind.INVALID, "TITLE")
+    assert kind_of(lambda: card(world, "   ")) == (Kind.INVALID, "TITLE")
+    with pytest.raises(ValidationError):
+        NewCard(title="")
+
+
+def test_a_board_and_a_state_are_words(world):
+    assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "BOARD")
+    assert kind_of(lambda: card(world, state="en cours")) == (Kind.INVALID, "STATE")
+    assert world.cards.list().total == 0  # nothing was written
+
+
+# ---- get
+
+
+def test_a_card_is_found_by_its_number_only(world):
+    card(world)
+    for key in ("2", "x", "01", "", "-1"):
+        assert kind_of(lambda k=key: world.cards.get(k))[0] == Kind.NOT_FOUND
+
+
+def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
+    c = card(world)
+    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner=f"card:{c.id}")))
+    world.sessions.tell(Tell(name="other", text="x", start=Start()))
+    world.sessions.tell(Tell(name="old", text="x", start=Start(owner=f"card:{c.id}")))
+    world.sessions.archive("old")
+    assert {s.name for s in world.cards.get(str(c.id)).sessions} == {"orch", "old"}
+
+
+# ---- list
+
+
+def test_the_list_is_newest_first_narrowed_and_paged(world):
+    card(world, "Première", board="self", state="cadrage")
+    card(world, "Deuxième", board="inklyne", brief="un tableau", state="cadrage")
+    card(world, "Troisième", board="self", state="livree")
+    assert [c.title for c in world.cards.list().cards] == ["Troisième", "Deuxième", "Première"]
+    assert [c.title for c in world.cards.list(board="self").cards] == ["Troisième", "Première"]
+    assert [c.title for c in world.cards.list(state="cadrage").cards] == ["Deuxième", "Première"]
+    assert [c.title for c in world.cards.list(query="TABLEAU").cards] == ["Deuxième"]  # the brief too, whatever the case
+    page = world.cards.list(limit=1, offset=1)
+    assert [c.title for c in page.cards] == ["Deuxième"] and page.total == 3
+    assert [c.title for c in world.cards.list(offset=2).cards] == ["Première"]
+    assert kind_of(lambda: world.cards.list(limit=-1)) == (Kind.INVALID, "PAGE")
+
+
+# ---- set_state
+
+
+def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
+    c = card(world)
+    moved = world.cards.set_state(str(c.id), "en-revue", Caller("session", "id-0009"))
+    assert moved.state == "en-revue" and moved.updated_at > c.updated_at
+    last = world.cards.get(str(c.id)).journal[-1]
+    assert (last.kind, last.text, last.actor) == ("state", "en-revue", "session:id-0009")
+
+
+def test_the_same_state_again_writes_nothing(world):
+    c = card(world, state="cadrage")
+    world.cards.set_state(str(c.id), "cadrage")
+    assert len(world.cards.get(str(c.id)).journal) == 2
+
+
+def test_a_state_is_a_word_and_a_card_must_exist(world):
+    c = card(world)
+    assert kind_of(lambda: world.cards.set_state(str(c.id), "")) == (Kind.INVALID, "STATE")
+    assert kind_of(lambda: world.cards.set_state("9", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+# ---- delete
+
+
+def test_a_card_is_deleted_with_its_journal(world):
+    c = card(world, state="cadrage")
+    gone = world.cards.delete(str(c.id))
+    assert (gone.id, gone.title) == (c.id, c.title)
+    assert kind_of(lambda: world.cards.get(str(c.id)))[0] == Kind.NOT_FOUND
+    assert world.store._db.execute("SELECT COUNT(*) FROM card_journal").fetchone()[0] == 0
+    assert card(world).id == 2  # a number is never given twice
+
+
+def test_a_card_that_owns_a_session_is_not_deleted(world):
+    c = card(world)
+    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner=f"card:{c.id}")))
+    world.sessions.archive("orch")  # archived, the session still points to its card
+    assert kind_of(lambda: world.cards.delete(str(c.id))) == (Kind.INVALID, "HAS_SESSIONS")
+    assert world.cards.get(str(c.id)).card.title == c.title

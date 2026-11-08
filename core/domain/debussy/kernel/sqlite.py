@@ -3,15 +3,17 @@
 The schema is a tuple of migrations; the file's `PRAGMA user_version` says how many were applied. A new version is a new entry at the
 end of the tuple, never an edit of an old one: opening the file applies the missing ones in order, each in its own transaction, and a
 file newer than the code is refused. WAL mode and a busy timeout let several processes share the file (the gateway, the CLI); one
-connection is shared by the threads of a process, so a caller serialises its use. `:memory:` is a private database, for a test.
+connection is shared by the threads of a process and by every brick wired on it, so they serialise their use on `ledger.lock` (one
+transaction at a time on the connection). `:memory:` is a private database, for a test.
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
-    with ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
+    with ledger.lock, ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
 
 from __future__ import annotations
 
 import contextlib
 import sqlite3
+import threading
 import weakref
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,6 +24,7 @@ class Ledger:
         self._path = str(path)
         self._migrations = migrations
         self.migrated_from = 0  # the version the file was at when opened (0: a new file)
+        self.lock = threading.RLock()  # the connection's one user at a time: every brick on this ledger, every thread of the process
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)

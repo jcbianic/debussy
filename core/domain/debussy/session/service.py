@@ -19,7 +19,6 @@ Reads (`get`, `list`) never write, except `get(wait_s=…)`, which settles the s
 
 from __future__ import annotations
 
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -79,7 +78,7 @@ class Sessions:
     ):
         self._store, self._runner = SessionStore(ledger), runner
         self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
-        self._lock = threading.RLock()  # one connection per process, shared by its threads (the gateway's routes and its pass)
+        self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
