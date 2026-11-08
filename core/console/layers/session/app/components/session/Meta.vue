@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les caractéristiques d'une session sur une ligne : ID, owner, fil, dossier, modèle, coût.
+// Sous le titre : de quoi reconnaître la session (ID, owner, fil). Le reste (dossier, modèle, coût) est dans le rail.
 import type { SessionView } from "../../utils/sessions";
 
 defineProps<{ session: SessionView }>();
@@ -10,8 +10,5 @@ defineProps<{ session: SessionView }>();
     <BaseShortId :id="session.id" full data-test="id" />
     <span>owner {{ session.owner }}</span>
     <span>fil {{ session.thread || "—" }}</span>
-    <span>{{ session.cwd || "—" }}</span>
-    <span>{{ modelLabel(session) }}</span>
-    <span>{{ usd(session.cost_usd) }}</span>
   </BaseMeta>
 </template>

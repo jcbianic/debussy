@@ -52,12 +52,3 @@ export function filterSessions(all: SessionView[], o: { query?: string; status?:
 export function isNarrowed(all: SessionView[], o: { query?: string; status?: StatusFilter; showClosed?: boolean }): boolean {
   return !!(o.query ?? "").trim() || (o.status ?? "all") !== "all" || (!!o.showClosed && all.length > 0);
 }
-
-export type Entry = { at: string; who: string; body: string; kind: "message" | "result"; state?: string };
-
-/** L'échange d'une session : ses messages et le résultat de chaque run, dans l'ordre du temps (à égalité, le message d'abord). */
-export function buildThread(d: Detail): Entry[] {
-  const msgs = d.messages.map((m): Entry => ({ at: m.at, who: m.sender, body: m.body, kind: "message", state: m.state }));
-  const results = d.runs.filter((r) => r.result).map((r): Entry => ({ at: r.ended_at ?? r.started_at, who: `run ${r.n}`, body: r.result, kind: "result" }));
-  return [...msgs, ...results].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === "message" ? -1 : 1));
-}

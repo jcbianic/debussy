@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThread, emptyNewSession, filterSessions, isLive, isNarrowed, isRunning, statusTone, type Detail, type SessionView } from "./sessions.ts";
+import { emptyNewSession, filterSessions, isLive, isNarrowed, isRunning, statusTone, type SessionView } from "./sessions.ts";
 
 test("statusTone groups the statuses by what they mean", () => {
   assert.equal(statusTone("running"), "active");
@@ -71,23 +71,3 @@ test("the search looks in name, id, owner, thread and folder, ignoring case and 
 test("the filters combine", () => {
   assert.deepEqual(filterSessions(all, { query: "alpha", status: "live" }).map((x) => x.name), ["beta"]);
 });
-
-const detail = (o: Partial<Detail>): Detail => ({ session: s({}), runs: [], messages: [], steps: [], ...o });
-const msg = (id: number, at: string, body: string, state = "delivered") => ({ id, at, sender: "director", body, state, run: "" });
-const run = (n: number, at: string, result: string) => ({ id: `r${n}`, n, status: "done", started_at: at, ended_at: at, cost_usd: 0, turns: 1, result, requested_by: "director" });
-
-test("the thread interleaves messages and run results by time", () => {
-  const d = detail({
-    messages: [msg(1, "2026-11-08T10:00:00Z", "un"), msg(2, "2026-11-08T10:00:10Z", "deux", "pending")],
-    runs: [run(1, "2026-11-08T10:00:05Z", "réponse 1"), run(2, "2026-11-08T10:00:20Z", "")],
-  });
-  assert.deepEqual(buildThread(d).map((e) => [e.who, e.body]), [["director", "un"], ["run 1", "réponse 1"], ["director", "deux"]]);
-  assert.equal(buildThread(d)[2]!.state, "pending");
-});
-
-test("a message comes before the result stamped at the same second", () => {
-  const d = detail({ messages: [msg(1, "t", "q")], runs: [run(1, "t", "a")] });
-  assert.deepEqual(buildThread(d).map((e) => e.kind), ["message", "result"]);
-});
-
-test("an empty session has an empty thread", () => assert.deepEqual(buildThread(detail({})), []));
