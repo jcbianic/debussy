@@ -2,3 +2,5 @@
 allowBuilds:
   esbuild: true
   vue-demi: false
+# Un paquet publié depuis moins d'un jour n'entre pas dans le lockfile (minutes) : pnpm 11 le refuse par défaut, pnpm 10 le suit ici.
+minimumReleaseAge: 1440
