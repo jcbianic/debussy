@@ -1,6 +1,6 @@
 # ADR 0017 — Le board : un fichier TOML de l'instance qui pilote, sa définition active dans le registre, la carte qui lui demande
 
-**Statut** : proposé (2026-11-08), à confirmer par le Directeur. Première livraison : la brique Board, ses quatre endroits, la grammaire
+**Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire »). Première livraison : la brique Board, ses quatre endroits, la grammaire
 de son fichier, les déplacements d'une carte jugés par son board, son master.
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
