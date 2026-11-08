@@ -17,6 +17,7 @@ from debussy.session import store as session
 
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, events, messages
+    session.SCHEMA_V2,  # 2. sessions.effort
 )
 
 LEGACY = "sessions.sqlite"  # the Session brick's own file before the one ledger: its v1 is the ledger's v1

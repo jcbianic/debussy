@@ -11,7 +11,7 @@ defineProps<{ session: SessionView }>();
     <span>owner {{ session.owner }}</span>
     <span>fil {{ session.thread || "—" }}</span>
     <span>{{ session.cwd || "—" }}</span>
-    <span>{{ session.model }}</span>
+    <span>{{ modelLabel(session) }}</span>
     <span>{{ usd(session.cost_usd) }}</span>
   </BaseMeta>
 </template>

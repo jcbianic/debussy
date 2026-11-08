@@ -263,3 +263,36 @@ def test_empty_text_is_a_validation_error(world):
 
     with pytest.raises(ValidationError):
         Tell(name="a", text="")
+
+
+# ---- a name is optional at creation, the effort is a closed choice
+
+
+def test_a_session_started_without_a_name_gets_a_unique_one(world):
+    a = tell(world, "", "un", START)
+    b = tell(world, "", "deux", START)
+    assert a.name.startswith("session-") and b.name.startswith("session-") and a.name != b.name
+    assert world.sessions.get(a.name).session.id == a.session
+
+
+def test_no_name_and_nothing_to_start_it_with_is_invalid(world):
+    with pytest.raises(DomainError) as e:
+        tell(world, "", "x")
+    assert e.value.kind == Kind.INVALID and not world.agent.launches
+
+
+def test_the_effort_is_kept_and_reaches_the_run(world):
+    tell(world, "alpha", "x", Start(cwd="/w", model="opus", effort="high"))
+    assert world.agent.launches[0][0].effort == "high"
+    assert world.sessions.get("alpha").session.effort == "high"
+
+
+def test_no_effort_is_the_claude_default(world):
+    tell(world, "alpha", "x", START)
+    assert world.agent.launches[0][0].effort == "" and world.sessions.get("alpha").session.effort == ""
+
+
+def test_an_unknown_effort_is_invalid_and_starts_nothing(world):
+    with pytest.raises(DomainError) as e:
+        tell(world, "alpha", "x", Start(cwd="/w", effort="enormous"))
+    assert e.value.kind == Kind.INVALID and not world.agent.launches

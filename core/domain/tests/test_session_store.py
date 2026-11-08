@@ -3,7 +3,8 @@ import sqlite3
 import pytest
 
 from debussy.kernel.caller import Caller
-from debussy.schema import open_ledger
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session.model import Event, Message, Run, SessionEntry
 from debussy.session.store import SqliteSessionStore
 
@@ -153,3 +154,17 @@ def test_the_file_persists_across_openings(tmp_path):
     path = tmp_path / "deep" / "debussy.sqlite"
     SqliteSessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
     assert [s.name for s in SqliteSessionStore(open_ledger(path)).sessions()] == ["alpha"]
+
+
+def test_a_v1_ledger_gets_the_effort_column_and_keeps_its_sessions(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[:1])
+    old.db.execute(
+        "INSERT INTO sessions (id, name, status, started_at, owner_kind) VALUES ('s1','a','done','2026-11-08T10:00:00Z','director')"
+    )
+    ledger = open_ledger(path)
+    assert (ledger.version, ledger.migrated_from) == (len(MIGRATIONS), 1)
+    store = SqliteSessionStore(ledger)
+    assert (s1 := store.session("a")) is not None and s1.effort == ""
+    store.save_session(sess(2, "b", effort="max"))
+    assert (s2 := store.session("b")) is not None and s2.effort == "max"

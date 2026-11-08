@@ -50,6 +50,8 @@ SCHEMA_V1 = """
     CREATE INDEX messages_pending ON messages(state, session_id, id);
 """
 
+SCHEMA_V2 = "ALTER TABLE sessions ADD COLUMN effort TEXT NOT NULL DEFAULT '';"  # 2. the effort a session is started with
+
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
 # new constant here and a new entry at the end of that tuple, never an edit of an old one.
 
@@ -71,6 +73,7 @@ _SESSION_COLS = (
     "closed_by_session",
     "closed_by_entry",
     "closed_reason",
+    "effort",
 )
 _RUN_COLS = (
     "id",
@@ -189,6 +192,7 @@ class SqliteSessionStore:
             s.closed_by.session,
             s.closed_by.entry,
             s.closed_reason,
+            s.effort,
         )
         self.db.execute(_upsert("sessions", _SESSION_COLS), row)
 
@@ -289,6 +293,7 @@ def _session(r: sqlite3.Row) -> SessionEntry:
         closed_at=r["closed_at"],
         closed_by=Caller(r["closed_by_kind"], r["closed_by_session"], r["closed_by_entry"]),
         closed_reason=r["closed_reason"],
+        effort=r["effort"],
     )
 
 

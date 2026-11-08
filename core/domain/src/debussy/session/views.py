@@ -14,6 +14,7 @@ class Start(BaseModel):
 
     cwd: str = ""
     model: str = ""
+    effort: str = ""  # low | medium | high | xhigh | max; empty: Claude's own default
     thread: str = ""
 
 
@@ -87,6 +88,7 @@ class SessionView(BaseModel):
     pending: int = 0
     closed: bool = False
     closed_reason: str = ""
+    effort: str = ""
 
     @classmethod
     def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> SessionView:
@@ -105,6 +107,7 @@ class SessionView(BaseModel):
             pending=pending,
             closed=s.closed,
             closed_reason=s.closed_reason,
+            effort=s.effort,
         )
 
 
