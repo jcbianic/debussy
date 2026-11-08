@@ -1,4 +1,5 @@
-// Une session ouverte : sa lecture (relue en continu), son brouillon de message et ses trois actes (envoyer, arrêter, archiver).
+// Une session ouverte : sa lecture (relue en continu) et la conversation qu'on en tire, son brouillon de message et ses trois actes
+// (envoyer, arrêter, archiver).
 // La page de détail ne parle à la passerelle que par ici.
 export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
@@ -6,10 +7,11 @@ export function useSession(key: Ref<string>) {
   const { data, refresh, error } = asyncData;
   usePolling(refresh);
 
+  const now = useNow();
   const draft = ref("");
   const { busy, failure, run } = useAct();
   const live = computed(() => !!data.value && isOngoing(data.value.session.status));
-  const thread = computed(() => (data.value ? buildThread(data.value) : []));
+  const chat = computed(() => (data.value ? buildChat(data.value) : null));
 
   const send = () => run(async () => { await api.tell(key.value, draft.value); draft.value = ""; await refresh(); });
   const stop = () => run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
@@ -18,5 +20,5 @@ export function useSession(key: Ref<string>) {
   /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
   const ready = asyncData.then(() => undefined);
 
-  return { ready, data, error, refresh, draft, failure, busy, live, thread, send, stop, archive };
+  return { ready, data, error, refresh, now, draft, failure, busy, live, chat, send, stop, archive };
 }

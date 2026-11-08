@@ -11,3 +11,14 @@ export function shortTime(iso: string | null | undefined): string {
 
 /** Un montant en dollars, deux décimales. */
 export const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/** Le temps entre deux horodatages du registre : « 45 s », « 3 min 36 s », « 2 h 54 » ; sans fin, jusqu'à `now`. */
+export function duration(start: string, end: string | null, now: number = Date.now()): string {
+  const from = Date.parse(start);
+  const to = end === null ? now : Date.parse(end);
+  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
+  const s = Math.max(0, Math.round((to - from) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+}
