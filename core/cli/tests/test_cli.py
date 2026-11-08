@@ -458,3 +458,14 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert r.exit_code == 0 and seen == ["as ctrl-c"] and fake.calls[-1] == ("down",)
     assert signal.getsignal(signal.SIGTERM) is before
+
+
+def test_list_pages_searches_and_says_how_many_there_are(world, monkeypatch):
+    for n in ("a", "b", "c", "d"):
+        start(world, name=n, cwd=f"/work/{n}")
+    out = invoke(world, monkeypatch, "session", "list", "--limit", "2", "--offset", "1").output
+    assert "c " in out and "b " in out and " a " not in out and "showing 2 of 4" in out
+    assert "d " in invoke(world, monkeypatch, "session", "list", "--query", "/work/d").output
+    assert json.loads(invoke(world, monkeypatch, "session", "list", "--limit", "1", "--json").output)["total"] == 4
+    assert invoke(world, monkeypatch, "session", "list", "--status", "ongoing").exit_code == 0
+    assert invoke(world, monkeypatch, "session", "list", "--offset", "-1").exit_code == 2

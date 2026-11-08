@@ -93,15 +93,43 @@ _RUN_COLS = (
     "by_ref",
 )
 _LIVE = "('starting', 'running')"
-_LISTED = (
-    "SELECT s.*,"
-    " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
-    " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
-    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name"
+_FROM = (
     " FROM sessions s"
     " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
     " LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref"
 )
+_LISTED = (
+    "SELECT s.*,"
+    " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
+    " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
+    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
+)
+# What a search looks into: the session's name, id, folder, role, thread, and its owner (the kind, and the name of the session that owns it).
+_SEARCHED = ("s.name", "s.id", "s.cwd", "s.role", "s.thread", "s.owner_kind", "o.name")
+
+
+def _where(
+    id: str, status: str, statuses: tuple[str, ...], owner: Owner | None, role: str, thread: str, archived: bool | None, query: str
+) -> tuple[str, list[Any]]:
+    terms: list[str] = []
+    args: list[Any] = []
+    for column, value in (("s.id", id), ("s.status", status), ("s.role", role), ("s.thread", thread)):
+        if value:
+            terms.append(f"{column}=?")
+            args.append(value)
+    if statuses:
+        terms.append(f"s.status IN ({','.join('?' * len(statuses))})")
+        args += statuses
+    if owner is not None:
+        terms.append("s.owner_kind=? AND s.owner_ref=?")
+        args += [owner.kind, owner.ref]
+    if archived is not None:
+        terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
+    if text := query.strip().lower():
+        like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        terms.append("(" + " OR ".join(f"LOWER(COALESCE({c}, '')) LIKE ? ESCAPE '\\'" for c in _SEARCHED) + ")")
+        args += [like] * len(_SEARCHED)
+    return (" WHERE " + " AND ".join(terms) if terms else ""), args
 
 
 def _upsert(table: str, cols: tuple[str, ...]) -> str:
@@ -167,33 +195,47 @@ class SessionStore:
         *,
         id: str = "",
         status: str = "",
+        statuses: tuple[str, ...] = (),
         owner: Owner | None = None,
         role: str = "",
         thread: str = "",
         archived: bool | None = None,
+        query: str = "",
         limit: int = 0,
+        offset: int = 0,
     ) -> list[Listed]:
-        """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list; `archived` True or False
-        keeps only the archived or the other ones; `limit` caps the count (0: all)."""
-        terms: list[str] = []
-        args: list[Any] = []
-        for column, value in (("s.id", id), ("s.status", status), ("s.role", role), ("s.thread", thread)):
-            if value:
-                terms.append(f"{column}=?")
-                args.append(value)
-        if owner is not None:
-            terms.append("s.owner_kind=? AND s.owner_ref=?")
-            args += [owner.kind, owner.ref]
-        if archived is not None:
-            terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
-        sql = _LISTED + (" WHERE " + " AND ".join(terms) if terms else "") + " ORDER BY s.started_at DESC, s.id DESC"
+        """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list: `status` is one status,
+        `statuses` any of several; `archived` True or False keeps only the archived or the other ones; `query` is a text searched in
+        the name, id, folder, role, thread and owner (case ignored). `limit` caps the count (0: all) after `offset` skipped some."""
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query)
+        sql = _LISTED + where + " ORDER BY s.started_at DESC, s.id DESC"
         if limit:
             sql += " LIMIT ?"
             args.append(limit)
+        elif offset:
+            sql += " LIMIT -1"  # SQLite wants a LIMIT before an OFFSET
+        if offset:
+            sql += " OFFSET ?"
+            args.append(offset)
         return [
             Listed(_session(r), runs=r["n_runs"], pending=r["n_pending"], owner_name=r["owner_name"], requester_name=r["requester_name"])
             for r in self._db.execute(sql, args)
         ]
+
+    def counted(
+        self,
+        *,
+        status: str = "",
+        statuses: tuple[str, ...] = (),
+        owner: Owner | None = None,
+        role: str = "",
+        thread: str = "",
+        archived: bool | None = None,
+        query: str = "",
+    ) -> int:
+        """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
+        where, args = _where("", status, statuses, owner, role, thread, archived, query)
+        return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
 
     # ----------------------------------------------------------------------------------------------------------------- runs
 

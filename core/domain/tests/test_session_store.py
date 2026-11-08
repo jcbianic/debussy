@@ -192,3 +192,33 @@ def test_the_file_persists_across_openings(tmp_path):
     path = tmp_path / "deep" / "debussy.sqlite"
     SessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
     assert [x.entry.name for x in SessionStore(open_ledger(path)).listed()] == ["alpha"]
+
+
+def test_listed_pages_with_an_offset_and_counted_says_how_many_match(store):
+    for i in range(1, 6):
+        store.save_session(sess(i, status="done" if i % 2 else "running"))
+
+    def names(**kw):
+        return [x.entry.name for x in store.listed(**kw)]
+
+    assert names(limit=2) == ["s5", "s4"] and names(limit=2, offset=2) == ["s3", "s2"] and names(limit=2, offset=4) == ["s1"]
+    assert names(offset=3) == ["s2", "s1"]  # an offset alone skips, and keeps the rest
+    assert store.counted() == 5 and store.counted(status="done") == 3
+    assert store.counted(archived=True) == 0 and store.counted(statuses=("running", "done")) == 5
+    assert names(statuses=("running",)) == ["s4", "s2"]  # several statuses at once
+
+
+def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(store):
+    store.save_session(sess(1, name="alpha", thread="fil-Compta", cwd="/work/inklyne"))
+    store.save_session(sess(2, name="beta", role="Reviewer", owner=Owner("card", "12")))
+    store.save_session(sess(3, name="gamma", owner=Owner("session", sid(1))))
+
+    def names(q):
+        return [x.entry.name for x in store.listed(query=q)]
+
+    assert names("ALPHA") == ["gamma", "alpha"]  # by name, and by the name of the session that owns gamma
+    assert names("compta") == ["alpha"]
+    assert names("inklyne") == ["alpha"] and names("reviewer") == ["beta"] and names("00000002") == ["beta"]
+    assert names("card") == ["beta"] and names("director") == ["alpha"]  # the owner's kind
+    assert names("  beta ") == ["beta"] and names("zzz") == []
+    assert store.counted(query="alpha") == 2
