@@ -5,12 +5,14 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
+from debussy.instance import UpdateCheck
 from debussy.kernel.caller import Caller
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
+from debussy_cli.checkout import said
 
 run = CliRunner()
 
@@ -690,9 +692,15 @@ def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
     assert "up to date (latest 0.0.0)" in invoke(world, monkeypatch, "update", "check").output
     world.published[:] = ["0.0.0", "0.2.0", "0.1.0"]
     r = invoke(world, monkeypatch, "update", "check")
-    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
+    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 versions behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
     j = json.loads(invoke(world, monkeypatch, "update", "check", "--json").output)
     assert j["behind"] == ["0.1.0", "0.2.0"] and j["up_to_date"] is False
+
+
+def test_update_check_of_a_dev_instance_speaks_of_the_checkout_s_commits():
+    c = UpdateCheck(by="commit", running="h0", latest="b2", behind=["a1", "b2"], source="origin/v5", checked_at="t")
+    assert said(c).splitlines() == ["debussy h0 (checkout, dev)", "2 commits behind: a1, b2 (latest b2)", "source origin/v5"]
+    assert said(c.model_copy(update={"behind": ["b2"]})).splitlines()[1] == "1 commit behind: b2 (latest b2)"
 
 
 def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
@@ -838,6 +846,9 @@ def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(monk
     r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
+    assert "dev = true" in (tmp_path / "work" / "debussy.toml").read_text()  # marked: its updates are the checkout's commits
+    shown = bare(monkeypatch, tmp_path, "instance", "show")
+    assert "instance dev (Dev) 0.1.0 dev" in shown.output
     r = bare(monkeypatch, tmp_path, "instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
     assert (
         "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()

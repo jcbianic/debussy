@@ -1,13 +1,15 @@
 // Le modèle pur de l'instance dans la console : les formes que rend la passerelle (GET /instance, /instance/update, /instance/upkeep) et ce qu'on
 // en dit. Sans Vue ni Nuxt ; testé par `pnpm test`.
+import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 
-/** La définition d'une instance (son `debussy.toml`). */
-export interface Instance { folder: string; id: string; name: string; version: string; icon: string | null; product: string | null }
+/** La définition d'une instance (son `debussy.toml`) ; `dev` : une instance de dev, qui fait tourner Debussy depuis son checkout. */
+export type Instance = Schemas["Instance"];
 /** Ce qui tourne : la version de Debussy, le checkout d'où il tourne (null : installé), et l'instance (null : Debussy tourne nu). */
-export interface About { debussy: string; checkout?: string | null; instance: Instance | null }
-/** Les versions de Debussy publiées au-dessus de celle qui tourne. */
-export interface UpdateCheck { running: string; latest: string | null; behind: string[]; up_to_date: boolean; source: string; checked_at: string }
+export type About = Schemas["About"];
+/** Les versions de Debussy au-dessus de celle qui tourne : ses tags publiés, ou (`by: "commit"`, une instance de dev) les commits de la
+ * branche que suit son checkout. */
+export type UpdateCheck = Schemas["UpdateCheck"];
 
 export interface Fact { label: string; value: string; mono?: boolean }
 
@@ -20,7 +22,7 @@ export function aboutFacts(a: About): Fact[] {
   if (!a.instance) return [{ label: "Instance", value: "aucune : Debussy tourne nu (pas de debussy.toml)" }, ...debussy];
   const i = a.instance;
   return [
-    { label: "Instance", value: i.name },
+    { label: "Instance", value: i.name + (i.dev ? " (instance de dev)" : "") },
     { label: "Identifiant", value: i.id, mono: true },
     { label: "Product", value: i.product ?? "", mono: true },
     { label: "Version de l'instance", value: i.version, mono: true },
@@ -29,17 +31,27 @@ export function aboutFacts(a: About): Fact[] {
   ];
 }
 
-/** Ce que dit une vérification : à jour, en retard de N versions, ou rien de publié encore. */
+/** Combien de versions (ou de commits, pour une instance de dev) Debussy a de retard, en mots. */
+export function updateLag(c: UpdateCheck): string {
+  const n = c.behind.length;
+  return `${n} ${c.by === "commit" ? "commit" : "version"}${n > 1 ? "s" : ""}`;
+}
+
+/** Ce que dit une vérification : à jour, en retard de N versions (ou commits), ou rien de publié encore. */
 export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   if (c.latest === null) return { tone: "neutral", text: "Aucune version de Debussy n'est encore publiée." };
+  if (c.by === "commit") {
+    if (c.up_to_date) return { tone: "ok", text: `À jour avec ${c.source} (${c.latest}).` };
+    return { tone: "warn", text: `${updateLag(c)} en retard sur ${c.source} (dernier : ${c.latest}).` };
+  }
   if (c.up_to_date) return { tone: "ok", text: `À jour (dernière version : ${c.latest}).` };
-  const n = c.behind.length;
-  return { tone: "warn", text: `${n} version${n > 1 ? "s" : ""} en retard : ${c.behind.join(", ")}.` };
+  return { tone: "warn", text: `${updateLag(c)} en retard : ${c.behind.join(", ")}.` };
 }
 
 /** Ce que dit la pastille de l'en-tête quand Debussy est en retard ; null : rien à dire (à jour, rien de publié, pas encore vérifié). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
-  return c?.behind.length ? `Debussy ${c.latest} disponible` : null;
+  if (!c?.behind.length) return null;
+  return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
 }
 
 /** Le nom que la console montre : celui de l'instance, ou « Debussy » quand il tourne nu. */

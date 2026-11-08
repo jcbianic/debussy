@@ -8,6 +8,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "libon/Libon-Tempo"   # the Product: the repository (owner/name) the instance moves forward
+    dev = true                  # optional: a dev instance, which runs Debussy from its checkout and updates by its commits, not its tags
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
@@ -40,6 +41,7 @@ class Instance(BaseModel):
     version: str
     icon: str | None = None
     product: str | None = None
+    dev: bool = False
 
 
 def find(start: Path) -> Path | None:
@@ -64,7 +66,7 @@ def read(folder: Path) -> Instance:
 
     if not isinstance(section, dict):
         raise bad("no [instance] table")
-    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product")}
+    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product", "dev")}
     if not isinstance(fields["id"], str) or not ID.fullmatch(fields["id"]):
         raise bad("id must match [a-z0-9][a-z0-9-]*")
     if not isinstance(fields["name"], str) or not fields["name"].strip():
@@ -77,7 +79,12 @@ def read(folder: Path) -> Instance:
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
         raise bad("product must be a repository, owner/name")
-    return Instance(folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product)
+    dev = fields["dev"]
+    if dev is not None and not isinstance(dev, bool):
+        raise bad("dev must be true or false")
+    return Instance(
+        folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product, dev=bool(dev)
+    )
 
 
 def debussy_version() -> str:
