@@ -1,43 +1,15 @@
-/* Tout ce qui parle d'une session (components/session/). Les couleurs viennent des jetons du skin, jamais d'un composant. */
+/* Ce qui n'appartient qu'à la brique Session (layers/session/app/components/session/). Le reste de son aspect vient des composants de
+   base (base.css). Les couleurs viennent des jetons du skin, jamais d'un composant. */
 
-/* SessionCapacity */
-.sess-capacity { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
-
-/* SessionFilters */
-.sess-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
-.sess-filters__search { width: min(340px, 100%); }
-.sess-filters__closed { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
-
-/* SessionStatus */
+/* SessionStatus : le statut et les messages qui attendent ; dans un tableau, des pastilles de même largeur. */
 .sess-pending { margin-left: 6px; font: 600 11px var(--sk-font-mono); color: var(--sk-warn); }
+.table .sess-status .pill { min-width: 74px; text-align: center; }
 
-/* SessionLink, SessionId */
+/* SessionLink */
 .sess-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .sess-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sess-tag { display: block; color: var(--sk-ink2); font-size: 11.5px; }
-.sess-id { color: var(--sk-ink2); font-size: 12px; }
 
-/* SessionTable */
-.sess-table-wrap { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.sess-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.sess-table th { padding: 9px 14px; text-align: left; white-space: nowrap; font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); background: var(--sk-surface); border-bottom: 1px solid var(--sk-line); }
-.sess-table td { padding: 10px 14px; border-bottom: 1px solid var(--sk-line); vertical-align: middle; white-space: nowrap; }
-.sess-table tbody tr:last-child td { border-bottom: 0; }
-.sess-table tbody tr:hover { background: var(--sk-surface); }
-.sess-table tr[data-closed] { opacity: .62; }
-.sess-table .pill { min-width: 74px; text-align: center; }
-.sess-table__r { text-align: right; }
-.sess-table__cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.sess-table__cwd small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
-
-/* SessionThread, SessionMessage */
-.sess-thread { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.sess-msg { padding: 12px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.sess-msg[data-kind="result"] { background: var(--sk-surface); border-left: 3px solid var(--sk-accent); }
-.sess-msg__head { margin-bottom: 4px; font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
-.sess-msg__body { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-/* SessionSteps */
-.sess-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sk-ink2); }
-.sess-steps li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sess-steps code { margin-right: 8px; padding: 1px 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); font: 600 11px var(--sk-font-mono); }
+/* SessionTable : la colonne dossier · modèle. */
+.sess-cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.sess-cwd small { display: block; color: var(--sk-ink2); font-size: 11.5px; }

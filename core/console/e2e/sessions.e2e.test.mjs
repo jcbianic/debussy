@@ -59,7 +59,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session ouverte.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav[aria-label=Sessions] a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
 
@@ -128,7 +129,7 @@ test("stopping kills the run and keeps the session; closing it takes it off the 
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
   await page.click("button:has-text('Fermer')");
-  await page.waitForURL(`${BASE}/`);
+  await page.waitForURL(`${BASE}/sessions`);
   await page.getByText("Aucune session ouverte.").waitFor();
   await page.locator("[data-test=show-closed]").check();
   await row("demo").waitFor();

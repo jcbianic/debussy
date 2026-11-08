@@ -107,12 +107,13 @@ def test_the_cli_and_the_gateway_never_import_each_other():
 
 
 def test_every_brick_is_wired_served_and_spoken():
-    """A brick is whole when the composition root builds it, the gateway mounts its router and the CLI has its noun."""
+    """A brick is whole when the composition root builds it, the gateway mounts its router, the CLI has its noun and the console its layer."""
     build = (DOMAIN / "build.py").read_text()
     for brick in bricks():
         assert f"debussy.{brick}" in build, f"build.py does not wire {brick}"
         assert (EDGES["gateway"] / f"{brick}.py").is_file(), f"no gateway router for {brick}"
         assert (EDGES["cli"] / f"{brick}.py").is_file(), f"no CLI noun for {brick}"
+        assert (CORE / "console" / "layers" / brick).is_dir(), f"no console layer for {brick}"
 
 
 def test_the_rule_catches_a_reach(tmp_path):

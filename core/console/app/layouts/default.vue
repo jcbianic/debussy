@@ -1,21 +1,31 @@
 <script setup lang="ts">
-useSkin();
-const { collapsed } = useSidebar();
-const nav = useNavDrawer();
+// La racine de composition du front : la seule partie de la coque qui connaît les briques. Elle compose leur navigation, résout les
+// miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin) et le passe en props.
+// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous.
+const bricks = [useSessionNav()];
+const nav = computed(() => bricks.map((b) => unref(b)));
 
-// Les sessions, relues ici une fois pour la coque et les pages (même clé) : la barre latérale en compte les actives.
-const api = useSessionsApi();
-const { refresh } = await useAsyncData("sessions", api.list);
-usePolling(refresh);
+const route = useRoute();
+const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));
+
+const { skin, skins } = useSkin();
+const { collapsed, toggle } = useSidebar();
+const drawer = useNavDrawer();
 </script>
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar />
-    <div v-if="nav.open.value" class="shell__scrim" aria-hidden="true" @click="nav.open.value = false" />
-    <div class="shell__col" :inert="nav.open.value || undefined">
-      <AppHeader />
+    <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
+                @toggle="toggle" @close="drawer.open.value = false" />
+    <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
+    <div class="shell__col" :inert="drawer.open.value || undefined">
+      <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" @open="drawer.open.value = true">
+        <template #tools>
+          <AppThemePicker v-model="skin" :skins="skins" />
+          <ClientOnly><UColorModeButton /></ClientOnly>
+        </template>
+      </AppHeader>
       <main id="main" class="shell__main"><slot /></main>
     </div>
   </div>

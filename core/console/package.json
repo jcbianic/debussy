@@ -7,7 +7,7 @@
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
-    "test": "node --test --experimental-strip-types \"app/**/*.test.ts\"",
+    "test": "node --test --experimental-strip-types \"app/**/*.test.ts\" \"layers/**/*.test.ts\"",
     "postinstall": "nuxt prepare",
     "e2e": "node --test --test-timeout=180000 \"e2e/*.e2e.test.mjs\""
   },
