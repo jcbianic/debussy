@@ -47,7 +47,8 @@ is at the bottom.
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
-  where it lives, through its interface. Write the test first when you can (`/tdd`).
+  where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
+  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out.
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
@@ -85,7 +86,12 @@ is at the bottom.
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
   a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary.
-- **One commit message line per change**: what changed and why.
+- **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
+  why, when the subject does not.
+- **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
+  aside). A new brick that would pass it goes in stacked pull requests: its domain, then its edges, then its console.
+- **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
+  what it is for, or the rule it holds, in a line or two. The code says how.
 
 ## Check before you push
 
