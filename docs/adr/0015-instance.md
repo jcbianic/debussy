@@ -14,7 +14,9 @@ version utile (`5.0.0` partout, figé).
 every brick », `docs/GLOSSARY.md`), avec ses tables dans le registre. L'instance est ce pour quoi tournent toutes les briques ; sa
 définition est un fichier versionné de son dépôt, pas une table. Elle n'a donc pas les quatre endroits d'une brique (ADR 0014) : sa
 définition est dans le noyau (`debussy.kernel.instance`, que `Settings` lit), un nom au CLI (`debussy instance …`), une route à la
-passerelle (`GET /instance`), et, quand la mise à jour arrive, un panneau dans la coque de la console.
+passerelle (`GET /instance`), et une couche dans la console (`layers/instance/`, sa page et son entrée de navigation), rangée comme
+celle d'une brique sans en être une. Ses mises à jour sont un module du domaine, `debussy.update` (un fichier, pas un paquet de
+brique), que `build.py` câble (`Debussy.updates`) : la passerelle les sert, et un bord n'importe pas l'autre.
 
 **D2. Chaque instance a son dépôt, hors de celui de Debussy.** `mauricio` et `guildery` deviennent deux dépôts ; celui de Debussy
 ne garde aucune définition d'instance (le dossier `instance/` part quand les deux dépôts existent).
@@ -51,26 +53,30 @@ chaque agent. Un `runtime/` dans le dépôt, même ignoré par git, serait sous 
 protégé seulement par exception. Limite assumée : tant que les sessions tournent sous le même utilisateur, en
 `bypassPermissions` et sans bac à sable, rien n'est vraiment fermé ; activer le bac à sable des sessions est une décision à part.
 
-**D7. La mise à jour est un acte du Directeur, depuis la console.** `update check` (la version qui tourne, l'épingle, les versions
-publiées au-dessus) et `update apply` (changer l'épingle, synchroniser, migrer, relancer) sont des verbes du CLI que la passerelle
-expose ; la console les montre dans un petit panneau. `apply` est refusé à une session (l'appelant doit être le Directeur).
+**D7. La mise à jour est un acte du Directeur, depuis la console.** `update check` (la version qui tourne, les versions publiées
+au-dessus) et `update apply` (changer l'épingle, synchroniser, migrer, relancer) sont l'un et l'autre accessibles depuis la passerelle
+et depuis la console, sur la page de l'instance, autant que depuis le CLI (`debussy update check|apply`). `apply` est refusé à une
+session (l'appelant doit être le Directeur).
 
 ## Ce qui est livré, ce qui suit
 
-Livré ici : `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`, `about`), `Settings.instance`, l'état par défaut
-hors du dépôt, `debussy instance show`, `GET /instance`, `Debussy.about()`, les versions à `0.0.0`.
+Livré :
+- `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`, `about`), `Settings.instance`, l'état par défaut hors du dépôt,
+  `debussy instance show`, `GET /instance`, `Debussy.about()`, les versions à `0.0.0` ;
+- `update check` : les tags `vX.Y.Z` lus au dépôt de Debussy (`git ls-remote --tags --refs`, `DEBUSSY_UPSTREAM`, par défaut
+  `github.com/jcbianic/debussy`), comparés comme des nombres à la version qui tourne ; `debussy update check`, `GET /instance/update`,
+  et la page Instance de la console (le nom, les versions, « Vérifier les mises à jour », le retard en badge dans la barre). Le
+  `debussy update` de #159 devient `debussy update apply` (seul, `debussy update` le lance toujours) : il met à jour le checkout,
+  en attendant l'épingle.
 
 À suivre, dans l'ordre :
-1. `update check` : les tags de Debussy lus au dépôt distant (`git ls-remote --tags`, un seam à deux adaptateurs : le vrai et un
-   faux pour les tests), comparés à la version qui tourne ; au CLI, à la passerelle, et le panneau de la console (le nom, l'icône,
-   la version, le retard).
-2. Embarquer la console dans le paquet : installé comme dépendance, Debussy n'a plus de checkout (`Settings.home`, `core/console`)
+1. Embarquer la console dans le paquet : installé comme dépendance, Debussy n'a plus de checkout (`Settings.home`, `core/console`)
    ; il faut que `debussy start` trouve la console construite (dans la roue, ou construite à l'installation).
-3. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
-   tant qu'un run tourne (à trancher au moment de le faire).
-4. `debussy instance init` : créer le dépôt d'une instance (`debussy.toml`, `pyproject.toml` avec l'épingle, un README).
-5. `operating/PAUSE` passe de la maison de Debussy à l'état de l'instance, pour la même raison que D6.
-6. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
+2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+   tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
+3. `debussy instance init` : créer le dépôt d'une instance (`debussy.toml`, `pyproject.toml` avec l'épingle, un README).
+4. `operating/PAUSE` passe de la maison de Debussy à l'état de l'instance, pour la même raison que D6.
+5. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
    après la fusion.
 
 ## Options écartées

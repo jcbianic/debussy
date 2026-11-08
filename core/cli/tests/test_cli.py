@@ -4,8 +4,7 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
-
-
+from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
@@ -599,3 +598,32 @@ def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({}, cwd=tmp_path))
     r = invoke(world, monkeypatch, "instance", "show")
     assert r.exit_code == 2 and "BAD_INSTANCE" in r.output
+
+
+# ---- update check, apply
+
+
+def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
+    assert "nothing published yet" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0"]
+    assert "up to date (latest 0.0.0)" in invoke(world, monkeypatch, "update", "check").output
+    world.published[:] = ["0.0.0", "0.2.0", "0.1.0"]
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 0 and r.output.splitlines()[:2] == ["debussy 0.0.0", "2 behind: 0.1.0, 0.2.0 (latest 0.2.0)"]
+    j = json.loads(invoke(world, monkeypatch, "update", "check", "--json").output)
+    assert j["behind"] == ["0.1.0", "0.2.0"] and j["up_to_date"] is False
+
+
+def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
+    def down(url):
+        raise not_found("UPSTREAM", f"{url}: unreachable")
+
+    world.updates._tags = down
+    r = invoke(world, monkeypatch, "update", "check")
+    assert r.exit_code == 1 and "UPSTREAM" in r.output
+
+
+def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
+    fake = FakeStack()
+    assert verb(monkeypatch, tmp_path, fake, "update", "apply").exit_code == 0
+    assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]

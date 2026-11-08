@@ -1,0 +1,4 @@
+/* Ce qui n'appartient qu'à l'instance (layers/instance/app/components/instance/) ; le reste vient des composants de base (base.css). */
+
+/* InstanceUpdatePanel : sous les faits de ce qui tourne, le bouton, le verdict et sa source. */
+.instance-updates { display: grid; gap: 12px; margin-top: 24px; }

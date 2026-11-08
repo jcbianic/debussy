@@ -9,7 +9,7 @@ brick and show what it returns; they hold no rule. How to run Debussy and its ch
       debussy/session/     the Session brick: model, gates (pure) · store, runner + _supervise, fake (adapters) · service (`Sessions`) · views · `wire`
       debussy/schema.py    the one ledger (runtime/debussy.sqlite): its migrations, in order, across bricks
       debussy/build.py     the composition root: opens the ledger, calls each brick's `wire`; `Debussy`, `init_ledger`
-    cli/         `debussy-cli`: `debussy start|stop|update|test`, `debussy session tell|show|list|stop|archive|sweep`, `debussy whoami`
+    cli/         `debussy-cli`: `debussy start|stop|update [check|apply]|test`, `debussy instance show`, `debussy session tell|show|list|stop|archive|sweep`, `debussy whoami`
     gateway/     `debussy-gateway`: FastAPI on 127.0.0.1:3151, a router per brick, the engine's pass every 2 s
     console/     Nuxt 4 + Nuxt UI: the shell in app/ (layout, sidebar, header, base components, all the CSS), a layer per brick in layers/
     tests/       the architecture (every brick whole and under the import contracts) and the extensions' template

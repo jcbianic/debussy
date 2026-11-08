@@ -2,7 +2,7 @@
 
     debussy start …       everything, until Ctrl-C or `debussy stop` (start.py)
     debussy stop          the running `debussy start`, from another terminal (start.py)
-    debussy update        the checkout brought up to date: code, packages, the console's build (checkout.py)
+    debussy update …      check: the newer versions published; apply: the checkout brought up to date (checkout.py)
     debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
@@ -27,7 +27,7 @@ app = typer.Typer(
 )
 app.command()(start.start)
 app.command()(start.stop)
-app.command()(checkout.update)
+app.add_typer(checkout.update_app, name="update")
 app.command()(checkout.test)
 app.add_typer(session.app, name="session")
 app.add_typer(instance.app, name="instance")

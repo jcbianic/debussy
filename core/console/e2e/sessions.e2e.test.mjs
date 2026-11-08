@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, env, browser, page, errors;
+let tmp, aside, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -32,8 +32,20 @@ before(async () => {
   // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
   execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
+  // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
+  // `update check` à la place du vrai.
+  aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
+  const instance = join(aside, "demo"), upstream = join(aside, "upstream");
+  mkdirSync(instance);
+  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\n');
+  execFileSync("git", ["init", "-q", upstream]);
+  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
+  for (const tag of ["v0.0.0", "v0.1.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
-  env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
+  env = {
+    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
+    DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
+  };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
@@ -48,7 +60,7 @@ after(async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
-  if (tmp) rmSync(tmp, { recursive: true, force: true });
+  for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
 // The answer is also in the rail ("Résultat"): look for it in the thread.
@@ -64,7 +76,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 2);   // the Session brick, then the instance
   assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
@@ -412,6 +424,16 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.locator(".pager__size select").selectOption("50");
   await page.waitForURL(/size=50/);
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
+});
+
+test("the instance's page says which Debussy runs, for which instance, and checks for updates", async () => {
+  await page.goto(BASE);
+  await page.locator("#rail nav a", { hasText: "Démo" }).click();
+  await page.waitForURL(/\/instance$/);
+  assert.match(await page.locator("[data-test=about]").innerText(), /Démo[\s\S]*demo[\s\S]*0\.3\.0[\s\S]*0\.0\.0/);
+  await page.click("[data-test=check]");
+  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);
+  assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

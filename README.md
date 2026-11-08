@@ -34,7 +34,11 @@ uv run debussy stop         # from another terminal: stops what `start` started,
 ```
 
 ```bash
-uv run debussy update       # with Debussy stopped: git pull, uv sync, the console's dependencies and build
+uv run debussy update check # the versions of Debussy published above the one that runs (also on the console's Instance page)
+```
+
+```bash
+uv run debussy update       # = update apply; with Debussy stopped: git pull, uv sync, the console's dependencies and build
 ```
 
 ```bash

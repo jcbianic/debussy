@@ -1,18 +1,22 @@
 """checkout: what acts on the checkout itself rather than on a running Debussy.
 
-    debussy update   the code (`git pull --ff-only`), the Python packages (`uv sync --locked`), the console's dependencies and its
-                     build; refused while Debussy is up. The next `debussy start` applies the ledger's new migrations.
+    debussy update check   the versions of Debussy published above the one that runs (`debussy.update`, ADR 0015); the gateway
+                           answers the same (`GET /instance/update`)
+    debussy update apply   the code (`git pull --ff-only`), the Python packages (`uv sync --locked`), the console's dependencies and
+                           its build; refused while Debussy is up. The next `debussy start` applies the ledger's new migrations.
+    debussy update         short for `debussy update apply`
     debussy test     every check to pass before pushing, in order, the first failure stops the rest: ruff (lint, format),
                      lint-imports, mypy, pytest with its coverage floor, then the console's lint, tests, types and its end-to-end run.
 
-Both print what they run as it runs; a failure exits 1. `update_steps` and `checks` are pure: they say what runs."""
+`apply` and `test` print what they run as it runs; a failure exits 1. `update_steps` and `checks` are pure: they say what runs."""
 
 from __future__ import annotations
 
 import typer
 
+from debussy.update import UpdateCheck
 from debussy_cli import stack, wiring
-from debussy_cli.common import guarded
+from debussy_cli.common import Json, guarded, output
 from debussy_cli.stack import Command, Site
 
 
@@ -42,8 +46,39 @@ def checks(s: Site) -> list[Command]:
     ]
 
 
+update_app = typer.Typer(
+    help="Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
+    invoke_without_command=True,
+)
+
+
+@update_app.callback()
+def update(ctx: typer.Context) -> None:
+    """Debussy's updates; alone, `apply`."""
+    if ctx.invoked_subcommand is None:
+        apply()
+
+
+@update_app.command()
 @guarded
-def update() -> None:
+def check(as_json: Json = False) -> None:
+    """The versions of Debussy published above the one that runs."""
+    output(wiring.debussy().updates.check(), as_json, said)
+
+
+def said(c: UpdateCheck) -> str:
+    if c.latest is None:
+        state = "nothing published yet"
+    elif c.up_to_date:
+        state = f"up to date (latest {c.latest})"
+    else:
+        state = f"{len(c.behind)} behind: {', '.join(c.behind)} (latest {c.latest})"
+    return f"debussy {c.running}\n{state}\nsource {c.source}"
+
+
+@update_app.command()
+@guarded
+def apply() -> None:
     """Bring this checkout up to date: the code, the Python packages, the console's dependencies and its build."""
     s = Site.of(wiring.settings())
     if (pid := stack.running(s)) is not None:

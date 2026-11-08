@@ -5,6 +5,7 @@ from debussy.session import Start, Tell
 
 
 from debussy.build import Debussy
+from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Instance
 from debussy_gateway.app import create_app
 
@@ -248,5 +249,22 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
     assert client(world).get("/instance").json() == {"debussy": "0.0.0", "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
-    j = TestClient(create_app(Debussy(sessions=world.sessions, instance=i), sweep_every=0)).get("/instance").json()
+    j = TestClient(create_app(Debussy(sessions=world.sessions, updates=world.updates, instance=i), sweep_every=0)).get("/instance").json()
     assert j["instance"] == {"folder": str(tmp_path), "id": "mauricio", "name": "Mauricio", "version": "0.1.0", "icon": None}
+
+
+def test_update_check_lists_the_versions_published_above_the_running_one(world):
+    c = client(world)
+    assert c.get("/instance/update").json()["up_to_date"] is True
+    world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
+    j = c.get("/instance/update").json()
+    assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
+
+
+def test_an_unreachable_upstream_is_404(world):
+    def down(url):
+        raise not_found("UPSTREAM", f"{url}: unreachable")
+
+    world.updates._tags = down
+    r = client(world).get("/instance/update")
+    assert r.status_code == 404 and r.json()["code"] == "UPSTREAM"

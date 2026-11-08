@@ -1,7 +1,7 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
-    GET  /instance  which Debussy runs, for which instance (instance.py, ADR 0015)
+    /instance…      which Debussy runs, for which instance, and the newer versions published (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
