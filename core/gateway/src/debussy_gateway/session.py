@@ -2,7 +2,7 @@
 
 GET  /sessions?status=&owner=&role=&thread=&all=   the sessions (all: archived ones too) and the capacity
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, thread, owner}}  create (201)
-GET  /sessions/{key}?steps=N                       one session
+GET  /sessions/{key}?steps=N&full=                    one session; full: what its runs did (tools, files changed, skills, connectors, context)
 POST /sessions/{key}/messages                      {text}  tell an existing session (archived or not: it wakes)
 POST /sessions/{key}/stop                          {reason?}  interrupt its run; the session stays
 POST /sessions/{key}/archive                       {reason?}  out of the default lists, its name free"""
@@ -39,8 +39,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), DIRECTOR)
 
     @r.get("/{key}", response_model=Detail)
-    def get_session(key: str, steps: int = 20) -> Detail:
-        return bricks().sessions.get(key, steps=steps)
+    def get_session(key: str, steps: int = 20, full: bool = Query(False)) -> Detail:
+        return bricks().sessions.get(key, steps=steps, full=full)
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say) -> Told:

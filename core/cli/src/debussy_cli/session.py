@@ -72,6 +72,9 @@ def show(
     steps: Annotated[int, typer.Option(min=0, help="Also the last N steps of the latest run.")] = 0,
     wait: Annotated[float | None, typer.Option(min=0, help="First wait S seconds at most for the live run to end.")] = None,
     runs: Annotated[bool, typer.Option("--runs", help="Also every run, oldest first.")] = False,
+    full: Annotated[
+        bool, typer.Option("--full", help="Also what its runs did: files changed, skills, connectors, context, where it works.")
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """A session: its owner, requester, role, thread, runs, messages, latest steps."""
@@ -94,13 +97,22 @@ def show(
             lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs]
         lines += [f"[{m.sender}] {m.body[:100]} ({m.state})" for m in d.messages]
         lines += [f"step {x.kind} {x.text[:100]}" for x in d.steps]
+        if d.workspace:
+            lines.append(f"workspace {d.workspace.repo or '-'} {d.workspace.branch or '-'}" + (" (worktree)" if d.workspace.linked else ""))
+        lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in d.changes]
+        lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in d.skills]
+        lines += [f"connector {k.name} {k.status} x{k.calls}" for k in d.connectors]
+        if d.access:
+            lines.append(f"access {d.access.mode or '-'}  " + " ".join(f"{t.name}x{t.uses}" for t in d.access.tools))
+        if d.context:
+            lines.append(f"context {d.context.used}/{d.context.window} ({d.context.used * 100 // max(1, d.context.window)}%)")
         if last and last.stop_reason:
             lines.append(f"stopped: {last.stop_reason}")
         if last and last.result:
             lines += ["--- result", last.result.rstrip()]
         return "\n".join(lines)
 
-    output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait), as_json, text)
+    output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait, full=full), as_json, text)
 
 
 @app.command("list")

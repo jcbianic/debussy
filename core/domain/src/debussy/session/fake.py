@@ -2,7 +2,8 @@
 
 `launch` and `send` only register the run (kept in `launches`, with the session each one resumes); the test then plays what the
 agent does: `say` adds a step, `finish` ends the run with a result, a cost and an exit code, `vanish` makes the process disappear
-with no exit code (a lost run), `spend` sets what the run cost so far. `observe` answers from that script; `kill` is recorded in
+with no exit code (a lost run), `spend` sets what the run cost so far; `init`, `call`, `edit` and `usage` script the trace a run leaves
+(its set-up, the tools it called, the edits it made, how full its context is). `observe` answers from that script; `kill` is recorded in
 `stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError."""
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
+from debussy.session.trace import Call, Edit, Init, Trace, Usage
 
 
 @dataclass
@@ -18,6 +20,10 @@ class _Script:
     rc: int | None = None
     summary: Summary = field(default_factory=Summary)
     steps: list[Step] = field(default_factory=list)
+    calls: list[Call] = field(default_factory=list)
+    edits: list[Edit] = field(default_factory=list)
+    init: Init = field(default_factory=Init)
+    usage: Usage = field(default_factory=Usage)
 
 
 class FakeAgent:
@@ -38,7 +44,14 @@ class FakeAgent:
         run = self._runs.get(ref.run)
         if run is None:  # a run this fake never started: a process of an earlier life, gone
             return Events(alive=False)
-        return Events(alive=run.alive, exit_code=run.rc, summary=run.summary, steps=tuple(run.steps[-steps:]) if steps else ())
+        trace = Trace(
+            says=tuple(s.text for s in run.steps if s.kind == "say"),
+            calls=tuple(run.calls),
+            edits=tuple(run.edits),
+            init=run.init,
+            usage=run.usage,
+        )
+        return Events(alive=run.alive, exit_code=run.rc, summary=run.summary, steps=tuple(run.steps[-steps:]) if steps else (), trace=trace)
 
     def kill(self, ref: Ref) -> None:
         self.stopped.append(ref)
@@ -49,6 +62,20 @@ class FakeAgent:
 
     def say(self, run: str, text: str, kind: str = "say") -> None:
         self._runs[run].steps.append(Step(kind, text))
+
+    def init(
+        self, run: str, *, mode: str = "", model: str = "", tools: tuple[str, ...] = (), servers: tuple[tuple[str, str], ...] = ()
+    ) -> None:
+        self._runs[run].init = Init(mode, model, tools, servers)
+
+    def call(self, run: str, name: str, arg: str, *, output: str = "", ok: bool = True, skill: str = "") -> None:
+        self._runs[run].calls.append(Call(name, arg, output, ok, skill))
+
+    def edit(self, run: str, path: str, old: str, new: str) -> None:
+        self._runs[run].edits.append(Edit(path, old, new))
+
+    def usage(self, run: str, *, used: int, window: int = 0) -> None:
+        self._runs[run].usage = Usage(used, window)
 
     def spend(self, run: str, cost: float) -> None:
         self._runs[run].summary = replace(self._runs[run].summary, cost=cost)

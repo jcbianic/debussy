@@ -26,8 +26,9 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.session import gates
+from debussy.session import gates, workspace
 from debussy.session import model as d
+from debussy.session import trace as tr
 from debussy.session.model import Event, Message, Owner, Run, SessionEntry
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SessionStore
@@ -125,8 +126,10 @@ class Sessions:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
-    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None) -> Detail:
-        """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes)."""
+    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None, full: bool = False) -> Detail:
+        """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes). With `full`, also what
+        its runs did, read from their streams: each run's tools, and for the session where it works, the files changed, the skills, the
+        tools, the connectors, the permission mode and how full the context is."""
         if wait_s:
             deadline = time.monotonic() + wait_s
             while True:
@@ -143,12 +146,16 @@ class Sessions:
                 last = runs[-1]
                 observed = self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps
                 seen = [StepView(kind=step.kind, text=step.text) for step in observed]
-            return Detail(
+            traces = {r.id: self._runner.observe(Ref(r.id, r.pid, r.session)).trace for r in runs} if full else {}
+            detail = Detail(
                 session=SessionView.of(x),
-                runs=[RunView.of(r) for r in runs],
+                runs=[RunView.of(r, traces.get(r.id)) for r in runs],
                 messages=[MessageView.of(m) for m in self._store.messages(x.entry.id)],
                 steps=seen,
             )
+            if not full:
+                return detail
+            return Detail.traced(detail, workspace.facts(x.entry.cwd), tr.digest([(r.n, traces[r.id]) for r in runs]))
 
     def list(
         self, *, status: str = "", owner: str = "", role: str = "", thread: str = "", archived: bool | None = False, limit: int = 0
