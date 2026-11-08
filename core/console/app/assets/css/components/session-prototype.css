@@ -175,7 +175,7 @@
 .proto-legend li { display: flex; align-items: center; gap: 6px; }
 .proto-legend b { margin-left: auto; font-weight: 500; color: var(--sk-ink2); }
 
-/* Variante D « Sobre » : la table d'aujourd'hui, les enfants décalés sous leur mère (--sk-depth, posé par le composant). */
+/* Variante D « Sobre » : la table d'aujourd'hui, les enfants décalés sous leur mère, pilule et nom ensemble (--sk-depth, posé sur la ligne). */
 .simple tbody tr { cursor: pointer; }
 .simple tr[data-selected] td { background: var(--sk-sunk); }
 .simple tr[data-selected] td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
@@ -196,6 +196,7 @@
 .simple-cap .proto-meter { margin: 0; }
 .proto-peek__name { margin: 0; font: 600 17px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
 .proto-card .proto-cost__row + .proto-cost__row { margin-top: 4px; }
-.simple .sess-cwd span { max-width: 160px; }
+.simple .sess-cwd span { max-width: 136px; }
 .simple th, .simple td { padding-left: 10px; padding-right: 10px; }
 .simple .sess-status .pill { min-width: 64px; }
+.simple td:first-child { padding-left: calc(10px + var(--sk-depth, 0) * 18px); }

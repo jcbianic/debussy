@@ -86,10 +86,10 @@ const pick = (n: Node) => (selectedId.value = n.s.id);
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.s.id" :data-dim="row.s.closed || row.context || undefined" :data-child="row.depth || undefined"
-                :data-selected="row.s.id === selectedId || undefined" @click="select(row.s.id)">
+                :data-selected="row.s.id === selectedId || undefined" :style="{ '--sk-depth': row.depth }" @click="select(row.s.id)">
               <td><SessionStatus :status="row.s.status" :pending="row.s.pending" /></td>
               <td>
-                <span class="simple__name" :style="{ '--sk-depth': row.depth }">
+                <span class="simple__name">
                   <button v-if="row.children.length" type="button" class="simple__fold" :aria-expanded="row.open" :aria-label="row.open ? 'Replier' : 'Déplier'" @click.stop="toggle(row.s.id)">
                     <UIcon :name="row.open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
                   </button>
