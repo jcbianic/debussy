@@ -8,7 +8,6 @@ An episode opens when the card's class enters an incident cause and closes when 
   blocked                           blocked                    at once
   restarts-spent                    restarts-spent             at once
   run-silent                        run-silent                 at once
-  land-stuck                        land-stuck                 at once (detail: bin/land's exit code)
   director-overdue                  director-wait              at once, since the Director's wait opened; it stays open
                                                                while the class is awaiting-director on the same item
   held                              held                       once held for Thresholds.held_s (detail: the limits' cause)
@@ -41,7 +40,7 @@ from .supervision import CardClass, Signals, Thresholds
 ACTIONS = "runtime/supervision/actions.jsonl"
 BOARD = "self"
 GONE = "gone"
-_AT_ONCE = {"blocked": "blocked", "restarts-spent": "restarts-spent", "run-silent": "run-silent", "land-stuck": "land-stuck",
+_AT_ONCE = {"blocked": "blocked", "restarts-spent": "restarts-spent", "run-silent": "run-silent",
             "director-overdue": "director-wait"}
 
 
@@ -83,8 +82,6 @@ def _cause(c: CardClass | None, sig: Signals | None, th: Thresholds, now: dateti
 
 
 def _detail(c: CardClass, sig: Signals, now: datetime) -> str:
-    if c.cls == "land-stuck" and sig.land_refusal:
-        return str(sig.land_refusal[0])
     if c.cls == "blocked":
         return sig.journal.blocked[:200]
     if c.cls == "restarts-spent":

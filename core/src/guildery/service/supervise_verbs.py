@@ -13,7 +13,7 @@
   5. a card verb's card is live: in Supervision.scan(), class not closed;
   6. a task-master holds it in custody (Custody.holder); the Board Master holds every card of the self board only (a product
      card, Scan.board not self, is held by its task-master alone);
-  7. the card's class, 8. the caps (supervise_caps.refusal over the ledger, the Paris day, the card's board: no rebase or reland on
+  7. the card's class, 8. the caps (supervise_caps.refusal over the ledger, the Paris day, the card's board: no rebase on
      a product card, no escalate by a board without a Board Master; `message` to such a board's task-master is refused);
   9. the effect, then one line of the ledger `ok …` (Supervision.act: by the instance, the verb, the card, its run or, for a verb
      on no card, the caller's session, the episode). A resident's session is one wake per turn: `<session>#<turn>`, from
@@ -34,10 +34,9 @@ SUP_ASIDE_USD through SideAsk, or, SUP_ASIDE_FORK idle or live, a fork of the ru
 tier, cost_usd}, never through Sessions.tell nor the journal; its cost in the ledger's line, a failed turn's too); note (a journal line `note` from
 taskmaster, CardJournal.record, signed by the journal); memo (replaces memory/log/supervision/<instance>.md); escalate (a
 message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to the card's last run, sender taskmaster: a
-resume, it costs a run) and rebase (the tick's own short session card-rebase-<card>, opened by the verb on the card's worktree with _tick_land's text and budget, refused while a run of the card goes); retry (runtime/cards/<id>.retry {at, by, run}: the tick
+resume, it costs a run) and rebase (the tick's own short session card-rebase-<card>, opened by the verb on the card's worktree with its own text and budget, refused while a run of the card goes); retry (runtime/cards/<id>.retry {at, by, run}: the tick
 zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
-Sessions.stop and a .retry naming it, the tick resumes it once); reland (clears runtime/land/improve-<id> when it holds an exit 4,
-under the card's lock: the tick lands again, nothing runs); grant (CARD_RUN_BUDGET_USD more in
+Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
 runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
 (runtime/supervision/board.json report and report_at; board-inklyne.json for boardmaster-inklyne, which holds the Inklyne cards only as boardmaster holds the self ones), tell-director (a line of its outbox, Supervision.reply), message (a file
 of a live task-master's inbox from boardmaster, Supervision.post: it wakes it), propose (an idea JSON {idea, cause, evidence,
@@ -71,19 +70,22 @@ from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.side_ask import Answer, Ask, ClaudeAsk, SideAsk
 from guildery.repository.state_store import StateStore
-from guildery.service import _tick_land
 from guildery.service._tick_cards import GRANT, RETRY, VERBS_LOCK
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody, slots_of
 from guildery.service.postmortems import DIR as PM_DIR, PostmortemRefused, Postmortems
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
-from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, LAND, MEMO, PROPOSALS, SUP, WAKE_LOCK, WAKES, Scan, Supervision,
+from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, WAKE_LOCK, WAKES, Scan, Supervision,
                                           board_report, landed_cards, proposals, run_usd)
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = VERBS_LOCK   # runtime/supervision/verbs.lock: the tick reads a .retry under it too
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
+REBASE_USD = 3   # the budget of a card-rebase-<card> session
+REBASE = ("The rebase of your card's branch on main conflicts. Work in this worktree only. Run `git rebase main`; "
+          "resolve each conflict with main wins unless the card's point lives in that file; run `bin/test --fast`; commit the "
+          "result in one line. Write nothing in the card's journal.")
 STEPS = 40
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`
 _INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
@@ -322,7 +324,6 @@ class SupervisorVerbs:
                 f" · live sub-agents {g.subagents_live}",
                 f"engine: respawns {engine.get('respawns', 0)} · budget_said {bool(engine.get('budget_said'))}"
                 f" · held_since {engine.get('held_since') or '-'}",
-                f"land: {'refused ' + str(g.land_refusal[0]) + ', tries ' + str(g.land_refusal[1]) + ', ' + age(g.land_since) if g.land_refusal else '-'}",
                 f"awaiting the Director: {g.wait_item + ' · ' + age(g.wait_since) if g.wait_since else '-'}"]
         if g.run_id:
             try:
@@ -395,10 +396,10 @@ class SupervisorVerbs:
         return f"{c.verb} {c.card}: {told.outcome}{' as ' + told.run if told.run else ''}\n", told.outcome, None
 
     def _rebase(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """The tick's own short session card-rebase-<card> (guildery.service._tick_land: its text, its budget, `ops`), opened on the
+        """The tick's own short session card-rebase-<card> (its text and budget: REBASE, REBASE_USD), opened on the
         card's worktree (.worktrees/improve-<card>) for a card the tick does not open one for: a card that is blocked, out of resumes
         or stopped, or whose automatic tries are spent. It rebases the branch on main, settles the conflicts, runs the fast tests
-        and commits; the tick lands the branch once its head changed, and leaves card-<card> alone while it runs. Refused while a
+        and commits; the tick leaves card-<card> alone while it runs. Refused while a
         run of the card goes (two sessions would write the branch), while a card-rebase-<card> does, and when the card has no
         worktree; a start the limits hold is refused (the cap is not spent)."""
         sig, role = scan.signals, f"card-rebase-{c.card}"
@@ -411,7 +412,7 @@ class SupervisorVerbs:
         if not tree.is_dir():
             raise _Refused(f"rebase: {c.card} has no worktree (.worktrees/improve-{c.card}) to rebase")
         try:
-            run = self._sessions.open(role, _tick_land.REBASE, cwd=str(tree), budget_usd=_tick_land.REBASE_USD)
+            run = self._sessions.open(role, REBASE, cwd=str(tree), budget_usd=REBASE_USD)
         except SessionError as e:
             if e.code == 3:
                 raise _Refused(f"rebase: {e.reason}") from e
@@ -424,16 +425,6 @@ class SupervisorVerbs:
         with self._store.lock(self._home / CARD_LOCK.format(c.card)):
             self._store.write(self._home / RETRY.format(c.card), self._retry_doc(who, scan.signals.run_id))
         return f"retry {c.card}: the tick resumes {scan.signals.run_id} at its next pass\n", "", None
-
-    def _reland(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
-        """Under the card's lock, clears runtime/land/improve-<id> when it holds an exit 4: the tick lands it again, nothing runs here."""
-        mark = self._home / LAND.format(c.card)
-        with self._store.lock(self._home / CARD_LOCK.format(c.card)):
-            code = (mark.read_text().split() or [""])[0] if mark.exists() else ""
-            if code != "4":
-                raise _Refused(f"reland: {c.card}'s landing was not refused with exit 4 ({code or 'no marker'})")
-            mark.unlink(missing_ok=True)
-        return f"reland {c.card}: the tick tries bin/land improve-{c.card} again at its next pass\n", f"was {code}", None
 
     def _stop(self, c: Call, who: str, scan: Scan) -> tuple[str, str, float | None]:
         """Under the card's lock (card_journal's): the runs read again (settled), the newest of card-<id> must be `c.run` and

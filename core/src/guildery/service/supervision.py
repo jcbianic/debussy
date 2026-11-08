@@ -76,7 +76,6 @@ from guildery.service.switches import Switches, supervisor_caller
 TAIL_BYTES = 64 * 1024
 RESIDENT_GRACE_S = 15   # a resident younger than this may not have made its FIFO yet: a failed feed is not "dead" before
 ENGINE = "runtime/cards/{}.engine.json"
-LAND = "runtime/land/improve-{}"
 PRESENCE = "runtime/presence.json"
 EVENTS = "memory/log/events"
 SUP = "runtime/supervision"
@@ -93,7 +92,7 @@ ROLE_PROMPTS = {"tm": "core/prompts/taskmaster.md", "boardmaster": "core/prompts
 CONTEXT_PROMPT = {"tm": "core/prompts/taskmaster-context.md", "boardmaster": "core/prompts/boardmaster-context.md"}
 # appended after the role prompt of a supervisor of a product board (a task-master's, or boardmaster-<board>)
 _STUB_CONTEXT = {"tm": ("Your board is a product board: delivery is a draft PR (« PR brouillon ») opened by the engine, never a push or "
-                        "a merge by anyone; rebase and reland are refused."),
+                        "a merge by anyone; rebase is refused."),
                  "boardmaster": ("Your board is a product board: you judge its cards only; delivery is a draft PR (« PR brouillon ») "
                                  "opened by the engine, never a push or a merge by anyone.")}
 WAKE_TOOLS = "Read,Bash"
@@ -114,10 +113,9 @@ _VERBS = {
 bin/guildery supervise aside <card> -- "question"                 3 per card per day, SUP_ASIDE_USD each: a side question on a digest of the card, the answer to you alone (never to the run)
 bin/guildery supervise note <card> --topic flag|diagnosis|act|escalated -- "text"   6 per card per day
 bin/guildery supervise nudge <card> -- "text"                    1 per episode (costs a run), not while the Director is awaited, 1500 characters
-bin/guildery supervise rebase <card>                              1 per episode, classes blocked|restarts-spent|land-stuck|stopped, no run of the card going: a session of its own rebases improve-<card> on main in its worktree
+bin/guildery supervise rebase <card>                              1 per episode, classes blocked|restarts-spent|stopped, no run of the card going: a session of its own rebases improve-<card> on main in its worktree
 bin/guildery supervise stop <card> --run <id>                     1 per episode, 2 per card per day, class run-silent
 bin/guildery supervise retry <card>                               1 per episode, class restarts-spent
-bin/guildery supervise reland <card>                              1 per episode, 2 per card per day, class land-stuck: the tick lands it again
 bin/guildery supervise grant <card> -- "why"                      1 per card lifetime, class budget
 bin/guildery supervise incident <card> -- "text"                  2 per card per day, 500 characters: an incident of yours in the event log (cause tm-reported), for a blockage the tick's rules do not name
 bin/guildery supervise escalate -- "text"                         3 per day, 1500 characters (to the Board Master)
@@ -542,7 +540,6 @@ class Supervision:
         started = moment.parse(run.started_at) if run and run.started_at else None
         activity, live_ids = self._activity(run, started)
         flight = self._in_flight(run, live_ids) if run and run.running else None
-        refusal, land_since = self._land(cid)
         respawns = engine.get("respawns")
         return Signals(
             card=cid, journal=j, run_id=run.id if run else "", run_status=run.status if run else "", run_started_at=started,
@@ -550,7 +547,7 @@ class Supervision:
             respawns=respawns if isinstance(respawns, int) and not isinstance(respawns, bool) else 0,
             budget_said=engine.get("budget_said") is True, budget_run=bool(run is not None and run.budget_exceeded),
             landed=self._landed(cid, j.built_at),
-            land_refusal=refusal, land_since=land_since, wait_since=wait_since, wait_item=wait_item,
+            wait_since=wait_since, wait_item=wait_item,
             director_active=self._director_active(now, wait_since) if wait_since else False,
             held_since=moment.parse(engine["held_since"]) if engine.get("held_since") else None,
             held_why=engine["held_why"] if isinstance(engine.get("held_why"), str) else "",
@@ -589,17 +586,6 @@ class Supervision:
                 files.append(meta_file.with_name(meta_file.name.removesuffix(".meta.json") + ".jsonl"))
         found = [c for f in files if (c := supervision.in_flight(_tail(f), live=live_ids)) is not None]
         return max(found, key=lambda c: c.since, default=None)
-
-    def _land(self, cid: str) -> tuple[tuple[int, int] | None, datetime | None]:
-        p = self._home / LAND.format(cid)
-        try:
-            text = p.read_text()
-        except OSError:
-            return None, None
-        code, _head, tries = (text.split() + ["", "", ""])[:3]
-        if not code.isdigit():
-            return None, None
-        return (int(code), int(tries) if tries.isdigit() else 0), _mtime(p)
 
     def _events(self, since: datetime):
         """The event log's objects of the Paris days from `since`'s on."""

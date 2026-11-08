@@ -3,7 +3,7 @@ stays true. The arguments, the messages and the exit codes are the bash script's
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
   logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · reconcile · help
-  card <id> frame|ask|say|build|phase|agent|check|proof|ready|blocked|help|thread …   an orchestrated card's journal (CARD_USAGE below)
+  card <id> frame|ask|say|build|phase|agent|check|proof|ready|delivered|blocked|help|thread …   an orchestrated card's journal (CARD_USAGE below)
   supervise scan [--json]   the live orchestrated cards' classes, read-only (guildery.api.cli._supervise)
   supervise wake <instance> --reason R --brief-file F   one capped turn of a supervisor (Supervision.wake)
   supervise deliver <tm>   the messages in a task-master's inbox shown to it now (Supervision.wake(deliver=True))
@@ -166,7 +166,8 @@ CARD_USAGE = """guildery card <id> <verb>             an orchestrated card's jou
                                        role po|architect|planner|implementer|reviewer|prover|designer|other
     check tests|review ok|ko "text"    the outcome of a run of the tests or of a review round (300 characters)
     proof FILE [--note] [--caption "…"]   deposit a proof in bridge/review/ (--note: the .md improve-<id>.md that bin/land reads); prints it
-    ready                              the change is ready: the tick lands it (needs a build, and the proof its framing asks)
+    ready                              the change is ready (needs a build, and the proof its framing asks)
+    delivered [REF]                    the change is merged where it goes (needs ready); REF: the commit or the PR; ends the card
     blocked "why"                      the orchestrator is stuck
     help "text"                        a call for help to the task-master that holds the card (1000 characters, 2 a card and a day): it
                                        reads it in its session at once and acts on the card with its verbs; it never answers in writing
@@ -412,6 +413,12 @@ def _card_one(kind: str, field: str | None):
     return verb
 
 
+def _card_delivered(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
+    """`delivered [REF]`: the change reached its destination; REF (the words joined) is optional."""
+    svc.record(cid, "delivered", **({"ref": " ".join(args)} if args else {}))
+    return ""
+
+
 def _card_agent(svc: CardJournal, cid: str, args: list, out: TextIO) -> str:
     words, fl = _flags(args, ("--cost", "--note"))
     if len(words) != 2:
@@ -511,7 +518,7 @@ def _gist(e: dict) -> str:
 _CARD_VERBS: dict[str, Callable] = {
     "frame": _card_frame, "ask": _card_ask, "say": _card_say, "build": _card_build, "phase": _card_one("phase", "label"),
     "agent": _card_agent, "check": _card_check,
-    "proof": _card_proof, "ready": _card_one("ready", None), "blocked": _card_one("blocked", "why"), "thread": _card_thread,
+    "proof": _card_proof, "ready": _card_one("ready", None), "delivered": _card_delivered, "blocked": _card_one("blocked", "why"), "thread": _card_thread,
 }
 
 

@@ -217,8 +217,6 @@ def _card(c: CardClass, prev: str, sig: Signals | None, entries: list[Mapping], 
         else:
             if c.cls == "blocked":
                 parts.append(f"blocked « {_flat(j.blocked)[:200]} »")
-            if c.cls == "land-stuck" and sig.land_refusal:
-                parts.append(f"bin/land refused {sig.land_refusal[0]} (tries {sig.land_refusal[1]})")
             if c.cls == "budget":
                 parts.append("over the run's own cap" if sig.budget_run else "over the card's budget")
             if c.cls == "restarts-spent":

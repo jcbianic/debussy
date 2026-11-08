@@ -29,7 +29,6 @@ or a budget):
   nudge          tm       NUDGE            1 per episode, 1500 characters
   rebase         tm       REBASE           1 per episode: the tick's short session card-rebase-<card> rebases improve-<card> on main in
                                            its worktree (for a card the tick opens none for); refused while a run of the card goes (two sessions would write the branch)
-  reland         tm       land-stuck       1 per episode, 2 per card per day: clears a landing's exit-4 marker, the tick lands again
   stop           tm       run-silent       1 per episode, 2 per card per day
   retry          tm, bm   restarts-spent   1 per episode
   grant          tm       budget           1 per card for its lifetime
@@ -75,8 +74,8 @@ from .supervision import CardClass
 
 TM, BM = "tm", "boardmaster"
 PENDING = "pending"   # a ledger line's result while its verb's turn runs (an aside), until its final line (same `hold`) follows
-NUDGE = ("blocked", "restarts-spent", "run-silent", "land-stuck", "stopped", "restarting", "moving")
-REBASE = ("blocked", "restarts-spent", "land-stuck", "stopped")   # the classes with no run to wait for: the card's branch is free to rebase
+NUDGE = ("blocked", "restarts-spent", "run-silent", "stopped", "restarting", "moving")
+REBASE = ("blocked", "restarts-spent", "stopped")   # the classes with no run to wait for: the card's branch is free to rebase
 _WHO = {TM: "a task-master", BM: "the Board Master"}
 BM_BOARDS = ("self", "inklyne")   # the boards that have a Board Master: boardmaster (self), boardmaster-<board> (the others)
 
@@ -112,7 +111,6 @@ RULES = {
     "note": Rule((TM, BM), ("card", "text", "topic"), card_day=6, chars=600),
     "nudge": Rule((TM,), ("card", "text"), NUDGE, episode=1, chars=1500),
     "rebase": Rule((TM,), ("card",), REBASE, episode=1),
-    "reland": Rule((TM,), ("card",), ("land-stuck",), episode=1, card_day=2),
     "stop": Rule((TM,), ("card", "run"), ("run-silent",), episode=1, card_day=2),
     "retry": Rule((TM, BM), ("card",), ("restarts-spent",), episode=1),
     "grant": Rule((TM,), ("card", "text"), ("budget",), card_life=1),
@@ -242,8 +240,8 @@ def refusal(verb: str, *, kind: str, card_class: str = "", lines: Iterable[dict]
         return f"{verb}: unknown verb"
     if kind not in rule.who:
         return f"{verb}: {' or '.join(_WHO[k] for k in rule.who)}'s verb, not {_WHO.get(kind, repr(kind))}'s"
-    if verb in ("rebase", "reland") and card_board not in ("", "self"):
-        return f"{verb}: a {card_board} card is a product card (a draft PR, no improve-<id>, no bin/land)"
+    if verb == "rebase" and card_board not in ("", "self"):
+        return f"{verb}: a {card_board} card is a product card (a draft PR, no improve-<id>)"
     if verb == "escalate" and kind == TM and board_of(by) not in BM_BOARDS:
         return f"{verb}: no Board Master for board {board_of(by)} yet"
     rule = rule.of(kind)

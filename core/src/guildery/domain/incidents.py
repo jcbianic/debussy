@@ -34,7 +34,7 @@ from . import moment
 
 KINDS = ("incident.card", "incident.board", "incident.core")
 CARD_CAUSES = ("run-silent", "run-crashed", "run-ended-early", "restarts-spent", "blocked", "budget-run", "budget-card", "held",
-               "land-stuck", "director-wait", "tm-reported")
+               "land-stuck", "director-wait", "tm-reported")   # land-stuck: old records only (the class is gone with bin/land)
 BOARD_CAUSES = ("supervisor-failed", "supervisor-capped", "custody-orphan")
 CORE_CAUSES = ("core-slow",)
 LEGACY_CAUSES = ("stall-restart",)   # a v1 incident.card: a stalled card restarted by the tick or the Director

@@ -16,7 +16,7 @@
       opened (the run's id on stdout), 3 held (SUP_WAKE not on, not a live task-master, empty inbox, a cap, a wake running),
       1 the run did not start, 2 invalid. Held is no failure: the tick wakes the instance at its next pass anyway.
   supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
-      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, reland, grant, incident, escalate, reply, memo, reassign, report, tell-director,
+      a supervisor's verb (look, aside, note, nudge, rebase, stop, retry, grant, incident, escalate, reply, memo, reassign, report, tell-director,
       message, propose, postmortem; the Board Master's held by SUP_BM_ACTS, but postmortem),
       SupervisorVerbs.call: the caller is GUILDERY_SESSION_ID's session, the guards and the caps hold there. Exit 0 done (its
       text on stdout), 3 refused (why on stderr, one `refused` line of the ledger), 2 invalid, 1 failed.
@@ -50,7 +50,6 @@ guildery supervise <verb> [<card>] [--topic T] [--run R] [--to X] [-- text…]
     ("rebase", "<card>                             1 per episode (costs a run)"),
     ("stop", "<card> --run <id>                  1 per episode, 2 per card per day, class run-silent"),
     ("retry", "<card>                             1 per episode, class restarts-spent"),
-    ("reland", "<card>                             1 per episode, class land-stuck"),
     ("grant", "<card> -- why                      1 per card lifetime, class budget"),
     ("incident", "<card> -- text                     2 per card per day, 500 characters: an incident.card tm-reported in the event log"),
     ("escalate", "-- text                            3 per day (to the Board Master)"),

@@ -15,7 +15,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
 
 The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, route 2, flush 2b),
 `_tick_cards` (cards 3'': the orchestrated cards' sessions), `_tick_supervise` (supervise 3''': their classes, episodes and
-incidents), `_tick_land` (land 2c, pr 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
+incidents), `_tick_pr` (pr 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
 4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
 
 A step that fails never stops the tick: the exception is one tick.log line, and the next step runs. Under `dry` (the tick's
@@ -33,7 +33,7 @@ from typing import Callable, Mapping, TextIO
 
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate, _tick_land, _tick_messages, _tick_quota,
+from guildery.service import (_tick_cards, _tick_chores, _tick_drive, _tick_gate, _tick_pr, _tick_messages, _tick_quota,
                               _tick_supervise, _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
@@ -42,7 +42,7 @@ __all__ = ["Heartbeat", "STOP"]
 _STEPS: dict[str, Callable] = {
     "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe,
     "route": _tick_messages.route, "flush": _tick_messages.flush,
-    "land": _tick_land.land, "pr": _tick_land.pr,
+    "pr": _tick_pr.pr,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
     "cards": _tick_cards.cards,
     "supervise": _tick_supervise.supervise,
@@ -53,7 +53,7 @@ _STEPS: dict[str, Callable] = {
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "route", "flush", "land", "pr", "pause", "build", "cards", "supervise",
+PASS = ("reconcile", "observe", "route", "flush", "pr", "pause", "build", "cards", "supervise",
         "quota", "spawn-queue", "dispatch", "follow", "disk", "brief", "drive",
         "dispatch-again", "gate")
 

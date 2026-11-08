@@ -24,7 +24,7 @@ armed card of mode orchestrated whose last verdict is not a close, nor a mother 
      waits in its session's queue if no resume is possible);
   3. a queue that waits with no run going is served by Identities.tend;
   4. a last run `failed` or `lost` (not over its budget), or `done` while the journal waits for nothing (no `awaiting`, no
-     `ready`, no `blocked`, no `later`, no child card), is resumed with a nudge (not awaited, key `nudge-<run>`: one per run),
+     `ready` of a product card, no `blocked`, no `later`, no child card), is resumed with a nudge (not awaited, key `nudge-<run>`: one per run),
      CARD_AUTO_TRIES times at most, then one mail `from: cards` tells the governor; a nudge a guard holds waits in the queue and
      counts as a try when 3 delivers it (`nudged`); a `stopped` run is a deliberate gesture, resumed once only by a retry that
      names it (below);
@@ -59,7 +59,7 @@ First, _tick_escalate.sweep: the escalations left unread in the Board Master's i
 governor, forwarded to him (SUP-14).
 The engine also says what it does in the card's journal, `run` lines from `engine` (start, resume, held, told): a `held` once
 per hold (`held_said` in the state file, cleared by the next start or resume), never one per tick. A refused or failed write is
-a line of tick.log, nothing more. The `delivered` line is not written here: the landing is `_tick_land`'s, and card_time closes
+a line of tick.log, nothing more. The `delivered` line is the card's agent's (`card <id> delivered`, which also logs land.ok), and card_time closes
 « atterrissage » on the land.* events.
 Skipped under --followup; while operating/NO_IMPROVE exists only the cards of a board other than the Guildery's (limits.board_of of the journal context) are driven and the sweep is skipped; a dry run prints the step's line alone.
 """
@@ -90,7 +90,7 @@ MAX_BRANCH = 100
 DELIVERY = "runtime/cards/{}.pr.json"   # {"branch", "target", "pushed", "pr", "refused"}: the engine's delivery of a product card
 PROMPT = "core/prompts/orchestrator.md"
 PRODUCT_PROMPT = "core/prompts/orchestrator-context.md"   # laid over PROMPT's sections for a card of a wired context (a product card)
-PRODUCT_DENY = ["Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)"]   # no bin/land, no push, no merge: the engine delivers
+PRODUCT_DENY = ["Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(gh pr merge --admin:*)"]   # no push, no merge: the engine delivers
 MAX_GRANTS = 3   # grants a card's cap counts (the verb allows one, the rest is the Director's headroom)
 DIRECTOR_RETRIES = 10   # retries a day (Paris) a card takes from the Director's « Relancer » or a legacy plain-timestamp .retry
 VERBS_LOCK = "runtime/supervision/verbs.lock"   # supervise_verbs.LOCK: a verb's effect and its ledger line are written under it
@@ -161,7 +161,7 @@ def _close_finished(p: Pass, x: Ports, journals: dict, rebasing: frozenset | set
     if built:
         since = min(built.values()).astimezone(moment.PARIS).date().isoformat()
         for cid in sorted(landed_cards(p.home, set(built), since)):
-            due[cid] = ("delivered", f"bin/land improve-{cid} ok")
+            due[cid] = ("delivered", f"card {cid} delivered")
     for cid, (reason, note) in sorted(due.items()):
         st = _state(p, cid)
         if st["closed"]:
@@ -367,7 +367,9 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         return
     if last.running or (last.status == "stopped" and named != last.id):
         return
-    waits = j.awaiting or j.ready or j.blocked or j.verdict == "later" or j.children
+    # A product card that is ready waits for the PR the engine opens and the Director merges; any other ready card waits for
+    # nobody but its own agent, who merges the change and says `delivered`: a run that ended before then is nudged.
+    waits = j.awaiting or (j.ready and j.context) or j.blocked or j.verdict == "later" or j.children
     if last.status == "done" and waits:
         return
     if held:
@@ -382,7 +384,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["capped_said"] = True
         return
     try:
-        s = x.identities.send(role, _nudge(cid, last), sender="engine", awaited=False, key=f"nudge-{last.id}")
+        s = x.identities.send(role, _nudge(cid, last, j.ready), sender="engine", awaited=False, key=f"nudge-{last.id}")
     except SessionError as e:
         if e.code == 3:
             _held(p, x, cid, st, e.cause, e.reason)
@@ -672,8 +674,9 @@ def _relay(cid: str, answers: list[dict], home: str = "") -> str:
     return "\n".join(out)
 
 
-def _nudge(cid: str, run) -> str:
+def _nudge(cid: str, run, ready: bool = False) -> str:
     why = run.raw.get("lost_cause") or (run.result or "").strip().splitlines()[:1] or ""
     why = why if isinstance(why, str) else (why[0][:160] if why else "")
     return (f"Relance du moteur : ta session précédente s'est arrêtée ({run.status}{' ; ' + why if why else ''}). "
-            f"Lis `card {cid} thread` et reprends.")
+            + (f"Ta carte est prête : fusionne sa branche là où elle va (rebase sur main, tests), puis `card {cid} delivered <réf>`. "
+               if ready else "") + f"Lis `card {cid} thread` et reprends.")

@@ -49,11 +49,11 @@ DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg":
 PROOF_SUFFIXES = (*DELIVERABLE_KINDS, ".txt")
 SESSIONS_DIR = "runtime/sessions"
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
-_VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready",
+_VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready", "delivered": "delivered",
             "frame": "frame", "note": "note", "child": "split"}
 _SENDER = {"armed": "engine", "run": "engine", "answer": "director", "note": "taskmaster", "child": "engine"}   # who writes these lines; every other line is the orchestrator's
 _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id", "topic"),
-                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",), "note": ("topic", "by"), "child": ("id",),
+                 "frame": ("title",), "proof": ("note",), "build": ("branch",), "delivered": ("ref",), "blocked": ("why",), "note": ("topic", "by"), "child": ("id",),
                  "run": ("event", "run"), "agent": ("role", "state"), "check": ("what", "ok")}
 
 
@@ -288,6 +288,8 @@ class CardJournal:
                 self._store.append(self._file(cid), cut + json.dumps(entry, ensure_ascii=False) + "\n")
                 extra = {k: entry[k] for k in _EVENT_FIELDS.get(kind, ()) if k in entry}
                 self._store.log(f"card.{kind}", card=cid, **{"from": sender}, **extra)
+                if kind == "delivered":   # the delivered event the board, the timeline and the supervisors read (it was bin/land's)
+                    self._store.log("land.ok", slug=f"improve-{cid}", by="card", ref=entry.get("ref", ""))
                 return entry
         except (OSError, GitError) as e:
             raise CardRefused(4, f"unavailable: {e}") from e

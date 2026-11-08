@@ -21,7 +21,8 @@ engine, taskmaster), `kind` one of KINDS, then the fields of that kind:
 - child (engine): id, a card id. The mother card's split: this child card was armed from it (at most 5; the mother is then a
   "méta" card: no Go, no frame, it asks the Director to validate once its children are done).
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
-  ready: nothing more. blocked: why (1 to 500).
+  ready: nothing more. blocked: why (1 to 500). delivered (orchestrator): ref (optional, <= 300: the commit or PR the change reached
+  its destination as), written once the change is ready and merged by the card's agent; the tick then closes the card's session.
   A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
   A new phase's label is one of PHASES (closed list, checked when the line is written, not here: an old journal's free label
   still reads and folds).
@@ -53,7 +54,7 @@ from datetime import datetime
 from . import moment
 from .framing import ITEM_ID
 
-KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked", "note", "run", "agent", "check", "child")
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "delivered", "blocked", "note", "run", "agent", "check", "child")
 SENDERS = ("orchestrator", "director", "engine", "taskmaster")
 SAY_TYPES = ("update", "plan", "cadrage")
 VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
@@ -89,6 +90,7 @@ class Journal:
     validating: bool = False            # a validation request is open
     validated: bool = False             # the Director validated the change (until a refuse, reframe, go or new validation request)
     ready: bool = False                 # the orchestrator says the change is ready (build done, nothing refused since)
+    delivered: bool = False             # the orchestrator says the change reached its destination (a `delivered` line after the Go)
     built_at: datetime | None = None    # the last build since the Go
     proofs: int = 0                     # proofs deposited since the Go
     blocked: str = ""                   # why, while the last of build/ready/blocked is blocked
@@ -236,6 +238,9 @@ def entry_faults(entry: dict) -> list[str]:
         out.append(_text(entry.get("branch"), 200, "branch"))
     elif kind == "blocked":
         out.append(_text(entry.get("why"), 500, "why"))
+    elif kind == "delivered":
+        if entry.get("ref") is not None:
+            out.append(_text(entry["ref"], 300, "ref"))
     elif kind == "child":
         if not isinstance(entry.get("id"), str) or not CARD_ID.fullmatch(entry["id"]):
             out.append("id: not a card id")
@@ -258,6 +263,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     armed_at = verdict_at = go_at = last_at = None
     verdict = None
     go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
+    delivered_i = -1                      # position of the last delivered line
     verdict_pending = False               # a frame waits for a go|reframe|close
     frame_qs: list[str] = []              # the open questions of the last frame
     frame_ids: tuple[str, ...] = ()       # all the questions of the last frame, answered or not
@@ -319,6 +325,8 @@ def fold(entries: Iterable[dict]) -> Journal:
             last_work, last_build = ("build", i), (i, at)
         elif kind == "ready":
             last_work = ("ready", i)
+        elif kind == "delivered":
+            delivered_i = i
         elif kind == "blocked":
             last_work, why = ("blocked", i), e["why"]
     if mode == "":
@@ -328,6 +336,7 @@ def fold(entries: Iterable[dict]) -> Journal:
     return Journal(
         mode=mode, idea=idea, context=context, armed_at=armed_at, source=source, parent=parent, children=tuple(children), verdict=verdict, verdict_at=verdict_at, go_at=go_at,
         awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, validated=validated, ready=ready,
+        delivered=delivered_i > go_i >= 0 and delivered_i > refused_i,
         built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
         proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
         blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs,
@@ -335,7 +344,7 @@ def fold(entries: Iterable[dict]) -> Journal:
 
 
 def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:
-    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer, note, split) is refused on a card in state `j`, else None.
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, delivered, blocked, thread, answer, note, split) is refused on a card in state `j`, else None.
     `answer` is the Director's reply: refused on a closed card, or when the `question` given is not open any more.
     `split` (the `child` line) is refused after a Go, on a child card and at MAX_CHILDREN children; a mother (it has children) is not
     framed and validates without Go nor proof. `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
@@ -374,6 +383,8 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
         if proof_needed and not proof_there:
             return "preuve manquante"
         return None
+    if verb == "delivered":
+        return "déjà livrée" if j.delivered else None if j.ready else "pas prête : dis ready d'abord"
     return f"verbe inconnu : {verb}"
 
 

@@ -14,24 +14,21 @@ No I/O, no clock: the caller passes the signals and `now`.
                                         (the director classes' key is `<id>@<when it opened>`: one per ask, a reframe's too)
 
 The ladder (design § 3, plus `stopped`, a deliberate stop that must not wake a supervisor):
-  closed            verdict close, or landed
+  closed            verdict close, or delivered
   budget            the tick said the budget (a run over its cap, the card over CARD_BUDGET_USD)
   blocked           the journal's last work line is `blocked`
   restarts-spent    the tick would resume the last run (failed, lost, done while nothing is awaited) but its
                     AUTO_TRIES are spent
   stopped           the last run was stopped and the journal waits for nothing
   run-silent        a run going whose files moved `silent_s` ago or more, with no tool in flight or one for `tool_s`
-  land-stuck        ready, a land refusal that is not retrying (1, or 3 under LAND_RETRIES tries) unchanged for `land_s`;
-                    refusal 4 (the home's changes conflict: the Director's) at once
   director-overdue  awaiting the Director for `wait_s` while he was active at the console after the ask
   awaiting-director awaiting the Director
   held              the last start or resume was refused by the limits (held_since, SUP-2)
-  landing           ready
+  landing           ready, not delivered yet: its agent merges the change and says `delivered`
   later             verdict later
   restarting        no run going: the tick starts or resumes one
   moving            a run going with recent activity
-AUTO_TRIES and LAND_RETRIES are the tick's: _tick_cards.CARD_AUTO_TRIES and _tick_land.LAND_RETRIES read them (a test pins
-them). FAILURES is the supervisors' (taskmaster_wake.FAILURES, boardmaster_wake.FAILURES, supervision_board.down).
+AUTO_TRIES is the tick's: _tick_cards.CARD_AUTO_TRIES reads it (a test pins it). FAILURES is the supervisors' (taskmaster_wake.FAILURES, boardmaster_wake.FAILURES, supervision_board.down).
 """
 from __future__ import annotations
 
@@ -45,23 +42,20 @@ from typing import Callable
 from . import moment
 from .card_log import Journal, entry_faults
 
-CLASSES = ("closed", "budget", "blocked", "restarts-spent", "stopped", "run-silent", "land-stuck", "director-overdue",
+CLASSES = ("closed", "budget", "blocked", "restarts-spent", "stopped", "run-silent", "director-overdue",
            "awaiting-director", "held", "landing", "later", "restarting", "moving")
-JUDGMENT = ("budget", "blocked", "restarts-spent", "run-silent", "land-stuck", "director-overdue")
+JUDGMENT = ("budget", "blocked", "restarts-spent", "run-silent", "director-overdue")
 AUTO_TRIES = 2       # _tick_cards.CARD_AUTO_TRIES: resumes of a card's run before the tick gives up
-LAND_DIRECTOR = 4    # bin/land exit 4: the home's uncommitted changes conflict with the branch (the Director's to settle)
-LAND_RETRIES = 2     # _tick_land.LAND_RETRIES: extra bin/land runs of a branch refused 3 at the same head
 FAILURES = 2         # consecutive failed wakes that hold a supervisor (a task-master or the Board Master) for the backoff
 _AGENT_TOOLS = ("Agent", "Task")
 
 
 @dataclass(frozen=True)
 class Thresholds:
-    """Seconds: silent run, tool in flight, held start, land refusal unchanged, Director wait (SUP_*_MIN of guildery.conf)."""
+    """Seconds: silent run, tool in flight, held start, Director wait (SUP_*_MIN of guildery.conf)."""
     silent_s: float = 1200
     tool_s: float = 2700
     held_s: float = 3600
-    land_s: float = 1800
     wait_s: float = 1800
 
     @classmethod
@@ -71,7 +65,7 @@ class Thresholds:
         return cls(*(number(k, getattr(d, f) / 60) * 60 for k, f in _KEYS))
 
 
-_KEYS = (("SUP_SILENT_MIN", "silent_s"), ("SUP_TOOL_MIN", "tool_s"), ("SUP_HELD_MIN", "held_s"), ("SUP_LAND_MIN", "land_s"),
+_KEYS = (("SUP_SILENT_MIN", "silent_s"), ("SUP_TOOL_MIN", "tool_s"), ("SUP_HELD_MIN", "held_s"),
          ("SUP_WAIT_MIN", "wait_s"))
 
 
@@ -99,8 +93,6 @@ class Signals:
     budget_said: bool = False
     budget_run: bool = False            # the budget said is the last run's own cap (else the card's cumulated cost)
     landed: bool = False
-    land_refusal: tuple[int, int] | None = None
-    land_since: datetime | None = None
     wait_since: datetime | None = None
     wait_item: str = ""
     director_active: bool = False
@@ -130,16 +122,6 @@ def _silent(sig: Signals, th: Thresholds, now: datetime) -> bool:
     return sig.in_flight is None or _age(sig.in_flight.since, now) >= th.tool_s
 
 
-def _stuck(sig: Signals, th: Thresholds, now: datetime) -> bool:
-    if not sig.journal.ready or sig.land_refusal is None or sig.land_since is None:
-        return False
-    code, tries = sig.land_refusal
-    if code == LAND_DIRECTOR:   # bin/land says « tell the Director »: nothing the tick or a session can retry, no age to wait
-        return True
-    retrying = code == 1 or (code == 3 and tries < LAND_RETRIES)
-    return not retrying and _age(sig.land_since, now) >= th.land_s
-
-
 def _stamp(at: datetime | None) -> str:
     return moment.z(at) if at else ""
 
@@ -151,7 +133,7 @@ def _class(sig: Signals, cls: str, key: str, since: datetime | None) -> CardClas
 def classify(sig: Signals, th: Thresholds, now: datetime) -> CardClass:
     """The card's class: the first row of the ladder (CLASSES' order) that matches."""
     j = sig.journal
-    waits = bool(j.awaiting or j.ready or j.blocked or j.verdict == "later")
+    waits = bool(j.awaiting or j.blocked or j.verdict == "later")   # a ready card waits for nobody: its agent delivers
     going = sig.run_status == "running"
     if j.verdict == "close" or sig.landed:
         return _class(sig, "closed", "landed" if sig.landed else "close", j.verdict_at if j.verdict == "close" else None)
@@ -166,8 +148,6 @@ def classify(sig: Signals, th: Thresholds, now: datetime) -> CardClass:
         return _class(sig, "stopped", sig.run_id, sig.run_started_at)
     if _silent(sig, th, now):
         return _class(sig, "run-silent", sig.run_id, sig.activity_at or sig.run_started_at)
-    if _stuck(sig, th, now):
-        return _class(sig, "land-stuck", f"{sig.land_refusal[0]}@{_stamp(sig.land_since)}", sig.land_since)
     if j.awaiting == "director":
         overdue = sig.wait_since is not None and _age(sig.wait_since, now) >= th.wait_s and sig.director_active
         # The key is the item and when it opened: a reframe's new `verdict` (or a question id reused) is a new ask.
