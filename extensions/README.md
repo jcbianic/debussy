@@ -18,4 +18,4 @@ The earlier code of voice and vpn stays in the history of `main`, which is kept 
 
 ## A new extension
 
-Copy [`template/`](template/), fill in the intent first, and stop there until the intent is clear. Nothing else belongs in this folder.
+Copy [`template/`](template/) (an intent sheet and a code skeleton with its test), fill in the intent first, and write nothing else until the intent is clear. This folder holds no extension code until an extension has its intent settled.

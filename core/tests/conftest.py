@@ -1,10 +1,16 @@
 import itertools
+import sys
+from pathlib import Path
 
 import pytest
 
 from debussy.repository.agent_fake import FakeAgent
 from debussy.repository.session_store import SqliteSessionStore
 from debussy.service.sessions import Sessions
+
+# The extensions' packages (extensions/<name>/src) are importable by their tests, which run with the core's.
+for _src in sorted((Path(__file__).resolve().parents[2] / "extensions").glob("*/src")):
+    sys.path.insert(0, str(_src))
 
 
 class World:

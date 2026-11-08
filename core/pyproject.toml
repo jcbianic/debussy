@@ -27,6 +27,6 @@ build-backend = "hatchling.build"
 packages = ["src/debussy"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "../extensions/*/tests"]
 pythonpath = ["src"]
 addopts = "-p no:cacheprovider"
