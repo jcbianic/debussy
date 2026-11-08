@@ -1,7 +1,7 @@
 # ADR 0012 — The session ledger: one SQLite file, written only through the session service
 
 Date: 2026-11-07
-Status: Proposed
+Status: Proposed (first brick: sessions and runs; the agent level above them is a later ADR)
 Deciders: Director
 Amends: ADR 0011 (the `agent` group becomes `session`); `docs/operating/session-module.md` (the identity files and the « adoption » path give way to the ledger; its other decisions stand until the tranche that touches them).
 
@@ -23,10 +23,11 @@ Amends: ADR 0011 (the `agent` group becomes `session`); `docs/operating/session-
 
 ## Decision
 **D1. Vocabulary.** A **session** is a Claude Code session: identified by its Claude uuid, started, resumed, read, stopped,
-written to. A **run** is one execution of a session (one `claude -p`): kept, as a detail of its session. The **name**
-(`card-2026-11-04-d18`, `governor`) is an alias of a session, or of a chain of sessions if the relève is kept (open question 1).
-In the CLI the group is `debussy session`, not `agent` (« agent » meant the backend, an LLM in a role, and Claude Code's
-sub-agents; it names no group).
+written to. A **run** is one execution of a session (one `claude -p`), numbered from 1: kept, as a detail of its session. Above
+the session, a persistent **agent** (an identity on a subject that survives several sessions through the relève, with its
+name, its charter and its closure) is the next brick and gets its own ADR; this one leaves it room (no key of today's tables
+depends on it) and does not decide the relève. The record field that said `agent` for the execution backend (`claude`,
+`claude-cloud`, `omp`) is called `backend` in the ledger. In the CLI the first group is `debussy session`.
 
 **D2. The session ledger is the source of truth.** Starting a session writes its entry **before** the process launches; a
 session without an entry does not exist. The entry holds:
@@ -94,13 +95,14 @@ and `reconcile` remain the base. To be confirmed against Claude Code's current d
   the identity files and the adoption are superseded as the tranches reach them.
 
 ## Open questions (for the Director)
-1. **The relève.** A named subject whose Claude session grows too long hands over to a new one (generation 2, with a debrief).
-   Keep it, as a *predecessor* link between two sessions with the name following the chain? Proposed: yes.
-2. **Where `send` and `improve-where` go**: `mail` and `switch` groups, or elsewhere? Proposed: as above.
-3. **Do relations in the ledger** (a child tells its parent, a parent stops its children) grant rights in the policy, or does
+1. **Where `send` and `improve-where` go**: `mail` and `switch` groups, or elsewhere? Proposed: as above.
+2. **Do relations in the ledger** (a child tells its parent, a parent stops its children) grant rights in the policy, or does
    the role alone decide? Later, with the policy.
 
 ## Plan
+0. **Done (the schema and its one writer):** `domain/session_ledger.py`, `repository/session_store.py` (`SqliteSessionStore`),
+   `service/session_ledger.py` (`SessionLedger`: `create`, `open_run`, `start_run`, `settle_run`, `get`, `list`, `runs`), tested in
+   memory and on disk. Not yet called by `Sessions`.
 1. Inventory the readers and writers of `runtime/sessions/` and `memory/log/identities/` (the planner's grep, extended).
 2. `SessionStore` port, `SqliteSessionStore`, the fake, the schema and its migrations; `SessionLedger` with `create`, `open_run`,
    `settle_run`, `close`, `list`, `get`; requester and kind recorded from the declared identity. Tests first.
