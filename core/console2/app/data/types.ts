@@ -1,6 +1,6 @@
 import type { CardTestQueue, DeliveryDetailView, ExchangesView, TimelineView, DiffLineView, FollowupKind, MetricView, PostmortemOutcome, ProofVariantView, QuestionOptionView } from "@contract";
 export type Context = string;
-export type StepId = "framing" | "awaiting-verdict" | "building" | "review" | "landing" | "delivered" | "rejected" | "closed";
+export type StepId = "framing" | "awaiting-verdict" | "building" | "review" | "delivering" | "delivered" | "rejected" | "closed";
 export type Step = { id: StepId; label: string; hint: string };
 
 export type Framing = {
@@ -64,7 +64,7 @@ export type Card = {
   orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true; agents?: number; held?: true; parent?: string; children?: string[] }; // une carte orchestrée : sa phase, ce que le moteur dit d'elle (`CardView.orchestrated`, patch n° 10)
   waitingDirector?: WaitingDirector; // elle attend le Director : depuis quand, quel geste, la phrase du bouton (`CardView.waitingDirector`, patch n° 16, SUP-5)
   testQueue?: CardTestQueue;  // sa suite de tests attend son tour ou s'exécute (`CardView.testQueue`)
-  awaitingMerge?: true;       // à l'atterrissage, la PR attend une fusion humaine (fusion automatique désactivée)
+  awaitingMerge?: true;       // à la livraison, la PR attend une fusion humaine (fusion automatique désactivée)
   rev?: string;               // empreinte du contenu : le détail se recharge quand elle change
 };
 
@@ -118,7 +118,7 @@ export type Evidence = { tests: TestResult[]; captures: Capture[]; journal: Jour
 
 // Graphe des sessions. Une arête = une délégation : ce que le parent envoie, ce que l'enfant renvoie.
 export type GraphNode = {
-  id: string; role: "orchestrator" | "cadrage" | "plan" | "build" | "review" | "landing";
+  id: string; role: "orchestrator" | "cadrage" | "plan" | "build" | "review" | "delivering";
   label: string; agent: string; sessionId?: string; step: StepId;
   state: SessionState | "planned"; startedMin?: number; durationMin?: number;
   tokens?: Tokens; cost?: number; turns?: number;
@@ -135,7 +135,7 @@ export type GraphEdge = {
 
 export type JournalEvent = { id: string; atMin: number; step: StepId; who: string; kind: "step" | "session" | "verdict" | "question" | "pr" | "message"; text: string; ref?: string };
 
-// Post-mortem (atterrissage / livré) : proposition à valider. Effet attendu contre effet observé, délai contre cible, suites.
+// Post-mortem (livraison / livré) : proposition à valider. Effet attendu contre effet observé, délai contre cible, suites.
 export type Postmortem = {
   outcome: "atteint" | "partiel" | "manqué";
   deliveryMin: number; targetMin: number; cost: number;
@@ -219,8 +219,8 @@ export type CardDetail = {
   reduced?: true;                         // fiche réduite : seul ce que le snapshot fournit (pas de durées, tokens, coûts)
   core?: {                                // détail réel servi par le cœur (ADR 0004) : absent en démo mock
     journal: boolean; sessions: boolean;
-    delivery?: DeliveryDetailView;        // itérations de build, review, atterrissage, arrêt
-    deliveryMin?: number;                 // délai de livraison de la carte (du go à l'atterrissage)
+    delivery?: DeliveryDetailView;        // itérations de build, review, livraison, arrêt
+    deliveryMin?: number;                 // délai de livraison de la carte (du go à la livraison)
     postmortem?: PostmortemDisplay;       // présent pour toute carte livrée (`card-postmortem`)
     exchanges?: ExchangesView;            // le fil d'une carte orchestrée (`card-exchanges`) ; absent pour toute autre
     timeline?: TimelineView;              // la chronologie d'une carte orchestrée (phases, travail / attente du Directeur / système) ; absente pour toute autre : le Journal garde sa liste
@@ -233,7 +233,7 @@ export type CardDetail = {
   comments?: DiffComment[];               // retours du cœur (journalisés) ; absent en démo mock
   thread?: Message[];                     // fil de la tâche du cœur ; absent en démo mock
   pistes?: PisteSet; runs: TestRun[]; visual?: VisualEvidence; proofs?: ProofsDisplay; metrics?: Metric[];
-  postmortem?: Postmortem;                // seulement pour une carte en atterrissage ou livrée
+  postmortem?: Postmortem;                // seulement pour une carte en livraison ou livrée
 };
 
 // Retours sur le diff : un commentaire ancré sur une ligne (fichier, hunk, ligne dans le hunk).

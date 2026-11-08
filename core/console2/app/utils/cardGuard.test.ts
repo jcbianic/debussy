@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reducedDetail } from "./cardGuard.ts";
 
-const FLOW = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered", "rejected"];
+const FLOW = ["framing", "awaiting-verdict", "building", "review", "delivering", "delivered", "rejected"];
 const statuses = (step: string) => reducedDetail({ task: "t", step }, FLOW).steps.map((s) => `${s.step}:${s.status}`).join(" ");
 
 test("étapes faites, en cours, à venir d'après l'étape courante ; « rejected » n'est pas une étape", () => {
-  assert.equal(statuses("building"), "framing:done awaiting-verdict:done building:now review:planned landing:planned delivered:planned");
-  assert.equal(statuses("delivered"), "framing:done awaiting-verdict:done building:done review:done landing:done delivered:done");
+  assert.equal(statuses("building"), "framing:done awaiting-verdict:done building:now review:planned delivering:planned delivered:planned");
+  assert.equal(statuses("delivered"), "framing:done awaiting-verdict:done building:done review:done delivering:done delivered:done");
 });
 test("une carte rejetée est au verdict", () => {
   assert.match(statuses("rejected"), /awaiting-verdict:now building:planned/);

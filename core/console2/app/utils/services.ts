@@ -1,5 +1,5 @@
 // Instance › Machine › Services : les gestes de redémarrage de la console v2 et de la passerelle (commande `services-restart`). Le calcul est ici, hors de Nuxt, pour être testé.
-// La passerelle protège (409 pendant un atterrissage, 409 au second clic) ; le front n'explique que.
+// La passerelle protège (409 pendant une livraison, 409 au second clic) ; le front n'explique que.
 import type { ExtensionCommand, ServiceUnit } from "../../contract-guildery/switches.ts";
 import { L } from "./labels.ts";
 

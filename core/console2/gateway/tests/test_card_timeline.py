@@ -1,5 +1,5 @@
 """La chronologie d'une carte orchestrée (`CardDetailView.timeline`, LOCAL-PATCHES.md n° 18) : le lecteur pur `guildery.domain.card_time` nourri de ce que la
-passerelle lit par ses verbes publics (le journal `exchanges.thread_of`, les runs `card-<id>` de `sessions.records`, `landing.events_of`, les nœuds d'agent de
+passerelle lit par ses verbes publics (le journal `exchanges.thread_of`, les runs `card-<id>` de `sessions.records`, `delivery.events_of`, les nœuds d'agent de
 `dag.dag_view`), servi pour une carte orchestrée seulement ; et le fil d'Échanges, qui saute une ligne qu'il ne montre pas (`run`, `agent`, `check`)."""
 import json
 
@@ -80,12 +80,12 @@ def test_an_orchestrated_card_detail_serves_its_timeline(client):
     assert t["costUsd"] == pytest.approx(3.5) and t["heldSec"] == 0
     assert {f["kind"]: f["count"] for f in t["friction"]} == {"refused": 1, "held": 0, "resume": 2, "long_wait": 1, "free_text": 0} and t["frictionCount"] == 2
     p = {x["label"]: x for x in t["phases"]}
-    assert [x["label"] for x in t["phases"]] == ["cadrage", "implémentation", "validation", "atterrissage"]
+    assert [x["label"] for x in t["phases"]] == ["cadrage", "implémentation", "validation", "livraison"]
     assert [(x["durationSec"], x["workSec"], x["waitSec"], x["systemSec"]) for x in t["phases"]] == [
         (40 * 60, 10 * 60, 30 * 60, 0), (50 * 60, 50 * 60, 0, 0), (20 * 60, 0, 20 * 60, 0), (20 * 60, 15 * 60, 0, 5 * 60)]
     assert [x["costUsd"] for x in t["phases"]] == [pytest.approx(1.0), pytest.approx(2.0), pytest.approx(0), pytest.approx(0.5)]
     assert t["phases"][-1]["open"] is False and p["cadrage"]["start"] == at("10:00") and p["cadrage"]["end"] == at("10:40")
-    land_phase = p["atterrissage"]
+    land_phase = p["livraison"]
     assert [(a["outcome"], a["reason"], a["code"]) for a in land_phase["lands"]] == [("refused", "conflict", 2), ("ok", "", 0)]
     assert [(w["kind"], w["seconds"]) for w in p["cadrage"]["waits"]] == [("frame", 30 * 60)]
     assert [(g["type"], g["label"], g["id"]) for g in p["cadrage"]["agents"]] == [("po", "cadrer le besoin", "a1")]

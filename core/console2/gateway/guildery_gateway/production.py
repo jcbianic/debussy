@@ -37,7 +37,7 @@ WINDOW_DAYS = 14       # fusionnées / fermées : les 14 derniers jours
 MAX_CARDS = 60         # par contexte
 RETRY_S = 5.0          # une lecture en échec est retentée une fois après ce délai (un 504 ou un délai passager de GitHub)
 SYNC = False           # les tests : la lecture GitHub est faite et attendue par l'appelant, jamais en fil
-MARK = ("framing", "review", "landing", "delivered", "rejected")   # les étapes que posent les cartes
+MARK = ("framing", "review", "delivering", "landing", "delivered", "rejected")   # les étapes que posent les cartes ("landing" : l'ancien id, encore dans un fichier de contexte)
 
 
 @dataclass
@@ -86,7 +86,7 @@ class Pr:
     """Une PR du contexte lue sur GitHub, avec sa branche : ce qui rattache une carte native (une idée cadrée dans ce contexte) à sa PR."""
     task: str       # la carte gh-<n> qu'elle fait aussi
     head: str       # sa branche de tête
-    step: str       # l'étape qu'elle donne à la carte native : landing (ouverte), delivered (fusionnée), rejected (fermée)
+    step: str       # l'étape qu'elle donne à la carte native : delivering (ouverte), delivered (fusionnée), rejected (fermée)
     at: str
     url: str | None
     tag: str = ""   # le tag du contexte : avec lui, seule `<carte>-<tag>-…` rattache la PR à une carte native
@@ -96,7 +96,7 @@ _lock = threading.Lock()
 _cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte -> (instant de la lecture, cartes, lecture réussie)
 _state: dict[str, ContextReadView] = {}                      # id du contexte -> l'état de sa dernière lecture (ce que dit le bandeau du board)
 _prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
-PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
+PR_STEP = {"review": "delivering", "landing": "delivering", "delivering": "delivering", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
 _intake: dict[str, tuple[float, list, ContextReadView]] = {}   # id du contexte -> (instant de la lecture, entrées lues, état de la lecture)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
@@ -115,11 +115,16 @@ def forget() -> None:
         _version = 0
 
 
+def _step_id(step: str) -> str:
+    """L'ancien id `landing` d'un fichier de contexte, lu comme `delivering` (jamais émis)."""
+    return "delivering" if step == "landing" else step
+
+
 def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
     return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, intake=c.intake is not None, tag=c.tag,
-                        steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
+                        steps=[StepView(id=_step_id(s.id), label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
 
 
@@ -140,7 +145,7 @@ def merge_steps(base: list[StepView], contexts: list[ProdContext]) -> list[StepV
 # ── lecture de GitHub ──
 def _card(ctx: ProdContext, c) -> CardView:
     kind = "PR" if c.pr else "issue"
-    return CardView(context=ctx.id, task=c.task or f"gh-{c.number}", step=c.step, since=c.since, title=c.title,
+    return CardView(context=ctx.id, task=c.task or f"gh-{c.number}", step=_step_id(c.step), since=c.since, title=c.title,
                     description=f"{kind} {c.repo or ctx.repo}#{c.number}" + (f" · {c.url}" if c.url else ""),
                     **({"publishPr": {"url": c.url}} if c.pr and c.url else {}))
 
@@ -148,7 +153,7 @@ def _card(ctx: ProdContext, c) -> CardView:
 def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
     """Les cartes d'un contexte, lues sur GitHub (lecture seule) par le service, et ses PR avec leur branche. Lève à la première erreur de gh."""
     r = flow.get().read_context(ctx.id)
-    return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, p.step, p.at, p.url, ctx.tag) for p in r.prs]
+    return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, _step_id(p.step), p.at, p.url, ctx.tag) for p in r.prs]
 
 
 def _now() -> str:

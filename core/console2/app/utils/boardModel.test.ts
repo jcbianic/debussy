@@ -50,19 +50,19 @@ test("les sessions vivantes se rangent par tâche, la plus ancienne d'abord, et 
 });
 
 test("les colonnes empilées suivent la config, ignorent les étapes inconnues et gardent les oubliées à la fin", () => {
-  const ids = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered", "rejected", "closed"];
-  assert.deepEqual(stacksOf(ids), [["framing", "awaiting-verdict"], ["building", "review"], ["landing", "delivered", "closed", "rejected"]]);
+  const ids = ["framing", "awaiting-verdict", "building", "review", "delivering", "delivered", "rejected", "closed"];
+  assert.deepEqual(stacksOf(ids), [["framing", "awaiting-verdict"], ["building", "review"], ["delivering", "delivered", "closed", "rejected"]]);
   // L'étape « Go transmis » de Guildery se range dans la colonne de la construction, pas dans une colonne à elle.
   assert.deepEqual(stacksOf(["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]), [["framing", "awaiting-verdict"], ["go-sent", "building"], ["delivered", "closed"]]);
   assert.deepEqual(stacksOf(["building", "review"], [["building", "ghost"], ["review"]]), [["building"], ["review"]]);
 });
 
-test("board self : « À valider » en tête de la 3e colonne, puis « En atterrissage », puis Livré / Fermé / Rejeté ; la production garde ses colonnes", () => {
+test("board self : « À valider » en tête de la 3e colonne, puis « En livraison », puis Livré / Fermé / Rejeté ; la production garde ses colonnes", () => {
   // Les étapes du snapshot : celles de self, plus celles d'un contexte de production (review, rejected).
-  const ids = ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "landing", "delivered", "rejected", "closed"];
-  assert.deepEqual(stacksFor("self", ids), [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "landing", "delivered", "closed", "rejected"]]);
+  const ids = ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "delivering", "delivered", "rejected", "closed"];
+  assert.deepEqual(stacksFor("self", ids), [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "delivering", "delivered", "closed", "rejected"]]);
   assert.deepEqual(stacksFor("production", ids), stacksOf(ids, DEFAULT_STACKS));
-  assert.deepEqual(stacksFor("production", ids)[2], ["landing", "delivered", "closed", "rejected"]);
+  assert.deepEqual(stacksFor("production", ids)[2], ["delivering", "delivered", "closed", "rejected"]);
 });
 
 test("trois états distincts : à toi, en cours, à l'arrêt", () => {
@@ -78,12 +78,12 @@ test("trois états distincts : à toi, en cours, à l'arrêt", () => {
   assert.equal(activityOf({ step: "go-sent", orchestrated: {} }, false, true, done), "idle");
 });
 
-test("une carte prête (étape landing) sans session est à livrer, pas à l'arrêt", () => {
+test("une carte prête (étape delivering) sans session est à livrer, pas à l'arrêt", () => {
   const done = (s: string) => s === "delivered";
-  assert.equal(activityOf({ step: "landing" }, false, true, done), "landing-soon");
-  assert.equal(activityOf({ step: "landing" }, false, false, done), "landing-soon");
-  assert.equal(activityOf({ step: "landing" }, true, true, done), "live");
-  assert.equal(activityOf({ step: "landing", context: "production" }, false, true, done), "idle");   // le moteur ne livre pas une PR de production
+  assert.equal(activityOf({ step: "delivering" }, false, true, done), "delivering-soon");
+  assert.equal(activityOf({ step: "delivering" }, false, false, done), "delivering-soon");
+  assert.equal(activityOf({ step: "delivering" }, true, true, done), "live");
+  assert.equal(activityOf({ step: "delivering", context: "production" }, false, true, done), "idle");   // le moteur ne livre pas une PR de production
   assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
 });
 
@@ -112,9 +112,9 @@ test("une carte sans session depuis moins de 30 s est en attente, pas à l'arrê
   assert.equal(activityOf({ step: "building", sinceMin: 0.1, blocker: "?" }, false, true, done), "needs-you");
   assert.equal(activityOf({ step: "awaiting-verdict", sinceMin: 0.1 }, false, true, done), "needs-you");
   assert.equal(activityOf({ step: "delivered", sinceMin: 0.1 }, false, true, done), "done");
-  // Une carte en atterrissage n'est jamais « en attente » : « à venir » (self) ou à l'arrêt (production).
-  assert.equal(activityOf({ step: "landing", sinceMin: 0.1 }, false, true, done), "landing-soon");
-  assert.equal(activityOf({ step: "landing", sinceMin: 0.1, context: "production" }, false, true, done), "idle");
+  // Une carte en livraison n'est jamais « en attente » : « à venir » (self) ou à l'arrêt (production).
+  assert.equal(activityOf({ step: "delivering", sinceMin: 0.1 }, false, true, done), "delivering-soon");
+  assert.equal(activityOf({ step: "delivering", sinceMin: 0.1, context: "production" }, false, true, done), "idle");
 });
 
 test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le reste va à l'archive", () => {
@@ -138,9 +138,9 @@ test("liveLine says role, duration, extra sessions, agents and cost", () => {
   assert.equal(liveLine([{ id: "r", role: "Orchestration", minutes: 90 }]), "Orchestration · 1 h");
 });
 
-test("l'étiquette d'une carte en atterrissage prête à livrer dit qu'elle est en route, et pourquoi", () => {
-  assert.equal(L.tile.landingSoon, "Prête à livrer");
-  assert.equal(L.tile.landingSoonHint, "prête : son agent la fusionne dans main et dit « delivered »");
+test("l'étiquette d'une carte en livraison prête à livrer dit qu'elle est en route, et pourquoi", () => {
+  assert.equal(L.tile.deliveringSoon, "Prête à livrer");
+  assert.equal(L.tile.deliveringSoonHint, "prête : son agent la fusionne dans main et dit « delivered »");
 });
 
 test("liveLine says the stage of an orchestrated card, not Orchestration; classic roles and the agents plural are unchanged", () => {

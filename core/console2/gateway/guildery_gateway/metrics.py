@@ -1,6 +1,6 @@
 """Les métriques d'une carte (contract/detail.ts MetricView) : déterministes, tirées de ce que Guildery a de la carte,
 comparées à la médiane des 20 dernières cartes livrées (une référence seulement quand au moins 5 l'ont mesurée).
-Taille du changement (le diff atterri : fichiers, lignes ajoutées et supprimées) et coût des sessions
+Taille du changement (le diff livré : fichiers, lignes ajoutées et supprimées) et coût des sessions
 (`cost_usd` du journal de session). Rien d'autre : pas de jetons, pas de qualité devinée. `lower` partout : plus petit est mieux.
 Seuils du contrat : warn au-delà de 1,5 × la référence, bad au-delà de 3 ×.
 """
@@ -48,13 +48,13 @@ def state_of(value: float, ref: float | None) -> str:
 
 def references(cards: list[dict], sessions: list[dict]) -> dict[str, float]:
     """La médiane de chaque mesure sur les 20 dernières cartes livrées, quand au moins 5 la portent."""
-    done = sorted((c for c in cards if c["stage"] == "landed" and c.get("done_at")), key=lambda c: parse(c["done_at"]) or 0, reverse=True)[:WINDOW]
+    done = sorted((c for c in cards if c["stage"] == "delivered" and c.get("done_at")), key=lambda c: parse(c["done_at"]) or 0, reverse=True)[:WINDOW]
     by_task: dict[str, list[dict]] = {}
     for s in sess_mod.exposed(sessions):
         by_task.setdefault(sess_mod.task_of(s["role"]), []).append(s)
     seen: dict[str, list[float]] = {}
     for c in done:
-        for k, v in _values(diffs.landed_diff(c["id"]), by_task.get(c["id"], [])).items():
+        for k, v in _values(diffs.delivered_diff(c["id"]), by_task.get(c["id"], [])).items():
             seen.setdefault(k, []).append(v)
     return {k: round(statistics.median(v), 2) for k, v in seen.items() if len(v) >= MIN_CARDS}
 

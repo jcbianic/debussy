@@ -14,8 +14,8 @@ def card():
     EVENTS.write_text('{"ts": "%s", "kind": "land.ok", "slug": "improve-%s", "commits": [], "landed": true, "checks": []}\n' % (stamp(170), R1))
     for name in (f"improve-{R1}.md", f"improve-{R1}-mobile-390.png", f"improve-{R1}-demo.webm", f"improve-{R1}.log"):
         put(f"bridge/review/{name}", "x")
-    from guildery_gateway import landing
-    landing.forget()
+    from guildery_gateway import delivery
+    delivery.forget()
     yield
     for name in (f"improve-{R1}.md", f"improve-{R1}-mobile-390.png", f"improve-{R1}-demo.webm", f"improve-{R1}.log"):
         (HOME / f"bridge/review/{name}").unlink(missing_ok=True)
@@ -23,7 +23,7 @@ def card():
     (HOME / "bridge/inbox/processed/p1-go.md").unlink(missing_ok=True)
     (HOME / f"runtime/sessions/s-p1.json").unlink(missing_ok=True)
     (HOME / f"memory/log/proposals/{R1}.json").unlink(missing_ok=True)
-    landing.forget()
+    delivery.forget()
 
 
 def rows(client):

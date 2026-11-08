@@ -14,7 +14,7 @@ B = {"in": 10, "out": 600, "cacheRead": 5000, "cacheWrite": 300, "costUsd": 0.5,
 SESSIONS = {   # id -> (carte, minutes depuis le début, champs de l'enregistrement)
     "s-u1a": (U1, 300, {"cost_usd": 1.25, "turns": 12, "usage": A}),
     "s-u1b": (U1, 200, {"cost_usd": 0.5, "turns": 3, "usage": B}),
-    "s-u1c": (U1, 150, {"cost_usd": 0.75, "turns": 5}),                                    # finie avant l'atterrissage : coût seul
+    "s-u1c": (U1, 150, {"cost_usd": 0.75, "turns": 5}),                                    # finie avant la livraison : coût seul
     "s-u1d": (U1, 120, {"cost_usd": 0.1, "turns": 1, "usage": {"in": 1, "out": 2, "costUsd": 0.1}}),   # illisible : sans cacheRead
     "s-u2a": (U2, 100, {"cost_usd": 2.0, "turns": 9}),
 }

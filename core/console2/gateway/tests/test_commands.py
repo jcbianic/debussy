@@ -485,7 +485,7 @@ DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/a
         "intake": {"project": "acme/48", "assignee": "me", "groups": [
             {"id": "frame", "label": "À cadrer", "go": "Partir au cadrage", "statuses": ["Selected"]},
             {"id": "resume", "label": "À reprendre", "go": "Récupérer", "statuses": ["In Progress"], "resume": True}]},
-        "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "landing", "label": "PR vers master"}]}}
+        "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "delivering", "label": "PR vers master"}]}}
 
 
 def test_the_go_of_an_intake_item_is_refused_like_any_idea_of_a_context(client, wakes, fake_gh, monkeypatch, orchestrated):
@@ -630,7 +630,7 @@ def test_an_old_context_card_is_delivered_by_its_merged_pr_and_the_pr_is_not_sho
         fake_gh.rows.update({"open": [], "merged": [], "closed": [], **rows})
     (HOME / "contexts").mkdir()
     (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
-        "workflow": {"steps": [{"id": s, "label": s} for s in ("framing", "review", "landing", "delivered", "rejected")]}}))
+        "workflow": {"steps": [{"id": s, "label": s} for s in ("framing", "review", "delivering", "delivered", "rejected")]}}))
     production.forget()
     try:
         pid = f"{DAY}-t9"

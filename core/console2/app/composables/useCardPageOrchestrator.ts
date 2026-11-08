@@ -7,7 +7,7 @@ import { defaultTabFor, designTabs, resolveTab, tabAvailable, visibleGroups, typ
 import { tabMarks } from "~/utils/cardTabMarks";
 import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
-const STEP_IDS = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered"];
+const STEP_IDS = ["framing", "awaiting-verdict", "building", "review", "delivering", "delivered"];
 
 export type CardPageOrchestrator = ReturnType<typeof useCardPageOrchestrator>;
 

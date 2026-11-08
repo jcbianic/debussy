@@ -64,7 +64,7 @@ def test_go_sent_step_declares_its_wait_cause_and_is_between_verdict_and_buildin
 def test_an_archive_is_never_go_sent_or_building(client):
     """Les cartes de conftest.build_state sont d'avant : A (cadrée, que le Go arme encore), D (livrée), les huit autres fermées."""
     mine = Counter(c["step"] for c in client.get("/api/state").json()["cards"])
-    assert mine["building"] == mine["go-sent"] == mine["landing"] == mine["framing"] == 0
+    assert mine["building"] == mine["go-sent"] == mine["delivering"] == mine["framing"] == 0
     assert (mine["awaiting-verdict"], mine["delivered"], mine["closed"]) == (1, 1, 8)
     assert sum(mine.values()) == 10
 

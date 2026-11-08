@@ -103,7 +103,7 @@ watch(idx, () => { composer.value = null; });
     <div v-else class="empty">
       <UIcon name="i-lucide-git-compare" class="big" />
       <p class="t">Pas encore de diff.</p>
-      <p class="s">Le diff arrive avec les premiers commits de la branche de la carte : il montre ce que la session a réellement changé, fichier par fichier, avant l'atterrissage.</p>
+      <p class="s">Le diff arrive avec les premiers commits de la branche de la carte : il montre ce que la session a réellement changé, fichier par fichier, avant la livraison.</p>
     </div>
   </div>
 </template>

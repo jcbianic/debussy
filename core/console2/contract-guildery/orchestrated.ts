@@ -8,7 +8,7 @@ export type DagRunView = { n: number; session: string; startedAt: string; endedA
 export type DagNodeView = {
   id: string; lane: DagLane; kind: "director" | "orchestrator" | "agent" | "land" | "land-refused"; label: string; caption?: string;
   at: string; endedAt?: string; run?: number; digest?: true;
-  step?: string; phase?: string;            // l'étape console (framing, awaiting-verdict, go-sent, building, validation, landing, delivered, closed) et la phase posées à ce nœud
+  step?: string; phase?: string;            // l'étape console (framing, awaiting-verdict, go-sent, building, validation, delivering, delivered, closed) et la phase posées à ce nœud
   title: string; brief?: string; returned?: string;
   artifacts?: string[];                     // un nœud d'agent : les chemins écrits (Write/Edit/MultiEdit/NotebookEdit), tels qu'écrits, 50 au plus
   artifactsPartial?: true;                  // fichier du sous-agent lu en partie (tête et queue) : la liste peut être incomplète

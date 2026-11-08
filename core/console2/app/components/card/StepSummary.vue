@@ -14,7 +14,7 @@ const ROLE: Record<string, string> = {
   "awaiting-verdict": "Le cadrage attend ton verdict.",
   building: "Une session de build applique le cadrage validé sur une branche.",
   review: "Une session indépendante relit le diff et les checks.",
-  landing: "PR de la carte : rebase sur origin/main, tests, puis fusion (ou attente d’une fusion humaine).",
+  delivering: "PR de la carte : rebase sur origin/main, tests, puis fusion (ou attente d’une fusion humaine).",
   delivered: "PR fusionnée dans origin/main.",
 };
 const TRIGGER: Record<string, string> = {
@@ -22,7 +22,7 @@ const TRIGGER: Record<string, string> = {
   "awaiting-verdict": "Démarre quand le cadrage est rédigé.",
   building: "Démarre après ton go sur le cadrage.",
   review: "Démarre quand la construction est terminée.",
-  landing: "Démarre quand la review est passée.",
+  delivering: "Démarre quand la review est passée.",
   delivered: "Arrive quand la fusion est vérifiée.",
 };
 const A = {
@@ -43,7 +43,7 @@ const ARTIFACTS: Record<string, { tab: Tab; label: string; icon: string }[]> = {
   building: [A.diff, A.tests, A.livraison],
   validation: [A.ecrans, A.diff, A.tests, A.metriques],
   review: [A.diff, A.tests, A.ecrans, A.metriques, A.livraison],
-  landing: [A.postmortem, A.tests, A.livraison],
+  delivering: [A.postmortem, A.tests, A.livraison],
   delivered: [A.postmortem, A.tests, A.livraison],
 };
 // Seuls les artefacts dont l'onglet existe sont proposés (sur un vrai cœur, le reste est masqué).

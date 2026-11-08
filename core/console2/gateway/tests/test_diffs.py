@@ -6,7 +6,7 @@ import subprocess
 import pytest
 from conftest import DAY, HOME, message, proposal, put, session, stamp
 
-from guildery_gateway import diffs, landing
+from guildery_gateway import delivery, diffs
 
 L1, L2, L3 = (f"{DAY}-l{i}" for i in "123")
 EVENTS = HOME / "memory/log/events/diffs-test.jsonl"
@@ -44,7 +44,7 @@ def repo():
         {"ts": stamp(190), "kind": "land.ok", "slug": f"improve-{L2}", "commits": [c3, "not-a-hash; rm -rf /"], "landed": True, "checks": []},
         {"ts": stamp(90), "kind": "land.ok", "slug": f"improve-{L3}", "commits": [], "landed": True, "checks": []},
     ]) + "\n")
-    landing.forget()
+    delivery.forget()
     diffs._CACHE.clear()
     yield {"c0": c0, "c1": c1, "c2": c2, "c3": c3}
     shutil.rmtree(HOME / ".git", ignore_errors=True)
@@ -54,7 +54,7 @@ def repo():
         (HOME / f"bridge/inbox/processed/{pid}-go.md").unlink(missing_ok=True)
         (HOME / f"runtime/sessions/s-{pid}.json").unlink(missing_ok=True)
         (HOME / f"memory/log/proposals/{pid}.json").unlink(missing_ok=True)
-    landing.forget()
+    delivery.forget()
     diffs._CACHE.clear()
 
 
@@ -64,7 +64,7 @@ def diff_of(client, pid):
 
 def test_the_diff_is_the_landed_commits_merged_by_file(client, repo):
     d = diff_of(client, L1)
-    assert d["source"] == "landed" and d["ref"] == f"{repo['c1']}, {repo['c2']}"
+    assert d["source"] == "delivered" and d["ref"] == f"{repo['c1']}, {repo['c2']}"
     by = {f["path"]: f for f in d["files"]}
     assert set(by) == {"code/a.txt", "code/new.txt", "code/old.txt"}   # « d'un autre » n'y est pas
     a = by["code/a.txt"]

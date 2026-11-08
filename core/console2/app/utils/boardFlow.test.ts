@@ -11,7 +11,7 @@ const FLOW: BoardFlow = {
   columns: [
     { id: "frame", label: "Cadrage", steps: ["framing", "awaiting-verdict"] },
     { id: "build", label: "Construction", steps: ["go-sent", "building"] },
-    { id: "ship", label: "Livraison", steps: ["validation", "landing", "delivered", "closed"] },
+    { id: "ship", label: "Livraison", steps: ["validation", "delivering", "delivered", "closed"] },
   ],
   steps: [
     { id: "framing", label: "Cadrage", column: "frame", optional: false,
@@ -22,27 +22,27 @@ const FLOW: BoardFlow = {
       exits: [{ to: "go-sent", verdict: "go", when: "Le Directeur donne le Go." }, { to: "framing", verdict: "reframe", when: "Le Directeur demande d'ajuster." }, { to: "closed", verdict: "close", when: "Le Directeur rejette la carte." }] },
     { id: "go-sent", label: "Go transmis", column: "build", optional: true,
       enters: [{ from: "awaiting-verdict", when: "Le Go est donné." }, { from: "building", when: "La session s'est arrêtée avant la fin." }, { from: "validation", when: "Le Directeur refuse la validation." }],
-      exits: [{ to: "building", when: "La session de l'orchestrateur tourne." }, { to: "landing", when: "L'orchestrateur déclare le changement prêt." }, { to: "closed", verdict: "close", when: "Le Directeur ferme la carte." }] },
+      exits: [{ to: "building", when: "La session de l'orchestrateur tourne." }, { to: "delivering", when: "L'orchestrateur déclare le changement prêt." }, { to: "closed", verdict: "close", when: "Le Directeur ferme la carte." }] },
     { id: "building", label: "Construction", column: "build", optional: false,
       enters: [{ from: "go-sent", when: "La session de l'orchestrateur tourne." }],
-      exits: [{ to: "go-sent", when: "La session s'arrête avant la fin." }, { to: "validation", when: "L'orchestrateur demande au Directeur de valider." }, { to: "landing", when: "L'orchestrateur déclare le changement prêt, sans validation." }, { to: "closed", verdict: "close", when: "Le Directeur ferme la carte." }] },
+      exits: [{ to: "go-sent", when: "La session s'arrête avant la fin." }, { to: "validation", when: "L'orchestrateur demande au Directeur de valider." }, { to: "delivering", when: "L'orchestrateur déclare le changement prêt, sans validation." }, { to: "closed", verdict: "close", when: "Le Directeur ferme la carte." }] },
     { id: "validation", label: "À valider", column: "ship", optional: true,
       enters: [{ from: "building", when: "L'orchestrateur attend le Directeur." }],
-      exits: [{ to: "landing", verdict: "go", when: "Le Directeur valide." }, { to: "go-sent", verdict: "reframe", when: "Le Directeur refuse, une note dit pourquoi." }, { to: "closed", verdict: "close", when: "Le Directeur rejette le changement." }] },
-    { id: "landing", label: "En atterrissage", column: "ship", optional: false,
+      exits: [{ to: "delivering", verdict: "go", when: "Le Directeur valide." }, { to: "go-sent", verdict: "reframe", when: "Le Directeur refuse, une note dit pourquoi." }, { to: "closed", verdict: "close", when: "Le Directeur rejette le changement." }] },
+    { id: "delivering", label: "En livraison", column: "ship", optional: false,
       enters: [{ from: "go-sent", when: "Le changement est prêt." }, { from: "building", when: "Le changement est prêt, sans validation." }, { from: "validation", when: "Le Directeur a validé." }],
       exits: [{ to: "delivered", when: "bin/land fusionne la branche dans main." }, { to: "closed", verdict: "close", when: "Le Directeur ferme la carte avant la fusion." }] },
     { id: "delivered", label: "Livrée", column: "ship", optional: false,
-      enters: [{ from: "landing", when: "La branche est fusionnée dans main." }], exits: [] },
+      enters: [{ from: "delivering", when: "La branche est fusionnée dans main." }], exits: [] },
     { id: "closed", label: "Fermée", column: "ship", optional: false,
-      enters: [{ from: "framing", when: "Le Directeur rejette l'idée." }, { from: "landing", when: "Le Directeur ferme la carte avant la fusion." }], exits: [] },
+      enters: [{ from: "framing", when: "Le Directeur rejette l'idée." }, { from: "delivering", when: "Le Directeur ferme la carte avant la fusion." }], exits: [] },
   ],
 };
 
 test("kanbanOf : les colonnes dans l'ordre, chacune avec ses étapes dans l'ordre", () => {
   const k = kanbanOf(FLOW);
   assert.deepEqual(k.map((c) => [c.id, c.label]), [["frame", "Cadrage"], ["build", "Construction"], ["ship", "Livraison"]]);
-  assert.deepEqual(k.map((c) => c.steps.map((s) => s.id)), [["framing", "awaiting-verdict"], ["go-sent", "building"], ["validation", "landing", "delivered", "closed"]]);
+  assert.deepEqual(k.map((c) => c.steps.map((s) => s.id)), [["framing", "awaiting-verdict"], ["go-sent", "building"], ["validation", "delivering", "delivered", "closed"]]);
   assert.deepEqual(k[1]!.steps.map((s) => s.label), ["Go transmis", "Construction"]);
 });
 
@@ -67,8 +67,8 @@ test("kanbanOf : chaque étape porte optional, ses conditions d'entrée et de so
 
 test("workflowOf : path = les étapes obligatoires dans l'ordre, la ligne principale", () => {
   const w = workflowOf(FLOW);
-  assert.deepEqual(w.path.map((s) => s.id), ["framing", "awaiting-verdict", "building", "landing", "delivered", "closed"]);
-  assert.deepEqual(w.path.map((s) => s.label), ["Cadrage", "Attente du verdict", "Construction", "En atterrissage", "Livrée", "Fermée"]);
+  assert.deepEqual(w.path.map((s) => s.id), ["framing", "awaiting-verdict", "building", "delivering", "delivered", "closed"]);
+  assert.deepEqual(w.path.map((s) => s.label), ["Cadrage", "Attente du verdict", "Construction", "En livraison", "Livrée", "Fermée"]);
 });
 
 test("workflowOf : asides = les étapes optionnelles, chacune ancrée à l'étape obligatoire d'où elle part", () => {
@@ -91,20 +91,20 @@ test("workflowOf : une arête par sortie, avec sa sorte (close = aside, le recad
   assert.deepEqual(e.map((x) => `${x.from}>${x.to}`), [
     "framing>awaiting-verdict", "framing>closed",
     "awaiting-verdict>go-sent", "awaiting-verdict>framing", "awaiting-verdict>closed",
-    "go-sent>building", "go-sent>landing", "go-sent>closed",
-    "building>go-sent", "building>validation", "building>landing", "building>closed",
-    "validation>landing", "validation>go-sent", "validation>closed",
-    "landing>delivered", "landing>closed",
+    "go-sent>building", "go-sent>delivering", "go-sent>closed",
+    "building>go-sent", "building>validation", "building>delivering", "building>closed",
+    "validation>delivering", "validation>go-sent", "validation>closed",
+    "delivering>delivered", "delivering>closed",
   ]);
   assert.equal(k("framing", "awaiting-verdict"), "forward");
-  assert.equal(k("building", "landing"), "forward");
-  assert.equal(k("landing", "delivered"), "forward");
+  assert.equal(k("building", "delivering"), "forward");
+  assert.equal(k("delivering", "delivered"), "forward");
   assert.equal(k("awaiting-verdict", "framing"), "back");   // la boucle de recadrage
   assert.equal(k("validation", "go-sent"), "back");         // le refus de la validation renvoie à la session
-  for (const [from, to] of [["framing", "closed"], ["awaiting-verdict", "closed"], ["go-sent", "closed"], ["building", "closed"], ["validation", "closed"], ["landing", "closed"]] as const) assert.equal(k(from, to), "aside");
+  for (const [from, to] of [["framing", "closed"], ["awaiting-verdict", "closed"], ["go-sent", "closed"], ["building", "closed"], ["validation", "closed"], ["delivering", "closed"]] as const) assert.equal(k(from, to), "aside");
   assert.equal(k("awaiting-verdict", "go-sent"), "aside");  // vers une étape optionnelle
   assert.equal(k("go-sent", "building"), "aside");          // depuis une étape optionnelle
-  assert.equal(k("validation", "landing"), "aside");
+  assert.equal(k("validation", "delivering"), "aside");
 });
 
 test("workflowOf : une arête garde sa condition et son verdict (null quand c'est le moteur)", () => {
@@ -135,10 +135,10 @@ test("conditionsOf : sans verdict, le moteur ; une majuscule de nom propre reste
   const framing = FLOW.steps.find((s) => s.id === "framing")!;
   assert.deepEqual(conditionsOf(framing).enters, ["Entre quand une idée est déposée, AIOps la cadre.", "Entre quand le Directeur demande d'ajuster, AIOps recadre."]);
   assert.equal(conditionsOf(framing).exits[0], "Sort vers Attente du verdict quand le cadrage est écrit.");
-  const landing = FLOW.steps.find((s) => s.id === "landing")!;
-  assert.equal(conditionsOf(landing).exits[0], "Sort vers Livrée quand bin/land fusionne la branche dans main.");
+  const delivering = FLOW.steps.find((s) => s.id === "delivering")!;
+  assert.equal(conditionsOf(delivering).exits[0], "Sort vers Livrée quand bin/land fusionne la branche dans main.");
   assert.deepEqual(conditionsOf(FLOW.steps.find((s) => s.id === "delivered")!).exits, []);
-  const proper = { ...landing, enters: [{ from: "x", when: "AIOps relance." }, { from: "y", when: "L'orchestrateur finit." }] };
+  const proper = { ...delivering, enters: [{ from: "x", when: "AIOps relance." }, { from: "y", when: "L'orchestrateur finit." }] };
   assert.deepEqual(conditionsOf(proper).enters, ["Entre quand AIOps relance.", "Entre quand l'orchestrateur finit."]);
 });
 

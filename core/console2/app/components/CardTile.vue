@@ -49,19 +49,19 @@ async function copyId() {
 
 // La durée dit toujours de quoi elle parle : temps passé dans l'étape courante, ou délai de livraison pour une carte livrée.
 const short = shortMinutes;
-const landingLabel = computed(() => L.tile.landingSoon);
-const landingHint = computed(() => L.tile.landingSoonHint);
+const deliveringLabel = computed(() => L.tile.deliveringSoon);
+const deliveringHint = computed(() => L.tile.deliveringSoonHint);
 const age = computed(() => {
   const c = props.card;
   // La cible de délai est celle du cœur (`stats.targetDeliveryMs`) : sans elle, la durée est dite telle quelle, jamais en retard.
   const target = snap.value?.stats ? Math.round(snap.value.stats.targetDeliveryMs / 60_000) : undefined;
-  if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(short(c.deliveryMin)), warn: target !== undefined && c.deliveryMin > target, title: `Délai de livraison : ${short(c.deliveryMin)} du Go à l'atterrissage${target !== undefined ? ` (cible ${short(target)})` : ""}. Livré ${ago(c.sinceMin)}.` };
+  if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(short(c.deliveryMin)), warn: target !== undefined && c.deliveryMin > target, title: `Délai de livraison : ${short(c.deliveryMin)} du Go à la livraison${target !== undefined ? ` (cible ${short(target)})` : ""}. Livré ${ago(c.sinceMin)}.` };
   if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
   if (act.value === "needs-you" && wait.value) return { text: wait.value.text, warn: wait.value.overdue, title: `${c.waitingDirector!.cta} (${wait.value.text.toLowerCase()}). La carte est dans l'étape ${step}.` };
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${question.value ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
   if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(liveMinutes(l, stage.value))}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
-  if (act.value === "landing-soon") return { text: `${L.tile.landingSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.landingSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
+  if (act.value === "delivering-soon") return { text: `${L.tile.deliveringSoon} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.deliveringSoonHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (rf.value && (act.value === "pending" || act.value === "idle")) return { text: `${L.tile.reframing} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${L.tile.reframingHint}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` };
   if (held.value) return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `${held.value}. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, elle attend exprès (elle n'est pas bloquée).` };
   if (act.value === "pending") return { text: `${L.tile.pendingShort} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}, sa session n'a pas encore démarré (elle n'est pas bloquée).` };
@@ -97,7 +97,7 @@ const band = computed(() => {
   if (stopCause_.value) return { kind: c.blocked?.pool ? "pending" : "bad", icon: "i-lucide-triangle-alert", label: blockedLabel.value, title: blockedTitle.value };
   if (rf.value) return { kind: "reframing", icon: "i-lucide-loader-circle", spin: true, label: L.tile.reframing, title: L.tile.reframingHint };
   if (act.value === "live") return { kind: "live", led: true, label: L.tile.running };
-  if (act.value === "landing-soon") return { kind: "landing", icon: "i-lucide-plane-landing", label: landingLabel.value, title: landingHint.value, phase: "soon" };
+  if (act.value === "delivering-soon") return { kind: "delivering", icon: "i-lucide-plane-landing", label: deliveringLabel.value, title: deliveringHint.value, phase: "soon" };
   if (act.value === "needs-you") return { kind: "you", icon: question.value ? "i-lucide-hand" : "i-lucide-gavel", label: L.tile.toYou };
   if (held.value) return { kind: "pending", icon: "i-lucide-clock", label: L.tile.held, title: held.value };
   if (act.value === "pending") return { kind: "pending", icon: "i-lucide-clock", label: L.tile.pending };
@@ -128,7 +128,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
         <span v-if="card.costUsd !== undefined" class="cost num" :title="L.tile.totalCost">{{ usd(card.costUsd) }}</span>
         <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(liveMinutes(live[0]!, stage)) : "" }}</span>
-        <span v-else-if="act === 'landing-soon'" class="landing-dot" data-phase="soon" :title="landingHint" :aria-label="landingLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
+        <span v-else-if="act === 'delivering-soon'" class="delivering-dot" data-phase="soon" :title="deliveringHint" :aria-label="deliveringLabel"><UIcon name="i-lucide-plane-landing" class="size-3.5" /></span>
         <span v-else-if="act === 'pending' && !rf" class="pending" :title="held || L.tile.pendingHint" :aria-label="L.tile.pendingShort"><UIcon name="i-lucide-clock" class="size-3" /></span>
         <span v-else-if="act === 'idle' && !rf" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
@@ -231,7 +231,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 @media (max-width: 480px) { .foot .cell { min-height: 42px; } }
 .m { display: inline-flex; align-items: center; gap: 5px; }
 .led { width: 6px; height: 6px; border-radius: 99px; background: var(--sk-ink3); display: inline-block; }
-/* Le bandeau d'état, en tête : arrêtée (rouge plein), à toi (ambre plein), en cours (vert, balayage), atterrissage et cadrage (accent), en attente (pointillé), à l'arrêt (hachuré). */
+/* Le bandeau d'état, en tête : arrêtée (rouge plein), à toi (ambre plein), en cours (vert, balayage), livraison et cadrage (accent), en attente (pointillé), à l'arrêt (hachuré). */
 .band { display: flex; align-items: center; gap: 7px; margin: -10px -12px 0; padding: 4px 8px 4px 12px; min-height: 30px; font-size: 12px; border-bottom: 1px solid transparent; }
 .band b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .band .age { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: inherit; opacity: .85; } .band .age[data-warn] { opacity: 1; font-weight: 700; }
@@ -239,12 +239,12 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 .band[data-kind="bad"] { background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .band[data-kind="you"] { background: color-mix(in oklab, var(--sk-human) 88%, black); color: var(--sk-human-on); } html.dark .band[data-kind="you"] { background: var(--sk-human); }
 .band[data-kind="live"] { background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); } .band[data-kind="live"] .led { background: var(--sk-ok); } .band[data-kind="live"] .age { color: var(--sk-ink2); }
-.band[data-kind="landing"], .band[data-kind="reframing"] { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom-color: color-mix(in oklab, var(--sk-accent) 35%, transparent); } .band[data-kind="landing"][data-phase="queued"], .band[data-kind="landing"][data-phase="soon"] { border-bottom-style: dashed; }
+.band[data-kind="delivering"], .band[data-kind="reframing"] { color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 11%, transparent); border-bottom-color: color-mix(in oklab, var(--sk-accent) 35%, transparent); } .band[data-kind="delivering"][data-phase="queued"], .band[data-kind="delivering"][data-phase="soon"] { border-bottom-style: dashed; }
 .band[data-kind="pending"] { color: var(--sk-ink2); border-bottom: 1px dashed var(--sk-line); }
 .band[data-kind="idle"] { color: var(--sk-ink3); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 5%, transparent) 6px 12px); }
 .band[data-kind="done"] { color: var(--sk-ink2); border-bottom: 1px solid var(--sk-line); }
 .reframing-dot { display: inline-flex; color: var(--sk-accent); }
-.landing-dot { display: inline-flex; color: var(--sk-accent); }
+.delivering-dot { display: inline-flex; color: var(--sk-accent); }
 html[data-skin] .card[data-activity="live"] { border-radius: 0; box-shadow: 0 0 0 1px var(--sk-ok), 0 6px 18px -10px color-mix(in oklab, var(--sk-ok) 70%, transparent); }
 /* Balayage animé en transform (composité) et non en background-position (repeint à chaque image) ; overflow: clip garde le trait dans la carte, sans rogner l'ombre de la carte elle-même. */
 .card[data-activity="live"] { overflow: clip; }
@@ -287,7 +287,7 @@ html[data-skin="strip"] .card[data-step="framing"] { background: var(--st-framin
 html[data-skin="strip"] .card[data-step="awaiting-verdict"] { background: var(--st-awaiting-verdict); border-color: var(--sk-human); }
 html[data-skin="strip"] .card[data-step="building"] { background: var(--st-building); }
 html[data-skin="strip"] .card[data-step="review"] { background: var(--st-review); }
-html[data-skin="strip"] .card[data-step="landing"] { background: var(--st-landing); }
+html[data-skin="strip"] .card[data-step="delivering"] { background: var(--st-delivering); }
 html[data-skin="strip"] .card[data-step="delivered"] { background: var(--st-delivered); }
 html[data-skin="strip"] .card[data-step="rejected"] { background: var(--st-rejected); }
 html[data-skin="strip"] .card:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgb(0 0 0 / .35); }
@@ -308,7 +308,7 @@ html[data-skin="partition"] .card[data-step="framing"] .note { --note: var(--st-
 html[data-skin="partition"] .card[data-step="awaiting-verdict"] .note { --note: var(--st-awaiting-verdict); }
 html[data-skin="partition"] .card[data-step="building"] .note { --note: var(--st-building); }
 html[data-skin="partition"] .card[data-step="review"] .note { --note: var(--st-review); }
-html[data-skin="partition"] .card[data-step="landing"] .note { --note: var(--st-landing); }
+html[data-skin="partition"] .card[data-step="delivering"] .note { --note: var(--st-delivering); }
 html[data-skin="partition"] .card[data-step="delivered"] .note { --note: var(--st-delivered); }
 html[data-skin="partition"] .card[data-step="rejected"] .note { --note: var(--st-rejected); background: transparent; border: 1.6px solid var(--st-rejected); opacity: .7; }
 html[data-skin="partition"] .card[data-needs-you] .note { box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-human) 20%, transparent); }

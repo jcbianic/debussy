@@ -1,4 +1,4 @@
-"""Proposition 2026-11-03-d10 : la diff d'une carte avant l'atterrissage (`git diff main...improve-<id>`, `source: "branch"`) et les
+"""Proposition 2026-11-03-d10 : la diff d'une carte avant la livraison (`git diff main...improve-<id>`, `source: "branch"`) et les
 retours du Director sur cette diff (`comment`), remis à la session de la carte par `bin/guildery tell`, gardés, puis servis (`card-comments`).
 Le dépôt de l'état factice a une branche `main` et des branches improve-<id> ; `bin/guildery` est un faux qui note son appel."""
 import json
@@ -8,7 +8,7 @@ import subprocess
 import pytest
 from conftest import DAY, HOME, arm, session, signed_cookie, write_credentials
 
-from guildery_gateway import auth, diffs, landing
+from guildery_gateway import auth, delivery, diffs
 from guildery_gateway.state import SOURCE
 
 A1, C1, D1, F1, J1 = (f"{DAY}-{x}1" for x in "acdfj")
@@ -49,7 +49,7 @@ echo "queued $2"
 """)
     FAKE.chmod(0o755)
     diffs._CACHE.clear()
-    landing.forget()
+    delivery.forget()
     yield
     for p in (HOME / ".git", HOME / "code", HOME / "bin", HOME / diffs.COMMENTS_DIR):
         shutil.rmtree(p, ignore_errors=True)
@@ -59,7 +59,7 @@ echo "queued $2"
     else:
         EVENTS.write_text(events)
     diffs._CACHE.clear()
-    landing.forget()
+    delivery.forget()
 
 
 @pytest.fixture(autouse=True)
@@ -113,8 +113,8 @@ def the_line(d, text):
     raise AssertionError(text)
 
 
-# ── la diff avant l'atterrissage ──
-def test_a_card_before_landing_shows_its_branch_against_main(client):
+# ── la diff avant la livraison ──
+def test_a_card_before_delivery_shows_its_branch_against_main(client):
     d = detail(client, J1)["diff"]
     head = git("rev-parse", f"improve-{J1}")
     assert d["source"] == "branch" and d["ref"] == f"improve-{J1} @ {head[:7]}"
@@ -151,7 +151,7 @@ def test_a_branch_moved_since_is_read_again(client):
         git("branch", "-f", f"improve-{J1}", f"improve-{J1}~1")
 
 
-def test_metrics_stay_those_of_a_landed_diff(client):
+def test_metrics_stay_those_of_a_delivered_diff(client):
     assert not any(m["id"] in ("files", "added", "removed") for m in detail(client, J1).get("metrics") or [])
 
 

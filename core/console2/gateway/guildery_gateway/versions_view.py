@@ -1,6 +1,6 @@
 """GET /api/services (extension Guildery) : le commit sur lequel tourne chaque pièce et la pointe de origin/main, pour Instance › Machine › Services.
 
-    gateway  le commit de CODE_ROOT lu UNE fois au démarrage du processus (GATEWAY_COMMIT) : un atterrissage qui n'a pas encore relancé la passerelle
+    gateway  le commit de CODE_ROOT lu UNE fois au démarrage du processus (GATEWAY_COMMIT) : une livraison qui n'a pas encore relancé la passerelle
              ne montre pas le nouveau commit (journal.version() relit à chaque appel, ce n'est pas ça qu'on veut ici) ;
     core     la tête du checkout de l'état (le tick et le cœur lisent le code du checkout à chaque passage) au moment de la lecture ;
     console  le commit de son build, que la console envoie (`?console=<sha>`, CONSOLE_BUILD_ID) : la passerelle ne peut pas le lire, elle le situe seulement ;
@@ -9,7 +9,7 @@
              fetch, pas le direct) ; ni l'une ni l'autre : `source: "none"`.
 
 La relation de chaque commit avec la pointe se lit aux objets locaux seulement (jamais le réseau) : `same`, `ahead` (la pointe est un ancêtre : N commits en avance,
-l'état normal ici, les atterrissages ne sont pas poussés), `behind` (le commit est un ancêtre de la pointe, dont l'objet est connu : N en retard), sinon `unknown`.
+l'état normal ici, les livraisons ne sont pas poussés), `behind` (le commit est un ancêtre de la pointe, dont l'objet est connu : N en retard), sinon `unknown`.
 Lecture seule : aucun fetch, aucune écriture.
 """
 from __future__ import annotations

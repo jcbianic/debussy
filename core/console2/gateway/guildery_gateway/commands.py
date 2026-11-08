@@ -506,7 +506,7 @@ def send_comments(task: str, items: list[dict], card: dict | None, sess: list[di
     home = state_home()
     if (home / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucune reprise"))
-    if card.get("stage") == "landed":
+    if card.get("stage") == "delivered":
         raise Refused(409, refusal("conflict", "carte livrée : un retour sur son diff ouvre un correctif (dépose une idée), pas une reprise"))
     if card.get("stage") not in ("building", "validate"):
         raise Refused(409, refusal("conflict", "pas de construction en cours : aucune session à qui renvoyer ces retours"))

@@ -103,7 +103,7 @@ test("stepAt : remonte au dernier stade et à la dernière phase posés", () => 
   assert.deepEqual(stepAt(FIX.nodes, idx("im1")), { step: "building", phase: "implémentation" });
   assert.deepEqual(stepAt(FIX.nodes, idx("o4")), { step: "framing", phase: "cadrage" });
   assert.deepEqual(stepAt(FIX.nodes, idx("fr")), { step: "awaiting-verdict", phase: "cadrage" });
-  assert.deepEqual(stepAt(FIX.nodes, idx("l2")), { step: "delivered", phase: "atterrissage" });
+  assert.deepEqual(stepAt(FIX.nodes, idx("l2")), { step: "delivered", phase: "livraison" });
   assert.deepEqual(stepAt(FIX.nodes, 0), { step: "framing", phase: undefined });
   assert.deepEqual(stepAt([], 3), {});
 });

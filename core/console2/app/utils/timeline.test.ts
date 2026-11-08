@@ -65,9 +65,9 @@ test("une carte bloquée dit sa raison et ne compte pas le blocage en attente du
 
 test("les signaux de friction se disent avec leur compte ; l'attente longue en toutes lettres", () => {
   const chips = frictionChips(tl({ friction: [{ kind: "refused", count: 4 }, { kind: "held", count: 3 }, { kind: "resume", count: 7 }, { kind: "long_wait", count: 1 }, { kind: "free_text", count: 1 }] }));
-  assert.deepEqual(chips.map((c) => c.text), ["4 atterrissages refusés", "3 pools pleins · 13 min", "7 reprises de session", "Attente du Directeur > 20 min", "1 message hors verdict"]);
+  assert.deepEqual(chips.map((c) => c.text), ["4 livraisons refusées", "3 pools pleins · 13 min", "7 reprises de session", "Attente du Directeur > 20 min", "1 message hors verdict"]);
   assert.equal(chips[0]!.tone, "bad");
-  assert.equal(frictionChips(tl({ friction: [{ kind: "refused", count: 1 }, { kind: "long_wait", count: 2 }] })).map((c) => c.text).join("|"), "1 atterrissage refusé|2 attentes du Directeur > 20 min");
+  assert.equal(frictionChips(tl({ friction: [{ kind: "refused", count: 1 }, { kind: "long_wait", count: 2 }] })).map((c) => c.text).join("|"), "1 livraison refusée|2 attentes du Directeur > 20 min");
   assert.deepEqual(frictionChips(tl()), []);
 });
 
@@ -80,7 +80,7 @@ test("une phase sans friction est repliée sur sa ligne d'agents, la phase en fr
     { type: "architect", label: "Architecte", durationSec: 108, costUsd: 0.29, id: "a", source: "dag" },
     { type: "planner", label: "Planificateur", durationSec: 182, costUsd: 0.38, id: "b", source: "dag" },
   ] });
-  const land = phase("atterrissage", { durationSec: 3720, workSec: 1140, waitSec: 1380, systemSec: 1200, costUsd: 0.42,
+  const land = phase("livraison", { durationSec: 3720, workSec: 1140, waitSec: 1380, systemSec: 1200, costUsd: 0.42,
     lands: [{ at: "2026-11-05T10:05:00Z", outcome: "refused", reason: "test_pytest_passes en échec", code: 3, detail: "bin/test", testsSec: 195 }],
     signals: [{ kind: "refused", at: "2026-11-05T10:05:00Z", label: "test_pytest_passes en échec" }, { kind: "resume", at: "2026-11-05T10:06:00Z", label: "run 6" }],
     waits: [{ start: "2026-11-05T10:06:00Z", end: "2026-11-05T10:12:00Z", kind: "ask", seconds: 347, open: false }] });
@@ -98,7 +98,7 @@ test("une phase sans friction est repliée sur sa ligne d'agents, la phase en fr
   assert.equal(a!.duration, "1 h 02");
   assert.deepEqual(a!.split, { work: 31, wait: 37, system: 32 });
   const refusal = a!.rows.find((r) => r.refusal)!;
-  assert.equal(refusal.text, "Atterrissage refusé : test_pytest_passes en échec");
+  assert.equal(refusal.text, "Livraison refusée : test_pytest_passes en échec");
   assert.equal(refusal.small, "code 3 · bin/test");
   assert.equal(refusal.chip?.text, "3 min 15 s");
   // Le refus n'est pas redit par son signal ; la reprise l'est.
