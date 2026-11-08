@@ -17,7 +17,7 @@ armed card of mode orchestrated whose last verdict is not a close, nor a mother 
      a context (a product card) gets core/prompts/orchestrator-context.md laid over Self's sections (no
      start at all, never the Self prompt, when the context cannot be used) and the permissions PRODUCT_DENY + the product dir
      (its charter's `context` and `permissions`), is a session of that context, and starts only if its context is
-     wired, INKLYNE_DIR a folder and the delta there (else it is held, said once in the journal and tick.log);
+     wired, PRODUCT_DIR a folder and the delta there (else it is held, said once in the journal and tick.log);
   2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are sent to the identity (awaited, key
      `answers-<n>`: a crash between the send and the cursor never relays twice), as one message that says it comes from the
      journal. The journal is the truth: a gesture is written there first, the cursor moves once the message is accepted (it
@@ -29,7 +29,7 @@ armed card of mode orchestrated whose last verdict is not a close, nor a mother 
      counts as a try when 3 delivers it (`nudged`); a `stopped` run is a deliberate gesture, resumed once only by a retry that
      names it (below);
   5. a product card `ready` AND validated by the Director: the engine pushes its branch (the last `build` line's, `<card>-<tag>-...`)
-     once, never forced, and opens a DRAFT PR to the context's pr_target (`gh pr create -R INKLYNE_REPO`), recorded in
+     once, never forced, and opens a DRAFT PR to the context's pr_target (`gh pr create -R PRODUCT_REPO`), recorded in
      runtime/cards/<id>.pr.json (written before the PR call: a failed call retries alone); a branch origin already has with no
      record of ours is not pushed, said once. The engine never merges;
   6. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
@@ -465,11 +465,11 @@ def _wired(p: Pass, ctx: str) -> tuple[str, str, str] | str:
     target, tag = (br.get("pr_target"), br.get("tag")) if isinstance(br, dict) else (None, None)
     if not isinstance(conf, dict) or conf.get("status") != "wired" or not isinstance(target, str) or not target:
         return f"context {ctx} is not wired (status wired and branches.pr_target)"
-    checkout = p.settings.get("INKLYNE_DIR")
+    checkout = p.settings.get("PRODUCT_DIR")
     if not checkout:
-        return f"INKLYNE_DIR is empty (context {ctx})"
+        return f"PRODUCT_DIR is empty (context {ctx})"
     if not Path(checkout).is_dir():
-        return f"INKLYNE_DIR ({checkout}) is not a folder (context {ctx})"
+        return f"PRODUCT_DIR ({checkout}) is not a folder (context {ctx})"
     return checkout, target, tag if isinstance(tag, str) else ""
 
 
@@ -495,21 +495,21 @@ def _deliver(p: Pass, x: Ports, cid: str, j) -> None:
     if not (isinstance(branch, str) and tag and branch.startswith(f"{cid}-{tag}-") and len(branch) <= MAX_BRANCH and BRANCH_SLUG.fullmatch(branch[len(cid) + len(tag) + 2:])):
         return p.log(f"cards: {cid} branch {str(branch)[:120]!r} refused: not of shape {cid}-{tag}-<slug> (a-z, 0-9, -, {MAX_BRANCH} characters at most)")
     if not doc.get("pushed"):
-        if f"refs/heads/{branch}" in x.inklyne.read("ls-remote", "--heads", "origin", branch).replace("\t", " ").split():
+        if f"refs/heads/{branch}" in x.product.read("ls-remote", "--heads", "origin", branch).replace("\t", " ").split():
             if doc.get("refused") != branch:
                 p.log(f"cards: {cid} not pushed: origin already has {branch} and no record says we pushed it")
                 _mail(p, x, cid, "card-delivery", f"carte {cid} : origin a déjà la branche {branch} et rien n'indique que le moteur l'a poussée ; "
                       "ni push ni PR. Le Directeur la retire ou la relie à la carte.")
                 p.write(path, {"refused": branch})
             return
-        if (why := x.inklyne.push(branch, branch, expect=None)) is not None:
+        if (why := x.product.push(branch, branch, expect=None)) is not None:
             return p.log(f"cards: {cid} push of {branch} refused: {why}")
         p.log(f"cards: {cid} branch {branch} pushed")
         doc = {"branch": branch, "target": target, "pushed": True, "at": p.iso()}
         p.write(path, doc)   # before the PR call: a failed call retries the PR alone
     head = next((l.strip() for l in (j.idea or "").splitlines() if l.strip()), cid)
     frames = [e.get("title") for e in x.cards.thread(cid) if e.get("kind") == "frame" and e.get("title")]
-    code, out = x.run(["gh", "pr", "create", "-R", p.settings.get("INKLYNE_REPO") or "", "--draft", "--base", target, "--head", branch,
+    code, out = x.run(["gh", "pr", "create", "-R", p.settings.get("PRODUCT_REPO") or "", "--draft", "--base", target, "--head", branch,
                        "--title", f"{frames[-1] if frames else head}", "--body",
                        f"Carte {cid} du Guildery, validée par le Directeur. PR en brouillon : la fusion reste manuelle."], None)
     url = (out or "").strip().splitlines()[-1:] or [""]

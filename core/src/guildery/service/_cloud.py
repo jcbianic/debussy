@@ -153,7 +153,7 @@ class Cloud:
             return self._improve.watch(id)
         s = o._settings
         poll, timeout = s.number("CLOUD_POLL_S", 120), s.number("CLOUD_TIMEOUT_S", 21600)
-        repo = s.get("INKLYNE_REPO")
+        repo = s.get("PRODUCT_REPO")
         rec = o._record(id)
         t0 = datetime.fromisoformat(rec["started_at"]).timestamp()
         since = datetime.fromtimestamp(t0, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

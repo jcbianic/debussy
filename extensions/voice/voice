@@ -71,7 +71,7 @@ VOICES = ("fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-tom-medium")   # 63 
 GPU_MAX_MIB = 8 * 1024   # another process above this: refuse, never compete with it
 MAX_S = 180              # 3 min (the page stops recording there; 1 s of encoder slack)
 # The Guildery's jargon as initial_prompt: 48 terms recognised out of 56 instead of 36, at no cost (study § 1).
-PROMPT = ("Guildery, inklyne, AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
+PROMPT = ("Guildery, " + os.environ.get("PRODUCT_NAME", "") + ", AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
           "release, rebase, main, stack, pull request, PR, merge, tokens, HTTPS.")
 SPEAK_USAGE = "usage: voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats] < texte"
 IDLE_S = 600             # serve, speak-serve: 10 min without a request, it exits and gives the GPU's memory back

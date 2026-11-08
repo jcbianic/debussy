@@ -306,7 +306,7 @@ def test_authorised_device_writes_unless_the_access_is_cut(client, a1):
     (HOME / "operating").mkdir(exist_ok=True); (HOME / "core/etc").mkdir(parents=True, exist_ok=True)
     (HOME / "operating/remote-devices.json").write_text(json.dumps({"203.0.113.9": "telephone"}))
     h = {**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}
-    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via Discord\n")   # REMOTE OFF
+    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via console\n")   # la coupure de la console
     r = verdict(client, A1, "validate", headers=h)
     assert r.status_code == 403 and "Accès distant coupé" in r.json()["error"]["message"] and written() == []
     (HOME / "operating/REMOTE_HOLD").unlink()   # REMOTE ON : aucune ouverture de plus

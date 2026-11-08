@@ -53,7 +53,7 @@ const log = (...a) => console.error("video:", ...a);
 
 // guildery.conf's values, unless the environment already has them (a session's does).
 const CONF = (() => {
-  const names = ["GUILDERY_HOME", "GUILDERY_CACHE", "PLAYWRIGHT_BROWSERS_PATH"];
+  const names = ["GUILDERY_HOME", "GUILDERY_CACHE", "PLAYWRIGHT_BROWSERS_PATH", "DEMO_EMAIL_DOMAIN"];
   if (names.every(n => process.env[n])) return Object.fromEntries(names.map(n => [n, process.env[n]]));
   const out = execFileSync("bash", ["-c", `. "${CODE}/guildery.conf"; ` + names.map(n => `printf '%s\\0' "$${n}"`).join("; ")],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).split("\0");
@@ -125,11 +125,11 @@ export function context(id, over = {}) {
 export const RELEASE_CONTEXTS = ["desktop-fr-light", "desktop-en-dark", "mobile-fr-dark", "mobile-en-light"];
 
 // A fresh demo account on the stack (POST /debug/test-login, X-Debug-Secret from its env, never
-// printed): demo-<tag>-<context>-<stamp>@inklyne-demo.com. `api(method, path, body)` calls the
+// printed): demo-<tag>-<context>-<stamp>@<DEMO_EMAIL_DOMAIN>. `api(method, path, body)` calls the
 // stack's API as that account (seeding). The tokens are not enumerable: logging it shows no secret.
 export async function demoAccount(st, c, { tag = st.slug, name = "Démo" } = {}) {
   if (!st.env.DEBUG_SECRET) throw new Error(`${st.dir}/env has no DEBUG_SECRET`);
-  const email = `demo-${String(tag).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.id}-${STAMP}@inklyne-demo.com`;
+  const email = `demo-${String(tag).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.id}-${STAMP}@${CONF.DEMO_EMAIL_DOMAIN || "demo.example"}`;
   const r = await fetch(st.api + "/debug/test-login", { method: "POST",
     headers: { "content-type": "application/json", "X-Debug-Secret": st.env.DEBUG_SECRET },
     body: JSON.stringify({ email, name, language: c.lang }) });
@@ -468,8 +468,8 @@ async function selftest(dir) {
       { track: clip("d-fr-light", 1920, 1000, 6, A), label: "Bureau · FR · clair" }, { track: clip("d-en-dark", 1920, 1000, 6, slow), label: "Bureau · EN · sombre" },
       { track: clip("m-fr-dark", 390, 844, 6, noB), label: "Mobile · FR · sombre" }, { track: clip("m-en-light", 390, 844, 6, A), label: "Mobile · EN · clair" }],
       want: [3840, 2160], dur: 2.4 + 3.5 + 3.6 },
-    { layout: "vertical", tiles: [{ track: clip("vertical", 540, 960, 6, A), label: "Inklyne · Journal" }], want: [1080, 1920], dur: 6 },
-    { layout: "vertical", name: "wide", tile: [1920, 1080], tiles: [{ track: clip("wide", 1920, 1000, 6, A), label: "Inklyne" }], want: [1920, 1080], dur: 6 },
+    { layout: "vertical", tiles: [{ track: clip("vertical", 540, 960, 6, A), label: "Product · Journal" }], want: [1080, 1920], dur: 6 },
+    { layout: "vertical", name: "wide", tile: [1920, 1080], tiles: [{ track: clip("wide", 1920, 1000, 6, A), label: "Product" }], want: [1920, 1080], dur: 6 },
   ];
   let ok = true;
   for (const c of cases) {

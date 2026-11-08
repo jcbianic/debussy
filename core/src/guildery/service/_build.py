@@ -42,9 +42,9 @@ AUTO_RULES = ("; entries ending in `/` are directories, the others exact files. 
               "outside these, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n")
 DEPS_RUN = """- Rules: `norms/L5-quality.md` § « Mises à jour de dépendances ». Application code may change: the Director merges this PR.
 1. **Take the bumps.** For each PR above, `git fetch origin <head>` and cherry-pick its commits (`git cherry-pick origin/main..FETCH_HEAD`): no merge commit (L5 Git flow). A lockfile conflict is resolved by regenerating it (`yarn install` in frontend/, `uv lock` in backend/) from the merged manifest, never by hand. Install both sides (`yarn install --frozen-lockfile`, `uv sync`).
-2. **Draft PR at once**, so CI can verify it and the tick knows the lot is taken: push, then `gh pr create -R {INKLYNE_REPO} --draft --base main --head {branch} --label deps` (create the label once if missing: `gh label create deps -R {INKLYNE_REPO} --description "Lot de mises à jour Dependabot"`), no milestone. Title: `⬆️(deps): lot Dependabot {month} (frontend + backend)`.
+2. **Draft PR at once**, so CI can verify it and the tick knows the lot is taken: push, then `gh pr create -R {PRODUCT_REPO} --draft --base main --head {branch} --label deps` (create the label once if missing: `gh label create deps -R {PRODUCT_REPO} --description "Lot de mises à jour Dependabot"`), no milestone. Title: `⬆️(deps): lot Dependabot {month} (frontend + backend)`.
 3. **Fix what breaks**: commit, run `make ci-fast` yourself, read the failures, fix, again. Never weaken a test to make it pass (assertion removed, skip, longer timeout without cause): the review treats it as a blocker.
-4. **Withdraw a bump** whose fix exceeds the L5 size caps (400 added lines, 15 files, lockfiles excluded: count them with `git diff --stat origin/main`), touches a protected path (auth, billing, migrations, infra, AI prompts) or needs a product decision: keep its previous version (manifest and lockfile), and open one issue for it without milestone (`gh issue create -R {INKLYNE_REPO} --label dept:tech --label type:chore`: package, versions, what breaks, why it was withdrawn, the PR it came from).
+4. **Withdraw a bump** whose fix exceeds the L5 size caps (400 added lines, 15 files, lockfiles excluded: count them with `git diff --stat origin/main`), touches a protected path (auth, billing, migrations, infra, AI prompts) or needs a product decision: keep its previous version (manifest and lockfile), and open one issue for it without milestone (`gh issue create -R {PRODUCT_REPO} --label dept:tech --label type:chore`: package, versions, what breaks, why it was withdrawn, the PR it came from).
 5. **Full make ci before the review.** Once ci-fast is green, push, then run `make ci` (E2E, migrations round-trip) on the pushed head of {branch}. Foreground, with the longest bash timeout you have: It can take 2 h and more: wait for it. Green: go on; red: read the failures, fix, ci-fast, push, run it again.
 6. **Ready only on a green make ci** on the PR's head commit: PR body = TL;DR (internal: dependencies, no change for the writer unless a fix changes behaviour), the bumps taken (package, from → to, per side), the fixes made (file, why), the bumps withdrawn with their issue, the make ci result (status, commit sha, finished_at, result path), one line `Remplace #N` per Dependabot PR above. Then `gh pr ready`, label `pr:ready-for-review`. The Director merges it; Dependabot closes its own PRs once main has the versions. Never merge, never close a Dependabot PR."""
 
@@ -75,7 +75,7 @@ def _build(ch: Chantiers, argv: list) -> int:
         ch.err(f"operating/workers.json build.where: « {where} » unknown, local")
         where = "local"
     cloud = ["--cloud"] if where == "cloud" else []
-    ink, repo = cfg.inklyne, cfg.repo
+    ink, repo = cfg.product, cfg.repo
     home = s.get("GUILDERY_HOME") or str(cfg.state)
 
     def sh(*cmd: str, quiet: bool = False) -> "tuple[int, str]":
@@ -128,13 +128,13 @@ def _build(ch: Chantiers, argv: list) -> int:
                 ch.err(f"cut {branch} from origin/main")
         if where != "local":
             cloud_branch(wt, branch)
-        text = (f"Dependency update {branch}: the Dependabot lots of {month} for inklyne\n\n"
+        text = (f"Dependency update {branch}: the Dependabot lots of {month} for the product\n\n"
                 + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
                 + "\n## This run: a dependency lot (overrides the steps above where they differ)\n"
                 + f"- GUILDERY_HOME: {home}\n- Branch: {branch} (worktree: {wt}), the PR head; base branch: `main`\n"
                 + "- No issue, no scope skill; specialists for the fixes: `frontend-dev`, `backend-dev` (builder step 3). "
                   f"The work is these Dependabot PRs onto main:\n{lots}\n"
-                + DEPS_RUN.format(INKLYNE_REPO=repo, branch=branch, month=month) + "\n"
+                + DEPS_RUN.format(PRODUCT_REPO=repo, branch=branch, month=month) + "\n"
                 + (cloud_tail() if where != "local" else ""))
         return ch.with_prompt(text, lambda f: ch._call([str(ch.bin / "guildery"), "spawn", f"deps-{month}", "--item", f"deps-{month}",
                                                        "--cwd", str(wt), "--prompt-file", str(f), *cloud, *rest]))
@@ -213,7 +213,7 @@ def _build(ch: Chantiers, argv: list) -> int:
             spawn_opts += ["--effort", LEVELS[e]]
             ch.err(f"effort {LEVELS[e]} (label {label or 'none'}, réglage {wanted})")
     auto_paths = s.get("AUTO_PATHS")
-    text = (f"Build inklyne #{issue} on {branch} ({specialist})\n\n" + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
+    text = (f"Build product #{issue} on {branch} ({specialist})\n\n" + ch.prompt_path("builder").read_text(encoding="utf-8", errors="replace")
             + f"\n## This run\n- GUILDERY_HOME: {home}\n- Issue: #{issue} ({repo})\n- Branch: {branch} (worktree: {wt})\n"
               f"- Release branch: {release}\n- Specialist: {specialist}\n")
     if delivery:

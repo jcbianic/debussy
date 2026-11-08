@@ -82,7 +82,7 @@ export function relaySettingsHistory(gateway: ConsoleGateway, raw: string | unde
 // Les fichiers qui définissent le board « self », en lecture seule (extension Guildery, passerelle `GET /api/board/{kind}/files` et `/file?path=`).
 // Le kind et le chemin sont validés ici, avant tout appel au cœur ; sans cœur (démo), 404 ; le 404 du cœur (hors liste, refusé) est relayé, une panne devient 502.
 export const BOARD_KIND = "self";
-export const BOARD_FILE_PATH = /^operating\/[a-z0-9][a-z0-9-]*\.(json|ya?ml|md)$/;
+export const BOARD_FILE_PATH = /^core\/etc\/[a-z0-9][a-z0-9-]*\.(json|ya?ml|md)$/;
 const NO_BOARD_FILES = "Cette console n'a pas de fichiers de board réels (données simulées)";
 
 export function relayBoardFiles(coreUrl: string, kind: string, doFetch: typeof fetch = fetch): Promise<Relayed> {

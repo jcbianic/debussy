@@ -1,18 +1,17 @@
 import type { BudgetMode, LineName, PaceName, PaceView, PoolView, ExtensionCommand, SwitchesView, SwitchName } from "../../contract-guildery/switches";
 
 // Les interrupteurs de la v1 (Réglages › Interrupteurs), leurs libellés et ce qui demande une confirmation : la page de la v1 (bridge/console/app.js
-// togglePause, toggleBuild, toggleDiscord) confirme avant de couper la pause et l'orchestre, pas Discord ; la ligne VPN des Extensions confirme sa coupure.
+// togglePause, toggleBuild) confirme avant de couper la pause et l'orchestre ; la ligne VPN des Extensions confirme sa coupure.
 export type SwitchMeta = { label: string; on: string; off: string; cut: string; resume: string; confirm?: string };
 export const SWITCHES: Record<SwitchName, SwitchMeta> = {
   pause: { label: "Pause de la Guildery", on: "En marche : les sessions démarrent.", off: "En pause : rien de nouveau ne démarre, les sessions en cours continuent.", cut: "Mettre en pause", resume: "Reprendre",
     confirm: "Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent)." },
   build: { label: "Orchestre", on: "En marche : les concerts démarrent.", off: "À l'arrêt : aucun concert ne démarre, les conversations continuent.", cut: "Arrêter l'orchestre", resume: "Relancer l'orchestre",
     confirm: "Arrêter l'orchestre ? Aucun concert ne démarre (les sessions en cours finissent) ; les conversations continuent." },
-  discord: { label: "Discord", on: "Allumé : la Guildery écrit sur Discord.", off: "Éteint : les réponses restent dans la console.", cut: "Éteindre Discord", resume: "Rallumer Discord" },
   vpn: { label: "VPN", on: "Ouvert : les appareils autorisés entrent.", off: "Coupé : tout appareil distant est refusé, le LAN entre.", cut: "Couper l'accès distant", resume: "Rouvrir",
-    confirm: "Couper l'accès distant ? Tu seras coupé : rouvre sur le LAN ou par Discord." },
+    confirm: "Couper l'accès distant ? Tu seras coupé : rouvre sur le LAN." },
 };
-export const SWITCH_ORDER: SwitchName[] = ["pause", "build", "discord"];
+export const SWITCH_ORDER: SwitchName[] = ["pause", "build"];
 
 // Ce qui est à l'arrêt pour de bon (la page de la v1, halt()) : la pause du Directeur, ou l'arrêt dur du quota hebdomadaire ; « Reprendre » lève les deux.
 export function haltOf(view: Pick<SwitchesView, "switches" | "hardstop">): { label: string; text?: string; since?: string } | null {

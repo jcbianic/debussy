@@ -11,7 +11,6 @@ export function useSidebarOrchestrator() {
   const cardId = useCardRoute();
   const { gw, cards, contexts, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive } = useConsole();
   const name = computed(() => brandNameOf(gw.snapshot.value));
-  const NuxtLinkC = resolveComponent("NuxtLink");
   const { collapsed: wide, toggle } = useSidebar();
   const nav = useNav();
   // Déconnexion en POST (un site tiers ne peut pas déconnecter) : fetch porte l'Origin, un formulaire sous Referrer-Policy no-referrer porterait `null`.
@@ -69,7 +68,7 @@ export function useSidebarOrchestrator() {
   const secWaiting = (id: string) => sectionWaiting(cards.value, id);
 
   return {
-    openNewTask, cardId, gw, contexts, name, NuxtLinkC, toggle, nav, logout, collapsed, route, running, flow, cur, curBoard,
+    openNewTask, cardId, gw, contexts, name, toggle, nav, logout, collapsed, route, running, flow, cur, curBoard,
     nextShown, scrollTop, waitingTotal, on, inControl, inSettings, section, secHere, secIn, secShown, secToggle, secDot, secWaiting,
   };
 }

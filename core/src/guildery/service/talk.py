@@ -10,7 +10,7 @@ One place for what bin/tick (steps 2 and 2b), bin/conversation, bin/notify's cal
                                   its agent's current conversation, `/new` opens another
   flush()                         bridge/outbox/*.md oldest first: each reply stamped (the session, model,
                                   effort and context of the turn that wrote it), a department's answer to the
-                                  governor copied to its mailbox, then out to the Channel (or filed)
+                                  governor copied to its mailbox, then pushed and filed
   messages()                      every message of the conversations, oldest first
   overview()                      what the Décisions and Conversations tabs list: the open asks (with the
                                   reader's card), the conversations, who can be written to
@@ -24,7 +24,7 @@ running on the same files until they are ported: nothing here asks them to chang
 
 Not here: the agent's turn (bin/converse spawns it, a conversation turn is not a `Sessions.tell`, which
 refuses one), the reader of an ask (bin/brief), and the answers to an ask or a card (the gateway's
-commands write them with `post(meta=...)`). The channel is a port (`repository.channel.Channel`).
+commands write them with `post(meta=...)`). The push is a port (`repository.channel.Channel`).
 """
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ class Message:
                 "release", "channel", "model", "context", "effort", "summary", "summarize", "departments")
         out: dict[str, Any] = {"file": self.file, "who": self.who, "handled": self.handled, "mtime": self.mtime,
                                "inbound": self.inbound, "at": self.at,
-                               "via": m.get("via", "discord" if self.who == "director" else "")}
+                               "via": m.get("via", "console" if self.who == "director" else "")}
         out |= {k: m.get(k, "") for k in keys}
         out |= {"thread": self.thread, "to": self.to, "from": self.sender, "work": m.get("work", "").lower(),
                 "deliverable": [x.strip() for x in m.get("deliverable", "").split(",") if x.strip()],
@@ -98,7 +98,7 @@ class Routed:
 @dataclass(frozen=True)
 class Delivery:
     file: str
-    how: str                 # discord | console | off (Discord off: filed) | kept (the channel refused: tried again next time)
+    how: str                 # console (a console thread) | filed (pushed, then filed in sent/)
 
 
 @dataclass(frozen=True)
@@ -179,14 +179,14 @@ class Thread:
 
 class Talk:
     """The messages of one home. `store` reads and writes it, `settings` gives its paths and flags,
-    `sessions` the turns of the conversations (read, never settled), `channel` where replies go (None:
-    they are filed only), `push` an extra channel every outgoing reply is also given (bin/push),
+    `sessions` the turns of the conversations (read, never settled), `push` the channel every outgoing
+    reply is given (bin/push; None: they are filed only),
     `clock` an aware datetime."""
 
-    def __init__(self, store: StateStore, settings: Settings, sessions: Sessions, channel: Channel | None = None, *,
+    def __init__(self, store: StateStore, settings: Settings, sessions: Sessions, *,
                  home: Path | str, push: Channel | None = None, clock: Callable[[], datetime] | None = None):
         self._store, self._settings, self._sessions = store, settings, sessions
-        self._channel, self._push = channel, push
+        self._push = push
         self._home = Path(home)
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._tf = Threads(store, settings, home=home, clock=self._clock)
@@ -198,19 +198,18 @@ class Talk:
         self._summaries = Path(g("SUMMARIES") or self._home / "memory/log/conversations")
         self._mail = Path(g("MAILBOXES") or runtime / "mailboxes")
         self._asks, self._briefs = self._home / "bridge/asks.md", self._home / "bridge/briefs"
-        self._off = Path(g("DISCORD_OFF_FILE") or self._home / "operating/DISCORD_OFF")
         self._roster = Path(g("ROSTER") or layout.where(self._home, "departments/roster.json"))
         self._act: Optional[Callable[..., None]] = None   # the tick's dry run: acts reported, nothing written
         self._note: Callable[[str], None] = lambda text: None   # the tick's log lines
 
     @classmethod
-    def open(cls, home: Path | str, environ: Mapping[str, str] | None = None, channel: Channel | None = None,
+    def open(cls, home: Path | str, environ: Mapping[str, str] | None = None,
              push: Channel | None = None) -> "Talk":
         """The service on the real adapters: guildery.conf of `home` (the code), the files of the home it names
         (GUILDERY_HOME, the environment's first: the state), its sessions (read only: the agent
-        runner is never started from here). `channel`/`push`: where replies go (none: filed only)."""
+        runner is never started from here). `push`: where replies go (none: filed only)."""
         store, settings, sessions, home = real_parts(home, environ)
-        return cls(store, settings, sessions, channel, home=home, push=push)
+        return cls(store, settings, sessions, home=home, push=push)
 
     # ------------------------------------------------------------------ post
 
@@ -255,11 +254,10 @@ class Talk:
 
     def route(self, *, act: Optional[Callable[..., None]] = None, log: Optional[Callable[[str], None]] = None) -> list[Routed]:
         """bin/tick step 2: every `bridge/inbox/*.md` to `bridge/inbox/to-<id>/`. `to:` outside the roster
-        (and `committee`) is the governor's. A Director message written on Discord turns Discord back on
-        (the flag file goes). With no `thread:` it joins its agent's current conversation (`dept-<id>`);
+        (and `committee`) is the governor's. With no `thread:` it joins its agent's current conversation (`dept-<id>`);
         `/new` as its first word opens `dept-<id>-<Paris stamp>`, and alone it only opens it: the
         message is filed processed and a note goes to the outbox. `log(line)`: what the tick writes in its log for each
-        message (`routed <file> → <to>`, `new conversation <thread>`, `discord back on: the Director wrote there`);
+        message (`routed <file> → <to>`, `new conversation <thread>`);
         `act(*words)`: a dry run, nothing is written, each act is given as the words bin/tick's `act` prints."""
         self._act, self._note = act, log or (lambda text: None)
         try:
@@ -275,12 +273,6 @@ class Talk:
             to = meta.get("to", "").replace('"', "").replace("'", "").replace("@", "")
             if to not in ids:
                 to = "governor"
-            if meta.get("via") == "discord" and self._off.exists():
-                if self._act:
-                    self._act("rm", "-f", self._off)
-                else:
-                    self._off.unlink(missing_ok=True)
-                self._note("discord back on: the Director wrote there")
             thread, new = meta.get("thread", ""), False
             if to != "committee" and not thread:
                 text = re.sub(r"^@[A-Za-z]+[ \t]+", "", body.lstrip("\n"), count=1)
@@ -309,10 +301,8 @@ class Talk:
         Each reply is stamped when it has no `model:` (`session`, `model`, `effort`, `context` of the turn of its
         author in its thread that started before the file), a reply without a thread joins the governor's
         current conversation, a department's answer to the governor goes to its mailbox once (`relayed:`),
-        and then: a console thread (`channel: console`) is filed; so is every reply while Discord is off
-        (flag file or module), after the push; else it is pushed, sent and filed (sent: the channel
-        accepted it, else it stays for the next flush). `log(line)`: the tick's log lines (`relay: …`, `filed <file> (…)`,
-        `sent <file>`); `act(*words)`: a dry run (nothing is written or sent, acts reported as in `route`); `wake(department,
+        and then: a console thread (`channel: console`) is filed; every other reply is pushed (bin/push, his
+        devices), then filed. `log(line)`: the tick's log lines (`relay: …`, `filed <file> (…)`); `act(*words)`: a dry run (nothing is written or sent, acts reported as in `route`); `wake(department,
         thread, session)`: called, once the reply is stamped, for each objection: the caller wakes Product."""
         self._act, self._note = act, log or (lambda text: None)
         try:
@@ -359,21 +349,13 @@ class Talk:
                 self._note(f"filed {f.name} (console thread)")
                 deliveries.append(Delivery(f.name, "console"))
                 continue
-            off = self._off.exists() or "discord" in self._settings.words("MODULES_OFF") or self._channel is None
             if self._act:   # a dry run: what would go out, nothing sent
-                self._act("bin/push" if off else "bin/notify")
+                self._act("bin/push")
             elif self._push is not None:
                 self._push.send(raw)
-            if off:
-                self._move(f, sent)
-                self._note(f"filed {f.name} (discord off)")
-                deliveries.append(Delivery(f.name, "off"))
-            elif self._act or self._channel.send(raw):
-                self._move(f, sent)
-                self._note(f"sent {f.name}")
-                deliveries.append(Delivery(f.name, "discord"))
-            else:
-                deliveries.append(Delivery(f.name, "kept"))
+            self._move(f, sent)
+            self._note(f"filed {f.name}")
+            deliveries.append(Delivery(f.name, "filed"))
         return Flushed(tuple(deliveries), tuple(relayed), tuple(objections))
 
     # -------------------------------------------------------------- messages

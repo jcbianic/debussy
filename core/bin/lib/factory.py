@@ -322,7 +322,7 @@ def _activity(tr: Path | None) -> dict:
 
 
 def _instance_dirs(home: Path, roots: list[Path]):
-    """A cwd → is it this instance's: under a root (GUILDERY_HOME, INKLYNE_DIR)
+    """A cwd → is it this instance's: under a root (GUILDERY_HOME, PRODUCT_DIR)
     or one of its git worktrees, or a sibling worktree of the home (<home>-*).
     Real paths on both sides (macOS: /tmp is /private/tmp)."""
     dirs = set()
@@ -518,7 +518,7 @@ def mail_text(agent: str, name: str, runtime: Path, inbox: Path, n: int = 30) ->
 
 
 def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path, roots: list[Path]) -> dict:
-    """roots: the instance's directories (GUILDERY_HOME, INKLYNE_DIR), whose sessions the Usine shows."""
+    """roots: the instance's directories (GUILDERY_HOME, PRODUCT_DIR), whose sessions the Usine shows."""
     return {
         "host": host_sessions(guildery_sessions, home, roots),
         "tick": _read_json(runtime / "drive/state.json"),

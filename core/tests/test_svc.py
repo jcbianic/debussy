@@ -40,7 +40,7 @@ class Svc(unittest.TestCase):
         self.log.unlink(missing_ok=True)
         return r, calls
 
-    # Linux: exactly the systemctl calls bin/land, bin/console and bin/responder made before.
+    # Linux: exactly the systemctl calls bin/land and bin/console made before.
     def test_linux_restart_is_todays_call_and_its_exit_code(self):
         r, calls = self.svc("Linux", "restart", "guildery-gateway")
         self.assertEqual((r.returncode, calls), (0, [["systemctl", "--user", "restart", "guildery-gateway"]]))
@@ -54,9 +54,9 @@ class Svc(unittest.TestCase):
 
     def test_linux_is_active_returns_systemctls_code_and_state(self):
         for rc in (0, 3):
-            r, calls = self.svc("Linux", "is-active", "--quiet", "guildery-responder", rc=rc)
+            r, calls = self.svc("Linux", "is-active", "--quiet", "guildery-tick", rc=rc)
             self.assertEqual((r.returncode, calls),
-                             (rc, [["systemctl", "--user", "is-active", "--quiet", "guildery-responder"]]))
+                             (rc, [["systemctl", "--user", "is-active", "--quiet", "guildery-tick"]]))
         # bin/console reads the state (a oneshot running is « activating »).
         r, calls = self.svc("Linux", "is-active", "guildery-compact@production.service", rc=3, out="activating")
         self.assertEqual((r.returncode, r.stdout, calls),
@@ -72,14 +72,14 @@ class Svc(unittest.TestCase):
                          (113, [["launchctl", "kickstart", "-k", f"gui/{UID}/app.guildery.gateway"]]))
 
     def test_darwin_is_active_follows_the_agents_state(self):
-        target = f"gui/{UID}/app.guildery.responder"
-        running = "gui/501/app.guildery.responder = {\n\tactive count = 1\n\tstate = running\n}"
+        target = f"gui/{UID}/app.guildery.tick"
+        running = "gui/501/app.guildery.tick = {\n\tactive count = 1\n\tstate = running\n}"
         stopped = running.replace("state = running", "state = not running")
         for out, rc, want, state in ((running, 0, 0, "active\n"), (stopped, 0, 3, "inactive\n"),
                                      ("", 113, 3, "inactive\n")):   # 113: the agent is not loaded
-            r, calls = self.svc("Darwin", "is-active", "guildery-responder", rc=rc, out=out)
+            r, calls = self.svc("Darwin", "is-active", "guildery-tick", rc=rc, out=out)
             self.assertEqual((r.returncode, r.stdout, calls), (want, state, [["launchctl", "print", target]]))
-            r, _ = self.svc("Darwin", "is-active", "--quiet", "guildery-responder", rc=rc, out=out)
+            r, _ = self.svc("Darwin", "is-active", "--quiet", "guildery-tick", rc=rc, out=out)
             self.assertEqual((r.returncode, r.stdout), (want, ""))
 
     def test_a_bad_command_or_an_unknown_system_calls_nothing(self):
@@ -87,17 +87,6 @@ class Svc(unittest.TestCase):
                                     ("Linux", ("start", "a", "b"), 2), ("FreeBSD", ("start", "guildery-tick"), 1)):
             r, calls = self.svc(os_name, *args)
             self.assertEqual((r.returncode, calls), (want, []), args)
-
-
-class ResponderWake(unittest.TestCase):
-    def test_the_prompts_service_commands_are_the_allowed_ones(self):
-        # The responder runs only pre-approved Bash: a service command its prompt names but
-        # bin/responder doesn't allow would be denied (or relayed to the Director).
-        allowed = set(re.findall(r'"Bash\((.*)\)"', (ROOT / "bin/responder").read_text()))
-        spans = re.findall(r"`([^`\n]+)`", (ROOT / "core/prompts/responder.md").read_text())
-        named = [s for s in spans if "svc" in s or "systemctl" in s]
-        self.assertIn("bin/lib/svc start guildery-tick.service", named)
-        self.assertEqual([s for s in named if s not in allowed], [])
 
 
 if __name__ == "__main__":

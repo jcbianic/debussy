@@ -12,7 +12,7 @@ fnmatch pattern (`*` crosses « / »); the first matching path wins. A file of
   bin/lib/layers.py report            JSON: the tracked files (git ls-files) per layer and
                                       per module, the unclassified ones, and the neutrality
                                       debt: the engine's tracked files naming the product
-                                      (PRODUCT_NAME and INKLYNE_REPO of guildery.conf, case
+                                      (PRODUCT_NAME and PRODUCT_REPO of guildery.conf, case
                                       folded), each with its number of such lines
 Exit 2: bad usage, an invalid map or modules.json. Read-only. The tree is the
 one this file sits in (tree()); no Path global points into it (tests/support.py
@@ -122,13 +122,13 @@ def tracked(root: Path) -> list[str]:
 
 
 def terms(root: Path) -> list[str]:
-    """PRODUCT_NAME and INKLYNE_REPO as guildery.conf (and the instance.conf it
+    """PRODUCT_NAME and PRODUCT_REPO as guildery.conf (and the instance.conf it
     sources) set them for this tree, case folded, the empty ones left out."""
     try:
         settings = Settings.load(root, {**os.environ, "GUILDERY_HOME": str(root)})
     except (OSError, ValueError):
         return []
-    return sorted({v.casefold() for v in (settings.get("PRODUCT_NAME"), settings.get("INKLYNE_REPO")) if v})
+    return sorted({v.casefold() for v in (settings.get("PRODUCT_NAME"), settings.get("PRODUCT_REPO")) if v})
 
 
 def naming_lines(file: Path, ts: list[str]) -> int:

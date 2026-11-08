@@ -50,7 +50,7 @@ le login : une session de `CONSOLE_SESSION_H` heures (6 par défaut), la même q
 **Comment un appareil VPN obtient l'accès** : (1) l'autoriser une fois, depuis la console v1 sur le LAN, Réglages › Accès distant
 (ou `REMOTE_DEVICES` dans `guildery.conf`, ou `operating/remote-devices.json`) ; (2) ouvrir
 `http://<nom ou IP de la machine>:3150` et se connecter. Le nom utilisé doit être dans la liste d'hôtes de la v1. La coupure
-d'urgence : `REMOTE OFF` sur Discord ou « Couper » (v1) ; tant qu'elle dure, 403 « Accès distant coupé », jusqu'à `REMOTE ON`
+d'urgence : « Couper » (v1) ; tant qu'elle dure, 403 « Accès distant coupé », jusqu'à « Rouvrir »
 ou « Rouvrir » (console v1 sur le LAN).
 
 **HTTPS (interrupteur `CONSOLE2_TLS`, `off` à la livraison).** `on` : `bin/console2` lit `CONSOLE_TLS_CERT` et `CONSOLE_TLS_KEY` (ceux de `bin/tls`), pose
@@ -68,8 +68,8 @@ la carte (`core/prompts/orchestrator.md` § 9, `AGENTS.md` § Procédure) :
    temporaire, `pnpm install --frozen-lockfile`, `pnpm build` vers `core/console2/.output.new` (une console dev qui tourne
    dans le worktree garde son `.nuxt` et ses `node_modules`). Environ 30 s sur cette machine, pendant lesquelles
    l'ancien build continue de servir. Un build qui échoue est un test rouge : rien n'est fusionné ;
-2. après la fusion, depuis le checkout vivant, `bin/console2 install .worktrees/<slug>` : `core/console2/.output` devient
-   `.output.old`, le build du worktree devient `.output` ;
+2. après la fusion, depuis le checkout vivant, `bin/console2 rebuild` : il construit l'arbre fusionné sous `runtime/console2-build.lock`,
+   `core/console2/.output` devient `.output.old`, le build neuf devient `.output` (un échec laisse `.output` intact) ;
 3. redémarre `guildery-gateway` (si `bin/gateway` ou `core/console2/gateway/` ont changé) puis `guildery-console2` (build neuf,
    `bin/console2` modifié, ou passerelle redémarrée) avec `bin/lib/svc restart`, et vérifie `bin/lib/svc is-active --quiet`.
    Une unité inactive après le restart n'est plus annulée automatiquement : l'agent le dit (`card blocked`), et
@@ -87,7 +87,7 @@ console, quelques secondes (démarrage de `uv run` + Python, de Node, premier ca
 
 Les unités arrivent dans `~/.config/systemd/user/` par des liens vers le checkout vivant, comme les autres
 (`docs/operating/runtime.md`). Le build doit exister avant le premier démarrage. Depuis le checkout vivant :
-`bin/console2 build && bin/console2 install`.
+`bin/console2 rebuild`.
 
 ```sh
 H=/media/jcbianic/FastData/jcbianic/Projets/guildery
@@ -125,7 +125,7 @@ Un mauvais build servi à la main : `mv core/console2/.output core/console2/.out
 && systemctl --user restart guildery-console2`. Une mauvaise livraison se reverte comme un autre commit (`git revert`), la
 livraison suivante reconstruit.
 
-macOS : pas d'équivalent launchd (`core/ops/launchd/` n'a que tick, console, responder, sync, voir `MAPPING.md` § 15) ; sur
+macOS : pas d'équivalent launchd (`core/ops/launchd/` n'a que tick, console, sync, voir `MAPPING.md` § 15) ; sur
 un Mac, `bin/gateway` et `bin/console2` se lancent à la main ; `bin/lib/svc` les voit « non démarrés » et une livraison ne les
 redémarre pas.
 

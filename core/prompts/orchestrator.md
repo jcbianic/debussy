@@ -277,7 +277,7 @@ the absolute worktree and home paths, the slice or the question, the Director's 
 
 After `answer` `validate`: `phase "livraison"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then deliver the change (§ 9) in
-this same run. A card whose `armed` entry carries a `context` (Tempo) is not delivered by you:
+this same run. A card whose `armed` entry carries a `context` (production context) is not delivered by you:
 `say update` « prête, le tick ouvre la PR vers <la base du contexte>, le Directeur la fusionne » instead, and end.
 
 ## 9. After `ready`: delivery
@@ -296,9 +296,8 @@ and with `git -C {{GUILDERY_HOME}}` for the home; the code itself stays `card-im
    moved (another card delivered meanwhile), go back to step 1 and retry: two cards delivering at once is normal. Never `--force`, never `reset`,
    never a merge commit.
 4. **Push** `git -C {{GUILDERY_HOME}} push origin main` when the home has an origin (`git -C {{GUILDERY_HOME}} remote`); no origin, no push.
-5. **Rebuild and restart** what the change touches (`git diff --name-only` of the merge): `core/console2/` → `{{GUILDERY_HOME}}/bin/console2 install .worktrees/improve-{{CARD_ID}}` (puts the build of step 2 in place; the old one stays `.output.old`);
-   console v2 or `bin/lib/` → `{{GUILDERY_HOME}}/bin/lib/svc restart guildery-gateway` and `… guildery-console2`; `bin/responder` →
-   `… guildery-responder`; check each with `{{GUILDERY_HOME}}/bin/lib/svc is-active --quiet <unit>`. The tick and the other `bin/` scripts pick the rest up at their next run.
+5. **Rebuild and restart** what the change touches (`git diff --name-only` of the merge): `core/console2/` → `{{GUILDERY_HOME}}/bin/console2 rebuild` (builds the merged tree and swaps `.output`; a failed build leaves the running one in place; the old one stays `.output.old`);
+   console v2 or `bin/lib/` → `{{GUILDERY_HOME}}/bin/lib/svc restart guildery-gateway` and `… guildery-console2`; check each with `{{GUILDERY_HOME}}/bin/lib/svc is-active --quiet <unit>`. The tick and the other `bin/` scripts pick the rest up at their next run.
 6. **Clean up**: `git -C {{GUILDERY_HOME}} worktree remove .worktrees/improve-{{CARD_ID}}` (never `--force`), then
    `git -C {{GUILDERY_HOME}} branch -d improve-{{CARD_ID}}`.
 7. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} delivered <commit sha, or PR ref>`. Exit 3 « pas prête » means the card is not `ready`
@@ -311,7 +310,7 @@ later step failed (push, restart), say so exactly in the `blocked` reason: the c
 no reset, no editing the home's files by hand). A supervisor or the Director takes over from your `blocked`. For a `ux` card, a commit made
 after the Director's validation to fix a rebase or a test may ask him to validate again: say it in the `update`.
 
-**A card with a `context`** (Tempo) is not delivered by you: after `ready` the tick rebases the card's branch (`<id>-<tag>-<slug>`, in the worktree `card build` printed) on the context's
+**A card with a `context`** (production context) is not delivered by you: after `ready` the tick rebases the card's branch (`<id>-<tag>-<slug>`, in the worktree `card build` printed) on the context's
 base, runs the context's test, pushes that one branch and opens the PR to the base; the Director merges it on GitHub. A conflict or a red test come back
 to you by a message « Engine relay » (the PR itself is told the same way): `card-implementer` fixes it **in the card's worktree**
 (rebase on the base and resolve, or fix the test, test first, commit), then `ready` again and `say update`. You never push, never open or

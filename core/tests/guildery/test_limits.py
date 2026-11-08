@@ -263,20 +263,13 @@ class Modules(unittest.TestCase):
 
 
 class Outside(unittest.TestCase):
-    def test_discord_off_by_flag_or_by_module(self):
-        a = Action("discord")
-        self.assertEqual(allow(a, snap()), Allowed())
-        self.assertEqual(cause(allow(a, snap(flags={"DISCORD_OFF": ""}))), "DISCORD_OFF")
-        self.assertEqual(cause(allow(a, snap(modules_off=frozenset({"discord"})))), "module-off")
-
     def test_remote_hold(self):
         a = Action("remote")
         self.assertEqual(allow(a, snap()), Allowed())
         self.assertEqual(cause(allow(a, snap(flags={"REMOTE_HOLD": "x"}))), "REMOTE_HOLD")
 
-    def test_pause_does_not_touch_discord_nor_remote(self):
+    def test_pause_does_not_touch_remote(self):
         s = snap(flags={"PAUSE": ""})
-        self.assertEqual(allow(Action("discord"), s), Allowed())
         self.assertEqual(allow(Action("remote"), s), Allowed())
 
     def test_unknown_kind_is_refused(self):
@@ -295,7 +288,7 @@ class Names(unittest.TestCase):
     def test_flag_files_are_the_ones_of_guildery_conf(self):
         self.assertEqual(FLAG_FILES["PAUSE"], "operating/PAUSE")
         self.assertEqual(FLAG_FILES["HARDSTOP"], "runtime/quota.hardstop")
-        self.assertEqual(set(FLAG_FILES), {"PAUSE", "HARDSTOP", "NO_BUILD", "NO_IMPROVE", "DISCORD_OFF", "REMOTE_HOLD"})
+        self.assertEqual(set(FLAG_FILES), {"PAUSE", "HARDSTOP", "NO_BUILD", "NO_IMPROVE", "REMOTE_HOLD"})
 
 
 class CardIsUpkeep(unittest.TestCase):

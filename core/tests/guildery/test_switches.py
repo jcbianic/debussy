@@ -106,7 +106,7 @@ class TurnTest(unittest.TestCase):
         return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*") if p.is_file())
 
     def test_a_switch_is_cut_and_restored_like_the_v1_page_does(self):
-        for name, rel in (("pause", "operating/PAUSE"), ("build", "operating/NO_BUILD"), ("discord", "operating/DISCORD_OFF"),
+        for name, rel in (("pause", "operating/PAUSE"), ("build", "operating/NO_BUILD"),
                           ("improve", "operating/NO_IMPROVE")):
             with self.subTest(name):
                 flag = self.home / rel
@@ -122,7 +122,6 @@ class TurnTest(unittest.TestCase):
 
     def test_the_sentences_of_a_gesture_already_made(self):
         for name, on, text in (("pause", True, "déjà en marche : rien n'est en pause"), ("build", True, "l'orchestre est déjà en marche"),
-                               ("discord", True, "Discord est déjà allumé"),
                                ("improve", True, "l'auto-amélioration est déjà en marche")):
             with self.assertRaises(Already) as caught:
                 self.sw.turn(name, on)

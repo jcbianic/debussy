@@ -8,7 +8,7 @@ const { view, error, busy, live, can, act } = useSwitches();
 useHead({ title: computed(() => `${L.switches.page} · ${brandNameOf(gw.snapshot.value)}`) });
 const toast = useToast();
 
-// Un geste grave se confirme sur place (deux temps), comme le confirm() de la page de la v1 ; Discord et les gestes sans risque partent tout de suite.
+// Un geste grave se confirme sur place (deux temps), comme le confirm() de la page de la v1 ; les gestes sans risque partent tout de suite.
 const asking = ref<string>("");
 const halt = computed(() => (view.value ? haltOf(view.value) : null));
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");

@@ -677,7 +677,6 @@
   "tests.test_land.Land.test_no_lock_wait_refuses_at_once_while_held_and_lands_once_free": 1.98,
   "tests.test_land.Land.test_the_judge_and_the_tests_land_like_any_file": 2.18,
   "tests.test_land.Land.test_the_whole_suite_failing_after_the_merge_tells_the_director_and_reverts_nothing": 2.95,
-  "tests.test_land.LandConsole2.test_a_bridge_console_or_lib_change_restarts_the_gateway_and_a_responder_change_does_not": 4.74,
   "tests.test_land.LandConsole2.test_a_console2_change_is_built_before_the_merge_then_swapped_and_restarted": 3.7,
   "tests.test_land.LandConsole2.test_a_console2_inactive_after_the_restart_reverts_the_landing_and_puts_the_old_build_back": 5.65,
   "tests.test_land.LandConsole2.test_a_console2_not_installed_is_not_judged_but_its_build_is_still_checked_and_put_aside": 3.23,

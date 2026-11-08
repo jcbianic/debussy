@@ -44,8 +44,8 @@ test("board : un autre board ou un chemin hors liste, 400 sans aucun appel au c�
     assert.equal((await relayBoardFiles("http://x", kind, doFetch)).status, 400, kind);
     assert.equal((await relayBoardFile("http://x", kind, "core/etc/pipeline.json", doFetch)).status, 400, kind);
   }
-  const hostile = ["", "operating/", "../outside.json", "operating/../guildery.conf", "/etc/passwd", "guildery.conf", "operating/Pipeline.json", "operating/pipeline.txt",
-    "operating/-x.json", "operating/a/b.json", "operating//a.json", "operating\\a.json", "operating/a.json\n", "operating/a.json\u0000", "operating/%2e%2e.json", "operating/a.json?x=1"];
+  const hostile = ["", "core/etc/", "../outside.json", "core/etc/../guildery.conf", "/etc/passwd", "guildery.conf", "core/etc/Pipeline.json", "core/etc/pipeline.txt",
+    "core/etc/-x.json", "core/etc/a/b.json", "core/etc//a.json", "core/etc\\a.json", "core/etc/a.json\n", "core/etc/a.json\u0000", "core/etc/%2e%2e.json", "core/etc/a.json?x=1"];
   for (const path of hostile) assert.equal((await relayBoardFile("http://x", "self", path, doFetch)).status, 400, path);
   assert.deepEqual(urls, []);
 });
@@ -63,8 +63,8 @@ test("board : la liste et le fichier sont relayés tels quels, le chemin encodé
   assert.deepEqual(list.urls, ["http://127.0.0.1:8911/api/board/self/files"]);
   const file = spyFetch(200, { kind: "self", text: "{}" });
   assert.equal((await relayBoardFile("http://127.0.0.1:8911", "self", "core/etc/pipeline.json", file.doFetch)).status, 200);
-  assert.deepEqual(file.urls, ["http://127.0.0.1:8911/api/board/self/file?path=operating%2Fpipeline.json"]);
-  for (const ok of ["operating/a.yml", "operating/a-b.yaml", "operating/0.md"]) assert.equal((await relayBoardFile("http://x", "self", ok, file.doFetch)).status, 200, ok);
+  assert.deepEqual(file.urls, ["http://127.0.0.1:8911/api/board/self/file?path=core%2Fetc%2Fpipeline.json"]);
+  for (const ok of ["core/etc/a.yml", "core/etc/a-b.yaml", "core/etc/0.md"]) assert.equal((await relayBoardFile("http://x", "self", ok, file.doFetch)).status, 200, ok);
 });
 
 test("board : 404 du cœur relayé, panne en 502", async () => {

@@ -2,7 +2,7 @@
 
 Pure rules, no I/O, no clock (the caller passes `now`). One state machine for the two kinds of card
 of the console's board: a Guildery improvement proposal (context "") and a card of a production
-context such as Tempo (context "<id>", its workflow from contexts/<id>.json). The caller fills a
+context such as a production context (context "<id>", its workflow from contexts/<id>.json). The caller fills a
 CardFacts from its files and GitHub; nothing here reads them.
 
 A card is at one Stage (the v1 console's `stage`, with `building` split in two: BUILDING is a running

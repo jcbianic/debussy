@@ -8,7 +8,7 @@ Rules (one copy, here):
   item_for(role)     the item of a session record without a scope: the first
                      `roles` row [regex, item] whose regex matches the start of the role
                      (its {0}, {1} groups filled); None when none.
-  proofs_for(kind)   the proofs of a context (`for`: inklyne, amélioration, release,
+  proofs_for(kind)   the proofs of a context (`for`: product, amélioration, release,
                      notes), or, for an improvement card's kind (ux...), those it owes
                      whatever its framing (`required_kinds`).
 core/etc/proofs.json is the source: bin/console's built-in copy (PROOFS_BUILTIN)

@@ -79,7 +79,7 @@ def test_vpn_client_listed_is_allowed_without_any_opening_and_counted(client):
 
 def test_remote_hold_cuts_a_listed_device_until_removed(client):
     authorise()
-    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via Discord\n")   # REMOTE OFF (bin/responder)
+    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via console\n")   # la coupure de la console
     j = ask(client, VPN).json()
     assert j["allow"] is False and j["reason"] == "closed" and "Accès distant coupé" in j["message"]
     assert ask(client, LAN).json()["allow"] is True   # le LAN n'est jamais coupé

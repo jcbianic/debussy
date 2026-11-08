@@ -37,7 +37,7 @@ def clean(monkeypatch, capsys):
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
     monkeypatch.setattr(auth.session(), "_tries", {})   # chaque test son compteur
-    monkeypatch.setattr(auth, "director_channel", Channel)           # Discord ne part jamais d'un test
+    monkeypatch.setattr(auth, "director_channel", Channel)           # aucun avis ne part d'un test
     monkeypatch.setattr(auth, "_detach", lambda fn: fn())     # l'avis part dans le fil du login
     NOTICES.clear()
     AUTH_FILE.unlink(missing_ok=True)

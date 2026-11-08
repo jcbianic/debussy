@@ -295,9 +295,9 @@ def observe_host(st: dict, log: Log, now: str, workers: int):
 def observe_prs(st: dict, log: Log, now: str):
     """PRs on release branches and release → main: opened, pushed, reviewed by
     the Guildery (verdict), merged, closed. The product's repository is
-    INKLYNE_REPO (guildery.conf, or an instance's instance.conf); empty (an
+    PRODUCT_REPO (guildery.conf, or an instance's instance.conf); empty (an
     instance with no repository yet): no gh call."""
-    repo = conf("INKLYNE_REPO")
+    repo = conf("PRODUCT_REPO")
     if not repo:
         return
     fields = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergedAt,closedAt,createdAt,additions,deletions"

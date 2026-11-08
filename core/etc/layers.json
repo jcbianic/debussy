@@ -7,7 +7,7 @@
     "bridge/inbox/", "bridge/outbox/", "bridge/asks.md", "bridge/briefs/",
     "bridge/archives/", "bridge/meetings/",
     "bridge/conversations/",
-    "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/DISCORD_OFF", "operating/VOICE_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
+    "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/VOICE_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
     "state/", "instance/*/data/", "instance/*/clones/", "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
     "operating/production.json", "operating/skin.json", "operating/imagery/"]},
   {"layer": "instance", "paths": [
@@ -19,7 +19,7 @@
   {"layer": "instance", "paths": ["core/prompts/builder.md", "core/prompts/shaper.md", "core/prompts/video.md"],
    "note": "mixed: the product's prompts (its monorepo, specialists, scope skill, live stacks, brand) around the engine's protocol (one issue, one PR; one video); the engine keeps a generic one when slice 3 moves them"},
   {"layer": "engine", "paths": ["guildery.conf"],
-   "note": "mixed: the engine's settings and the Guildery's own values (the product's checkout and repository, PRODUCT_*, RELEASE_NOTES_URL, the Discord channel) until slice 4 moves them to its instance.conf"},
+   "note": "mixed: the engine's settings and the Guildery's own values (the product's checkout and repository, PRODUCT_*, RELEASE_NOTES_URL) until slice 4 moves them to its instance.conf"},
   {"layer": "engine", "paths": [
     "core/etc/proofs.json",
     "core/prompts/reviewer.md"],

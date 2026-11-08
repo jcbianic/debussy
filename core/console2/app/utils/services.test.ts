@@ -1,12 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICE_UNITS, parseExtensionCommand } from "../../contract-guildery/switches.ts";
-import { consoleBuild, healthProbe, relationText, remoteText, serviceRows, servicesCommand, waitBack } from "./services.ts";
+import { WAIT_BACK_BUILD_TRIES, WAIT_BACK_TRIES, canRebuild, consoleBuild, consoleQuery, healthProbe, lag, relationText, remoteText, serviceRows, servicesCommand, waitBack, waitTries } from "./services.ts";
+import { L } from "./labels.ts";
+import type { ServicesVersions } from "./services.ts";
 
 test("la commande de redémarrage d'une unité est valide pour le contrat", () => {
   assert.deepEqual(servicesCommand("gateway"), { kind: "services-restart", units: ["gateway"] });
   assert.deepEqual(servicesCommand("console2"), { kind: "services-restart", units: ["console2"] });
   for (const u of SERVICE_UNITS) assert.deepEqual(parseExtensionCommand(servicesCommand(u)), servicesCommand(u));
+});
+
+test("la commande de reconstruction : la console seule, build:true, valide pour le contrat", () => {
+  assert.deepEqual(servicesCommand("console2", true), { kind: "services-restart", units: ["console2"], build: true });
+  assert.deepEqual(parseExtensionCommand(servicesCommand("console2", true)), servicesCommand("console2", true));
+  assert.deepEqual(servicesCommand("console2", false), servicesCommand("console2"));   // pas de build:false : la passerelle le refuse
 });
 
 test("les deux unités montrées sont celles de la passerelle, la console d'abord", () => {
@@ -98,4 +106,82 @@ test("le commit de la console envoyé à la passerelle : un SHA seulement", () =
   assert.equal(consoleBuild("abc1234def"), "abc1234def");
   assert.equal(consoleBuild("dev"), undefined);
   assert.equal(consoleBuild(undefined), undefined);
+});
+
+// ── reconstruire : seulement quand le code a changé depuis le build, et que ce build est un SHA ──
+test("canRebuild : vrai seulement avec console.stale === true et un build SHA", () => {
+  const stale = (v: boolean | undefined) => ({ ...view, console: { sha: "aaaaaaa", relation: same, ...(v === undefined ? {} : { stale: v }) } });
+  assert.equal(canRebuild(stale(true), "abc1234def"), true);
+  assert.equal(canRebuild(stale(true), "dev"), false);
+  assert.equal(canRebuild(stale(true), "shots"), false);
+  assert.equal(canRebuild(stale(true), undefined), false);
+  assert.equal(canRebuild(stale(false), "abc1234def"), false);
+  assert.equal(canRebuild(stale(undefined), "abc1234def"), false);   // inconnu : pas de bouton
+  assert.equal(canRebuild({ ...view, console: undefined }, "abc1234def"), false);
+  assert.equal(canRebuild(null, "abc1234def"), false);
+});
+
+test("waitTries : 60 sondes sans reconstruction, 900 avec", () => {
+  assert.equal(WAIT_BACK_BUILD_TRIES, 900);
+  assert.equal(waitTries(false), WAIT_BACK_TRIES);
+  assert.equal(waitTries(true), WAIT_BACK_BUILD_TRIES);
+  assert.equal(waitTries(undefined), 60);
+});
+
+test("waitBack : `failed` vrai au 3e essai arrête l'attente avec \"failed\", après 3 sondes", async () => {
+  const p = probeOf([true]);   // la console n'est jamais tombée : la reconstruction a échoué, rien n'a redémarré
+  let asked = 0;
+  assert.equal(await waitBack(p.probe, p.sleep, 900, () => ++asked >= 3), "failed");
+  assert.deepEqual(p.calls, { probe: 3, sleep: 2 });
+});
+
+test("waitBack : un retour après chute reste « revenu » même avec `failed`, et `failed` faux ne change rien", async () => {
+  const p = probeOf([true, false, true]);
+  assert.equal(await waitBack(p.probe, p.sleep, 10, () => false), true);
+  assert.equal(p.calls.probe, 3);
+  const never = probeOf([true]);
+  assert.equal(await waitBack(never.probe, never.sleep, 3, () => false), false);
+});
+
+test("la requête /api/services porte le build de la console ; sans SHA (dev, démo), aucune requête", () => {
+  assert.deepEqual(consoleQuery("abc1234def"), { console: "abc1234def" });
+  assert.equal(consoleQuery("dev"), undefined);
+  assert.equal(consoleQuery(undefined), undefined);
+});
+
+const viewOf = (o: { source?: "live" | "fetched" | "none"; local?: boolean; console?: number; gateway?: number; core?: number; sha?: boolean }): ServicesVersions => {
+  const piece = (missing: number | undefined) => ({ sha: o.sha === false ? undefined : "abc1234", relation: same, missing });
+  return {
+    remote: { sha: "def5678", source: o.source ?? "live", local: o.local ?? true },
+    gateway: piece(o.gateway), core: piece(o.core),
+    ...(o.console === undefined ? {} : { console: piece(o.console) }),
+  };
+};
+
+test("lag : sans vue, hors ligne, à jour ou en avance, la pastille reste éteinte", () => {
+  assert.equal(lag(null), null);
+  assert.equal(lag(viewOf({ source: "fetched", console: 1, gateway: 3, core: 0 })), null);
+  assert.equal(lag(viewOf({ source: "none", gateway: 3 })), null);
+  assert.equal(lag(viewOf({ console: 0, gateway: 0, core: 0 })), null);
+  const ahead = viewOf({ console: 0, gateway: 0, core: 0 });
+  ahead.core = { sha: "abc1234", relation: { kind: "ahead", count: 4 }, missing: 0 };
+  assert.equal(lag(ahead), null);
+});
+
+test("lag : le retard est le plus grand des trois, même sans la console", () => {
+  assert.deepEqual(lag(viewOf({ console: 1, gateway: 3, core: 0 })), { count: 3 });
+  assert.deepEqual(lag(viewOf({ gateway: 2, core: 5 })), { count: 5 });
+});
+
+test("lag : la pointe absente en local se dit « en retard » sans nombre, sinon rien", () => {
+  assert.deepEqual(lag(viewOf({ local: false })), { count: null });
+  assert.equal(lag(viewOf({ local: true })), null);
+  assert.equal(lag(viewOf({ local: false, sha: false })), null);
+});
+
+test("lag : les libellés de la pastille", () => {
+  assert.equal(L.services.lag(3), "3 commits de retard");
+  assert.equal(L.services.lag(1), "1 commit de retard");
+  assert.equal(L.services.lag(null), "En retard");
+  assert.ok(L.services.lagAria(3).includes("origin/main") && L.services.lagAria(3).includes("Machine"));
 });

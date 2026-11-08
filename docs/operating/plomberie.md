@@ -21,7 +21,6 @@ change.
 | Émetteur | Comment | Où |
 |---|---|---|
 | Minuteur | `guildery-tick.timer` (`OnCalendar=minutely`) démarre `guildery-tick.service`, qui lance `bin/tick` | `~/.config/systemd/user/guildery-tick.{timer,service}` |
-| Répondeur Discord | `bin/lib/svc start guildery-tick.service` quand le Director écrit sur Discord | `bin/responder` (sa liste d'outils permis) |
 | Console | `wake()` : `bin/lib/svc start guildery-tick.service` à chaque écriture du Director | `bin/console` (`def wake`) |
 | Fin de session | à la fin d'un gouverneur, d'un `dept-*` ou d'un `committee` : `bin/tick --followup` | `bin/guildery` (`_finish`) |
 
@@ -39,7 +38,7 @@ attend jusqu'à 5 min. Une étape de plus de 30 s laisse une ligne
 | File | Qui y écrit | Lue par | Ce qui la vide |
 |---|---|---|---|
 | `bridge/inbox/*.md` | la console et le répondeur (le Director), `bin/guildery send --thread` (un agent) | étape **2** route | déplacé dans `bridge/inbox/to-<agent>/` (`to:` du roster ou `committee`, sinon le gouverneur) |
-| `bridge/outbox/*.md` | les sessions (leurs réponses), l'étape 2 (`/new`) | étape **2b** | posté sur Discord ou rangé dans `sent/` |
+| `bridge/outbox/*.md` | les sessions (leurs réponses), l'étape 2 (`/new`) | étape **2b** | poussé (`bin/push`) puis rangé dans `sent/` |
 | `runtime/land/<slug>` | **retirée (2026-11-08)** : `bin/land` et l'étape 2c « land » n'existent plus, plus rien n'écrit ni ne lit ce dossier ; les fichiers restants sont des résidus | aucune | ancien rôle : pas une file : le dernier refus d'une branche (« code tête »). La branche repasse quand sa tête bouge (code 1 : au passage suivant). Branche disparue : résidu, que plus rien ne lit |
 | `runtime/spawn-queue/*.json` | `bin/guildery spawn` (écart `SPAWN_GAP_S`, machine saturée) | étape **4** (`bin/spawn-drain`, aussi à un tick sauté) | le plus ancien démarre, un par passage |
 | `bridge/inbox/to-<agent>/*.md` | l'étape 2 | étape **4b** dispatch, reprise à l'étape 6 | un tour de `bin/converse <agent>` (`bin/committee`) ; les messages du fil passent dans `runtime/to-<agent>.spawned` |

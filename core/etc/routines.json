@@ -5,7 +5,7 @@
     {
       "id": "flake",
       "title": "Supprimer les tests instables",
-      "goal": "Progrès : un test rouge dans un run de ci-fast et vert sur le même code dans un autre (runtime/verify/results/*.json, logs/ci/runs/ d'inklyne) ne l'est plus, par un correctif de sa cause dans le test ou son setup. Mesure : le test répété, seul puis avec ses voisins, avant/après (« instable 3/20 sur main → 0/20 »). Une cause dans le code applicatif devient une issue de release.",
+      "goal": "Progrès : un test rouge dans un run de ci-fast et vert sur le même code dans un autre (runtime/verify/results/*.json, logs/ci/runs/ d'the product) ne l'est plus, par un correctif de sa cause dans le test ou son setup. Mesure : le test répété, seul puis avec ses voisins, avant/après (« instable 3/20 sur main → 0/20 »). Une cause dans le code applicatif devient une issue de release.",
       "category": "Stabilité",
       "enabled": true,
       "priority": "basse",
@@ -93,7 +93,7 @@
         "backend/app/",
         "backend/.importlinter"
       ],
-      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "by": "governor for the Director (2026-10-07 15:01Z)",
       "at": "2026-10-07T17:04:01+02:00"
     },
     {
@@ -108,7 +108,7 @@
         "frontend/app/composables/",
         "frontend/app/utils/"
       ],
-      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "by": "governor for the Director (2026-10-07 15:01Z)",
       "at": "2026-10-07T17:04:01+02:00"
     }
   ]

@@ -99,7 +99,7 @@ class CardJournal:
                  signer: Callable[[str], str | None] | None = None, environ: Mapping[str, str] | None = None,
                  git_for: Callable[[Path], Git] = Git):
         """`environ`: the caller's environment (default: this process's): a supervisor's session writes no Director line.
-        `git_for(checkout)`: the Git of the product's checkout (INKLYNE_DIR), where a context card is built."""
+        `git_for(checkout)`: the Git of the product's checkout (PRODUCT_DIR), where a context card is built."""
         self._home, self._store, self._git, self._git_for = Path(home), store, git, git_for
         self._signer = signer
         self._settings, self._environ = settings, environ
@@ -184,9 +184,9 @@ class CardJournal:
     def build(self, card_id: str) -> Path:
         """The card's worktree, .worktrees/improve-<id> on the branch improve-<id> (made from main, or the branch as it is when
         it exists), once a Go is in the journal; add the `build` line; return the worktree. A context card (a wired context with a
-        `branches.tag` and `pr_target`) is built in the product's checkout instead: $INKLYNE_DIR/.worktrees/<id>-<tag>-<title slug>,
+        `branches.tag` and `pr_target`) is built in the product's checkout instead: $PRODUCT_DIR/.worktrees/<id>-<tag>-<title slug>,
         on that branch cut from origin/<pr_target> after a fetch (nothing pushed); CardRefused 3 when the context is not wired
-        or lacks them, 4 when INKLYNE_DIR is not a folder. The `build` line then carries the absolute worktree."""
+        or lacks them, 4 when PRODUCT_DIR is not a folder. The `build` line then carries the absolute worktree."""
         self._ident(card_id)
         if ctx := card_log.fold(self._entries(card_id)).context:
             return self._build_product(card_id, ctx)
@@ -202,9 +202,9 @@ class CardJournal:
         tag, target = (br.get("tag"), br.get("pr_target")) if isinstance(br, dict) else (None, None)
         if not isinstance(conf, dict) or conf.get("status") != "wired" or not (isinstance(tag, str) and tag and isinstance(target, str) and target):
             raise CardRefused(3, f"{ctx}: not a wired context with a branch tag and a pr_target")
-        checkout = self._settings.get("INKLYNE_DIR")
+        checkout = self._settings.get("PRODUCT_DIR")
         if not checkout or not Path(checkout).is_dir():
-            raise CardRefused(4, f"unavailable: INKLYNE_DIR ({checkout or 'empty'}) is not a folder")
+            raise CardRefused(4, f"unavailable: PRODUCT_DIR ({checkout or 'empty'}) is not a folder")
         title = self._proposal(cid).get("title")
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower() if isinstance(title, str) else "").strip("-")[:40].strip("-") or "card"
         branch = f"{cid}-{tag}-{slug}"

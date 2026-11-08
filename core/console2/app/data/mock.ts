@@ -205,7 +205,6 @@ export const instance = {
   extensions: [
     { id: "github", label: "Forge GitHub", on: true, note: "jcbianic/debussy" },
     { id: "swiftbar", label: "Barre de menu SwiftBar", on: true, note: "plugin installé" },
-    { id: "discord", label: "Canal Discord", on: false, note: "non configuré" },
     { id: "cloud", label: "Builds cloud", on: true, note: "6 sessions max, 20 $ par jour" },
   ],
   stats: { deliveryMin: 17, targetMin: 15, delivered7d: 9, blocked: 1 },

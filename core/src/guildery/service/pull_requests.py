@@ -61,7 +61,7 @@ class PullRequests:
             if not lenient:
                 raise
             blank = Path("")
-            cfg = Config(home=Path(home), state=Path(home), inklyne=blank, repo="", release_branch="", runtime=blank, logs=blank,
+            cfg = Config(home=Path(home), state=Path(home), product=blank, repo="", release_branch="", runtime=blank, logs=blank,
                          inbox=blank, outbox=blank, auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0,
                          catalogue=blank, routine_runs=blank)
             return cls(cfg, github=GhCli(""), git=Git, store=StateStore(cfg.home), environ=env, say=say, conf_error=str(e))

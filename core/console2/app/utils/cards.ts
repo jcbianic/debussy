@@ -10,7 +10,10 @@ const STEP_HINTS: Record<string, string> = {
   framing: "L'agent rédige le cadrage", "awaiting-verdict": "Attend ton go", building: "Une session construit", validation: "Attend ton œil sur l'avant/après", "go-sent": "Go donné : aucune session ne tourne encore", review: "Revue indépendante",
   delivering: "Branche prête ou PR ouverte : rebase, tests, fusion", delivered: "PR fusionnée dans main", rejected: "Refusé au verdict", closed: "Fermée avant la fin",
 };
-const CONTEXT_COLORS: Record<string, string> = { self: "var(--sk-accent)", tempo: "var(--sk-human)", libon: "var(--sk-info)", perso: "var(--sk-human)" };
+// Self is the accent; any other context (declared by the instance) takes a palette colour fixed by its id, so it never changes.
+const CONTEXT_PALETTE = ["var(--sk-human)", "var(--sk-info)", "var(--sk-ink3)"];
+export const contextColor = (id: string): string =>
+  id === "self" ? "var(--sk-accent)" : CONTEXT_PALETTE[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) % CONTEXT_PALETTE.length]!;
 
 const stoppedProp = (c: CardView) => {
   const stopped = cardStopped(c);
@@ -49,7 +52,7 @@ export const stepsOf = (steps: Snapshot["steps"]) => steps.map((s) => ({ id: s.i
 // Un contexte de production peut porter les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub
 // (contract-guildery/production.ts) : repris seulement quand le cœur les sert.
 export const contextsOf = (contexts: Snapshot["contexts"]) => (contexts as ProductionContextView[]).map((c) => ({
-  id: c.id, label: c.label, hint: "", color: CONTEXT_COLORS[c.id] ?? "var(--sk-ink3)",
+  id: c.id, label: c.label, hint: "", color: contextColor(c.id),
   ...(c.steps ? { steps: stepsOf(c.steps) } : {}),
   ...(c.read ? { read: c.read } : {}),
 }));

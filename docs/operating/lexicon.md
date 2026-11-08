@@ -11,7 +11,7 @@ recadrage sur la carte de la série suffit.
 (`max_workers`, `workers_cfg`, `build_off`), sessions `build-*` / `improve-*`,
 `bin/build`, `operating/NO_BUILD`, chemins de `runtime/`, événements
 (`build.off`, `build.on`…), rôles (`builder`, `reviewer` dans le code). Ainsi
-l'historique, les liens Discord, le journal UX et les tests restent valides.
+l'historique, les anciens liens, le journal UX et les tests restent valides.
 
 ## Renommés
 
@@ -29,7 +29,7 @@ l'historique, les liens Discord, le journal UX et les tests restent valides.
 
 | Mot | Pourquoi |
 |---|---|
-| Release, Cadrage, Grill, Revue, Mise au carré, Livraison | partagés avec GitHub et inklyne |
+| Release, Cadrage, Grill, Revue, Mise au carré, Livraison | partagés avec GitHub et le produit |
 | lot | les branches `auto/<date>` |
 | battement | déjà musical |
 | Directeur | le Directeur |

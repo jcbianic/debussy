@@ -300,7 +300,7 @@ class Building(Case):
 
 
 class BuildingAContextCard(Case):
-    """A card of a wired production context is built in the product's checkout (INKLYNE_DIR), from origin/<pr_target>, fetch only."""
+    """A card of a wired production context is built in the product's checkout (PRODUCT_DIR), from origin/<pr_target>, fetch only."""
 
     def sh(self, cwd, *args):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -320,7 +320,7 @@ class BuildingAContextCard(Case):
         (self.home / "contexts/inklyne.json").write_text(json.dumps(doc))
 
     def journal(self, inklyne=None):
-        env = {"INSTANCE_DIR": str(self.home), "INKLYNE_DIR": str(self.clone) if inklyne is None else inklyne}
+        env = {"INSTANCE_DIR": str(self.home), "PRODUCT_DIR": str(self.clone) if inklyne is None else inklyne}
         self.j = CardJournal(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ=env), self.git,
                              clock=lambda: NOW, environ=env)
 

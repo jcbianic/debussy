@@ -29,7 +29,7 @@ CONF = 'SWEEP_MIN_INTERVAL_MIN="5"\nDELIVERY_BASE=""\nBUILD_EFFORT="high"\nRELEA
 
 def config(home: Path, **kw) -> Config:
     base = Config(
-        home=home, state=home, inklyne=home / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+        home=home, state=home, product=home / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
         runtime=home / "runtime", logs=home / "runtime/logs", inbox=home / "bridge/inbox", outbox=home / "bridge/outbox",
         auto_paths=("frontend/tests/", "backend/tests/"), max_app_loc=200, max_total_loc=400, max_files=15,
         catalogue=home / "core/etc/routines.json", routine_runs=home / "memory/log/routines.jsonl")
@@ -146,7 +146,7 @@ class Build(Case):
         self.assertEqual(spawn[-4:], ["--budget", "10", "--effort", "xhigh"])
         self.assertIn("effort xhigh (label effort:large, réglage high)", self.errs)
         prompt = self.calls[-1][1]
-        self.assertTrue(prompt.startswith("Build inklyne #7 on 7-x (frontend-dev)\n\nBUILDER PROMPT\n\n## This run\n"))
+        self.assertTrue(prompt.startswith("Build product #7 on 7-x (frontend-dev)\n\nBUILDER PROMPT\n\n## This run\n"))
 
     def test_the_effort_steps_are_bounded_and_an_explicit_one_wins(self):
         self.build("7", "7-x", "dev", "--effort", "low")

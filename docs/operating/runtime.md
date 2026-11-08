@@ -2,7 +2,7 @@
 
 Implements ADR 0009. The runtime is a thin bash layer around a Python 3.14 package (`core/src/guildery/`, four layers, described in
 `docs/operating/architecture.md`) that runs `claude -p` (Claude Code: every
-session since proposal 2026-10-31-d14, as the Discord responder; omp ran them
+session since proposal 2026-10-31-d14; omp ran them
 from 2026-10-02 until then). State lives in
 `runtime/`, which is gitignored and ephemeral. Durable conversation lives in
 `bridge/` and `memory/`.
@@ -19,19 +19,18 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `bin/tick` | the heartbeat, every minute. Bash gate, zero tokens when idle (see below) **→ Python, in part (being finalised): steps 1 to 4b run in `core/src/guildery/service/heartbeat.py` (entry `api/cli/tick.py`); the pass's flow, its lock and the later steps stay bash.** |
 | `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `claude -p --output-format stream-json --verbose` run (proposal 2026-10-31-d14): `--permission-mode bypassPermissions`, `--add-dir` the home, the Director's own Claude Code layer kept out (`--setting-sources project,local`: none of his `~/.claude/settings.json` hooks, plugins, language or model, nor his `~/.claude/CLAUDE.md`; `--strict-mcp-config`: no MCP server; `--settings '{"autoMemoryEnabled": false}'`: no auto-memory), the repository's own `.claude/` settings and `CLAUDE.md` loaded. Its record `runtime/sessions/<id>.json` holds the Claude `session` id (a new session's is the record's own id: `--session-id`) and `transcript` (`~/.claude/projects/*/<session>.jsonl`), `budget_usd` (Claude Code's `--max-budget-usd`: past it the run ends `failed`, `budget_exceeded` set), `alert_usd` (the watcher estimates the running cost from the stream's messages and `MODEL_PRICES`) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same Claude Code session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before 2026-10-02 are Claude Code's (no `agent`; their id is their session); records `agent: omp` (2026-10-02 to proposal 2026-10-31-d14) are still closed from omp's events (`_finish`), and resuming one starts a new Claude Code session from its omp transcript path and last result **→ Python: `core/src/guildery/service/sessions.py` (+ `api/cli/guildery.py`).** |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) **→ Python: `core/src/guildery/service/ledger.py`, `_usage.py` (+ `api/cli/usage.py`).** |
-| `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only **→ Python: `core/src/guildery/service/notify.py`, `repository/channel.py`.** |
+| `bin/notify` | notifies the Director by Web Push (`bin/push`) and logs a line in `runtime/logs/notify.log`; no mention, no threading, no webhook **→ Python: `core/src/guildery/service/notify.py`, `repository/channel.py`.** |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch> [--agent <id>]` (what a resumed turn missed; that agent's own posts cut at 400 characters, with the file holding the rest), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat **→ Python: `core/src/guildery/service/converse.py`.** |
 | `bin/converse` | `bin/converse <agent> <thread>`: one turn of a Director conversation, resuming the thread's previous session while it is light and recent (see *Conversations*) **→ Python: `core/src/guildery/service/converse.py`.** |
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`core/prompts/builder.md`) **→ Python: `core/src/guildery/service/_build.py`.** |
-| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`core/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under inklyne's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before. A PR whose base is the head of an open PR (not `auto/*`) is a stack floor (proposal 2026-10-28-d1): a `Stack floor` line in the prompt (its review requests no ci-fast, reads the head's ledger only) and the marker `runtime/review-floor/pr<N>` (the PR below), removed by any other review **→ Python: `core/src/guildery/service/_work.py`.** |
+| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`core/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under the product's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before. A PR whose base is the head of an open PR (not `auto/*`) is a stack floor (proposal 2026-10-28-d1): a `Stack floor` line in the prompt (its review requests no ci-fast, reads the head's ledger only) and the marker `runtime/review-floor/pr<N>` (the PR below), removed by any other review **→ Python: `core/src/guildery/service/_work.py`.** |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree **→ Python: `core/src/guildery/service/pull_requests.py` (`size`); the script is now a thin Python launcher (no `.bash`).** |
 | `bin/sweep` | run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start waiting in `runtime/spawn-queue/` with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/guildery spawn` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail. A stack floor turned root (marker `runtime/review-floor/pr<N>`, base now the release) whose head was rewritten is not carried over: sweep starts `bin/pr-review`, whose review requests the ci-fast; sweep never requests one **→ Python (no longer bash-only): `core/src/guildery/service/_work.py`.** |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). A deploy (`up`, `refresh`'s job) runs as a transient service `guildery-stack-*` with the Guildery's environment, never its starter's. See *Live stacks* **→ Python: `core/src/guildery/service/stacks.py`.** |
-| `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/inklyne` (`--reference INKLYNE_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
-| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `INKLYNE_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
+| `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/the product` (`--reference PRODUCT_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
+| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `PRODUCT_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release **→ Python: `core/src/guildery/service/stack_portal.py`.** |
-| `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments **→ Python: `core/src/guildery/service/demo.py`.** |
-| `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
+| `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots)**→ Python: `core/src/guildery/service/demo.py`.** |
 | `bin/passwd` | the console's login (the v2's; the v1 read the same file): asks the identifier (default `director`) and the password twice, hidden (never on the command line), then writes `runtime/console.auth` {user, salt, hash (PBKDF2-SHA256, 300 000 rounds), secret} at once, 0600; a new salt and secret each time, so every device logs in again; the same bytes `bin/console passwd` wrote, either reads the other's. Exit 0 set, 1 refused or given up (nothing written), 2 an argument **→ Python: `core/src/guildery/service/console_login.py`, rule `domain/password.py`; no `.bash` (ported out of `bin/console`).** |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one **→ Python: `core/src/guildery/service/tls.py`.** |
 | `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence; `bin/voice speak-serve` is the console's resident read-aloud worker (JSON lines and PCM frames on stdin/stdout, no port) |
@@ -39,10 +38,8 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console **→ Python: `core/src/guildery/service/converse.py`.** |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals **→ Python: `core/src/guildery/service/_compact.py`.** |
 | `core/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
-| `core/prompts/responder.md` | responder instructions (relay only) |
 | `core/ops/systemd/guildery-.service.d/environment.conf` | the environment of every `guildery-*` service, static, template instance or transient (prefix drop-in, symlinked into `~/.config/systemd/user/guildery-.service.d/`): `PATH` with the machine's Node 24 (Inklyne's `.nvmrc`) and `CI_CORES=1`. The one place the Guildery's Node is set (Director 2026-10-18, ask 4ff04b606e): no unit nor session sets its own. Changed: a transient unit takes it at once, a static one after `systemctl --user daemon-reload` and its restart |
 | `core/ops/systemd/guildery-tick.{service,timer}` | user timer `minutely` (`AccuracySec=5s`), symlinked into `~/.config/systemd/user/`: after a change to the timer, `systemctl --user daemon-reload` (delivering a change does not reload systemd) |
-| `core/ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
 | `core/ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `core/ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
 | `core/ops/systemd/guildery-serve-demo.service` | the demo links (`bin/serve-demo`), `Restart=always` |
@@ -56,24 +53,23 @@ modules and the ports are in `docs/operating/architecture.md`.
 2. Route each Director message of `bridge/inbox/*.md` to its agent's box
    `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
    `committee`). A message without `thread:` joins that agent's current
-   conversation; one starting with `/new` (Discord) opens a new one, and alone
-   it only opens it (a confirmation is posted). A message written on Discord
-   (`via: discord`) removes `operating/DISCORD_OFF`: he is back there.
+   conversation; one starting with `/new` opens a new one, and alone
+   it only opens it (a confirmation is posted).
 2b. Flush `bridge/outbox/*.md`, oldest first by mtime, then move them to
    `outbox/sent/`: each reply is first stamped with its conversation (an ops
    post without one joins the governor's current chat) and the `session:`,
    `model:` and `context:` of the turn that wrote it; `channel: console` replies
-   are only filed, the others go to Discord with the model as a footer, unless
-   `operating/DISCORD_OFF` exists (console switch *Couper Discord*): then every
-   reply is only filed, and direct `bin/notify` posts (stacks, hard-stop) only
-   go to `runtime/logs/notify.log`. This still happens while paused.
+   are only filed (`filed <file> (console thread)`), the others are pushed
+   (Web Push, `bin/push`) then filed (`filed <file>`). Direct `bin/notify` posts
+   (stacks, hard-stop) are a Web Push and a line in `runtime/logs/notify.log`.
+   This still happens while paused.
    A department's answer to the governor (its reply in its permanent thread
    `gov-<id>`, or one with `to: governor` or replying to a governor message) is
    also copied to `runtime/mailboxes/governor/<stamp>-answer-<reply>.md` once
    (`relayed: governor` added to the reply): it wakes the ops run at step 6.
 3. `operating/PAUSE` present → stop here (`paused`); `runtime/quota.hardstop`
    present (step 4 wrote it) → stop here too (`hard-stop`). Both stay until
-   the Director resumes (console *Reprendre*, Discord `RESUME`), which removes both.
+   the Director resumes (console *Reprendre*), which removes both.
    `operating/NO_BUILD` present (console switch *Chantiers*, « usine à
    l'arrêt »; Director 2026-10-03) → steps 1–4b and 6 still run, so the
    conversations (AIOps and AIR repairing the factory included) and the
@@ -299,7 +295,7 @@ and 3' instance-prs (its pass stays due), `bin/compact weekly` and
 `production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
 and `/api/idea` (`later` and `close` stay) and shows a header pill and a frozen
-board (`state.improve_off`). The pause concerns the Guildery board's cards only (journal context `''`, or any context that is not `[a-z0-9]+`; `limits.board_of`): an Inklyne card goes on (the tick's cards step, its `card-<id>` session, the orchestrator's journal lines, Go, reframe and arming, the Director's answers on the gateway); supervision and landing stay held for now. Not concerned: product work on inklyne, conversations,
+board (`state.improve_off`). The pause concerns the Guildery board's cards only (journal context `''`, or any context that is not `[a-z0-9]+`; `limits.board_of`): a product-context card goes on (the tick's cards step, its `card-<id>` session, the orchestrator's journal lines, Go, reframe and arming, the Director's answers on the gateway); supervision and landing stay held for now. Not concerned: product work on the product, conversations,
 governor turns, the nightly `compact daily`. The Director
 lifts it by the switch (`POST /api/improve {off: false}`) or by deleting the file
 (git-ignored, data layer).
@@ -332,7 +328,7 @@ Director tests a release from his own machine (Director 2026-09-26/27):
   `guildery.conf`, restart the portal and stack units, then run on his machine
   the command `bin/stack tunnel` prints (`ssh -N -L 8903:… -L 3200:… …`; it
   lists every stack's port, re-run after a new release appears).
-- **What:** a detached worktree `$INKLYNE_DIR/.claude/worktrees/live-<slug>` at
+- **What:** a detached worktree `$PRODUCT_DIR/.claude/worktrees/live-<slug>` at
   the branch tip, a `nuxt build` (production, like `make qa`; it gets the preview-stack badge's `NUXT_PUBLIC_PREVIEW_STACK_{BRANCH,COMMIT,CHECKLIST}`: release branch, 7-char commit, `runtime/stacks/<slug>/checklist.json` or `[]`), uvicorn without
   reload, DB `live_<release>` on the dev Postgres (`:5334`). The backend reads
   the Director's `backend/.env` for third-party keys (AI, Stripe test, Google)
@@ -356,8 +352,8 @@ Director tests a release from his own machine (Director 2026-09-26/27):
   keeps serving until the new one answers. The pill says « en retard (déployée
   <sha8>) »; the mise au carré shows it as info, a warning only once the final
   make ci is asked on the tip. A commit that failed to deploy is retried only
-  once the branch moves again. Up/failed/removed are posted to Discord without
-  a ping. Merged or deleted releases are torn down (worktree, DB, state).
+  once the branch moves again. Up/failed/removed go through `bin/notify`
+  (Web Push + log). Merged or deleted releases are torn down (worktree, DB, state).
 - **By hand:** `bin/stack up 1.3.10`, `bin/stack down 1.3.10`, `bin/stack rm
   1.3.10`. Logs: `runtime/stacks/<slug>/deploy.log`, `run.log`,
   `runtime/logs/stack.log`. State: `runtime/stacks/<slug>/{env,status.json,deployed}`.
@@ -396,14 +392,14 @@ page's message), with neither hash nor wait,
 until the oldest failure ages out, the right password included (LAN too,
 counted per address; a `login.ok` clears its address). The count is in memory
 (`guildery.api.access.Session`, one per gateway process): a restart forgets it. The
-Director gets a Discord notice (detached `bin/notify`) for each remote
-`login.ok` (`ping: false`) and for each lock, once, when it is set. **Remote
+Director gets a notice (detached `bin/notify`: Web Push + log) for each remote
+`login.ok` and for each lock, once, when it is set. **Remote
 access** (the Freebox's WireGuard VPN, proposal 2026-10-31-d11): an authorised
 device (`REMOTE_DEVICES`, or Réglages › Accès distant on the LAN) gets in at
 any hour, then logs in; any other remote client gets a 403 before the login
-(`remote.refused`). The emergency cut is `operating/REMOTE_HOLD` (Discord
-`REMOTE OFF` or « Couper »): every remote device is refused until Discord
-`REMOTE ON` or « Rouvrir » (LAN only) removes it. **HTTPS** (proposal
+(`remote.refused`). The emergency cut is `operating/REMOTE_HOLD` (console
+« Couper »): every remote device is refused until « Rouvrir » (LAN only)
+removes it. **HTTPS** (proposal
 2026-10-03-d51: the browser's microphone needs a secure context) once `bin/tls`
 has written `CONSOLE_TLS_CERT` and `CONSOLE_TLS_KEY` (default
 `runtime/tls/console.{crt,key}`, signed by a local authority,
@@ -638,7 +634,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   GitHub), the **ledger** (the branch head is a commit touching only
   `docs/architecture/metrics-history.md` and adding a row to it, on a parent
   with a green full `make ci` on a clean tree: `logs/ci/runs/<sha>.full` in
-  any worktree of `INKLYNE_DIR`), the **release notes**
+  any worktree of `PRODUCT_DIR`), the **release notes**
   (`frontend/content/release-notes/v<x.y.z>.md` + `.en.md` present, no commit
   changing more than docs since their last edit; « Les notes couvrent ces
   changements » records his word for those in
@@ -653,7 +649,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   `core/etc/copy-lexicon.json`, in those notes nor in the landings of its
   scope the branch changes since `main`: `bin/lib/copy_lexicon.py`; a hit is
   red with file:line, past releases' notes are not read). The console
-  fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
+  fetches the release branches into `PRODUCT_DIR` at each GitHub read. «
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
   again, re-checks, then `gh pr merge --squash --match-head-commit <head he
   saw>` (a squash, one commit in main, never a merge commit) and leaves the
@@ -713,7 +709,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   « Déposer une idée » arms one, whose session frames the idea
   (`instance/guildery/departments/ops/charter.md` § *Frame an idea* is its schema), asks in the card
   if unclear, then builds it in a worktree that its own agent delivers (AGENTS.md); an
-  idea for a production context (Tempo, Data) is refused, « ce board n'a pas
+  idea for a production context (declared by the instance) is refused, « ce board n'a pas
   encore de chemin orchestré », nothing written. The Director's answers
   (*Go*, *Recadrer*, *Fermer*, a reply to a question) are lines of the card's
   journal, not mail. A card stays *en cours* while its session runs or waits,
@@ -727,13 +723,8 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   console usage log (below), its per-device switches, the aggregates, and
   « Demander des propositions à AIOps » (message `to: ops`, `ux: request`, in
   AIOps's current `dept-ops` conversation).
-- **Conversation**: the governor's main chat, the same as Discord (see below).
-  Its *Discord* switch, or `DISCORD OFF` on Discord (the responder), writes
-  `operating/DISCORD_OFF`: nothing is posted to Discord any more, the replies
-  stay in the console (driving the Guildery from the console at night). The
-  switch again, `DISCORD ON`, or any message he writes on Discord turns it
-  back on. Posts filed meanwhile are not replayed.
-  *Comment ça marche* beside it explains the flow (responder, tick, turn,
+- **Conversation**: the governor's main chat, the Director writes only from the console (see below).
+  *Comment ça marche* beside it explains the flow (tick, turn,
   outbox, publication) in the page.
 - **Chantiers** (header switch beside *En marche / En pause*, Director
   2026-10-03): *En marche / En pause* stops everything, *Chantiers* only the
@@ -759,8 +750,8 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   beside B (scroll in sync at 100 %, « ▶ A et B » starts two videos together),
   « Superposer » wipes capture B over A. Files are served with an ETag and
   byte ranges, so switching back costs nothing and videos seek.
-- **Départements → roadmap**: a head claims an inklyne issue with
-  `gh issue edit N -R jcbianic/inklyne --add-label dept:<id>,roadmap`; its page
+- **Départements → roadmap**: a head claims a product issue with
+  `gh issue edit N -R <product repo> --add-label dept:<id>,roadmap`; its page
   lists it as à venir / en cours / livré (rules: `instance/guildery/departments/README.md` § *Roadmap claims*).
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
@@ -771,7 +762,7 @@ or `release:` in the
 frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
 The only direct writes are `operating/PAUSE` (the kill-switch),
-`operating/DISCORD_OFF` (*Couper Discord*), `operating/NO_BUILD` (*Chantiers*), his merge of a release into `main`
+`operating/NO_BUILD` (*Chantiers*), his merge of a release into `main`
 (*Livraison*) and his launch of a new release (branch and milestone, the trace
 in the cadrage's conversation). Updates are pushed
 (server-sent events) a second or two after any file changes, only when the state
@@ -779,11 +770,10 @@ itself changed (the clock aside); the page patches itself in place, so scroll,
 focus, selection and a playing video survive a push. `?once` loads once
 without the live connection, for headless screenshots. POSTs need the
 `X-Guildery: 1` header and a same-host `Origin`, so another site can't post.
-Discord keeps working in parallel: same inbox, and replies are posted there too.
 
 ### Conversations (governor, departments, releases, cards)
 One machinery for every Director conversation: the governor's main chat
-(Discord + the Conversation tab), each department (the governor is one, first
+(the Conversation tab), each department (the governor is one, first
 in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
 proposal; a proposal's thread `proposal-<id>` is its card's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
@@ -814,15 +804,13 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Who answers.** Sessions carry `thread`, `model_id`, `context_tokens` and
   `context_window` (bin/guildery reads the transcript's last turn when it
   ends). The console shows per conversation the model, the context fill and
-  the cost, and the model of each reply; Discord replies get a `-# model ·
-  contexte N %` footer.
+  the cost, and the model of each reply.
 - **Context warning.** When a turn crosses `CONTEXT_WARN_PCT` (50) of the
-  model's window, a warning is posted in the conversation (Discord too for the
-  main chat), and the console shows a banner with *＋ Nouvelle conversation*.
+  model's window, a warning is posted in the conversation, and the console shows a banner with *＋ Nouvelle conversation*.
   Each reply re-reads the whole history: after the 5-min prompt cache expires,
   a resumed turn re-writes it all to the cache (1.25× input price).
 - **Starting one.** Console: *＋ Nouvelle* in any conversation header, the
-  history lists the older ones. Discord: `/new` (alone, or before the message).
+  history lists the older ones.
   The current conversation is the latest one with activity, not archived.
 - **Model and effort** (🤖 … ⚙ in the header): per conversation, in
   `bridge/conversations/<thread>.json` (`model`: scout|default|slow, `effort`:
@@ -853,7 +841,7 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   due); its summary stays in `memory/log/`, the sessions' cost records stay,
   and a `deleted` tombstone keeps a later conversation of the same id from
   resuming the deleted session. Its attachments go with it.
-- **Attachments** (console only, not Discord): 📎 or drag-and-drop in any
+- **Attachments** (console only): 📎 or drag-and-drop in any
   conversation composer. Each file is sent to `POST /api/upload?name=` (raw
   body, same login and CSRF checks) as soon as it is picked and staged in
   `bridge/inbox/attachments/.staging/<token>/`; the message then names the
@@ -874,7 +862,7 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   message still waits for its turn; the message keeps naming the gone path.
 - Department heads (sonnet, `DEPT_BUDGET_USD`) answer, can ask (asks.md) and
   hand work to the governor; they can't spawn or edit code. Card and release
-  conversations are the governor's (`channel: console`: never on Discord).
+  conversations are the governor's (`channel: console`).
 - The console state carries the 40 most recently active conversations in full
   and an index of all of them (`thread_index`); older ones load on demand
   (`GET /api/thread?id=`).
@@ -914,7 +902,7 @@ is ignored: it expires by itself), and sends the governor the instruction with
 Like PAUSE it is a direct control of the deterministic loop, not an answer.
 Note: a quota hard-stop writes `runtime/quota.hardstop`, apart from `operating/PAUSE`;
 it stays after the weekly reset until the Director resumes (console banner
-« Arrêt de quota »: *Reprendre*, which removes both files; Discord `RESUME`).
+« Arrêt de quota »: *Reprendre*, which removes both files).
 
 ### Chantiers and builders
 **Réglages des chantiers**, at the top of the Usine (the État panel's
@@ -1024,24 +1012,11 @@ rage clicks (≥ 3 on one target within 2 s), errors, and back-and-forth
 (A→B→A within 20 s). Its readers: the Usage sub-tab, AIOps's UX proposals
 (`ux: request`, `instance/guildery/departments/ops/charter.md`) and the weekly retro.
 
-## Responder (inbound Discord)
-For each Director message, the responder either flips `operating/PAUSE`
-(`PAUSE`/`RESUME`; `RESUME` also removes `runtime/quota.hardstop`) or `operating/DISCORD_OFF` (`DISCORD OFF`/`DISCORD ON`, not
-persisted: a Discord message in the inbox would turn it back on), replies with
-`guildery ps` (the literal `status`/`ps`), or
-writes the message to `bridge/inbox/` and starts `guildery-tick.service` right
-away. The governor's reply goes out through `bridge/outbox/` and `bin/notify`,
-posted by the same bot and threaded under the Director's message, typically a
-minute or two later. The responder never posts the outbox itself. It runs without
-the claude.ai connectors (`ENABLE_CLAUDEAI_MCP_SERVERS=false`). Permission prompts
-are relayed to the Director's Discord DM. Its prompt is read at startup:
-`systemctl --user restart guildery-responder.service` after editing it.
-
 ## Everyday use
 ```bash
 bin/usage                                  # week used vs allowed, 5h window
 bin/guildery ps -a                         # what ran / is running, with cost
-bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$INKLYNE_DIR" -- "…"
+bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$PRODUCT_DIR" -- "…"
 bin/guildery stop 575b                     # id prefix is enough
 bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same Claude Code session, cwd, model
 bin/guildery tell 8cea57ea -- "…"           # the Director's way in: now, or when its run ends
@@ -1051,7 +1026,6 @@ bin/guildery logs 575b
 bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
 touch operating/PAUSE                      # kill-switch;  rm it (and runtime/quota.hardstop) to resume
-touch operating/DISCORD_OFF                # nothing posted to Discord;  rm to turn it back on
 touch operating/NO_BUILD                   # usine à l'arrêt: no chantier starts;  rm to relaunch
 touch operating/NO_IMPROVE                 # auto-amélioration suspendue (Director 2026-10-08): its text is the reason; only the Director rm's it
 tail -f runtime/logs/tick.log
@@ -1075,19 +1049,19 @@ still in the engine's tree until the next slices (`docs/operating/instances.md`
 `$INSTANCE_DIR/instance.conf` (`GUILDERY_INSTANCE_CONF` names another path)
 points the engine at an instance's product and brand; `guildery.conf` sources
 it just before the secrets, so every script and the console read it and it
-overrides any value above. Its keys: `INKLYNE_DIR` and `INKLYNE_REPO` (the
+overrides any value above. Its keys: `PRODUCT_DIR` and `PRODUCT_REPO` (the
 product's checkout and GitHub repo; names kept for now), `PRODUCT_NAME` and
 `PRODUCT_PITCH` (how the console's prompts name the product: « le Director
-d'Inklyne (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
+du produit (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
 (the page whose `data-version` marks a release live), `INSTANCE_NAME` and
 `INSTANCE_TAGLINE` (the console's brand and tab title, « Mauricio · powered by
 Debussy »; empty tagline: none). No file: the defaults in `guildery.conf`.
 
 Vocabulary. **Debussy** is the engine: the « cœur » of guildery#1, formerly
 `guildery_core` there (no code of its own yet, so no identifier is renamed).
-**Guildery** is Inklyne's instance of it, **Mauricio** the second; an instance
+**Guildery** is the first instance of it, **Mauricio** the second; an instance
 sets only `INSTANCE_NAME`, the tagline « powered by Debussy » is the default.
-`inklyne/.debussy/` is something else: the folder the former Debussy tool left
+`<product>/.debussy/` is something else: the folder the former Debussy tool left
 in the product; it does not change, stays the L1 strategy source
 (`instance/guildery/norms/L2-priorities.md`, `README.md`) and is not the engine.
 
@@ -1126,7 +1100,7 @@ an optional `roles` object that sets, for that board only, what a role runs on:
 - **Reading**: `GET /api/roles` (console v2, `core/console2/MAPPING.md` § 31) serves each
   value with its source and its state per board: inherited, overridden, disabled
   here, disabled by the template, re-enabled here. A board whose `status` is
-  `declared-not-wired` (Tempo and Data today) is shown with its overrides, never
+  `declared-not-wired` (an instance's contexts) is shown with its overrides, never
   as applied: while no launch passes a board (`LAUNCH_PASSES_BOARD` in
   `service/role_settings.py`, false), every board's overrides are `applied: false`
   with « aucun lancement ne passe encore ce board », and the page says they have no
@@ -1136,55 +1110,10 @@ an optional `roles` object that sets, for that board only, what a role runs on:
 Adopting the engine in a fork, its `.gitattributes`, the Mac and updates from
 the Guildery: `docs/operating/instances.md`.
 
-## Secrets
-- `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"` (fallback when the bot post fails)
-- `~/.claude/channels/discord/.env` (written by `/discord:configure`): `DISCORD_BOT_TOKEN=…`. `bin/notify` sources it itself, so sessions never inherit the token.
-- `~/.claude/channels/discord/access.json`: allowlist + channel opt-ins (`/discord:access`)
-- The channel id (`DISCORD_CHANNEL_ID`) is not a secret: `guildery.conf`.
-
-## Discord setup (one-time)
-1. Create a private server with a `#guildery` channel. Turn on Developer Mode
-   (User Settings → Advanced) so you can copy IDs.
-2. **Webhook (outbound):** `#guildery` → Edit Channel → Integrations → Webhooks →
-   New → Copy URL → paste it into `secrets.env`. Check with `bin/notify "hello"`.
-3. **Bot (inbound):** in the Developer Portal, create an app. Under Bot, enable
-   *Message Content Intent*, turn *Public Bot* off, then Reset Token. Under OAuth2
-   → URL Generator, pick scope `bot` with View Channels, Send Messages, Send
-   Messages in Threads, Read Message History, Attach Files and Add Reactions.
-   Open the generated URL to add the bot to the server.
-4. Run `bin/responder` in a terminal, then:
-   `/discord:configure <token>`, restart `bin/responder`, DM the bot,
-   `/discord:access pair <code>`, `/discord:access policy allowlist`,
-   `/discord:access group add <#guildery channel id> --no-mention --allow <your user id>`.
-   Quit. (Equivalent without pairing: write `access.json` directly with
-   `dmPolicy: "allowlist"`, your user ID in `allowFrom`, and the channel under
-   `groups` with `requireMention: false`; the server re-reads it on every message.)
-5. `systemctl --user enable --now guildery-responder.service`.
-   To attach: `tmux -L guildery attach -t responder` (detach with `C-b d`).
-
 ## Known v0 limits
 - The quota endpoint is undocumented (it's what Claude Code's `/usage` reads).
   If it changes, `bin/usage` reports "unknown" and pacing stops being enforced.
 - **Governor can spawn work since 2026-09-26 09:42** (Director lifted the
   no-repo-write rule): it edits/tags PRs, merges, and spawns builder/reviewer
-  sessions in inklyne. `bin/sweep` (added same day) feeds it stalled PRs; since
+  sessions in the product. `bin/sweep` (added same day) feeds it stalled PRs; since
   2026-09-27 the drive/digest wakes make it start work and report on its own.
-- **Responder live since 2026-09-25** (org channels now allowed). Before that it
-  was parked, see `memory/journal/2026-09-24.md`. The plugin stays **disabled at
-  user scope**; `bin/responder` enables it via `--settings`. Every enabled copy
-  logs into the bot gateway, so enabling it globally would make every session
-  (builders, reviewers, your own) ack Director messages and hold Discord tools.
-- The responder is not in `runtime/sessions/`: it is interactive, so it does not
-  report cost. `@dept` messages go to the inbox with `to: <dept>`; bin/tick
-  routes them to that head's current conversation.
-- **Plugin death is silent.** If the Discord MCP server exits (e.g. login fails),
-  `claude` keeps running without a channel and the unit stays `active`, so
-  `Restart=` never fires. Symptom: no reply to Director messages, no
-  "Channels (experimental)" banner in the pane, no `bun server.ts` under
-  `claude`. Log: `~/.cache/claude-cli-nodejs/<cwd>/mcp-logs-plugin-discord-discord/`.
-  Fix: `systemctl --user restart guildery-responder.service`. The boot-time
-  case (DNS not up yet: user units cannot wait on `network-online.target`) is
-  handled by `bin/responder`, which waits for `discord.com` to resolve.
-- Governor replies reach Discord when the governor ends (claude -p start + one
-  run, usually 1–2 min). The responder's own `status` replies are not persisted,
-  so the governor does not see them in the conversation.

@@ -54,7 +54,7 @@ class Case(unittest.TestCase):
         self.fake = Fake()
 
     def transcripts(self, **kw):
-        return Transcripts(self.omp, self.claude, self.cache, run=self.fake, proc=self.root / "no-proc", pid=1234,
+        return Transcripts(self.omp, self.claude, self.cache, run=self.fake, proc=self.root / "no-proc", pid=1234, product="inklyne",
                            which=lambda n: "/usr/bin/rsync", **kw)
 
 
@@ -94,7 +94,7 @@ class Relocate(Case):
             if proc.startswith("301"):
                 self.assertEqual(r.code, 75)
                 self.assertIn("sessions running, nothing moved:\n301 omp --resume x", r.err)
-                self.assertIn("Pause the tick, stop guildery-responder", r.err)
+                self.assertIn("Pause the tick", r.err)
             elif proc.startswith("302"):
                 self.assertEqual(r.code, 0, "a __omp_ helper writes no transcript")
                 for p in (self.omp / "sessions", *(self.claude / "projects").iterdir()):   # undo, for the next one
@@ -138,8 +138,8 @@ class Refusals(Case):
         self.assertFalse((self.omp / "sessions").is_symlink())
         self.assertEqual((self.omp / "sessions/a/t.jsonl").read_text(), "omp transcript")
 
-    def test_ours_is_a_guildery_or_inklyne_slug(self):
-        self.assertEqual([ours(s) for s in ("-home-me-guildery", "-x-inklyne-live", "-home-me-other", "guildery")], [True, True, False, False])
+    def test_ours_is_a_guildery_or_product_slug(self):
+        self.assertEqual([ours(s, "inklyne") for s in ("-home-me-guildery", "-x-inklyne-live", "-home-me-other", "guildery")], [True, True, False, False])
 
 
 if __name__ == "__main__":

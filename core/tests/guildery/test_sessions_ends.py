@@ -17,7 +17,7 @@ from tests.guildery.test_sessions import CONF, Case  # noqa: E402
 
 EXTRA = '''CONTEXT_WARN_PCT="50"
 THREAD_AGENT_MAX="2" GOV_THREAD_MAX="2"
-INKLYNE_DIR="/inklyne" INKLYNE_REPO="o/inklyne"
+PRODUCT_DIR="/inklyne" PRODUCT_REPO="o/inklyne"
 '''
 
 

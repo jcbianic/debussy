@@ -84,7 +84,7 @@ def _workers(x: Ports) -> int:
 
 def snapshot_body(p: Pass, x: Ports, workers: int, pace: str) -> str:
     """What the governor is handed with a digest, a drive or an auto mail (without its trailing newline)."""
-    repo = p.settings.get("INKLYNE_REPO")
+    repo = p.settings.get("PRODUCT_REPO")
     cap = p.settings.get("DRIVE_MAX_WORKERS")
     out = [f"Snapshot (bash, {p.clock().astimezone(timezone.utc).strftime('%F %H:%M')} UTC): {workers} chantiers running (cap {cap}). Quota: {pace}.\n"]
     out += [f"    {line}\n" for line in x.sessions.ps(workers=True)]
@@ -425,7 +425,7 @@ def drive(p: Pass, x: Ports) -> None:
     elif rc == "0" and workers < cap and p.tick_at >= drive_due:
         p.touch(d / "drive.check", p.tick_at)
         body = snapshot_body(p, x, workers, pace)
-        repo = g("INKLYNE_REPO")
+        repo = g("PRODUCT_REPO")
         if p.dry:
             p.act(_ACT_ISSUES.format(repo=repo))
             issues = ""

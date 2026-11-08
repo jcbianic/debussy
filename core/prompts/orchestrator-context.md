@@ -41,7 +41,7 @@ above replace the Guildery's test script, this product's CLAUDE.md replaces its 
 
 {{PROTECTED}}
 
-- Never ask a design question: a Tempo card is `process` and has no conception phase in this version (never `design`).
+- Never ask a design question: a context card is `process` and has no conception phase in this version (never `design`).
 - Never wait by looping or polling (`sleep`, watching a file, asking again): **when the Director has to answer, the run
   ends.** The engine restarts you when he answers.
 - Never commit after you asked for the validation, except to fix a refusal of the Director (§ 3's table).
@@ -105,11 +105,11 @@ Each Director's answer is copied verbatim into the brief (question id, option la
 reply raised that question: sub-agents have no session, nothing is sent to them directly, the orchestrator is the only relay.
 
 Then **you merge them into ONE proposal**, in the exact schema of `{{GUILDERY_HOME}}/docs/operating/card-framing.md`
-§ *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process` (the only kind of a Tempo card in this version);
+§ *Frame an idea* (read it): `id` = `{{CARD_ID}}`; `kind` `process` (the only kind of a context card in this version);
 `scope` `instance` (never `core`, never `module:<id>`); `theme` = the closest id of
 `{{GUILDERY_HOME}}/core/etc/improvement-themes.json` (the framing is refused without one: choose by each theme's `scope`);
-`proof` chosen from `{{GUILDERY_HOME}}/core/etc/proofs.json`: the product types, those whose `for` holds `inklyne`
-(`for: inklyne`), each by its `when`; **`tests-verts` always**; `files` the exact files the change touches, in the
+`proof` chosen from `{{GUILDERY_HOME}}/core/etc/proofs.json`: the product types, those whose `for` holds `product`
+(`for: product`), each by its `when`; **`tests-verts` always**; `files` the exact files the change touches, in the
 product's repository (never the Guildery's console v1); texts in **French**, one line each, numbers first, within the
 limits of the charter. No verifiable number: « non mesuré: … ». Never invent evidence.
 
@@ -118,7 +118,7 @@ screen, which of two behaviours). 2 to 4 options, one recommendation; ids `[a-z0
 card: a reframe's `questions` never repeats an answered id. The rest of the framing **applies your recommendation**. A doubt you can settle by reading the code is not a
 question. An idea too vague to name its files: ask nothing in prose, frame the closest reading as a question.
 
-**Design**: never set `"design"` in a Tempo framing: there is no conception phase in this version.
+**Design**: never set `"design"` in a context framing: there is no conception phase in this version.
 
 Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (create the folder), then
 `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
@@ -158,7 +158,7 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    (you create and remove this worktree: the implementer cannot run `git worktree`), only if `git -C <worktree> worktree list`
    does not already show it (after a restart it does: reuse it). Steps 3 to 5 then hold for two candidates. The first brief
    of each worktree has its implementer run the context's prepare command there first.
-2. **Conception**: none on a Tempo card (no `design`): go to the plan.
+2. **Conception**: none on a context card (no `design`): go to the plan.
 3. `phase "plan"`; `Agent` **`card-planner`** with `model: "opus"`, the framing JSON
    (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`), the Director's answers, the worktree path, the rules (the
    product's CLAUDE.md, the commands, the never list and the protected paths, as in the brief below). Then `say plan`: the slices in **10 lines at most**.

@@ -20,11 +20,10 @@ ou `"<façon>:<quoi>"`, la façon étant l'une de :
 
 `faults(entrée)` liste ce que le contrat d'une entrée a de faux (absent, verbe manquant ou inconnu, façon inconnue, quoi vide) ; `[]` = sain.
 
-## Les 4 extensions (telles que `modules.json` les déclare)
+## Les 3 extensions (telles que `modules.json` les déclare)
 | id | install | uninstall | turn | configure | diagnose | status |
 |---|---|---|---|---|---|---|
 | `voix` | `command:bin/voice setup` | `command:bin/voice remove` | `flag:VOICE_OFF` | `null` | `command:bin/voice status` | `command:bin/voice status` |
-| `discord` | `null` | `null` | `flag:DISCORD_OFF` | `null` | `null` | `null` |
 | `vpn` | `command:bin/tls` | `null` | `flag:REMOTE_HOLD` | `conf:REMOTE_DEVICES LAN_NET` | `file:runtime/remote.json` | `file:runtime/remote.json` |
 | `gestion-horaires` | `null` | `null` | `null` | `null` | `null` | `null` |
 

@@ -5,7 +5,7 @@ Answer to ask « Gate e2e des releases »: no remote CI, everything local.
 reserved for the end of a release. Since 2026-10-04 (proposal 2026-10-04-d3, below) it runs
 through the same queue, `bin/verify release <x.y.z>`; agents still never run it by hand.
 
-## Measured today (inklyne `logs/ci/runs/*.fast`, all worktrees, 2026-09-28 → 10-02)
+## Measured today (the product `logs/ci/runs/*.fast`, all worktrees, 2026-09-28 → 10-02)
 - 59 runs: min 283 s, median 355 s, p90 520 s, max 680 s; 22 red.
 - Median run, per check (s): pytest 156, vitest 149, vue-tsc 86, eslint 83, pyright 19,
   i18n 13, race guards 11, migration heads 7. Backend and frontend already run in
@@ -65,7 +65,7 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   (prints the id and the result path); agents use `--wait` (exit 0 green, 1 red, 2 refused
   at once, 3 not verified).
 - `worker`: flock on `runtime/verify/slot.lock`, FIFO over `runtime/verify/queue/`, takes
-  `/tmp/inklyne-pg-tests.lock` (a blocking flock in the worker, at most 7200 s,
+  `$PRODUCT_PG_LOCK (default /tmp/product-pg-tests.lock)` (a blocking flock in the worker, at most 7200 s,
   `LOCK_WAIT_MAX_S`), then runs `make ci-fast` (`NODE_OPTIONS=--max-old-space-size=8192`) in
   the worktree, make and its children holding the lock by inheriting its fd (as under
   `flock(1)`), then writes `runtime/verify/results/<id>.json`: sha, status, duration, wait,
@@ -91,14 +91,14 @@ Director, « à la main » for a shell without a Guildery session) and the load.
 - **make ci** (`mode: full`): run by the queue as a release's final gate (`bin/verify
   release`, below: `source: run`, its requester, a profile), or by hand. `bin/verify
   import-full`, called by `bin/tick` each pass, copies every new
-  `logs/ci/runs/<sha>.full` of any inklyne worktree into `results/full-<sha>-<date>.json`
+  `logs/ci/runs/<sha>.full` of any product worktree into `results/full-<sha>-<date>.json`
   (`source: ledger`, `requester: director`; result, branch, duration, dirty, checks in
   failure, facts) so it outlives the worktree; the file's mtime is the run's end.
 - **Targeted** (`mode: targeted`): an agent's pytest or vitest, run as
   `$GUILDERY_HOME/bin/testrun -- <command>` (builder, reviewer, release-reviewer briefs).
   Not queued: targeted runs stay parallel. For any pytest and the full vitest suite
   (vitest or `yarn test` with no file or path argument) testrun takes
-  `/tmp/inklyne-pg-tests.lock` itself (`wait_s` = time waiting for it) and sets
+  `$PRODUCT_PG_LOCK (default /tmp/product-pg-tests.lock)` itself (`wait_s` = time waiting for it) and sets
   `NODE_OPTIONS=--max-old-space-size=8192`; it streams the output, exits with the command's
   code (128+N when a signal N killed it), and records requester (`GUILDERY_SESSION_ID`),
   branch, sha, PR (gh, best effort), command (200 characters), exit_code, duration, profile,
@@ -171,7 +171,7 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   dropped first. A run of the release already queued or running is answered with its id.
 - Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
   commit (`stale`); runs `bin/ci-prep` (below; until d16 a bare `yarn install
-  --frozen-lockfile --ignore-engines`), takes `/tmp/inklyne-pg-tests.lock` (at most 7200 s), then
+  --frozen-lockfile --ignore-engines`), takes `$PRODUCT_PG_LOCK (default /tmp/product-pg-tests.lock)` (at most 7200 s), then
   `make ci` holding it, killed 7200 s after the lock is taken.
 - **green** (exit 0 and this run's `logs/ci/runs/<sha>.full` says green, dirty false):
   commits `docs/architecture/metrics-history.md` alone, `chore(metrics): make ci <sha8>
@@ -239,7 +239,7 @@ the bare `yarn install`; it can be run by hand. Steps, in order, the first failu
   integrity) → `yarn cache clean <package>` (the package from the registry URL) and one more
   try, `réparé` if it passes. The mutex only serialises installs that pass it (the chantiers'
   don't) [INFERENCE]: the clean-and-retry covers the rest.
-- **postgres**: inklyne's `scripts/ensure-db.sh` answers (the same script `ci.sh`'s preflight
+- **postgres**: the product's `scripts/ensure-db.sh` answers (the same script `ci.sh`'s preflight
   calls; here a failure is named before make ci starts).
 - **playwright**: the browsers this worktree's Playwright needs are installed
   (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `/opt/pw-browsers/chromium` when `ci.sh` would use
@@ -370,5 +370,5 @@ And there were two orders: `bin/verify`'s (release, deps, auto, ci-fast) and
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button
-for the release run; inklyne's Makefile still says `make ci` is not for an agent session
+for the release run; the product's Makefile still says `make ci` is not for an agent session
 (the queue worker is a script; the line stays until a product PR).

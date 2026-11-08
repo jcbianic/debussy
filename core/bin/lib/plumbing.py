@@ -20,7 +20,7 @@ bin/tick; --no-systemd skips it). Of a message it keeps its file name, date,
 
 The queues, with the step of bin/tick that reads each one:
   bridge/inbox/*.md            2   route to bridge/inbox/to-<id>/
-  bridge/outbox/*.md           2b  to Discord, or filed in sent/
+  bridge/outbox/*.md           2b  pushed to his devices, and filed in sent/
   runtime/land/<slug>          2c  a branch's last landing refusal, "<code> <head>";
                                    its branch gone, residue: counted, never waiting
   runtime/spawn-queue/*.json   4   a chantier start held (bin/spawn-drain)
@@ -208,14 +208,14 @@ def queues(home: Path, now: float, running: list[dict]) -> list[dict]:
         to = (h.get("to") or "").translate(str.maketrans("", "", "\"'@"))
         its.append(item(home, p, now, f"routé à l'étape 2 vers to-{to if to in ids else 'governor'}/"))
     out.append(queue("inbox", "Messages non routés", "bridge/inbox/*.md",
-                     ["console (le Director)", "répondeur Discord (le Director)", "bin/guildery send --thread (un agent)"],
+                     ["console (le Director)", "bin/guildery send --thread (un agent)"],
                      "2", "bin/tick route vers la boîte de l'agent", its))
 
     # 2b. Outbound.
-    its = [item(home, p, now, "part à l'étape 2b (Discord, ou rangé dans sent/)") for p in files(home / "bridge/outbox", "*.md")]
+    its = [item(home, p, now, "part à l'étape 2b (push, puis rangé dans sent/)") for p in files(home / "bridge/outbox", "*.md")]
     out.append(queue("outbox", "Réponses à poster", "bridge/outbox/*.md",
                      ["les sessions (réponses)", "bin/tick étape 2 (/new)"],
-                     "2b", "bin/tick : Discord ou console", its))
+                     "2b", "bin/tick : push et rangement", its))
 
     # 2c. Landing refusals. A refusal whose branch is gone is
     # residue: bin/tick only reads runtime/land/<slug> for an existing improve-* branch.
@@ -376,14 +376,14 @@ def systemd_view(home: Path, now: float) -> dict:
         return {"read": False, "why": "les unités guildery-tick ne font pas tourner le bin/tick de cette home"}
     timer = unit_show("guildery-tick.timer", ["ActiveState", "LastTriggerUSecMonotonic"]) or {}
     other = {u: (unit_show(f"guildery-{u}.service", ["ActiveState"]) or {}).get("ActiveState")
-             for u in ("responder", "console")}
+             for u in ("console",)}
     start, end = mono(svc.get("ExecMainStartTimestampMonotonic")), mono(svc.get("ExecMainExitTimestampMonotonic"))
     ended = bool(start and end and end >= start)
     return {"read": True, "timer_active": timer.get("ActiveState"), "timer_last": iso(mono(timer.get("LastTriggerUSecMonotonic"))),
             "service_state": svc.get("ActiveState"), "service_start": iso(start),
             "service_end": iso(end) if ended else None, "service_s": int(end - start) if ended else None,
             "service_running_s": int(now - start) if start and not ended else None,
-            "responder": other["responder"], "console": other["console"]}
+            "console": other["console"]}
 
 
 def tick_log(home: Path, now: float) -> dict:
@@ -483,9 +483,6 @@ def snapshot(home: Path, now: float | None = None, dry: bool = True, systemd: bo
         {"id": "timer", "label": "Minuteur", "how": "guildery-tick.timer (OnCalendar=minutely) → guildery-tick.service → bin/tick",
          "source": "~/.config/systemd/user/guildery-tick.timer", "last": sd.get("timer_last"),
          "state": sd.get("timer_active")},
-        {"id": "responder", "label": "Répondeur Discord", "how": "bin/responder : svc start guildery-tick.service",
-         "source": "bin/responder", "last": None, "state": sd.get("responder"),
-         "note": "Discord coupé (operating/DISCORD_OFF)" if (home / FLAG_FILES["DISCORD_OFF"]).exists() else None},
         {"id": "console", "label": "Console", "how": "bin/console wake() : svc start guildery-tick.service à chaque écriture du Director",
          "source": "bin/console (wake)", "last": None, "state": sd.get("console")},
         {"id": "followup", "label": "Fin de session", "how": "bin/guildery, fin d'un gouverneur, dept-* ou committee : bin/tick --followup",
@@ -507,7 +504,7 @@ def snapshot(home: Path, now: float | None = None, dry: bool = True, systemd: bo
         "sources": ["bridge/inbox/*.md", "bridge/inbox/to-*/", "runtime/to-*.spawned", "bridge/outbox/*.md",
                     "runtime/land/", "runtime/spawn-queue/*.json", "runtime/mailboxes/*/",
                     "runtime/sessions/*.json", "runtime/logs/tick.log", "runtime/tick.step", "runtime/drive/state.json",
-                    "/proc/locks (runtime/tick.lock)", "operating/PAUSE, NO_BUILD, NO_IMPROVE, DISCORD_OFF",
+                    "/proc/locks (runtime/tick.lock)", "operating/PAUSE, NO_BUILD, NO_IMPROVE",
                     "runtime/quota.hardstop", "departments/roster.json", "systemctl --user show guildery-*",
                     "git for-each-ref refs/heads/improve-*", "bin/tick --dry-run"],
     }

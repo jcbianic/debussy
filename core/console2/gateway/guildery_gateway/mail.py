@@ -44,9 +44,9 @@ def _brief(b) -> dict | None:
 
 
 def service() -> Talk:
-    """Les messages de l'état lu (guildery.service.talk), reconstruits à chaque appel : la conf se relit. La passerelle ne lit que : pas de canal."""
+    """Les messages de l'état lu (guildery.service.talk), reconstruits à chaque appel : la conf se relit. La passerelle ne lit que : pas de push."""
     home = state_home()
-    return Talk(StateStore(home), Settings.load(home), sessions_service(), None, home=home)
+    return Talk(StateStore(home), Settings.load(home), sessions_service(), home=home)
 
 
 def asks() -> dict:

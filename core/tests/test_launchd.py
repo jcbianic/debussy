@@ -107,14 +107,14 @@ class LaunchdTest(unittest.TestCase):
         if not plutil:
             self.skipTest("no plutil")
         self.with_instance()
-        self.run_("install", "tick", "responder", "sync", "gateway", "console2", GUILDERY_INSTANCE="mauricio")
+        self.run_("install", "tick", "sync", "gateway", "console2", GUILDERY_INSTANCE="mauricio")
         for f in self.agents.glob("*.plist"):
             r = subprocess.run([plutil, "-lint", str(f)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_instance_passed_to_every_agent_when_set(self):
         self.with_instance()
-        every = ("tick", "gateway", "console2", "responder", "sync")
+        every = ("tick", "gateway", "console2", "sync")
         self.assertEqual(self.run_("install", *every, GUILDERY_INSTANCE="mauricio").returncode, 0)
         for name in every:
             env = plistlib.loads((self.agents / f"app.guildery.{name}.plist").read_bytes())["EnvironmentVariables"]
@@ -124,7 +124,7 @@ class LaunchdTest(unittest.TestCase):
     def test_no_instance_in_the_agents_when_unset(self):
         env = {k: v for k, v in self.env.items() if k != "GUILDERY_INSTANCE"}
         self.env = env
-        self.assertEqual(self.run_("install", "tick", "gateway", "console2", "responder", "sync").returncode, 0)
+        self.assertEqual(self.run_("install", "tick", "gateway", "console2", "sync").returncode, 0)
         for f in self.agents.glob("*.plist"):
             self.assertNotIn("GUILDERY_INSTANCE", f.read_text())
             self.assertNotIn("__INSTANCE_ENV__", f.read_text())

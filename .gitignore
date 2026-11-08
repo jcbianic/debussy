@@ -10,7 +10,6 @@ bridge/outbox/*
 operating/PAUSE
 operating/NO_IMPROVE
 operating/RELEASE_OFF/
-operating/DISCORD_OFF
 operating/VOICE_OFF
 operating/REMOTE_ON
 operating/REMOTE_HOLD

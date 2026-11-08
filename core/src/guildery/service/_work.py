@@ -51,7 +51,7 @@ class Chantiers:
         self._run = run or (lambda argv: shell(argv, config.home, environ, 600))
         self.bin = self._cfg.home / "bin"
         self.runtime = self._cfg.runtime
-        self.worktrees = self._cfg.inklyne / ".claude/worktrees"
+        self.worktrees = self._cfg.product / ".claude/worktrees"
 
     # ------------------------------------------------------------------ shared
 

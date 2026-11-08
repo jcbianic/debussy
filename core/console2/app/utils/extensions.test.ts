@@ -5,30 +5,10 @@ import { parseExtensionCommand } from "../../contract-guildery/switches.ts";
 import { rowActions, setupShown } from "./extensions.ts";
 import { switchCommand } from "./switches.ts";
 
-const discord = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "discord", label: "Discord", owner: "guildery", on: true, switchable: true, cut: null, ...over });
-
-test("rowActions : Discord allumé offre la coupure, par le switch-set de l'interrupteur discord", () => {
-  assert.deepEqual(rowActions(discord(), ["switch-set"]), {
-    switch: { enabled: false, label: "Éteindre Discord", command: { kind: "switch-set", name: "discord", enabled: false } },
-  });
-});
-
-test("rowActions : Discord coupé par son drapeau offre le rallumage", () => {
-  assert.deepEqual(rowActions(discord({ on: false, cut: "flag" }), ["switch-set"]), {
-    switch: { enabled: true, label: "Rallumer Discord", command: { kind: "switch-set", name: "discord", enabled: true } },
-  });
-});
-
-test("rowActions : Discord coupé par MODULES_OFF n'offre rien et nomme guildery.conf", () => {
-  const a = rowActions(discord({ on: false, cut: "conf" }), ["switch-set"]);
-  assert.equal(a.switch, undefined);
-  assert.match(a.note ?? "", /MODULES_OFF/);
-});
-
 test("rowActions : sans switch-set dans les commandes du cœur, rien", () => {
-  assert.deepEqual(rowActions(discord(), []), {});
-  assert.deepEqual(rowActions(discord(), ["voice-setup"]), {});
-  assert.deepEqual(rowActions(discord({ on: false, cut: "flag" }), ["voice-setup"]), {});
+  assert.deepEqual(rowActions(vpn(), []), {});
+  assert.deepEqual(rowActions(vpn(), ["voice-setup"]), {});
+  assert.deepEqual(rowActions(vpn({ on: false, cut: "flag" }), ["voice-setup"]), {});
 });
 
 test("rowActions : gestion-horaires n'offre rien", () => {
@@ -43,7 +23,7 @@ test("rowActions : le VPN allumé offre de couper l'accès distant, avec une con
   assert.deepEqual(a.switch, {
     enabled: false, label: "Couper l'accès distant", command: { kind: "switch-set", name: "vpn", enabled: false }, confirm: a.switch?.confirm,
   });
-  assert.match(a.switch?.confirm ?? "", /tu seras coupé : rouvre sur le LAN ou par Discord/i);
+  assert.match(a.switch?.confirm ?? "", /tu seras coupé : rouvre sur le LAN/i);
 });
 
 test("rowActions : le VPN coupé par le drapeau offre de rouvrir, sans confirmation", () => {
@@ -78,9 +58,9 @@ test("rowActions : sans voice-state dans les commandes du cœur, la voix n'offre
   assert.deepEqual(rowActions(voix({ on: false, cut: "flag" }), ["voice-setup"]), {});
 });
 
-test("rowActions : la voix n'emprunte pas le switch-set de Discord", () => {
+test("rowActions : la voix n'emprunte pas le switch-set du VPN", () => {
   assert.equal(rowActions(voix(), ["switch-set", "voice-state"]).switch, undefined);
-  assert.equal(rowActions(discord(), ["voice-state"]).voice, undefined);
+  assert.equal(rowActions(vpn(), ["voice-state"]).voice, undefined);
 });
 
 const installed = (over: Partial<VoiceExtView> = {}): VoiceExtView => ({ dir: "/data/voice", dictation: true, reading: true, gpu: "", setup: { state: "done", tail: [] }, ...over });
@@ -105,7 +85,7 @@ test("rowActions : rien d'installé, installation en cours, ou pas de voice-remo
   assert.equal(rowActions(voix({ voice: installed({ setup: { state: "running", tail: [] } }) }), CMDS).remove, undefined);
   assert.equal(rowActions(voix({ voice: installed() }), ["voice-setup", "voice-state"]).remove, undefined);
   assert.equal(rowActions(voix(), CMDS).remove, undefined);   // la passerelle n'a rien dit de l'installation
-  assert.equal(rowActions(discord(), CMDS).remove, undefined);
+  assert.equal(rowActions(vpn(), CMDS).remove, undefined);
 });
 
 const voice = (setup: VoiceExtView["setup"], dictation = false, reading = false): VoiceExtView => ({ dir: "/v", dictation, reading, gpu: "", setup });

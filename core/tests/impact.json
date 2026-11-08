@@ -492,7 +492,7 @@
    "tests/test_ux_validation_gate.py",
    "tests/test_workflows.py"
   ],
-  "extensions/discord/notify": [
+  "bin/notify": [
    "tests/test_tick_dry.py"
   ],
   "bin/observe": [
@@ -515,10 +515,6 @@
   ],
   "bin/release-watch": [
    "tests/test_release_off.py"
-  ],
-  "extensions/discord/responder": [
-   "tests/test_land.py",
-   "tests/test_svc.py"
   ],
   "extensions/vpn/serve-demo": [
    "tests/bin/test_serve_demo.py"
@@ -680,9 +676,6 @@
    "tests/test_tick_dry.py"
   ],
   "core/prompts/release-reviewer.md": [
-  ],
-  "core/prompts/responder.md": [
-   "tests/test_svc.py"
   ],
   "core/prompts/reviewer.md": [
    "tests/bin/test_delivery_base.py"

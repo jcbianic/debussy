@@ -2,7 +2,7 @@
 
 A card is an orchestrated one (its journal, memory/log/cards: the Director's idea or a Go on a proposal arms it, its session
 card-<id> frames and builds it, bin/land lands it) or an old classic one, shown read-only (an archive): a proposal of
-memory/log/proposals/*.json or an idea of the inbox, landed (land.ok of improve-<id>, or for a production context such as Tempo,
+memory/log/proposals/*.json or an idea of the inbox, landed (land.ok of improve-<id>, or for a production context such as a production context,
 contexts/<id>.json, its PR read on GitHub, merged), closed, or archived. This module reads that state and writes the Director's
 side of it: the lines of a card's journal, runtime/land.valid, the improve.validated event. A card without a journal is archived
 (read-only), but for a framed retro, production or ux proposal, whose Go arms one.

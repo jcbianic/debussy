@@ -220,7 +220,7 @@ class Ports:
     drain: Callable[..., None]
     state: dict = field(default_factory=dict)   # what one step tells the next (the quota's rc)
     github: Any = None                  # the product repository's Github port (ttl 0)
-    inklyne: Any = None                 # a Git on the product checkout (INKLYNE_DIR)
+    product: Any = None                 # a Git on the product checkout (PRODUCT_DIR)
     cards: Any = None                   # CardJournal of the home: the orchestrated cards' journals (step 3'' cards)
     child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
     supervision: Any = None             # Supervision of the home: the live orchestrated cards classified (step 3''' supervise)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Les entrées d'un contexte de production (MAPPING.md § 28) : un bouton « Entrées (n) » sur son board et la modale qui les liste, groupées par
-// leur statut au projet GitHub (« À cadrer », « À reprendre ») ; sans projet (`project` vide, Tempo), toutes les issues ouvertes de ses dépôts
+// leur statut au projet GitHub (« À cadrer », « À reprendre ») ; sans projet (`project` vide), toutes les issues ouvertes de ses dépôts
 // hors bots, en un seul groupe, sans statut. Aucune n'est une carte avant son Go : la commande `problem` du contrat,
 // `description` = la référence de l'entrée, `context` = ce contexte ; le cœur en fait une idée qui suit le flow de self (Cadrage d'abord).
 // Lues au cœur à l'ouverture du board (`GET /api/context/<id>/intake`) ; un contexte sans entrées répond 404 : ni bouton ni modale.

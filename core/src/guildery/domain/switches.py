@@ -1,7 +1,7 @@
 """switches: the Director's console switches and what turning one means. Pure: the names, the flag each one is, the line a flag
 carries when it is cut, the sentence of a gesture already made, the effects a transition has. Time is a parameter.
 
-The Director's console (v1 page, console v2) turns three switches (`SWITCHES`: pause, the orchestra's chantiers, Discord) and stops or restarts the production lines it knows (`LINES`: the self-improvement; a release's line is the
+The Director's console (v1 page, console v2) turns two switches (`SWITCHES`: pause, the orchestra's chantiers) and stops or restarts the production lines it knows (`LINES`: the self-improvement; a release's line is the
 release flow's). Each is a flag file of operating/ (`FLAG_OF`: names of `limits.FLAG_FILES`, plus the flags the limits do
 not know, `EXTRA_FILES`). Cutting writes the flag with its `OFF_TEXT` and the time; turning
 back on removes it. `service/switches.Switches` does the writing; this module says what the gesture is.
@@ -18,23 +18,21 @@ from datetime import datetime
 
 from guildery.domain.moment import PARIS
 
-SWITCHES = ("pause", "build", "discord")
+SWITCHES = ("pause", "build")
 LINES = ("improve",)
 LINE_LABELS = {"improve": "Auto-amélioration"}
-FLAG_OF = {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "improve": "NO_IMPROVE",
+FLAG_OF = {"pause": "PAUSE", "build": "NO_BUILD", "improve": "NO_IMPROVE",
            "voice": "VOICE_OFF",   # the voice has a flag and a gesture, but is no console switch (not in SWITCHES): the voice routes turn it
            "vpn": "REMOTE_HOLD"}   # same for the VPN (the remote access): no console switch, the extension row turns it
 EXTRA_FILES = {"VOICE_OFF": "operating/VOICE_OFF"}   # flags `limits.FLAG_FILES` does not know
 
 # What the v1 writes when it cuts (the first line of the flag: who, from where, when).
 OFF_TEXT = {"pause": "paused by Director via console", "build": "concerts off by Director via console",
-            "discord": "discord off by Director via console",
             "improve": "auto-amélioration en pause par le Director via la console",
             "voice": "voix coupée par le Director via la console", "vpn": "remote off by Director via console"}
 ALREADY = {
     ("pause", True): "déjà en marche : rien n'est en pause", ("pause", False): "déjà en pause",
     ("build", True): "l'orchestre est déjà en marche", ("build", False): "l'orchestre est déjà à l'arrêt",
-    ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
     ("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt",
     ("voice", True): "la voix est déjà allumée", ("voice", False): "la voix est déjà coupée",
     ("vpn", True): "l'accès distant est déjà ouvert", ("vpn", False): "l'accès distant est déjà coupé",

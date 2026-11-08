@@ -1,5 +1,5 @@
 """units: start, restart or check one Guildery service, whatever the host's service manager (bin/lib/svc, which bin/land,
-bin/console and bin/responder call): the verbs of `repository.host.Host`, with the exit code the manager gave.
+bin/console calls): the verbs of `repository.host.Host`, with the exit code the manager gave.
 
   start(unit)      start it, don't wait (a no-op when it runs)         -> the manager's exit code
   restart(unit)    restart it                                          -> the manager's exit code

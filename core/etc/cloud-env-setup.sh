@@ -2,21 +2,21 @@
 # cloud-env-setup.sh — the setup script of the cloud environment the Guildery's
 # builders run in (proposal 2026-10-22-d3; bin/build with operating/workers.json
 # build.where = cloud). It runs as root in each new VM (Ubuntu 24.04), after
-# inklyne is cloned and before Claude Code starts; Anthropic caches the result
+# the product repo is cloned and before Claude Code starts; Anthropic caches the result
 # when it ends within ~5 min (3 min measured for the same steps, improve-2026-10-20-d1,
 # departments/ops/cloud-make-ci-trial.md). Each step logs to
-# /var/log/inklyne-setup.log; a missing tool exits 1, so a broken environment
+# /var/log/product-setup.log; a missing tool exits 1, so a broken environment
 # fails loudly instead of handing a builder a VM without its tools.
 # The same environment serves the Guildery's own improve-* when operating/workers.json
-# improve_where = cloud (_improve_cloud.py): in a session on the Guildery's repository the inklyne
+# improve_where = cloud (_improve_cloud.py): in a session on the Guildery's repository the product
 # steps are skipped and the tools bin/test needs are checked instead (« guildery tools » below).
 #
 # What the Director does once, before `build.where` is `cloud`:
-#   1. The Claude GitHub app on jcbianic/inklyne (github.com/apps/claude): the
+#   1. The Claude GitHub app on <product repo> (github.com/apps/claude): the
 #      cloud clones the branch and pushes through it. Already installed on
 #      2026-10-19 (departments/ops/cloud-sessions-study.md § 1): check it is.
 #   2. On claude.ai/code, a new environment (« Add environment »), e.g.
-#      `inklyne-build`:
+#      `product-build`:
 #      - network: Trusted, plus the hosts cdn.playwright.dev,
 #        playwright.download.prss.microsoft.com and playwright.azureedge.net
 #        (Trusted alone fails the browser download);
@@ -26,7 +26,7 @@
 #        (a command is otherwise moved to the background after 2 min, at most
 #        10; ci-fast takes ~9 min there, make ci ~46);
 #      - setup script: this file, pasted whole.
-#      Not the trial's `inklyne-ci` / `inklyne-ci-full`: they refuse every push.
+#      Not the trial's `product-ci` / `product-ci-full`: they refuse every push.
 #      No secret in the environment's variables nor in this script: whoever
 #      uses the environment reads both, and GitHub needs none (the proxy holds
 #      the credentials).
@@ -34,9 +34,9 @@
 #      environment: it is the default of every `claude --cloud` from here (user
 #      settings, remote.defaultEnvironmentId).
 set -u
-LOG=/var/log/inklyne-setup.log
+LOG=/var/log/product-setup.log
 exec > >(tee -a "$LOG") 2>&1
-log() { echo "[inklyne setup $(date -u +%H:%M:%SZ)] $*"; }
+log() { echo "[product setup $(date -u +%H:%M:%SZ)] $*"; }
 die() { log "FATAL: $*"; exit 1; }
 log "start"
 
@@ -51,7 +51,7 @@ log "start"
 # go around it; the builder's prompt forbids them, and only GitHub's own
 # protection of main would hold against them. A repository's own (local)
 # core.hooksPath would win over the system one: the clone is checked once its
-# dependencies are in (below), and at each session start (inklyne-db-up), which
+# dependencies are in (below), and at each session start (product-db-up), which
 # puts the guard back in the clone if something set another. Set system-wide,
 # checked here, and run against sample refs before the script goes on (a
 # broken guard fails the setup, so no environment is cached without it).
@@ -88,7 +88,7 @@ CA=/etc/ssl/certs/ca-certificates.crt
 [ -f "$CA" ] && export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-$CA}" SSL_CERT_FILE="${SSL_CERT_FILE:-$CA}"
 export UV_NATIVE_TLS=1
 
-# Node 24 (inklyne's .nvmrc; the image has 20 to 22, 22 on PATH as /opt/node22/bin).
+# Node 24 (the product's .nvmrc; the image has 20 to 22, 22 on PATH as /opt/node22/bin).
 V=v24.22.0
 if [ ! -x /opt/node24/bin/node ]; then
   curl -fsSL "https://nodejs.org/dist/$V/node-$V-linux-x64.tar.xz" | tar -xJ -C /opt \
@@ -120,18 +120,18 @@ docker pull postgres:17-alpine || die "docker pull postgres:17-alpine failed"
 
 # The repository's dependencies, so a builder starts with them in place.
 REPO=""
-for d in /home/user/inklyne "$PWD/inklyne" "$PWD"; do
+for d in /home/user/* "$PWD"/* "$PWD"; do
   [ -f "$d/frontend/yarn.lock" ] && [ -f "$d/backend/uv.lock" ] && { REPO=$d; break; }
 done
-# No inklyne checkout: the clone is the Guildery's own (an improve-*, operating/workers.json improve_where = cloud), which
-# has nothing of inklyne to install. Neither: fail loudly, as before.
+# No product checkout: the clone is the Guildery's own (an improve-*, operating/workers.json improve_where = cloud), which
+# has nothing of the product to install. Neither: fail loudly, as before.
 if [ -z "$REPO" ]; then
   GUILDERY=""
   for d in /home/user/guildery "$PWD"; do
     [ -x "$d/bin/test" ] && [ -f "$d/guildery.conf" ] && { GUILDERY=$d; break; }
   done
-  [ -n "$GUILDERY" ] || die "neither an inklyne checkout nor the Guildery's found (looked in /home/user/inklyne, /home/user/guildery, \$PWD)"
-  log "guildery $GUILDERY at $(git -C "$GUILDERY" rev-parse HEAD): no inklyne dependency to install"
+  [ -n "$GUILDERY" ] || die "neither a product checkout nor the Guildery's found (looked in /home/user/*, /home/user/guildery, \$PWD)"
+  log "guildery $GUILDERY at $(git -C "$GUILDERY" rev-parse HEAD): no product dependency to install"
 else
   log "repo $REPO at $(git -C "$REPO" rev-parse HEAD)"
   (cd "$REPO/backend" && uv sync --locked) || die "uv sync --locked failed"
@@ -139,7 +139,7 @@ else
   [ "$(git -C "$REPO" config --get core.hooksPath)" = "$GUARD_DIR" ] ||
     die "the clone's core.hooksPath is $(git -C "$REPO" config --show-origin --get core.hooksPath), not the push guard"
 
-  # Playwright's Chromium at the lockfile's version. inklyne's scripts prefer an
+  # Playwright's Chromium at the lockfile's version. The product's scripts prefer an
   # image browser at /opt/pw-browsers over the lockfile's: set it aside.
   if [ -e /opt/pw-browsers ]; then
     rm -rf /opt/pw-browsers-image && mv /opt/pw-browsers /opt/pw-browsers-image
@@ -158,12 +158,12 @@ command -v node >/dev/null 2>&1 || die "node not available (the Guildery's .mjs 
 py=$(uv python find 3.14 2>/dev/null || command -v python3) && "$py" -c 'import sys; sys.exit(sys.version_info[:2] < (3, 12))' || die "no Python >= 3.12 for bin/test"
 log "guildery tools ok: bash $BASH_VERSION, $(jq --version), node $(node --version), $("$py" -V 2>&1)"
 
-# At each session start: dockerd, then inklyne's compose Postgres (:5334); the
+# At each session start: dockerd, then the product's compose Postgres (:5334); the
 # system cluster when Docker won't start. The cache keeps files, not processes.
-cat > /usr/local/bin/inklyne-db-up <<'EOF'
+cat > /usr/local/bin/product-db-up <<'EOF'
 #!/bin/bash
-exec >>/tmp/inklyne-db-up.log 2>&1
-echo "== $(date -Is) inklyne-db-up (project ${CLAUDE_PROJECT_DIR:-?})"
+exec >>/tmp/product-db-up.log 2>&1
+echo "== $(date -Is) product-db-up (project ${CLAUDE_PROJECT_DIR:-?})"
 # The push guard of the setup script, the one git uses in this clone.
 if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ "$(git -C "$CLAUDE_PROJECT_DIR" config --get core.hooksPath)" != /etc/git-guildery ]; then
   git -C "$CLAUDE_PROJECT_DIR" config --local core.hooksPath /etc/git-guildery && echo "push guard put back in the clone (core.hooksPath)"
@@ -177,7 +177,7 @@ else
 fi
 exit 0
 EOF
-chmod 755 /usr/local/bin/inklyne-db-up
+chmod 755 /usr/local/bin/product-db-up
 
 # Claude Code's user settings in the VM: the hook above, and the command
 # timeouts again (the environment variables of step 2 are the ones that count).
@@ -185,7 +185,7 @@ mkdir -p ~/.claude
 cat > ~/.claude/settings.json <<'EOF'
 {"env": {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "3600000"},
  "hooks": {"SessionStart": [{"matcher": "startup|resume",
-  "hooks": [{"type": "command", "command": "bash /usr/local/bin/inklyne-db-up", "timeout": 180}]}]}}
+  "hooks": [{"type": "command", "command": "bash /usr/local/bin/product-db-up", "timeout": 180}]}]}}
 EOF
 log "done"
 exit 0
