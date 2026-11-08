@@ -6,23 +6,20 @@ list of what happened to it, the only truth). The sessions that work on it are t
 them is stored on the card.
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
-by the instance (the Board brick, which the service asks). On no board, any word is a state."""
+by the instance (the Board brick, which the service asks). On no board, any word is a state. The form of a state and of a board's
+id are the Board brick's words, a title's is the kernel's (`kernel.text`): the service applies them, the card copies none."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import not_found
 
 type EntryKind = Literal["created", "state"]  # what the core writes in a journal today; the rest is ticket #165's
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
-TITLE_MAX = 120  # a title is a few words on one line
-BOARD = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-STATE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
 @dataclass(frozen=True)
@@ -60,21 +57,3 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
-
-
-def checked(title: str, board: str, state: str) -> tuple[str, str, str]:
-    """A new card's title, board and state, trimmed, or the first that is malformed refused."""
-    title, board, state = title.strip(), board.strip(), state.strip()
-    if not title or len(title) > TITLE_MAX or "\n" in title or "\r" in title:
-        raise invalid("TITLE", f"titre invalide : une ligne, de 1 à {TITLE_MAX} caractères")
-    if board and not BOARD.fullmatch(board):
-        raise invalid("BOARD", f"board invalide {board!r} : minuscules, chiffres, . _ - (64 au plus)")
-    return title, board, word(state) if state else ""
-
-
-def word(state: str) -> str:
-    """A state: one word, lowercase. The core checks its form, never its meaning."""
-    state = state.strip()
-    if not STATE.fullmatch(state):
-        raise invalid("STATE", f"état invalide {state!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
-    return state

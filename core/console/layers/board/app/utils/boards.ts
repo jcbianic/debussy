@@ -22,12 +22,10 @@ export type BoardTold = Schemas["Told"];
 /** Le formulaire d'un nouveau board ; la passerelle en reçoit un `Schemas["NewBoard"]` (POST /boards) : une session écrit son fichier. */
 export interface NewBoard { id: string; name: string; brief: string }
 
-const BOARD_ID = /^[a-z0-9][a-z0-9._-]{0,39}$/;
-
 export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "" });
 
-/** Un id de board bien formé suffit : il nomme son fichier. */
-export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
+/** Un id suffit ; sa forme est une règle du board, que la passerelle juge (la console montre son refus). */
+export const canCreateBoard = (f: NewBoard) => f.id.trim().length > 0;
 
 /** Ce que la passerelle reçoit : les champs taillés. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });

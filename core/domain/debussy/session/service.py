@@ -34,6 +34,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
@@ -133,11 +134,14 @@ class Sessions:
                 if not d.may_annotate(s, caller):  # the refusal is on the trail, committed before it is raised
                     self._store.log(Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"))
                     denied = refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
-                elif not d.valid_title(title):
-                    denied = invalid("TITLE", f"titre invalide : une ligne, {d.TITLE_MAX} caractères au plus")
                 else:
-                    self._store.save_session(replace(s, title=title))
-                    self._store.log(Event(at, caller, "annotate", s.id, detail=title))
+                    try:
+                        title = checked_title(title)
+                    except DomainError as e:
+                        denied = e
+                    else:
+                        self._store.save_session(replace(s, title=title))
+                        self._store.log(Event(at, caller, "annotate", s.id, detail=title))
             if denied is not None:
                 raise denied
             [x] = self._store.listed(id=s.id)

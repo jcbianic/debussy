@@ -10,10 +10,11 @@ const BOARD: BoardView = {
   artifacts: [], master: { model: "", instructions: "" },
 };
 
-test("a new-board form starts empty, and a well-formed id is all it needs", () => {
+test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
   assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), false);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "  " }), false);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), true);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), id: " livraison " }), true);
 });
 

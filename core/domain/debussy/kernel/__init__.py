@@ -7,4 +7,5 @@ sqlite.py    `Ledger`: one SQLite file, its numbered migrations, its transaction
 settings.py  where Debussy keeps its state (home, the instance, runtime, the ledger's path, PAUSE) and the environment, for each
              brick to read its own variables when it wires itself
 instance.py  the instance Debussy runs for, from its `debussy.toml`, and which Debussy runs (ADR 0015); not a brick
+text.py      the shapes of text every brick shares: a title, one line of 120 characters at most
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)"""

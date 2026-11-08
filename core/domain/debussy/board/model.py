@@ -121,6 +121,14 @@ def checked_id(text: str) -> str:
     return text
 
 
+def checked_state(text: str) -> str:
+    """A card's state by its form, trimmed, or refused: one word (`WORD`). Which states exist is each board's; on no board, any word."""
+    text = text.strip()
+    if not WORD.fullmatch(text):
+        raise invalid("STATE", f"état invalide {text!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
+    return text
+
+
 def admit(d: Definition, state: str, to: str) -> None:
     """A card at `state` may enter `to`, or the refusal says why: `to` is not a state of the board, or the card may not come from
     where it is. A stray (at a state the board does not declare, or none) may always go back to the state a card is born in."""
