@@ -272,6 +272,37 @@ test("a session created without a name gets one, with the chosen model and effor
   assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 
+test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
+  const api = `http://127.0.0.1:${GATEWAY}`;
+  for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)
+    const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
+    assert.equal(r.status, 201);
+  }
+  const { total } = await (await fetch(`${api}/sessions?limit=1`)).json();
+  assert.ok(total > 10);
+  const rows = page.locator("[data-test=session-row]");
+  const range = page.locator("[data-test=range]");
+  await page.goto(`${BASE}/sessions?size=10`);
+  await range.waitFor();
+  assert.equal((await range.innerText()).trim(), `1–10 sur ${total}`);
+  assert.equal(await rows.count(), 10);
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await page.waitForURL(/page=2/);
+  await page.waitForFunction((t) => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–") && document.querySelectorAll("[data-test=session-row]").length === Math.min(10, t - 10), total);
+  await page.reload();   // the page is in the address: a reload keeps it
+  await page.waitForFunction(() => document.querySelector("[data-test=range]")?.textContent?.trim().startsWith("11–"));
+  await page.fill("[data-test=search]", "pg-07");   // a search goes back to the first page, and is in the address too
+  await page.waitForURL(/q=pg-07/);
+  assert.ok(!page.url().includes("page="));
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 1);
+  assert.equal((await range.innerText()).trim(), "1–1 sur 1");
+  await page.fill("[data-test=search]", "");
+  await page.waitForFunction(() => !location.search.includes("q="));
+  await page.locator(".pager__size select").selectOption("50");
+  await page.waitForURL(/size=50/);
+  await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
