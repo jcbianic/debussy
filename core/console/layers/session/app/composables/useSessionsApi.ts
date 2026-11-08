@@ -1,6 +1,7 @@
 // Le relais de la passerelle pour la brique Session : une fonction par route, aucune règle. Les formes sont dans utils/sessions.ts.
 // Seuls les autres composables de la brique l'appellent ; les pages passent par eux.
-import type { Detail, Listing, NewSessionRequest, Told } from "../utils/sessions";
+import type { Detail, Listing, NewSessionRequest, SessionView, Told } from "../utils/sessions";
+import type { Tree } from "../utils/sessionTree";
 
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
 
@@ -8,6 +9,10 @@ export const useSessionsApi = () => ({
   /** Toutes les sessions, archivées comprises : la liste filtre côté console. */
   list: () => $fetch<Listing>("/api/sessions", { query: { all: true } }),
   detail: (key: string) => $fetch<Detail>(at(key), { query: { full: true, steps: 0 } }),
+  /** La famille d'une session : sa racine, ses sous-sessions, ce qui s'est dit. */
+  tree: (key: string) => $fetch<Tree>(`${at(key)}/tree`),
+  /** Le titre seulement ; vide, il s'efface. */
+  annotate: (key: string, title: string) => $fetch<SessionView>(`${at(key)}/annotate`, { method: "POST", body: { title } }),
   create: (body: NewSessionRequest) => $fetch<Told>("/api/sessions", { method: "POST", body }),
   tell: (key: string, text: string) => $fetch<Told>(`${at(key)}/messages`, { method: "POST", body: { text } }),
   /** Interrompt le run en cours ; la session reste et un message la réveille. */
