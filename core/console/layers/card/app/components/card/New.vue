@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Le formulaire d'une nouvelle carte : un titre (seul requis) et ce qui est demandé. Le board et l'état de départ sont facultatifs et
-// repliés : ce sont des noms libres tant que la brique Board n'existe pas. Présentateur : la page tient le formulaire (v-model:form) et
+// repliés : le board doit exister, et une carte qui y est posée naît dans son premier état ; sans board, l'état est un mot libre. Présentateur : la page tient le formulaire (v-model:form) et
 // l'envoie (useCardCreation).
 import type { NewCard } from "../../utils/cards";
 
@@ -18,8 +18,8 @@ defineEmits<{ submit: [] }>();
     <details class="form-more">
       <summary>Plus d'options</summary>
       <div class="form-stack">
-        <UFormField label="Board" help="le board où elle est posée, fixé à la création. minuscules, chiffres, . _ -"><UInput :model-value="form.board" class="field-wide" placeholder="aucun" data-test="new-card-board" @update:model-value="(v) => set('board', v)" /></UFormField>
-        <UFormField label="État de départ" help="un mot ; c'est le board qui lui donnera un sens"><UInput :model-value="form.state" class="field-wide" placeholder="aucun" data-test="new-card-state" @update:model-value="(v) => set('state', v)" /></UFormField>
+        <UFormField label="Board" help="l'id d'un board existant, fixé à la création"><UInput :model-value="form.board" class="field-wide" placeholder="aucun" data-test="new-card-board" @update:model-value="(v) => set('board', v)" /></UFormField>
+        <UFormField label="État de départ" help="un mot ; sur un board, son premier état (par défaut)"><UInput :model-value="form.state" class="field-wide" placeholder="aucun" data-test="new-card-state" @update:model-value="(v) => set('state', v)" /></UFormField>
       </div>
     </details>
   </BaseFormDialog>

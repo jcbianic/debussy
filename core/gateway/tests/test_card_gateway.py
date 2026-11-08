@@ -12,19 +12,23 @@ def client(world):
 
 def test_create_list_detail_state_delete(world):
     c = client(world)
+    world.add_board("self", "todo", "cadrage")
     r = c.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
-    assert r.status_code == 201 and r.json()["id"] == 1 and r.json()["state"] == ""
+    assert r.status_code == 201 and r.json()["id"] == 1 and r.json()["state"] == "todo"
     listing = c.get("/cards").json()
     assert listing["total"] == 1 and listing["cards"][0]["title"] == "Le tableau"
     assert c.post("/cards/1/state", json={"to": "cadrage"}).json()["state"] == "cadrage"
     d = c.get("/cards/1").json()
-    assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state"] and d["sessions"] == []
+    assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state", "state"] and d["sessions"] == []
+    assert c.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422  # not a state of its board
     assert c.delete("/cards/1").json() == {"id": 1, "title": "Le tableau"}
     assert c.get("/cards").json()["cards"] == []
 
 
 def test_the_list_narrows_and_pages(world):
     c = client(world)
+    world.add_board("self", "todo")
+    world.add_board("inklyne", "todo")
     for title, board in (("Un", "self"), ("Deux", "inklyne"), ("Trois", "self")):
         c.post("/cards", json={"title": title, "board": board})
     page = c.get("/cards", params={"board": "self", "limit": 1}).json()

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import build, session
+from debussy import board, build, session
 from debussy.kernel import settings
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -64,7 +64,7 @@ def test_wire_reads_the_brick_variables_and_the_pause_flag(tmp_path):
 
 def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
-    assert (tmp_path / "runtime" / "debussy.sqlite").exists() and d.sweep() == {"sessions": session.Swept()}
+    assert (tmp_path / "runtime" / "debussy.sqlite").exists() and d.sweep() == {"sessions": session.Swept(), "boards": board.Synced()}
 
 
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):

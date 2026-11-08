@@ -718,6 +718,257 @@
         }
       }
     },
+    "/boards": {
+      "get": {
+        "tags": [
+          "boards"
+        ],
+        "summary": "List Boards",
+        "operationId": "list_boards_boards_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 0,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardListing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "boards"
+        ],
+        "summary": "Create Board",
+        "operationId": "create_board_boards_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBoard"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Told"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}": {
+      "get": {
+        "tags": [
+          "boards"
+        ],
+        "summary": "Get Board",
+        "operationId": "get_board_boards__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/definition": {
+      "put": {
+        "tags": [
+          "boards"
+        ],
+        "summary": "Edit Board",
+        "operationId": "edit_board_boards__id__definition_put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Text"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/master": {
+      "post": {
+        "tags": [
+          "boards"
+        ],
+        "summary": "Tell Master",
+        "operationId": "tell_master_boards__id__master_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Text"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Told"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cards": {
       "get": {
         "tags": [
@@ -826,6 +1077,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CardView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/board/{board}": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Cards On Board",
+        "operationId": "cards_on_board_cards_board__board__get",
+        "parameters": [
+          {
+            "name": "board",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Board"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardsOnBoard"
                 }
               }
             }
@@ -1072,6 +1365,185 @@
         ],
         "title": "Archived"
       },
+      "ArtifactTypeView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ArtifactTypeView"
+      },
+      "BoardDetail": {
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/BoardView"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileView"
+          },
+          "master": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionView"
+            },
+            "type": "array",
+            "title": "Sessions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "board",
+          "definition",
+          "file",
+          "master",
+          "sessions"
+        ],
+        "title": "BoardDetail",
+        "description": "A board, the text of its active definition, its file, and the sessions it owns (newest first, archived ones too), its master\namong them."
+      },
+      "BoardListing": {
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/BoardView"
+            },
+            "type": "array",
+            "title": "Boards"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "unloaded": {
+            "items": {
+              "$ref": "#/components/schemas/Unloaded"
+            },
+            "type": "array",
+            "title": "Unloaded",
+            "default": []
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/Pending"
+            },
+            "type": "array",
+            "title": "Pending",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "boards",
+          "total",
+          "unloaded",
+          "pending"
+        ],
+        "title": "BoardListing"
+      },
+      "BoardView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "requester": {
+            "type": "string",
+            "title": "Requester",
+            "default": "director"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateView"
+            },
+            "type": "array",
+            "title": "States"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnView"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactTypeView"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
+          "master": {
+            "$ref": "#/components/schemas/MasterView",
+            "default": {
+              "model": "",
+              "instructions": ""
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "created_at",
+          "updated_at",
+          "requester",
+          "start",
+          "states",
+          "columns",
+          "artifacts",
+          "master"
+        ],
+        "title": "BoardView",
+        "description": "A board: who made it and when, and its active definition as the core reads it."
+      },
       "Capacity": {
         "properties": {
           "running": {
@@ -1101,6 +1573,38 @@
         ],
         "title": "Capacity"
       },
+      "CardColumn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/CardLane"
+            },
+            "type": "array",
+            "title": "Lanes"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "lanes",
+          "count"
+        ],
+        "title": "CardColumn"
+      },
       "CardDetail": {
         "properties": {
           "card": {
@@ -1129,6 +1633,39 @@
         ],
         "title": "CardDetail",
         "description": "A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too)."
+      },
+      "CardLane": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "boolean",
+            "title": "Start",
+            "default": false
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/PlacedCard"
+            },
+            "type": "array",
+            "title": "Cards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "label",
+          "start",
+          "cards"
+        ],
+        "title": "CardLane",
+        "description": "A state of the board and the cards at it, newest first."
       },
       "CardListing": {
         "properties": {
@@ -1204,6 +1741,43 @@
         ],
         "title": "CardView"
       },
+      "CardsOnBoard": {
+        "properties": {
+          "board": {
+            "type": "string",
+            "title": "Board"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CardColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "strays": {
+            "items": {
+              "$ref": "#/components/schemas/PlacedCard"
+            },
+            "type": "array",
+            "title": "Strays",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "board",
+          "columns",
+          "strays",
+          "total"
+        ],
+        "title": "CardsOnBoard",
+        "description": "A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none)."
+      },
       "ChangeView": {
         "properties": {
           "path": {
@@ -1248,6 +1822,32 @@
           "diff"
         ],
         "title": "ChangeView"
+      },
+      "ColumnView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "states": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "States"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "states"
+        ],
+        "title": "ColumnView"
       },
       "ConnectorView": {
         "properties": {
@@ -1403,6 +2003,45 @@
         ],
         "title": "EntryView"
       },
+      "FileStatus": {
+        "type": "string",
+        "enum": [
+          "same",
+          "changed",
+          "invalid",
+          "missing"
+        ]
+      },
+      "FileView": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FileStatus"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "status",
+          "problem",
+          "text"
+        ],
+        "title": "FileView",
+        "description": "The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the\nboard stays on its active definition; `problem` says why), `missing`."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1502,6 +2141,26 @@
         ],
         "title": "Listing"
       },
+      "MasterView": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "instructions": {
+            "type": "string",
+            "title": "Instructions",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "instructions"
+        ],
+        "title": "MasterView"
+      },
       "MessageState": {
         "type": "string",
         "enum": [
@@ -1559,6 +2218,31 @@
         ],
         "title": "MessageView"
       },
+      "NewBoard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "brief": {
+            "type": "string",
+            "title": "Brief",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "NewBoard",
+        "description": "What the Director asks for a new board: its id (its file's name, fixed), its name, and what it is for, in free text. A session\nwrites its file in the instance's repository from that."
+      },
       "NewCard": {
         "properties": {
           "title": {
@@ -1587,7 +2271,52 @@
           "title"
         ],
         "title": "NewCard",
-        "description": "What a card is created with. Its board is fixed then; its state may be given (a word), or left for later."
+        "description": "What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state\nmay be given (a word), or left for later."
+      },
+      "Pending": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "session": {
+            "type": "string",
+            "title": "Session"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "session",
+          "status"
+        ],
+        "title": "Pending",
+        "description": "A board being created: the session writing its file (role `board-author`), until the pass registers it."
+      },
+      "PlacedCard": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardView"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card",
+          "targets"
+        ],
+        "title": "PlacedCard",
+        "description": "A card on its board, and the states it may be moved to from its own (by the board's `from`; what it takes to enter is judged\nwhen it moves)."
       },
       "Restart": {
         "properties": {
@@ -1901,6 +2630,51 @@
         "title": "Start",
         "description": "What a session is started with. Given only for a name that does not exist yet (or whose session is archived)."
       },
+      "StateView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "boolean",
+            "title": "Start",
+            "default": false
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
+          "when": {
+            "type": "string",
+            "title": "When",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "start",
+          "sources",
+          "when"
+        ],
+        "title": "StateView"
+      },
       "StepView": {
         "properties": {
           "kind": {
@@ -2001,6 +2775,20 @@
           "text"
         ],
         "title": "Tell"
+      },
+      "Text": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Text"
       },
       "To": {
         "properties": {
@@ -2592,6 +3380,30 @@
           "result"
         ],
         "title": "TreeRun"
+      },
+      "Unloaded": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "path",
+          "problem"
+        ],
+        "title": "Unloaded",
+        "description": "A file of the boards' folder that is no board yet: its definition is invalid (`problem`), or its name is no board's id."
       },
       "UpdateCheck": {
         "properties": {

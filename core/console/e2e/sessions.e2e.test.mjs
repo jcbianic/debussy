@@ -1,4 +1,4 @@
-// De bout en bout, les briques Session et Carte : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
+// De bout en bout, les briques Session, Carte et Board : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, aside, env, browser, page, errors;
+let tmp, aside, instance, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -35,9 +35,15 @@ before(async () => {
   // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
   // `update check` à la place du vrai.
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
-  const instance = join(aside, "demo"), upstream = join(aside, "upstream");
+  instance = join(aside, "demo");
+  const upstream = join(aside, "upstream");
   mkdirSync(instance);
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
+  // Son board « self », un fichier de l'instance (boards/self.toml) : la passe du moteur l'enregistre au démarrage.
+  mkdirSync(join(instance, "boards"));
+  writeFileSync(join(instance, "boards", "self.toml"),
+    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n');
+  writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v0.1.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });
@@ -78,7 +84,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav a").count(), 3);   // the Session brick, the Card brick, then the instance
+  assert.equal(await page.locator("#rail nav a").count(), 4);   // the Session brick, the Board brick, the Card brick, then the instance
   assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
@@ -530,7 +536,7 @@ test("creating a card lands on its page: what is asked, its state as a plain wor
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Cartes\s+1/);
 });
 
-test("the state is changed from the rail, to any word, and the journal says so", async () => {
+test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
   await page.fill("[data-test=card-next-state]", "en-revue");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
@@ -564,6 +570,101 @@ test("the list shows the cards; a card is deleted in two steps and leaves the li
   await cardRow("Le tableau des cartes").waitFor();
   assert.equal(await cardRow("Une carte de trop").count(), 0);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+});
+
+// ---- the Board brick
+
+const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
+// A refusal the test asks for reaches the browser as a failed request: it is taken off the errors, once.
+const expected = (status) => { const i = errors.findIndex((e) => e.includes(`status of ${status}`)); if (i >= 0) errors.splice(i, 1); };
+
+test("the boards page lists the instance's boards, says which files are none, and searches", async () => {
+  await page.goto(`${BASE}/cards`);
+  await page.locator("#rail nav a", { hasText: "Boards" }).click();
+  await page.waitForURL("**/boards");
+  await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
+  assert.match(await page.locator("[data-test=board-row]").innerText(), /self\s+Auto-amélioration\s+Cadrage → En revue/);
+  assert.match(await page.locator("[data-test=board-unloaded]").innerText(), /brouillon\.toml\s+— .*au moins un état/);
+  await page.fill("[data-test=board-search]", "zzz");
+  await page.getByText("Aucun board ne correspond.").waitFor();
+  await page.fill("[data-test=board-search]", "AUTO");
+  await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
+});
+
+test("asking for a board starts its author session in the instance's repository, and the board is pending", async () => {
+  await page.fill("[data-test=board-search]", "");
+  await page.click("[data-test=new-board]");
+  await page.fill("[data-test=new-board-id]", "flux");
+  await page.fill("[data-test=new-board-name]", "Le flux");
+  await page.fill("[data-test=new-board-brief]", "Trois états : à faire, en cours, fait.");
+  await page.click("button:has-text('Demander')");
+  await page.waitForURL("**/sessions/author-flux");
+  await said("Trois états : à faire, en cours, fait.").first().waitFor();
+  await page.goto(`${BASE}/boards`);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— la session\s+author-flux\s+écrit son fichier/);
+});
+
+test("once its file is written, the pass registers the board: the starter's columns, empty", async () => {
+  // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
+  writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
+    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n');
+  await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
+  await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
+  await page.waitForURL("**/boards/flux");
+  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Boards\s+flux/);
+});
+
+test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
+  await page.fill("[data-test=board-add-title]", "Une carte du flux");
+  await page.click("[data-test=board-add]");
+  await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
+  const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
+  assert.deepEqual(offered, ["déplacer vers…", "En cours"]);   // from todo, the starter allows doing only
+  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
+  await page.locator("[data-test=board-lane-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
+  assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
+});
+
+test("the definition is edited on the page: a mistake is refused with its place, a valid one reshapes the board", async () => {
+  await page.locator("[data-test=board-view] button", { hasText: "Définition" }).click();
+  const editor = page.locator("[data-test=board-editor]");
+  assert.match(await editor.inputValue(), /name = "Le flux"/);
+  await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["nowhere"]\n');
+  await page.click("[data-test=board-save]");
+  await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
+  expected(422);
+  await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
+    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\nwhen = { artifact = "proof" }\n[[artifacts]]\nid = "proof"\n'
+    + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n');
+  await page.click("[data-test=board-save]");
+  await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
+  assert.match(await page.locator("[data-test=board-rules]").innerText(), /il faut un artefact « proof »/);
+  await page.locator("[data-test=board-view] button", { hasText: "Cartes" }).click();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
+});
+
+test("a move the board refuses says why, and the card stays", async () => {
+  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("done");
+  await page.locator("[data-test=board-move-error]", { hasText: "pour entrer dans done, il faut un artefact « proof »" }).waitFor();
+  expected(422);
+  assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
+});
+
+test("the board's master is started by a first message from the rail", async () => {
+  await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
+  await page.click("button:has-text('Dire au master')");
+  await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
+  await page.locator("[data-test=board-master] a").click();
+  await page.waitForURL("**/sessions/master-flux");
+  await said("Où en est le flux ?").first().waitFor();
+});
+
+test("an unknown board says so", async () => {
+  await page.goto(`${BASE}/boards/absent`);
+  await page.getByText("Board introuvable : absent").waitFor();
 });
 
 test("an unknown card says so", async () => {

@@ -6,19 +6,21 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 ## What the repository is
 
 `core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), a README each, until each instance has its own repository (ADR 0015: an instance is a repository of its own, with its `debussy.toml` and Debussy as a pinned uv dependency); `docs/` is the glossary, the ADRs and the design notes.
-`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today **Session** and **Card**;
-Board next) and three **edges** that serve it: the CLI, the gateway, the console.
+`core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; **Session**, **Board** and
+**Card**) and three **edges** that serve it: the CLI, the gateway, the console.
 
     core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
-    core/domain/debussy/card/           the Card brick, above Session: model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
+    core/domain/debussy/board/          the Board brick, above Session: model.py (pure: the grammar of `boards/<id>.toml`, the entry rules) · store.py · files.py · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
+    core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
     core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), upkeep.py (its session, role `instance`, and its restart, `<runtime>/RESTART` watched by `debussy start`), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, and `instance`), `init_ledger`
-    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
+    core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
     core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
+    core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
     core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check, its session, restart), its nav entry
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
@@ -100,7 +102,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

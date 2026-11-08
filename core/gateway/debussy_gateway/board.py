@@ -1,0 +1,53 @@
+"""board: the Board brick over HTTP. Each route parses, calls `Boards`, returns its view; the director is the caller.
+
+GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
+                                     files that are no board
+POST   /boards                       {id, name?, brief?}  a board asked for (201): its author session starts in the instance's
+                                     repository and writes its file; 404 NO_INSTANCE without an instance
+GET    /boards/{id}                  one board: its active definition, its file beside it, its master and the sessions it owns
+PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
+POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+
+A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 422 says why."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+
+from debussy.board import BoardDetail, BoardListing, BoardView, NewBoard
+from debussy.build import Debussy
+from debussy.kernel.caller import DIRECTOR
+from debussy.session import Told
+
+
+class Text(BaseModel):
+    text: str = Field(min_length=1)
+
+
+def router(bricks: Callable[[], Debussy]) -> APIRouter:
+    r = APIRouter(prefix="/boards", tags=["boards"])
+
+    @r.get("", response_model=BoardListing)
+    def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
+        return bricks().boards.list(query=q, limit=limit, offset=offset)
+
+    @r.post("", response_model=Told, status_code=201)
+    def create_board(body: NewBoard) -> Told:
+        return bricks().boards.create(body, DIRECTOR)
+
+    @r.get("/{id}", response_model=BoardDetail)
+    def get_board(id: str) -> BoardDetail:
+        return bricks().boards.get(id)
+
+    @r.put("/{id}/definition", response_model=BoardView)
+    def edit_board(id: str, body: Text) -> BoardView:
+        return bricks().boards.edit(id, body.text, DIRECTOR)
+
+    @r.post("/{id}/master", response_model=Told)
+    def tell_master(id: str, body: Text) -> Told:
+        return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    return r

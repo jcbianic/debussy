@@ -92,16 +92,18 @@ modules = ["debussy_cli", "debussy_gateway"]
 [[tool.importlinter.contracts]]
 name = "Layers of the domain: the composition root, the ledger's schema, the bricks, the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.card", "debussy.session", "debussy.kernel"]
+layers = ["debussy.build", "debussy.schema", "debussy.card", "debussy.board", "debussy.session", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.card.model"]
+source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.card.model",
+    "debussy.board.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.views", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
     "debussy.card.store", "debussy.card.service", "debussy.card.views",
+    "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
 ]
 
 [[tool.importlinter.contracts]]
@@ -113,6 +115,7 @@ forbidden_modules = [
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
     "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service",
+    "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
 ]
 allow_indirect_imports = true
 

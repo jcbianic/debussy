@@ -1,6 +1,75 @@
 // Généré par `pnpm gen:gateway` depuis gateway.openapi.json (l'OpenAPI de la passerelle) : ne pas modifier à la main.
 // Les briques en tirent leurs types (layers/<brique>/app/utils/*.ts : `type X = Schemas["X"]`).
 export type paths = {
+    "/boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Boards */
+        get: operations["list_boards_boards_get"];
+        put?: never;
+        /** Create Board */
+        post: operations["create_board_boards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Board */
+        get: operations["get_board_boards__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boards/{id}/definition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Board */
+        put: operations["edit_board_boards__id__definition_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boards/{id}/master": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell Master */
+        post: operations["tell_master_boards__id__master_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cards": {
         parameters: {
             query?: never;
@@ -48,6 +117,23 @@ export type paths = {
         put?: never;
         /** Set Card State */
         post: operations["set_card_state_cards__id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cards/board/{board}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cards On Board */
+        get: operations["cards_on_board_cards_board__board__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -332,6 +418,92 @@ export type components = {
             /** Session */
             session: string;
         };
+        /** ArtifactTypeView */
+        ArtifactTypeView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * BoardDetail
+         * @description A board, the text of its active definition, its file, and the sessions it owns (newest first, archived ones too), its master
+         *     among them.
+         */
+        BoardDetail: {
+            board: components["schemas"]["BoardView"];
+            /** Definition */
+            definition: string;
+            file: components["schemas"]["FileView"];
+            master: components["schemas"]["SessionView"] | null;
+            /**
+             * Sessions
+             * @default []
+             */
+            sessions: components["schemas"]["SessionView"][];
+        };
+        /** BoardListing */
+        BoardListing: {
+            /** Boards */
+            boards: components["schemas"]["BoardView"][];
+            /**
+             * Pending
+             * @default []
+             */
+            pending: components["schemas"]["Pending"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Unloaded
+             * @default []
+             */
+            unloaded: components["schemas"]["Unloaded"][];
+        };
+        /**
+         * BoardView
+         * @description A board: who made it and when, and its active definition as the core reads it.
+         */
+        BoardView: {
+            /**
+             * Artifacts
+             * @default []
+             */
+            artifacts: components["schemas"]["ArtifactTypeView"][];
+            /** Columns */
+            columns: components["schemas"]["ColumnView"][];
+            /** Created At */
+            created_at: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * @default {
+             *       "model": "",
+             *       "instructions": ""
+             *     }
+             */
+            master: components["schemas"]["MasterView"];
+            /** Name */
+            name: string;
+            /**
+             * Requester
+             * @default director
+             */
+            requester: string;
+            /** Start */
+            start: string;
+            /** States */
+            states: components["schemas"]["StateView"][];
+            /** Updated At */
+            updated_at: string;
+        };
         /** Capacity */
         Capacity: {
             /** Cap */
@@ -346,6 +518,20 @@ export type components = {
             /** Waiting */
             waiting: number;
         };
+        /** CardColumn */
+        CardColumn: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Lanes */
+            lanes: components["schemas"]["CardLane"][];
+        };
         /**
          * CardDetail
          * @description A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too).
@@ -357,10 +543,47 @@ export type components = {
             /** Sessions */
             sessions: components["schemas"]["SessionView"][];
         };
+        /**
+         * CardLane
+         * @description A state of the board and the cards at it, newest first.
+         */
+        CardLane: {
+            /** Cards */
+            cards: components["schemas"]["PlacedCard"][];
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * @default false
+             */
+            start: boolean;
+            /** State */
+            state: string;
+        };
         /** CardListing */
         CardListing: {
             /** Cards */
             cards: components["schemas"]["CardView"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
+         * CardsOnBoard
+         * @description A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none).
+         */
+        CardsOnBoard: {
+            /** Board */
+            board: string;
+            /** Columns */
+            columns: components["schemas"]["CardColumn"][];
+            /**
+             * Strays
+             * @default []
+             */
+            strays: components["schemas"]["PlacedCard"][];
             /**
              * Total
              * @default 0
@@ -415,6 +638,15 @@ export type components = {
             removed: number;
             /** Run */
             run: number;
+        };
+        /** ColumnView */
+        ColumnView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** States */
+            states: string[];
         };
         /** ConnectorView */
         ConnectorView: {
@@ -484,6 +716,28 @@ export type components = {
              */
             text: string;
         };
+        /** @enum {string} */
+        FileStatus: "same" | "changed" | "invalid" | "missing";
+        /**
+         * FileView
+         * @description The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the
+         *     board stays on its active definition; `problem` says why), `missing`.
+         */
+        FileView: {
+            /** Path */
+            path: string;
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            status: components["schemas"]["FileStatus"];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -526,6 +780,19 @@ export type components = {
              */
             total: number;
         };
+        /** MasterView */
+        MasterView: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+        };
         /** @enum {string} */
         MessageState: "pending" | "delivered";
         /** MessageView */
@@ -548,8 +815,28 @@ export type components = {
             state: components["schemas"]["MessageState"];
         };
         /**
+         * NewBoard
+         * @description What the Director asks for a new board: its id (its file's name, fixed), its name, and what it is for, in free text. A session
+         *     writes its file in the instance's repository from that.
+         */
+        NewBoard: {
+            /**
+             * Brief
+             * @default
+             */
+            brief?: string;
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
+        /**
          * NewCard
-         * @description What a card is created with. Its board is fixed then; its state may be given (a word), or left for later.
+         * @description What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state
+         *     may be given (a word), or left for later.
          */
         NewCard: {
             /**
@@ -569,6 +856,28 @@ export type components = {
             state?: string;
             /** Title */
             title: string;
+        };
+        /**
+         * Pending
+         * @description A board being created: the session writing its file (role `board-author`), until the pass registers it.
+         */
+        Pending: {
+            /** Id */
+            id: string;
+            /** Session */
+            session: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * PlacedCard
+         * @description A card on its board, and the states it may be moved to from its own (by the board's `from`; what it takes to enter is judged
+         *     when it moves).
+         */
+        PlacedCard: {
+            card: components["schemas"]["CardView"];
+            /** Targets */
+            targets: string[];
         };
         /** Restart */
         Restart: {
@@ -741,6 +1050,25 @@ export type components = {
              */
             title?: string;
         };
+        /** StateView */
+        StateView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sources */
+            sources: string[] | null;
+            /**
+             * Start
+             * @default false
+             */
+            start: boolean;
+            /**
+             * When
+             * @default
+             */
+            when: string;
+        };
         /** StepView */
         StepView: {
             /** Kind */
@@ -792,6 +1120,11 @@ export type components = {
              */
             name?: string;
             start?: components["schemas"]["Start"] | null;
+            /** Text */
+            text: string;
+        };
+        /** Text */
+        Text: {
             /** Text */
             text: string;
         };
@@ -1045,6 +1378,18 @@ export type components = {
             started_at: string;
             status: components["schemas"]["RunStatus"];
         };
+        /**
+         * Unloaded
+         * @description A file of the boards' folder that is no board yet: its definition is invalid (`problem`), or its name is no board's id.
+         */
+        Unloaded: {
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Problem */
+            problem: string;
+        };
         /** UpdateCheck */
         UpdateCheck: {
             /** Behind */
@@ -1133,6 +1478,173 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    list_boards_boards_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardListing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_board_boards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBoard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Told"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_board_boards__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_board_boards__id__definition_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Text"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tell_master_boards__id__master_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Text"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Told"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_cards_cards_get: {
         parameters: {
             query?: {
@@ -1285,6 +1797,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cards_on_board_cards_board__board__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardsOnBoard"];
                 };
             };
             /** @description Validation Error */

@@ -22,12 +22,23 @@ def kind_of(fn):
 # ---- create
 
 
-def test_a_new_card_has_a_number_its_board_and_no_state_and_the_journal_says_who_created_it(world):
-    c = card(world, brief="Une page qui liste les sessions.", board="self")
-    assert (c.id, c.title, c.board, c.state, c.requester) == (1, "Le tableau des sessions", "self", "", "director")
+def test_a_new_card_has_a_number_and_no_state_and_the_journal_says_who_created_it(world):
+    c = card(world, brief="Une page qui liste les sessions.")
+    assert (c.id, c.title, c.board, c.state, c.requester) == (1, "Le tableau des sessions", "", "", "director")
     d = world.cards.get("1")
     assert d.card.brief == "Une page qui liste les sessions." and d.sessions == []
     assert [(e.kind, e.actor, e.text) for e in d.journal] == [("created", "director", "Le tableau des sessions")]
+
+
+def test_a_card_on_a_board_is_born_in_its_first_state(world):
+    world.add_board("self", "cadrage", "livree")
+    c = card(world, board="self")
+    assert (c.board, c.state) == ("self", "cadrage")
+    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "cadrage")]
+    assert card(world, board="self", state="cadrage").state == "cadrage"
+    assert kind_of(lambda: card(world, board="self", state="livree")) == (Kind.INVALID, "STATE")
+    assert kind_of(lambda: card(world, board="inconnu")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.cards.list().total == 2
 
 
 def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
@@ -77,9 +88,11 @@ def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
 
 
 def test_the_list_is_newest_first_narrowed_and_paged(world):
-    card(world, "Première", board="self", state="cadrage")
-    card(world, "Deuxième", board="inklyne", brief="un tableau", state="cadrage")
-    card(world, "Troisième", board="self", state="livree")
+    world.add_board("self", "cadrage", "livree")
+    world.add_board("inklyne", "cadrage")
+    card(world, "Première", board="self")
+    card(world, "Deuxième", board="inklyne", brief="un tableau")
+    world.cards.set_state(str(card(world, "Troisième", board="self").id), "livree")
     assert [c.title for c in world.cards.list().cards] == ["Troisième", "Deuxième", "Première"]
     assert [c.title for c in world.cards.list(board="self").cards] == ["Troisième", "Première"]
     assert [c.title for c in world.cards.list(state="cadrage").cards] == ["Deuxième", "Première"]
@@ -105,6 +118,62 @@ def test_the_same_state_again_writes_nothing(world):
     c = card(world, state="cadrage")
     world.cards.set_state(str(c.id), "cadrage")
     assert len(world.cards.get(str(c.id)).journal) == 2
+
+
+def test_a_card_on_a_board_enters_only_what_its_board_admits(world):
+    world.define(
+        "flux",
+        """
+[board]
+name = "Flux"
+[[artifacts]]
+id = "diff"
+[[states]]
+id = "todo"
+[[states]]
+id = "doing"
+from = ["todo"]
+[[states]]
+id = "done"
+from = ["doing"]
+when = { event = "state" }
+[[states]]
+id = "shipped"
+when = { artifact = "diff" }
+""",
+    )
+    c = str(card(world, board="flux").id)
+    assert kind_of(lambda: world.cards.set_state(c, "nowhere")) == (Kind.INVALID, "STATE")
+    assert kind_of(lambda: world.cards.set_state(c, "done")) == (Kind.INVALID, "FROM")
+    assert kind_of(lambda: world.cards.set_state(c, "shipped")) == (Kind.INVALID, "CONDITION")  # no artifact yet on a card
+    assert world.cards.set_state(c, "doing").state == "doing"
+    assert world.cards.set_state(c, "done").state == "done"  # its journal holds a `state` line
+    assert [e.text for e in world.cards.get(c).journal if e.kind == "state"] == ["todo", "doing", "done"]
+
+
+def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_moved_to(world):
+    world.define(
+        "flux",
+        '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n'
+        '[[states]]\nid = "done"\nfrom = ["doing"]\n[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing"]\n'
+        '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done"]\n',
+    )
+    a, b = card(world, "A", board="flux"), card(world, "B", board="flux")
+    world.cards.set_state(str(b.id), "doing")
+    card(world, "ailleurs")
+    on = world.cards.on_board("flux")
+    assert on.board == "flux" and on.total == 2 and on.strays == []
+    assert [
+        (c.id, c.label, c.count, [(ln.state, ln.label, ln.start, [p.card.title for p in ln.cards]) for ln in c.lanes]) for c in on.columns
+    ] == [
+        ("all", "Tout", 2, [("todo", "À faire", True, ["A"]), ("doing", "doing", False, ["B"])]),
+        ("end", "Fin", 0, [("done", "done", False, [])]),
+    ]
+    assert [p.targets for p in on.columns[0].lanes[0].cards] == [["doing"]] and on.columns[0].lanes[1].cards[0].targets == ["todo", "done"]
+    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n')  # `doing` is gone: B is a stray, sent back anywhere
+    on = world.cards.on_board("flux")
+    assert [(p.card.title, p.targets) for p in on.strays] == [("B", ["todo"])] and a.id in [p.card.id for p in on.columns[0].lanes[0].cards]
+    assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_a_state_is_a_word_and_a_card_must_exist(world):
