@@ -165,9 +165,9 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `sync.py` | pousser `main` vers origin, sous le verrou des atterrissages | `Sync`: `open`, `run` | `bin/sync` |
 | `stacks.py` | une pile vivante du produit par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
 | `stack_portal.py` | les piles vues par le Directeur et la connexion à l'une d'elles | `Portal`: `open`, `token`, `bind`, `port`, `stacks`, `listing`, `url`, `tunnel`, `login`, `admit` | `bin/stack-portal` |
-| `demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
+| *(extension vpn)* `guildery_vpn/demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
 | `voice.py` | la dictée et la lecture à voix haute (extension Voix, `core/etc/modules.json` id `voix`), sans HTTP : verrous (le GPU n'en sert qu'un), replis « un seul coup », événements `voice.*`, le statut de chaque échec | `Voice`: `open`, `parse_from`, `transcribe`, `speak_request`, `speak`, `warm`, `close` (`Refused` avant le premier morceau, `Cut` après) | les routes `/api/transcribe`, `/api/speak`, `/api/voice/warm` de la console v1 |
-| `tls.py` | l'autorité locale et le certificat serveur de la console | `Tls`: `open`, `issue` | `bin/tls` |
+| *(extension vpn)* `guildery_vpn/tls.py` | l'autorité locale et le certificat serveur de la console | `Tls`: `open`, `issue` | `bin/tls` |
 | `transcripts.py` | déplacer les transcriptions de sessions hors de la partition système, une fois | `Transcripts`: `open`, `relocate` | `bin/relocate-transcripts` |
 | `units.py` | démarrer, redémarrer, interroger un service Guildery quel que soit le gestionnaire | `Units`: `open`, `start`, `restart`, `state` | `bin/lib/svc` |
 | `launch_agents.py` | les services de la Guildery comme agents launchd (macOS) | `LaunchAgents`: `open`, `known`, `install`, `uninstall`, `status` | `bin/launchd` |
@@ -208,10 +208,10 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 |---|---|---|---|
 | `guildery` (verbe `card <id> frame\|ask\|say\|build\|phase\|proof\|ready\|blocked\|thread` : le journal d'une carte orchestrée, sans `Sessions` ; codes 0 fait, 1 inconnue, 2 invalide, 3 refusé, 4 indisponible) | `guildery` | `release_merge` | `release-merge` |
 | `notify` | `notify` | `relocate_transcripts` | `relocate-transcripts` |
-| `conversation`, `converse`, `committee`, `brief` | idem | `serve_demo` | `serve-demo` |
+| `conversation`, `converse`, `committee`, `brief` | idem | *(extension vpn)* | `serve-demo` |
 | `usage` | `usage` | `spawn_drain` | `spawn-drain` |
 | `pr_review`, `pr_size`, `sweep`, `build` | `pr-review`, `pr-size`, `sweep`, `build` | `stack`, `stack_portal` | `stack`, `stack-portal` |
-| `compact`, `sync`, `doctor`, `tls`, `launchd` | idem | `svc` | `lib/svc` |
+| `compact`, `sync`, `doctor`, `launchd` | idem | `svc` | `lib/svc` |
 | `verify`, `testrun`, `ci_prep`, `auto_merge` | `verify`, `testrun`, `ci-prep`, `auto-merge` | | |
 | `passwd` | `passwd` (porté hors de `bin/console passwd`, pas de `.bash`) | | |
 

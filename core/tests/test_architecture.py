@@ -1,5 +1,7 @@
-"""src/guildery layers: api -> service -> repository, service -> domain, repository -> domain; domain imports nothing of ours."""
+"""src/guildery layers: api -> service -> repository, service -> domain, repository -> domain; domain imports nothing of ours.
+And the core knows no extension by name: the voice (modules.json id `voix`) lives in extensions/voice (docs/operating/extensions.md)."""
 import ast
+import re
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,27 @@ ALLOWED = {
     "repository": {"repository", "domain"},
     "domain": {"domain"},
 }
+
+
+# The core's Python (the engine and the console v2's gateway) says neither `voice` nor `voix`, but for the ROLE sense: the voices of a
+# conversation (who can speak in a thread: the department, a second voice that contests a proposal, a supervisor's session).
+NAMES = re.compile(r"voice|voix", re.IGNORECASE)
+ROLE_SENSE = {   # file (relative to core/) → why the word stays
+    "src/guildery/service/talk.py": "a second voice contested Product's proposal",
+    "src/guildery/service/_converse.py": "« a second voice in it »: a conversation's speaker",
+    "src/guildery/service/_tick_messages.py": "a second voice contested Product's proposal",
+    "src/guildery/service/sessions.py": "the voices of a batch: who speaks",
+}
+
+
+def extension_names(core: Path = ROOT / "core") -> list[str]:
+    """Files of the core's Python naming the voice extension, the role-sense allowlist aside."""
+    found = []
+    for f in sorted([*(core / "src").rglob("*.py"), *(core / "console2/gateway/guildery_gateway").rglob("*.py")]):
+        rel = f.relative_to(core).as_posix()
+        if rel not in ROLE_SENSE and NAMES.search(f.read_text()):
+            found.append(rel)
+    return found
 
 
 def violations(src: Path) -> list[str]:
@@ -111,7 +134,6 @@ def private_reaches(path: Path) -> list[str]:
     return found
 
 
-GATEWAY = ROOT / "core/console2" / "gateway" / "guildery_gateway"
 # The console v2's gateway is an `api`-tier caller of the package (core/console2/gateway/): it may import `api`, `service` and `domain`,
 # never an adapter of an external system from `repository` (gh, git, claude, the host: it asks a service, which holds the
 # ports and the factory `for_tree`/`open` that builds the real ones) and never a private `_` module of a service.
@@ -120,6 +142,7 @@ GATEWAY = ROOT / "core/console2" / "gateway" / "guildery_gateway"
 # (`Sessions.for_tree(...)`, `ProposalFlow.for_tree(home, StateStore(home), settings(), ...)`), and hiding them behind a facade would be
 # a pass-through that fails the deletion test. What the gateway must NOT do with them is keep business rules that read and write
 # the state itself: those are a service's.
+GATEWAY = ROOT / "core/console2" / "gateway" / "guildery_gateway"
 GATEWAY_KERNEL = ("guildery.repository.state_store", "guildery.repository.settings")
 # The ratchet of what is left outside the kernel: "<file>" -> its number of distinct `guildery.repository.<module>` imports.
 # Only ever lowered (the test fails when a file has fewer than its entry: lower it, or remove the entry at 0), never raised, no new file.
@@ -148,6 +171,15 @@ def gateway_imports(gateway: Path) -> "tuple[dict[str, int], list[str]]":
         if targets:
             reach[str(f.relative_to(gateway))] = len(targets)
     return reach, sorted(set(private))
+
+
+class CoreKnowsNoExtension(unittest.TestCase):
+    def test_no_voice_in_the_core(self):
+        self.assertEqual(extension_names(), [], "the voice extension is named by the core: it belongs in extensions/voice (the role sense of « voice » is allowed in ROLE_SENSE)")
+
+    def test_the_allowlist_has_no_dead_entry(self):
+        for rel in ROLE_SENSE:
+            self.assertRegex((ROOT / "core" / rel).read_text(), NAMES, f"{rel} no longer says voice: drop it from ROLE_SENSE")
 
 
 class Architecture(unittest.TestCase):

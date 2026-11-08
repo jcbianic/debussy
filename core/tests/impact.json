@@ -135,13 +135,14 @@
   "src/guildery/domain/password.py": [
    "tests/guildery/test_access.py",
    "tests/guildery/test_passwd.py",
-   "tests/guildery/test_remote_audit.py",
+   "extensions/vpn/tests/test_remote_audit.py",
    "tests/test_console2_gateway.py"
   ],
   "src/guildery/api/access.py": [
+   "extensions/vpn/tests/test_access_remote.py",
    "tests/guildery/test_access.py",
    "tests/guildery/test_passwd.py",
-   "tests/guildery/test_remote_audit.py",
+   "extensions/vpn/tests/test_remote_audit.py",
    "tests/test_console2_gateway.py"
   ],
   "src/guildery/service/console_login.py": [
@@ -541,8 +542,15 @@
    "tests/test_tick_dry.py",
    "tests/test_ux_validation_gate.py"
   ],
-  "extensions/vpn/tls": [
-   "tests/test_console2_service.py"
+  "bin/lib/pyrun": [
+   "extensions/vpn/tests/test_serve_demo.py",
+   "extensions/vpn/tests/test_tls_launcher.py"
+  ],
+  "src/guildery/repository/host.py": [
+   "extensions/vpn/tests/test_demo.py"
+  ],
+  "src/guildery/repository/command.py": [
+   "extensions/vpn/tests/test_tls.py"
   ],
   "bin/usage": [
    "tests/test_doctor.py",
@@ -555,10 +563,10 @@
   ],
   "extensions/voice/voice": [
    "tests/test_layers.py",
-   "tests/bin/test_voice_remove.py",
-   "tests/guildery/test_voice.py"
+   "extensions/voice/tests/test_voice_remove.py",
+   "extensions/voice/tests/test_voice.py"
   ],
-  "src/guildery/service/voice.py": ["tests/guildery/test_voice.py", "tests/test_console2_gateway.py"],
+  "extensions/voice/src/": ["extensions/voice/tests/test_voice.py", "extensions/voice/tests/test_voice_remove.py", "tests/test_console2_gateway.py"],
   "bridge/": [
    "tests/bin/test_conversation_since.py",
    "tests/bin/test_converse_charter.py",

@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
-sys.path.insert(0, str(ROOT / "core/src"))
+sys.path[:0] = [str(ROOT / "core/src"), str(ROOT / "extensions/vpn/src")]
 
-from guildery.service.tls import Tls, TlsError  # noqa: E402
+from guildery_vpn.tls import Tls, TlsError  # noqa: E402
 
 
 class Fake:

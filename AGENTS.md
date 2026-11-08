@@ -32,7 +32,7 @@ v2** (`core/console2/` and its gateway, `core/console2/gateway/`, `bin/console2`
 
 ## Layout (2026-11-07)
 - `core/` the engine: `bin/` (commands; also reachable as `bin/<name>` at the root), `src/`, `tests/`, `console2/`, `ops/`, `prompts/` (the engine's role prompts), `etc/` (its JSON: model policy, proofs, pipeline, workflows, layers, modules…), `pyproject.toml`.
-- `extensions/` voice, vpn, schedule (entry points and data; the rest is still in `core/`).
+- `extensions/` voice, vpn, schedule: one folder each (entry points, data, `src/guildery_<name>/` with its gateway routes in `gateway.py`, `tests/`, `docs/`); core names none of them (`docs/operating/extensions.md`). The console's TS/Vue relays are still in `core/console2/`.
 - `instance/<id>/` one instance's configuration (`instance.conf`, `departments/`, `norms/`, `constitution.md`, `operating/` overrides and its prompts…), and its git-ignored `data/` and `clones/` (`bin/data-move`).
 - `docs/` the glossary (`docs/GLOSSARY.md`, not a root file), `docs/adr/`, `docs/operating/` (architecture, runtime…).
 - At the root: `guildery.conf`, `README.md`, this file, and the link `bin`. A host also has git-ignored `runtime/`, `memory/`, `bridge/`, `operating/` (flags) until `bin/data-move` has moved the data.

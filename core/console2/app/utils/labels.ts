@@ -243,7 +243,7 @@ export const L = {
   // Releases : liste, portes et leurs écrans. Les libellés qui viennent des données (titres, directions, constats) restent ceux de la source.
   // Le courrier du Directeur (lot F1) : les conversations avec le maestro et les départements (page Conversations). Les libellés sont ceux de la console v1 ;
   // ceux de la page Décisions (les asks à trancher) sont partis avec elle (proposition 2026-11-03-d7).
-  // L'extension Voix (guildery.service.voice) : dictée et lecture à voix haute.
+  // L'extension Voix (guildery_voice.service) : dictée et lecture à voix haute.
   voice: { dictate: "Dicter", dictateStop: "Arrêter la dictée", transcribing: "Transcription…", listen: "Écouter ce message", listenStop: "Arrêter la lecture", preparing: "Préparation…",
     micDenied: "Micro refusé : autorise-le pour ce site dans le navigateur.", noMic: "Pas de micro (ou page non sécurisée : HTTPS ou localhost seulement).", empty: "Rien entendu.",
     failed: "Voix en panne", diagnose: "Diagnostiquer avec un agent",

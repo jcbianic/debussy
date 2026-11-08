@@ -15,7 +15,8 @@ os.environ["GUILDERY_STATE_HOME"] = str(HOME)
 os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 # Les sous-processus des tests importent la passerelle, qui importe le paquet guildery (src/) : comme bin/gateway, src/ est sur le PYTHONPATH.
-os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[3]) / "core/src"), os.environ.get("PYTHONPATH", "")]))
+_ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[3])
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(_ROOT / "core/src"), *map(str, sorted(_ROOT.glob("extensions/*/src"))), os.environ.get("PYTHONPATH", "")]))
 # Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour les sous-processus ; sans eux, un tour des boucles
 # (les résumés de release : une session) lançait le vrai agent (proposition 2026-11-01-d9).
 AGENTS = Path(tempfile.mkdtemp(prefix="gateway-agents-"))

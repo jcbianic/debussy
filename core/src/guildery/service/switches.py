@@ -1,7 +1,6 @@
 """switches: the flag files, read and written in one place.
 
-A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, REMOTE_HOLD; and NO_VERIFY, which
-the verify worker reads alone). Every caller used to redo the existence test, the guildery.conf path override (PAUSE_FILE,
+A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, REMOTE_HOLD). Every caller used to redo the existence test, the guildery.conf path override (PAUSE_FILE,
 HARDSTOP_FILE), the motif (the file's first non-empty line) and the refusal text. They ask here instead:
 
   on(flag) -> bool                 the file exists
@@ -13,8 +12,7 @@ HARDSTOP_FILE), the motif (the file's first non-empty line) and the refusal text
 and the Director's console turns them (the rules are domain/switches.py):
 
   turn(name, on)                   cut (the flag says who and when) or restore (the flag goes) a switch or a line, with what the
-                                   gesture means: « Reprendre » lifts the quota's hard stop and wakes the tick, the Répétitions
-                                   back start a worker; a gesture already made raises `Already`, writing nothing
+                                   gesture means: « Reprendre » lifts the quota's hard stop and wakes the tick; a gesture already made raises `Already`, writing nothing
   wake(drive=True)                 start the tick now; with `drive`, first ask the governor to put work in flight (`Halted`
                                    while the Guildery is paused or at the quota's hard stop: it would have no effect)
 
@@ -24,15 +22,13 @@ boardmaster, dispatch-*: domain/limits.is_supervisor), the caller's id or any an
 not a sandbox: a supervisor has Bash.
 
 The refusal text is domain/limits.flag_refusal's: one rule, not a copy. Files are read from the disk of `home` (a temporary folder
-is the fake in a test); the tick is woken through a `Host` (a FakeHost in a test), `kick_verify` starts the verify worker (a
-recorder in a test), `clock` is an aware datetime. Only the console's writes need them: a reader builds `Switches(home)` alone.
+is the fake in a test); the tick is woken through a `Host` (a FakeHost in a test), `clock` is an aware datetime. Only the console's writes need them: a reader builds `Switches(home)` alone.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -146,8 +142,9 @@ class Forbidden(RuntimeError):
 class Switches:
     def __init__(self, home: Path | str, settings=None, runtime: Path | str | None = None, *, host: Host | None = None,
                  clock: Callable[[], datetime] | None = None,
-                 environ: Mapping[str, str] | None = None):
-        """`environ`: the caller's environment, for `turn`'s guard (default: this process's)."""
+                 environ: Mapping[str, str] | None = None, modules: list | None = None):
+        """`environ`: the caller's environment, for `turn`'s guard (default: this process's). `modules`: the entries of modules.json whose
+        flags are gestures too (default: the home's core/etc/modules.json, else this tree's)."""
         self._home = Path(home)
         self._environ = environ
         self._settings = settings
@@ -155,6 +152,24 @@ class Switches:
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._store = StateStore(self._home, self._clock)
         self._host = host
+        self._modules = modules
+        self._ext: rules.ExtensionFlags | None = None
+
+    def _extensions(self) -> rules.ExtensionFlags:
+        """The flags the extensions declare (domain/switches.extension_flags), read once from modules.json."""
+        if self._ext is None:
+            mods = self._modules
+            if mods is None:
+                mods = []
+                for path in (self._home / "core/etc/modules.json", Path(__file__).resolve().parents[3] / "etc/modules.json"):
+                    try:
+                        doc = json.loads(path.read_text())
+                    except (OSError, ValueError):
+                        continue
+                    mods = doc.get("modules", []) if isinstance(doc, dict) else []
+                    break
+            self._ext = rules.extension_flags(mods)
+        return self._ext
 
     def _tick_host(self) -> Host:
         if self._host is None:
@@ -168,7 +183,7 @@ class Switches:
             return Path(over)
         if flag == "HARDSTOP" and self._runtime is not None:
             return self._runtime / "quota.hardstop"
-        return self._home / (limits.FLAG_FILES.get(flag) or rules.EXTRA_FILES[flag])
+        return self._home / (limits.FLAG_FILES.get(flag) or rules.EXTRA_FILES.get(flag) or self._extensions().files.get(flag) or f"operating/{flag}")
 
     def on(self, flag: str) -> bool:
         return self.path(flag).exists()
@@ -200,19 +215,20 @@ class Switches:
     def turn(self, name: str, on: bool) -> None:
         """`name`: a console switch (domain/switches.SWITCHES) or line (LINES). Off: the flag is written (who, from where, when);
         on: it goes. `Already` (nothing written) when it is as asked; OSError when the disk refuses."""
-        flag = rules.FLAG_OF.get(name)
+        ext = self._extensions()
+        flag = rules.FLAG_OF.get(name) or ext.flag_of.get(name)
         if flag is None:
             raise ValueError(f"unknown switch: {name}")
         who = supervisor_caller(self._home, os.environ if self._environ is None else self._environ, self._settings)
         if who:
             raise Forbidden(f"{who} : un superviseur ne touche pas aux interrupteurs, ils sont au Directeur")
-        t = rules.transition(name, on, running=not self.on(flag), hardstop=self.on("HARDSTOP"))
+        t = rules.transition(name, on, running=not self.on(flag), hardstop=self.on("HARDSTOP"), ext=ext)
         if t.already:
             raise Already(t.already)
         if on:
             self.path(flag).unlink(missing_ok=True)
         else:
-            self._store.write(self.path(flag), rules.off_line(name, self._clock()))
+            self._store.write(self.path(flag), rules.off_line(name, self._clock(), ext))
         if t.lift_hardstop:
             self.path("HARDSTOP").unlink(missing_ok=True)   # « Reprendre » lifts the quota's hard stop too (bin/tick laid it)
         if t.wake_tick:

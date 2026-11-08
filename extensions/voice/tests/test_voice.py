@@ -1,5 +1,5 @@
-"""Voice, the Voix extension: dictation and read-aloud (service.voice), its workers (repository.voice) and the speakable text
-(domain.speakable), against a fake bin/voice: its workers fail to start (exit 2, « not set up »), so the one-shot paths answer, as on
+"""Voice, the Voix extension: dictation and read-aloud (guildery_voice.service), its workers (guildery_voice.workers) and the speakable text
+(guildery_voice.speakable), against a fake bin/voice: its workers fail to start (exit 2, « not set up »), so the one-shot paths answer, as on
 a machine with no GPU."""
 import shutil
 import stat
@@ -12,10 +12,11 @@ from pathlib import Path
 
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
 sys.path.insert(0, str(ROOT / "core/src"))
+sys.path.insert(0, str(ROOT / "extensions/voice/src"))   # guildery_voice: the extension's package
 
-from guildery.domain.speakable import lexicon_of, pronounce, speakable  # noqa: E402
-from guildery.repository.voice import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
-from guildery.service import voice as V  # noqa: E402
+from guildery_voice.speakable import lexicon_of, pronounce, speakable  # noqa: E402
+from guildery_voice.workers import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
+from guildery_voice import service as V  # noqa: E402
 from guildery.service.switches import Switches  # noqa: E402
 
 FAKE = """#!/bin/sh
@@ -334,6 +335,37 @@ class Off(Case):
         (state / "operating/VOICE_OFF").write_text("coupée\n")
         self.assertTrue(v._off())
         self.refused(lambda: v.warm(None))
+
+
+class Conf(unittest.TestCase):
+    """The extension's keys (VOICE_TTS, VOICE_TTS_DEVICE) are the instance's: the section of instance/<id>/instance.conf, not the core's
+    guildery.conf; without them the defaults hold."""
+
+    def opened(self, conf_text=None, **extra):
+        tmp = Path(tempfile.mkdtemp(prefix="voice-conf-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        env = {"GUILDERY_HOME": str(tmp), **extra}
+        if conf_text is not None:
+            (tmp / "instance.conf").write_text(conf_text)
+            env["GUILDERY_INSTANCE_CONF"] = str(tmp / "instance.conf")
+        v = V.Voice.open(ROOT, tmp, env)
+        self.addCleanup(v.close)
+        return v
+
+    def test_the_instance_conf_sets_the_voice_and_the_device(self):
+        v = self.opened('VOICE_TTS="fr_FR-tom-medium"\nVOICE_TTS_DEVICE="cpu"\n')
+        self.assertEqual((v.tts, v._device), ("fr_FR-tom-medium", "cpu"))
+
+    def test_without_the_keys_the_defaults_hold(self):
+        v = self.opened("# nothing about the voice\n")
+        self.assertEqual((v.tts, v._device), ("fr_FR-siwis-medium", "cuda"))
+
+    def test_the_core_conf_does_not_carry_the_keys(self):
+        self.assertNotIn("VOICE_TTS", (ROOT / "guildery.conf").read_text())
+
+    def test_the_guildery_instance_keeps_its_choice_in_a_delimited_section(self):
+        text = (ROOT / "instance/guildery/instance.conf").read_text()
+        self.assertRegex(text, r"(?s)# ---- extension voice.*VOICE_TTS=\"fr_FR-siwis-medium\".*VOICE_TTS_DEVICE=\"cuda\".*# ---- end extension voice")
 
 
 class Speakable(unittest.TestCase):
