@@ -37,6 +37,11 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   return { tone: "warn", text: `${n} version${n > 1 ? "s" : ""} en retard : ${c.behind.join(", ")}.` };
 }
 
+/** Ce que dit la pastille de l'en-tête quand Debussy est en retard ; null : rien à dire (à jour, rien de publié, pas encore vérifié). */
+export function updatePill(c: UpdateCheck | null | undefined): string | null {
+  return c?.behind.length ? `Debussy ${c.latest} disponible` : null;
+}
+
 /** Le nom que la console montre : celui de l'instance, ou « Debussy » quand il tourne nu. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
 

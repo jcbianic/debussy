@@ -7,7 +7,7 @@ import pytest
 from debussy import instance
 from debussy.instance import update
 from debussy.instance.update import Updates
-from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.settings import Settings
 
 LS_REMOTE = "aaa\trefs/tags/v0.0.0\nbbb\trefs/tags/v0.2.0\nccc\trefs/tags/v0.10.0\nddd\trefs/tags/v0.1.0\neee\trefs/tags/nightly\nfff\trefs/tags/v1.0.0-rc1\n"
@@ -74,3 +74,34 @@ def test_the_source_is_read_from_the_environment_and_the_running_version_from_th
     assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
     c = instance.wire(s, world.sessions, tags=lambda url: ["0.1.0" if url == "https://x/d.git" else "9.9.9"]).check()
     assert (c.source, c.running, c.behind) == ("https://x/d.git", "0.0.0", ["0.1.0"])
+
+
+def test_the_last_check_is_kept_and_known_checks_only_when_nothing_is():
+    calls: list[str] = []
+
+    def tags(url):
+        calls.append(url)
+        return ["0.1.0"]
+
+    u = Updates("u", running="0.0.0", tags=tags, clock=lambda: "t")
+    assert u.last is None
+    first = u.known()  # nothing known yet: it checks now
+    assert u.known() is first and calls == ["u"]
+    again = u.check()
+    assert again is u.last and calls == ["u", "u"] and again.behind == ["0.1.0"]
+
+
+def test_a_check_that_fails_keeps_the_last_one_known():
+    answers: list[list[str] | None] = [["0.1.0"], None]
+
+    def tags(url):
+        a = answers.pop(0)
+        if a is None:
+            raise not_found("UPSTREAM", "down")
+        return a
+
+    u = Updates("u", running="0.0.0", tags=tags)
+    kept = u.check()
+    with pytest.raises(DomainError):
+        u.check()
+    assert u.last is kept
