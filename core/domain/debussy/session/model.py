@@ -10,9 +10,9 @@ batch per run. Its `status` is the roll-up of its runs (`held` while it has none
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Literal, Protocol, get_args
+from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found
@@ -41,28 +41,6 @@ def valid_name(name: str) -> bool:
 
 def valid_title(title: str) -> bool:
     return len(title) <= TITLE_MAX and "\n" not in title and "\r" not in title
-
-
-class Party(Protocol):
-    """Someone a session deals with: its owner, its requester, a message's sender (an `Owner` or a `kernel.caller.Caller`)."""
-
-    @property
-    def kind(self) -> str: ...
-    @property
-    def ref(self) -> str: ...
-
-
-def key(p: Party) -> str:
-    """A party as one word, the one every view gives and a link follows: a session by its id (a name is freed by archiving, an id
-    never), `director`, `external`, an engine entry (`engine:sweep`), something of another brick as it was given (`ticket:12`)."""
-    if p.kind == "session":
-        return p.ref
-    return f"{p.kind}:{p.ref}" if p.ref else p.kind
-
-
-def shown(p: Party, names: Mapping[str, str]) -> str:
-    """A party for a person: a session by its name (`names` maps ids to names; its id when the name is not known), else its key."""
-    return names.get(p.ref, p.ref) if p.kind == "session" else key(p)
 
 
 @dataclass(frozen=True)

@@ -1,14 +1,22 @@
-from debussy.session.trace import DEFAULT_WINDOW, Call, Edit, Init, RunTrace, Usage, digest
+from debussy.session.model import Run
+from debussy.session.trace import DEFAULT_WINDOW, Call, Edit, Init, RunTrace, Usage
+from debussy.session.trace import digest as digest_of
+from debussy.session.views import WorkspaceView
 
 
 def tr(**kw) -> RunTrace:
     return RunTrace(**kw)
 
 
+def digest(traces):
+    """The trace of a session whose runs `n` left these traces."""
+    return digest_of("s1", [(Run(f"r{n}", "s1", n, "done", "t"), t) for n, t in traces], WorkspaceView(cwd="/w"))
+
+
 def test_an_edit_is_a_diff_with_its_counts():
     d = digest([(1, tr(edits=(Edit("/w/a.py", "x = 1\n", "x = 2\ny = 3\n"),)))])
     (c,) = d.changes
-    assert (c.path, c.kind, c.add, c.dele, c.run) == ("/w/a.py", "edit", 2, 1, 1)
+    assert (c.path, c.kind, c.added, c.removed, c.run) == ("/w/a.py", "edit", 2, 1, 1)
     assert "-x = 1" in c.diff and "+x = 2" in c.diff and "+y = 3" in c.diff
     assert not any(line.startswith(("---", "+++")) for line in c.diff)
 
@@ -16,7 +24,7 @@ def test_an_edit_is_a_diff_with_its_counts():
 def test_a_write_is_all_additions():
     d = digest([(2, tr(edits=(Edit("/w/new.py", "", "a\nb\nc\n"),)))])
     (c,) = d.changes
-    assert (c.kind, c.add, c.dele, c.run) == ("write", 3, 0, 2)
+    assert (c.kind, c.added, c.removed, c.run) == ("write", 3, 0, 2)
 
 
 def test_the_edits_of_a_file_across_runs_add_up_and_keep_the_last_run():
@@ -24,14 +32,14 @@ def test_the_edits_of_a_file_across_runs_add_up_and_keep_the_last_run():
         [(1, tr(edits=(Edit("/w/a.py", "a\n", "b\n"),))), (3, tr(edits=(Edit("/w/a.py", "c\n", "d\ne\n"), Edit("/w/b.py", "", "z\n"))))]
     )
     by_path = {c.path: c for c in d.changes}
-    assert (by_path["/w/a.py"].add, by_path["/w/a.py"].dele, by_path["/w/a.py"].run) == (3, 2, 3)
+    assert (by_path["/w/a.py"].added, by_path["/w/a.py"].removed, by_path["/w/a.py"].run) == (3, 2, 3)
     assert set(by_path) == {"/w/a.py", "/w/b.py"}
 
 
 def test_a_long_diff_is_cut_but_its_counts_are_whole():
     d = digest([(1, tr(edits=(Edit("/w/big.txt", "", "\n".join(str(i) for i in range(1000)) + "\n"),)))])
     (c,) = d.changes
-    assert c.add == 1000 and len(c.diff) < 500 and "plus" in c.diff[-1]
+    assert c.added == 1000 and len(c.diff) < 500 and "plus" in c.diff[-1]
 
 
 def test_skills_are_counted_with_the_runs_that_used_them():
@@ -43,29 +51,30 @@ def test_skills_are_counted_with_the_runs_that_used_them():
         ]
     )
     got = {s.name: (s.count, s.runs) for s in d.skills}
-    assert got == {"tdd": (2, (1, 4)), "pr": (1, (2,))}
+    assert got == {"tdd": (2, [1, 4]), "pr": (1, [2])}
 
 
 def test_tools_are_counted_by_name():
     d = digest([(1, tr(calls=(Call("Read", "a"), Call("Edit", "b"), Call("Read", "c"))))])
-    assert dict(d.tools) == {"Read": 2, "Edit": 1}
+    assert d.access is not None and {t.name: t.uses for t in d.access.tools} == {"Read": 2, "Edit": 1}
+    assert [(r.n, [c.name for c in r.tools]) for r in d.runs] == [(1, ["Read", "Edit", "Read"])]
 
 
 def test_connectors_are_the_servers_of_the_latest_init_with_their_calls():
     init = Init(mode="bypassPermissions", servers=(("github", "connected"), ("gmail", "connected")))
     d = digest([(1, tr(init=init, calls=(Call("mcp__github__get_me", "x"), Call("mcp__github__list_issues", "y"), Call("Read", "z"))))])
     assert [(c.name, c.status, c.calls) for c in d.connectors] == [("github", "connected", 2), ("gmail", "connected", 0)]
-    assert d.mode == "bypassPermissions"
+    assert d.access is not None and d.access.mode == "bypassPermissions"
 
 
 def test_the_context_is_the_latest_usage_with_a_default_window():
     d = digest([(1, tr(usage=Usage(used=50_000, window=0))), (2, tr(usage=Usage(used=120_000, window=1_000_000)))])
-    assert (d.usage.used, d.usage.window) == (120_000, 1_000_000)
+    assert d.context is not None and (d.context.used, d.context.window) == (120_000, 1_000_000)
     d = digest([(1, tr(usage=Usage(used=50_000)))])
-    assert (d.usage.used, d.usage.window) == (50_000, DEFAULT_WINDOW)
+    assert d.context is not None and (d.context.used, d.context.window) == (50_000, DEFAULT_WINDOW)
 
 
 def test_nothing_traced_digests_to_nothing():
     d = digest([])
-    assert (d.changes, d.skills, d.tools, d.connectors, d.mode) == ((), (), (), (), "")
-    assert d.usage.used == 0
+    assert (d.runs, d.changes, d.skills, d.connectors, d.access, d.context) == ([], [], [], [], None, None)
+    assert (d.session, d.workspace.cwd) == ("s1", "/w")

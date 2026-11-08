@@ -3,10 +3,11 @@ import time
 from fastapi.testclient import TestClient
 
 from debussy.kernel.caller import Caller
-from debussy.kernel.instance import Instance
+from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
+from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
 
@@ -271,7 +272,7 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    assert client(world).get("/instance").json() == {"debussy": "0.0.0", "checkout": None, "instance": None}
+    assert client(world).get("/instance").json() == {"debussy": debussy_version(), "checkout": None, "instance": None}
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
     d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
@@ -331,6 +332,13 @@ def test_bare_there_is_no_instance_to_keep(world):
     c = client(world)
     assert c.post("/instance/session", json={"text": "x"}).status_code == 404
     assert c.post("/instance/restart").status_code == 404
+
+
+def test_the_openapi_says_every_field_of_a_view_is_there():
+    schemas = openapi.document()["components"]["schemas"]
+    for view in ("SessionView", "Tree", "Trace", "CardView"):
+        assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
+    assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
 
 
 def test_update_gives_the_last_check_and_a_fresh_one_on_demand(world):

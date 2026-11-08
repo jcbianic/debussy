@@ -9,7 +9,7 @@ import pytest
 from debussy.instance import about
 from debussy.instance.scaffold import init
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, debussy_version, find, read
+from debussy.kernel.instance import FILE, VERSION, debussy_version, find, read
 from debussy.kernel.settings import Settings
 
 TOML = """
@@ -68,10 +68,16 @@ def test_find_climbs_to_the_first_folder_with_a_definition(tmp_path):
     assert find(tmp_path) is None
 
 
+def test_the_four_packages_carry_one_version_the_one_that_runs():
+    core = Path(__file__).resolve().parents[2]
+    files = [core / "pyproject.toml", *(core / p / "pyproject.toml" for p in ("domain", "cli", "gateway"))]
+    versions = {tomllib.loads(f.read_text())["project"]["version"] for f in files}
+    assert versions == {debussy_version()} and VERSION.fullmatch(debussy_version())  # ADR 0015 D4: tagged vX.Y.Z
+
+
 def test_about_says_which_debussy_runs_and_for_which_instance(tmp_path):
-    assert debussy_version() == "0.0.0"
     a = about(read(define(tmp_path)))
-    assert a.debussy == "0.0.0" and a.instance is not None and a.instance.id == "mauricio"
+    assert a.debussy == debussy_version() and a.instance is not None and a.instance.id == "mauricio"
     assert about(None).instance is None
 
 

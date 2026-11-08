@@ -9,7 +9,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; **Session**, **Board** and
 **Card**) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/board/          the Board brick, above Session: model.py (pure: the grammar of `boards/<id>.toml`, the entry rules) · store.py · files.py · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
@@ -18,7 +18,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
     core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
-    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated)
+    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
@@ -65,10 +65,10 @@ is at the bottom.
   order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
   that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there.
 - **One rendering per thing.** A party (owner, requester, sender) crosses every view as `x`, its key, and `x_name`, what a person
-  reads (`model.key`, `model.shown`); a new view reuses them.
-- **The console's shapes are generated, never written.** After a change to a view or a route, run `pnpm gen:gateway` in
-  `core/console`: it rewrites `gateway.openapi.json` and `app/utils/gateway.gen.ts`, and a layer takes its types from them
-  (`type X = Schemas["X"]`). `core/tests/test_console_types.py` and `app/utils/gateway.gen.test.ts` stay red until it is run.
+  reads (`kernel.caller.key`, `shown`); a new view reuses them.
+- **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
+  (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
+  checks, `pnpm gen:gateway` alone serves the editor.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick.
@@ -90,8 +90,8 @@ cd core && uv run debussy test
 ```
 
 It runs, in order, stopping at the first failure (`core/cli/debussy_cli/checkout.py`, `checks`): `uv run ruff check`, `uv run ruff
-format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm exec
-nuxt typecheck`, `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+format --check`, `uv run lint-imports`, `uv run mypy`, `uv run pytest --cov` in `core/`, then `pnpm lint`, `pnpm test`, `pnpm
+typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone while you work. `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).

@@ -43,8 +43,8 @@ def test_a_card_on_a_board_is_born_in_its_first_state(world):
 
 def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
     c = card(world, state="cadrage", caller=Caller("session", "id-0001"))
-    assert c.state == "cadrage" and c.requester == "session:id-0001"
-    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "cadrage", "session:id-0001")
+    assert c.state == "cadrage" and c.requester == "id-0001"
+    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "cadrage", "id-0001")
 
 
 def test_cards_are_numbered_in_order(world):
@@ -111,7 +111,7 @@ def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
     moved = world.cards.set_state(str(c.id), "en-revue", Caller("session", "id-0009"))
     assert moved.state == "en-revue" and moved.updated_at > c.updated_at
     last = world.cards.get(str(c.id)).journal[-1]
-    assert (last.kind, last.text, last.actor) == ("state", "en-revue", "session:id-0009")
+    assert (last.kind, last.text, last.actor) == ("state", "en-revue", "id-0009")
 
 
 def test_the_same_state_again_writes_nothing(world):

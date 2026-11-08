@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from debussy.board import model as d
 from debussy.board.store import BoardEntry
+from debussy.kernel.caller import key
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -82,7 +83,7 @@ class BoardView(View):
             description=x.description,
             created_at=b.created_at,
             updated_at=b.updated_at,
-            requester=f"{b.requester.kind}:{b.requester.ref}" if b.requester.ref else b.requester.kind,
+            requester=key(b.requester),
             start=x.start,
             states=[StateView.of(s, x.start) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
