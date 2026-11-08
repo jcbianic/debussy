@@ -8,7 +8,8 @@ words; the code, the commands and the console speak them.
 ### Debussy as a whole
 
 **Director**:
-The person who directs Debussy: they own the intent and take every decision.
+The person who directs Debussy: they own the intent and take every decision. Debussy takes as the Director whoever acts outside
+any session (the console, a terminal), as declared, never proven (ADR 0018).
 _Avoid_: User, operator, admin
 
 **Core**:
@@ -128,7 +129,8 @@ _Avoid_: Topic, project, context
 
 **Caller**:
 Who asks for an act, as declared, never proven: the Director, a session or the engine. A message's **sender** is derived from its
-caller, never claimed.
+caller, never claimed. A right that rests on the caller guards an honest party against a mistake, never Debussy against a party
+that lies about who it is (ADR 0018).
 _Avoid_: User, identity
 
 **Party**:

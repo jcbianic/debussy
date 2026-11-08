@@ -80,7 +80,8 @@ is at the bottom.
   the gateway and a CLI inside a session are two processes on the same file. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
-  is queued and read by its next run; an archived session is still woken by a message.
+  is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
+  a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary.
 - **One commit message line per change**: what changed and why.
 
 ## Check before you push
@@ -102,7 +103,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 
