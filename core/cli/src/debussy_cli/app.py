@@ -27,7 +27,7 @@ app.command()(start.start)
 
 @app.command()
 @guarded
-def whoami():
+def whoami() -> None:
     """The session this process declared (DEBUSSY_SESSION_ID), as the ledger holds it. 3 when none."""
     sid = declared()
     if not sid:
@@ -37,7 +37,7 @@ def whoami():
     except DomainError:
         raise refused("NO_SESSION", f"{sid}: not in the ledger") from None
     s = d.session
-    typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner}\nthread {s.thread or '-'}")
+    typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner}\nrole {s.role or '-'}\nthread {s.thread or '-'}")
 
 
 def main() -> None:

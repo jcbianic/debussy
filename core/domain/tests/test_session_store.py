@@ -1,37 +1,43 @@
+"""The Session brick's tables: rows in and out, the lookups, the read that carries counts and names, the queue of messages."""
+
 import sqlite3
 
 import pytest
 
-from debussy.kernel.caller import Caller
-from debussy.kernel.sqlite import Ledger
-from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session.model import Event, Message, Run, SessionEntry
-from debussy.session.store import SqliteSessionStore
+from debussy.kernel.caller import Caller, engine
+from debussy.schema import open_ledger
+from debussy.session.model import Event, Message, Owner, Run, SessionEntry
+from debussy.session.store import SessionStore
 
 
 def sess(i, name=None, **kw):
-    return SessionEntry(
-        **{"id": f"{i:08d}-aaaa", "name": name or f"s{i}", "status": "held", "started_at": f"2026-11-08T10:00:{i:02d}Z", **kw}
-    )
+    return SessionEntry(**{"id": f"{i:08d}-aaaa", "name": name or f"s{i}", "started_at": f"2026-11-08T10:00:{i:02d}Z", **kw})
+
+
+def sid(i):
+    return f"{i:08d}-aaaa"
 
 
 @pytest.fixture
 def store():
-    return SqliteSessionStore(open_ledger(":memory:"))
+    return SessionStore(open_ledger(":memory:"))
 
 
 def test_session_round_trips_every_field(store):
     s = sess(
         1,
+        owner=Owner("card", "12"),
+        requester=Caller("session", "x"),
+        status="done",
         cwd="/w",
         model="sonnet",
+        effort="max",
+        role="reviewer",
         thread="fil-1",
-        owner=Caller("session", session="beta"),
-        cost_usd=1.5,
         ended_at="e",
-        closed_at="c",
-        closed_by=Caller("engine", entry="sweep"),
-        closed_reason="done",
+        cost_usd=1.5,
+        archived_at="a",
+        archived_reason="fini",
     )
     store.save_session(s)
     assert store.session(s.id) == s
@@ -40,14 +46,13 @@ def test_session_round_trips_every_field(store):
 def test_save_session_updates_in_place(store):
     store.save_session(sess(1))
     store.save_session(sess(1, status="running"))
-    assert [x.status for x in store.sessions()] == ["running"]
+    assert [x.entry.status for x in store.listed()] == ["running"]
 
 
 def test_lookup_by_id_name_and_prefix(store):
     store.save_session(sess(1, "alpha"))
     store.save_session(sess(2, "beta"))
-    assert store.session("alpha").id.startswith("00000001")
-    assert store.session("00000002").name == "beta"
+    assert store.session("alpha").id == sid(1) and store.session("00000002").name == "beta"
     assert store.session("0000") is None  # ambiguous prefix
     assert store.session("000") is None  # below the minimum prefix
     assert store.session("nope") is None and store.session("") is None
@@ -58,79 +63,113 @@ def test_prefix_wildcards_are_not_patterns(store):
     assert store.session("%%%%") is None and store.session("____") is None
 
 
-def test_a_name_is_unique_among_open_sessions_only(store):
+def test_a_name_is_unique_among_the_sessions_not_archived(store):
     store.save_session(sess(1, "alpha"))
+    assert store.name_taken("alpha") and not store.name_taken("beta")
     with pytest.raises(sqlite3.IntegrityError):
         store.save_session(sess(2, "alpha"))
-    store.save_session(sess(1, "alpha", closed_at="c"))
+    store.save_session(sess(1, "alpha", archived_at="a"))
+    assert not store.name_taken("alpha")
     store.save_session(sess(2, "alpha"))  # the name is free again
-    assert store.session("alpha").id.startswith("00000002")  # the open one wins
+    assert store.session("alpha").id == sid(2)  # the one not archived wins
 
 
-def test_a_closed_name_resolves_to_the_newest_closed(store):
-    store.save_session(sess(1, "alpha", closed_at="c"))
-    store.save_session(sess(2, "alpha", closed_at="c"))
-    assert store.session("alpha").id.startswith("00000002")
+def test_an_archived_name_resolves_to_the_newest_that_carried_it(store):
+    store.save_session(sess(1, "alpha", archived_at="a"))
+    store.save_session(sess(2, "alpha", archived_at="a"))
+    assert store.session("alpha").id == sid(2)
 
 
-def test_sessions_filters_and_order(store):
-    store.save_session(sess(1, status="done", thread="a", closed_at="c"))
-    store.save_session(sess(2, status="running", thread="a"))
+def test_the_ledger_refuses_a_status_or_an_owner_it_does_not_know(store):
+    with pytest.raises(sqlite3.IntegrityError):
+        store.save_session(sess(1, status="sleeping"))
+    with pytest.raises(sqlite3.IntegrityError):
+        store.save_session(sess(1, owner=Owner("lane", "1")))  # type: ignore[arg-type]
+
+
+def test_listed_filters_and_orders_newest_first(store):
+    store.save_session(sess(1, status="done", thread="a", archived_at="x"))
+    store.save_session(sess(2, status="running", thread="a", role="r", owner=Owner("card", "12")))
     store.save_session(sess(3, status="running", thread="b"))
-    assert [s.name for s in store.sessions()] == ["s3", "s2", "s1"]  # newest first
-    assert [s.name for s in store.sessions(closed=False)] == ["s3", "s2"]
-    assert [s.name for s in store.sessions(closed=True)] == ["s1"]
-    assert [s.name for s in store.sessions(status="running", thread="a")] == ["s2"]
-    assert [s.name for s in store.sessions(limit=1)] == ["s3"]
-    with pytest.raises(ValueError, match="filter"):
-        store.sessions(colour="red")
+
+    def names(**kw):
+        return [x.entry.name for x in store.listed(**kw)]
+
+    assert names() == ["s3", "s2", "s1"]
+    assert names(archived=False) == ["s3", "s2"] and names(archived=True) == ["s1"]
+    assert names(status="running", thread="a") == ["s2"] and names(role="r") == ["s2"] and names(id=sid(3)) == ["s3"]
+    assert names(owner=Owner("card", "12")) == ["s2"] and names(owner=Owner()) == ["s3", "s1"]
+    assert names(limit=1) == ["s3"]
+
+
+def test_listed_counts_runs_and_pending_and_names_the_sessions_behind_owner_and_requester(store):
+    store.save_session(sess(1, "parent"))
+    store.save_session(sess(2, "child", owner=Owner("session", sid(1)), requester=Caller("session", sid(1))))
+    store.save_run(Run("r1", sid(2), 1, "done", "t"))
+    store.add_message(Message(sid(2), "t", "parent", "un", state="delivered", run="r1"))
+    store.add_message(Message(sid(2), "t", "parent", "deux"))
+    [child] = store.listed(id=sid(2))
+    assert (child.runs, child.pending, child.owner_name, child.requester_name) == (1, 1, "parent", "parent")
+    [parent] = store.listed(id=sid(1))
+    assert (parent.runs, parent.pending, parent.owner_name, parent.requester_name) == (0, 0, "", "")
 
 
 def test_runs_round_trip_and_order(store):
     store.save_session(sess(1))
-    r2 = Run("r2", "00000001-aaaa", 2, "running", "t2", Caller("engine", entry="sweep"), pid=7)
-    r1 = Run("r1", "00000001-aaaa", 1, "done", "t1", ended_at="e", cost_usd=0.5, turns=3, result="ok", exit_code=0, transcript="/t")
+    r2 = Run("r2", sid(1), 2, "running", "t2", engine("sweep"), pid=7)
+    r1 = Run(
+        "r1",
+        sid(1),
+        1,
+        "stopped",
+        "t1",
+        ended_at="e",
+        cost_usd=0.5,
+        turns=3,
+        result="ok",
+        exit_code=0,
+        transcript="/t",
+        stop_reason="assez",
+    )
     store.save_run(r2)
     store.save_run(r1)
-    assert store.runs("00000001-aaaa") == [r1, r2]
-    assert store.runs(live=True) == [r2] and store.count_live_runs() == 1
-    store.save_run(Run("r2", "00000001-aaaa", 2, "done", "t2", ended_at="e"))
+    assert store.runs(sid(1)) == [r1, r2] and store.run("r1") == r1 and store.run("ghost") is None
+    assert store.live_runs() == [r2] and store.count_live_runs() == 1
+    store.save_run(Run("r2", sid(1), 2, "done", "t2", ended_at="e"))
     assert store.count_live_runs() == 0
 
 
 def test_run_numbers_are_unique_per_session(store):
     store.save_session(sess(1))
-    store.save_run(Run("r1", "00000001-aaaa", 1, "done", "t"))
+    store.save_run(Run("r1", sid(1), 1, "done", "t"))
     with pytest.raises(sqlite3.IntegrityError):
-        store.save_run(Run("r2", "00000001-aaaa", 1, "done", "t"))
+        store.save_run(Run("r2", sid(1), 1, "done", "t"))
 
 
 def test_messages_queue_deliver_and_undeliver(store):
     store.save_session(sess(1))
-    sid = "00000001-aaaa"
-    a = store.messages.add(Message(sid, "t1", "director", "un"))
-    b = store.messages.add(Message(sid, "t2", "director", "deux"))
-    assert (a.id, b.id) == (1, 2) and store.messages.count_pending(sid) == 2 and store.messages.count_pending() == 2
-    assert [m.body for m in store.messages.pending(sid)] == ["un", "deux"]
-    assert store.messages.deliver([a.id], "r1", "t3") == 1
-    assert store.messages.deliver([a.id], "r9", "t4") == 0  # a message is delivered once
-    assert store.messages.deliver([], "r1", "t") == 0
-    assert [m.state for m in store.messages.all(sid)] == ["delivered", "pending"]
-    assert store.messages.all(sid)[0].run == "r1"
-    assert store.messages.undeliver("r1") == 1 and store.messages.count_pending(sid) == 2
+    a = store.add_message(Message(sid(1), "t1", "director", "un"))
+    b = store.add_message(Message(sid(1), "t2", "director", "deux"))
+    assert (a.id, b.id) == (1, 2) and store.count_pending() == 2
+    assert [m.body for m in store.pending(sid(1))] == ["un", "deux"]
+    assert store.deliver([a.id], "r1", "t3") == 1
+    assert store.deliver([a.id], "r9", "t4") == 0  # a message is delivered once
+    assert store.deliver([], "r1", "t") == 0
+    assert [(m.state, m.run) for m in store.messages(sid(1))] == [("delivered", "r1"), ("pending", "")]
+    assert store.undeliver("r1") == 1 and store.count_pending() == 2
 
 
-def test_waiting_lists_sessions_to_wake(store):
+def test_waiting_lists_the_sessions_to_wake_archived_or_not(store):
     store.save_session(sess(1))  # a pending message, no run: a held start
     store.save_session(sess(2))  # a pending message, a live run: not yet
     store.save_session(sess(3))  # nothing pending
-    store.save_session(sess(4, closed_at="c"))  # closed
+    store.save_session(sess(4, archived_at="a"))  # archived, a pending message: woken too
     for i in (1, 2, 4):
-        store.messages.add(Message(f"{i:08d}-aaaa", "t", "d", "x"))
-    store.save_run(Run("r2", "00000002-aaaa", 1, "running", "t"))
-    assert [s.name for s in store.messages.waiting()] == ["s1"]
-    store.save_run(Run("r2", "00000002-aaaa", 1, "done", "t"))
-    assert [s.name for s in store.messages.waiting()] == ["s1", "s2"]
+        store.add_message(Message(sid(i), "t", "d", "x"))
+    store.save_run(Run("r2", sid(2), 1, "running", "t"))
+    assert [s.name for s in store.waiting()] == ["s1", "s4"]
+    store.save_run(Run("r2", sid(2), 1, "done", "t"))
+    assert [s.name for s in store.waiting()] == ["s1", "s2", "s4"]
 
 
 def test_transaction_commits_or_rolls_back(store):
@@ -139,32 +178,17 @@ def test_transaction_commits_or_rolls_back(store):
     with pytest.raises(RuntimeError), store.transaction():
         store.save_session(sess(2))
         raise RuntimeError("boom")
-    assert [s.name for s in store.sessions()] == ["s1"]
+    assert [x.entry.name for x in store.listed()] == ["s1"]
 
 
 def test_events_trail(store):
-    store.save_session(sess(1))
     for i in range(3):
-        store.log(Event(f"t{i}", Caller("session", session="beta"), "tell", "00000001-aaaa", f"r{i}", detail=str(i)))
-    evs = store.events("00000001-aaaa", limit=2)
-    assert [e.detail for e in evs] == ["1", "2"] and evs[0].actor == Caller("session", session="beta")
+        store.log(Event(f"t{i}", Caller("session", "x"), "tell", sid(1), f"r{i}", detail=str(i)))
+    evs = store.events(sid(1), limit=2)
+    assert [e.detail for e in evs] == ["1", "2"] and evs[0].actor == Caller("session", "x")
 
 
 def test_the_file_persists_across_openings(tmp_path):
     path = tmp_path / "deep" / "debussy.sqlite"
-    SqliteSessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
-    assert [s.name for s in SqliteSessionStore(open_ledger(path)).sessions()] == ["alpha"]
-
-
-def test_a_v1_ledger_gets_the_effort_column_and_keeps_its_sessions(tmp_path):
-    path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[:1])
-    old.db.execute(
-        "INSERT INTO sessions (id, name, status, started_at, owner_kind) VALUES ('s1','a','done','2026-11-08T10:00:00Z','director')"
-    )
-    ledger = open_ledger(path)
-    assert (ledger.version, ledger.migrated_from) == (len(MIGRATIONS), 1)
-    store = SqliteSessionStore(ledger)
-    assert (s1 := store.session("a")) is not None and s1.effort == ""
-    store.save_session(sess(2, "b", effort="max"))
-    assert (s2 := store.session("b")) is not None and s2.effort == "max"
+    SessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
+    assert [x.entry.name for x in SessionStore(open_ledger(path)).listed()] == ["alpha"]

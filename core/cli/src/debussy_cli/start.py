@@ -26,14 +26,15 @@ def start(
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
     gateway_port: Annotated[int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
     console_port: Annotated[int | None, typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
-):
+) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C."""
-    s = wiring.settings()
+    settings = wiring.settings()
+    s = stack.Site.of(settings)
     if gateway_port is not None:
         s = replace(s, gateway_port=gateway_port)
     if console_port is not None:
         s = replace(s, console_port=console_port)
-    ledger = init_ledger(s)
+    ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
         return

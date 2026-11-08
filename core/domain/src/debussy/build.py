@@ -1,32 +1,30 @@
-"""build: the composition root. The bricks wired on the real adapters (the ledger, Claude on this machine), for the CLI and the
-gateway; nothing else in Debussy builds a brick.
+"""build: the composition root. It opens the one ledger and asks each brick to wire itself on it; it knows a brick only by its
+interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
+Debussy builds a brick.
 
-    debussy = build()                 # Debussy(sessions=…): what the CLI and the gateway are handed
-    debussy.sweep()                   # the engine's pass, every brick's
-    init_ledger()                     # the ledger created and migrated (`debussy start`)
+    debussy = build()        # Debussy(sessions=…): every brick, on the ledger and on the real adapters the environment names
+    debussy.sweep()          # the engine's pass, every brick's, in order
+    init_ledger()            # the ledger created and migrated (`debussy start`)
 
-Adding a brick: its field on `Debussy`, its store on the shared ledger in `build`, its pass in `sweep`, its migrations in `schema`."""
+Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 
+from debussy import session
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
-from debussy.session.runner import ClaudeLocal
-from debussy.session.service import Sessions
-from debussy.session.store import SqliteSessionStore
-from debussy.session.views import Swept
 
 
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger. Today one: `sessions`."""
 
-    sessions: Sessions
+    sessions: session.Sessions
 
-    def sweep(self) -> dict[str, Swept]:
+    def sweep(self) -> dict[str, session.Swept]:
         """The engine's pass over every brick, in order. Idempotent."""
         return {"sessions": self.sessions.sweep()}
 
@@ -34,14 +32,7 @@ class Debussy:
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    sessions = Sessions(
-        SqliteSessionStore(ledger),
-        ClaudeLocal(s.logs, claude=s.claude, claude_dir=s.claude_dir, permission_mode=s.permission_mode),
-        model=s.model,
-        cap=s.cap,
-        paused=s.paused,
-    )
-    return Debussy(sessions=sessions)
+    return Debussy(sessions=session.wire(ledger, s))
 
 
 @dataclass(frozen=True)

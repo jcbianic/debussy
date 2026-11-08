@@ -59,6 +59,16 @@ The human who directs an instance. He owns intent (constitution, L0–L2).
 **Session**:
 A thread of conversation with an agent, as close as possible to a Claude Code session (same context from one turn to the next). It has a name, unique among the sessions not archived, a role, a fixed **owner** (Board, Card, Director, Session or `external`) and a *requester* (who asked for it). It chains *runs* (a run is a process launched to handle a batch of messages; internal, visible through `get`). It is *active* (a run is going) or *at rest*, and can always be woken by a message, even archived: *archiving* takes it out of the default lists and frees its name, nothing more. Verbs: `tell` (speak to it; starts, wakes or queues it by state; creating one is a `tell` with start options, the owner among them, given at creation only), `get`, `list`, `stop` (interrupt the current run), `archive`.
 
+**Owner**:
+Who a session works for: a Board, a Card, the Director, another Session, or `external` (a session started outside the model: nothing is told to its owner). Mandatory, unique, fixed at creation (#134); a board owns its cards and supervisors, a card its orchestrator, a session the sessions it starts unless it names another owner. The Director may write to and stop any session; it never changes the owner.
+_Avoid_: Parent, holder
+
+**Requester**:
+Who asked for a session (the Director, a session, the engine): a fact of the trail, distinct from the owner.
+
+**Role**:
+What a session does. Today free text given at creation; the *Agent* brick (to come) will define it as a role over a scope, for example the orchestrator of a card.
+
 **Release**:
 A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.
 

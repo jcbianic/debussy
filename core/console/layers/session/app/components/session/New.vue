@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Le formulaire d'une nouvelle session : un premier message, un modèle et un effort (choix fermés). Le nom, le dossier de travail et
-// le fil sont facultatifs et repliés : le plus souvent le Directeur n'en donne pas, et le nom est alors généré.
+// Le formulaire d'une nouvelle session : un premier message, un modèle et un effort (choix fermés). Le nom, le dossier de travail, le
+// rôle et le fil sont facultatifs et repliés : le plus souvent le Directeur n'en donne pas, et le nom est alors généré. Il est l'owner.
 // Présentateur : la page tient le formulaire (v-model:form) et l'envoie (useSessionCreation).
 import type { NewSession } from "../../utils/sessions";
 
@@ -21,6 +21,7 @@ defineEmits<{ submit: [] }>();
       <div class="form-stack">
         <UFormField label="Nom" help="facultatif : généré s'il est vide. minuscules, chiffres, . _ -"><UInput :model-value="form.name" class="field-wide" placeholder="généré" data-test="name" @update:model-value="(v) => set('name', v)" /></UFormField>
         <UFormField label="Dossier de travail"><UInput :model-value="form.cwd" class="field-wide" placeholder="/chemin/du/projet" @update:model-value="(v) => set('cwd', v)" /></UFormField>
+        <UFormField label="Rôle" help="facultatif : ce que la session fait"><UInput :model-value="form.role" class="field-wide" placeholder="aucun" data-test="role" @update:model-value="(v) => set('role', v)" /></UFormField>
         <UFormField label="Fil" help="la ligne de travail à laquelle la session appartient"><UInput :model-value="form.thread" class="field-wide" placeholder="facultatif" @update:model-value="(v) => set('thread', v)" /></UFormField>
       </div>
     </details>

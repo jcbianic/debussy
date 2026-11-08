@@ -6,7 +6,7 @@ useHead({ title: "Sessions · Debussy" });
 
 const { ready, listing, sessions, capacity, error } = useSessionList();
 await ready;
-const { query, status, showClosed, rows, narrowed, closedCount } = useSessionFilters(sessions);
+const { query, status, showArchived, rows, narrowed, archivedCount } = useSessionFilters(sessions);
 
 const creation = useSessionCreation();
 async function create() {
@@ -27,8 +27,8 @@ async function create() {
 
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="listing">
-      <SessionFilters v-model:query="query" v-model:status="status" v-model:show-closed="showClosed" :closed-count="closedCount" />
-      <BaseEmpty v-if="!rows.length">{{ narrowed ? "Aucune session ne correspond." : "Aucune session ouverte." }}</BaseEmpty>
+      <SessionFilters v-model:query="query" v-model:status="status" v-model:show-archived="showArchived" :archived-count="archivedCount" />
+      <BaseEmpty v-if="!rows.length">{{ narrowed ? "Aucune session ne correspond." : "Aucune session." }}</BaseEmpty>
       <SessionTable v-else :sessions="rows" />
     </template>
   </div>

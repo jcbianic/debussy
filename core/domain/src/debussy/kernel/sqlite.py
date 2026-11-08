@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
+import weakref
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -29,11 +30,8 @@ class Ledger:
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.row_factory = sqlite3.Row
+        weakref.finalize(self, self.db.close)  # closed when the ledger goes, whatever order the collector frees them in
         self._migrate()
-
-    def __del__(self) -> None:
-        with contextlib.suppress(Exception):
-            self.db.close()
 
     @property
     def path(self) -> str:
@@ -42,7 +40,7 @@ class Ledger:
     @property
     def version(self) -> int:
         """The schema version of the file: how many migrations it has had."""
-        return self.db.execute("PRAGMA user_version").fetchone()[0]
+        return int(self.db.execute("PRAGMA user_version").fetchone()[0])
 
     @contextlib.contextmanager
     def transaction(self) -> Iterator[None]:
