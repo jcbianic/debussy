@@ -124,55 +124,6 @@ def tree_settings(code_root: Path | str, environ: Mapping[str, str] | None):
         return None
 
 
-# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
-# agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
-# open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
-NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "improve-where")
-# The runner's internal verbs: a supervisor's own runner calls them on its own run (`own_run`: the process tree says so, not
-# GUILDERY_SESSION_ID; review 2 Q3, review 3 S2.1); on any other run they would kill a card's claude (`_reap`) or settle its
-# record and free its slot (`_finish`).
-OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
-
-
-def supervisor_refusal(verb: str, named: list, code_root: Path | str, environ: Mapping[str, str] | None, *, command: str = "",
-                       guarded: Iterable[str] = NOT_A_SUPERVISOR_S,
-                       ancestors: Callable[[], Iterable[str]] | None = None) -> str:
-    """The line a CLI answers (exit 3) when a supervisor's session calls `verb`, "" when it may go on. `guarded` are the verbs
-    no supervisor calls (a CLI lists its own; default NOT_A_SUPERVISOR_S), plus OWN_RUN_ONLY, which a supervisor's runner may
-    call on its own run (`own_run`, told by `named`, the arguments after the verb). `command` is how the refusal names the verb
-    (default the verb itself): « refusing to <command>: <role> is a supervisor, its acts go through `bin/guildery supervise` »."""
-    if verb not in guarded and verb not in OWN_RUN_ONLY:
-        return ""
-    env = dict(os.environ if environ is None else environ)
-    settings = tree_settings(code_root, env)
-    who = supervisor_caller(code_root, env, settings, ancestors=ancestors)
-    if who and verb in OWN_RUN_ONLY and own_run(verb, named[:1], Path(code_root), env, settings):
-        who = ""
-    if not who:
-        return ""
-    return f"refusing to {command or verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)"
-
-
-def own_run(verb: str, named: list, code_root: Path, env: Mapping[str, str], settings) -> bool:
-    """Whether a supervisor's internal verb names its own run (review 3, S2.1), told by the process tree, not by the
-    environment the caller may forge: the run's runner (its record's pid) is this process's parent (`_watch` and `_finish`,
-    which the runner starts) or this process (`_cloudwatch`, detached as the run's watcher). A cloud watcher starts before
-    its record has a pid: until then the id of its environment names it."""
-    rid = named[0] if named else ""
-    if not _SESSION_ID.fullmatch(rid):
-        return False
-    get = settings.get if settings is not None else (lambda key: None)
-    folder = Path(get("SESSIONS") or Path(get("RUNTIME") or code_root / "runtime") / "sessions")
-    try:
-        rec = json.loads((folder / f"{rid}.json").read_text())
-    except (OSError, ValueError):
-        return False
-    pid = rec.get("pid") if isinstance(rec, dict) else None
-    if verb == "_cloudwatch":
-        return pid == os.getpid() or (pid is None and env.get("GUILDERY_SESSION_ID") == rid)
-    return isinstance(pid, int) and pid > 1 and pid == os.getppid()
-
-
 @dataclass(frozen=True)
 class Held:
     """A flag that holds: `motif` is the file's first non-empty line ("" when empty), `since` its mtime (epoch s)."""

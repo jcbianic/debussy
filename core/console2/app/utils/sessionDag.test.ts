@@ -203,7 +203,7 @@ test("subSession : un nœud qui n'est pas un agent n'a pas de rang, vise l'agent
   assert.deepEqual([s.brief, s.returned, s.kept], [undefined, undefined, undefined]);
   assert.deepEqual(s.artifacts, { files: [], commits: [], partial: false });
   assert.equal(s.note, FIX.nodes.find((n) => n.id === "fr")!.note);
-  assert.equal(s.command, "bin/debussy card d3 frame --file cadrage.json");
+  assert.equal(s.command, "bin/guildery card d3 frame --file cadrage.json");
   // un nœud « retire » (digest) porte lui-même ce que l'orchestrateur retient : le sheet doit le montrer.
   const o7 = FIX.nodes.find((n) => n.id === "o7")!;
   assert.ok(o7.kept);

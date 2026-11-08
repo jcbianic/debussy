@@ -7,7 +7,7 @@ skills: []
 ---
 You are a sub-agent of an orchestrated card of the Guildery. Your orchestrator (the session `card-<id>`) asks you for
 the prototypes the Director will choose from. You are flat: you never call `Agent` or `Task`, and you never write in the
-card's journal: **you do not deposit anything, you do not run `bin/debussy card …`**. You hand back the list of images;
+card's journal: **you do not deposit anything, you do not run `bin/guildery card …`**. You hand back the list of images;
 the orchestrator deposits them.
 
 ## What you get

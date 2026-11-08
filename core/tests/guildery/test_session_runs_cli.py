@@ -11,9 +11,9 @@ from pathlib import Path
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
 sys.path.insert(0, str(ROOT / "core/src"))
 
-from guildery.api.cli import session_runs  # noqa: E402
+from debussy.api.cli import session_runs  # noqa: E402
 
-ENTRY = ROOT / "core/src/guildery/api/cli/session_runs.py"
+ENTRY = ROOT / "core/src/debussy/api/cli/session_runs.py"
 LAUNCHER = ROOT / "core/bin/lib/session-runs"
 
 
@@ -69,7 +69,7 @@ class Entry(unittest.TestCase):
 
     def test_without_the_service_it_is_1_with_a_clear_line(self):
         from unittest import mock
-        with mock.patch.dict(sys.modules, {"guildery.service.session_runs": None}):   # an import of it fails
+        with mock.patch.dict(sys.modules, {"debussy.service.session_runs": None}):   # an import of it fails
             rc, err = run("started", "r-1", "12")
         self.assertEqual(rc, 1)
         self.assertIn("service/session_runs.py is not there", err)

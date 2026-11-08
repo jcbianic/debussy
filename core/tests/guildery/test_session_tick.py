@@ -6,9 +6,9 @@ from datetime import timedelta
 
 from tests.guildery.session_fixture import CONF, NOW, Case
 
-from guildery.domain.session_ledger import Run, SessionEntry, engine
-from guildery.service.session_tick import Change, Tick
-from guildery.service.sessions import SessionError
+from debussy.domain.session_ledger import Run, SessionEntry, engine
+from debussy.service.session_tick import Change, Tick
+from debussy.service.sessions import SessionError
 
 AHEAD = {"fetched_at": NOW.timestamp(),
          "five_hour": {"utilization": 10.0, "resets_at": (NOW + timedelta(hours=2)).isoformat()},

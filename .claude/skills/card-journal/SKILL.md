@@ -1,6 +1,6 @@
 ---
 name: card-journal
-description: How an orchestrated card's session writes and reads its journal with `<GUILDERY_HOME>/bin/debussy card <id> <verb>`: verbs, arguments, exit codes, framing schema, proof names. Use before any card command.
+description: How an orchestrated card's session writes and reads its journal with `<GUILDERY_HOME>/bin/guildery card <id> <verb>`: verbs, arguments, exit codes, framing schema, proof names. Use before any card command.
 ---
 
 # The card journal, for the orchestrator
@@ -9,8 +9,8 @@ An orchestrated card talks to the Director through one journal, `memory/log/card
 appended, never rewritten. **You, the orchestrator `card-<id>`, are its only writer** (the Director's words are
 `answer` lines the console writes; the engine writes `armed`). Sub-agents never touch it.
 
-Every command is `<GUILDERY_HOME>/bin/debussy card <id> <verb> …`, **with the absolute home** your prompt gives
-(never `bin/debussy` relative: run from a worktree it would resolve the home to that worktree and write there).
+Every command is `<GUILDERY_HOME>/bin/guildery card <id> <verb> …`, **with the absolute home** your prompt gives
+(never `bin/guildery` relative: run from a worktree it would resolve the home to that worktree and write there).
 Below, `H` stands for that absolute home and `ID` for the card id; write the real paths.
 
 ## Verbs
@@ -19,7 +19,7 @@ Below, `H` stands for that absolute home and `ID` for the card id; write the rea
 which you wrote at `H/runtime/cards/ID/frame.json`. It becomes `memory/log/proposals/ID.json`; prints that path.
 Refused (3) once the Go is given: the framing no longer moves.
 ```
-H/bin/debussy card ID frame --file H/runtime/cards/ID/frame.json
+H/bin/guildery card ID frame --file H/runtime/cards/ID/frame.json
 ```
 
 `ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…" [--validate]` : a question to the Director. `--options`
@@ -28,8 +28,8 @@ are 2 to 4 **labels** (≤ 120 characters each; the ids a to d are given for you
 (`q1`, `q2`…, never reused). With `--validate`, it is the request to validate the delivered change: needs a Go **and at
 least one proof deposited** (`proof`), `--options` defaults to `valider,refuser`, `--why` is optional.
 ```
-H/bin/debussy card ID ask "Garder l'ancien tri sur mobile ?" --options "Le garder,Le retirer" --recommend "Le garder" --why "Il sert 40 fois par semaine."
-H/bin/debussy card ID ask --validate "La carte est prête, preuves déposées : tu valides ?" --why "Les tests passent, la capture avant/après est jointe."
+H/bin/guildery card ID ask "Garder l'ancien tri sur mobile ?" --options "Le garder,Le retirer" --recommend "Le garder" --why "Il sert 40 fois par semaine."
+H/bin/guildery card ID ask --validate "La carte est prête, preuves déposées : tu valides ?" --why "Les tests passent, la capture avant/après est jointe."
 ```
 (An option label cannot hold a comma: the list is split on commas.) After an `ask`, **finish the run**.
 
@@ -37,37 +37,37 @@ H/bin/debussy card ID ask --validate "La carte est prête, preuves déposées : 
 question of the Conception phase (only those: any other question stays a plain `ask`). It shows in the card's Conception
 tab, not in Échanges. A validation has no topic: `--topic` with `--validate` is refused (2).
 ```
-H/bin/debussy card ID ask --topic conception "Quelle variante pour la page ?" --options "A : tableau,B : cartes,Aucune" --recommend "B : cartes" --why "B tient sur téléphone."
+H/bin/guildery card ID ask --topic conception "Quelle variante pour la page ?" --options "A : tableau,B : cartes,Aucune" --recommend "B : cartes" --why "B tient sur téléphone."
 ```
 
 `say update|plan|cadrage "text"` (or `--file F`) : a word to the Director, ≤ 4000 characters, **French**, plain.
 `update`: what you do or just did; `plan`: the build plan; `cadrage`: the gist of a framing (5 lines at most).
 ```
-H/bin/debussy card ID say update "Je lis les journaux du tick pour chiffrer le problème."
+H/bin/guildery card ID say update "Je lis les journaux du tick pour chiffrer le problème."
 ```
 
 `build` : create the card's worktree `H/.worktrees/improve-ID` on the branch `improve-ID` (from `main`, or the branch as it
 is when it exists); prints its absolute path. Needs a Go. **All the code of the card goes there, never in `H`.**
 ```
-H/bin/debussy card ID build
+H/bin/guildery card ID build
 ```
 
 `phase "label"` : display only, what you are on: exactly one of `cadrage`, `conception`, `plan`, `implémentation`, `revue`,
 `preuves`, `validation`, `atterrissage` (accents included; any other label: exit 2).
 ```
-H/bin/debussy card ID phase "implémentation"
+H/bin/guildery card ID phase "implémentation"
 ```
 
 `agent ROLE start|end [--cost USD] [--note "…"]` : brackets ONE sub-agent call (a `start` before the `Agent` call, an `end` after it,
 with its cost if known and a note ≤ 300). ROLE: `po`, `architect`, `planner`, `implementer`, `reviewer`, `prover`, `designer`, `other`.
 ```
-H/bin/debussy card ID agent planner start
-H/bin/debussy card ID agent planner end --cost 0.4 --note "plan"
+H/bin/guildery card ID agent planner start
+H/bin/guildery card ID agent planner end --cost 0.4 --note "plan"
 ```
 
 `check tests|review ok|ko "text"` : the outcome of a run of the tests or of a review round (text ≤ 300: the count of tests, the blocking findings).
 ```
-H/bin/debussy card ID check tests ok "88 tests"
+H/bin/guildery card ID check tests ok "88 tests"
 ```
 
 `proof FILE [--note] [--caption "…"]` : deposit a proof in `H/bridge/review/`; prints the destination. Needs a Go.
@@ -75,8 +75,8 @@ H/bin/debussy card ID check tests ok "88 tests"
 `proof.types` or `kind: ux`). Without `--note` the destination is `improve-ID-<stem of FILE>.<ext>`, the stem lowercased
 and cleaned. Suffixes: `.png .jpg .jpeg .gif .webp .webm .mp4 .md .txt`. `--caption` ≤ 300, French.
 ```
-H/bin/debussy card ID proof H/runtime/cards/ID/proofs/note.md --note
-H/bin/debussy card ID proof H/runtime/cards/ID/proofs/accueil-avant.png --caption "L'accueil avant : le tri est en haut."
+H/bin/guildery card ID proof H/runtime/cards/ID/proofs/note.md --note
+H/bin/guildery card ID proof H/runtime/cards/ID/proofs/accueil-avant.png --caption "L'accueil avant : le tri est en haut."
 ```
 
 `ready` : the change is ready, the tick lands it. Needs a Go, a `build` since it, and (if the framing asks for a proof or
@@ -84,12 +84,12 @@ is `kind: ux`) the note `improve-ID.md` already deposited (else « preuve manqua
 Director cancels it: say `ready` again after fixing. **Before `ready`, always `ask --validate`** (rule of this version) and
 wait for the `validate` answer.
 ```
-H/bin/debussy card ID ready
+H/bin/guildery card ID ready
 ```
 
 `blocked "why"` : you are stuck and the maestro must know (≤ 500 characters, one line, French). Then finish the run.
 ```
-H/bin/debussy card ID blocked "Les tests du noyau sont rouges et ne viennent pas de la carte (test_layers)."
+H/bin/guildery card ID blocked "Les tests du noyau sont rouges et ne viennent pas de la carte (test_layers)."
 ```
 
 `help "text"` : a call to the task-master that holds your card, when you are stuck on something it can act on but you cannot
@@ -98,14 +98,14 @@ session only. It reads it in its session at once and acts on the card with its v
 answer in writing and it never answers for the Director. It is not a question to the Director (that is `ask`) and it does not
 replace `blocked`: if you cannot go on, `blocked` still ends your run.
 ```
-H/bin/debussy card ID help "bin/land refuse avec le code 4 et je ne vois pas quel fichier du home est en cause."
+H/bin/guildery card ID help "bin/land refuse avec le code 4 et je ne vois pas quel fichier du home est en cause."
 ```
 
 `thread` : the journal, one line per word, oldest first: `<time> <from> <kind> <gist>`. Read only: allowed even
 under `NO_IMPROVE`. Start every run with it. Each line is cut at 200 characters: the full text of a long note is in
 `H/memory/log/cards/ID.jsonl` (read it, never edit it).
 ```
-H/bin/debussy card ID thread
+H/bin/guildery card ID thread
 ```
 
 ## Exit codes

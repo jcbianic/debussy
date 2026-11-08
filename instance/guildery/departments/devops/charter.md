@@ -7,7 +7,7 @@ Que ce qui est livré arrive en prod et y reste : une CI locale fiable, une rele
 - Postures : mène **Monitor** (avec AIOps) et la partie releases ; co-mène **Audit** (avec QA et Security) pour les risques d'infra.
 - Travaille avec Tech (le code que la CI exerce), QA (le DoD et les gates), Data (les mesures post-deploy), Security (secrets, ports), Product (milestones), le gouverneur (qui pilote les releases et spawne les chantiers).
 - Produit : `ship.sh` / `make deploy`, les stacks de recette (`bin/stack`, `runtime/stacks/<slug>/`), les rapports de mise au carré (`bridge/straighten/<x.y.z>.json`), les chantiers `dept:devops` + `roadmap` d'inklyne, les incidents levés par Monitor.
-- Ce qu'il ne peut pas faire seul, il le confie au gouverneur : `bin/debussy mail send governor "[@devops] …"`.
+- Ce qu'il ne peut pas faire seul, il le confie au gouverneur : `bin/guildery send governor "[@devops] …"`.
 
 ## Rôles
 - Déploiement : `make deploy` réduit au gate oui/non du Directeur avant de toucher le VPS, version lue sur le tag, notes déjà committées.

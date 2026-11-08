@@ -13,16 +13,16 @@ ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf"
 sys.path.insert(0, str(ROOT / "core/src"))
 
 from guildery.domain.policy import Policy  # noqa: E402
-from guildery.repository.agent_fake import FakeAgent  # noqa: E402
-from guildery.repository.agent_runner import Ref  # noqa: E402
+from debussy.repository.agent_fake import FakeAgent  # noqa: E402
+from debussy.repository.agent_runner import Ref  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
-from guildery.repository.session_store import SqliteSessionStore  # noqa: E402
+from debussy.repository.session_store import SqliteSessionStore  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import PARIS, StateStore  # noqa: E402
-from guildery.service.agent_ops import Start  # noqa: E402
+from debussy.service.agent_ops import Start  # noqa: E402
 from guildery.service.ledger import Ledger  # noqa: E402
-from guildery.service.sessions import Sessions  # noqa: E402
+from debussy.service.sessions import Sessions  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 CONF = '''MODEL_scout="claude-haiku-4-5"

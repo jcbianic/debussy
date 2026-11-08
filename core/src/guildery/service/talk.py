@@ -22,7 +22,8 @@ conversation), `bridge/conversations/<thread>.json` (the Director's settings and
 `bridge/asks.md` and `bridge/briefs/<key>.json|.redo`. bin/tick, bin/converse and bin/conversation keep
 running on the same files until they are ported: nothing here asks them to change.
 
-Not here: the agent's turn (service/converse.py tells it through `Sessions.tell`), the reader of an ask (bin/brief), and the answers to an ask or a card (the gateway's
+Not here: the agent's turn (bin/converse spawns it, a conversation turn is not a `Sessions.tell`, which
+refuses one), the reader of an ask (bin/brief), and the answers to an ask or a card (the gateway's
 commands write them with `post(meta=...)`). The push is a port (`repository.channel.Channel`).
 """
 from __future__ import annotations
@@ -39,7 +40,7 @@ from guildery.domain import layout, moment
 from guildery.repository.channel import Channel
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
-from guildery.service._threads import Threads, read_message, real_parts, turns_of
+from guildery.service._threads import Threads, read_message, real_parts
 from guildery.service.sessions import Sessions
 
 THREAD_RE = re.compile(r"[a-z]+-[\w.\-]{1,60}")
@@ -473,21 +474,25 @@ class Talk:
         role = "governor" if author == "governor" else "" if author in ("", "guildery", "director", "committee") else f"dept-{author}"
         limit = datetime.fromtimestamp(mtime, timezone.utc)
         best = None
-        if thread == "" and role not in ("", "governor"):
-            return "", "", "", ""
-        for t in turns_of(self._sessions, thread=thread, role="governor" if thread == "" else role):
-            started = moment.parse(t.run.started_at)
+        for s in self._sessions.list(settle=False):
+            r = s.raw
+            if not (r.get("thread") is None and r.get("role") == "governor" if thread == "" else r.get("thread") == thread):
+                continue
+            if role and r.get("role") != role:
+                continue
+            started = moment.parse(s.started_at)
             if started is None or started > limit:
                 continue
             if best is None or started > best[0]:
-                best = (started, t)
+                best = (started, s)
         if best is None:
             return "", "", "", ""
-        e, r = best[1].entry, best[1].run
+        s = best[1]
+        r = s.raw
         ctx = ""
-        if (r.context_window or 0) > 0 and not best[1].running:
-            ctx = str((r.context_tokens or 0) * 100 // r.context_window)
-        return r.id, str(r.model_id or e.model or ""), ctx, str(e.effort or "")
+        if (r.get("context_window") or 0) > 0 and s.status != "running":
+            ctx = str((r.get("context_tokens") or 0) * 100 // r["context_window"])
+        return s.id, str(r.get("model_id") or r.get("model") or ""), ctx, str(r.get("effort") or "")
 
     def _journal_summary(self, meta: dict, f: Path) -> None:
         s = meta.get("summary", "")
@@ -563,23 +568,24 @@ class Talk:
                 t["departments"] = t["departments"] or m.meta.get("departments", "")
                 t["title"] = t["title"] or re.sub(r"[*#>_`]", "", m.body).strip().split("\n")[0][:90]
         turns: dict[str, list] = {}
-        for t in turns_of(self._sessions):   # newest first
-            turns.setdefault(t.entry.thread, []).append(t)
+        for s in self._sessions.list(settle=False):   # newest first
+            if s.thread:
+                turns.setdefault(s.thread, []).append(s)
         out = []
         for t in sorted(idx.values(), key=lambda t: t["_i"], reverse=True):
             model_last = t["_model"]
             ts = turns.get(t["id"], [])
             running = any(s.running for s in ts)
-            done = next((s for s in ts if not s.running and s.run.context_window), None)
+            done = next((s for s in ts if not s.running and s.raw.get("context_window")), None)
             st = self._tf.settings_of(t["id"])
-            window = done.run.context_window if done else None
-            tokens = (done.run.context_tokens or 0) if done else None
+            window = done.raw["context_window"] if done else None
+            tokens = (done.raw.get("context_tokens") or 0) if done else None
             out.append(ThreadRow(
                 t["id"], t["subject"], t["title"], self._agent(t["subject"], t["to"]), t["to"], t["departments"], t["count"],
                 t["started"], t["last"], len(ts), running, bool(model_last and not running), t["replied"],
                 st.get("archived", "") or "", bool(st.get("archive_after_summary")),
-                round(sum(s.run.cost_usd or 0 for s in ts), 2), (ts[0].run.model_id or ts[0].entry.model) if ts else "",
-                (ts[0].entry.effort or "") if ts else "", tokens, window,
+                round(sum(s.cost_usd or 0 for s in ts), 2), (ts[0].raw.get("model_id") or ts[0].model) if ts else "",
+                (ts[0].raw.get("effort") or "") if ts else "", tokens, window,
                 int(tokens * 100 / window) if done else None,
                 f"memory/log/conversations/{t['id']}.md" if (self._summaries / f"{t['id']}.md").exists() else ""))
         return tuple(out)

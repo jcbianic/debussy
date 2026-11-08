@@ -6,10 +6,10 @@ from unittest import mock
 
 from tests.guildery.session_fixture import CLOUD_SESSION, CONF, NOW, Case, FakeAgent, FakeGit
 
-from guildery.domain.session_ledger import Caller, engine
+from debussy.domain.session_ledger import Caller, engine
 from guildery.repository.host import Load
-from guildery.service.agent_ops import Start
-from guildery.service.sessions import SessionError
+from debussy.service.agent_ops import Start
+from debussy.service.sessions import SessionError
 
 
 class Started(Case):

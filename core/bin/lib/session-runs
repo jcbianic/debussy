@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # session-runs — the runner's reports (ADR 0013 D8): started RUN PID | ended RUN RC RUNNER_PID | cloud-watch RUN.
-# The work is guildery.api.cli.session_runs (a plain entry, no typer); the control argv the runners append to.
-exec "$(dirname "$(readlink -f "$0")")/pyrun" session_runs "$@"
+# The work is debussy.api.cli.session_runs (a plain entry, no typer); the control argv the runners append to.
+exec "$(dirname "$(readlink -f "$0")")/pyrun-debussy" session_runs "$@"

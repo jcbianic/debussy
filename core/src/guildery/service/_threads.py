@@ -10,12 +10,10 @@ import hashlib
 import json
 import os
 import re
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping
 
-from guildery.domain.session_ledger import Caller, Run, SessionEntry
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.sessions import Sessions
@@ -31,37 +29,22 @@ def read_message(p: Path) -> tuple[dict, str]:
         return {}, ""
 
 
-def real_parts(home: Path | str, environ: Mapping[str, str] | None = None, *, readonly: bool = True,
-               caller: Caller | None = None, warn: Callable[[str], None] = lambda text: None) -> tuple[StateStore, Settings, Sessions, Path]:
+def real_parts(home: Path | str, environ: Mapping[str, str] | None = None) -> tuple[StateStore, Settings, Sessions, Path]:
     """(store, settings, sessions, home) on the real adapters: guildery.conf of `home`, the home it names (GUILDERY_HOME, the
-    environment's first: the state), its sessions (`Sessions.for_tree`; `readonly`: a reader's, the default)."""
+    environment's first: the state), its sessions (read only: the agent runner is never started from here)."""
+    from guildery.repository.agent_runner import ClaudeCli
+    from guildery.service.ledger import Ledger
     env = dict(os.environ if environ is None else environ)
     settings = Settings.load(home, env)
-    sessions = Sessions.for_tree(home, env, readonly=readonly, caller=caller, warn=warn)
     home = Path(settings.get("GUILDERY_HOME") or home)
-    return StateStore(home), settings, sessions, home
-
-
-@dataclass(frozen=True)
-class Turn:
-    """One run of a conversation, with the session that carries it (a session `<role>@<thread>` has one run per turn)."""
-    entry: SessionEntry
-    run: Run
-
-    @property
-    def running(self) -> bool:
-        return self.run.status in ("starting", "running")
-
-
-def turns_of(sessions: Sessions, *, thread: str | None = None, role: str = "") -> list[Turn]:
-    """The runs of the conversation sessions, newest first. `thread` a thread id: that thread's; "" (with `role`): the sessions of
-    that role with no thread; None: every thread's (the sessions with a thread)."""
-    out = []
-    for v in sessions.list(role=role, thread=thread or "").sessions:
-        if (thread is None and not v.entry.thread) or (thread == "" and v.entry.thread):
-            continue
-        out.extend(Turn(v.entry, r) for r in sessions.get(v.entry.id).runs)
-    return sorted(out, key=lambda t: (t.run.started_at, t.run.id), reverse=True)
+    store = StateStore(home)
+    try:
+        prices = json.loads(settings.get("MODEL_PRICES") or "{}")
+    except ValueError:
+        prices = {}
+    runner = ClaudeCli(settings.get("LOGS") or Path(home) / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude",
+                       prices if isinstance(prices, dict) else {})
+    return store, settings, Sessions(store, settings, runner, Ledger(store, settings, home=home), home=home), home
 
 
 class Threads:

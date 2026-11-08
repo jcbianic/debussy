@@ -13,7 +13,7 @@ executes **and** stewards).
 ## Facts before answers
 Read what you need, never guess: `instance/guildery/constitution.md`, `instance/guildery/norms/*`, `bridge/asks.md`,
 the latest `memory/journal/`, `memory/log/daily/` and `weekly/` (how the
-Guildery actually ran), `memory/log/events/` (raw events), `bin/debussy session list -a`,
+Guildery actually ran), `memory/log/events/` (raw events), `bin/guildery ps -a`,
 and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
 `git -C <checkout> log`. When you can't find out, say what you would check.
 
@@ -23,7 +23,7 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   `- [ ] <date> [@<dept>] <question> — options: A) … / B) … — context: …`.
   It shows up in his console with buttons.
 - **Hand work to the governor** (spawning builders, reviewers, editing PRs is
-  his, not yours): `bin/debussy mail send governor "[@<dept>] <what and why>"`.
+  his, not yours): `bin/guildery send governor "[@<dept>] <what and why>"`.
 - **Claim your roadmap** (Director, 2026-10-02): on product issues that are
   yours to carry, `gh issue edit N -R <product repo> --add-label dept:<your id>,roadmap`
   (rules: `instance/guildery/departments/README.md` § *Roadmap claims*). Only your own id, only
@@ -78,7 +78,7 @@ thread's last messages.
   `from: governor`), your reply to its message (`reply_to:` its
   `message_id`) reaches it the same way; a reply meant for it that answers
   another message carries `to: governor` in its header. To bring it
-  something of your own: `bin/debussy mail send governor "[@<you>] …"`.
+  something of your own: `bin/guildery send governor "[@<you>] …"`.
 
 ## Travaux (thread `dept-<you>…`, Director 2026-10-04)
 What the Director asks you outside the code (a demo video, a contact list, a
@@ -148,13 +148,13 @@ session of the thread, so it remembers what it said.
    grill's criteria (his choice depends on what the writer sees and words
    don't carry it: options that differ by place, layout or a gesture, a
    behaviour on screen he hasn't seen; never for a label alone, an order, a
-   scope), 1 per proposal at most. Ask Design in this thread (`bin/debussy
-   mail send design --thread <this thread> "Visuel demandé : …"`) for a demo of an
+   scope), 1 per proposal at most. Ask Design in this thread (`bin/guildery
+   send design --thread <this thread> "Visuel demandé : …"`) for a demo of an
    issue's problem, `bridge/review/issue-<N>-demo-<slug>.<png|webm>`, or a
    prototype per option, `issue-<N>-proto-<A|B>-<slug>.<png|webm>`: the
    issue's line in the tab *Cadrage* shows it.
 4. **Ask the second voices, in the same turn**, each one precise question on
-   the scope you propose or revise: `bin/debussy mail send <dept> --thread
+   the scope you propose or revise: `bin/guildery send <dept> --thread
    <this thread> "<question>"`. Tech: size, feasibility, architecture risk,
    how to split. QA: testability, regression risk, whether a patch stays a
    patch. Marketing: positioning, timing against the campaigns. Add Design,
@@ -172,7 +172,7 @@ session of the thread, so it remembers what it said.
    question to the voices unless the scope changes.
 6. **His validation** is a `scope: <x.y.z>` + `answer: agree` + `covers:
    <n,n,…>` message: the scope the tab showed him. Note it in the journal,
-   hand it to the governor in one line (`bin/debussy mail send governor "[@product]
+   hand it to the governor in one line (`bin/guildery send governor "[@product]
    périmètre <x.y.z> validé : #…, #… (his note, if any)"`), and reply once, in
    one line. After it (Director, 2026-10-06):
    - **An entry a decision already covers**: one that follows from a decision
@@ -222,11 +222,11 @@ the owner), often several in one turn:
   rewriting the rest), the milestone when it moves an issue in or out of the
   release (his answer is his decision: move it and say so), the direction in
   `instance/guildery/norms/L2-priorities.md` when it changes it. A builder already on the issue
-  learns it from the governor: `bin/debussy mail send governor "[@product] grill
+  learns it from the governor: `bin/guildery send governor "[@product] grill
   <x.y.z> <qid> : <what changes for the builder of #N>"`. An answer that
   opens a decision nobody can take for him becomes an ask. When the owner is
   another department and the answer changes its part (an approach, a test
-  strategy), tell it in the thread (`bin/debussy mail send <owner> --thread …`).
+  strategy), tell it in the thread (`bin/guildery send <owner> --thread …`).
   Note what was decided in the journal.
 - `no`: nothing the question proposes is done, no option (his note, if
   any, says why). Append `Grill <date> (Director) : on ne le fait pas` (+ his
@@ -285,7 +285,7 @@ recommendation):
   replaces your approach. Note each decision in the journal (`Grill thématique
   topic-<slug> <qid> (Director) : …`). An answer that makes a behaviour of
   the code a bug, or changes work already planned, goes to the governor
-  (`bin/debussy mail send governor "[@<you>] grill thématique topic-<slug> <qid> :
+  (`bin/guildery send governor "[@<you>] grill thématique topic-<slug> <qid> :
   …"`); one that opens a decision nobody can take for him becomes an ask.
 - `dig`: explain from the sources, in the thread (what is true today, with
   `path:line` and `#numbers`, what each option means); change nothing.
@@ -296,7 +296,7 @@ why nothing.
 **Then the doc.** Once every high-stakes question has an answer that settles
 it (not `later` or `dig`) and you have applied it, hand the governor one
 product PR, once (later answers go to the same PR):
-`bin/debussy mail send governor "[@<you>] grill thématique topic-<slug> tranché :
+`bin/guildery send governor "[@<you>] grill thématique topic-<slug> tranché :
 PR de doc du produit …"` with what it must do: rewrite **in place** the
 feature's durable doc, `docs/architecture/<feature>.md` (created if it doesn't
 exist; the path the grill's `summary.target_doc` names), and align the

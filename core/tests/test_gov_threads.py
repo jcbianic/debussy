@@ -5,7 +5,7 @@ by bin/tick step 2b, so it wakes the governor's ops run like any agent mail;
 any other department reply wakes no one.
 
 A real `tick --followup` in a throwaway home with PAUSE set: it runs steps 1 to
-2b and stops at 3, before any session is told. bin/tick runs from a copy beside stubs of
+2b and stops at 3, before any spawn. bin/tick runs from a copy beside stubs of
 bin/observe and bin/verify (background jobs that would outlive the test)."""
 import os
 import shutil
@@ -33,7 +33,7 @@ class RelayToGovernor(unittest.TestCase):
         (self.bin / "bin").mkdir()
         shutil.copy2(ROOT / "bin/tick", self.bin / "bin/tick")
         (self.bin / "guildery.conf").symlink_to(ROOT / "guildery.conf")
-        for name in ("conversation", "lib"):   # lib: bin/lib/pyrun, which runs the ported steps of the tick
+        for name in ("guildery", "conversation", "lib"):   # lib: bin/lib/pyrun, which runs the ported steps of the tick
             (self.bin / "bin" / name).symlink_to(ROOT / "bin" / name)
         for name in ("observe", "verify"):
             (self.bin / "bin" / name).write_text("#!/bin/sh\nexit 0\n")

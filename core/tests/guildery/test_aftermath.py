@@ -5,8 +5,8 @@ import unittest
 
 from tests.guildery.session_fixture import Case, FakeGit
 
-from guildery.repository.agent_runner import Context
-from guildery.service import _aftermath
+from debussy.repository.agent_runner import Context
+from debussy.service import _aftermath
 
 
 class Alert(Case):

@@ -6,9 +6,9 @@ from datetime import timedelta
 
 from tests.guildery.session_fixture import CONF, Case
 
-from guildery.repository.agent_runner import Subagent
+from debussy.repository.agent_runner import Subagent
 from guildery.repository.host import Load
-from guildery.service.sessions import SessionError
+from debussy.service.sessions import SessionError
 
 
 class Get(Case):

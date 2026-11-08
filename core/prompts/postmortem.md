@@ -34,7 +34,7 @@ retro proposes a change to the Guildery.
 3. What it cost: `sessions` in the release record (the sessions that
    recorded this release or one of its PRs and issues; recording started
    2026-10-02, so earlier work is missing: say so, never extrapolate), the
-   records themselves (`bin/debussy session list -a --json`: role, model, cost,
+   records themselves in `runtime/sessions/*.json` (role, model, cost,
    turns, start and end).
 4. What shipped: the PR to `main` and its commit (squash), its CI runs
    (`gh run list -R <repo> --branch release/<x.y.z>`), the GitHub release

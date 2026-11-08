@@ -11,9 +11,9 @@ from pathlib import Path
 from tests.support import ROOT
 
 sys.path.insert(0, str(ROOT / "core/src"))
-from guildery.domain import session_ledger as d  # noqa: E402
-from guildery.domain.session_ledger import Caller, Message, Run, SessionEntry  # noqa: E402
-from guildery.repository.session_store import SCHEMA_VERSION, SqliteSessionStore  # noqa: E402
+from debussy.domain import session_ledger as d  # noqa: E402
+from debussy.domain.session_ledger import Caller, Message, Run, SessionEntry  # noqa: E402
+from debussy.repository.session_store import SCHEMA_VERSION, SqliteSessionStore  # noqa: E402
 
 WHO = Caller("engine", entry="test")
 

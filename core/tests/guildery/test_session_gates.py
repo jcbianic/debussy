@@ -8,8 +8,8 @@ ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf"
 sys.path.insert(0, str(ROOT / "core/src"))
 
 from guildery.domain import limits  # noqa: E402
-from guildery.domain import session_gates as g  # noqa: E402
-from guildery.domain.session_gates import Ask, Facts, Go, Held, Machine, Refused  # noqa: E402
+from debussy.domain import session_gates as g  # noqa: E402
+from debussy.domain.session_gates import Ask, Facts, Go, Held, Machine, Refused  # noqa: E402
 
 NOW = 1_800_000_000.0
 WEEK_START = NOW - 3 * 86400          # 3 days in: allowance (72 + 24) / 168 = 57.1 %

@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional, Sequence, TextIO
@@ -44,10 +45,9 @@ from guildery.domain.framing import question_faults
 from guildery.service.card_journal import CardJournal, CardRefused
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import EFFORTS, SessionError, Sessions
-from guildery.service.switches import caller_role, supervisor_refusal, tree_settings
+from guildery.service.switches import caller_role, supervisor_caller, tree_settings
 
 from . import _incidents, _postmortems, _supervise
-from ._agent_common import _HEADER, _refresh_quota
 
 if TYPE_CHECKING:   # imported in the `supervise` and `incidents` branches: ~50 ms off every other call (review 2 Q6)
     from guildery.service.supervise_verbs import SupervisorVerbs
@@ -182,6 +182,15 @@ Exit 0 done; 1 no such card; 2 invalid; 3 refused (NO_IMPROVE for a Guildery car
 """
 USAGE += CARD_USAGE + _supervise.USAGE + _incidents.USAGE + _postmortems.USAGE
 _AMOUNT = re.compile(r"[0-9]+(\.[0-9]+)?")
+# The raw session verbs a supervisor never calls (3): they would skip `supervise stop`'s and the wake's caps and guards, mail an
+# agent, settle the records or turn a switch. Not in Sessions.open: a supervisor's `nudge` resumes a card's run through tell ->
+# open from inside its session. `ps`, `logs` (read-only) and `tell` (Sessions.tell guards its sender) stay open.
+_NOT_A_SUPERVISOR_S = ("spawn", "stop", "archived", "send", "reconcile", "improve-where")
+# The runner's internal verbs: a supervisor's own runner calls them on its own run (`_own_run`: the process tree says so, not
+# GUILDERY_SESSION_ID; review 2 Q3, review 3 S2.1); on any other run they would kill a card's claude (`_reap`) or settle its record and free its slot (`_finish`).
+_OWN_RUN_ONLY = ("_watch", "_finish", "_reap", "_cloudwatch")
+_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
+_HEADER = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
 
 
 class _Usage(Exception):
@@ -241,10 +250,14 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     if verb == "spawn" and rest[:1] in (["-h"], ["--help"]):
         out.write(USAGE)
         return 0
-    refusal = supervisor_refusal(verb, rest, code_root, env, ancestors=ancestors)
-    if refusal:
-        err.write(refusal + "\n")
-        return 3
+    if verb in _NOT_A_SUPERVISOR_S or verb in _OWN_RUN_ONLY:
+        settings = tree_settings(code_root, env)
+        who = supervisor_caller(code_root, env, settings, ancestors=ancestors)
+        if who and verb in _OWN_RUN_ONLY and _own_run(verb, rest[:1], code_root, env, settings):
+            who = ""
+        if who:
+            err.write(f"refusing to {verb}: {who} is a supervisor, its acts go through `bin/guildery supervise` (its caps and guards)\n")
+            return 3
     try:
         svc = sessions or Sessions.for_tree(code_root, env, warn=lambda text: print(text, file=err))
         return _VERBS[verb](svc, rest, out, err, env, code_root)
@@ -254,6 +267,26 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
     except _Usage as e:
         err.write(f"{e}\n")
         return e.code
+
+
+def _own_run(verb: str, named: list, code_root: Path, env: Mapping[str, str], settings) -> bool:
+    """Whether a supervisor's internal verb names its own run (review 3, S2.1), told by the process tree, not by the
+    environment the caller may forge: the run's runner (its record's pid) is this process's parent (`_watch` and `_finish`,
+    which the runner starts) or this process (`_cloudwatch`, detached as the run's watcher). A cloud watcher starts before
+    its record has a pid: until then the id of its environment names it."""
+    rid = named[0] if named else ""
+    if not _RUN_ID.fullmatch(rid):
+        return False
+    get = settings.get if settings is not None else (lambda key: None)
+    folder = Path(get("SESSIONS") or Path(get("RUNTIME") or code_root / "runtime") / "sessions")
+    try:
+        rec = json.loads((folder / f"{rid}.json").read_text())
+    except (OSError, ValueError):
+        return False
+    pid = rec.get("pid") if isinstance(rec, dict) else None
+    if verb == "_cloudwatch":
+        return pid == os.getpid() or (pid is None and env.get("GUILDERY_SESSION_ID") == rid)
+    return isinstance(pid, int) and pid > 1 and pid == os.getppid()
 
 
 def _signer(home, env) -> str:
@@ -611,6 +644,14 @@ def _spawn(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) 
                  force=o["force"], force_unknown=o["force_unknown"], cloud=o["cloud"], queued=o["queued"], replay=tuple(replay))
     out.write(s.id + "\n")
     return 0
+
+
+def _refresh_quota(code_root: Path, env: Mapping[str, str]) -> None:
+    """`bin/usage` reads the quota, and fetches it when its cache is stale (what `usage check` did for the bash spawn)."""
+    try:
+        subprocess.run([str(code_root / "bin/usage"), "--json"], capture_output=True, stdin=subprocess.DEVNULL, timeout=60, env=dict(env))
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 # ------------------------------------------------------------------ the other verbs

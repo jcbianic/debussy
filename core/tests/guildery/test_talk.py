@@ -17,10 +17,8 @@ sys.path.insert(0, str(ROOT / "core/src"))
 sys.path.insert(0, str(ROOT / "bin/lib"))
 
 from guildery.domain.policy import Policy  # noqa: E402
-from guildery.domain.session_ledger import Run, SessionEntry, kind_of  # noqa: E402
 from guildery.repository.agent_fake import FakeAgent  # noqa: E402
 from guildery.repository.channel_fake import FakeChannel  # noqa: E402
-from guildery.repository.session_store import SqliteSessionStore  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import PARIS, StateStore  # noqa: E402
 from guildery.service.ledger import Ledger  # noqa: E402
@@ -44,12 +42,11 @@ class Case(unittest.TestCase):
         self.now = NOW.astimezone(PARIS)
         self.put("guildery.conf", 'MODEL_default="claude-sonnet-5-5"\n')
         self.put("departments/roster.json", ROSTER)
-        for d in ("bridge/inbox/processed", "bridge/outbox/sent", "bridge/conversations", "runtime/mailboxes/governor"):
+        for d in ("bridge/inbox/processed", "bridge/outbox/sent", "bridge/conversations", "runtime/sessions", "runtime/mailboxes/governor"):
             (self.home / d).mkdir(parents=True, exist_ok=True)
         settings = Settings.load(self.home, {}, now=NOW.timestamp())
         store = StateStore(self.home, clock=lambda: self.now)
-        self.db = SqliteSessionStore(self.home / "memory/log/sessions.sqlite")
-        self.sessions = Sessions(self.db, store, settings, FakeAgent(), spend=Ledger(store, settings, home=self.home, clock=lambda: self.now),
+        self.sessions = Sessions(store, settings, FakeAgent(), Ledger(store, settings, home=self.home, clock=lambda: self.now),
                                  home=self.home, policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}, {}),
                                  clock=lambda: self.now)
         self.push = FakeChannel()
@@ -70,18 +67,12 @@ class Case(unittest.TestCase):
     def text(self, rel):
         return (self.home / rel).read_text()
 
-    def session(self, id, role, thread, started: datetime, *, status="done", name="", cost_usd=None, model_id="", effort="",
-                context_tokens=None, context_window=None, ended_at=None, transcript=None, runs=1, **kw):
-        """A session of the ledger with `runs` run(s) (the last one `status`), as the session module writes them."""
-        at = started.astimezone(PARIS).isoformat(timespec="seconds")
-        self.db.save_session(SessionEntry(id=id, name=name, role=role, kind=kind_of(role), backend="claude", status=status, started_at=at,
-                                          cwd="/x", model="claude-sonnet-5-5", title="t", thread=thread or "", effort=effort, **kw))
-        for n in range(1, runs + 1):
-            last = n == runs
-            self.db.save_run(Run(id=id if last else f"{id}-{n}", session=id, n=n, status=status if last else "done", started_at=at,
-                                 ended_at=ended_at if last and status not in ("running", "starting") else None, cost_usd=cost_usd if last else None,
-                                 transcript=transcript if last else None, context_tokens=context_tokens, context_window=context_window,
-                                 model_id=model_id))
+    def session(self, id, role, thread, started: datetime, **kw):
+        rec = {"id": id, "role": role, "agent": "claude", "model": "claude-sonnet-5-5", "status": "done", "started_at": started.astimezone(PARIS).isoformat(timespec="seconds"),
+               "session": id, "cwd": "/x", "title": "t", "scope": {}, "worker": False, "pid": 1, "transcript": None, **kw}
+        if thread:
+            rec["thread"] = thread
+        self.put(f"runtime/sessions/{id}.json", rec)
 
 
 class Post(Case):
@@ -283,13 +274,6 @@ class Read(Case):
     def test_the_lead_of_a_cadrage_holds_it_whoever_spoke_first(self):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "scope-1.2.0"}, "q")
         self.assertEqual(self.talk.thread("scope-1.2.0").agent, "product")
-
-    def test_a_resumed_session_counts_one_turn_per_run_and_its_cost_is_the_sum(self):
-        self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "dept-tech"}, "q", at=NOW - timedelta(hours=3))
-        self.session("t1", "dept-tech", "dept-tech", NOW - timedelta(hours=3), name="dept-tech@dept-tech", runs=3, cost_usd=0.5,
-                     model_id="m1", context_tokens=300, context_window=1000)
-        (row,) = [r for r in self.talk.overview().threads if r.id == "dept-tech"]
-        self.assertEqual((row.turns, row.model, row.context_pct), (3, "m1", 30))
 
     def test_the_conversations_most_recent_first_with_their_turns(self):
         self.msg("bridge/inbox/processed/a.md", {"from": "director", "to": "tech", "thread": "dept-tech"}, "**Salut** toi\nsuite", at=NOW - timedelta(hours=3))

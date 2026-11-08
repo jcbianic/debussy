@@ -4,8 +4,6 @@ Proposition 2026-11-01-d2 (série Observabilité). Un prototype jetable, en
 lecture seule, avant de construire l'écran : rien du tick ni des consoles ne
 change.
 
-> **ADR 0013 (2026-11-08)** : cette photo date d'avant le module de session. `bin/spawn-drain`, `runtime/spawn-queue/` et `runtime/tell/` n'existent plus : le registre est un fichier SQLite et la passe du moteur livre ce qui attend.
-
 - **L'instantané** : `python3 bin/lib/plumbing.py [--home DIR]` écrit le JSON
   du circuit sur stdout ; `--html FICHIER` écrit en plus la page, avec
   l'instantané embarqué. `--no-dry-run` saute `bin/tick --dry-run` (3 à 4 s sur
@@ -24,7 +22,7 @@ change.
 |---|---|---|
 | Minuteur | `guildery-tick.timer` (`OnCalendar=minutely`) démarre `guildery-tick.service`, qui lance `bin/tick` | `~/.config/systemd/user/guildery-tick.{timer,service}` |
 | Console | `wake()` : `bin/lib/svc start guildery-tick.service` à chaque écriture du Director | `bin/console` (`def wake`) |
-| Fin de session | à la fin d'un gouverneur, d'un `dept-*` ou d'un `committee` : `bin/tick --followup` | `l'ancien `guildery` (supprimé, ADR 0013)` (`_finish`) |
+| Fin de session | à la fin d'un gouverneur, d'un `dept-*` ou d'un `committee` : `bin/tick --followup` | `bin/guildery` (`_finish`) |
 
 La console est un quatrième émetteur, absent de la carte de la proposition :
 elle passe par le même service que le minuteur et le répondeur.
@@ -39,16 +37,16 @@ attend jusqu'à 5 min. Une étape de plus de 30 s laisse une ligne
 
 | File | Qui y écrit | Lue par | Ce qui la vide |
 |---|---|---|---|
-| `bridge/inbox/*.md` | la console et le répondeur (le Director), `bin/debussy mail send --thread` (un agent) | étape **2** route | déplacé dans `bridge/inbox/to-<agent>/` (`to:` du roster ou `committee`, sinon le gouverneur) |
+| `bridge/inbox/*.md` | la console et le répondeur (le Director), `bin/guildery send --thread` (un agent) | étape **2** route | déplacé dans `bridge/inbox/to-<agent>/` (`to:` du roster ou `committee`, sinon le gouverneur) |
 | `bridge/outbox/*.md` | les sessions (leurs réponses), l'étape 2 (`/new`) | étape **2b** | poussé (`bin/push`) puis rangé dans `sent/` |
 | `runtime/land/<slug>` | l'étape 2c, quand `bin/land` refuse | étape **2c** land | pas une file : le dernier refus d'une branche (« code tête »). La branche repasse quand sa tête bouge (code 1 : au passage suivant). Branche disparue : résidu, que plus rien ne lit |
-| `runtime/spawn-queue/*.json` | `bin/debussy session tell` (écart `SPAWN_GAP_S`, machine saturée) | étape **4** (`bin/spawn-drain`, aussi à un tick sauté) | le plus ancien démarre, un par passage |
+| `runtime/spawn-queue/*.json` | `bin/guildery spawn` (écart `SPAWN_GAP_S`, machine saturée) | étape **4** (`bin/spawn-drain`, aussi à un tick sauté) | le plus ancien démarre, un par passage |
 | `bridge/inbox/to-<agent>/*.md` | l'étape 2 | étape **4b** dispatch, reprise à l'étape 6 | un tour de `bin/converse <agent>` (`bin/committee`) ; les messages du fil passent dans `runtime/to-<agent>.spawned` |
-| `runtime/mailboxes/governor/*.md` | `bin/tick` (land, drive, digest, relance, disque, publication), `bin/sweep`, `l'ancien `guildery` (supprimé, ADR 0013)` (fin de session, `send governor`) | étape **6** gate | le run ops du gouverneur (`bin/debussy session tell governor`) |
-| `runtime/mailboxes/<autre>/*.md` | d'anciens `bin/debussy mail send` (refusés depuis le 2026-10-07) | personne | rien |
+| `runtime/mailboxes/governor/*.md` | `bin/tick` (land, drive, digest, relance, disque, publication), `bin/sweep`, `bin/guildery` (fin de session, `send governor`) | étape **6** gate | le run ops du gouverneur (`bin/guildery spawn governor`) |
+| `runtime/mailboxes/<autre>/*.md` | d'anciens `bin/guildery send` (refusés depuis le 2026-10-07) | personne | rien |
 
 Hors du tick, non cartographiées par le prototype : `runtime/tell/` (les
-messages du Director à une session en cours, livrés par `l'ancien `guildery` (supprimé, ADR 0013)`) et
+messages du Director à une session en cours, livrés par `bin/guildery`) et
 `runtime/verify/queue/` (la file de vérification, son propre ouvrier).
 
 ### Ce qui reste coincé

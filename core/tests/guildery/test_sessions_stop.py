@@ -4,7 +4,7 @@ import unittest
 
 from tests.guildery.session_fixture import CLOUD_SESSION, Case, FakeGit
 
-from guildery.service.sessions import SessionError
+from debussy.service.sessions import SessionError
 
 
 class Stop(Case):

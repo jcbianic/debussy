@@ -1,30 +1,31 @@
-"""agent_runner: how the Guildery runs an agent, and reads what it did (ADR 0013 D10).
+"""agent_runner: how the Guildery runs an agent, and reads what it did.
 
-The port (`AgentRunner`, four verbs) and its local adapter, `ClaudeLocal`: Claude Code's
-`claude -p --output-format stream-json --verbose`, started detached. The cloud adapter is
-`agent_cloud.ClaudeCloud`, the test double `agent_fake.FakeAgent`.
+The port (`AgentRunner`, eight verbs) and its production adapter, `ClaudeCli`: Claude Code's
+`claude -p --output-format stream-json --verbose` as bin/guildery spawns it today. The test double
+is `agent_fake.FakeAgent`.
 
-  launch(l)             a new Claude session (`--session-id <l.session>`, the ledger's uuid), in its own process group
-  send(session, l)      a new run of an existing session (`--resume <session>`)
-  observe(ref, steps)   where the run stands: alive, exit code, the session and its transcript, what
+  start(launch)         a new session (`--session-id <launch.id>`), detached, in its own process group
+  send(session, launch) a message to an existing session: a new run of it (`--resume <session>`)
+  events(ref, steps)    where the run stands: alive, exit code, the session and its transcript, what
                         it cost and said so far, how full its context is, its last `steps` steps and
                         its native subagents (<session>/subagents/, via domain/run_reading.subagent)
-  kill(ref)             SIGTERM the run's process group
-
-The launched process gets GUILDERY_SESSION_ID=<l.session> and GUILDERY_RUN_ID=<l.run> in its environment.
+  stop(ref)             SIGTERM the run's process group
+  reap(id, runner_pid)  stop what the session left running once its run is over
+  cloud_launch(...)     a builder in Claude Code's cloud (`claude --cloud`, under a pty): its session and URL
+  cloud_send(...)       a message queued into a cloud session (`claude -p --cloud <session>`)
+  watch_cloud(id)       the detached watcher of a cloud session's end
 
 A resident run (`Launch.resident`, a FIFO path) stays open between messages: its first user line is the prompt, and the
 module-level `feed(fifo, text)` writes the next ones (False when nobody reads). It is no port verb.
 
-What the adapter hides: the stream-json (<logs>/<run>.jsonl, stderr in <run>.err), where Claude
+What the adapter hides: the stream-json (runtime/logs/<id>.jsonl, stderr in <id>.err), where Claude
 Code keeps transcripts (<CLAUDE_DIR>/projects/<slug>/<session>.jsonl; omp's, for the records
 from before 2026-10-31, under ~/.omp/agent/sessions), the options every session gets, and how a run's end is
-recorded: a small supervisor (this module run with `-m`) waits for claude, stops what the run left running
-(the processes carrying its GUILDERY_RUN_ID in the supervisor's cgroup, its lineage spared: `_reap`), and writes
-`<run>.rc` with claude's exit code, so that a run whose process is gone and whose `.rc` is missing is a lost one.
-Given `control` (the argv prefix of the runner's reports, ADR 0013 D8: `[<tree>/bin/lib/session-runs]`), the
-supervisor reports `<control> started <run> <its pid>` once claude is up and `<control> ended <run> <rc> <its pid>`
-once, after the reaping: the end of a run is settled by the supervisor, with no reader needed.
+recorded: a small supervisor (this module run with `-m`) waits for claude and writes `<id>.rc` with its exit
+code, so that a record whose process is gone and whose `.rc` is missing is a lost one. Given `control`
+(the command that reaches the Guildery's own control plane: bin/guildery), the supervisor also runs
+`<control> _watch <id> <claude pid>` next to claude, and `<control> _finish <id> <rc> <its pid>` once
+claude has exited: the end of a run is settled by the supervisor, with no reader needed.
 
 What a stream and a transcript say (the summary and price of a run, MODEL_PRICES of guildery.conf, its context, its
 steps) is read from their lines by the pure `domain/run_reading`; `Summary`, `Context`, `Step` and `Subagent` are its types.
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+import pty
 import re
 import select
 import signal
@@ -65,11 +67,9 @@ _TOOL_NAMES = {"read": "Read", "write": "Write", "edit": "Edit", "bash": "Bash",
 
 @dataclass(frozen=True)
 class Launch:
-    """One run. `session`: the ledger's session uuid (`--session-id` of a new Claude session, GUILDERY_SESSION_ID);
-    `run`: the run's id, which names its files (GUILDERY_RUN_ID). `home`: `--add-dir`. `tools`:
+    """One run. `id`: the record's id, which names the run's files. `home`: `--add-dir`. `tools`:
     a comma-separated list in the Guildery's words (read,write) or Claude's; None: all, "": none."""
-    session: str
-    run: str
+    id: str
     prompt_file: Path
     cwd: str
     model: str
@@ -80,24 +80,15 @@ class Launch:
     permissions: Optional[dict] = None   # merged into --settings (deny rules, additionalDirectories)
     resident: Optional[str] = None   # path of a FIFO: the run stays open, reading stream-json user lines from it (see `feed`)
 
-    @property
-    def id(self) -> str:   # LEGACY: removed with the old Sessions
-        return self.run
-
 
 @dataclass(frozen=True)
 class Ref:
-    """A run already started: its id, the pid of its runner (a process group leader: the supervisor of a local run,
-    the watcher of a cloud one), the session it belongs to (Claude's session; a cloud session's id for a cloud run),
-    and the transcript already known (a hint)."""
-    run: str
+    """A run already started: its record's id, the pid of its runner (a process group leader), the
+    session it belongs to, and the transcript the record already knows (a hint)."""
+    id: str
     pid: Optional[int] = None
     session: str = ""
     transcript: Optional[str] = None
-
-    @property
-    def id(self) -> str:   # LEGACY: removed with the old Sessions
-        return self.run
 
 
 @dataclass(frozen=True)
@@ -114,7 +105,7 @@ class Events:
 
 
 class CloudError(Exception):
-    """A cloud call (`agent_cloud.ClaudeCloud`; FakeAgent.refuse) that did not go through: `why` is the one line that says so; `text` what the CLI printed."""
+    """A cloud call that did not go through: `why` is the one line that says so; `text` what the CLI printed."""
 
     def __init__(self, why: str, text: str = ""):
         super().__init__(why)
@@ -122,18 +113,21 @@ class CloudError(Exception):
 
 
 class AgentRunner(Protocol):
-    def launch(self, l: Launch) -> Ref: ...
-    def send(self, session: str, l: Launch) -> Ref: ...
-    def observe(self, ref: Ref, steps: int = 0, tail_bytes: int = TAIL_BYTES) -> Events: ...
-    def kill(self, ref: Ref) -> None: ...
+    def start(self, launch: Launch) -> Ref: ...
+    def send(self, session: str, launch: Launch) -> Ref: ...
+    def events(self, ref: Ref, steps: int = 0, tail_bytes: int = TAIL_BYTES) -> Events: ...
+    def stop(self, ref: Ref) -> None: ...
+    def reap(self, id: str, runner_pid: int) -> list[dict]: ...
+    def cloud_launch(self, id: str, cwd: str, prompt_file: Path) -> tuple[str, str]: ...
+    def cloud_send(self, session: str, message: str) -> None: ...
+    def watch_cloud(self, id: str) -> int: ...
 
 
-# ---------------------------------------------------------------- Claude Code, on this machine
+# ---------------------------------------------------------------- Claude Code
 
-class ClaudeLocal:
+class ClaudeCli:
     """`claude -p` runs, started detached. `logs`: runtime/logs; `claude_dir`: Claude Code's own
-    folder (CLAUDE_DIR); `prices`: MODEL_PRICES parsed; `omp_dir`: where omp's old transcripts are;
-    `control`: the argv prefix of the runner's reports (none: only `<run>.rc` is written)."""
+    folder (CLAUDE_DIR); `prices`: MODEL_PRICES parsed; `omp_dir`: where omp's old transcripts are."""
 
     def __init__(self, logs: Path | str, claude_dir: Path | str, prices: Mapping[str, Mapping[str, float]],
                  *, claude: str = "claude", omp_dir: Path | str | None = None, control: Sequence[str] | None = None):
@@ -147,48 +141,93 @@ class ClaudeLocal:
         self._cache: OrderedDict[tuple, Any] = OrderedDict()
         self._lock = threading.Lock()
 
-    def launch(self, l: Launch) -> Ref:
-        return self._run(l, ["--session-id", l.session], l.session)
+    def start(self, launch: Launch) -> Ref:
+        return self._run(launch, ["--session-id", launch.id], launch.id)
 
-    def send(self, session: str, l: Launch) -> Ref:
-        return self._run(l, ["--resume", session], session)
+    def send(self, session: str, launch: Launch) -> Ref:
+        return self._run(launch, ["--resume", session], session)
 
-    def observe(self, ref: Ref, steps: int = 0, tail_bytes: int = TAIL_BYTES) -> Events:
-        proc = self._procs.get(ref.run)
+    def events(self, ref: Ref, steps: int = 0, tail_bytes: int = TAIL_BYTES) -> Events:
+        proc = self._procs.get(ref.id)
         alive = proc.poll() is None if proc is not None else _alive(ref.pid)
-        summary, context, init, last = self._cached(self._logs / f"{ref.run}.jsonl", (),
+        summary, context, init, last = self._cached(self._logs / f"{ref.id}.jsonl", (),
                                                     lambda p: run_reading.summarize(_read_lines(p), self._prices))
-        session = init or ref.session or ref.run
+        session = init or ref.session or ref.id
         transcript = self._transcript(session, ref.transcript)
-        return Events(alive=alive, exit_code=self._exit_code(ref.run), session=session, transcript=transcript,
+        return Events(alive=alive, exit_code=self._exit_code(ref.id), session=session, transcript=transcript,
                       summary=summary, context=context, last_event=last,
                       steps=tuple(self._cached(Path(transcript), (steps, tail_bytes), lambda p: run_reading.steps(_tail_lines(p, tail_bytes), steps)))
                       if steps and transcript else (),
                       subagents=self._subagents(transcript, min(steps, SUBAGENT_STEPS)) if steps and transcript else ())
 
-    def kill(self, ref: Ref) -> None:
+    def stop(self, ref: Ref) -> None:
         if ref.pid:
             try:
                 os.killpg(ref.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
 
+    def reap(self, id: str, runner_pid: int) -> list[dict]:
+        """Stop what the run left running (detached servers, make qa, an MCP server): the processes that carry
+        GUILDERY_SESSION_ID=<id> in the runner's own cgroup, its lineage spared. [{pid, cmd, signal}] killed."""
+        return _reap(id, runner_pid)
+
+    def cloud_launch(self, id: str, cwd: str, prompt_file: Path) -> tuple[str, str]:
+        """`claude --cloud "<task>"` from `cwd`: the session's id and URL. It starts a cloud session only from a
+        terminal: under a pty it prints the session's View: URL and exits within seconds. The task is the
+        first message, verbatim (one argument: ~120 kB at most). A folder Claude Code does not trust stops it on a
+        dialog: refused, never answered; a branch missing on GitHub would start the session elsewhere: refused too.
+        What the CLI printed goes to the run's stderr file; CloudError when no session started."""
+        self._logs.mkdir(parents=True, exist_ok=True)
+        err = self._logs / f"{id}.err"
+        try:
+            session, url = _cloud_launch(self._claude, cwd, Path(prompt_file).read_text(encoding="utf-8"), err)
+        except CloudError as e:
+            with open(err, "a", encoding="utf-8") as f:
+                f.write(e.why + "\n")
+            raise
+        return session, url
+
+    def cloud_send(self, session: str, message: str) -> None:
+        """Queue `message` into a cloud session (`claude -p --cloud <session> --output-format json`, which returns
+        at once). CloudError with what the CLI said when it was not taken."""
+        try:
+            p = subprocess.run([self._claude, "-p", "--cloud", session, "--output-format", "json"], input=message,
+                               capture_output=True, text=True, timeout=120)
+            out = (p.stdout or "") + (p.stderr or "")
+            ok = p.returncode == 0 and json.loads(p.stdout or "null").get("ok") is True
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError) as e:
+            raise CloudError(f"cloud session {session}: message not sent: {e}") from e
+        if not ok:
+            raise CloudError(f"cloud session {session}: message not sent: {' '.join(out.split())[:300]}")
+
+    def watch_cloud(self, id: str) -> int:
+        """Detach the watcher of a cloud session (`<control> _cloudwatch <id>`, its own process group, the run's
+        stderr file for its output): its pid, which the record keeps."""
+        if not self._control:
+            raise CloudError("no control command: the watcher of a cloud session cannot be started")
+        self._logs.mkdir(parents=True, exist_ok=True)
+        with open(self._logs / f"{id}.err", "ab") as err:
+            proc = subprocess.Popen([*self._control, "_cloudwatch", id], stdin=subprocess.DEVNULL, stdout=err, stderr=err,
+                                    env={**os.environ, "GUILDERY_SESSION_ID": id}, start_new_session=True, close_fds=True)
+        return proc.pid
+
     # --------------------------------------------------------------- internal
 
-    def _run(self, l: Launch, which: list[str], session: str) -> Ref:
+    def _run(self, launch: Launch, which: list[str], session: str) -> Ref:
         self._logs.mkdir(parents=True, exist_ok=True)
-        (self._logs / f"{l.run}.rc").unlink(missing_ok=True)
-        cfg = {"claude": self._claude, "cwd": l.cwd, "prompt": str(l.prompt_file),
-               "out": str(self._logs / f"{l.run}.jsonl"), "err": str(self._logs / f"{l.run}.err"),
-               "rc": str(self._logs / f"{l.run}.rc"), "args": _arguments(l) + which,
-               "run": l.run, "control": self._control, "fifo": l.resident}
-        env = {**os.environ, "GUILDERY_SESSION_ID": l.session, "GUILDERY_RUN_ID": l.run,
+        (self._logs / f"{launch.id}.rc").unlink(missing_ok=True)
+        cfg = {"claude": self._claude, "cwd": launch.cwd, "prompt": str(launch.prompt_file),
+               "out": str(self._logs / f"{launch.id}.jsonl"), "err": str(self._logs / f"{launch.id}.err"),
+               "rc": str(self._logs / f"{launch.id}.rc"), "args": _arguments(launch) + which,
+               "id": launch.id, "control": self._control, "fifo": launch.resident}
+        env = {**os.environ, "GUILDERY_SESSION_ID": launch.id,
                "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")]))}
         proc = subprocess.Popen([sys.executable, "-m", "guildery.repository.agent_runner", json.dumps(cfg)],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 env=env, start_new_session=True, close_fds=True)
-        self._procs[l.run] = proc
-        return Ref(l.run, proc.pid, session, None)
+        self._procs[launch.id] = proc
+        return Ref(launch.id, proc.pid, session, None)
 
     def _cached(self, path: Path, params: tuple, read):
         """read(path), kept while the file's (size, mtime) and the read's parameters stay: a session going
@@ -261,11 +300,8 @@ class ClaudeLocal:
         return str(max(hits, key=lambda p: p.stat().st_mtime)) if hits else None
 
 
-ClaudeCli = ClaudeLocal   # LEGACY: removed with the old Sessions
-
-
 def _arguments(launch: Launch) -> list[str]:
-    """The command line (the Director's own Claude Code layer stays
+    """The command line, as bin/guildery spawn builds it (the Director's own Claude Code layer stays
     out: his settings, CLAUDE.md, MCP servers and auto-memory; the login stays Claude Code's)."""
     args = ["-p", "--output-format", "stream-json", "--verbose", "--model", launch.model,
             "--permission-mode", "bypassPermissions", "--add-dir", launch.home,
@@ -300,14 +336,13 @@ def _alive(pid: Optional[int]) -> bool:
 
 
 def _supervise(cfg: dict) -> int:
-    """The runner: claude in its own folder, its stream and stderr in files; once claude has exited, what the run
-    left running is stopped (`_reap` on its GUILDERY_RUN_ID, this process the runner), then `<run>.rc`. A TERM
-    sent to the group is taken by claude, not by this process, which waits for it to end. With a `control`
-    prefix, `started` once claude is up and `ended`, once, last (the runner stays alive until then: a reader sees
-    a run still going, never a half-settled one)."""
+    """The runner: claude in its own folder, its stream and stderr in files, then `<id>.rc`. A TERM
+    sent to the group is taken by claude, not by this process, which waits for it to end. With a
+    `control` command, the watcher runs next to claude, and `_finish` settles the record once it has
+    exited (the runner stays alive until then: a reader sees a run still going, never a half-settled one)."""
     signal.signal(signal.SIGTERM, lambda *_: None)
-    rc, control, run = 1, cfg.get("control"), cfg.get("run", "")
-    fifo, fd = cfg.get("fifo"), None
+    rc, control, run_id = 1, cfg.get("control"), cfg.get("id", "")
+    watcher, fifo, fd = None, cfg.get("fifo"), None
     try:
         os.chdir(cfg["cwd"])
         if fifo:   # a resident: this process holds the FIFO open both ways, so claude never reads an end of input
@@ -320,7 +355,11 @@ def _supervise(cfg: dict) -> int:
             if fd is not None:
                 _write_line(fd, prompt.read().decode("utf-8", "replace"), 60)
             if control:
-                _report(control, ["started", run, str(os.getpid())], err)
+                try:
+                    watcher = subprocess.Popen([*control, "_watch", run_id, str(claude.pid)], stdin=subprocess.DEVNULL,
+                                               stdout=err, stderr=err)
+                except OSError:
+                    watcher = None
             while True:   # a TERM taken by this process cuts no wait short
                 try:
                     rc = claude.wait()
@@ -335,30 +374,22 @@ def _supervise(cfg: dict) -> int:
         os.close(fd)
     if fifo:
         Path(fifo).unlink(missing_ok=True)
-    if run:
-        try:
-            killed = _reap(run, os.getpid(), var="GUILDERY_RUN_ID")
-        except OSError:
-            killed = []
-        if killed:
-            with open(cfg["err"], "a") as err:
-                for k in killed:
-                    err.write(f"agent_runner: reaped {k['pid']} ({k['signal']}): {k['cmd']}\n")
     tmp = cfg["rc"] + ".part"
     Path(tmp).write_text(f"{rc}\n")
     os.replace(tmp, cfg["rc"])
     if control:
         with open(cfg["err"], "ab") as err:
-            _report(control, ["ended", run, str(rc), str(os.getpid())], err)
+            try:
+                subprocess.run([*control, "_finish", run_id, str(rc), str(os.getpid())], stdin=subprocess.DEVNULL,
+                               stdout=err, stderr=err)
+            except OSError as e:
+                err.write(f"agent_runner: _finish: {e}\n".encode())
+    if watcher is not None:
+        try:
+            watcher.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            watcher.kill()
     return rc
-
-
-def _report(control: list, words: list, err) -> None:
-    """`<control> <words…>`, waited for (2 min at most), its output in the run's stderr file; a failure is a line there."""
-    try:
-        subprocess.run([*control, *words], stdin=subprocess.DEVNULL, stdout=err, stderr=err, timeout=120)
-    except (OSError, subprocess.SubprocessError) as e:
-        err.write(f"agent_runner: {words[0]}: {e}\n".encode())
 
 
 def _write_line(fd: int, text: str, timeout_s: float) -> None:
@@ -391,7 +422,61 @@ def feed(fifo: str, text: str, *, timeout_s: float = 5) -> bool:
         os.close(fd)
 
 
-# ---------------------------------------------------------------- reaping
+# ---------------------------------------------------------------- cloud, reaping
+
+_ANSI = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[]P][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Z0-9]")
+_CLOUD_URL = re.compile(r"https://claude\.ai/code/((?:session|cse)_[A-Za-z0-9]+)")
+CLOUD_PROMPT_MAX = 120_000
+CLOUD_WAIT_S = 120
+
+
+def _cloud_launch(claude: str, cwd: str, prompt: str, err: Path) -> tuple[str, str]:
+    size = len(prompt.encode())
+    if size > CLOUD_PROMPT_MAX:
+        raise CloudError(f"prompt of {size} bytes: over the 120 kB one argument holds")
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(cwd)
+            os.execvp(claude, [claude, "--cloud", prompt])
+        finally:
+            os._exit(127)
+    buf, end, url, why = b"", time.time() + CLOUD_WAIT_S, None, ""
+    while time.time() < end:
+        if select.select([fd], [], [], 0.5)[0]:
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:   # EIO: the CLI has exited
+                chunk = b""
+            if not chunk:
+                break
+            buf += chunk
+        text = _ANSI.sub(b" ", buf).decode("utf-8", "replace")
+        if "trust this folder" in text:
+            why = f"{cwd} is not a folder Claude Code trusts: open claude there once and trust it"
+            break
+        if url is None and (m := _CLOUD_URL.search(text)):
+            url, end = m, min(end, time.time() + 15)   # the CLI's last lines, then it exits
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    os.waitpid(pid, 0)
+    os.close(fd)
+    lines: list[str] = []
+    for line in _ANSI.sub(b" ", buf).decode("utf-8", "replace").replace("\r", "\n").split("\n"):
+        line = " ".join(line.split())
+        if line and line not in lines:
+            lines.append(line)
+    text = "\n".join(lines)
+    with open(err, "a", encoding="utf-8") as f:
+        f.write(text + "\n")
+    if not why and (m := re.search(r"Branch \S+ is not on GitHub", text)):
+        why = f"{m[0]}: the session started elsewhere" + (f", archive it: {url[0]}" if url else "")
+    if why or not url:
+        raise CloudError(why or "no cloud session URL in the CLI's output", text)
+    return url[1], url[0]
+
 
 def _read(path: str) -> bytes | None:
     try:
@@ -416,13 +501,13 @@ def _carries(pid: int, var: bytes) -> bool:
     return bool(env) and var in env.split(b"\0")
 
 
-def _reap_candidates(sid: str, runner: int, var: str = "GUILDERY_SESSION_ID") -> list[int]:
-    """Pids carrying `<var>=<sid>` in the runner's cgroup, the runner's lineage (ancestors, itself,
+def _reap_candidates(sid: str, runner: int) -> list[int]:
+    """Pids carrying the session's id in the runner's cgroup, the runner's lineage (ancestors, itself,
     descendants) left out. [] when the runner's cgroup can't be read: no reference, no kill."""
     own = _read(f"/proc/{runner}/cgroup")
     if not own:
         return []
-    var = f"{var}={sid}".encode()
+    var = f"GUILDERY_SESSION_ID={sid}".encode()
     pids = [int(n) for n in os.listdir("/proc") if n.isdigit()]
     parent = {p: _ppid(p) for p in pids}
     spared, p = set(), runner
@@ -442,19 +527,18 @@ def _reap_candidates(sid: str, runner: int, var: str = "GUILDERY_SESSION_ID") ->
     return out
 
 
-def _reap(sid: str, runner: int, grace: float = 5, var: str = "GUILDERY_SESSION_ID") -> list[dict]:
+def _reap(sid: str, runner: int, grace: float = 5) -> list[dict]:
     """What a session left running is stopped (Security, 2026-10-06): a process is killed when it carries
-    <var>=<sid> (the supervisor of a run reaps on GUILDERY_RUN_ID=<run>), shares the runner's cgroup (what runs in a unit of its own is spared) and is
+    GUILDERY_SESSION_ID=<sid>, shares the runner's cgroup (what runs in a unit of its own is spared) and is
     neither the runner, one of its ancestors nor one of its descendants. Never by name, never by port. SIGTERM,
     then SIGKILL to whoever is still there after `grace` s, through a pidfd taken while the match was checked
     (a pid reused meanwhile is never hit). No /proc (macOS): nothing."""
     if not hasattr(os, "pidfd_open"):
         return []
-    candidates = _reap_candidates(sid, runner, var)
-    var = f"{var}={sid}".encode()
+    var = f"GUILDERY_SESSION_ID={sid}".encode()
     own = _read(f"/proc/{runner}/cgroup")
     held: dict[int, tuple[int, str]] = {}
-    for p in candidates:
+    for p in _reap_candidates(sid, runner):
         try:
             fd = os.pidfd_open(p)
         except OSError:

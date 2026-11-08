@@ -104,10 +104,10 @@ grounds the proposal; `proof` is the change's own.
   `covered_by` a card is in the Board Master's hands: do not propose on it.
   A suggestion is a lead to check in the code and the incidents, not evidence
   by itself; a `facts-only` report has no judgment, only the tick's facts.
-  `bin/debussy postmortems <id>` shows one. None this week: say nothing.
+  `bin/guildery postmortems <id>` shows one. None this week: say nothing.
 - **Incidents.** The events `incident.*` are the week's blockages, one entry
   per episode, written when it ended (no lifecycle: what happened, not what
-  is open). `bin/debussy incidents --days 7` computes the counts below
+  is open). `bin/guildery incidents --days 7` computes the counts below
   (`--json` the aggregate, `--list --cause <c>` the entries); read the log
   itself only to quote one. Three shapes live in the log:
   - **v2** (`v: 2`), `incident.card` and `incident.board`: `cause` from a

@@ -11,7 +11,7 @@ from tests.support import ROOT
 import layers
 
 sys.path.insert(0, str(ROOT / "core/src"))
-from guildery.api.cli._card import CARD_USAGE  # noqa: E402
+from guildery.api.cli.guildery import CARD_USAGE  # noqa: E402
 from guildery.domain import card_log  # noqa: E402
 
 AGENTS = ROOT / ".claude/agents"
@@ -25,7 +25,7 @@ TOOLS_MAX = {"po": {"Read", "Grep", "Glob"}, "architect": {"Read", "Grep", "Glob
 FORBIDDEN_SKILLS = {"grilling", "code-review"}   # they ask the user, or start sub-agents: neither is possible in a flat sub-agent
 
 def verbs() -> list[str]:
-    """The verbs CARD_USAGE documents: the words after `debussy card <id> <verb>` and the indented lines that open with one."""
+    """The verbs CARD_USAGE documents: the words after `guildery card <id> <verb>` and the indented lines that open with one."""
     words = [m.group(1) for m in re.finditer(r"^    (frame|ask|say|build|phase|agent|check|proof|ready|blocked|thread)\b", CARD_USAGE, re.M)]
     return words
 
@@ -136,15 +136,15 @@ class Orchestrator(unittest.TestCase):
 
     def test_every_verb_is_written_with_the_absolute_home(self):
         for v in verbs():
-            self.assertIn("{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} " + v, self.text, v)
+            self.assertIn("{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} " + v, self.text, v)
 
     def test_no_command_without_the_home(self):
-        for m in re.finditer(r"bin/debussy card", self.text):
+        for m in re.finditer(r"bin/guildery card", self.text):
             self.assertEqual(self.text[max(0, m.start() - len("{{GUILDERY_HOME}}/")):m.start()], "{{GUILDERY_HOME}}/", self.text[m.start() - 30:m.start() + 30])
         self.assertNotIn(" card-{{CARD_ID}}/bin", self.text)
 
     def test_the_rules_are_there(self):
-        for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/debussy session tell", "card-po", "card-architect", "card-planner",
+        for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/guildery spawn", "card-po", "card-architect", "card-planner",
                        "card-implementer", "card-reviewer", "card-prover", "core/console2/", "improve-{{CARD_ID}}", "end the run",
                        "departments/ops/charter.md", "core/etc/proofs.json", "core/etc/improvement-themes.json", "AGENTS.md",
                        "every `answer` entry after your last entry", "act on them together, once", "ONE reframe",
@@ -152,7 +152,7 @@ class Orchestrator(unittest.TestCase):
             self.assertIn(needle, self.text, needle)
 
     def test_a_too_large_card_is_split_before_its_go_and_its_mother_ends_there(self):
-        for needle in ("{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} split --file", "JSON list of 2 to 5 idea texts", "before the Go",
+        for needle in ("{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file", "JSON list of 2 to 5 idea texts", "before the Go",
                        "chaque sous-carte attend son propre Go", "neither frame nor build", "last validation"):
             self.assertIn(needle, self.text, needle)
 
@@ -247,7 +247,7 @@ class ContextOrchestrator(unittest.TestCase):
     PLACEHOLDERS = ["BASE", "CLONE", "CONTEXT", "LABEL", "NEVER", "PREPARE", "PROTECTED", "PR_TARGET", "REPO", "TEST"]
 
     def test_every_command_carries_the_absolute_home(self):
-        for m in re.finditer(r"bin/debussy", self.text):
+        for m in re.finditer(r"bin/guildery", self.text):
             self.assertEqual(self.text[max(0, m.start() - len("{{GUILDERY_HOME}}/")):m.start()], "{{GUILDERY_HOME}}/", self.text[m.start() - 30:m.start() + 30])
         self.assertNotIn(" card-{{CARD_ID}}/bin", self.text)
 
@@ -322,7 +322,7 @@ class Skill(unittest.TestCase):
 
     def test_no_bare_command(self):
         text = read(ROOT / ".claude/skills/card-journal/SKILL.md")
-        for m in re.finditer(r"bin/debussy card", text):
+        for m in re.finditer(r"bin/guildery card", text):
             self.assertIn(text[m.start() - 1:m.start()], ("/",))
 
 

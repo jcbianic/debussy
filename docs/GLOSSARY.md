@@ -63,18 +63,6 @@ _Avoid_: Release branch (a release lane's branch is not named after its version)
 The supervisor of a lane: it makes sure the lane advances and judges and coordinates its cards, and proposes scope changes to the Director through an ask without ever editing the scope itself. It sits between the Taskmaster (cards) and the Board Master (board) in the ladder of supervisors; all of them talk to the Director, and the Director to them.
 _Avoid_: Release manager
 
-**Session**:
-One conversation with an agent, known by its **name** (`build-1903`, `card-12`; unique among the sessions not ended) and held in the ledger (`sessions`, ADR 0013). A caller addresses it by name, never by a uuid. It is started by `tell` with the start options, then resumed, queued to or stopped with `tell` and `stop`; `bin/debussy session tell | show | list | stop`.
-_Avoid_: Identity, relève, spawn, worker
-
-**Run**:
-One execution of a session, numbered in it (`run 1`, `run 2`). A `tell` on an idle session opens the next run; on a running one the message is queued for the next. A run whose process died is `lost` until the engine's pass settles it.
-_Avoid_: Generation, turn (a turn is one exchange inside a run)
-
-**Message**:
-What is said to a session by `tell`: kept in the ledger (`messages`) until a run reads it, so a `held` start loses nothing. Its sender is derived from the caller (`engine`, `director`, `taskmaster`), never claimed.
-_Avoid_: Tell file, queued spawn
-
 ## Where things go
 
 The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The right column is the proposed reading; the left is today's map. Nothing is moved by this glossary.

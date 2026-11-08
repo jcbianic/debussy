@@ -13,14 +13,14 @@ from unittest import mock
 
 from tests.guildery.session_fixture import CONF, ROOT, Case, FakeGit
 
-from guildery.domain.session_ledger import Run, SessionEntry, engine
-from guildery.repository.agent_cloud import ClaudeCloud
-from guildery.repository.agent_runner import ClaudeLocal, Ref
+from debussy.domain.session_ledger import Run, SessionEntry, engine
+from debussy.repository.agent_cloud import ClaudeCloud
+from debussy.repository.agent_runner import ClaudeLocal, Ref
 from guildery.repository.git import GitError
-from guildery.repository.session_store import SqliteSessionStore
-from guildery.service.agent_ops import Start
-from guildery.service.session_runs import SessionRuns
-from guildery.service.sessions import Sessions
+from debussy.repository.session_store import SqliteSessionStore
+from debussy.service.agent_ops import Start
+from debussy.service.session_runs import SessionRuns
+from debussy.service.sessions import Sessions
 
 SESSION = "session_01Abc"
 URL = f"https://claude.ai/code/{SESSION}"

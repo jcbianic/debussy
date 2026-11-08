@@ -228,10 +228,10 @@ La mémoire baisserait probablement en Rust *[inférence, non mesuré]*.
   - `strace` compte **77 057 `execve`** : `jq` 61 %, `basename` 21 %,
     `awk` 16 %.
 - **Où passe le temps.**
-  - `bin/debussy session list` est lancé environ 7 fois par tick et prend 6,7 s à chaque
-    fois, soit 63 % du tick. Il lance un `jq` par fiche (`l'ancien `guildery` (supprimé, ADR 0013):125`).
+  - `guildery ps` est lancé environ 7 fois par tick et prend 6,7 s à chaque
+    fois, soit 63 % du tick. Il lance un `jq` par fiche (`bin/guildery:125`).
   - `reconcile` prend 11 s (15 %), avec `jq` et `basename` par fiche
-    (`l'ancien `guildery` (supprimé, ADR 0013):640-645`).
+    (`bin/guildery:640-645`).
   - `converse` prend 14 %.
 - Le même parcours en un seul processus prend **0,12 s** avec `jq -s` (le tick
   le fait déjà ligne 448) et 0,13 s en Python. Le gain est de 50 fois sans
@@ -241,7 +241,7 @@ La mémoire baisserait probablement en Rust *[inférence, non mesuré]*.
   fiches, `ps` prendrait 11,6 s et le tick dépasserait sa période en
   permanence.
 
-### `l'ancien `guildery` (supprimé, ADR 0013)` (bash) et démarrages
+### `bin/guildery` (bash) et démarrages
 | commande (réplique) | temps réel |
 |---|---|
 | `ps` / `ps -a` | 6,7 / 6,8-7,3 s |
@@ -276,7 +276,7 @@ Les lignes existantes à remplacer viennent de la mesure de typage
 | **c17** journal v1 | écrivains Python 27 lignes (observe `Log`, console `log_event`) ; lecteurs Python 52 lignes ; 3 écrivains `jq` (land, sync, guildery) | un schéma `serde` typé à l'écriture ; les écrivains bash passent de toute façon par `gcore event` | le fuseau du profil (Europe/Paris) demande une crate de fuseaux (base tz embarquée), là où Python a `zoneinfo` ; les champs restent libres, donc le registre des kinds est une donnée, pas un type |
 | **c18** quota et rythme | `bin/usage` : 128 lignes, 97 de code, **bash et jq** ; c'est là que tombent 4 des 5 correctifs du périmètre du cœur | du code neuf dans les deux langages | les 4 défauts réels sont des bornes de temps et de cache : un test à horloge injectable les attrape, le type non ; mêmes besoins de dates que c17 |
 | **c19** gardes HTTP | 32 lignes de gardes mêlées à `do_GET`/`do_POST` ; serveur `gcore serve` à écrire | un serveur natif | **la voie (b) disparaît** (la console importe le cœur, lot A2) : la console Python ne peut pas importer du Rust sans PyO3. Les gardes resteraient en double (Rust pour `gcore serve`, Python dans la console) jusqu'à une réécriture de la console, ce que guildery#1 interdit d'un bloc. Une pile HTTP ajoute ses crates *[non mesuré]* |
-| **c20** décodeur de transcriptions | `factory.py` : 87 lignes de décodage ; contexte en `jq` (`l'ancien `guildery` (supprimé, ADR 0013):482-506`) | décodage `serde` sûr ; appel par processus à environ 1 ms, adapté au cas « par requête » | même gain obtenu en Python typé : `factory.py` passé en strict en **3 min** (+77/−54 lignes), **10 lignes malformées sur 12 faisaient planter** le décodeur actuel, 0 après typage des frontières. Par processus, Python coûte 12 à 56 ms par `/api/session` ; par bibliothèque (A2), rien |
+| **c20** décodeur de transcriptions | `factory.py` : 87 lignes de décodage ; contexte en `jq` (`bin/guildery:482-506`) | décodage `serde` sûr ; appel par processus à environ 1 ms, adapté au cas « par requête » | même gain obtenu en Python typé : `factory.py` passé en strict en **3 min** (+77/−54 lignes), **10 lignes malformées sur 12 faisaient planter** le décodeur actuel, 0 après typage des frontières. Par processus, Python coûte 12 à 56 ms par `/api/session` ; par bibliothèque (A2), rien |
 | **c21** tests de contrat | aucun (n'existent pas) | rien : ils sont indépendants du langage | rien : **la même suite de 204 cas a jugé les deux maquettes sans modification** |
 | **serveur de console** (hors c16-c21) | `bin/console` : 5 432 lignes (4 561 de code), dont `act()` 822 et `Handler` 533 | environ −15 points de CPU *[inférence]*, à algorithme égal | le même gain s'obtient en Python par l'algorithme (§ 2) ; une réécriture d'un bloc est interdite par guildery#1 |
 

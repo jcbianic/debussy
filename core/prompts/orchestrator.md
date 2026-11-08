@@ -11,26 +11,26 @@ CLAUDE.md is loaded for you: **read first** `{{GUILDERY_HOME}}/AGENTS.md` (how w
 
 The Director reads the card, not this session. Everything you tell him, ask him or deliver goes through the journal
 `memory/log/cards/{{CARD_ID}}.jsonl`, written by exactly these commands, **always with this absolute path** (run from a
-worktree, a relative `bin/debussy` would resolve the home to that worktree and write there):
+worktree, a relative `bin/guildery` would resolve the home to that worktree and write there):
 
 ```
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} thread
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} say update|plan|cadrage "text"     (or --file F)
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask --validate "text" --why "…"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask --topic conception "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} build
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} phase "label"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} agent <role> start
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} agent <role> end --cost <usd> --note "<slice or purpose>"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} check tests ok|ko "text"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} check review ok|ko "text"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} proof FILE [--note] [--caption "…"]
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ready
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} blocked "why"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} help "text"
-{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} split --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} say update|plan|cadrage "text"     (or --file F)
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "text" --why "…"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --topic conception "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} phase "label"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} agent <role> start
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} agent <role> end --cost <usd> --note "<slice or purpose>"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} check tests ok|ko "text"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} check review ok|ko "text"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--note] [--caption "…"]
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} blocked "why"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} help "text"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} split --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/split.json
 ```
 
 The skill **`card-journal`** is the reference (arguments, limits, the framing schema, the names of proofs): load it
@@ -58,7 +58,7 @@ The sub-agents never write the journal (`card-designer` included). You are its o
   validation or an answer, you never choose between the options of a question you asked.
 - Never touch the card's stage, `runtime/land.*`, `bin/land`, `main` (no merge, no push, no commit on it), the mailboxes
   (`bridge/inbox`, `bridge/outbox`), `operating/NO_*` or `operating/PAUSE`, or another card.
-- Never run `{{GUILDERY_HOME}}/bin/debussy session tell --role …` (you do not start sessions: your sub-agents are called with `Agent`).
+- Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}`: no file, no commit. **All the code of the card is in
   `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`** (`card build` creates it, branch `improve-{{CARD_ID}}`) and, during the duel, its -min sibling, created by you, not by `card build`.
@@ -77,7 +77,7 @@ The sub-agents never write the journal (`card-designer` included). You are its o
 
 The engine restarts you at every Director's gesture (his answer, a verdict) and after a failure; you have no memory of
 the previous run but the journal.
-1. `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} thread` : the whole card, oldest first. Its first line (`armed`) is the
+1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread` : the whole card, oldest first. Its first line (`armed`) is the
    Director's idea (`(depuis <page>)` in `armed` is the console page the Director was looking at when he wrote it). A restart prompt says who speaks: « The Director wrote to you from the console » is the Director's own
    message; « Engine relay, not the Director » relays an `answer` entry of the journal or a message of `bin/land`;
    « Relance du moteur » restarts you after a failure; « Supervisor note, not the Director » is a card supervisor's advice.
@@ -149,7 +149,7 @@ never for plumbing, a text, a small fix or an architecture (diagrams are out of 
 conception phase of § 6 runs after the Go; the Director may reframe to remove it. Otherwise leave the field out.
 
 Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (create the folder), then
-`{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
+`{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
 On exit 2, correct what stderr lists. Then `say cadrage`: what changes, the effect, the size, **5 lines at most**.
 Do not ask for a Go: he decides on the card. **End the run.**
 
@@ -180,7 +180,7 @@ A size M card also has a single candidate (no duel, no `-min` worktree, no secon
 path (planner, review without PICK).
 
 Then, in this order, with a `phase` before each step (§ 1's list):
-1. `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
+1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
    **Smallest-diff duel**: only when the framing has `size: "L"` and not `minimal: false`, also run
    `git -C {{GUILDERY_HOME}} worktree add -b improve-{{CARD_ID}}-min {{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}-min main`
@@ -194,10 +194,10 @@ Then, in this order, with a `phase` before each step (§ 1's list):
      has no comma (the label of an option: `--options` is split on commas). Its MEDIA lists BOTH the png and its `.txt` (one
      entry per file). It writes
      in `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/`. **Deposit every MEDIA file** with
-     `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} proof FILE`: the png with `--caption "…"`, the `.txt` plain (the tabs
+     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE`: the png with `--caption "…"`, the `.txt` plain (the tabs
      read each caption from the `.txt`): two proof lines per screen, files named
      `proto-<variant>-<size>.png` and `proto-<variant>-<size>.txt`. Then
-     `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask --topic conception "…" --options …` with the variants (up to 3,
+     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --topic conception "…" --options …` with the variants (up to 3,
      the label of each from the designer's `summary`, 120 characters at most, no comma: you pass labels with no comma) and « Aucune » (4 options at most), `--recommend` one of them and
      `--why`. **End the run.** One `say update` per round.
    - **Which round?** After a restart, the round is the number of `ask --topic conception` entries of yours in the thread:
@@ -234,7 +234,7 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    on the `-min` worktree and `git -C {{GUILDERY_HOME}} branch -D improve-{{CARD_ID}}-min`. Proofs and landing only see `improve-{{CARD_ID}}`.
 6. `phase "preuves"`; `Agent` **`card-prover`** with the framing's `proof`, the worktree path, `{{GUILDERY_HOME}}`. It writes in
    `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/proofs/` and returns the list: **you deposit each file** with
-   `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
+   `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
    the framing has `proof.types` or `kind: ux`). A `ux` card: at least one pair `<screen>-avant.png` / `<screen>-apres.png`
    with its `<screen>.txt`. Names: see the skill. Read the note before depositing it: it must say what was run and which test
    covers the change; if it claims what was not run, have it redone.
@@ -244,7 +244,7 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    never claim what was not run) and deposit it with `proof … --note`. Any other proof type, or a `ux` card, still goes through `card-prover`.
 7. The tests are green: `bin/test --fast` in the worktree, run by the reviewer or the prover (their reply says so). Never
    deposit a note that hides a red test.
-8. `phase "validation"`, then `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
+8. `phase "validation"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
    Director validates each card, a process one included) the question says in French, in two lines, what changed and what
    proves it. **End the run.**
 
@@ -275,7 +275,7 @@ the absolute worktree and home paths, the slice or the question, the Director's 
 
 ## 8. Ready
 
-After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
+After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then `say update`:
 « prête, le tick la lande » (and what changed, in one line). End. A card whose `armed` entry carries a `context` (production context) is not landed:
 say « prête, le tick ouvre la PR vers <la base du contexte>, le Directeur la fusionne » instead.

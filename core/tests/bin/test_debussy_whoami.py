@@ -8,7 +8,7 @@ import unittest
 from tests.guildery.session_fixture import Case
 from tests.support import ROOT, tmp_home
 
-from guildery.api.cli import debussy
+from debussy.api.cli import debussy
 
 
 class Whoami(Case):

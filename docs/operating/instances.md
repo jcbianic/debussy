@@ -213,7 +213,7 @@ aucune routine active »). The instance commits in `instance/` by hand. Their ru
 **The departments** (guildery#29): `$INSTANCE_DIR/departments/roster.json`,
 when it exists, is the roster every reader takes, else the engine's
 `instance/guildery/departments/roster.json`: `ROSTER` in `guildery.conf` for `bin/tick`,
-`bin/converse`, `bin/committee` and `bin/debussy`; `roster_path` of
+`bin/converse`, `bin/committee` and `bin/guildery`; `roster_path` of
 `bin/lib/roster.py` for `bin/push`, `bin/lib/factory.py` and
 `bin/lib/release_steps.py`. A charter the same way,
 `$INSTANCE_DIR/departments/<id>/charter.md` else the engine's (`charter_path`;
@@ -306,7 +306,7 @@ rules, and `bin/release-merge` and `bin/auto-merge` still refuse any other base.
 skipped »). The tick itself and `bin/observe` only read from the product
 repository (`gh pr list/view`, `gh api` GETs); the other writers stay behind
 their modules (`MODULES_OFF`) or their own triggers (a cloud build's `gh pr
-ready` in `bin/debussy`, the reviewer's one PR comment in `bin/pr-review`).
+ready` in `bin/guildery`, the reviewer's one PR comment in `bin/pr-review`).
 
 ## 4. The Mac
 On `main` the engine runs on Linux, under the systemd user units of

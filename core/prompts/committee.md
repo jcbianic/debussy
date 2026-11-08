@@ -38,7 +38,7 @@ roster rows and the console's signals for each are below.
   In French (the Director's language).
 - Each decision also to `bridge/asks.md`:
   `- [ ] <date> [comité] <question> — options: A) … / B) … — context: minutes <path>`.
-- Actions for the governor: `bin/debussy mail send governor "[comité <date>] <action>"`.
+- Actions for the governor: `bin/guildery send governor "[comité <date>] <action>"`.
 - The reply in the committee thread, `bridge/outbox/<YYYYmmddTHHMMSS>-committee.md`:
   ```
   ---

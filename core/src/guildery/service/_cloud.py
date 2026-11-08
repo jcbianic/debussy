@@ -59,7 +59,7 @@ class Cloud:
             session, url = o._runner.cloud_launch(id, rec["cwd"], o._dir / f"{id}.prompt.md")
         except CloudError as e:
             lines = [l for l in (e.text.splitlines() + [e.why]) if l.strip()][-2:]
-            o._mirror.ended(o._update(id, lambda r: r.update(status="failed", ended_at=o._now(), result=("cloud launch failed: " + " ".join(lines))[:400])))
+            o._update(id, lambda r: r.update(status="failed", ended_at=o._now(), result=("cloud launch failed: " + " ".join(lines))[:400]))
             from guildery.service.sessions import SessionError
             raise SessionError(f"spawn of {rec['role']} failed: claude --cloud started no session ({o._logs}/{id}.err)", 1) from e
 
@@ -203,7 +203,6 @@ class Cloud:
                 if status == "done":
                     r["cloud_open"] = False
         cur = o._update(id, end)
-        o._mirror.ended(cur)
         if status == "failed" and cur.get("status") == "failed":
             self.notice(cur, f"délai de {int(timeout // 60)} min sans PR prête ni BLOCKED")
         if ready and cur.get("status") == "done":

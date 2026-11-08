@@ -218,7 +218,7 @@ def about(subject: str, agent: str, name: str, g) -> str:
     if board := board_of(s):
         return (f"{BOARDS[board]} as a whole, not one card: the Director opened this discussion from the board's header. Its state when the "
                 f"discussion opened is the `## This board's state` section below, frozen once and dated, served as is at each turn: cards have moved "
-                f"since, so check the live sources again (the framing, `debussy session list`, the card's thread) before any answer about a "
+                f"since, so check the live sources again (the framing, `runtime/sessions/`, the card's thread) before any answer about a "
                 f"card's state, and name the cards you speak of by their id")
     if s.startswith("unblock-"):
         v = s[8:].split("-", 1)[0]

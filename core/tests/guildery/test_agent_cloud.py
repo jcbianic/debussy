@@ -12,8 +12,8 @@ from pathlib import Path
 ROOT = next((p for p in Path(__file__).resolve().parents if (p / "guildery.conf").is_file()), Path(__file__).resolve().parents[2])
 sys.path.insert(0, str(ROOT / "core/src"))
 
-from guildery.repository.agent_cloud import ClaudeCloud, CloudEnd  # noqa: E402
-from guildery.repository.agent_runner import CloudError, Launch, Ref  # noqa: E402
+from debussy.repository.agent_cloud import ClaudeCloud, CloudEnd  # noqa: E402
+from debussy.repository.agent_runner import CloudError, Launch, Ref  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 
 SID = "11111111-2222-3333-4444-555555555555"

@@ -7,7 +7,7 @@ import unittest
 
 from tests.guildery.session_fixture import CONF, Case
 
-from guildery.api.cli import debussy
+from debussy.api.cli import debussy
 
 
 class Cli(Case):

@@ -14,10 +14,10 @@ modules and the ports are in `docs/operating/architecture.md`.
 | File | Role |
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, exact model ids), `MODEL_PRICES` (the watcher's cost estimate), budgets |
-| `core/etc/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/debussy session tell` takes `model` (scout/default/slow) and `effort` (Claude Code's `--effort`; absent, the model's own: medium on sonnet and opus 5.5) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. A session runs on that one model: omp's plan phase, small model and advisor (`plan`, `plan_yolo`, `smol`, `advisor`) have no Claude Code equivalent in `-p` and went with omp (proposal 2026-10-31-d14). Today (proposal 2026-10-19-d1): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`). Two more optional keys per role: `skill` (a folder name of `.claude/skills/`, validated, applied by no launch) and `enabled` (`false`: the role does not start, spawn refused with code 3, cause `ROLE_OFF`); a board's `roles` block (see *Boards*, under Instance) layers over it. |
+| `core/etc/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow) and `effort` (Claude Code's `--effort`; absent, the model's own: medium on sonnet and opus 5.5) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. A session runs on that one model: omp's plan phase, small model and advisor (`plan`, `plan_yolo`, `smol`, `advisor`) have no Claude Code equivalent in `-p` and went with omp (proposal 2026-10-31-d14). Today (proposal 2026-10-19-d1): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`). Two more optional keys per role: `skill` (a folder name of `.claude/skills/`, validated, applied by no launch) and `enabled` (`false`: the role does not start, spawn refused with code 3, cause `ROLE_OFF`); a board's `roles` block (see *Boards*, under Instance) layers over it. |
 | `operating/workers.json` | Chantiers and builders, set from the console (Usine › *Réglages des chantiers*, Director 2026-10-03; host state, git-ignored): `max_workers` (the drive's cap, `DRIVE_MAX_WORKERS`), `drive_every_min` (the drive's period, `DRIVE_EVERY_MIN`: an integer from 1 to 120) and `build` {`model`, `effort`, `alert_usd`, `hard_usd`}. `guildery.conf` reads it over its defaults (10 chantiers, a drive every 15 min, sonnet, high, alert $10, stop $30) at every run. See *Chantiers and builders* |
 | `bin/tick` | the heartbeat, every minute. Bash gate, zero tokens when idle (see below) **→ Python, in part (being finalised): steps 1 to 4b run in `core/src/guildery/service/heartbeat.py` (entry `api/cli/tick.py`); the pass's flow, its lock and the later steps stay bash.** |
-| `bin/debussy` | the agents' command (ADR 0013). Sessions: `session tell --name N [start options] (--prompt-file F \| TEXT…)` starts, resumes or queues (prints `<outcome> <session> <run>`, outcome `started\|resumed\|queued\|held`), `session show [--name N] [--steps N] [--wait S] [--runs] [--json]`, `session list [-a] [--status S] [--role R] [--kind K] [--requester ID] [--context C] [--cwd D] [--json]`, `session stop --name N [--reason R] [--drain]`, `whoami`; `mail send --to governor\|AGENT [--thread T] TEXT…`; `switch improve-where [--set local\|cloud]`; `card <id> <verb>`, `supervise`, `incidents`, `postmortems`. A session is one `claude -p --output-format stream-json --verbose` run (proposal 2026-10-31-d14): `--permission-mode bypassPermissions`, `--add-dir` the home, the Director's own Claude Code layer kept out (`--setting-sources project,local`: none of his `~/.claude/settings.json` hooks, plugins, language or model, nor his `~/.claude/CLAUDE.md`; `--strict-mcp-config`: no MCP server; `--settings '{"autoMemoryEnabled": false}'`: no auto-memory), the repository's own `.claude/` settings and `CLAUDE.md` loaded. The ledger is one SQLite file (`sessions`, `runs`, `events`, `messages`): a session has a unique **name** (`build-1903`, `card-12`), the Claude session id and `transcript` (`~/.claude/projects/*/<session>.jsonl`) of its runs, `budget_usd` (Claude Code's `--max-budget-usd`: past it the run ends `failed`, `budget_exceeded` set), `alert_usd` (the watcher estimates the running cost from the stream's messages and `MODEL_PRICES`) and `worker`: whether it is a **chantier**, decided at start: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. Its **scope** is what the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`, a `release-*` thread, or the single release the other sessions give the same `pr-`/`issue-` item; never guessed; it lets cost be summed per release), `dept` (`--dept`, a roster id); a resume inherits cwd, model, context and items. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the ledger keeps the raw ids. **→ Python: `core/src/guildery/service/sessions.py`, `service/session_tick.py` (the engine's pass), `service/session_runs.py` (the runner's reports), `api/cli/debussy.py`.** |
+| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `claude -p --output-format stream-json --verbose` run (proposal 2026-10-31-d14): `--permission-mode bypassPermissions`, `--add-dir` the home, the Director's own Claude Code layer kept out (`--setting-sources project,local`: none of his `~/.claude/settings.json` hooks, plugins, language or model, nor his `~/.claude/CLAUDE.md`; `--strict-mcp-config`: no MCP server; `--settings '{"autoMemoryEnabled": false}'`: no auto-memory), the repository's own `.claude/` settings and `CLAUDE.md` loaded. Its record `runtime/sessions/<id>.json` holds the Claude `session` id (a new session's is the record's own id: `--session-id`) and `transcript` (`~/.claude/projects/*/<session>.jsonl`), `budget_usd` (Claude Code's `--max-budget-usd`: past it the run ends `failed`, `budget_exceeded` set), `alert_usd` (the watcher estimates the running cost from the stream's messages and `MODEL_PRICES`) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same Claude Code session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before 2026-10-02 are Claude Code's (no `agent`; their id is their session); records `agent: omp` (2026-10-02 to proposal 2026-10-31-d14) are still closed from omp's events (`_finish`), and resuming one starts a new Claude Code session from its omp transcript path and last result **→ Python: `core/src/guildery/service/sessions.py` (+ `api/cli/guildery.py`).** |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) **→ Python: `core/src/guildery/service/ledger.py`, `_usage.py` (+ `api/cli/usage.py`).** |
 | `bin/notify` | notifies the Director by Web Push (`bin/push`) and logs a line in `runtime/logs/notify.log`; no mention, no threading, no webhook **→ Python: `core/src/guildery/service/notify.py`, `repository/channel.py`.** |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch> [--agent <id>]` (what a resumed turn missed; that agent's own posts cut at 400 characters, with the file holding the rest), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat **→ Python: `core/src/guildery/service/converse.py`.** |
@@ -25,10 +25,10 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`core/prompts/builder.md`) **→ Python: `core/src/guildery/service/_build.py`.** |
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`core/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under the product's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before. A PR whose base is the head of an open PR (not `auto/*`) is a stack floor (proposal 2026-10-28-d1): a `Stack floor` line in the prompt (its review requests no ci-fast, reads the head's ledger only) and the marker `runtime/review-floor/pr<N>` (the PR below), removed by any other review **→ Python: `core/src/guildery/service/_work.py`.** |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree **→ Python: `core/src/guildery/service/pull_requests.py` (`size`); the script is now a thin Python launcher (no `.bash`).** |
-| `bin/sweep` | run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start `held` (waiting for the engine's pass) with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/debussy session tell` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail. A stack floor turned root (marker `runtime/review-floor/pr<N>`, base now the release) whose head was rewritten is not carried over: sweep starts `bin/pr-review`, whose review requests the ci-fast; sweep never requests one **→ Python (no longer bash-only): `core/src/guildery/service/_work.py`.** |
+| `bin/sweep` | run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start waiting in `runtime/spawn-queue/` with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/guildery spawn` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail. A stack floor turned root (marker `runtime/review-floor/pr<N>`, base now the release) whose head was rewritten is not carried over: sweep starts `bin/pr-review`, whose review requests the ci-fast; sweep never requests one **→ Python (no longer bash-only): `core/src/guildery/service/_work.py`.** |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). A deploy (`up`, `refresh`'s job) runs as a transient service `guildery-stack-*` with the Guildery's environment, never its starter's. See *Live stacks* **→ Python: `core/src/guildery/service/stacks.py`.** |
 | `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/the product` (`--reference PRODUCT_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
-| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `PRODUCT_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
+| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `PRODUCT_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `instance/guildery/operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `instance/guildery/operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release **→ Python: `core/src/guildery/service/stack_portal.py`.** |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots)**→ Python: `core/src/guildery/service/demo.py`.** |
 | `bin/passwd` | the console's login (the v2's; the v1 read the same file): asks the identifier (default `director`) and the password twice, hidden (never on the command line), then writes `runtime/console.auth` {user, salt, hash (PBKDF2-SHA256, 300 000 rounds), secret} at once, 0600; a new salt and secret each time, so every device logs in again; the same bytes `bin/console passwd` wrote, either reads the other's. Exit 0 set, 1 refused or given up (nothing written), 2 an argument **→ Python: `core/src/guildery/service/console_login.py`, rule `domain/password.py`; no `.bash` (ported out of `bin/console`).** |
@@ -47,7 +47,7 @@ modules and the ports are in `docs/operating/architecture.md`.
 | `core/ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
 
 ## What a tick does
-1. the sessions pass (`Tick.sweep`): running sessions whose process died are marked `lost`, waiting messages are delivered, `held` starts begin.
+1. `reconcile`: running sessions whose process died are marked `lost`.
 2. Route each Director message of `bridge/inbox/*.md` to its agent's box
    `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
    `committee`). A message without `thread:` joins that agent's current
@@ -73,7 +73,7 @@ modules and the ports are in `docs/operating/architecture.md`.
    conversations (AIOps and AIR repairing the factory included) and the
    governor go on; steps 5e–5h (release-step scans: their requests wait as for
    a free slot) and the 5c drive mail are skipped, `runtime/drive/state.json`
-   says `build-off` when idle, and `debussy session tell` refuses every chantier.
+   says `build-off` when idle, and `guildery spawn` refuses every chantier.
 3'. Publication (`bin/publish`, improve-2026-10-08-d22; module `publish`,
    `MODULES_OFF`): each refusal or failure recorded in
    `runtime/publish/<x.y.z>.json` and not told yet (`<x.y.z>.told`) is one
@@ -116,7 +116,7 @@ modules and the ports are in `docs/operating/architecture.md`.
    answer): once per `DIGEST_HOURS` slot (Paris, 13h and 21h) a `from: digest`
    mail; and every `DRIVE_EVERY_MIN` (default 15, 1 to 120 set from the Usine)
    while the week is on pace (`usage check`
-   rc 0) and fewer than `DRIVE_MAX_WORKERS` chantiers run (`debussy session list --kind worker`), a
+   rc 0) and fewer than `DRIVE_MAX_WORKERS` chantiers run (`guildery ps --workers`), a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
    asks, stacks, quota). State in `runtime/drive/`. The period runs from the
    last due check (`drive.check`, stamped at the tick's start whether the mail
@@ -211,8 +211,8 @@ modules and the ports are in `docs/operating/architecture.md`.
    `DRIVE_MAX_WORKERS` and runs before the drive, so a freed slot goes to
    what he asked for first.
 6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
-   running (ops run or conversation turn) → the **ops run**: `debussy session tell
-   --name governor --role governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
+   running (ops run or conversation turn) → the **ops run**: `guildery spawn
+   governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
    release branch, latest journal, the main chat's last 12 messages and the
    mail. Otherwise log `idle` or `busy`.
    **Launch outage** (proposal 2026-10-31-d7; notified like the quota unknown
@@ -272,21 +272,21 @@ credentials file changes, i.e. another account). At +N hours into the week the a
 `(N+24)/168`, so each day's seventh is available from that day's start.
 `PACE_UNTIL` in `guildery.conf` compresses one week: 168 becomes the hours up to
 that time, and it is ignored once the week resets past it.
-`debussy session tell` refuses to start a session when the week is ahead of pace or
+`guildery spawn` refuses to start a session when the week is ahead of pace or
 the 5-hour window is full (`--force` overrides, and the tick uses it for the scout governor). If the quota
 can't be read, spawn is allowed and the tick drops the governor to `scout`.
 `SESSION_BUDGET_USD` stays as a per-session runaway cap (`--budget`; a resume
 keeps the previous run's). Builders (`build-*`) have their own alert and stop
 instead (*Chantiers and builders*).
-While `operating/NO_BUILD` exists, `debussy session tell` (a resume
+While `operating/NO_BUILD` exists, `guildery spawn` (a resume and `tell`
 included) refuses every chantier (`is_worker`: everything but conversation
 turns, the governor, department heads, the committee, `brief-*`, `compact-*`,
 `improve-*`), `--force` or not, with « usine à l'arrêt (operating/NO_BUILD) »:
 the caller waits, it doesn't retry.
 While `operating/NO_IMPROVE` exists (Director 2026-10-08; the « Auto-amélioration »
 switch in État writes it, or the Director by hand; the file's first line is the
-motif the console shows), the Guildery's self-improvement is suspended: `debussy session tell` refuses
-every `improve-*` (exit 3, `--force` included, a resume too) with
+motif the console shows), the Guildery's self-improvement is suspended: `guildery spawn` refuses
+every `improve-*` (exit 3, `--force` and `--resume` included, a `tell` too) with
 « auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> »,
 before the improve pool; the tick skips step 2c (landing)
 and 3' instance-prs (its pass stays due), `bin/compact weekly` and
@@ -306,7 +306,8 @@ conversation turn) start. While `runtime/quota.hardstop` exists, or `usage
 check` says 3 (the weekly hard cap), it refuses every session, `PAUSE_ALLOW`
 and `--force` included. Either way the console calls no model (summaries,
 suggestions) and *Analyser maintenant* answers `{paused: true}`. A `tell`
-refused then (exit 3) writes nothing: the caller keeps the text and says it again after the resume.
+refused then stays queued in `runtime/tell/<session>/`: nothing redelivers it at
+the resume; the next `tell` to that session carries it.
 
 ## Live stacks
 One stack per open `release/*` branch (not yet merged to `main`), so the
@@ -585,7 +586,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   with `scope:` + `answer: agree` + `covers:` (the numbers shown); the tab says
   when the milestone moved since. The conversation has several voices
   (`department.md` *Cadrage*): Product leads it and moves the issues, and asks
-  Tech, QA and Marketing in the thread (`bin/debussy mail send <dept> --thread
+  Tech, QA and Marketing in the thread (`bin/guildery send <dept> --thread
   scope-<x.y.z> "…"`, at most `THREAD_AGENT_MAX` agent messages since the
   Director's last one); their replies wake no one. The composer's « À : »
   chips, or « @tech … » first, address one voice; each answers with its own
@@ -672,7 +673,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   ones (no registry: found in `/proc`, its transcript is the session file it
   holds open under `~/.omp/agent/sessions/`; matched to the running record
   with that `session`); one not in
-  the sessions ledger is marked *hors gouvernance* (no budget, no registry). A
+  `runtime/sessions/` is marked *hors gouvernance* (no budget, no registry). A
   Guildery one says whose it is: its department (emblem), its release and
   step (opens that tab) and the item it works on (opens the card's drawer).
   Each one shows its last step from its
@@ -732,11 +733,11 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department
   pages) or finished (« écrire » on its row). `POST /api/session/message` runs
-  `debussy session tell --name <session> <text>`: with no run of that session going, it is
-  resumed now with the message; while one goes, the message waits in the ledger
-  (`messages`; chip « N message(s) en attente ») and the run's end
-  (or the engine's pass finding it lost) resumes it with everything waiting, oldest
-  first. A stopped session keeps its messages
+  `guildery tell <id> -- <text>`: with no run of that session going, it is
+  resumed now with the message; while one goes, the message waits in
+  `runtime/tell/<session>/` (chip « N message(s) en attente ») and the run's end
+  (or `reconcile` finding it lost) resumes it with everything waiting, oldest
+  first; delivered ones move to `sent/`. A stopped session keeps its messages
   until the next one. A conversation turn is answered in its conversation.
 - **Départements** (one page each): *En cours*, its running sessions (scope
   `dept`, or its head's turns; the governor's page also lists running ones
@@ -780,10 +781,10 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   `closed/<name>.json`. A card delivered (a `land.ok` of `improve-<id>`, or a validated mother card) or closed (the Director's
   `close`) closes its session `card-<id>`: one `cards: <id> closed (<reason>)` line of tick.log, a `session.closed` event; what
   waited is given back (`closed/<name>.unsent/`, one `card-unsent-<id>` escalation). A message after the closure is refused
-  (code 3, « session fermée (raison, date par qui) ») whatever the path (`debussy session tell`, `supervise nudge`, the end of a
+  (code 3, « session fermée (raison, date par qui) ») whatever the path (`bin/guildery tell`, `supervise nudge`, the end of a
   run); a Director's answer written in the journal of a closed card is one `card-closed-<id>` escalation, never a resume.
 - **Resumed sessions.** `bin/converse` resumes the thread's previous Claude Code session
-  (`debussy session tell --name <thread's session>`, in place) when its transcript still exists
+  (`guildery spawn --resume`, in place) when its transcript still exists
   (`~/.claude/projects/*/<session>.jsonl`; an omp turn is not resumed: the
   history carries it): the
   agent keeps what it read and said, and the turn only adds the time, what was
@@ -799,7 +800,8 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   `CONVERSE_RESUME_MAX_AGE_H` (5) hours ago. On a cold prompt cache a resumed
   turn re-writes its whole context, past the turn's budget for a big one.
 - **Who answers.** Sessions carry `thread`, `model_id`, `context_tokens` and
-  `context_window` (the run's end reads the transcript's last turn). The console shows per conversation the model, the context fill and
+  `context_window` (bin/guildery reads the transcript's last turn when it
+  ends). The console shows per conversation the model, the context fill and
   the cost, and the model of each reply.
 - **Context warning.** When a turn crosses `CONTEXT_WARN_PCT` (50) of the
   model's window, a warning is posted in the conversation, and the console shows a banner with *＋ Nouvelle conversation*.
@@ -811,7 +813,7 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Model and effort** (🤖 … ⚙ in the header): per conversation, in
   `bridge/conversations/<thread>.json` (`model`: scout|default|slow, `effort`:
   low…max), written by the console as a direct control and read by bin/converse
-  at the next turn (`debussy session tell --model … --effort …`). A resumed session
+  at the next turn (`guildery spawn --model … --effort …`). A resumed session
   can change model; the next turn then re-reads the whole history once. Haiku
   is refused past 180k tokens (its window is 200k).
 - **Department defaults** (department page, *Réglages par défaut*): model and
@@ -870,7 +872,7 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - A head or committee session that ends without filing its messages is not
   relaunched on the same ones (`runtime/to-<id>.spawned`); a new message is.
   A governor turn stopped by its cap (`budget_exceeded`) with messages of its
-  thread still in `bridge/inbox/to-governor/`: the end of the run (`session_runs.ended`) drops one
+  thread still in `bridge/inbox/to-governor/`: `bin/guildery _finish` drops one
   `runtime/mailboxes/governor/*-turn-cut-<id>.md` (`from: budget`: session,
   thread, those messages), so the next ops run gives the reply it owed
   (`governor.md` § *Ops runs*; improve-2026-10-22-g1).
@@ -928,7 +930,7 @@ what it started with.
   keep the cap alone. Thresholds too low (saturée with a short queue and a
   moderate load): raise them in `guildery.conf`; the queue growing anyway:
   lower the chantiers in the Usine.
-- `bin/debussy` lays `BUILD_MODEL`/`BUILD_EFFORT` over `model-policy.json`'s
+- `bin/guildery` lays `BUILD_MODEL`/`BUILD_EFFORT` over `model-policy.json`'s
   `build` for every `build-*` spawn (a flag still wins): a build runs on
   `BUILD_MODEL` (sonnet by default) from plan to code, no plan phase on Opus
   since Claude Code has none in `-p` (proposal 2026-10-31-d14).
@@ -946,7 +948,7 @@ what it started with.
 
   It prints « effort <x> (label <l>, réglage <E>) » on stderr; the session
   record keeps `effort` (Usine › coûts par effort, `by_effort`). A builder
-  resumed by `bin/debussy session tell --name build-<pr>` keeps E.
+  resumed by `bin/guildery spawn build-<pr> --resume` keeps E.
 - A builder's `budget_usd` is `BUILD_HARD_USD` (null: never stopped), also on
   a resume, and its record keeps `alert_usd`. The watcher, the first time the
   run's cost passes `alert_usd`, records `budget_alert` (the cost then) and
@@ -1011,15 +1013,15 @@ rage clicks (≥ 3 on one target within 2 s), errors, and back-and-forth
 ## Everyday use
 ```bash
 bin/usage                                  # week used vs allowed, 5h window
-bin/debussy session list -a               # what ran / is running, with cost
-bin/debussy session tell --name fix-journey-split --role fix --dept tech --release 1.4.0 --model slow --cwd "$PRODUCT_DIR" "…"
-bin/debussy session stop --name build-1903 # a name, a uuid or a 4-character prefix
-bin/debussy session tell --name build-1903 "follow-up for the builder"   # resumes: same Claude Code session, cwd, model
-bin/debussy session tell --name card-12 "…"  # the Director's way in: now, or when its run ends
+bin/guildery ps -a                         # what ran / is running, with cost
+bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$PRODUCT_DIR" -- "…"
+bin/guildery stop 575b                     # id prefix is enough
+bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same Claude Code session, cwd, model
+bin/guildery tell 8cea57ea -- "…"           # the Director's way in: now, or when its run ends
 bin/build 1904 1904-feat-margin-current-worklist backend-dev --model slow --budget 12
 bin/pr-review 1906 --model slow --budget 4
-bin/debussy session show --name build-1903 --steps 30
-bin/debussy mail send governor "reprioritize: …"
+bin/guildery logs 575b
+bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
 touch operating/PAUSE                      # kill-switch;  rm it (and runtime/quota.hardstop) to resume
 touch operating/NO_BUILD                   # usine à l'arrêt: no chantier starts;  rm to relaunch

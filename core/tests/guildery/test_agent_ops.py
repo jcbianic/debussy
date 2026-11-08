@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT / "core/src"))
 
 import pydantic  # noqa: E402
 
-from guildery.service.agent_ops import ListQuery, Start, Stop, Tell  # noqa: E402
+from debussy.service.agent_ops import ListQuery, Start, Stop, Tell  # noqa: E402
 
 
 class Requests(unittest.TestCase):

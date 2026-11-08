@@ -98,8 +98,8 @@
   {
    "id": "followup",
    "label": "Fin de session",
-   "how": "l'ancien `guildery` (supprimé, ADR 0013), fin d'un gouverneur, dept-* ou committee : bin/tick --followup",
-   "source": "l'ancien `guildery` (supprimé, ADR 0013) (_finish)",
+   "how": "bin/guildery, fin d'un gouverneur, dept-* ou committee : bin/tick --followup",
+   "source": "bin/guildery (_finish)",
    "last": "2026-11-01T00:49:01+01:00",
    "state": null
   }
@@ -213,7 +213,7 @@
    "writers": [
     "console (le Director)",
     "répondeur Discord (le Director)",
-    "bin/debussy mail send --thread (un agent)"
+    "bin/guildery send --thread (un agent)"
    ],
    "step": "2",
    "reader": "bin/tick route vers la boîte de l'agent",
@@ -392,7 +392,7 @@
    "path": "runtime/improve-queue/<id>",
    "group": null,
    "writers": [
-    "bin/debussy session tell (pool plein)"
+    "bin/guildery spawn (pool plein)"
    ],
    "step": "2c",
    "reader": "bin/tick improve-queue → courrier au gouverneur",
@@ -459,7 +459,7 @@
    "path": "runtime/spawn-queue/*.json",
    "group": null,
    "writers": [
-    "bin/debussy session tell (écart SPAWN_GAP_S, machine saturée)"
+    "bin/guildery spawn (écart SPAWN_GAP_S, machine saturée)"
    ],
    "step": "4",
    "reader": "bin/spawn-drain : le plus ancien, un par passage",
@@ -725,7 +725,7 @@
    "path": "runtime/mailboxes/air/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -743,7 +743,7 @@
    "path": "runtime/mailboxes/build-sync-main-1.3.10/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -761,7 +761,7 @@
    "path": "runtime/mailboxes/design/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -781,10 +781,10 @@
    "writers": [
     "bin/tick (land, drive, digest, relance, disque, publication)",
     "bin/sweep",
-    "l'ancien `guildery` (supprimé, ADR 0013) (fin de session, send governor)"
+    "bin/guildery (fin de session, send governor)"
    ],
    "step": "6",
-   "reader": "le run ops du gouverneur (bin/debussy session tell governor)",
+   "reader": "le run ops du gouverneur (bin/guildery spawn governor)",
    "note": null,
    "count": 5,
    "orphans": 0,
@@ -859,7 +859,7 @@
    "path": "runtime/mailboxes/marketing/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -877,7 +877,7 @@
    "path": "runtime/mailboxes/ops/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -895,7 +895,7 @@
    "path": "runtime/mailboxes/product/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -913,7 +913,7 @@
    "path": "runtime/mailboxes/security/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -931,7 +931,7 @@
    "path": "runtime/mailboxes/tech/",
    "group": "mail",
    "writers": [
-    "anciens bin/debussy mail send (refusés depuis 2026-10-07)"
+    "anciens bin/guildery send (refusés depuis 2026-10-07)"
    ],
    "step": "—",
    "reader": "personne",
@@ -1167,7 +1167,7 @@
    "    act: mkdir -p runtime/logs bridge/inbox/processed bridge/outbox/sent runtime/mailboxes/governor/processed",
    "    act: mkdir -p runtime/drive",
    "1 reconcile: always",
-   "    act: la passe du moteur (`Tick.sweep`)",
+   "    act: bin/guildery reconcile",
    "1b observe: files only (the PR pass every 5 min)",
    "    act: nohup bin/observe --no-gh &",
    "1c verify: module on",
