@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The tick's watchdog: guildery-tick.timer is what wakes everything (the task-masters included); when it is not active nothing
+# runs and nothing says so (it stood stopped for 11 hours). Run every 2 min by guildery-tick-watch.timer, a separate timer: if the
+# tick's is down it is started again and one tick.timer_down event goes in the log (memory/log/events/<day>.jsonl).
+set -u
+core="${GUILDERY_HOME:-$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)}"
+timer=guildery-tick.timer
+state="$(systemctl --user is-active "$timer" 2>/dev/null)"
+[ "$state" = active ] && exit 0
+if systemctl --user start "$timer" 2>/dev/null; then did=restarted; else did=restart-failed; fi
+day="$(TZ=Europe/Paris date +%F)"
+ts="$(TZ=Europe/Paris date +%FT%T%:z)"
+mkdir -p "$core/memory/log/events"
+printf '{"ts": "%s", "kind": "tick.timer_down", "unit": "%s", "state": "%s", "action": "%s"}\n' "$ts" "$timer" "${state:-unknown}" "$did" \
+  >> "$core/memory/log/events/$day.jsonl"
+[ "$did" = restarted ]

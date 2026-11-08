@@ -1,0 +1,32 @@
+[project]
+name = "debussy"
+version = "0.0.0"
+description = "Debussy: the session domain (CLI `debussy`, gateway, console)."
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "typer>=0.15",
+    "uvicorn>=0.34",
+]
+
+[project.scripts]
+debussy = "debussy.api.cli.debussy:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/debussy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-p no:cacheprovider"

@@ -1,0 +1,11 @@
+[Unit]
+Description=The Guildery — demo links (bridge/review/, read-only, behind a stable token)
+After=network-online.target
+
+[Service]
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/serve-demo
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

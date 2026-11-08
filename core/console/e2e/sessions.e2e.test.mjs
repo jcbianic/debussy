@@ -1,0 +1,142 @@
+// De bout en bout : la console construite (.output), la passerelle réelle (Python), un faux `claude`, un vrai navigateur.
+// Prérequis : `pnpm build` et `uv sync` dans core/. Lancer : `pnpm e2e`.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const consoleDir = join(here, "..");
+const core = join(consoleDir, "..");
+const GATEWAY = 3151;   // l'adresse que la console construite relaie par défaut (nuxt.config.ts)
+const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
+const BASE = `http://127.0.0.1:${CONSOLE}`;
+
+const procs = [];
+let tmp, browser, page, errors;
+
+async function until(url, what) {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url)).ok) return; } catch { /* pas encore */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`${what} ne répond pas (${url})`);
+}
+
+before(async () => {
+  assert.ok(existsSync(join(consoleDir, ".output/server/index.mjs")), "pas de build : lancer `pnpm build` d'abord");
+  tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
+  const env = { ...process.env, DEBUSSY_HOME: tmp, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GATEWAY_PORT: String(GATEWAY) };
+  procs.push(spawn("uv", ["run", "python", "-m", "debussy.api.gateway.app"], { cwd: core, env, stdio: "ignore" }));
+  procs.push(spawn("node", [".output/server/index.mjs"], { cwd: consoleDir, env: { ...env, PORT: String(CONSOLE), HOST: "127.0.0.1" }, stdio: "ignore" }));
+  await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
+  await until(BASE, "la console");
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+});
+
+after(async () => {
+  await browser?.close();
+  for (const p of procs) p.kill("SIGTERM");
+  if (tmp) rmSync(tmp, { recursive: true, force: true });
+});
+
+const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+
+test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+  await page.goto(BASE);
+  await page.getByText("Aucune session ouverte.").waitFor();
+  assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
+  await page.locator("#rail").waitFor();
+  assert.equal(await page.locator("#rail nav[aria-label=Sessions] a").count(), 1);
+  assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
+});
+
+test("creating a session lands on its page and the answer comes", async () => {
+  await page.click("[data-test=new-session]");
+  await page.fill("input[placeholder=ma-session]", "demo");
+  await page.fill("textarea", "bonjour la session");
+  await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
+  await page.fill("input[placeholder=facultatif]", "fil-1");
+  await page.click("button:has-text('Démarrer')");
+  await page.waitForURL("**/sessions/demo");
+  await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=status]").innerText(), /done/);
+  assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
+  const head = await page.locator(".pmeta").innerText();
+  assert.match(head, /owner director/);
+  assert.match(head, /fil fil-1/);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
+});
+
+test("the index shows the session's characteristics: id, owner, thread, folder, model", async () => {
+  await page.goto(BASE);
+  const r = row("demo");
+  await r.waitFor();
+  const text = await r.innerText();
+  assert.match(text, /done/);
+  assert.match(text, /director/);
+  assert.match(text, /fil-1/);
+  assert.match(text, /sonnet/);
+  assert.match(await r.locator(".id").innerText(), /^[0-9a-f]{8}$/);
+  assert.match(text, /\$0\.03/);
+});
+
+test("the search and the status filter narrow the table", async () => {
+  await page.fill("[data-test=search]", "inconnu");
+  await page.getByText("Aucune session ne correspond.").waitFor();
+  await page.fill("[data-test=search]", "fil-1");
+  await row("demo").waitFor();
+  await page.click("button:has-text('En cours')");
+  await page.getByText("Aucune session ne correspond.").waitFor();
+  await page.click("button:has-text('Terminées')");
+  await row("demo").waitFor();
+  await page.fill("[data-test=search]", "");
+  await page.click("button:has-text('Toutes')");
+});
+
+test("a message sent from the detail page is answered by a new run", async () => {
+  await row("demo").locator("a").click();
+  await page.waitForURL("**/sessions/demo");
+  await page.fill("[data-test=message]", "deuxième message");
+  await page.click("button:has-text('Envoyer')");
+  await page.getByText("Réponse à : deuxième message").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=thread] li").count(), 4);
+});
+
+test("an unknown session says so", async () => {
+  await page.goto(`${BASE}/sessions/fantome`);
+  await page.getByText("Session introuvable : fantome").waitFor();
+});
+
+test("stopping kills the run and keeps the session; closing it takes it off the index", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.fill("[data-test=message]", "encore un");
+  await page.click("button:has-text('Envoyer')");
+  await page.click("button:has-text('Arrêter')");
+  await page.waitForSelector("[data-test=status]:has-text('stopped')");
+  assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
+  await page.click("button:has-text('Fermer')");
+  await page.waitForURL(`${BASE}/`);
+  await page.getByText("Aucune session ouverte.").waitFor();
+  await page.locator("[data-test=show-closed]").check();
+  await row("demo").waitFor();
+  assert.match(await row("demo").innerText(), /fermée/);
+});
+
+test("the sidebar folds and remembers it", async () => {
+  await page.getByRole("button", { name: "Replier la barre" }).click();
+  await page.waitForSelector(".shell[data-collapsed]");
+  await page.reload();
+  await page.waitForSelector(".shell[data-collapsed]");
+  await page.getByRole("button", { name: "Déplier la barre" }).click();
+});
+
+test("no error reached the browser's console", () => assert.deepEqual(errors, []));

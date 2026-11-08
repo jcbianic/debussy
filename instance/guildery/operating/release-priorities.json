@@ -1,0 +1,21 @@
+{
+ "_doc": "General direction of each release, set by the Director from the console (short free text; not a ranking of issues, not priority:* labels). Read by Product for the cadrage (department.md, Cadrage) and the release summary prompt.",
+ "releases": {
+  "1.3.10": {
+   "text": "Améliorer la densité des annotations",
+   "updated_at": "2026-10-02T16:22:09+02:00"
+  },
+  "1.3.13": {
+   "text": "Améliorer la qualité technique de la stack iso-fonctionnel",
+   "updated_at": "2026-10-06T13:24:59+02:00"
+  },
+  "1.3.14": {
+   "text": "Attraper tous les follow-up des release 1.3.x",
+   "updated_at": "2026-10-06T09:22:50+02:00"
+  },
+  "1.3.15": {
+   "text": "On attrape tous les followup des release récentes.",
+   "updated_at": "2026-10-08T20:26:06+02:00"
+  }
+ }
+}
