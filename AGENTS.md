@@ -47,7 +47,8 @@ is at the bottom.
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
-  where it lives, through its interface. Write the test first when you can (`/tdd`).
+  where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
+  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out.
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
