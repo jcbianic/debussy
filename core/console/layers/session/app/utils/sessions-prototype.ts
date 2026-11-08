@@ -21,7 +21,7 @@ export interface Node {
   lineage: string[];
 }
 
-/** La forêt des sessions : une session est l'enfant de celle dont le nom est son owner ; les autres (owner director, engine…) sont des racines. */
+/** La forêt des sessions : une session est l'enfant de celle dont le nom est son owner ; les autres (owner director, ou une entrée du moteur) sont des racines. */
 export function buildForest(all: SessionView[]): Node[] {
   const byName = new Map(all.map((s) => [s.name, s]));
   const kids = new Map<string, SessionView[]>();
@@ -97,7 +97,7 @@ export const emptyFilters = (): Filters => ({ query: "", owners: [], statuses: [
 export const activeCount = (f: Filters) => f.owners.length + f.statuses.length + f.models.length + f.threads.length + (f.query.trim() ? 1 : 0) + (f.showClosed ? 1 : 0);
 
 export type Facet = "owners" | "statuses" | "models" | "threads";
-/** Les valeurs d'une session pour une facette. L'owner vaut pour toute la lignée : « cards » montre aussi les enfants de ses sessions. */
+/** Les valeurs d'une session pour une facette. L'owner vaut pour toute la lignée : une session montre aussi les enfants de ses enfants. */
 const field: Record<Facet, (n: Node) => string[]> = {
   owners: (n) => [...new Set(n.lineage)], statuses: (n) => [n.s.status], models: (n) => [n.s.model || "défaut"], threads: (n) => [n.s.thread || "sans fil"],
 };
@@ -167,15 +167,15 @@ export function pageNumbers(page: number, pages: number): number[] {
 
 // ───────────────────────────── grouper (variante B) ─────────────────────────────
 
-export type GroupKey = "none" | "owner" | "thread" | "status" | "day";
+export type GroupKey = "none" | "thread" | "cwd" | "status" | "day";
 export const GROUPS: { id: GroupKey; label: string }[] = [
-  { id: "owner", label: "Owner" }, { id: "thread", label: "Fil" }, { id: "status", label: "Statut" }, { id: "day", label: "Jour" }, { id: "none", label: "Aucun" },
+  { id: "thread", label: "Fil" }, { id: "cwd", label: "Dossier" }, { id: "status", label: "Statut" }, { id: "day", label: "Jour" }, { id: "none", label: "Aucun" },
 ];
 
 /** Groupe les racines (pas les enfants : un enfant suit toujours son parent). */
 export function groupRoots(roots: Shown[], key: GroupKey): { id: string; label: string; nodes: Shown[]; total: number; count: number }[] {
   const label = (n: Shown) => {
-    if (key === "owner") return n.s.owner;
+    if (key === "cwd") return n.s.cwd || "sans dossier";
     if (key === "thread") return n.s.thread || "sans fil";
     if (key === "status") return STATUS_GROUPS.find((g) => g.statuses.includes(n.s.status))?.label ?? n.s.status;
     if (key === "day") return dayLabel(n.s.started_at);
@@ -223,29 +223,31 @@ function rng(seed: number) {
   return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 }
 
-const ROOTS: [name: string, thread: string, owner: string][] = [
-  ["card-158.impl", "card-158", "cards"], ["triage-inbox", "", "director"], ["release-0.9.1", "release", "release"],
-  ["card-155.impl", "card-155", "cards"], ["spike-gantt", "console", "director"], ["perf-polling", "console", "director"],
-  ["card-155.frame", "card-155", "cards"], ["nightly-sweep", "", "engine"], ["research-owner-model", "session", "director"],
-  ["fix-e2e-flaky", "ci", "director"], ["card-153.review", "card-153", "cards"], ["doc-glossary", "docs", "director"],
-  ["release-0.9", "release", "release"], ["audit-deps", "", "director"], ["refacto-ledger", "ledger", "director"],
-  ["card-151.impl", "card-151", "cards"], ["bench-models", "", "director"], ["card-151.frame", "card-151", "cards"],
-  ["nightly-sweep-1107", "", "engine"], ["card-149.impl", "card-149", "cards"], ["migrate-schema-3", "ledger", "director"],
-  ["card-147.review", "card-147", "cards"], ["triage-1106", "", "director"], ["nightly-sweep-1106", "", "engine"],
-  ["card-146.impl", "card-146", "cards"], ["onboarding-notes", "docs", "director"], ["card-144.impl", "card-144", "cards"],
-  ["nightly-sweep-1105", "", "engine"], ["release-0.8.4", "release", "release"], ["spike-sse", "console", "director"],
-  ["card-142.impl", "card-142", "cards"], ["card-142.frame", "card-142", "cards"],
+// Ce qui crée une session aujourd'hui : le directeur (la console, un terminal), ou une session (DEBUSSY_SESSION_ID) qui devient l'owner
+// de celle qu'elle crée. Pas de carte ni de board : ces briques n'existent pas encore. Le fil est un texte libre.
+const ROOTS: [name: string, thread: string][] = [
+  ["session-hierarchy", "console"], ["triage-inbox", ""], ["release-notes-v5", "release"],
+  ["session-effort", "session"], ["spike-gantt", "console"], ["perf-polling", "console"],
+  ["owner-by-id", "session"], ["sweep-audit", "session"], ["research-owner-model", "session"],
+  ["fix-e2e-flaky", "ci"], ["review-pr-151", "session"], ["doc-glossary", "docs"],
+  ["release-v5-alpha", "release"], ["audit-deps", ""], ["refacto-ledger", "ledger"],
+  ["gateway-errors", "gateway"], ["bench-models", ""], ["cli-noun-verb", "cli"],
+  ["triage-1107", ""], ["import-contracts", "architecture"], ["migrate-schema-2", "ledger"],
+  ["review-pr-150", "architecture"], ["triage-1106", ""], ["console-skins", "console"],
+  ["adr-0014", "docs"], ["onboarding-notes", "docs"], ["fake-claude-e2e", "ci"],
+  ["triage-1105", ""], ["release-notes-v4", "release"], ["spike-sse", "console"],
+  ["session-archive", "session"], ["stylelint-tokens", "console"],
 ];
 const KIDS = ["review", "tests", "research", "fix", "docs", "bench", "proof"];
 const MODELS = ["opus", "sonnet", "sonnet", "haiku", "fable", ""];
 const EFFORTS = ["", "", "medium", "high", "xhigh", "low"];
-const CWDS = ["~/code/debussy", "~/code/debussy/core", "~/code/guildery", "~/code/debussy/core/console"];
+const CWDS = ["~/code/debussy", "~/code/debussy/core", "~/code/debussy/docs", "~/code/debussy/core/console"];
 
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 const hex = (r: () => number) => Array.from({ length: 32 }, () => Math.floor(r() * 16).toString(16)).join("");
 const uuid = (r: () => number) => { const h = hex(r); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 
-/** ~90 sessions sur quatre jours : des racines (director, cards, release, engine) et leurs enfants sur trois niveaux. Déterministe. */
+/** ~130 sessions sur cinq jours : des racines créées par le directeur et les sessions qu'elles ont créées, sur trois niveaux. Déterministe. */
 export function fakeSessions(): SessionView[] {
   const r = rng(158);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
@@ -279,9 +281,9 @@ export function fakeSessions(): SessionView[] {
       add(`${name}.${k}`, name, thread, childStart, end ?? (live && r() < 0.5 ? null : childStart + 40 * 60000), depth + 1);
     }
   };
-  ROOTS.forEach(([name, thread, owner], i) => {
+  ROOTS.forEach(([name, thread], i) => {
     const start = FAKE_NOW - (i < 8 ? (6 + i * 38) * 60000 : ((i - 6) ** 1.45) * 70 * 60000 + r() * 40 * 60000);
-    add(name, owner, thread, start, null, 0);
+    add(name, "director", thread, start, null, 0);
   });
   return out;
 }

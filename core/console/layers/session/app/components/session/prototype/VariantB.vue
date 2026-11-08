@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// PROTOTYPE, variante B « Groupes et aperçu » : une liste dense groupée (par owner, fil, statut ou jour), chaque arbre déplié sous sa
+// PROTOTYPE, variante B « Groupes et aperçu » : une liste dense groupée (par fil, dossier, statut ou jour), chaque arbre déplié sous sa
 // racine ; les filtres sont des menus dans la barre d'outils ; à droite, le rail montre l'aperçu de la session choisie (sa lignée,
 // ses coûts, ses enfants). On « charge plus » d'arbres au lieu de tourner des pages.
 import type { Capacity, SessionView } from "../../../utils/sessions";
@@ -10,7 +10,7 @@ const props = defineProps<{ sessions: SessionView[]; capacity?: Capacity; now: n
 const f = ref(emptyFilters());
 const sortKey = ref<SortKey>("activity");
 const dir = ref<"asc" | "desc">("desc");
-const group = ref<GroupKey>("owner");
+const group = ref<GroupKey>("thread");
 const limit = ref(10);
 
 const forest = computed(() => buildForest(props.sessions));

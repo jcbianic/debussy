@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // PROTOTYPE, variante C « Chronologie » : chaque session est une barre sur une frise (de son départ à sa fin, ou jusqu'à maintenant),
 // ses enfants dessous, dans la fenêtre choisie (6 h, 24 h, 4 j, 7 j). On voit qui a lancé qui, quand, combien de temps, en parallèle.
-// À droite, le rail résume la fenêtre (coût par owner, statuts) et propose des vues toutes faites.
+// À droite, le rail résume la fenêtre (coût par fil, statuts) et propose des vues toutes faites.
 import type { Capacity, SessionView } from "../../../utils/sessions";
 import type { Filters, Row, SortKey } from "../../../utils/sessions-prototype";
 
@@ -54,7 +54,7 @@ const SORT_ITEMS = SORTS.map((s) => ({ label: s.label, value: s.id }));
 const touched = computed(() => walk(shown.value).filter((n) => !n.context && end(n.s) >= start.value));
 const byOwner = computed(() => {
   const m = new Map<string, number>();
-  for (const n of touched.value) { const o = n.lineage.at(-1)!; m.set(o, (m.get(o) ?? 0) + n.s.cost_usd); }
+  for (const n of touched.value) { const o = n.s.thread || "sans fil"; m.set(o, (m.get(o) ?? 0) + n.s.cost_usd); }
   const rows = [...m].map(([id, cost]) => ({ id, cost })).sort((a, b) => b.cost - a.cost);
   return { rows, max: Math.max(1, ...rows.map((r) => r.cost)), total: rows.reduce((a, r) => a + r.cost, 0) };
 });
@@ -69,7 +69,6 @@ const VIEWS: { id: string; label: string; icon: string; set: Partial<Filters> }[
   { id: "live", label: "Ce qui tourne", icon: "i-lucide-play", set: { statuses: ["running", "starting", "held"] } },
   { id: "bad", label: "À regarder", icon: "i-lucide-triangle-alert", set: { statuses: ["failed", "lost"] } },
   { id: "mine", label: "Lancées par moi", icon: "i-lucide-user-round", set: { owners: ["director"] } },
-  { id: "cards", label: "Les cartes", icon: "i-lucide-square-kanban", set: { owners: ["cards"] } },
 ];
 const view = ref("all");
 const apply = (v: (typeof VIEWS)[number]) => { view.value = v.id; f.value = { ...emptyFilters(), query: f.value.query, ...v.set }; };
@@ -117,11 +116,10 @@ const apply = (v: (typeof VIEWS)[number]) => { view.value = v.id; f.value = { ..
         </div>
       </section>
       <section class="proto-card">
-        <h2 class="section-title proto-card__head">Coût par owner <span class="num">{{ usd(byOwner.total) }}</span></h2>
-        <p class="proto-note">L'owner de la racine : un enfant compte pour qui a lancé son arbre.</p>
+        <h2 class="section-title proto-card__head">Coût par fil <span class="num">{{ usd(byOwner.total) }}</span></h2>
         <ul class="proto-bars">
           <li v-for="o in byOwner.rows" :key="o.id">
-            <button type="button" @click="f = { ...emptyFilters(), owners: [o.id] }; view = ''">{{ o.id }}</button>
+            <button type="button" @click="f = { ...emptyFilters(), threads: [o.id] }; view = ''">{{ o.id }}</button>
             <meter :value="o.cost" :max="byOwner.max" class="proto-meter" />
             <span class="num">{{ usd(o.cost) }}</span>
           </li>
