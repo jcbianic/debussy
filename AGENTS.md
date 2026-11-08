@@ -94,7 +94,7 @@ or `docs/adr/` through a pull request against `v5`, after the Director confirms 
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues of `jcbianic/guildery`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues of `jcbianic/debussy`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
