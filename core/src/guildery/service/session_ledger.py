@@ -18,6 +18,7 @@ from guildery.domain import session_ledger as d
 from guildery.domain.moment import PARIS
 from guildery.domain.session_ledger import Caller, Event, Run, SessionEntry
 from guildery.repository.session_store import SqliteSessionStore
+from guildery.repository.settings import Settings
 
 
 class LedgerError(Exception):
@@ -36,6 +37,11 @@ class SessionLedger:
     @classmethod
     def for_tree(cls, home: Path | str, environ: Optional[Mapping[str, str]] = None, *, readonly: bool = False,
                  clock: Optional[Callable[[], datetime]] = None) -> "SessionLedger":
+        """The ledger of a tree. `home` is the state's own folder, unless `environ` is given: then it is the code tree and the
+        state is where its guildery.conf says (GUILDERY_HOME), as for `Sessions.for_tree`. `readonly`: a reader (an absent
+        file is an empty ledger)."""
+        if environ is not None:
+            home = Settings.load(Path(home), dict(environ)).get("GUILDERY_HOME") or home
         return cls(SqliteSessionStore(Path(home) / d.SESSIONS_DB, readonly=readonly), clock)
 
     def create(self, caller: Caller, *, id: str, run_id: str, role: str, kind: str = "", worker: bool = False, backend: str = "claude",

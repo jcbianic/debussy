@@ -59,7 +59,10 @@ class SqliteSessionStore:
 
     def __init__(self, path: Path | str, *, readonly: bool = False):
         self._path = str(path)
-        if readonly:
+        absent = readonly and self._path != ":memory:" and not Path(self._path).exists()
+        if absent:   # nothing was ever written: an empty ledger, in memory, that takes no write
+            self._db = sqlite3.connect(":memory:", isolation_level=None)
+        elif readonly:
             self._db = sqlite3.connect(f"file:{self._path}?mode=ro", uri=True, isolation_level=None)
         else:
             if self._path != ":memory:":
@@ -69,8 +72,14 @@ class SqliteSessionStore:
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.row_factory = sqlite3.Row
-        if not readonly:
+        if not readonly or absent:
             self._migrate()
+        if absent:
+            self._db.execute("PRAGMA query_only=ON")
+
+    def __del__(self) -> None:   # a connection left open warns on stderr: close it with its owner
+        with contextlib.suppress(Exception):
+            self._db.close()
 
     def _migrate(self) -> None:
         have = self._db.execute("PRAGMA user_version").fetchone()[0]

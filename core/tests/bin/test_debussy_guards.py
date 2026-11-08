@@ -1,4 +1,4 @@
-"""`debussy agent spawn` and `agent stop` are no supervisor's, as `bin/guildery spawn` and `stop` are not (tests/bin/test_guildery_guards.py,
+"""`debussy session start`, `resume`, `stop` and `reconcile` are no supervisor's, as `bin/guildery spawn` and `stop` are not (tests/bin/test_guildery_guards.py,
 the same cases): a tm-*, boardmaster or dispatch-* caller gets 3, nothing done, whichever command it goes through. The guard is
 `guildery.service.switches.supervisor_refusal`, shared by both CLIs."""
 import io
@@ -22,34 +22,42 @@ class RawVerbs(Sup):
         return code, out.getvalue(), err.getvalue()
 
     def test_a_supervisor_s_stop_is_3_and_the_run_goes_on(self):
-        code, out, err = self.cli("agent", "stop", "--id", self.victim.id, sid="S-tm")
+        code, out, err = self.cli("session", "stop", "--id", self.victim.id, sid="S-tm")
         self.assertEqual((code, out), (3, ""))
         self.assertIn("tm-self-1", err)
-        self.assertIn("debussy agent stop", err)
+        self.assertIn("debussy session stop", err)
         self.assertEqual(self.record(self.victim.id)["status"], "running")
 
     def test_a_supervisor_s_spawn_is_3_and_starts_nothing(self):
         before = len(self.agent.launches)
         for role in ("card-c1", "tm-self-2"):
             with self.subTest(role=role):
-                code, out, err = self.cli("agent", "spawn", "--role", role, "go", sid="S-tm")
+                code, out, err = self.cli("session", "start", "--role", role, "go", sid="S-tm")
                 self.assertEqual((code, out), (3, ""))
                 self.assertIn("supervise", err)
-                self.assertIn("debussy agent spawn", err)
+                self.assertIn("debussy session start", err)
         self.assertEqual(len(self.agent.launches), before)
+
+    def test_a_supervisor_s_resume_and_reconcile_are_3(self):
+        for argv in (("session", "resume", "--id", self.victim.id, "go"), ("session", "reconcile")):
+            with self.subTest(argv=argv):
+                code, out, err = self.cli(*argv, sid="S-tm")
+                self.assertEqual((code, out), (3, ""))
+                self.assertIn(f"debussy session {argv[1]}", err)
+        self.assertEqual(self.record(self.victim.id)["status"], "running")
 
     def test_a_supervisor_found_by_its_ancestors_is_3(self):
         """The environment is the caller's to unset or forge: its ancestors are not."""
-        code, out, err = self.cli("agent", "stop", "--id", self.victim.id, ancestors=["S-tm"])
+        code, out, err = self.cli("session", "stop", "--id", self.victim.id, ancestors=["S-tm"])
         self.assertEqual((code, out), (3, ""))
         self.assertEqual(self.record(self.victim.id)["status"], "running")
 
     def test_another_session_or_no_session_is_not_concerned(self):
-        self.assertEqual(self.cli("agent", "spawn", "--role", "review-1", "go", sid="S-card")[0], 0)
-        self.assertEqual(self.cli("agent", "stop", "--id", self.victim.id, sid="S-card")[:2], (0, f"stopped {self.victim.id}\n"))
+        self.assertEqual(self.cli("session", "start", "--role", "review-1", "go", sid="S-card")[0], 0)
+        self.assertEqual(self.cli("session", "stop", "--id", self.victim.id, sid="S-card")[:2], (0, f"stopped {self.victim.id}\n"))
         other = self.svc.open("card-c3", "go")
-        self.assertEqual(self.cli("agent", "stop", "--id", other.id)[0], 0)
+        self.assertEqual(self.cli("session", "stop", "--id", other.id)[0], 0)
 
     def test_a_supervisor_keeps_the_read_verbs(self):
-        self.assertEqual(self.cli("agent", "ps", sid="S-tm")[0], 0)
-        self.assertEqual(self.cli("agent", "logs", "--id", self.victim.id, sid="S-tm")[0], 0)
+        self.assertEqual(self.cli("session", "list", sid="S-tm")[0], 0)
+        self.assertEqual(self.cli("session", "logs", "--id", self.victim.id, sid="S-tm")[0], 0)
