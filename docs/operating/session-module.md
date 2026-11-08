@@ -1,3 +1,5 @@
+> **Superseded on the verbs (2026-11-08):** ADR 0013, amended, fixes five verbs (`tell`, `get`, `list`, `stop`, `archive`); the six verbs below (`send, read, list, interrupt, close, tend`) are history.
+
 # Le module de session de la Guildery (conception finale, 2026-11-06)
 
 Lecteurs : le Directeur, qui valide en lisant ; l'agent qui implémente R0, R1 puis R2, test d'abord, sans rien demander ; les
