@@ -23,7 +23,7 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director" };
+  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
   const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);

@@ -562,17 +562,16 @@ test("the state is changed from the rail, to a state of its board, and the journ
   assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
 });
 
-test("the sessions a card owns are in its rail, and they keep it from being deleted", async () => {
+test("the sessions a card owns are in its rail", async () => {
   const r = await fetch(`http://127.0.0.1:${GATEWAY}/sessions`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
   assert.equal(r.status, 201);
   await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-delete]").isDisabled(), true);
 });
 
-test("the list shows the cards; a card is deleted in two steps and leaves the list", async () => {
+test("the list shows the cards; a card is archived in two steps, leaves the list and keeps its page", async () => {
   await page.goto(`${BASE}/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
@@ -582,12 +581,16 @@ test("the list shows the cards; a card is deleted in two steps and leaves the li
   await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await page.click("[data-test=card-delete]");
-  await page.click("[data-test=card-delete-confirm]");
+  await page.click("[data-test=card-archive]");
+  await page.click("[data-test=card-archive-confirm]");
   await page.waitForURL("**/cards");
   await cardRow("Le tableau des cartes").waitFor();
   assert.equal(await cardRow("Une carte de trop").count(), 0);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+  await page.goto(`${BASE}/cards/2`);   // kept: its page says it is archived, and its journal says who did it
+  await page.locator("[data-test=card-archived]").waitFor();
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
+  assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
 // ---- the Board brick

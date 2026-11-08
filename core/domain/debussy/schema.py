@@ -21,6 +21,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V1,  # 3. cards, card_journal
     session.SCHEMA_V3,  # 4. an owner's kind is any word (Session names no other brick); messages.sender dropped
     board.SCHEMA_V1,  # 5. boards
+    card.SCHEMA_V2,  # 6. cards.archived_at: a card is archived, never deleted
 )
 
 

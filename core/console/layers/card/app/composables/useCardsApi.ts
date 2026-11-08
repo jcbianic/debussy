@@ -12,6 +12,6 @@ export const useCardsApi = () => ({
   create: (body: Schemas["NewCard"]) => $fetch<CardView>("/api/cards", { method: "POST", body }),
   /** L'état devient `to`, un mot ; le journal dit qui et quand. */
   setState: (id: string, to: string) => $fetch<CardView>(`${at(id)}/state`, { method: "POST", body: { to } }),
-  /** La carte et son journal disparaissent ; refusé tant qu'une session lui appartient. */
-  remove: (id: string) => $fetch(at(id), { method: "DELETE" }),
+  /** Hors des listes et de son board, gardée avec son journal, qui dit qui l'a archivée et pourquoi. */
+  archive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
 });

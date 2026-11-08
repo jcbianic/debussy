@@ -3,7 +3,8 @@
 A **card** carries a piece of work that will be delivered: what is asked (`title`, `brief`), the **board** it sits on (a name, fixed
 at creation), its current **state** (one word the core keeps without understanding it), and its **journal** (the ordered, append-only
 list of what happened to it, the only truth). The sessions that work on it are those whose owner it is (`card:<id>`); nothing about
-them is stored on the card.
+them is stored on the card. A card is never destroyed: **archiving** takes it out of the default lists and off its board, keeps it and
+its journal (whose last line says who archived it and why), and freezes its state.
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
 by the instance (the Board brick, which the service asks). On no board, any word is a state. The form of a state and of a board's
@@ -17,7 +18,7 @@ from typing import Literal, get_args
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import not_found
 
-type EntryKind = Literal["created", "state"]  # what the core writes in a journal today; the rest is ticket #165's
+type EntryKind = Literal["created", "state", "archived"]  # what the core writes in a journal today; the rest is ticket #165's
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
 
@@ -25,7 +26,7 @@ ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
 @dataclass(frozen=True)
 class CardEntry:
     """A card as the ledger holds it. `id` is the ledger's number (0 before it is added); `state` is the last word written in its
-    journal (empty: none yet)."""
+    journal (empty: none yet); `archived_at` set means it is archived (its journal says by whom and why)."""
 
     title: str
     created_at: str
@@ -35,6 +36,7 @@ class CardEntry:
     state: str = ""
     updated_at: str = ""
     requester: Caller = DIRECTOR
+    archived_at: str | None = None
 
 
 @dataclass(frozen=True)

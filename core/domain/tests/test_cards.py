@@ -1,12 +1,16 @@
-"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, delete."""
+"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive."""
 
 import pytest
 from pydantic import ValidationError
 
+from debussy import card as card_brick
 from debussy.board import NewBoard
 from debussy.card import NewCard
+from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
 
@@ -218,21 +222,63 @@ def test_a_state_is_a_word_and_a_card_must_exist(world):
     assert kind_of(lambda: world.cards.set_state("9", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-# ---- delete
+# ---- archive
 
 
-def test_a_card_is_deleted_with_its_journal(world):
+def test_an_archived_card_keeps_its_journal_which_says_who_archived_it_and_why(world):
     c = card(world, state="cadrage")
-    gone = world.cards.delete(str(c.id))
-    assert (gone.id, gone.title) == (c.id, c.title)
-    assert kind_of(lambda: world.cards.get(str(c.id)))[0] == Kind.NOT_FOUND
-    assert world.store._db.execute("SELECT COUNT(*) FROM card_journal").fetchone()[0] == 0
+    a = world.cards.archive(str(c.id), Caller("session", "id-0007"), reason="  en double  ")
+    assert (a.id, a.title, a.state, a.archived_at) == (c.id, c.title, "cadrage", a.updated_at) and a.archived_at
+    d = world.cards.get(str(c.id))
+    assert d.card.archived_at == a.archived_at
+    assert [(e.kind, e.actor, e.text) for e in d.journal] == [
+        ("created", "director", c.title),
+        ("state", "director", "cadrage"),
+        ("archived", "id-0007", "en double"),
+    ]
     assert card(world).id == 2  # a number is never given twice
 
 
-def test_a_card_that_owns_a_session_is_not_deleted(world):
+def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
+    world.add_board("self", "cadrage")
+    kept, gone = card(world, "Gardée", board="self"), card(world, "Rangée", board="self")
+    world.cards.archive(str(gone.id))
+    listing = world.cards.list()
+    assert [c.title for c in listing.cards] == ["Gardée"] and listing.total == 1
+    assert [c.title for c in world.cards.list(archived=True).cards] == ["Rangée"]
+    assert [c.title for c in world.cards.list(archived=None).cards] == ["Rangée", "Gardée"]
+    on = world.cards.on_board("self")
+    assert on.total == 1 and [p.card.id for p in on.columns[0].lanes[0].cards] == [kept.id]
+
+
+def test_archiving_is_idempotent_and_keeps_the_first_archiving(world):
+    c = str(card(world).id)
+    first = world.cards.archive(c, reason="premier")
+    again = world.cards.archive(c, Caller("session", "id-0002"), reason="second")
+    assert again.archived_at == first.archived_at
+    assert [(e.kind, e.text) for e in world.cards.get(c).journal if e.kind == "archived"] == [("archived", "premier")]
+
+
+def test_an_archived_card_no_longer_changes_state(world):
+    c = str(card(world, state="cadrage").id)
+    world.cards.archive(c)
+    assert kind_of(lambda: world.cards.set_state(c, "livree")) == (Kind.REFUSED, "ARCHIVED")
+    assert kind_of(lambda: world.cards.set_state(c, "cadrage")) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
+    assert world.cards.get(c).card.state == "cadrage" and len(world.cards.get(c).journal) == 3
+
+
+def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):
     c = card(world)
     world.sessions.tell(Tell(name="orch", text="x", start=Start(owner=f"card:{c.id}")))
-    world.sessions.archive("orch")  # archived, the session still points to its card
-    assert kind_of(lambda: world.cards.delete(str(c.id))) == (Kind.REFUSED, "HAS_SESSIONS")
-    assert world.cards.get(str(c.id)).card.title == c.title
+    world.cards.archive(str(c.id))  # nothing is destroyed: `card:1` still answers, and nothing is stopped
+    assert [s.name for s in world.cards.get(str(c.id)).sessions] == ["orch"] and not world.agent.stopped
+    assert kind_of(lambda: world.cards.archive("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V2)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
+    del old
+    [c] = CardStore(open_ledger(path)).listed()
+    assert (c.title, c.archived_at) == ("Ancienne", None)

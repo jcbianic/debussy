@@ -1,4 +1,4 @@
-"""The Card brick over HTTP: each route calls `Cards`; refusals become 404, 422."""
+"""The Card brick over HTTP: each route calls `Cards`; refusals become 404, 422, 409."""
 
 from fastapi.testclient import TestClient
 
@@ -10,7 +10,7 @@ def client(world):
     return TestClient(create_app(world.debussy, sweep_every=0))
 
 
-def test_create_list_detail_state_delete(world):
+def test_create_list_detail_state_archive(world):
     c = client(world)
     world.add_board("self", "todo", "cadrage")
     r = c.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
@@ -21,8 +21,19 @@ def test_create_list_detail_state_delete(world):
     d = c.get("/cards/1").json()
     assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state", "state"] and d["sessions"] == []
     assert c.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422  # not a state of its board
-    assert c.delete("/cards/1").json() == {"id": 1, "title": "Le tableau"}
-    assert c.get("/cards").json()["cards"] == []
+    archived = c.post("/cards/1/archive", json={"reason": "en double"}).json()
+    assert archived["id"] == 1 and archived["archived_at"]
+    assert c.get("/cards").json()["cards"] == [] and c.get("/cards", params={"all": True}).json()["total"] == 1
+    d = c.get("/cards/1").json()
+    assert d["card"]["archived_at"] == archived["archived_at"] and d["journal"][-1] | {"at": ""} == {
+        "id": 4,
+        "at": "",
+        "actor": "director",
+        "kind": "archived",
+        "text": "en double",
+    }
+    assert c.post("/cards/1/state", json={"to": "todo"}).status_code == 409  # an archived card no longer moves
+    assert c.post("/cards/1/archive").status_code == 200  # no reason needed, and once is enough
 
 
 def test_the_list_narrows_and_pages(world):
@@ -51,8 +62,4 @@ def test_errors_map_to_http(world):
     assert c.post("/cards", json={"title": ""}).status_code == 422
     assert c.post("/cards", json={"title": "T", "state": "deux mots"}).status_code == 422
     assert c.post("/cards/1/state", json={"to": "x"}).status_code == 404
-    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:2")))
-    c.post("/cards", json={"title": "T"})
-    c.post("/cards", json={"title": "U"})
-    r = c.delete("/cards/2")
-    assert r.status_code == 409 and r.json()["code"] == "HAS_SESSIONS"
+    assert c.post("/cards/7/archive").status_code == 404
