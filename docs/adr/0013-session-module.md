@@ -1,7 +1,7 @@
 # ADR 0013 — The session module: `tell`, `get`, `list`, `stop`, one pass for the engine
 
 Date: 2026-11-08
-Status: Accepted by the Director (« ça me va, tu planifies et tu implémentes »); the assumptions at the end are mine to confirm.
+Status: Accepted by the Director (« ça me va, tu planifies et tu implémentes »); first landing narrowed to an isolated slice (see « Scope of the first landing »); the assumptions at the end are mine to confirm.
 Deciders: Director
 Supersedes: ADR 0012 D8 (the mirror) and its note leaving the message queues for later; the verb list of ADR 0011 D3 for the session group.
 Method: three independent designs (minimal, flexible, most-common-caller), compared on depth, locality and seam placement.
@@ -95,6 +95,24 @@ Tests of the deleted classes are replaced by tests at the new interfaces (FakeAg
 - **At landing** nothing in flight survives: the Director puts `operating/PAUSE`, stops the tick timer, stops the running sessions
   (`bin/guildery ps -a`, `stop`), notes what waits in `runtime/tell` and `runtime/spawn-queue`, runs `uv sync` on the host, lands,
   restarts the cards that must go on, lifts PAUSE and restarts the timer.
+
+## Scope of the first landing: isolated (2026-11-08, the Director)
+
+The Director narrowed the first landing: a session CLI and gateway letting him, **from the console, as the Director**, create a session,
+list the sessions with all their properties, enter one to see it and send it a message, **isolated from the rest**. So D11 and D12
+(deleting the legacy, switching every caller at once) are **not part of it** and stay the target of a later change.
+- The module lives in its own package, `core/src/debussy/` (domain / service / repository / api), the target name of ADR 0011 D1b. It
+  may use building blocks of `guildery`; `guildery` does not know it. `bin/guildery`, the current `Sessions`, the tick, the supervision,
+  the conversations, the prompts and the existing console panels are untouched; the new module has its own ledger, so its sessions do
+  not show in the existing panels.
+- CLI: `bin/debussy session tell | show | list | stop` and `bin/debussy whoami` (`mail`, `switch`, `card`, `supervise`, `incidents`,
+  `postmortems` are not in it). Gateway: `/api/debussy/sessions` (list, create, detail, message, stop). Console: `/debussy`.
+- A session created from the console is asked for by `engine("console")`, speaks as the Director, and is **never one-shot**: he can
+  always come back to it.
+- `--force` and `--force-unknown` lift soft gates for a resume as for a start; they are not start options.
+- Known limit: a session started from the gateway runs in the gateway unit's cgroup; restarting the gateway kills it (as the current
+  `bin/guildery tell` subprocess does).
+- Resident sessions and message urgencies are not carried (assumption 1); the permission policy and the persistent agent stay later.
 
 ## Consequences
 - Four verbs for agents instead of eleven; the tick's 38 reads become `list(...)`.
