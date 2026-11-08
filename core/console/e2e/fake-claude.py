@@ -23,7 +23,7 @@ def usage(used):
     return {"input_tokens": 1000, "cache_read_input_tokens": used - 1000 - 500, "cache_creation_input_tokens": 0, "output_tokens": 500}
 
 
-emit({"type": "system", "subtype": "init", "cwd": "/work", "model": "claude-opus", "permissionMode": "bypassPermissions",
+emit({"type": "system", "subtype": "init", "cwd": "/work", "model": "claude-opus-5-5", "permissionMode": "bypassPermissions",
       "tools": ["Read", "Edit", "Write", "Bash", "Skill"], "mcp_servers": [{"name": "github", "status": "connected"}, {"name": "gmail", "status": "connected"}]})
 for m in re.finditer(r"^DELEGATE name=(\S+) title=(.+?) role=(\S+) brief=(.*)$", prompt, re.M):
     name, title, role, brief = m.groups()
@@ -43,4 +43,4 @@ emit({"type": "assistant", "message": {"usage": usage(100_000), "content": [
 emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": "boom", "is_error": True}]}})
 time.sleep(6 if "[lent]" in prompt else 1.5)
 emit({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt[:60],
-      "modelUsage": {"claude-opus": {"contextWindow": 200000}}})
+      "modelUsage": {"claude-opus-5-5": {"contextWindow": 200000}}})

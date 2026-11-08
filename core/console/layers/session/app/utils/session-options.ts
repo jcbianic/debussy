@@ -32,3 +32,12 @@ export const canStart = (f: NewSession) => !!f.text.trim();
 
 /** « sonnet · high » : le modèle et, s'il a été choisi, l'effort. */
 export const modelLabel = (s: { model: string; effort?: string }) => (s.effort ? `${s.model} · ${s.effort}` : s.model);
+
+/** « Sonnet 5.5 » pour « claude-sonnet-5-5 » (une date finale, « -20251001 », se tait) : un identifiant que Claude Code annonce, lu comme
+ * on le dit. Ce qui n'a pas cette forme (un alias, un ancien nom) reste tel quel. */
+export const modelName = (id: string) => {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
+  if (!m) return id;
+  const [, family = "", major, minor] = m;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${minor ? `${major}.${minor}` : major}`;
+};

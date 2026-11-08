@@ -229,7 +229,7 @@ test("the rail says where the session works, how full its context is, its permis
   assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
   assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
-  assert.equal(await page.locator("[data-test=context-model]").innerText(), "claude-opus");   // the model served, from its init
+  assert.match(await env.innerText(), /Modèle\s+Opus 5\.5/);   // the model served (its init: claude-opus-5-5), not the alias asked
   assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
   assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
   assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
@@ -393,7 +393,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
+  assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
 test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
