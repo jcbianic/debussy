@@ -1,0 +1,47 @@
+<script setup lang="ts">
+// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (un mot libre), les sessions qu'elle
+// possède (chacune mène à sa page), et la supprimer (en deux temps ; impossible tant qu'une session lui appartient).
+import type { CardDetail } from "../../utils/cards";
+
+const props = defineProps<{ detail: CardDetail; busy: boolean; failure: string }>();
+const emit = defineEmits<{ state: [to: string]; remove: [] }>();
+const next = ref("");
+const confirming = ref(false);
+const card = computed(() => props.detail.card);
+const facts = computed(() => [
+  { label: "Board", value: card.value.board },
+  { label: "État", value: card.value.state, mono: true },
+  { label: "Créée par", value: card.value.requester },
+  { label: "Créée", value: shortTime(card.value.created_at) },
+  { label: "Modifiée", value: shortTime(card.value.updated_at) },
+]);
+function submit() { if (next.value.trim()) { emit("state", next.value.trim()); next.value = ""; } }
+</script>
+
+<template>
+  <BaseFold title="Carte"><BaseFacts :facts="facts" data-test="card-facts" /></BaseFold>
+  <BaseFold title="État">
+    <form class="card-state-form" @submit.prevent="submit">
+      <UInput v-model="next" size="sm" placeholder="nouvel état" aria-label="Nouvel état" data-test="card-next-state" />
+      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Changer" :loading="busy" :disabled="!next.trim()" />
+    </form>
+  </BaseFold>
+  <BaseFold title="Sessions" :count="detail.sessions.length">
+    <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
+      <li v-for="s in detail.sessions" :key="s.id">
+        <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="card-link">{{ s.name }}</NuxtLink>
+        <BasePill>{{ s.status }}</BasePill>
+        <small v-if="s.archived">archivée</small>
+      </li>
+    </ul>
+    <p v-else class="card-none">Aucune session ne lui appartient (owner <code>card:{{ card.id }}</code>).</p>
+  </BaseFold>
+  <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+  <div class="card-delete">
+    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-trash" label="Supprimer" :disabled="!!detail.sessions.length" data-test="card-delete" @click="confirming = true" />
+    <template v-else>
+      <UButton size="sm" color="error" icon="i-lucide-trash" label="Confirmer la suppression" :loading="busy" data-test="card-delete-confirm" @click="emit('remove')" />
+      <UButton size="sm" color="neutral" variant="ghost" label="Annuler" @click="confirming = false" />
+    </template>
+  </div>
+</template>

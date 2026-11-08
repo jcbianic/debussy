@@ -1,0 +1,113 @@
+"""card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
+
+    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--json]
+        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
+    debussy card show --id N [--json]
+        a card: its board, state, brief, journal, and the sessions it owns
+    debussy card list [--board B] [--state S] [-q TEXT] [--limit N] [--offset N] [--json]
+        the cards, newest first
+    debussy card state --id N --to S [--json]
+        the card's state becomes S, a word the core does not interpret; the journal says who and when
+    debussy card delete --id N [--json]
+        the card and its journal are gone; refused (exit 2) while a session is owned by it
+
+A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from debussy.card import CardDetail, CardListing, CardView, NewCard
+from debussy.kernel.errors import invalid, not_found
+from debussy_cli import wiring
+from debussy_cli.common import Json, caller_of, guarded, output
+
+app = typer.Typer(help="Cards: create one, read, list, change its state, delete.", no_args_is_help=True)
+
+Id = Annotated[str, typer.Option("--id", help="A card: its number.")]
+
+
+def line(c: CardView) -> str:
+    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}"
+
+
+@app.command()
+@guarded
+def create(
+    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line.")] = "",
+    brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
+    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
+    board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
+    state: Annotated[str, typer.Option(help="Its first state, a word.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Create a card."""
+    if brief_file is not None:
+        try:
+            brief = brief_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            raise not_found("FILE", f"{brief_file}: {e.strerror}") from None
+    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state})
+    debussy = wiring.debussy()
+    output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def show(id: Id = "", as_json: Json = False) -> None:
+    """A card: its board, state, brief, journal, and the sessions it owns."""
+
+    def text(d: CardDetail) -> str:
+        c = d.card
+        lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester}  created {c.created_at}"]
+        if c.brief:
+            lines += ["", c.brief.rstrip(), ""]
+        lines += [f"{e.at}  {e.actor:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]
+        lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.get(_needed(id)), as_json, text)
+
+
+@app.command("list")
+@guarded
+def list_(
+    board: Annotated[str, typer.Option(help="Only this board.")] = "",
+    state: Annotated[str, typer.Option(help="Only this state.")] = "",
+    query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
+    limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
+    offset: Annotated[int, typer.Option(min=0, help="Skip the first N cards.")] = 0,
+    as_json: Json = False,
+) -> None:
+    """The cards, newest first."""
+
+    def text(listing: CardListing) -> str:
+        rows = [line(c) for c in listing.cards]
+        return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
+
+    output(wiring.debussy().cards.list(board=board, state=state, query=query, limit=limit, offset=offset), as_json, text)
+
+
+@app.command()
+@guarded
+def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new state, a word.")] = "", as_json: Json = False) -> None:
+    """Change a card's state; the journal says who and when."""
+    debussy = wiring.debussy()
+    output(debussy.cards.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
+
+
+@app.command()
+@guarded
+def delete(id: Id = "", as_json: Json = False) -> None:
+    """Delete a card and its journal; refused while a session is owned by it."""
+    debussy = wiring.debussy()
+    output(debussy.cards.delete(_needed(id), caller_of(debussy)), as_json, lambda x: f"deleted {x.id} « {x.title} »")
+
+
+def _needed(id: str) -> str:
+    if not id:
+        raise invalid("ID", "give --id")
+    return id

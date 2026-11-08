@@ -6,6 +6,7 @@
     debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
+    debussy card …        the Card brick (card.py)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 3 when none
 
 Exit codes (common.py): 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate."""
@@ -15,12 +16,12 @@ from __future__ import annotations
 import typer
 
 from debussy.kernel.errors import DomainError, refused
-from debussy_cli import checkout, instance, session, start, wiring
+from debussy_cli import card, checkout, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: start, stop, update, test; a noun per brick (session); the instance.",
+    help="debussy: start, stop, update, test; a noun per brick (session, card); the instance.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -30,6 +31,7 @@ app.command()(start.stop)
 app.add_typer(checkout.update_app, name="update")
 app.command()(checkout.test)
 app.add_typer(session.app, name="session")
+app.add_typer(card.app, name="card")
 app.add_typer(instance.app, name="instance")
 
 
