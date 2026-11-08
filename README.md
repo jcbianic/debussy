@@ -50,6 +50,33 @@ address changes. A second `start` is refused while one is up. If the gateway or 
 Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload), `--build` (rebuild the console), `--no-console`
 (the gateway alone), `--init-only` (the ledger, then stop), `--gateway-port`, `--console-port`.
 
+### For an instance
+
+An instance is a repository of its own (ADR 0015): its `debussy.toml`, and Debussy as a dependency pinned to a version. Debussy is
+then installed, not checked out: `debussy start` lays the console's sources (they come in the `debussy-cli` wheel) out in the
+instance's state, `~/.local/state/debussy/<id>/console`, and installs and builds them there, once per version of Debussy.
+
+```toml
+# <the instance's repository>/pyproject.toml
+[project]
+name = "mauricio"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["debussy-cli"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+debussy-cli = { git = "https://github.com/jcbianic/debussy", tag = "v0.1.0", subdirectory = "core/cli" }
+```
+
+```bash
+cd mauricio && uv sync && uv run debussy start
+```
+
+`--dev`, `debussy update apply` and `debussy test` need Debussy's checkout and refuse elsewhere.
+
 `debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. The next `start` applies the
 ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
 runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
@@ -85,7 +112,7 @@ uv run debussy session archive --name demo [--reason "done"]
 message (a run is going: the next run reads it), or **holds** it (no free capacity: the engine delivers it later). `stop` interrupts
 the live run and keeps its reason; the session stays, and a message wakes it. `archive` takes it out of the default lists and frees
 its name; a message to its id still wakes it. Inside a session (`DEBUSSY_SESSION_ID`), `debussy whoami` says which one it is. Exit
-codes: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate (`operating/PAUSE`).
+codes: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate (`<runtime>/PAUSE`).
 
 The console shows the same thing in one page, **Sessions**: every session (id, owner, role, thread, folder, model, cost, start) with
 search and filters, a form to create one, and a page per session to read the exchange, send a message, stop the run or archive the

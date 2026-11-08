@@ -1,6 +1,6 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`Site` is where it runs: the checkout, the runtime, the instance's folder (if any), and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
+`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
 DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
@@ -8,7 +8,9 @@ group and wait until it answers), `wait` (block until one exits, or until interr
 clock and the probe are injected, so the tests run it on fakes and once on a real process.
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
-and a build for another address is redone.
+and a build for another address is redone. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
+state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
 While it is up, `debussy start` leaves its pid in `runtime/debussy.pid` (`mark_up`), so another terminal finds it (`running`) and
 stops it as Ctrl-C would (`stop`: SIGTERM, which `debussy start` takes as Ctrl-C)."""
@@ -30,15 +32,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"
+SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
+STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
 
 
 @dataclass(frozen=True)
 class Site:
-    home: Path
+    home: Path | None
     runtime: Path
     gateway_port: int = 3151
     console_port: int = 3150
@@ -51,7 +56,7 @@ class Site:
 
     @property
     def console_dir(self) -> Path:
-        return self.home / "core" / "console"
+        return self.home / "core" / "console" if self.home else self.runtime / "console"
 
     @property
     def logs(self) -> Path:
@@ -80,6 +85,25 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
     marker: tuple[Path, str] | None = None
+
+
+def stage_console(s: Site, shipped: Path | None = None, version: str | None = None) -> bool:
+    """Lay the console's sources out in the instance's state, when Debussy is installed and they come from another version (or are not
+    there): the former sources and build go, its dependencies (`node_modules`) stay for pnpm to update. True when it staged them."""
+    if s.home is not None:
+        return False
+    shipped, v, c = shipped or SHIPPED, version or debussy_version(), s.console_dir
+    if (c / STAGED).is_file() and (c / STAGED).read_text().strip() == v:
+        return False
+    if not shipped.is_dir():
+        raise StartError(f"the console's sources are not in this installation of Debussy ({shipped})")
+    c.mkdir(parents=True, exist_ok=True)
+    for p in c.iterdir():
+        if p.name != "node_modules":
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    shutil.copytree(shipped, c, dirs_exist_ok=True)
+    (c / STAGED).write_text(v)
+    return True
 
 
 def install_step(s: Site) -> Command:
@@ -113,8 +137,9 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         Command(
             "gateway",
             (sys.executable, "-m", "debussy_gateway.app"),
-            s.home,
-            {"DEBUSSY_HOME": str(s.home), "DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
+            s.home or s.instance or s.runtime,
+            {"DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
+            | ({"DEBUSSY_HOME": str(s.home)} if s.home else {})
             | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}),
             url=f"{s.gateway_url}/health",
         )

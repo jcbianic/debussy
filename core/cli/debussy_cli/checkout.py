@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 
 from debussy.update import UpdateCheck
@@ -20,17 +22,26 @@ from debussy_cli.common import Json, guarded, output
 from debussy_cli.stack import Command, Site
 
 
+def a_checkout(s: Site, verb: str) -> Path:
+    """Debussy's checkout, which `update apply` and `test` act on; an installed Debussy has none (it is updated by its pin)."""
+    if s.home is None:
+        typer.echo(f"{verb}: this Debussy is installed, not checked out: it has no checkout to act on", err=True)
+        raise typer.Exit(1)
+    return s.home
+
+
 def update_steps(s: Site) -> list[Command]:
+    home = a_checkout(s, "UPDATE")
     return [
-        Command("pull", ("git", "pull", "--ff-only"), s.home),
-        Command("sync", ("uv", "sync", "--locked"), s.home / "core"),
+        Command("pull", ("git", "pull", "--ff-only"), home),
+        Command("sync", ("uv", "sync", "--locked"), home / "core"),
         stack.install_step(s),
         stack.build_step(s),
     ]
 
 
 def checks(s: Site) -> list[Command]:
-    core, console = s.home / "core", s.console_dir
+    core, console = a_checkout(s, "TEST") / "core", s.console_dir
     first = [] if (console / "node_modules").is_dir() else [stack.install_step(s)]
     return [
         *first,

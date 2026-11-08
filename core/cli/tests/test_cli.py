@@ -627,3 +627,37 @@ def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
     fake = FakeStack()
     assert verb(monkeypatch, tmp_path, fake, "update", "apply").exit_code == 0
     assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
+
+
+def installed_verb(monkeypatch, tmp_path, fake, *args):
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/mauricio`, its state in `tmp_path/state`."""
+    folder = tmp_path / "mauricio"
+    folder.mkdir(exist_ok=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    from debussy.kernel import settings as kernel_settings
+
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "stack", lambda s: fake)
+    monkeypatch.setattr(stack, "running", lambda s: None)
+    return run.invoke(debussy.app, list(args))
+
+
+def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkeypatch, tmp_path):
+    src = tmp_path / "wheel"
+    (src / "app").mkdir(parents=True)
+    (src / "package.json").write_text("{}")
+    monkeypatch.setattr(stack, "SHIPPED", src)
+    fake = FakeStack()
+    r = installed_verb(monkeypatch, tmp_path, fake, "start")
+    assert r.exit_code == 0 and f"laid out in {tmp_path / 'state' / 'console'}" in r.output
+    assert fake.calls[0] == ("run", ["install", "build"]) and (tmp_path / "state" / "console" / "package.json").is_file()
+
+
+def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout(monkeypatch, tmp_path):
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "start", "--dev")
+    assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
+    r = installed_verb(monkeypatch, tmp_path, FakeStack(), "update", "apply")
+    assert r.exit_code == 1 and "installed, not checked out" in r.output
+    assert installed_verb(monkeypatch, tmp_path, FakeStack(), "test").exit_code == 1

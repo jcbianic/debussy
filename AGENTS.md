@@ -9,7 +9,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today one, **Session**; Card and
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home, instance, runtime, PAUSE, env), instance.py (the instance's `debussy.toml`, the versions; not a brick, ADR 0015)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's `debussy.toml`, the versions; not a brick, ADR 0015)
     core/domain/debussy/session/        the Session brick: model.py, gates.py (pure) · store.py, runner.py + _supervise.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
     core/domain/debussy/update.py       the instance's updates (ADR 0015): the versions of Debussy published above the running one; not a brick

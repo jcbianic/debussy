@@ -68,15 +68,26 @@ Livré :
   et la page Instance de la console (le nom, les versions, « Vérifier les mises à jour », le retard en badge dans la barre). Le
   `debussy update` de #159 devient `debussy update apply` (seul, `debussy update` le lance toujours) : il met à jour le checkout,
   en attendant l'épingle.
+- La console dans le paquet : installé comme dépendance (une ligne `tool.uv.sources` sur `debussy-cli`, uv tire `debussy` et
+  `debussy-gateway` du même dépôt), Debussy n'a pas de checkout (`Settings.home` vaut None). Ses sources (`app/`, `layers/`,
+  `public/`, la config et le lockfile, pas les tests ni l'e2e) voyagent dans la roue de `debussy-cli` (`force-include`, 215 Ko) ;
+  `debussy start` les pose dans l'état de l'instance (`<runtime>/console`) une fois par version de Debussy, en gardant ses
+  `node_modules`, puis les installe et les construit comme dans le checkout. `--dev`, `update apply` et `test` veulent le checkout et
+  le refusent ailleurs. Installé, Debussy sans instance n'a pas d'état : `NOT_FOUND` (`NO_INSTANCE`).
+- `PAUSE` passe de `<maison>/operating/PAUSE` à `<runtime>/PAUSE`, l'état de l'instance (D6), puisqu'un Debussy installé n'a pas de
+  maison.
+
+Écartés pour la console : la construire dans la roue (le build cuit l'adresse de la passerelle, propre à chaque instance, et un
+`uv sync` de plusieurs minutes, muet), la télécharger construite d'une release (une CI de publication pour rien encore).
 
 À suivre, dans l'ordre :
-1. Embarquer la console dans le paquet : installé comme dépendance, Debussy n'a plus de checkout (`Settings.home`, `core/console`)
-   ; il faut que `debussy start` trouve la console construite (dans la roue, ou construite à l'installation).
-2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+1. `debussy instance init`, et `start` qui le propose : sans instance, `start` demande le nom et le Product (le dépôt que l'instance
+   fait avancer, `[instance] product = "owner/name"`), crée le dossier (`git init`), son `debussy.toml` et son `pyproject.toml`
+   épinglé sur la version qui tourne ; jamais sans terminal (exit 1), jamais dans le checkout de Debussy. La fin du mode nu.
+2. La session de mise en place, démarrée après `init` : l'accès au Product, le README et le `CLAUDE.md` de l'instance.
+3. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
    tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
-3. `debussy instance init` : créer le dépôt d'une instance (`debussy.toml`, `pyproject.toml` avec l'épingle, un README).
-4. `operating/PAUSE` passe de la maison de Debussy à l'état de l'instance, pour la même raison que D6.
-5. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
+4. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
    après la fusion.
 
 ## Options écartées
