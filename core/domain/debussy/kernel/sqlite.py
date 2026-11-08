@@ -8,6 +8,11 @@ a busy timeout let several processes share the file (the gateway, the CLI); one 
 by every brick wired on it, so they serialise their use on `ledger.lock` (one transaction at a time on the connection). `:memory:` is
 a private database, for a test.
 
+The lock guards the connection, nothing else: it is held to read the ledger or to run a transaction on it, and released for what
+is slow and outside it (a process launched or killed, a file, a stream, `git`, the network), done before the transaction that
+decides on it or after the one that committed it. It is re-entrant, so a brick may call a brick below it while holding it; a
+verb of a brick below that launches, kills or reads outside the ledger is then called with it released, or it could not let go.
+
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
     with ledger.lock, ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
 
@@ -26,7 +31,7 @@ class Ledger:
         self._path = str(path)
         self._migrations = migrations
         self.migrated_from = 0  # the version the file was at when opened (0: a new file)
-        self.lock = threading.RLock()  # the connection's one user at a time: every brick on this ledger, every thread of the process
+        self.lock = threading.RLock()  # the connection's one user at a time (every brick on this ledger, every thread): only `db`
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
