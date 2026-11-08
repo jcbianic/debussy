@@ -2,3 +2,16 @@
 
 /* InstanceUpdatePanel : sous les faits de ce qui tourne, le bouton, le verdict et sa source. */
 .instance-updates { display: grid; gap: 12px; margin-top: 24px; }
+
+/* La page Instance : ce qu'on dit de la définition (un redémarrage, un fichier qui ne se lit pas, un changement) au-dessus des faits. */
+.page__main > .notice + .facts, .page__main > .notice + .notice { margin-top: 12px; }
+
+/* InstanceSessionPanel : la session de l'instance, sous les faits. */
+.instance-section { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
+.instance-section h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.instance-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
+.instance-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
+.instance-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* InstanceRestart : le bouton de l'en-tête, puis sa confirmation. */
+.instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }

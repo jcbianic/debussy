@@ -18,8 +18,11 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
+NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; what Debussy does for the instance (ADR 0015): a module, not a brick
+
+
 def bricks() -> list[str]:
-    return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name != "kernel")
+    return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name not in NOT_BRICKS)
 
 
 def files_of(brick: str) -> set[str]:
@@ -54,10 +57,10 @@ def test_every_brick_is_a_layer_between_the_schema_and_the_kernel():
 
 
 def test_outside_a_brick_nothing_reaches_its_files():
-    c = contract("Outside a brick, only its package")
+    c = contract("Outside a brick (or the instance's module), only its package")
     assert set(c["source_modules"]) == {"debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"}
     forbidden = set(c["forbidden_modules"])
-    for brick in bricks():
+    for brick in [*bricks(), "instance"]:
         assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden outside the brick"
 
 

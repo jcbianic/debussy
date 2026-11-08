@@ -1,6 +1,6 @@
 """checkout: what acts on the checkout itself rather than on a running Debussy.
 
-    debussy update check   the versions of Debussy published above the one that runs (`debussy.update`, ADR 0015); the gateway
+    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
                            answers the same (`GET /instance/update`)
     debussy update apply   the code (`git pull --ff-only`), the Python packages (`uv sync --locked`), the console's dependencies and
                            its build; refused while Debussy is up. The next `debussy start` applies the ledger's new migrations.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import typer
 
-from debussy.update import UpdateCheck
+from debussy.instance import UpdateCheck
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, guarded, output
 from debussy_cli.stack import Command, Site
@@ -74,7 +74,7 @@ def update(ctx: typer.Context) -> None:
 @guarded
 def check(as_json: Json = False) -> None:
     """The versions of Debussy published above the one that runs."""
-    output(wiring.debussy().updates.check(), as_json, said)
+    output(wiring.debussy().instance.check(), as_json, said)
 
 
 def said(c: UpdateCheck) -> str:

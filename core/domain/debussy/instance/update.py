@@ -1,14 +1,12 @@
-"""update: is a newer Debussy published, and (later) taking it (ADR 0015 D4, D7). Not a brick: it acts on what runs, not in it.
+"""update: is a newer Debussy published, and (later) taking it (ADR 0015 D4, D7). Behind `Keeper.check`.
 
 A version of Debussy is a tag `vX.Y.Z` of its repository. `check` reads the published ones (`git ls-remote`, nothing is fetched into
 any checkout) and compares them, as numbers, with the version that runs (its package's):
 
-    updates = wire(settings)
+    updates = Updates(source, running=debussy_version())
     updates.check()      # UpdateCheck(running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
 
-The repository is read through one function, `tags(url) -> versions`: `remote_tags` on this machine, any list in the tests.
-
-DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
+The repository is read through one function, `tags(url) -> versions`: `remote_tags` on this machine, any list in the tests."""
 
 from __future__ import annotations
 
@@ -20,8 +18,6 @@ from pydantic import BaseModel, computed_field
 
 from debussy.kernel.clock import now
 from debussy.kernel.errors import not_found
-from debussy.kernel.instance import debussy_version
-from debussy.kernel.settings import Settings
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
 TIMEOUT = 20.0
@@ -70,7 +66,3 @@ class Updates:
         behind = [v for v in published if key(v) > key(self.running)]
         latest = published[-1] if published else None
         return UpdateCheck(running=self.running, latest=latest, behind=behind, source=self.source, checked_at=self._clock())
-
-
-def wire(settings: Settings) -> Updates:
-    return Updates(settings.env.get("DEBUSSY_UPSTREAM") or UPSTREAM, running=debussy_version())

@@ -4,10 +4,11 @@ import subprocess
 
 import pytest
 
-from debussy import update
+from debussy import instance
+from debussy.instance import update
+from debussy.instance.update import Updates
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy.update import Updates
 
 LS_REMOTE = "aaa\trefs/tags/v0.0.0\nbbb\trefs/tags/v0.2.0\nccc\trefs/tags/v0.10.0\nddd\trefs/tags/v0.1.0\neee\trefs/tags/nightly\nfff\trefs/tags/v1.0.0-rc1\n"
 
@@ -68,7 +69,8 @@ def test_an_unreachable_repository_is_not_found_and_says_why(monkeypatch, outcom
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and str(e.value).startswith("UPSTREAM: u: ")
 
 
-def test_wire_reads_the_source_from_the_environment_and_the_running_version_from_the_package():
-    u = update.wire(Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"}))
-    assert (u.source, u.running) == ("https://x/d.git", "0.0.0")
-    assert update.wire(Settings.from_env({"DEBUSSY_HOME": "/h"})).source == update.UPSTREAM
+def test_the_source_is_read_from_the_environment_and_the_running_version_from_the_package(world):
+    s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"})
+    assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
+    c = instance.wire(s, world.sessions, tags=lambda url: ["0.1.0" if url == "https://x/d.git" else "9.9.9"]).check()
+    assert (c.source, c.running, c.behind) == ("https://x/d.git", "0.0.0", ["0.1.0"])

@@ -5,7 +5,6 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
@@ -252,8 +251,10 @@ def test_help_lists_the_verbs():
 
 
 class FakeStack:
-    def __init__(self, died=None, fail=None):
-        self.calls, self.died, self.fail = [], died, fail
+    """`waits`: what each `wait` does before it returns, in turn (a function of `until`); by default it returns `died` at once."""
+
+    def __init__(self, died=None, fail=None, waits=()):
+        self.calls, self.died, self.fail, self.waits = [], died, fail, list(waits)
 
     def run(self, steps, logged=True):
         self.calls.append(("run" if logged else "run, to the terminal", [s.name for s in steps]))
@@ -265,8 +266,10 @@ class FakeStack:
         if self.fail:
             raise stack.StartError(self.fail)
 
-    def wait(self):
+    def wait(self, until=lambda: False):
         self.calls.append(("wait",))
+        if self.waits:
+            return self.waits.pop(0)(until)
         return self.died
 
     def down(self):
@@ -360,12 +363,78 @@ def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, 
     seen = []
 
     class Watching(FakeStack):
-        def wait(self):
+        def wait(self, until=lambda: False):
             seen.append(stack.pidfile(stack.Site.of(wiring.settings())).is_file())
-            return super().wait()
+            return super().wait(until)
 
     assert start_cmd(monkeypatch, tmp_path, Watching()).exit_code == 0
     assert seen == [True] and not (tmp_path / "runtime" / "debussy.pid").exists()
+
+
+def asked_restart(tmp_path, then=None):
+    """A `wait` that asks a restart (as the console does), after `then` (an edit of the instance's folder), and sees it asked."""
+
+    def wait(until):
+        if then:
+            then()
+        (tmp_path / "runtime" / "RESTART").write_text("now")
+        assert until()
+        return stack.RESTART
+
+    return wait
+
+
+def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_again(monkeypatch, tmp_path):
+    def renamed():
+        (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo2"\nname = "Démo II"\nversion = "0.1.0"\n')
+
+    fake = FakeStack(waits=[asked_restart(tmp_path, renamed), lambda until: None])
+    reads = []
+    real = Settings.from_env
+
+    def spy(cls, env=None, /, **kw):
+        reads.append(env)
+        return real(env, **kw)
+
+    monkeypatch.setattr(Settings, "from_env", classmethod(spy))
+    r = start_cmd(monkeypatch, tmp_path, fake, "--gateway-port", "4000")
+    assert r.exit_code == 0, r.output
+    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down", "run", "up", "wait", "down"]
+    assert (
+        "restarting: the instance's definition is read again" in r.output
+        and r.output.count("debussy is up: gateway http://127.0.0.1:4000") == 2
+    )
+    assert "(up to date)" in r.output and not (tmp_path / "runtime" / "RESTART").exists()
+    again = real(reads[-1])  # what the restart read: the new definition, its state where it was (a changed id does not move it)
+    assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
+
+
+def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(monkeypatch, tmp_path):
+    def broken():
+        (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
+
+    fake = FakeStack(waits=[asked_restart(tmp_path, broken), lambda until: None])
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
+    assert r.output.count("debussy is up") == 2
+
+
+def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(monkeypatch, tmp_path):
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "RESTART").write_text("yesterday")
+    assert start_cmd(monkeypatch, tmp_path, FakeStack()).exit_code == 0 and not (tmp_path / "runtime" / "RESTART").exists()
+
+
+def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path):
+    assert verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart").exit_code == 1  # nothing runs
+    env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
+    r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
+    assert r.exit_code == 0 and "restart asked at" in r.output and (tmp_path / "runtime" / "RESTART").is_file()
+    other = start(world, name="other")
+    monkeypatch.setenv("DEBUSSY_SESSION_ID", other.session)
+    r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output
 
 
 def test_a_second_start_is_refused_and_touches_nothing(monkeypatch, tmp_path):
@@ -453,12 +522,12 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
     seen = []
 
     class Terminated(FakeStack):
-        def wait(self):
+        def wait(self, until=lambda: False):
             try:
                 signal.raise_signal(signal.SIGTERM)  # what `debussy stop` sends
             except KeyboardInterrupt:  # what the real Stack.wait catches on Ctrl-C
                 seen.append("as ctrl-c")
-            return super().wait()
+            return super().wait(until)
 
     before = signal.getsignal(signal.SIGTERM)
     fake = Terminated()
@@ -619,10 +688,7 @@ def test_update_check_says_how_far_behind_debussy_is(world, monkeypatch):
 
 
 def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, monkeypatch):
-    def down(url):
-        raise not_found("UPSTREAM", f"{url}: unreachable")
-
-    world.updates._tags = down
+    world.upstream_down = True
     r = invoke(world, monkeypatch, "update", "check")
     assert r.exit_code == 1 and "UPSTREAM" in r.output
 

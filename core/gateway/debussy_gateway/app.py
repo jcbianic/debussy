@@ -1,7 +1,7 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
-    /instance…      which Debussy runs, for which instance, and the newer versions published (instance.py, ADR 0015)
+    /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
     /cards/…        the Card brick (card.py)
 

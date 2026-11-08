@@ -1,13 +1,16 @@
-"""instance: the instance Debussy runs for (ADR 0015; `debussy.kernel.instance`). Not a brick: it reads or writes the definition, opens
-no ledger.
+"""instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick: `show` and `init` open no ledger.
 
-    debussy instance show [--json]   which Debussy runs, the instance (its id, name, version, Product, folder, icon), where its state is
-    debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
-        a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
-        published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
-        that `git pull` there updates; and
-        `git init` when D is not in a repository and was new or empty (a folder that holds files: only if a person says yes). What is missing is asked on a terminal; without one it is invalid (2). Never in
-        Debussy's checkout (2). `debussy start` offers it where it finds no instance."""
+debussy instance show [--json]   which Debussy runs, the instance (its id, name, version, Product, folder, icon), where its state is
+debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
+    a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
+    published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
+    that `git pull` there updates; and
+    `git init` when D is not in a repository and was new or empty (a folder that holds files: only if a person says yes). What is missing is asked on a terminal; without one it is invalid (2). Never in
+    Debussy's checkout (2). `debussy start` offers it where it finds no instance.
+debussy instance restart
+    ask the `debussy start` that runs to restart (the gateway and the console), for it to read the definition again: 1 when nothing
+    runs, 2 while the definition does not read, 3 from a session other than the instance's. What the instance's
+    session runs once it has changed `debussy.toml`; the console's page Instance asks it too."""
 
 from __future__ import annotations
 
@@ -17,12 +20,11 @@ from typing import Annotated
 
 import typer
 
-from debussy import update
+from debussy.instance import Created, about
+from debussy.instance import create as define
 from debussy.kernel.errors import invalid
-from debussy.kernel.instance import Created, about
-from debussy.kernel.instance import init as define
-from debussy_cli import wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli import stack, wiring
+from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
 
@@ -72,8 +74,8 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
             dev = typer.confirm(
                 f"Run Debussy from this checkout ({s.home})? A dev instance: `git pull` there updates it, no tag", default=False
             )
-    u, fresh = update.wire(s), not entries(folder)
-    made = define(folder, name, product, debussy=u.running, upstream=u.source, checkout=s.home if dev else None)
+    fresh = not entries(folder)
+    made = define(folder, name, product, s, dev=bool(dev))
     in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
     ask = f"{folder} holds files already: make it a git repository?"
     if not in_repo and (fresh or (wiring.interactive() and typer.confirm(ask, default=False))):
@@ -90,3 +92,15 @@ def entries(folder: Path) -> int:
 def said(made: Created) -> None:
     i = made.instance
     typer.echo(f"instance {i.id} ({i.name}) created in {i.folder}: {', '.join(made.files)}; product {i.product}")
+
+
+@app.command()
+@guarded
+def restart() -> None:
+    """Restart the Debussy that runs for this instance (its gateway and its console), for it to read the definition again."""
+    if stack.running(stack.Site.of(wiring.settings())) is None:
+        typer.echo("RESTART: debussy is not running here; `debussy start` starts it", err=True)
+        raise typer.Exit(1)
+    d = wiring.debussy()
+    asked = d.instance.restart(caller_of(d))
+    typer.echo(f"restart asked at {asked.asked_at}: the gateway and the console come back in a few seconds")

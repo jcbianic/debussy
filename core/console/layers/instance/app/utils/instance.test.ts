@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutFacts, displayName, updateVerdict, type UpdateCheck } from "./instance.ts";
+import { aboutFacts, displayName, instanceSessionPath, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
@@ -27,4 +27,19 @@ test("the name shown is the instance's, else Debussy", () => {
   assert.equal(displayName(null), "Debussy");
   assert.equal(displayName({ debussy: "0", instance: null }), "Debussy");
   assert.equal(displayName({ debussy: "0", instance: { folder: "/", id: "m", name: "Mauricio", version: "0.0.0", icon: null, product: null } }), "Mauricio");
+});
+
+test("the upkeep notice: nothing when the file says what runs, else the restart, a file that does not read, or a change", () => {
+  const u = { session: null, defined: null, problem: "", changed: false, restarting: false };
+  assert.equal(upkeepNotice(null), null);
+  assert.equal(upkeepNotice(u), null);
+  assert.equal(upkeepNotice({ ...u, changed: true })!.tone, "info");
+  assert.match(upkeepNotice({ ...u, changed: true })!.text, /redémarrez/);
+  assert.deepEqual(upkeepNotice({ ...u, problem: "BAD_INSTANCE: x" }), { tone: "bad", text: "debussy.toml ne se lit pas : BAD_INSTANCE: x" });
+  assert.match(upkeepNotice({ ...u, problem: "x", restarting: true })!.text, /Redémarrage demandé/);
+});
+
+test("the instance's session is reached by its page", () => {
+  assert.equal(instanceSessionPath("instance"), "/sessions/instance");
+  assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
 });

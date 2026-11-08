@@ -15,8 +15,11 @@ every brick », `docs/GLOSSARY.md`), avec ses tables dans le registre. L'instanc
 définition est un fichier versionné de son dépôt, pas une table. Elle n'a donc pas les quatre endroits d'une brique (ADR 0014) : sa
 définition est dans le noyau (`debussy.kernel.instance`, que `Settings` lit), un nom au CLI (`debussy instance …`), une route à la
 passerelle (`GET /instance`), et une couche dans la console (`layers/instance/`, sa page et son entrée de navigation), rangée comme
-celle d'une brique sans en être une. Ses mises à jour sont un module du domaine, `debussy.update` (un fichier, pas un paquet de
-brique), que `build.py` câble (`Debussy.updates`) : la passerelle les sert, et un bord n'importe pas l'autre.
+celle d'une brique sans en être une. Ce que Debussy fait pour l'instance est un module du domaine, le paquet `debussy.instance`,
+derrière une seule interface comme une brique (`Keeper`, `wire`, `create`, `about`), que `build.py` câble (`Debussy.instance`) : la
+création d'une instance, ce qui tourne, ses mises à jour, sa session et son redémarrage. Seule la lecture de sa définition reste au
+noyau, parce que `Settings` en tire l'état. *Amendé le 2026-11-08 (le Directeur : « regroupe tout dans debussy/instance ») : les mises à
+jour étaient un fichier, `debussy.update`, câblé à part (`Debussy.updates`).*
 
 **D2. Chaque instance a son dépôt, hors de celui de Debussy.** `mauricio` et `guildery` deviennent deux dépôts ; celui de Debussy
 ne garde aucune définition d'instance (le dossier `instance/` part quand les deux dépôts existent).
@@ -61,8 +64,8 @@ session (l'appelant doit être le Directeur).
 ## Ce qui est livré, ce qui suit
 
 Livré :
-- `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`, `about`), `Settings.instance`, l'état par défaut hors du dépôt,
-  `debussy instance show`, `GET /instance`, `Debussy.about()`, les versions à `0.0.0` ;
+- `debussy.toml` et sa lecture (`kernel.instance` : `find`, `read`), `Settings.instance`, l'état par défaut hors du dépôt,
+  `debussy instance show`, `GET /instance`, `Debussy.instance.about()`, les versions à `0.0.0` ;
 - `update check` : les tags `vX.Y.Z` lus au dépôt de Debussy (`git ls-remote --tags --refs`, `DEBUSSY_UPSTREAM`, par défaut
   `github.com/jcbianic/debussy`), comparés comme des nombres à la version qui tourne ; `debussy update check`, `GET /instance/update`,
   et la page Instance de la console (le nom, les versions, « Vérifier les mises à jour », le retard en badge dans la barre). Le
@@ -98,9 +101,23 @@ Livré :
   Debussy, qui n'en contient aucune, ni `start` ni `init` n'en créent (1, 2). C'est la fin du mode nu au démarrage ; les autres
   verbes (`session`, `instance show`) lisent encore un checkout sans instance, pour les tests.
 
+- **La session de l'instance et le redémarrage**, depuis la page Instance de la console (`debussy.instance`, upkeep.py, derrière
+  `Debussy.instance` : `state`, `tell`, `restart`). La session de l'instance est la plus récente des sessions non
+  archivées de rôle `instance` ; la première parole du Directeur la démarre dans le dossier de l'instance, à lui, nommée `instance`
+  si le nom est libre, et son premier message est sa consigne (de quoi l'instance est faite, ce qu'il faut mettre en place : la
+  définition, l'accès au Product, le README et le `CLAUDE.md` ; ne pas toucher à l'état ni à l'épingle ; comment redémarrer). Elle
+  édite le dépôt de l'instance, jamais son état. Le redémarrage est un fichier de l'état, `<runtime>/RESTART`, que `debussy start`
+  surveille : il arrête la passerelle et la console, relit la définition (son état reste où il est, même si l'id change ; une
+  définition qui ne se lit plus garde l'ancienne), applique les migrations, relance tout, puis efface le fichier. Les sessions qui
+  tournent continuent (leurs processus sont détachés). Demandé par le Directeur (`POST /instance/restart`, le bouton de la page) ou
+  par la session de l'instance (`debussy instance restart`), refusé à toute autre session (3) et tant que la définition ne se lit
+  pas (2). `GET /instance/upkeep` dit la session, la définition telle que le fichier la dit maintenant, si elle diffère de celle qui
+  tourne (la page invite alors à redémarrer), et si un redémarrage est en cours ; `POST /instance/session` lui parle.
+
 À suivre, dans l'ordre :
-1. La session de mise en place, démarrée après `init` : l'accès au Product, le README et le `CLAUDE.md` de l'instance.
-2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance ; refusé à une session, et
+1. Démarrer la session de l'instance juste après `init`, et lui donner l'accès au Product (aujourd'hui elle le vérifie et dit ce qui
+   bloque).
+2. `update apply` : l'épingle du `pyproject.toml` de l'instance, `uv sync`, `init_ledger`, la relance (le redémarrage ci-dessus) ; refusé à une session, et
    tant qu'un run tourne (à trancher au moment de le faire) ; à la passerelle (`POST /instance/update`) et sur la page Instance.
 3. Le dossier `instance/` quitte ce dépôt quand `mauricio` et `guildery` ont le leur ; le premier tag `v0.0.0` est posé sur `v5`
    après la fusion.

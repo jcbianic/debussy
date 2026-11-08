@@ -4,7 +4,7 @@
 DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
-group and wait until it answers), `wait` (block until one exits, or until interrupted), `down` (stop them all). The processes, the
+group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
 clock and the probe are injected, so the tests run it on fakes and once on a real process.
 
 The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in at build time): a marker in the build says which,
@@ -44,6 +44,7 @@ SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lo
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
+RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
 @dataclass(frozen=True)
@@ -266,13 +267,15 @@ class Stack:
             self.down()
             raise
 
-    def wait(self) -> str | None:
-        """Block until a service exits (its name) or the user interrupts (None)."""
+    def wait(self, until: Callable[[], bool] = lambda: False) -> str | None:
+        """Block until a service exits (its name), `until` says to stop (RESTART), or the user interrupts (None)."""
         try:
             while True:
                 for name, proc in self._procs.items():
                     if proc.poll() is not None:
                         return name
+                if until():
+                    return RESTART
                 self._sleep(0.5)
         except KeyboardInterrupt:
             return None
