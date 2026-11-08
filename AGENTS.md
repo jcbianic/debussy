@@ -23,12 +23,22 @@ another brick, an extension) only its package is imported (`from debussy.session
 `build.py` wires its adapters. The CLI and the gateway are thin: they parse, call the brick, print. The console holds no rule: it
 relays the gateway; its pages orchestrate, its components present.
 
+## How to design
+
+- **Frugal.** The smallest implementation that does today's job: an option, a layer, a seam or a dependency arrives with its second
+  use, not before. Prefer deleting to adding, and the standard library to a new package.
+- **Domain-driven.** Code speaks the words of `docs/GLOSSARY.md`. A **brick** is a bounded context: its words, rules and ledger stay
+  inside it, and the rest of Debussy reaches it through its interface. Sharpen a word or record a hard-to-reverse decision with
+  `/domain-modeling`.
+- **Deep modules.** A small interface over a lot of behaviour, a seam only where two adapters exist, tests through the interface.
+  Design and review them with `/codebase-design`.
+
 ## Rules
 
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
-  where it lives, through its interface. Write the test first when you can (`/tdd`). Design with `/codebase-design` (deep modules, real seams).
+  where it lives, through its interface. Write the test first when you can (`/tdd`).
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/src/debussy/<brick>/` and `build.py`, `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
@@ -47,11 +57,13 @@ relays the gateway; its pages orchestrate, its components present.
 
 ```bash
 cd core && uv run ruff check && uv run ruff format --check && uv run lint-imports && uv run mypy && uv run pytest
-cd core/console && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
+cd core/console && pnpm lint && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
 ```
 
 `ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
-`core/pyproject.toml`), `mypy` checks the types of the three packages and their tests. `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, build included) with a fake
+`core/pyproject.toml`), `mypy` checks the types of the three packages and their tests. `pnpm lint` is ESLint and stylelint, which hold the console's rules
+(presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
+`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser. To run Debussy by hand: `cd core && uv run debussy start`. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is
