@@ -84,7 +84,9 @@ Livré :
   sur un terminal, il propose d'en créer une ici et demande son nom (par défaut celui du dossier) et son **Product** (le dépôt
   qu'elle fait avancer, `[instance] product = "owner/name"`, glossaire) ; `init` écrit le `debussy.toml` (id tiré du nom, version
   0.1.0), un `pyproject.toml` qui épingle la version qui tourne (`debussy-cli`, tag `v<version>`, sauf s'il y en a déjà un) et fait
-  `git init` hors d'un dépôt ; puis `start` démarre pour elle. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
+  `git init` hors d'un dépôt, dans un dossier neuf ou vide seulement (un dossier qui contient déjà des fichiers : si la personne dit
+  oui) ; puis `start` démarre pour elle. Dans un dossier qui contient déjà des fichiers, la question de `start` suppose non. `start`
+  dit d'abord quel Debussy tourne, pour quelle instance (`debussy 0.0.0 for mauricio (…/mauricio)`). Sans terminal, `start` ne démarre pas (1) ; dans le checkout de
   Debussy, qui n'en contient aucune, ni `start` ni `init` n'en créent (1, 2). C'est la fin du mode nu au démarrage ; les autres
   verbes (`session`, `instance show`) lisent encore un checkout sans instance, pour les tests.
 

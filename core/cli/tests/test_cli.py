@@ -727,3 +727,32 @@ def test_start_offers_no_instance_in_debussy_s_checkout_and_takes_a_no(monkeypat
     assert r.exit_code == 1 and "Debussy's checkout holds none" in r.output
     r = bare(monkeypatch, tmp_path, "start", tty=True, input="n\n")
     assert r.exit_code == 1 and not (tmp_path / "work" / "debussy.toml").exists()
+
+
+def test_start_says_first_which_debussy_runs_and_for_which_instance(monkeypatch, tmp_path):
+    r = start_cmd(monkeypatch, tmp_path, FakeStack())
+    assert r.exit_code == 0 and r.output.splitlines()[0] == f"debussy 0.0.0 for demo ({tmp_path / 'demo'})"
+
+
+def test_in_a_folder_that_holds_files_start_asks_with_no_as_the_default_and_says_so(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    (work / "notes").mkdir(parents=True)
+    (work / "a.txt").write_text("x")
+    r = bare(monkeypatch, tmp_path, "start", tty=True, input="\n")
+    assert r.exit_code == 1 and "which holds 2 entries already. Create one here anyway? [y/N]" in r.output
+    assert not (work / "debussy.toml").exists()
+
+
+def test_a_git_repository_is_made_only_in_a_new_or_empty_folder_unless_a_person_says_yes(monkeypatch, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "a.txt").write_text("x")
+    args = ("instance", "init", "--name", "Démo", "--product", "acme/app")
+    r = bare(monkeypatch, tmp_path, *args)  # nobody to ask: no repository in a folder that holds files
+    assert r.exit_code == 0 and ".git" not in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="n\n")
+    assert "holds files already: make it a git repository? [y/N]" in r.output and not (work / ".git").exists()
+    (work / "debussy.toml").unlink()
+    r = bare(monkeypatch, tmp_path, *args, tty=True, input="y\n")
+    assert r.exit_code == 0 and (work / ".git").is_dir()
