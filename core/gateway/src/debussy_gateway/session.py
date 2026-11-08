@@ -3,6 +3,7 @@
 GET  /sessions?status=&thread=&all=   the sessions (all: closed ones too) and the capacity
 POST /sessions                        {name?, text, cwd?, model?, effort?, thread?}  create a session and tell it (201)
 GET  /sessions/{key}?steps=N          one session
+GET  /sessions/{key}/tree             its family: the root, every sub-session below, who said what to whom
 POST /sessions/{key}/messages         {text}  tell an existing session
 POST /sessions/{key}/stop             {reason?}  kill its run; a reason also closes it"""
 
@@ -15,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Detail, Listing, Start, Stop, Stopped, Tell, Told
+from debussy.session import Detail, Listing, Start, Stop, Stopped, Tell, Told, Tree
 
 
 class NewSession(BaseModel):
@@ -46,6 +47,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{key}", response_model=Detail)
     def get_session(key: str, steps: int = 20):
         return bricks().sessions.get(key, steps=steps)
+
+    @r.get("/{key}/tree", response_model=Tree)
+    def tree_of_session(key: str):
+        return bricks().sessions.tree(key)
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say):

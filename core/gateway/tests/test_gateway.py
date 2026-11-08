@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from debussy.kernel.caller import Caller
+from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
 
@@ -131,3 +133,30 @@ def test_a_session_can_be_created_without_a_name_and_with_an_effort(world):
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
     assert c.get(f"/sessions/{r.json()['name']}").json()["session"]["effort"] == "high"
     assert c.post("/sessions", json={"text": "x", "effort": "enormous"}).status_code == 422
+
+
+def test_the_tree_of_a_session_is_its_family_from_the_root(world):
+    c = client(world)
+    mother = c.post("/sessions", json={"name": "card", "text": "orchestre", "cwd": "/w"}).json()
+    kid = world.sessions.tell(
+        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
+        Caller("session", session=mother["session"]),
+    )
+    t = c.get("/sessions/impl/tree").json()
+    assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
+    assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
+        ("card", 0, "", ""),
+        ("impl", 1, "Tranche A", "implementer"),
+    ]
+    brief = t["messages"][-1]
+    assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
+        "le brief exact",
+        "card",
+        1,
+        kid.session,
+        1,
+    )
+
+
+def test_the_tree_of_a_session_that_does_not_exist_is_a_404(world):
+    assert client(world).get("/sessions/ghost/tree").status_code == 404
