@@ -219,3 +219,75 @@ def test_help_lists_the_verbs():
     h = run.invoke(debussy.app, ["session", "--help"]).output
     assert all(v in h for v in ("tell", "show", "list", "stop", "sweep"))
     assert run.invoke(debussy.app, ["session", "tell", "-h"]).exit_code == 0
+
+
+# ---- start
+
+class FakeStack:
+    def __init__(self, died=None, fail=None):
+        self.calls, self.died, self.fail = [], died, fail
+
+    def prepare(self, steps):
+        self.calls.append(("prepare", [s.name for s in steps]))
+
+    def up(self, services):
+        self.calls.append(("up", [s.name for s in services]))
+        if self.fail:
+            raise debussy.stack.StartError(self.fail)
+
+    def wait(self):
+        self.calls.append(("wait",))
+        return self.died
+
+    def down(self):
+        self.calls.append(("down",))
+
+
+def start_cmd(monkeypatch, tmp_path, fake, *args):
+    from debussy.repository.settings import Settings
+    monkeypatch.setattr(debussy, "_settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    monkeypatch.setattr(debussy, "_stack", lambda s: fake)
+    return run.invoke(debussy.app, ["start", *args])
+
+
+def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 0 and "(created)" in r.output and "debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150" in r.output
+    assert (tmp_path / "runtime" / "sessions.sqlite").exists()
+    assert [c[0] for c in fake.calls] == ["prepare", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
+    assert r.output.rstrip().endswith("stopped")
+
+
+def test_start_init_only_stops_after_the_ledger(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake, "--init-only")
+    assert r.exit_code == 0 and "ledger" in r.output and fake.calls == []
+    assert "(up to date)" in start_cmd(monkeypatch, tmp_path, fake, "--init-only").output
+
+
+def test_start_no_console_runs_the_gateway_alone_and_prepares_nothing(monkeypatch, tmp_path):
+    fake = FakeStack()
+    r = start_cmd(monkeypatch, tmp_path, fake, "--no-console")
+    assert fake.calls[0] == ("up", ["gateway"]) and "console http" not in r.output
+
+
+def test_start_ports_override_the_environment(monkeypatch, tmp_path):
+    r = start_cmd(monkeypatch, tmp_path, FakeStack(), "--gateway-port", "4000", "--console-port", "4001")
+    assert "gateway http://127.0.0.1:4000, console http://127.0.0.1:4001" in r.output
+
+
+def test_start_failure_is_exit_1_and_nothing_waits(monkeypatch, tmp_path):
+    fake = FakeStack(fail="gateway stopped at start (exit 1)")
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 1 and "START: gateway stopped at start" in r.output and ("wait",) not in fake.calls
+
+
+def test_a_service_that_dies_stops_everything_with_exit_1(monkeypatch, tmp_path):
+    fake = FakeStack(died="console")
+    r = start_cmd(monkeypatch, tmp_path, fake)
+    assert r.exit_code == 1 and "START: console stopped; everything is stopped" in r.output and fake.calls[-1] == ("down",)
+
+
+def test_start_is_in_the_help():
+    assert "start" in run.invoke(debussy.app, ["--help"]).output

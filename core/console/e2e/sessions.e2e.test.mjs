@@ -1,9 +1,9 @@
-// De bout en bout : la console construite (.output), la passerelle réelle (Python), un faux `claude`, un vrai navigateur.
-// Prérequis : `pnpm build` et `uv sync` dans core/. Lancer : `pnpm e2e`.
+// De bout en bout : tout est démarré par `debussy start` (ledger, build de la console si besoin, passerelle, console), avec un faux
+// `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
-const GATEWAY = 3151;   // l'adresse que la console construite relaie par défaut (nuxt.config.ts)
+const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
 const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
@@ -20,7 +20,7 @@ const procs = [];
 let tmp, browser, page, errors;
 
 async function until(url, what) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
     try { if ((await fetch(url)).ok) return; } catch { /* pas encore */ }
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -28,11 +28,10 @@ async function until(url, what) {
 }
 
 before(async () => {
-  assert.ok(existsSync(join(consoleDir, ".output/server/index.mjs")), "pas de build : lancer `pnpm build` d'abord");
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
-  const env = { ...process.env, DEBUSSY_HOME: tmp, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GATEWAY_PORT: String(GATEWAY) };
-  procs.push(spawn("uv", ["run", "python", "-m", "debussy.api.gateway.app"], { cwd: core, env, stdio: "ignore" }));
-  procs.push(spawn("node", [".output/server/index.mjs"], { cwd: consoleDir, env: { ...env, PORT: String(CONSOLE), HOST: "127.0.0.1" }, stdio: "ignore" }));
+  // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
+  const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
+  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
   browser = await chromium.launch();
@@ -44,11 +43,16 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) p.kill("SIGTERM");
+  for (const p of procs) p.kill("SIGINT");   // Ctrl-C : `debussy start` stops the gateway and the console
+  await new Promise((r) => setTimeout(r, 3000));
   if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+
+test("`debussy start` created the ledger in the runtime folder", () => {
+  assert.ok(existsSync(join(tmp, "runtime", "sessions.sqlite")));
+});
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
   await page.goto(BASE);

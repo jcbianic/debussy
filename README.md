@@ -24,11 +24,14 @@ something it runs once more: a **run**. `tell` is the one act that starts, resum
 
 ```bash
 cd core && uv sync
+uv run debussy start                   # everything: ledger and migrations, gateway :3151, console :3150 (Ctrl-C stops it)
 uv run debussy session tell --name demo --create --cwd . --thread fil-1 "bonjour"
 uv run debussy session list            # the open sessions; -a for the closed ones too
-uv run python -m debussy.api.gateway.app          # the gateway, 127.0.0.1:3151
-cd console && pnpm install && pnpm dev            # the console, :3150
 ```
+
+`debussy start` creates the ledger and applies its migrations, installs and builds the console when needed, starts the gateway and
+the console, waits until both answer, and stops them together. `--dev` runs the console with hot reload, `--init-only` stops after the
+ledger, `--no-console` runs the gateway alone.
 
 The console has one page, **Sessions**: the index of every session (id, owner, thread, folder, model, cost, start; search and
 filters), a form to create one, and a detail page to read the exchange, send a message, stop the run or close the session.
@@ -40,7 +43,7 @@ Every piece has tests; run them before pushing.
 ```bash
 cd core && uv run pytest                                       # domain, ledger, runner, service, CLI, gateway
 cd core/console && pnpm test && pnpm exec nuxt typecheck       # the console's logic and types
-cd core/console && pnpm build && pnpm e2e                      # the console in a browser, over the real gateway and a fake claude
+cd core/console && pnpm e2e                                   # `debussy start`, then the console in a browser, with a fake claude
 ```
 
 ## Reading the design

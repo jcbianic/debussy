@@ -19,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from debussy.domain.session import Caller
+from debussy.repository.settings import Settings
 from debussy.service import build
 from debussy.service.session_ops import Detail, Listing, Start, Stop, Stopped, Tell, Told
 from debussy.service.sessions import SessionError, Sessions
@@ -96,10 +97,8 @@ def create_app(sessions: Optional[Sessions] = None, *, sweep_every: float = 2.0)
 
 
 def main() -> None:   # `python -m debussy.api.gateway.app`
-    import os
-
     import uvicorn
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
+    uvicorn.run(create_app(), host="127.0.0.1", port=Settings.from_env().gateway_port)
 
 
 if __name__ == "__main__":

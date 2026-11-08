@@ -53,3 +53,30 @@ def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
             break
         time.sleep(0.1)
     assert sessions.get("alpha").runs[0].status == "failed" and t.outcome == "started"
+
+
+def test_ports_and_urls():
+    s = Settings.from_env({"DEBUSSY_HOME": "/h"})
+    assert (s.gateway_port, s.console_port) == (3151, 3150)
+    assert s.gateway_url == "http://127.0.0.1:3151" and s.console_url == "http://127.0.0.1:3150" and s.console_dir == Path("/h/core/console")
+    s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_GATEWAY_PORT": "4000", "DEBUSSY_CONSOLE_PORT": "4001"})
+    assert (s.gateway_url, s.console_url) == ("http://127.0.0.1:4000", "http://127.0.0.1:4001")
+
+
+def test_init_ledger_creates_then_finds_it_up_to_date(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path)})
+    first = build.init_ledger(s)
+    assert (first.what, first.version, first.path) == ("created", 1, s.db) and s.db.exists()
+    assert build.init_ledger(s).what == "up to date"
+
+
+def test_init_ledger_keeps_the_sessions_it_finds(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    build.sessions(s).tell(Tell(name="alpha", text="x", start=Start()))
+    build.init_ledger(s)
+    assert [x.name for x in build.sessions(s).list().sessions] == ["alpha"]
+
+
+def test_ledger_says_what_a_migration_did():
+    from debussy.service.build import Ledger
+    assert Ledger(Path("l"), 3, 1).what == "migrated v1 -> v3" and Ledger(Path("l"), 3, 3).what == "up to date" and Ledger(Path("l"), 3, 0).what == "created"
