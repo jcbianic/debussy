@@ -1,0 +1,70 @@
+/* Les composants de base (components/base/), sans rien de propre à une brique : ce que session, et demain carte et board, composent.
+   Les couleurs viennent des jetons du skin (--sk-*), jamais d'un composant. */
+
+/* BaseMeta : une ligne de petites informations. */
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
+
+/* BaseNotice : un message encadré (erreur, information). */
+.notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+
+/* BaseEmpty : rien à montrer. */
+.empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
+
+/* BaseSegmented : un choix parmi quelques options, en boutons collés. */
+.segmented { display: inline-flex; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
+.segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--sk-line2); }
+.segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
+
+/* BasePill : une étiquette arrondie, teintée par `data-tone` (les teintes : app/utils/tone.ts). */
+.pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--sk-sunk); font: 600 11.5px/18px var(--sk-font-mono); }
+.pill[data-tone="active"] { background: var(--sk-accent); color: var(--sk-on-accent); }
+.pill[data-tone="ok"] { color: var(--sk-ok); }
+.pill[data-tone="warn"] { color: var(--sk-warn); }
+.pill[data-tone="bad"] { color: var(--sk-bad); }
+.pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
+
+/* BaseShortId : un identifiant abrégé. */
+.short-id { color: var(--sk-ink2); font-size: 12px; }
+
+/* BaseSection : une section de page et son petit titre. */
+.section { margin-bottom: 24px; }
+.section-title { margin: 0 0 8px; font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
+
+/* BaseToolbar, BaseSearch, BaseCheck : la rangée d'outils au-dessus d'une liste. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.search { width: min(340px, 100%); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
+
+/* BaseTable : un tableau ; `data-align="end"` aligne une colonne à droite, `data-dim` estompe une ligne. */
+.table-wrap { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th { padding: 9px 14px; text-align: left; white-space: nowrap; font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); background: var(--sk-surface); border-bottom: 1px solid var(--sk-line); }
+.table td { padding: 10px 14px; border-bottom: 1px solid var(--sk-line); vertical-align: middle; white-space: nowrap; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: var(--sk-surface); }
+.table tr[data-dim] { opacity: .62; }
+.table [data-align="end"] { text-align: right; }
+
+/* BaseFeed, BaseFeedItem : un fil d'entrées ; `data-emphasis` met une entrée en avant. */
+.feed { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.feed__item { padding: 12px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.feed__item[data-emphasis] { background: var(--sk-surface); border-left: 3px solid var(--sk-accent); }
+.feed__head { margin-bottom: 4px; font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
+.feed__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* BaseLog : des lignes brèves, un genre en étiquette. */
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sk-ink2); }
+.log li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log code { margin-right: 8px; padding: 1px 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); font: 600 11px var(--sk-font-mono); }
+
+/* Formulaires (BaseComposer, BaseFormDialog) : pile de champs, champs pleine largeur. */
+.form-stack { display: flex; flex-direction: column; gap: 16px; }
+.form-stack--start { align-items: flex-start; }
+.form-stack--start > .field-wide { width: 100%; }
+.field-wide { width: 100%; }
+
+/* Un groupe d'options repliable (<details>) dans un formulaire. */
+.form-more > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink2); margin-bottom: 12px; }
+.form-more > summary:hover { color: var(--sk-ink); }

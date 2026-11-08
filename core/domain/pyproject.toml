@@ -1,0 +1,13 @@
+[project]
+name = "debussy"
+version = "0.0.0"
+description = "Debussy's bricks: the rules, the ledgers and the modules callers talk to. No CLI, no HTTP."
+requires-python = ">=3.14"
+dependencies = ["pydantic>=2.9"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/debussy"]

@@ -1,0 +1,8 @@
+/* La page : sa largeur, son en-tête (BasePageHeader : titre, méta, actions). */
+.page { padding: 24px 28px 48px; max-width: 900px; }
+.page--wide { max-width: 1280px; }
+
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.page-head__main { min-width: 0; }
+.page-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.page-title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); overflow-wrap: anywhere; }

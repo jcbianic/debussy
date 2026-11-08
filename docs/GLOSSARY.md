@@ -10,6 +10,14 @@ Source: Debussy's `docs/GLOSSARY.md` (commit 791c1b0), checked against this repo
 The context-independent part of the software: what any instance needs to run (the tick, sessions, landing, quota, the event log, conversations). Today `layers.json` calls it `engine`. A core file that names the product is *neutrality debt*.
 _Avoid_: Engine, kernel
 
+**Brick**:
+A capability of the core with its own words, rules and memory, that the Director names as one thing: *Session* today, *Card* and *Board* next. Every instance has every brick; it is not optional (that is an *Extension*). French: *brique*.
+_Avoid_: Module (a design word for any interface and its implementation), feature, plugin, domain (one brick is not the whole domain)
+
+**Ledger**:
+The single record Debussy keeps of what happened in every brick (sessions and their runs, what was told, the trail of who did what; later cards and boards) and the authority on it. A brick owns its part; the bricks' parts may refer to one another. French: *registre*.
+_Avoid_: Database, store, state
+
 **Extension**:
 An optional capability that an instance enables or not. Today `core/etc/modules.json` lists them (`voix`, `vpn`, `gestion-horaires`), each with a switch or a list of files and a `contract` key (6 verbs, `docs/operating/extensions.md`; nothing live reads it yet). Two off-levels: *non activée* (its word is in `MODULES_OFF`, only `guildery.conf` lights it) and *coupée* (its flag file is set, the console lifts it).
 _Avoid_: Module, plugin, integration
@@ -47,6 +55,9 @@ A means of communication between the Director and an instance. The console is th
 
 **Director**:
 The human who directs an instance. He owns intent (constitution, L0–L2).
+
+**Session**:
+A thread of conversation with an agent, as close as possible to a Claude Code session (same context from one turn to the next). It has a name, unique among the sessions not archived, a role, a fixed **owner** (Board, Card, Director, Session or `external`) and a *requester* (who asked for it). It chains *runs* (a run is a process launched to handle a batch of messages; internal, visible through `get`). It is *active* (a run is going) or *at rest*, and can always be woken by a message, even archived: *archiving* takes it out of the default lists and frees its name, nothing more. Verbs: `tell` (speak to it; starts, wakes or queues it by state; creating one is a `tell` with start options, the owner among them, given at creation only), `get`, `list`, `stop` (interrupt the current run), `archive`.
 
 **Release**:
 A release of the *product*: a branch `release/x.y.z` of the product's repository with its own circuit (grill, review, straightening, gates). Not a version of the Core. Debussy's glossary uses « release » for a built version of its core; here that is an **engine version**.

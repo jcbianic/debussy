@@ -1,0 +1,81 @@
+/* Échelles des couleurs sémantiques de Nuxt UI (11 pas chacune), dérivées d'une seule ancre par skin : un skin ne déclare qu'une teinte. */
+@theme static {
+  --font-sans: var(--sk-font-ui);
+  --font-mono: var(--sk-font-mono);
+  --font-display: var(--sk-font-display);
+
+  --color-skin-50: color-mix(in oklab, var(--sk-accent) 7%, white);
+  --color-skin-100: color-mix(in oklab, var(--sk-accent) 14%, white);
+  --color-skin-200: color-mix(in oklab, var(--sk-accent) 28%, white);
+  --color-skin-300: color-mix(in oklab, var(--sk-accent) 48%, white);
+  --color-skin-400: color-mix(in oklab, var(--sk-accent) 72%, white);
+  --color-skin-500: var(--sk-accent);
+  --color-skin-600: color-mix(in oklab, var(--sk-accent) 88%, black);
+  --color-skin-700: color-mix(in oklab, var(--sk-accent) 72%, black);
+  --color-skin-800: color-mix(in oklab, var(--sk-accent) 56%, black);
+  --color-skin-900: color-mix(in oklab, var(--sk-accent) 40%, black);
+  --color-skin-950: color-mix(in oklab, var(--sk-accent) 26%, black);
+
+  --color-skin-neutral-50: color-mix(in oklab, var(--sk-ink) 4%, white);
+  --color-skin-neutral-100: color-mix(in oklab, var(--sk-ink) 8%, white);
+  --color-skin-neutral-200: color-mix(in oklab, var(--sk-ink) 16%, white);
+  --color-skin-neutral-300: color-mix(in oklab, var(--sk-ink) 28%, white);
+  --color-skin-neutral-400: color-mix(in oklab, var(--sk-ink) 46%, white);
+  --color-skin-neutral-500: color-mix(in oklab, var(--sk-ink) 62%, white);
+  --color-skin-neutral-600: color-mix(in oklab, var(--sk-ink) 76%, white);
+  --color-skin-neutral-700: color-mix(in oklab, var(--sk-ink) 88%, white);
+  --color-skin-neutral-800: color-mix(in oklab, var(--sk-ink) 96%, black);
+  --color-skin-neutral-900: color-mix(in oklab, var(--sk-ink) 78%, black);
+  --color-skin-neutral-950: color-mix(in oklab, var(--sk-ink) 55%, black);
+}
+
+/* Une échelle par couleur d'état, dérivée de son ancre. */
+@theme static {
+  --color-skin-ok-50: color-mix(in oklab, var(--sk-ok) 8%, white);
+  --color-skin-ok-100: color-mix(in oklab, var(--sk-ok) 15%, white);
+  --color-skin-ok-200: color-mix(in oklab, var(--sk-ok) 30%, white);
+  --color-skin-ok-300: color-mix(in oklab, var(--sk-ok) 50%, white);
+  --color-skin-ok-400: color-mix(in oklab, var(--sk-ok) 74%, white);
+  --color-skin-ok-500: var(--sk-ok);
+  --color-skin-ok-600: color-mix(in oklab, var(--sk-ok) 88%, black);
+  --color-skin-ok-700: color-mix(in oklab, var(--sk-ok) 72%, black);
+  --color-skin-ok-800: color-mix(in oklab, var(--sk-ok) 56%, black);
+  --color-skin-ok-900: color-mix(in oklab, var(--sk-ok) 40%, black);
+  --color-skin-ok-950: color-mix(in oklab, var(--sk-ok) 26%, black);
+
+  --color-skin-warn-50: color-mix(in oklab, var(--sk-warn) 8%, white);
+  --color-skin-warn-100: color-mix(in oklab, var(--sk-warn) 15%, white);
+  --color-skin-warn-200: color-mix(in oklab, var(--sk-warn) 30%, white);
+  --color-skin-warn-300: color-mix(in oklab, var(--sk-warn) 50%, white);
+  --color-skin-warn-400: color-mix(in oklab, var(--sk-warn) 74%, white);
+  --color-skin-warn-500: var(--sk-warn);
+  --color-skin-warn-600: color-mix(in oklab, var(--sk-warn) 88%, black);
+  --color-skin-warn-700: color-mix(in oklab, var(--sk-warn) 72%, black);
+  --color-skin-warn-800: color-mix(in oklab, var(--sk-warn) 56%, black);
+  --color-skin-warn-900: color-mix(in oklab, var(--sk-warn) 40%, black);
+  --color-skin-warn-950: color-mix(in oklab, var(--sk-warn) 26%, black);
+
+  --color-skin-bad-50: color-mix(in oklab, var(--sk-bad) 8%, white);
+  --color-skin-bad-100: color-mix(in oklab, var(--sk-bad) 15%, white);
+  --color-skin-bad-200: color-mix(in oklab, var(--sk-bad) 30%, white);
+  --color-skin-bad-300: color-mix(in oklab, var(--sk-bad) 50%, white);
+  --color-skin-bad-400: color-mix(in oklab, var(--sk-bad) 74%, white);
+  --color-skin-bad-500: var(--sk-bad);
+  --color-skin-bad-600: color-mix(in oklab, var(--sk-bad) 88%, black);
+  --color-skin-bad-700: color-mix(in oklab, var(--sk-bad) 72%, black);
+  --color-skin-bad-800: color-mix(in oklab, var(--sk-bad) 56%, black);
+  --color-skin-bad-900: color-mix(in oklab, var(--sk-bad) 40%, black);
+  --color-skin-bad-950: color-mix(in oklab, var(--sk-bad) 26%, black);
+
+  --color-skin-info-50: color-mix(in oklab, var(--sk-info) 8%, white);
+  --color-skin-info-100: color-mix(in oklab, var(--sk-info) 15%, white);
+  --color-skin-info-200: color-mix(in oklab, var(--sk-info) 30%, white);
+  --color-skin-info-300: color-mix(in oklab, var(--sk-info) 50%, white);
+  --color-skin-info-400: color-mix(in oklab, var(--sk-info) 74%, white);
+  --color-skin-info-500: var(--sk-info);
+  --color-skin-info-600: color-mix(in oklab, var(--sk-info) 88%, black);
+  --color-skin-info-700: color-mix(in oklab, var(--sk-info) 72%, black);
+  --color-skin-info-800: color-mix(in oklab, var(--sk-info) 56%, black);
+  --color-skin-info-900: color-mix(in oklab, var(--sk-info) 40%, black);
+  --color-skin-info-950: color-mix(in oklab, var(--sk-info) 26%, black);
+}

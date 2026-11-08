@@ -1,4 +1,4 @@
-// De bout en bout : tout est démarré par `debussy start` (ledger, build de la console si besoin, passerelle, console), avec un faux
+// De bout en bout : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
 // `claude` et un vrai navigateur. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
   // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
   const env = { ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py") };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
   await until(BASE, "la console");
   browser = await chromium.launch();
@@ -51,7 +51,7 @@ after(async () => {
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
-  assert.ok(existsSync(join(tmp, "runtime", "sessions.sqlite")));
+  assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
@@ -59,14 +59,17 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session ouverte.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav[aria-label=Sessions] a").count(), 1);
+  assert.equal(await page.locator("#rail nav a").count(), 1);
+  assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
 
 test("creating a session lands on its page and the answer comes", async () => {
   await page.click("[data-test=new-session]");
-  await page.fill("input[placeholder=ma-session]", "demo");
+  assert.equal(await page.locator("button:has-text('Démarrer')").isDisabled(), true);   // the first message is the only required field
   await page.fill("textarea", "bonjour la session");
+  await page.getByText("Plus d'options").click();
+  await page.fill("[data-test=name]", "demo");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
@@ -74,7 +77,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
-  const head = await page.locator(".pmeta").innerText();
+  const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
@@ -89,7 +92,7 @@ test("the index shows the session's characteristics: id, owner, thread, folder, 
   assert.match(text, /director/);
   assert.match(text, /fil-1/);
   assert.match(text, /sonnet/);
-  assert.match(await r.locator(".id").innerText(), /^[0-9a-f]{8}$/);
+  assert.match(await r.locator("[data-test=id]").innerText(), /^[0-9a-f]{8}$/);
   assert.match(text, /\$0\.03/);
 });
 
@@ -128,7 +131,7 @@ test("stopping kills the run and keeps the session; closing it takes it off the 
   await page.waitForSelector("[data-test=status]:has-text('stopped')");
   assert.equal(await page.locator("button:has-text('Arrêter')").count(), 0);   // nothing left to stop
   await page.click("button:has-text('Fermer')");
-  await page.waitForURL(`${BASE}/`);
+  await page.waitForURL(`${BASE}/sessions`);
   await page.getByText("Aucune session ouverte.").waitFor();
   await page.locator("[data-test=show-closed]").check();
   await row("demo").waitFor();
@@ -141,6 +144,31 @@ test("the sidebar folds and remembers it", async () => {
   await page.reload();
   await page.waitForSelector(".shell[data-collapsed]");
   await page.getByRole("button", { name: "Déplier la barre" }).click();
+});
+
+test("the skin is chosen in the header and remembered", async () => {
+  const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
+  assert.equal(await skin(), "strip");
+  await page.locator("[data-test=skin]").getByRole("button", { name: "Partition" }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.skin === "partition");
+  await page.reload();
+  await page.locator("#rail").waitFor();
+  assert.equal(await skin(), "partition");
+  const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.notEqual(ground, "rgba(0, 0, 0, 0)");
+  await page.locator("[data-test=skin]").getByRole("button", { name: "Strip" }).click();
+});
+
+test("a session created without a name gets one, with the chosen model and effort", async () => {
+  await page.goto(BASE);
+  await page.click("[data-test=new-session]");
+  await page.fill("textarea", "sans nom");
+  await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
+  await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
+  await page.click("button:has-text('Démarrer')");
+  await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
+  await page.getByText("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=meta]").innerText(), /opus · high/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
