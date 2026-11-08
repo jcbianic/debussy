@@ -53,7 +53,7 @@ class World:
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
-        return instance.wire(s, self.sessions, tags=self._tags, clock=self.clock)
+        return instance.wire(s, self.sessions, tags=self._tags, clock=self.clock, running="0.0.0")  # updates counted from 0.0.0
 
     def _tags(self, url):
         if self.upstream_down:

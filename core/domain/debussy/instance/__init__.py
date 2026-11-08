@@ -40,11 +40,17 @@ def upstream(settings: Settings) -> str:
 
 
 def wire(
-    settings: Settings, sessions: Sessions, *, tags: Callable[[str], Iterable[str]] = remote_tags, clock: Callable[[], str] = now
+    settings: Settings,
+    sessions: Sessions,
+    *,
+    tags: Callable[[str], Iterable[str]] = remote_tags,
+    clock: Callable[[], str] = now,
+    running: str = "",
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
-    any list in the tests), the instance's sessions."""
-    updates = Updates(upstream(settings), running=debussy_version(), tags=tags, clock=clock)
+    any list in the tests), the instance's sessions. `running`: the version updates are counted from (default: Debussy's own, its
+    package's; the tests fix one, so that they do not move with each version)."""
+    updates = Updates(upstream(settings), running=running or debussy_version(), tags=tags, clock=clock)
     upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock)
     return Keeper(settings.instance, settings.home, updates, upkeep)
 
