@@ -1,17 +1,18 @@
 <script setup lang="ts">
-// Orchestrateur : les boards. Leur tableau (par id), une recherche dans l'id et le nom, de quoi en créer un, et les fichiers du dossier
-// des boards qui n'en sont pas (encore), avec la raison. Elle seule parle aux composables de la brique ; les composants board/ montrent.
+// Orchestrateur : les boards. Leur tableau (par id), une recherche dans l'id et le nom, de quoi en demander un (une session d'auteur écrit
+// son fichier : on va la voir travailler), ceux en création, et les fichiers du dossier des boards qui n'en sont pas (encore), avec la
+// raison. Elle seule parle aux composables de la brique ; les composants board/ montrent.
 definePageMeta({ crumbs: [{ label: "Boards" }] });
 useHead({ title: "Boards · Debussy" });
 
 const query = ref("");
-const { ready, data, boards, total, unloaded, error } = useBoardList(query);
+const { ready, data, boards, total, unloaded, pending, error } = useBoardList(query);
 await ready;
 
 const creation = useBoardCreation();
 async function create() {
-  const id = await creation.submit();
-  if (id !== null) await navigateTo(`/boards/${encodeURIComponent(id)}`);
+  const session = await creation.submit();
+  if (session !== null) await navigateTo(`/sessions/${encodeURIComponent(session)}`);
 }
 </script>
 
@@ -28,6 +29,12 @@ async function create() {
       <BaseToolbar><BaseSearch v-model="query" label="Chercher un board" placeholder="id ou nom" data-test="board-search" /></BaseToolbar>
       <BaseEmpty v-if="!boards.length">{{ query.trim() ? "Aucun board ne correspond." : "Aucun board." }}</BaseEmpty>
       <BoardTable v-else :boards="boards" />
+      <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
+        <h2>En création</h2>
+        <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
+          <code>{{ p.id }}</code> — la session <NuxtLink :to="`/sessions/${encodeURIComponent(p.session)}`" class="board-link">{{ p.session }}</NuxtLink> écrit son fichier ({{ p.status }})
+        </BaseNotice>
+      </section>
       <section v-if="unloaded.length" class="board-unloaded" data-test="board-unloaded">
         <h2>Fichiers qui ne sont pas des boards</h2>
         <BaseNotice v-for="u in unloaded" :key="u.id" tone="info" icon="i-lucide-file-warning"><code>{{ u.path }}</code> — {{ u.problem }}</BaseNotice>

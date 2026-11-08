@@ -16,12 +16,12 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What a board is created with: its id (its file's name, fixed), and either its definition (the text of its file) or a name, from
-    which the starter definition is written."""
+    """What the Director asks for a new board: its id (its file's name, fixed), its name, and what it is for, in free text. A session
+    writes its file in the instance's repository from that."""
 
     id: str = Field(min_length=1)
-    name: str = ""  # with no definition: the starter's name (default: the id)
-    definition: str = ""  # the text of its file; empty: the starter
+    name: str = ""  # default: the id
+    brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
 
 
 class StateView(BaseModel):
@@ -119,10 +119,27 @@ class Unloaded(BaseModel):
     problem: str
 
 
+class Pending(BaseModel):
+    """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
+
+    id: str
+    session: str  # the author session's name
+    status: str
+
+
 class BoardListing(BaseModel):
     boards: list[BoardView]  # the page asked for, by id
     total: int = 0  # how many boards match, whatever the page
     unloaded: list[Unloaded] = []
+    pending: list[Pending] = []
+
+
+class Checked(BaseModel):
+    """A definition that reads as a board: its name and its states, in order."""
+
+    name: str
+    start: str
+    states: list[str]
 
 
 class Synced(BaseModel):

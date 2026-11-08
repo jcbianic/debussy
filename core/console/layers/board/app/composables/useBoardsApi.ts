@@ -9,7 +9,8 @@ export const useBoardsApi = () => ({
   /** Les boards, par id, et les fichiers du dossier qui ne sont pas (encore) des boards. */
   list: (q = "") => $fetch<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
   detail: (id: string) => $fetch<BoardDetail>(at(id)),
-  create: (body: NewBoard) => $fetch<BoardView>("/api/boards", { method: "POST", body }),
+  /** Un board demandé : sa session d'auteur démarre dans le dépôt de l'instance et écrit son fichier. */
+  create: (body: NewBoard) => $fetch<BoardTold>("/api/boards", { method: "POST", body }),
   /** La définition entière remplacée : vérifiée, écrite dans son fichier et adoptée ; une erreur ne change rien. */
   edit: (id: string, text: string) => $fetch<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** Un message au master du board, démarré au premier. */

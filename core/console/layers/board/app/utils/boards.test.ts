@@ -13,15 +13,14 @@ const BOARD: BoardView = {
 const card = (id: number, s: string): BoardCard => ({ id, title: `carte ${id}`, state: s, updated_at: "" });
 
 test("a new-board form starts empty, and a well-formed id is all it needs", () => {
-  assert.deepEqual(emptyNewBoard(), { id: "", name: "", definition: "" });
+  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), id: " livraison " }), true);
 });
 
-test("the request is the form, trimmed; a blank definition is none", () => {
-  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", definition: "  \n" }), { id: "b", name: "B", definition: "" });
-  assert.equal(toBoardRequest({ id: "b", name: "", definition: "[board]\n" }).definition, "[board]\n");
+test("the request is the form, trimmed", () => {
+  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n" }), { id: "b", name: "B", brief: "trois états" });
 });
 
 test("the cards go to their state, in the columns the board declares", () => {

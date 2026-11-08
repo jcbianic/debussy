@@ -3,7 +3,6 @@
 import pytest
 from pydantic import ValidationError
 
-from debussy.board import NewBoard
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -122,10 +121,9 @@ def test_the_same_state_again_writes_nothing(world):
 
 
 def test_a_card_on_a_board_enters_only_what_its_board_admits(world):
-    world.boards.create(
-        NewBoard(
-            id="flux",
-            definition="""
+    world.define(
+        "flux",
+        """
 [board]
 name = "Flux"
 [[artifacts]]
@@ -143,7 +141,6 @@ when = { event = "state" }
 id = "shipped"
 when = { artifact = "diff" }
 """,
-        )
     )
     c = str(card(world, board="flux").id)
     assert kind_of(lambda: world.cards.set_state(c, "nowhere")) == (Kind.INVALID, "STATE")

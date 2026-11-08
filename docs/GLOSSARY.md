@@ -187,7 +187,8 @@ What gives a card's states their meaning, declared by the instance in a file of 
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each and what must
 hold for it to enter (its **conditions**), how they are grouped in **columns**, the types of artifact its cards carry, and its
 **master**. A card sits on one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards. French: *board*.
+of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
+file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
 **Definition**:

@@ -52,6 +52,7 @@ WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact
 AUTHORS: tuple[str, ...] = get_args(CallerKind.__value__)
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
+AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
@@ -450,3 +451,31 @@ def brief(id: str, d: Definition) -> str:
         f"Le board lui-même : `debussy board show --id {id}`.",
     ]
     return "\n".join(lines)
+
+
+def author_prompt(id: str, name: str, brief: str, instance: str) -> str:
+    """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants, the
+    grammar (this module's) with the starter as an example, how to check the file, and to commit it."""
+    path = f"boards/{id}.toml"
+    grammar = "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
+    return "\n".join(
+        [
+            f"Tu crées le board `{id}` (« {name} ») de l'instance {instance} : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
+            "",
+            "## Ce que le Directeur veut",
+            brief.strip() or f"Un board « {name} » : pars de l'exemple ci-dessous et ajuste-le à son nom.",
+            "",
+            "## La grammaire d'un board (TOML)",
+            grammar,
+            "",
+            "## Un exemple (la définition de départ)",
+            starter(name).rstrip(),
+            "",
+            "## Comment faire",
+            f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas.",
+            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
+            "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, ce qu'il faut pour entrer dans chacun.",
+            "Ne touche à aucun autre fichier.",
+        ]
+    )

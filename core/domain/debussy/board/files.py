@@ -1,5 +1,5 @@
 """files: where the boards' definitions are written, one TOML file each, `<folder>/<id>.toml`. The folder is the instance's
-`boards/` (its repository versions them, the Director edits them), or the one `DEBUSSY_BOARDS` names (`debussy.board.wire`).
+`boards/` (its repository versions them, the Director edits them; `debussy.board.wire`).
 
     files.read("self")          # its text, or None when there is no file
     files.write("self", text)   # the folder made if needed
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+FOLDER = "boards"  # in the instance's repository
 SUFFIX = ".toml"
 
 

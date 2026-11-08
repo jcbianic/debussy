@@ -3,8 +3,8 @@ tell (its master), sync (the engine's pass over the files), and what the Card br
 
 import pytest
 
-from debussy.board import MASTER_ROLE, BoardFiles, Boards, Facts, NewBoard, folder, wire
-from debussy.kernel.caller import Caller
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, Boards, Facts, NewBoard, Synced, wire
+from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
@@ -19,40 +19,64 @@ def kind_of(fn):
     return e.value.kind, e.value.code
 
 
-# ---- create
+# ---- create: an author session writes the file
 
 
-def test_a_new_board_is_written_from_the_starter_and_registered(world):
-    b = world.boards.create(NewBoard(id="livraison", name="Livraison"))
-    assert (b.id, b.name, b.start, b.requester) == ("livraison", "Livraison", "todo", "director")
-    assert [s.id for s in b.states] == ["todo", "doing", "done"] and [c.id for c in b.columns] == ["todo", "doing", "done"]
-    text = (world.folder / "livraison.toml").read_text()
-    assert 'name = "Livraison"' in text
-    d = world.boards.get("livraison")
-    assert d.definition == text and (d.file.status, d.file.text) == ("same", text) and d.master is None and d.sessions == []
+def test_a_board_asked_for_starts_its_author_session_in_the_instances_repository(world):
+    told = world.boards.create(NewBoard(id="livraison", name="Livraison", brief="Trois états, la revue exige un diff."))
+    assert (told.outcome, told.name) == ("started", "author-livraison")
+    s = world.sessions.get("author-livraison").session
+    assert (s.owner, s.role, s.cwd, s.title) == ("board:livraison", AUTHOR_ROLE, str(world.folder.parent), "Création du board Livraison")
+    prompt = world.sessions.get("author-livraison").messages[0].body
+    assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
+    assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
+    assert "git commit" in prompt and "[[states]]" in prompt
+    assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
 
 
-def test_a_board_may_be_created_from_its_definition_and_its_name_is_the_definitions(world):
-    b = world.boards.create(NewBoard(id="deux", name="ignoré", definition=TWO), Caller("session", "id-0001"))
-    assert (b.name, b.requester, [s.sources for s in b.states]) == ("Deux", "session:id-0001", [None, ["todo"]])
-    assert world.boards.create(NewBoard(id="trois")).name == "trois"  # no name: the id
+def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(world):
+    world.boards.create(NewBoard(id="flux"))
+    assert [(p.id, p.session, p.status) for p in world.boards.list().pending] == [("flux", "author-flux", "starting")]
+    world.define("flux", TWO)  # what the author session does
+    listed = world.boards.list()
+    assert [b.id for b in listed.boards] == ["flux"] and listed.pending == []
+    d = world.boards.get("flux")
+    assert d.board.requester == "engine:sweep" and [x.name for x in d.sessions] == ["author-flux"] and d.master is None
 
 
-def test_a_board_is_refused_when_its_id_or_definition_is_bad_or_it_exists(world):
+def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
     assert kind_of(lambda: world.boards.create(NewBoard(id="Mon Board"))) == (Kind.INVALID, "ID")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b", definition="[board]\n"))) == (Kind.INVALID, "DEFINITION")
-    world.boards.create(NewBoard(id="b"))
+    world.define("b", TWO)
     assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.INVALID, "EXISTS")
-    (world.folder / "c.toml").write_text("# un fichier déjà là")
+    world.folder.joinpath("c.toml").write_text("# un fichier déjà là")
     assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.INVALID, "EXISTS")
-    assert (world.folder / "c.toml").read_text() == "# un fichier déjà là" and world.boards.list().total == 1
+    world.boards.create(NewBoard(id="d"))
+    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.INVALID, "CREATING")
+    world.sessions.archive("author-d")  # given up: it may be asked again
+    assert world.boards.create(NewBoard(id="d")).outcome == "started"
+
+
+def test_without_an_instance_no_board_is_created_or_edited(world):
+    bare = Boards(open_ledger(":memory:"), world.sessions, None)
+    assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
+    assert bare.sync() == Synced() and bare.list().unloaded == []
+    world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
+    bare_on_the_ledger = Boards(world.store._ledger, world.sessions, None)
+    assert bare_on_the_ledger.get("b").file.status == "missing" and bare_on_the_ledger.first("b") == "todo"
+    assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
+
+
+def test_a_definition_is_checked_without_a_board(world):
+    c = world.boards.check(TWO)
+    assert (c.name, c.start, c.states) == ("Deux", "todo", ["todo", "done"])
+    assert kind_of(lambda: world.boards.check("[board]\n")) == (Kind.INVALID, "DEFINITION")
 
 
 # ---- edit
 
 
 def test_an_edit_replaces_the_definition_in_the_file_and_the_ledger(world):
-    world.boards.create(NewBoard(id="b"))
+    world.define("b", starter("b"))
     edited = world.boards.edit("b", TWO)
     assert edited.name == "Deux" and [s.id for s in edited.states] == ["todo", "done"]
     assert (world.folder / "b.toml").read_text() == TWO and world.boards.get("b").definition == TWO
@@ -60,7 +84,7 @@ def test_an_edit_replaces_the_definition_in_the_file_and_the_ledger(world):
 
 
 def test_a_mistaken_edit_is_refused_and_changes_nothing(world):
-    world.boards.create(NewBoard(id="b", definition=TWO))
+    world.define("b", TWO)
     assert kind_of(lambda: world.boards.edit("b", TWO.replace('from = ["todo"]', 'from = ["nowhere"]'))) == (Kind.INVALID, "DEFINITION")
     assert (world.folder / "b.toml").read_text() == TWO
     assert kind_of(lambda: world.boards.edit("z", TWO)) == (Kind.NOT_FOUND, "UNKNOWN")
@@ -70,7 +94,7 @@ def test_a_mistaken_edit_is_refused_and_changes_nothing(world):
 
 
 def test_a_file_edited_by_hand_is_shown_beside_the_active_definition_until_the_pass_adopts_it(world):
-    world.boards.create(NewBoard(id="b", definition=TWO))
+    world.define("b", TWO)
     f = world.folder / "b.toml"
     f.write_text(TWO.replace("Deux", "Deux bis"))
     d = world.boards.get("b")
@@ -93,9 +117,9 @@ def test_a_board_is_found_by_its_id_only(world):
 
 
 def test_the_list_is_by_id_searched_and_paged(world):
-    world.boards.create(NewBoard(id="self", name="Auto-amélioration"))
-    world.boards.create(NewBoard(id="inklyne", name="Inklyne"))
-    world.boards.create(NewBoard(id="tempo", name="Tempo"))
+    world.add_board("self", "todo", name="Auto-amélioration")
+    world.add_board("inklyne", "todo", name="Inklyne")
+    world.add_board("tempo", "todo", name="Tempo")
     assert [b.id for b in world.boards.list().boards] == ["inklyne", "self", "tempo"]
     assert [b.id for b in world.boards.list(query="AUTO").boards] == ["self"]  # the name too, whatever the case
     assert [b.id for b in world.boards.list(query="tem").boards] == ["tempo"]  # and the id
@@ -130,7 +154,7 @@ def test_an_empty_folder_has_no_boards(world):
 
 
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
-    world.boards.create(NewBoard(id="b", definition=TWO))
+    world.define("b", TWO)
     assert world.boards.first("b") == "todo"
     world.boards.admit("b", Facts(state="todo"), "done")
     assert kind_of(lambda: world.boards.admit("b", Facts(state="done"), "nowhere")) == (Kind.INVALID, "STATE")
@@ -141,7 +165,7 @@ def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
 
 
 def test_the_first_message_to_the_master_starts_it_owned_by_the_board_and_briefed(world):
-    world.boards.create(NewBoard(id="b", definition=TWO + '[master]\nmodel = "opus"\ninstructions = "Veille."\n'))
+    world.define("b", TWO + '[master]\nmodel = "opus"\ninstructions = "Veille."\n')
     told = world.boards.tell("b", "Où en est-on ?")
     assert (told.outcome, told.name) == ("started", "master-b")
     s = world.sessions.get("master-b")
@@ -153,7 +177,7 @@ def test_the_first_message_to_the_master_starts_it_owned_by_the_board_and_briefe
 
 
 def test_the_next_messages_go_to_the_same_master_even_archived(world):
-    world.boards.create(NewBoard(id="b"))
+    world.define("b", starter("b"))
     world.boards.tell("b", "un")
     world.sessions.archive("master-b")
     told = world.boards.tell("b", "deux")
@@ -169,16 +193,17 @@ def test_a_master_is_told_only_for_a_board(world):
 # ---- wiring
 
 
-def test_the_folder_is_named_or_the_instances_or_the_runtimes(tmp_path):
-    bare = Settings(home=tmp_path, runtime=tmp_path / "runtime")
-    assert folder(bare) == tmp_path / "runtime" / "boards"
-    inst = Instance(folder=tmp_path / "inst", id="i", name="I", version="0.1.0")
-    assert folder(Settings(home=None, runtime=tmp_path / "r", instance=inst)) == tmp_path / "inst" / "boards"
-    assert folder(Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_BOARDS": str(tmp_path / "b")})) == tmp_path / "b"
-
-
-def test_wire_puts_the_master_in_the_instances_folder(world, tmp_path):
-    inst = Instance(folder=tmp_path, id="i", name="I", version="0.1.0")
+def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
+    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
     boards = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.sessions)
-    assert isinstance(boards, Boards) and boards.list().total == 0
-    assert BoardFiles(tmp_path / "boards").ids() == []
+    (tmp_path / "boards").mkdir()
+    (tmp_path / "boards" / "b.toml").write_text(TWO)
+    assert boards.sync().registered == ["b"] and boards.get("b").file.path == str(tmp_path / "boards" / "b.toml")
+    told = boards.create(NewBoard(id="c"))
+    assert world.sessions.get(told.name).session.cwd == str(tmp_path)
+    assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
+
+
+def test_wire_without_an_instance_has_no_folder(world, tmp_path):
+    bare = wire(open_ledger(":memory:"), Settings(home=tmp_path, runtime=tmp_path / "runtime"), world.sessions)
+    assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")

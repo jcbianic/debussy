@@ -14,8 +14,16 @@ possède les sessions de ses superviseurs. Cet ADR fixe la forme du fichier et l
 **D1. Le fichier d'un board est du TOML, `boards/<id>.toml` dans le dépôt de l'instance.** Son id est le nom du fichier. TOML et non
 YAML : la bibliothèque standard le lit (`tomllib`, sans dépendance), la définition de l'instance l'est déjà (`debussy.toml`), et sa
 grammaire ne laisse pas de place aux ambiguïtés de YAML (types implicites, indentation). Le Directeur l'édite à la main, depuis la
-console (la page du board, onglet « Définition ») ou par `debussy board edit`. Sans instance, le dossier est `<runtime>/boards` ;
-`DEBUSSY_BOARDS` le nomme.
+console (la page du board, onglet « Définition ») ou par `debussy board edit`. **Un board n'existe que dans une instance** (le
+Directeur, 2026-11-08) : sans instance, il n'y a pas de dossier des boards, rien ne se crée ni ne s'édite.
+
+**D1 bis. Créer un board, c'est demander à une session de l'écrire** (le Directeur, 2026-11-08 : « la session fait tout »). Le
+Directeur donne un id, un nom et ce que le board doit faire, en mots (console, `debussy board create`). Debussy démarre une session
+d'**auteur** dans le dépôt de l'instance : owner `board:<id>`, rôle `board-author`, nommée `author-<id>`, à qui il donne la grammaire,
+un exemple et la marche à suivre : écrire `boards/<id>.toml`, le vérifier (`debussy board check --file …`) jusqu'à ce qu'il passe, le
+commiter seul. Le board existe dès que son fichier est là et valide : la passe l'enregistre (D3). D'ici là, la liste des boards le
+montre « en création », avec sa session. Une deuxième demande pour le même id est refusée tant que sa session d'auteur n'est pas
+archivée.
 
 **D2. La grammaire est fermée.** Toute clé est connue, une clé inconnue est une erreur (une faute de frappe ne passe pas en silence) :
 
@@ -58,9 +66,9 @@ archivée. Rien n'est stocké sur le board : son master est trouvé parmi les se
 
 ## Ce qui est livré, ce qui suit
 
-Livré : la brique (`debussy board create|show|list|edit|tell|sync`, `/boards`, la page des boards avec sa recherche, la page d'un
-board avec ses colonnes de cartes à déplacer, l'éditeur de sa définition, son master dans le rail) ; les déplacements d'une carte
-jugés par son board.
+Livré : la brique (`debussy board create|check|show|list|edit|tell|sync`, `/boards`, la page des boards avec sa recherche et les boards
+en création, la demande d'un board à sa session d'auteur, la page d'un board avec ses colonnes de cartes à déplacer, l'éditeur de sa
+définition, son master dans le rail) ; les déplacements d'une carte jugés par son board.
 
 Suit : les artefacts, les verdicts et le graphe de cartes (les conditions `artifact`, `verdict`, `children` sont lues et vérifiées
 dès maintenant, mais tant que la carte n'a ni artefact, ni verdict, ni enfant, elles ne tiennent pas, ou pour `children`, toujours) ;

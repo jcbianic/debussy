@@ -17,7 +17,7 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 
 const procs = [];
-let tmp, aside, env, browser, page, errors;
+let tmp, aside, instance, env, browser, page, errors;
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
@@ -35,7 +35,8 @@ before(async () => {
   // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
   // `update check` à la place du vrai.
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
-  const instance = join(aside, "demo"), upstream = join(aside, "upstream");
+  instance = join(aside, "demo");
+  const upstream = join(aside, "upstream");
   mkdirSync(instance);
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   // Son board « self », un fichier de l'instance (boards/self.toml) : la passe du moteur l'enregistre au démarrage.
@@ -579,12 +580,26 @@ test("the boards page lists the instance's boards, says which files are none, an
   await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
 });
 
-test("creating a board lands on it: the starter's columns, empty", async () => {
+test("asking for a board starts its author session in the instance's repository, and the board is pending", async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
   await page.fill("[data-test=new-board-id]", "flux");
   await page.fill("[data-test=new-board-name]", "Le flux");
-  await page.click("button:has-text('Créer')");
+  await page.fill("[data-test=new-board-brief]", "Trois états : à faire, en cours, fait.");
+  await page.click("button:has-text('Demander')");
+  await page.waitForURL("**/sessions/author-flux");
+  await said("Trois états : à faire, en cours, fait.").first().waitFor();
+  await page.goto(`${BASE}/boards`);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— la session\s+author-flux\s+écrit son fichier/);
+});
+
+test("once its file is written, the pass registers the board: the starter's columns, empty", async () => {
+  // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
+  writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
+    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n');
+  await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
+  await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
   await page.waitForURL("**/boards/flux");
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);

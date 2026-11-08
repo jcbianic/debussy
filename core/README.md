@@ -11,7 +11,7 @@ brick and show what it returns; they hold no rule. How to run Debussy and its ch
       debussy/card/        the Card brick: model (pure) · store · service (`Cards`, asking its board) · views · `wire`
       debussy/schema.py    the one ledger (runtime/debussy.sqlite): its migrations, in order, across bricks
       debussy/build.py     the composition root: opens the ledger, calls each brick's `wire`; `Debussy`, `init_ledger`
-    cli/         `debussy-cli` (its wheel carries the console's sources, for an installed Debussy): `debussy start|stop|update [check|apply]|test`, `debussy instance show`, `debussy session tell|show|list|stop|archive|sweep`, `debussy board create|show|list|edit|tell|sync`, `debussy card create|show|list|state|delete`, `debussy whoami`
+    cli/         `debussy-cli` (its wheel carries the console's sources, for an installed Debussy): `debussy start|stop|update [check|apply]|test`, `debussy instance show`, `debussy session tell|show|list|stop|archive|sweep`, `debussy board create|check|show|list|edit|tell|sync`, `debussy card create|show|list|state|delete`, `debussy whoami`
     gateway/     `debussy-gateway`: FastAPI on 127.0.0.1:3151, a router per brick, the engine's pass every 2 s
     console/     Nuxt 4 + Nuxt UI: the shell in app/ (layout, sidebar, header, base components, all the CSS), a layer per brick in layers/
     tests/       the architecture (every brick whole and under the import contracts) and the extensions' template

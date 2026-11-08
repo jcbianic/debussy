@@ -1,13 +1,15 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what must hold for it to enter, its columns, its types of artifact, and its master, the session it owns that
-watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is `model`'s), which the Director edits;
-the ledger keeps that the board exists and its active definition, the last valid text of its file.
+watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is `model`'s): a session writes it when
+the Director asks for a board, and the Director edits it; the ledger keeps that the board exists and its active definition, the last
+valid text of its file. Boards live in an instance only.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
     from debussy.board import Boards, NewBoard, Facts
-    boards.create(NewBoard(id="livraison", name="Livraison"), caller)    # BoardView: its states, columns, master…
+    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
+    boards.check(text)                           # a definition read as a board, or its first mistake
     boards.get("livraison"); boards.list(query="livr")
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
@@ -18,16 +20,12 @@ another brick, an extension):
     SCHEMA_V1                           its table, an entry of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the grammar and the rules, pure), store.py (its table), files.py (the definitions' files),
-service.py (`Boards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
-
-DEBUSSY_BOARDS   the folder of the boards' files (default: the instance's `boards/`; without an instance, <runtime>/boards)"""
+service.py (`Boards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from debussy.board.files import BoardFiles
-from debussy.board.model import MASTER_ROLE, Facts
+from debussy.board.files import FOLDER, BoardFiles
+from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, Facts
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1
 from debussy.board.views import (
@@ -35,10 +33,12 @@ from debussy.board.views import (
     BoardDetail,
     BoardListing,
     BoardView,
+    Checked,
     ColumnView,
     FileView,
     MasterView,
     NewBoard,
+    Pending,
     StateView,
     Synced,
     Unloaded,
@@ -48,20 +48,17 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def folder(settings: Settings) -> Path:
-    """Where the boards' files are: `DEBUSSY_BOARDS`, else the instance's `boards/`, else the runtime's (Debussy running bare)."""
-    if named := settings.env.get("DEBUSSY_BOARDS"):
-        return Path(named)
-    return (settings.instance.folder if settings.instance else settings.runtime) / "boards"
-
-
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
-    """The brick on the ledger and its folder; a board's master works in the instance's folder."""
-    cwd = str(settings.instance.folder) if settings.instance else ""
-    return Boards(ledger, sessions, BoardFiles(folder(settings)), cwd=cwd)
+    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its sessions work too.
+    Without an instance, there is no folder: boards are read from the ledger, none is created or edited."""
+    inst = settings.instance
+    if inst is None:
+        return Boards(ledger, sessions, None)
+    return Boards(ledger, sessions, BoardFiles(inst.folder / FOLDER), cwd=str(inst.folder), instance=inst.name)
 
 
 __all__ = [
+    "AUTHOR_ROLE",
     "MASTER_ROLE",
     "SCHEMA_V1",
     "ArtifactTypeView",
@@ -70,14 +67,15 @@ __all__ = [
     "BoardListing",
     "BoardView",
     "Boards",
+    "Checked",
     "ColumnView",
     "Facts",
     "FileView",
     "MasterView",
     "NewBoard",
+    "Pending",
     "StateView",
     "Synced",
     "Unloaded",
-    "folder",
     "wire",
 ]

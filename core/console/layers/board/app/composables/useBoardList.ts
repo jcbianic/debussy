@@ -9,7 +9,8 @@ export function useBoardList(query: Ref<string> = ref("")) {
   const boards = computed(() => data.value?.boards ?? []);
   const total = computed(() => data.value?.total ?? 0);
   const unloaded = computed(() => data.value?.unloaded ?? []);
+  const pending = computed(() => data.value?.pending ?? []);
   /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
   const ready = asyncData.then(() => undefined);
-  return { ready, data, boards, total, unloaded, error, refresh };
+  return { ready, data, boards, total, unloaded, pending, error, refresh };
 }

@@ -1,8 +1,11 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
-    debussy board create --id ID [--name N | --file F] [--json]
-        a new board: its file (`boards/<id>.toml`) written from F, or from the starter with the name N, and its row in the ledger.
-        Prints `created <id> « <name> »`
+    debussy board create --id ID [--name N] [--brief B | --brief-file F] [--json]
+        a new board asked for, in an instance only: its author session starts in the instance's repository, writes
+        `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Prints
+        `creating <id>: <outcome> <session> run <n>`
+    debussy board check --file F [--json]
+        F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
         a board: its states (where a card is born, whence each is entered, what it takes), its columns, its file beside its active
         definition, its master; --definition prints the active definition's text
@@ -26,12 +29,12 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, BoardView, NewBoard, StateView
+from debussy.board import BoardDetail, BoardListing, Boards, BoardView, NewBoard, StateView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Boards: create one, read, list, edit its definition, tell its master.", no_args_is_help=True)
+app = typer.Typer(help="Boards: ask for one, check a definition, read, list, edit, tell its master.", no_args_is_help=True)
 
 Id = Annotated[str, typer.Option("--id", help="A board: its id, the name of its file.")]
 File = Annotated[Path | None, typer.Option("--file", help="The board's definition, a TOML file.")]
@@ -60,14 +63,25 @@ def board_text(b: BoardView) -> str:
 @guarded
 def create(
     id: Id = "",
-    name: Annotated[str, typer.Option(help="Its name, for the starter definition (default: the id).")] = "",
-    file: File = None,
+    name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
+    brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
+    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Create a board: its file and its row in the ledger."""
-    req = NewBoard.model_validate({"id": id, "name": name, "definition": _read(file) if file else ""})
+    """Ask for a board: a session writes its file in the instance's repository."""
+    req = NewBoard.model_validate({"id": id, "name": name, "brief": _read(brief_file) if brief_file else brief})
     debussy = wiring.debussy()
-    output(debussy.boards.create(req, caller_of(debussy)), as_json, lambda b: f"created {b.id} « {b.name} »")
+    told = debussy.boards.create(req, caller_of(debussy))
+    output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
+
+
+@app.command()
+@guarded
+def check(file: File = None, as_json: Json = False) -> None:
+    """Read a file as a board: its name and states, or its first mistake (exit 2)."""
+    if file is None:
+        raise invalid("FILE", "give --file")
+    output(Boards.check(_read(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
 
 
 @app.command()

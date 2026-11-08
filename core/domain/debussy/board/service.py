@@ -1,9 +1,12 @@
 """service: `Boards`, the deep module of the Board brick. Its files, its table and its master sit behind its verbs:
 
-  create(req, caller)       a new board: its file written (the definition given, or the starter), its row in the ledger
+  create(req, caller)       a new board asked for: a session (`board:<id>` owns it, role `board-author`) starts in the instance's
+                            repository, writes `boards/<id>.toml` from the Director's brief, checks it and commits it; the pass
+                            registers the board once its file is there. In an instance only.
+  check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
   get(key)                  a board: its active definition, its file beside it, the sessions it owns and its master among them
-  list(query=)              the boards, by id, and the files of the folder that are no board yet (and why)
+  list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
@@ -12,7 +15,8 @@ and, for the Card brick, which asks its card's board before it writes a state:
   first(board)              the state a card of the board is born in
   admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
 
-The file is what the Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
+Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
+Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
 mistake never leaves a board without its states. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE)."""
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ from functools import lru_cache
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.store import BoardEntry, BoardStore
-from debussy.board.views import BoardDetail, BoardListing, BoardView, FileView, NewBoard, Synced, Unloaded
+from debussy.board.views import BoardDetail, BoardListing, BoardView, Checked, FileView, NewBoard, Pending, Synced, Unloaded
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found
@@ -39,31 +43,49 @@ def _parsed(text: str) -> d.Definition:
 
 
 class Boards:
-    def __init__(self, ledger: Ledger, sessions: Sessions, files: BoardFiles, *, cwd: str = "", clock: Callable[[], str] = now):
-        self._store, self._sessions, self._files, self._cwd, self._clock = BoardStore(ledger), sessions, files, cwd, clock
+    def __init__(
+        self,
+        ledger: Ledger,
+        sessions: Sessions,
+        files: BoardFiles | None,
+        *,
+        cwd: str = "",
+        instance: str = "",
+        clock: Callable[[], str] = now,
+    ):
+        """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
+        sessions work; `instance`: its name."""
+        self._store, self._sessions, self._files, self._clock = BoardStore(ledger), sessions, files, clock
+        self._cwd, self._instance = cwd, instance
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardView:
-        id = d.checked_id(req.id)
-        text = req.definition if req.definition.strip() else d.starter(req.name.strip() or id)
+    def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
+        """A board asked for: its author session starts in the instance's repository, told what to write. The board exists once its
+        file is there and valid (the pass registers it); until then the list shows it as pending."""
+        id, files = d.checked_id(req.id), self._folder()
+        name = req.name.strip() or id
+        with self._lock:
+            if self._store.board(id) is not None or files.read(id) is not None:
+                raise invalid("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
+            if authors := self._authors(id):
+                raise invalid("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
+            start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
+            prompt = d.author_prompt(id, name, req.brief, self._instance)
+            return self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)
+
+    @staticmethod
+    def check(text: str) -> Checked:
         x = d.parse(text)
-        with self._lock, self._store.transaction():
-            if self._store.board(id) is not None or self._files.read(id) is not None:
-                raise invalid("EXISTS", f"le board {id} existe déjà ({self._files.path(id)})")
-            at = self._clock()
-            b = BoardEntry(id, x.name, text, at, at, caller)
-            self._store.add(b)
-            self._files.write(id, text)
-            return BoardView.of(b, x)
+        return Checked(name=x.name, start=x.start, states=[s.id for s in x.states])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
-        x = d.parse(text)
+        x, files = d.parse(text), self._folder()
         with self._lock, self._store.transaction():
             b = self._need(key)
-            self._files.write(b.id, text)
+            files.write(b.id, text)
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             return BoardView.of(self._need(key), x)
@@ -86,6 +108,8 @@ class Boards:
         caller = engine("sweep")
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
+        if self._files is None:
+            return Synced()
         with self._lock, self._store.transaction():
             for id in self._files.ids():
                 text, b = self._files.read(id), self._store.board(id) if d.ID.fullmatch(id) else None
@@ -120,15 +144,21 @@ class Boards:
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
-        `offset` skipped; `total` says how many match. `unloaded`: the files of the folder that are no board (yet), and why."""
+        `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
+        registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"limit and offset are counts of boards: {limit}, {offset}")
         with self._lock:
-            found = self._store.listed(query=query, limit=limit, offset=offset)
+            found, known = self._store.listed(query=query, limit=limit, offset=offset), self._store.ids()
             return BoardListing(
                 boards=[BoardView.of(b, _parsed(b.definition)) for b in found],
                 total=self._store.counted(query=query),
                 unloaded=self._unloaded(),
+                pending=[
+                    Pending(id=board, session=s.name, status=s.status)
+                    for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
+                    if (board := s.owner.removeprefix("board:")) not in known
+                ],
             )
 
     def first(self, board: str) -> str:
@@ -147,6 +177,17 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
+    def _folder(self) -> BoardFiles:
+        if self._files is None:
+            raise not_found(
+                "NO_INSTANCE", "Debussy tourne pour aucune instance : un board est un fichier d'une instance (boards/<id>.toml)"
+            )
+        return self._files
+
+    def _authors(self, id: str) -> builtins.list[SessionView]:
+        """The sessions writing the board `id`, not archived."""
+        return self._sessions.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).sessions
+
     def _owned(self, id: str) -> builtins.list[SessionView]:
         return self._sessions.list(owner=f"board:{id}", archived=None).sessions
 
@@ -157,6 +198,8 @@ class Boards:
         return masters[0] if masters else None
 
     def _file(self, b: BoardEntry) -> FileView:
+        if self._files is None:
+            return FileView(path="", status="missing")
         path, text = str(self._files.path(b.id)), self._files.read(b.id)
         if text is None:
             return FileView(path=path, status="missing")
@@ -169,6 +212,8 @@ class Boards:
         return FileView(path=path, status="changed", text=text)
 
     def _unloaded(self) -> builtins.list[Unloaded]:
+        if self._files is None:
+            return []
         known, found = self._store.ids(), []
         for id in self._files.ids():
             if id in known:

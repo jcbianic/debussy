@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import BoardFiles, Boards, NewBoard
+from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
 from debussy.card import Cards
 from debussy.schema import open_ledger
@@ -41,16 +41,22 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
-        self.boards = Boards(ledger, self.sessions, BoardFiles(self.folder), clock=clock)
+        self.boards = Boards(ledger, self.sessions, BoardFiles(self.folder), cwd=str(self.folder.parent), instance="Test", clock=clock)
         self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.updates = Updates("https://example.org/debussy.git", running="0.0.0", tags=lambda url: self.published, clock=clock)
         self.debussy = Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, updates=self.updates)
 
+    def define(self, id, text):
+        """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / f"{id}.toml").write_text(text)
+        self.boards.sync()
+        return self.boards.get(id).board
+
     def add_board(self, id, *states, name=""):
         """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""
-        toml = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
-        return self.boards.create(NewBoard(id=id, definition=toml))
+        return self.define(id, f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states))
 
     @property
     def store(self):

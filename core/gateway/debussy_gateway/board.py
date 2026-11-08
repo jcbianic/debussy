@@ -1,7 +1,9 @@
 """board: the Board brick over HTTP. Each route parses, calls `Boards`, returns its view; the director is the caller.
 
-GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, and the files that are no board
-POST   /boards                       {id, name?, definition?}  create (201): its file, from the definition or the starter
+GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
+                                     files that are no board
+POST   /boards                       {id, name?, brief?}  a board asked for (201): its author session starts in the instance's
+                                     repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition, its file beside it, its master and the sessions it owns
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
@@ -32,8 +34,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
         return bricks().boards.list(query=q, limit=limit, offset=offset)
 
-    @r.post("", response_model=BoardView, status_code=201)
-    def create_board(body: NewBoard) -> BoardView:
+    @r.post("", response_model=Told, status_code=201)
+    def create_board(body: NewBoard) -> Told:
         return bricks().boards.create(body, DIRECTOR)
 
     @r.get("/{id}", response_model=BoardDetail)

@@ -17,13 +17,15 @@ export interface BoardFile { path: string; status: BoardFileStatus; problem: str
 export interface BoardSession { id: string; name: string; status: string; title: string; role: string; archived: boolean; started_at: string }
 export interface BoardDetail { board: BoardView; definition: string; file: BoardFile; master: BoardSession | null; sessions: BoardSession[] }
 export interface BoardUnloaded { id: string; path: string; problem: string }
-export interface BoardListing { boards: BoardView[]; total: number; unloaded: BoardUnloaded[] }
-/** Le formulaire de création d'un board, et ce que la passerelle en reçoit (POST /boards). */
-export interface NewBoard { id: string; name: string; definition: string }
+/** Un board en création : la session qui écrit son fichier, jusqu'à ce que la passe l'enregistre. */
+export interface BoardPending { id: string; session: string; status: string }
+export interface BoardListing { boards: BoardView[]; total: number; unloaded: BoardUnloaded[]; pending: BoardPending[] }
+/** Le formulaire d'un nouveau board, et ce que la passerelle en reçoit (POST /boards) : une session écrit son fichier à partir de là. */
+export interface NewBoard { id: string; name: string; brief: string }
 /** Une carte posée sur le board, telle que la passerelle la donne (GET /cards?board=) : les champs que le board montre. */
 export interface BoardCard { id: number; title: string; state: string; updated_at: string }
 export interface BoardCards { cards: BoardCard[]; total: number }
-/** Ce que la passerelle répond quand on parle au master du board. */
+/** Ce que la passerelle répond quand on demande un board (sa session d'auteur) ou qu'on parle à son master. */
 export interface BoardTold { outcome: string; session: string; name: string; why?: string }
 
 /** Un état du board dans sa colonne, avec les cartes qui y sont. */
@@ -32,13 +34,13 @@ export interface BoardLaneColumn { id: string; label: string; lanes: BoardLane[]
 
 const BOARD_ID = /^[a-z0-9][a-z0-9._-]{0,39}$/;
 
-export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", definition: "" });
+export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "" });
 
 /** Un id de board bien formé suffit : il nomme son fichier. */
 export const canCreateBoard = (f: NewBoard) => BOARD_ID.test(f.id.trim());
 
-/** Ce que la passerelle reçoit : les champs taillés (la définition telle quelle, sauf vide). */
-export const toBoardRequest = (f: NewBoard): NewBoard => ({ id: f.id.trim(), name: f.name.trim(), definition: f.definition.trim() ? f.definition : "" });
+/** Ce que la passerelle reçoit : les champs taillés. */
+export const toBoardRequest = (f: NewBoard): NewBoard => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
 
 /** Les colonnes du board, chacune avec ses états dans l'ordre, et dans chaque état ses cartes (les plus récentes d'abord). */
 export function boardColumns(board: BoardView, cards: readonly BoardCard[]): BoardLaneColumn[] {
