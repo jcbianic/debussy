@@ -104,7 +104,7 @@ push. [`AGENTS.md`](AGENTS.md) says how to work on the repository, for agents an
 
 ## Reading the design
 
-- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the words (session, run, brick, card, thread, owner…). The source of the vocabulary.
+- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the words (brick, ledger, edge, session, run, owner, thread…). The source of the vocabulary.
 - [`docs/adr/`](docs/adr/): the decisions. **0011** the `debussy` CLI, **0012** the ledger, **0013** the session module, **0014** the
   layout of `core/` (bricks and edges, and how to add a brick).
 - [`docs/operating/session-module.md`](docs/operating/session-module.md) and [`architecture.md`](docs/operating/architecture.md):
