@@ -220,8 +220,9 @@ class Capacity(BaseModel):
 
 
 class Listing(BaseModel):
-    sessions: list[SessionView]
+    sessions: list[SessionView]  # the page asked for
     capacity: Capacity
+    total: int = 0  # how many sessions match, whatever the page
 
 
 class Told(BaseModel):

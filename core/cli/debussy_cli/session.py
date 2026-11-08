@@ -119,11 +119,15 @@ def show(
 @guarded
 def list_(
     every: Annotated[bool, typer.Option("-a", "--all", help="Archived sessions too.")] = False,
-    status: Annotated[str, typer.Option(help="Only this status: " + "|".join(STATUSES) + ".")] = "",
+    status: Annotated[str, typer.Option(help="Only this status: " + "|".join(STATUSES) + ", or a group: ongoing|ended.")] = "",
     owner: Annotated[str, typer.Option(help=f"Only this owner: {OWNER}.")] = "",
     role: Annotated[str, typer.Option(help="Only this role.")] = "",
     thread: Annotated[str, typer.Option(help="Only this thread.")] = "",
+    query: Annotated[
+        str, typer.Option("--query", "-q", help="Only the sessions whose name, id, folder, role, thread or owner contains this text.")
+    ] = "",
     limit: Annotated[int, typer.Option(min=0, help="At most N sessions (0: all).")] = 0,
+    offset: Annotated[int, typer.Option(min=0, help="Skip the first N sessions.")] = 0,
     as_json: Json = False,
 ) -> None:
     """The sessions not archived, newest first, with the capacity."""
@@ -135,11 +139,18 @@ def list_(
             f" runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" + ("  archived" if s.archived else "")
             for s in listing.sessions
         ]
-        return "\n".join([*rows, f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")])
+        page = [f"-- showing {len(listing.sessions)} of {listing.total}"] if len(listing.sessions) != listing.total else []
+        return "\n".join(
+            [*rows, *page, f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")]
+        )
 
     sessions = wiring.debussy().sessions
     output(
-        sessions.list(status=status, owner=owner, role=role, thread=thread, archived=None if every else False, limit=limit), as_json, text
+        sessions.list(
+            status=status, owner=owner, role=role, thread=thread, archived=None if every else False, query=query, limit=limit, offset=offset
+        ),
+        as_json,
+        text,
     )
 
 

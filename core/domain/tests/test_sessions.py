@@ -436,3 +436,36 @@ def test_get_full_says_where_the_session_works(world, tmp_path):
 
     tell(world, "beta", "x", Start(cwd="/not/a/repo"))
     assert world.sessions.get("beta", full=True).workspace.repo == ""
+
+
+# ---- list: a page, a search, status groups, and how many there are
+
+
+def test_list_pages_and_says_how_many_there_are(world):
+    for n in "abcde":
+        tell(world, n, "x", START)
+    page = world.sessions.list(limit=2, offset=2)
+    assert [s.name for s in page.sessions] == ["c", "b"] and page.total == 5
+    assert world.sessions.list().total == 5 and world.sessions.list(limit=2).total == 5
+    assert kind_of(lambda: world.sessions.list(limit=-1)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: world.sessions.list(offset=-1)) == (Kind.INVALID, "PAGE")
+
+
+def test_list_searches_and_total_counts_the_matches(world):
+    tell(world, "alpha", "x", Start(cwd="/work/inklyne"))
+    tell(world, "beta", "x", START)
+    found = world.sessions.list(query="inklyne")
+    assert [s.name for s in found.sessions] == ["alpha"] and found.total == 1
+
+
+def test_list_status_is_a_status_or_a_group(world):
+    a = tell(world, "a", "x", START)
+    tell(world, "b", "x", START)
+    c = tell(world, "c", "x", START)
+    settle(world, a)
+    world.sessions.stop("c")
+    world.agent.finish(c.run)  # c was stopped: it stays stopped
+    assert sorted(s.name for s in world.sessions.list(status="ongoing").sessions) == ["b"]
+    assert sorted(s.name for s in world.sessions.list(status="ended").sessions) == ["a", "c"]
+    assert world.sessions.list(status="ended").total == 2
+    assert [s.name for s in world.sessions.list(status="done").sessions] == ["a"]

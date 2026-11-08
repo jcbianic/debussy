@@ -184,3 +184,18 @@ def test_detail_is_light_unless_full_is_asked(world):
     assert full["runs"][0]["tools"][0]["name"] == "Read" and full["runs"][0]["tools"][0]["output"] == "42 lignes"
     assert full["changes"][0]["path"] == "/w/a.py" and (full["changes"][0]["added"], full["changes"][0]["removed"]) == (1, 1)
     assert full["context"] == {"used": 1000, "window": 200_000} and full["workspace"]["cwd"] == "/w"
+
+
+def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
+    c = client(world)
+    for n in "abcde":
+        c.post("/sessions", json={"name": n, "text": "x", "start": {"cwd": f"/work/{n}"}})
+    page = c.get("/sessions", params={"limit": 2, "offset": 2}).json()
+    assert [s["name"] for s in page["sessions"]] == ["c", "b"] and page["total"] == 5
+    assert c.get("/sessions", params={"q": "/work/d"}).json()["total"] == 1
+    assert c.get("/sessions", params={"status": "ongoing"}).json()["total"] == 5
+    assert c.get("/sessions", params={"status": "ended"}).json()["total"] == 0
+    assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
+    assert c.get("/sessions", params={"limit": -1}).status_code == 422
+    assert c.get("/sessions", params={"limit": 500}).status_code == 422  # a page is never the whole ledger
+    assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
