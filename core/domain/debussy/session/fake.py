@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
-from debussy.session.trace import Call, Edit, Init, Trace, Usage
+from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
 
 @dataclass
@@ -44,7 +44,7 @@ class FakeAgent:
         run = self._runs.get(ref.run)
         if run is None:  # a run this fake never started: a process of an earlier life, gone
             return Events(alive=False)
-        trace = Trace(
+        trace = RunTrace(
             says=tuple(s.text for s in run.steps if s.kind == "say"),
             calls=tuple(run.calls),
             edits=tuple(run.edits),

@@ -1,14 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FLAT_MAX, buildChat, currentRun, isCompact, toolIcon, toolSummary } from "./chat.ts";
-import type { Detail, MessageView, RunView, SessionView, ToolView } from "./sessions.ts";
+import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
 const run = (n: number, o: Partial<RunView> = {}): RunView => ({
-  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", says: [], tools: [], ...o,
+  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", ...o,
 });
-const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", body, state: "delivered", run: "", ...o });
-const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, workspace: null, changes: [], skills: [], connectors: [], access: null, context: null });
+const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body, state: "delivered", run: "", ...o });
+const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, steps: [] });
+const traced = (runs: TracedRun[]): Trace => ({
+  session: session.id, runs, workspace: { repo: "", branch: "", cwd: "", linked: false }, changes: [], skills: [], connectors: [], access: null, context: null,
+});
 const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok });
 
 test("a series of tools is summed up by name, in order of first appearance", () => {
@@ -28,12 +31,20 @@ test("a run that is starting or running is live, the others are not", () => {
   assert.equal(chat.runs[1]?.end, null);
 });
 
-test("every run keeps its own tools, their outputs and what it said on the way", () => {
-  const first = run(1, { says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)] });
-  const chat = buildChat(detail([first, run(2, { tools: [tool("Edit", "/w/a.py")] })], []));
+test("every run keeps its own tools, their outputs and what it said on the way, from the trace", () => {
+  const trace = traced([
+    { id: "r1", n: 1, says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)] },
+    { id: "r2", n: 2, says: [], tools: [tool("Edit", "/w/a.py")] },
+  ]);
+  const chat = buildChat(detail([run(1), run(2)], []), trace);
   assert.deepEqual(chat.runs[0]?.tools.map((t) => [t.name, t.output, t.ok]), [["Read", "42 lignes", true], ["Bash", "boom", false]]);
   assert.deepEqual(chat.runs[0]?.says, ["je lis"]);
   assert.deepEqual(chat.runs[1]?.tools.map((t) => t.name), ["Edit"]);
+});
+
+test("before the trace is read, a run has said nothing and called nothing yet", () => {
+  const chat = buildChat(detail([run(1)], []));
+  assert.deepEqual([chat.runs[0]?.says, chat.runs[0]?.tools], [[], []]);
 });
 
 test("a run stopped without a result answers with the stop and its reason", () => {

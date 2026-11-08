@@ -1,17 +1,22 @@
 """views: the requests and the views of the Session brick, as pydantic models: what crosses its interface. The CLI prints them,
-the gateway serves them as JSON, the console mirrors them (`core/console/layers/session/app/utils/sessions.ts`). A malformed request
-is a `pydantic.ValidationError` (the edges make it exit 2, HTTP 422), before the brick is reached."""
+the gateway serves them as JSON, the console reads them through the types generated from the gateway's OpenAPI. A malformed request
+is a `pydantic.ValidationError` (the edges make it exit 2, HTTP 422), before the brick is reached.
+
+A party (an owner, a requester, a message's sender) is two fields everywhere, `x` and `x_name`: its key, what a link follows and a
+filter matches (`model.key`: a session by its id, `director`, `ticket:12`…), and what a person reads (`model.shown`)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from debussy.kernel.views import View
 from debussy.session import model as d
 from debussy.session import tree as t
 from debussy.session.model import Effort, Listed, Message, MessageState, Run, RunStatus, SessionStatus
-from debussy.session.trace import Digest, Trace
+from debussy.session.trace import Digest, RunTrace
 from debussy.session.workspace import Workspace
 
 
@@ -24,7 +29,7 @@ class Start(BaseModel):
     role: str = ""  # free text until the Agent brick defines roles
     title: str = ""  # what the session is for, in a few words, for a human
     thread: str = ""
-    owner: str = ""  # director | external | session:<name> | card:<id> | board:<id>; empty: derived from the caller
+    owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
 
     @field_validator("owner")
     @classmethod
@@ -40,14 +45,14 @@ class Tell(BaseModel):
     start: Start | None = None
 
 
-class ToolView(BaseModel):
+class ToolView(View):
     name: str
     arg: str = ""
     output: str = ""
     ok: bool = True
 
 
-class RunView(BaseModel):
+class RunView(View):
     id: str
     n: int
     status: RunStatus
@@ -57,11 +62,9 @@ class RunView(BaseModel):
     turns: int | None = None
     result: str = ""
     stop_reason: str = ""
-    says: list[str] = []  # in `get(full=True)` only: what the run said on the way, and the tools it called
-    tools: list[ToolView] = []
 
     @classmethod
-    def of(cls, r: Run, trace: Trace | None = None) -> RunView:
+    def of(cls, r: Run) -> RunView:
         return cls(
             id=r.id,
             n=r.n,
@@ -72,37 +75,38 @@ class RunView(BaseModel):
             turns=r.turns,
             result=r.result,
             stop_reason=r.stop_reason,
-            says=list(trace.says) if trace else [],
-            tools=[ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok) for c in trace.calls] if trace else [],
         )
 
 
-class MessageView(BaseModel):
+class MessageView(View):
     id: int | None
     at: str
-    sender: str
+    sender: str  # its key: a session's id, `director`, `engine:sweep`
+    sender_name: str
     body: str
     state: MessageState
     run: str = ""
 
     @classmethod
-    def of(cls, m: Message) -> MessageView:
-        return cls(id=m.id, at=m.at, sender=m.sender, body=m.body, state=m.state, run=m.run)
+    def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
+        return cls(id=m.id, at=m.at, sender=d.key(m.by), sender_name=d.shown(m.by, names), body=m.body, state=m.state, run=m.run)
 
 
-class StepView(BaseModel):
+class StepView(View):
     kind: str
     text: str
 
 
-class SessionView(BaseModel):
+class SessionView(View):
     id: str
     name: str
     status: SessionStatus
     started_at: str
     ended_at: str | None = None
     owner: str = "director"
+    owner_name: str = "director"
     requester: str = "director"
+    requester_name: str = "director"
     role: str = ""
     title: str = ""
     thread: str = ""
@@ -125,8 +129,10 @@ class SessionView(BaseModel):
             status=s.status,
             started_at=s.started_at,
             ended_at=s.ended_at,
-            owner=d.label(s.owner.kind, s.owner.ref, x.owner_name),
-            requester=d.label(s.requester.kind, s.requester.ref, x.requester_name),
+            owner=d.key(s.owner),
+            owner_name=d.shown(s.owner, {s.owner.ref: x.owner_name} if x.owner_name else {}),
+            requester=d.key(s.requester),
+            requester_name=d.shown(s.requester, {s.requester.ref: x.requester_name} if x.requester_name else {}),
             role=s.role,
             title=s.title,
             thread=s.thread,
@@ -142,57 +148,72 @@ class SessionView(BaseModel):
         )
 
 
-class WorkspaceView(BaseModel):
+class Detail(View):
+    session: SessionView
+    runs: list[RunView]
+    messages: list[MessageView]
+    steps: list[StepView] = []
+
+
+class WorkspaceView(View):
     repo: str = ""
     branch: str = ""
     cwd: str = ""
     linked: bool = False
 
 
-class ChangeView(BaseModel):
+class ChangeView(View):
     path: str
-    kind: str  # edit | write
+    kind: Literal["edit", "write"]
     added: int
     removed: int
     run: int
     diff: list[str]
 
 
-class SkillView(BaseModel):
+class SkillView(View):
     name: str
     count: int
     runs: list[int]
 
 
-class ConnectorView(BaseModel):
+class ConnectorView(View):
     name: str
     status: str
     calls: int
 
 
-class ToolCount(BaseModel):
+class ToolCount(View):
     name: str
     uses: int
 
 
-class AccessView(BaseModel):
+class AccessView(View):
     mode: str
     tools: list[ToolCount]
 
 
-class ContextView(BaseModel):
+class ContextView(View):
     used: int
     window: int
 
 
-class Detail(BaseModel):
-    session: SessionView
-    runs: list[RunView]
-    messages: list[MessageView]
-    steps: list[StepView] = []
-    # `get(full=True)` only: where it works, what its runs did and added up to (the files changed, the skills, the tools, the connectors,
-    # the permission mode, how full the context is)
-    workspace: WorkspaceView | None = None
+class TracedRun(View):
+    """What one run did on the way: what it said, and the tools it called (with what they answered)."""
+
+    id: str
+    n: int
+    says: list[str]
+    tools: list[ToolView]
+
+
+class Trace(View):
+    """What a session's runs did, read from their streams (`Sessions.trace`): each run's words and tools, and what they add up to:
+    where it works, the files changed, the skills, the connectors, the permission mode and the tools, how full the context is."""
+
+    session: str
+    runs: list[TracedRun]
+    workspace: WorkspaceView
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []
@@ -200,32 +221,42 @@ class Detail(BaseModel):
     context: ContextView | None = None
 
     @classmethod
-    def traced(cls, base: Detail, workspace: Workspace, digest: Digest) -> Detail:
-        """`base` with the full trace: the workspace and what the runs add up to."""
-        return base.model_copy(
-            update={
-                "workspace": WorkspaceView(repo=workspace.repo, branch=workspace.branch, cwd=workspace.cwd, linked=workspace.linked),
-                "changes": [
-                    ChangeView(path=c.path, kind=c.kind, added=c.add, removed=c.dele, run=c.run, diff=list(c.diff)) for c in digest.changes
-                ],
-                "skills": [SkillView(name=s.name, count=s.count, runs=list(s.runs)) for s in digest.skills],
-                "connectors": [ConnectorView(name=c.name, status=c.status, calls=c.calls) for c in digest.connectors],
-                "access": AccessView(mode=digest.mode, tools=[ToolCount(name=n, uses=u) for n, u in digest.tools])
-                if digest.mode or digest.tools
-                else None,
-                "context": ContextView(used=digest.usage.used, window=digest.usage.window) if digest.usage.used else None,
-            }
+    def of(cls, session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Workspace, digest: Digest) -> Trace:
+        return cls(
+            session=session,
+            runs=[
+                TracedRun(
+                    id=r.id,
+                    n=r.n,
+                    says=list(rt.says),
+                    tools=[ToolView(name=c.name, arg=c.arg, output=c.output, ok=c.ok) for c in rt.calls],
+                )
+                for r, rt in runs
+            ],
+            workspace=WorkspaceView(repo=workspace.repo, branch=workspace.branch, cwd=workspace.cwd, linked=workspace.linked),
+            changes=[
+                ChangeView(
+                    path=c.path, kind="write" if c.kind == "write" else "edit", added=c.add, removed=c.dele, run=c.run, diff=list(c.diff)
+                )
+                for c in digest.changes
+            ],
+            skills=[SkillView(name=s.name, count=s.count, runs=list(s.runs)) for s in digest.skills],
+            connectors=[ConnectorView(name=c.name, status=c.status, calls=c.calls) for c in digest.connectors],
+            access=AccessView(mode=digest.mode, tools=[ToolCount(name=n, uses=u) for n, u in digest.tools])
+            if digest.mode or digest.tools
+            else None,
+            context=ContextView(used=digest.usage.used, window=digest.usage.window) if digest.usage.used else None,
         )
 
 
-class Capacity(BaseModel):
+class Capacity(View):
     running: int
     cap: int
     waiting: int
     paused: bool = False
 
 
-class Summary(BaseModel):
+class Summary(View):
     """The state of the sessions, whatever a list narrows: how many not archived are in each status, what the runs of the last day
     and of the last week cost."""
 
@@ -234,14 +265,14 @@ class Summary(BaseModel):
     spent_week: float = 0.0
 
 
-class Listing(BaseModel):
+class Listing(View):
     sessions: list[SessionView]  # the page asked for
     capacity: Capacity
     total: int = 0  # how many sessions match, whatever the page
     summary: Summary = Summary()
 
 
-class Told(BaseModel):
+class Told(View):
     outcome: Literal["started", "resumed", "queued", "held"]
     session: str
     name: str
@@ -250,41 +281,41 @@ class Told(BaseModel):
     why: str = ""
 
 
-class Stopped(BaseModel):
+class Stopped(View):
     session: str
     name: str
     killed: str = ""  # the run stopped, if one was going
 
 
-class Archived(BaseModel):
+class Archived(View):
     session: str
     name: str
     archived_at: str
 
 
-class Swept(BaseModel):
+class Swept(View):
     settled: int = 0
     delivered: int = 0
 
 
-class TreeRun(BaseModel):
+class TreeRun(View):
     n: int
-    status: str
+    status: RunStatus
     started_at: str
     ended_at: str | None = None
     cost_usd: float | None = None
     result: str = ""
 
 
-class TreeNode(BaseModel):
-    """A session of the tree. `owner` is the id of its owner session, else the owner as a word (`director`, `card:12`); `owner_name` is
-    what to show."""
+class TreeNode(View):
+    """A session of the tree. `owner` is its owner's key (the owner session's id, `director`…), `owner_name` what to show; `link` the
+    index in `Tree.links` of the link to its owner, when its owner is in the tree."""
 
     id: str
     name: str
     title: str = ""
     role: str = ""
-    status: str
+    status: SessionStatus
     archived: bool = False
     owner: str
     owner_name: str
@@ -293,11 +324,13 @@ class TreeNode(BaseModel):
     ended_at: str | None = None
     cost_usd: float = 0.0
     runs: list[TreeRun] = []
+    link: int | None = None
 
 
-class TreeMessage(BaseModel):
-    """Something told to a session of the tree, word for word. `sender` is a session id or a word (`director`, an engine entry);
-    `sender_run` the run of that session live when it was said (deduced, not stored); `run` the run that read it (None while pending)."""
+class TreeMessage(View):
+    """Something told to a session of the tree, word for word. `sender` is its sender's key (a session's id, `director`, an engine
+    entry); `sender_run` the run of that session live when it was said (deduced, not stored); `run` the run that read it (None while
+    pending); `link` the index in `Tree.links` of the link it belongs to (None: said outside any link)."""
 
     id: int
     at: str
@@ -306,18 +339,41 @@ class TreeMessage(BaseModel):
     sender_run: int | None = None
     session: str
     run: int | None = None
-    state: str
+    state: MessageState
     delivered_at: str | None = None
     body: str
+    link: int | None = None
 
 
-class Tree(BaseModel):
-    """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it."""
+class TreeLinkStep(View):
+    """One step of a link: a message (`message`, its id in `Tree.messages`) or the result of a run of the sub-session (`run`, its n)."""
+
+    at: str
+    message: int | None = None
+    run: int | None = None
+
+
+class TreeLink(View):
+    """What a sub-session (`session`) and its owner (`owner`) said to each other, in order: the messages both ways and the results of
+    the sub-session's runs. `down` counts the messages from the owner, `up` those to it, `results` the runs that ended with a result."""
+
+    owner: str
+    session: str
+    steps: list[TreeLinkStep]
+    down: int
+    up: int
+    results: int
+
+
+class Tree(View):
+    """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it; `links`
+    in the tree's order, one per sub-session whose owner is in the tree."""
 
     root: str
     focus: str
     sessions: list[TreeNode]
     messages: list[TreeMessage]
+    links: list[TreeLink]
     partial: bool = False
 
     @classmethod
@@ -343,6 +399,7 @@ class Tree(BaseModel):
                         TreeRun(n=r.n, status=r.status, started_at=r.started_at, ended_at=r.ended_at, cost_usd=r.cost_usd, result=r.result)
                         for r in b.runs
                     ],
+                    link=b.link,
                 )
                 for b in f.branches
             ],
@@ -358,11 +415,20 @@ class Tree(BaseModel):
                     state=x.message.state,
                     delivered_at=x.message.delivered_at,
                     body=x.message.body,
+                    link=x.link,
                 )
                 for x in f.said
             ],
+            links=[
+                TreeLink(
+                    owner=k.owner,
+                    session=k.session,
+                    steps=[TreeLinkStep(at=x.at, message=x.message, run=x.run) for x in k.steps],
+                    down=k.down,
+                    up=k.up,
+                    results=k.results,
+                )
+                for k in f.links
+            ],
             partial=f.partial,
         )
-
-
-STATUSES = d.SESSION_STATUSES

@@ -7,6 +7,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 from __future__ import annotations
 
 import importlib
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -69,3 +70,34 @@ def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     for brick in bricks():
         pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
+
+
+# Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its
+# screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`; the tests use a made-up kind (`ticket:12`).
+ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
+
+
+def session_files() -> list[Path]:
+    """Every file of the Session brick, in its four places, with its own tests (the edges' test files test every brick and the
+    composition root together: they are not Session's)."""
+    found = [*(DOMAIN / "session").rglob("*.py"), CLI / "session.py", GATEWAY / "session.py"]
+    found += [p for p in (CORE / "console" / "layers" / "session").rglob("*") if p.is_file()]
+    found += [*(CORE / "domain" / "tests").glob("test_session*.py"), CORE / "domain" / "tests" / "test_agent_runner_contract.py"]
+    return [p for p in found if "__pycache__" not in p.parts]
+
+
+def test_session_names_no_brick_above_it():
+    # A migration already shipped is history, never edited (AGENTS.md): the first one named them, the third undoes it.
+    shipped = set(importlib.import_module("debussy.session").SCHEMA_V1.splitlines())
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in session_files()
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := ABOVE_SESSION.search(line)) and line not in shipped
+    ]
+    assert not named, "Session names a brick above it (ADR 0016):\n" + "\n".join(named)
+
+
+def test_the_guard_bites():
+    assert ABOVE_SESSION.search('owner="card:12"') and ABOVE_SESSION.search("une Carte") and ABOVE_SESSION.search("the Board")
+    assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard")

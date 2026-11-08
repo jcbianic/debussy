@@ -83,13 +83,13 @@ test("the list is « filtered » only when a search, a status or the archived re
 });
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
-  id: `id-${name}`, name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", requester: "director", role: "", thread: "",
+  id: `id-${name}`, name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
   cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, sub_sessions: 0, archived: false, title: "", archived_reason: "", ...o,
 });
 
 test("the tree: each root, then the sub-sessions of the open ones under it, one step further", () => {
   const roots = [v("a", { sub_sessions: 2 }), v("b", { sub_sessions: 1 })];
-  const subs = { "id-a": [v("a1", { sub_sessions: 1, owner: "session:a" }), v("a2", { owner: "session:a" })], "id-a1": [v("a1x", { owner: "session:a1" })], "id-b": [v("b1")] };
+  const subs = { "id-a": [v("a1", { sub_sessions: 1, owner: "id-a", owner_name: "a" }), v("a2", { owner: "id-a", owner_name: "a" })], "id-a1": [v("a1x", { owner: "id-a1", owner_name: "a1" })], "id-b": [v("b1")] };
   const rows = (open: string[]) => treeRows(roots, subs, new Set(open)).map((r) => `${"  ".repeat(r.depth)}${r.session.name}${r.open ? " -" : ""}`);
   assert.deepEqual(rows([]), ["a", "b"]);
   assert.deepEqual(rows(["id-a", "id-a1"]), ["a -", "  a1 -", "    a1x", "  a2", "b"]);
@@ -99,8 +99,8 @@ test("the tree: each root, then the sub-sessions of the open ones under it, one 
 });
 
 test("flat, a sub-session says whose sub-session it is", () => {
-  assert.deepEqual(flatRows([v("a"), v("a1", { owner: "session:a" })]).map((r) => [r.session.name, r.depth, r.ownerSession]), [["a", 0, ""], ["a1", 0, "a"]]);
-  assert.equal(ownerSession("session:alpha"), "alpha");
-  assert.equal(ownerSession("card:12"), "");
-  assert.equal(ownerSession("director"), "");
+  assert.deepEqual(flatRows([v("a"), v("a1", { owner: "id-a", owner_name: "a" })]).map((r) => [r.session.name, r.depth, r.ownerSession]), [["a", 0, ""], ["a1", 0, "a"]]);
+  assert.equal(ownerSession({ owner: "id-alpha", owner_name: "alpha" }), "alpha");  // a session: by its id, shown by its name
+  assert.equal(ownerSession({ owner: "ticket:12", owner_name: "ticket:12" }), "");  // something of another brick
+  assert.equal(ownerSession({ owner: "director", owner_name: "director" }), "");
 });

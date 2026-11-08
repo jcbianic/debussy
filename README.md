@@ -100,12 +100,12 @@ runs `debussy start --build` with a fake `claude` and drives the console in a re
 ## Sessions
 
 A **session** is a Claude Code session. It has an **id**, a **name** (what callers use), an **owner** (who it works for, fixed at
-creation: the director, a session, a card, a board, or *external*), a **requester** (who asked for it), a **role**, a **thread** (*fil*:
+creation: the director, a session, *external*, or something of another brick, kept as an opaque `<kind>:<ref>`), a **requester** (who asked for it), a **role**, a **thread** (*fil*:
 the line of work it belongs to), a folder, a model, an effort and a cost. Each time it is told something it runs once more: that is
 a **run**.
 
 ```bash
-uv run debussy session tell --name demo --create --cwd . --thread fil-1 [--role reviewer] [--owner card:12] "bonjour"
+uv run debussy session tell --name demo --create --cwd . --thread fil-1 [--role reviewer] [--owner session:lead] "bonjour"
 ```
 
 ```bash
@@ -113,7 +113,11 @@ uv run debussy session show --name demo --wait 60 --steps 5
 ```
 
 ```bash
-uv run debussy session list [--owner card:12] [--role reviewer] [--thread fil-1] [-a]
+uv run debussy session trace --name demo
+```
+
+```bash
+uv run debussy session list [--owner session:lead] [--role reviewer] [--thread fil-1] [-a]
 ```
 
 ```bash

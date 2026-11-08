@@ -1,5 +1,5 @@
 """views: the requests and the views of the Card brick, as pydantic models: what crosses its interface. The CLI prints them, the
-gateway serves them as JSON, the console mirrors them (`core/console/layers/card/app/utils/cards.ts`). A malformed request is a
+gateway serves them as JSON, the console reads them through the types generated from the gateway's OpenAPI. A malformed request is a
 `pydantic.ValidationError` (the edges make it exit 2, HTTP 422), before the brick is reached."""
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry, EntryKind
+from debussy.kernel.views import View
 from debussy.session import SessionView
 
 
@@ -20,7 +21,7 @@ class NewCard(BaseModel):
     state: str = ""  # its first state, a word the core does not interpret
 
 
-class CardView(BaseModel):
+class CardView(View):
     id: int
     title: str
     brief: str = ""
@@ -44,7 +45,7 @@ class CardView(BaseModel):
         )
 
 
-class EntryView(BaseModel):
+class EntryView(View):
     id: int | None
     at: str
     actor: str
@@ -56,7 +57,7 @@ class EntryView(BaseModel):
         return cls(id=e.id, at=e.at, actor=d.label(e.actor), kind=e.kind, text=e.text)
 
 
-class CardDetail(BaseModel):
+class CardDetail(View):
     """A card, its journal (oldest first), and the sessions it owns (newest first, archived ones too)."""
 
     card: CardView
@@ -64,11 +65,11 @@ class CardDetail(BaseModel):
     sessions: list[SessionView]
 
 
-class CardListing(BaseModel):
+class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page
 
 
-class Deleted(BaseModel):
+class Deleted(View):
     id: int
     title: str

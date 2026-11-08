@@ -11,11 +11,14 @@ detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
 small supervisor (`_supervise.py`, started by its path) that waits for claude and writes `<run>.rc` once, so a run whose process is
 gone and whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
+A stream is read again only when it has changed (its size or its time), so a run that ended is parsed once, and Claude Code's
+transcript is looked for only once the run has ended.
 """
 
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import signal
@@ -25,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from debussy.session.trace import Call, Edit, Init, Trace, Usage
+from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
 STEP_TEXT_MAX = 2000
 OUTPUT_MAX = 2000  # what one tool answered, kept
@@ -78,7 +81,7 @@ class Events:
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
     transcript: str | None = None
-    trace: Trace = field(default_factory=Trace)
+    trace: RunTrace = field(default_factory=RunTrace)
 
 
 class LaunchError(Exception):
@@ -123,8 +126,8 @@ class ClaudeLocal:
             alive=alive,
             exit_code=self._exit_code(ref.run),
             summary=summary,
-            steps=tuple(all_steps[-steps:]) if steps else (),
-            transcript=self._transcript(ref.session),
+            steps=all_steps[-steps:] if steps else (),
+            transcript=None if alive else self._transcript(ref.session),
             trace=trace,
         )
 
@@ -200,17 +203,29 @@ def _alive(pid: int | None) -> bool:
     return True
 
 
-def read_stream(path: Path) -> tuple[Summary, list[Step], Trace]:
+def read_stream(path: Path) -> tuple[Summary, tuple[Step, ...], RunTrace]:
     """What a run's stream-json says: its summary (the `result` event), its steps (what it said, which tools it called) and its trace
-    (the tools with their outputs, the edits, the skills, how it was set up, how full its context was)."""
+    (the tools with their outputs, the edits, the skills, how it was set up, how full its context was). Parsed again only when the
+    file changed."""
     try:
-        lines = path.read_text(errors="replace").splitlines()
+        st = path.stat()
     except OSError:
-        return Summary(), [], Trace()
-    return parse_stream(lines)
+        return Summary(), (), RunTrace()
+    return _parsed(str(path), st.st_mtime_ns, st.st_size)
 
 
-def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], Trace]:
+@functools.lru_cache(maxsize=256)
+def _parsed(path: str, mtime_ns: int, size: int) -> tuple[Summary, tuple[Step, ...], RunTrace]:
+    """The parse of one version of a stream (`mtime_ns` and `size` say which): what `read_stream` keeps."""
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return Summary(), (), RunTrace()
+    summary, steps, trace = parse_stream(lines)
+    return summary, tuple(steps), trace
+
+
+def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
     summary, steps = Summary(), list[Step]()
     says: list[str] = []
     calls: list[Call] = []
@@ -267,7 +282,7 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], Trace]:
             )
             models = ev.get("modelUsage") or {}
             window = max((int(m.get("contextWindow") or 0) for m in models.values() if isinstance(m, dict)), default=0)
-    return summary, steps, Trace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window))
+    return summary, steps, RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window))
 
 
 def _arg(name: str, given: dict[str, Any]) -> str:

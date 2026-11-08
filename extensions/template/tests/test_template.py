@@ -13,7 +13,7 @@ def test_the_extension_speaks_as_itself():
     told = debussy_template.example(s, "bonjour")
     assert (told.outcome, told.name) == ("started", f"{debussy_template.NAME}-example")
     d = s.get(told.name)
-    assert d.session.requester == f"engine:{debussy_template.NAME}" and d.messages[0].sender == debussy_template.NAME
+    assert d.session.requester == f"engine:{debussy_template.NAME}" and d.messages[0].sender == f"engine:{debussy_template.NAME}"
 
 
 def test_telling_again_reaches_the_same_session():

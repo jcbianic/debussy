@@ -8,9 +8,13 @@
         is exit 0, the pass delivers it. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
         a session: its owner, requester, role, thread, runs, messages, latest steps; without --name, the declared one (like whoami)
+    debussy session trace [--name N] [--json]
+        what its runs did: where it works, the files changed, the skills, the connectors, the tools, how full the context is, and
+        each run's tools; without --name, the declared session
     debussy session tree [--name N] [--links] [--json]
         the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
-        from the owner ↑ messages to her); --links prints each link word for word; without --name, the declared session
+        from the owner ↑ messages to her); --links prints each link word for word (the brick makes them); without --name, the
+        declared session
     debussy session annotate [--name N] --title T [--json]
         change a session's title (empty clears it), and nothing else: for the Director, its owner and the session itself;
         without --name, the declared session. Prints `annotated <name> « <title> »`
@@ -21,7 +25,7 @@
     debussy session sweep                            the engine's pass
 
 `--name` also answers to `--id`: a name, a uuid, or a unique prefix of four characters or more. An owner is `director`, `external`,
-`session:<name>`, `card:<id>` or `board:<id>`."""
+`session:<name>`, or `<kind>:<ref>` for something of another brick, which Session keeps as it is given."""
 
 from __future__ import annotations
 
@@ -31,7 +35,7 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.session import STATUSES, Detail, Listing, Start, Tell, Tree, TreeNode
+from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output
 
@@ -39,7 +43,7 @@ app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as need
 
 Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, its uuid, or a unique prefix of 4+ characters.")]
 Reason = Annotated[str, typer.Option("--reason", help="Why; kept in the ledger.")]
-OWNER = "director, external, session:<name>, card:<id> or board:<id>"
+OWNER = "director, external, session:<name>, or <kind>:<ref> of another brick"
 
 
 @app.command()
@@ -80,9 +84,6 @@ def show(
     steps: Annotated[int, typer.Option(min=0, help="Also the last N steps of the latest run.")] = 0,
     wait: Annotated[float | None, typer.Option(min=0, help="First wait S seconds at most for the live run to end.")] = None,
     runs: Annotated[bool, typer.Option("--runs", help="Also every run, oldest first.")] = False,
-    full: Annotated[
-        bool, typer.Option("--full", help="Also what its runs did: files changed, skills, connectors, context, where it works.")
-    ] = False,
     as_json: Json = False,
 ) -> None:
     """A session: its owner, requester, role, thread, runs, messages, latest steps."""
@@ -94,7 +95,7 @@ def show(
         s = d.session
         lines = [
             f"{s.name}  {s.status}  {s.id}",
-            f"owner {s.owner}  requester {s.requester}  role {s.role or '-'}  thread {s.thread or '-'}",
+            f"owner {s.owner_name}  requester {s.requester_name}  role {s.role or '-'}  thread {s.thread or '-'}",
             f"cwd {s.cwd or '-'}  model {s.model}  cost ${s.cost_usd:.4f}  pending {s.pending}",
         ]
         if s.archived:
@@ -103,24 +104,39 @@ def show(
         lines.append(f"run {last.n} {last.status}" if last else "run -")
         if runs:
             lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs]
-        lines += [f"[{m.sender}] {m.body[:100]} ({m.state})" for m in d.messages]
+        lines += [f"[{m.sender_name}] {m.body[:100]} ({m.state})" for m in d.messages]
         lines += [f"step {x.kind} {x.text[:100]}" for x in d.steps]
-        if d.workspace:
-            lines.append(f"workspace {d.workspace.repo or '-'} {d.workspace.branch or '-'}" + (" (worktree)" if d.workspace.linked else ""))
-        lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in d.changes]
-        lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in d.skills]
-        lines += [f"connector {k.name} {k.status} x{k.calls}" for k in d.connectors]
-        if d.access:
-            lines.append(f"access {d.access.mode or '-'}  " + " ".join(f"{t.name}x{t.uses}" for t in d.access.tools))
-        if d.context:
-            lines.append(f"context {d.context.used}/{d.context.window} ({d.context.used * 100 // max(1, d.context.window)}%)")
         if last and last.stop_reason:
             lines.append(f"stopped: {last.stop_reason}")
         if last and last.result:
             lines += ["--- result", last.result.rstrip()]
         return "\n".join(lines)
 
-    output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait, full=full), as_json, text)
+    output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait), as_json, text)
+
+
+@app.command()
+@guarded
+def trace(name: Name = "", as_json: Json = False) -> None:
+    """What a session's runs did: where it works, files changed, skills, connectors, tools, context, and each run's tools."""
+    target = name or declared()
+    if not target:
+        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+
+    def text(t: Trace) -> str:
+        w = t.workspace
+        lines = [f"workspace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
+        lines += [f"run {r.n} " + (", ".join(c.name for c in r.tools) or "-") for r in t.runs]
+        lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
+        lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in t.skills]
+        lines += [f"connector {k.name} {k.status} x{k.calls}" for k in t.connectors]
+        if t.access:
+            lines.append(f"access {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
+        if t.context:
+            lines.append(f"context {t.context.used}/{t.context.window} ({t.context.used * 100 // max(1, t.context.window)}%)")
+        return "\n".join(lines)
+
+    output(wiring.debussy().sessions.trace(target), as_json, text)
 
 
 @app.command("list")
@@ -143,7 +159,7 @@ def list_(
     def text(listing: Listing) -> str:
         c = listing.capacity
         rows = [
-            f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner:<16} {s.role or '-':<12} {s.thread or '-':<14}"
+            f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner_name:<16} {s.role or '-':<12} {s.thread or '-':<14}"
             f" runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" + ("  archived" if s.archived else "")
             for s in listing.sessions
         ]
@@ -178,18 +194,13 @@ def tree(
 
 def tree_text(t: Tree, links: bool) -> str:
     """The tree as text: a line per session with guides, a summary; with `links`, every link then what was said outside them."""
-    by_id = {s.id: s for s in t.sessions}
     guides = _guides([s.depth for s in t.sessions])
     names = [g + s.name for g, s in zip(guides, t.sessions, strict=True)]
     width = max(len(n) for n in names)
     rows = []
     for label, s in zip(names, t.sessions, strict=True):
         n = len(s.runs)
-        counts = ""
-        if s.owner in by_id:
-            down = sum(m.sender == s.owner and m.session == s.id for m in t.messages)
-            up = sum(m.sender == s.id and m.session == s.owner for m in t.messages)
-            counts = f"  ↓{down} ↑{up}"
+        counts = f"  ↓{t.links[s.link].down} ↑{t.links[s.link].up}" if s.link is not None else ""
         title = f"« {s.title} »" if s.title else ""
         rows.append(
             f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
@@ -201,7 +212,7 @@ def tree_text(t: Tree, links: bool) -> str:
         f"${sum(s.cost_usd for s in t.sessions):.2f}, {live} en cours" + (", partiel (borne atteinte)" if t.partial else "")
     )
     if links:
-        rows += _links(t, by_id)
+        rows += _links(t)
     return "\n".join(rows)
 
 
@@ -221,28 +232,32 @@ def _guides(depths: list[int]) -> list[str]:
     return out
 
 
-def _links(t: Tree, by_id: dict[str, TreeNode]) -> list[str]:
-    """Each link in full: the messages between a session and its mother, and the results of the sub-session's runs, in order; then
-    what was said outside any link (the Director, a sister, someone outside the tree), under « hors lien »."""
-    linked: list[tuple[str, int, str]] = []
-    outside: list[tuple[str, int, str]] = []
-    for m in t.messages:
-        to = by_id[m.session]
-        sender = by_id.get(m.sender)
-        is_link = (to.owner in by_id and m.sender == to.owner) or (sender is not None and sender.owner == m.session)
-        who = f"{m.sender_name}" + (f" (run {m.sender_run})" if m.sender_run else "")
-        at = f"{to.name}" + (f" (run {m.run})" if m.run else "")
-        text = f"[{m.at[11:16]}] {who} → {at}" + ("  en attente" if m.state == "pending" else "") + "\n" + _indent(m.body)
-        (linked if is_link else outside).append((m.at, 0, text))
-    for s in t.sessions:
-        if s.owner in by_id:
-            for r in s.runs:
-                if r.ended_at and r.result:
-                    linked.append((r.ended_at, 1, f"[{r.ended_at[11:16]}] résultat {s.name} (run {r.n})\n" + _indent(r.result)))
-    rows = ["", "-- liens"] if linked else []
-    rows += [x[2] + "\n" for x in sorted(linked, key=lambda x: x[:2])]
+def _links(t: Tree) -> list[str]:
+    """Each link word for word, as the brick made them (its messages both ways and the sub-session's results, in order), then what
+    was said outside any link (the Director, a sister, someone outside the tree), under « hors lien »."""
+    by_id: dict[str, TreeNode] = {s.id: s for s in t.sessions}
+    said = {m.id: m for m in t.messages}
+
+    def message(m_id: int) -> str:
+        m = said[m_id]
+        who = m.sender_name + (f" (run {m.sender_run})" if m.sender_run else "")
+        to = by_id[m.session].name + (f" (run {m.run})" if m.run else "")
+        return f"[{m.at[11:16]}] {who} → {to}" + ("  en attente" if m.state == "pending" else "") + "\n" + _indent(m.body) + "\n"
+
+    rows = []
+    for link in t.links:
+        sub = by_id[link.session]
+        results = f", {link.results} résultat{'s' if link.results > 1 else ''}" if link.results else ""
+        rows += ["", f"-- lien {by_id[link.owner].name} ⇄ {sub.name}  ↓{link.down} ↑{link.up}{results}"]
+        for step in link.steps:
+            if step.message is not None:
+                rows.append(message(step.message))
+            else:
+                [run] = [r for r in sub.runs if r.n == step.run]
+                rows.append(f"[{step.at[11:16]}] résultat {sub.name} (run {run.n})\n" + _indent(run.result) + "\n")
+    outside = [message(m.id) for m in t.messages if m.link is None]
     if outside:
-        rows += ["-- hors lien", *[x[2] + "\n" for x in outside]]
+        rows += ["", "-- hors lien", *outside]
     return rows
 
 

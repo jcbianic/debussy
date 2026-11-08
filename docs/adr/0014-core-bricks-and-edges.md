@@ -70,7 +70,7 @@ navigation.
 1. `core/domain/debussy/<brique>/` : `model.py` et ses règles d'abord (tests), puis `store.py` (ses tables sur le registre partagé), `service.py`, `views.py`, `__init__.py` (l'interface).
 2. Son `__init__.py` exporte son interface, `wire(ledger, settings)` et ses migrations (`SCHEMA_V1`). `schema.py` : ses migrations à la fin de `MIGRATIONS`. `build.py` : son champ sur `Debussy`, son `wire` dans `build`, sa passe dans `sweep`.
 3. `core/cli/debussy_cli/<brique>.py` et sa ligne `add_typer` dans `app.py`.
-4. `core/gateway/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS`.
+4. `core/gateway/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS` ; puis `pnpm gen:gateway` dans `core/console`, d'où la couche tire ses types (ADR 0016).
 5. `core/console/layers/<brique>/` (pages, `components/<brique>/`, composables, utils) et son entrée de navigation dans le layout ; ses classes dans `app/assets/css/components/<brique>.css`.
 
 6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers dans les

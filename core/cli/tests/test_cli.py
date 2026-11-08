@@ -62,11 +62,11 @@ def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
 
 
 def test_tell_with_a_thread_and_a_role_and_list_shows_id_owner_role_and_thread(world, monkeypatch):
-    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "reviewer", "--owner", "card:12")
+    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "reviewer", "--owner", "ticket:12")
     assert invoke(world, monkeypatch, *args).exit_code == 0
     out = invoke(world, monkeypatch, "session", "list").output
     sid = world.sessions.get("alpha").session.id
-    assert sid[:8] in out and "card:12" in out and "reviewer" in out and "fil-1" in out and "1/4 en cours" in out
+    assert sid[:8] in out and "ticket:12" in out and "reviewer" in out and "fil-1" in out and "1/4 en cours" in out
 
 
 def test_queued_outcome_exit_0(world, monkeypatch):
@@ -105,7 +105,7 @@ def test_a_rejected_request_is_exit_2_not_a_traceback(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "x").exit_code == 2  # no name, nothing to start it with
     assert invoke(world, monkeypatch, "session", "stop").exit_code == 2
     assert invoke(world, monkeypatch, "session", "archive").exit_code == 2
-    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--owner", "lane:1").exit_code == 2
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "x", "--owner", "engine:x").exit_code == 2
 
 
 def test_a_usage_error_is_exit_2(world, monkeypatch):
@@ -178,12 +178,12 @@ def test_list_json_filters_and_limit(world, monkeypatch):
 
 def test_list_all_includes_the_archived_and_filters_by_owner_and_role(world, monkeypatch):
     start(world, "a")
-    start(world, "b", owner="card:7", role="builder")
+    start(world, "b", owner="ticket:7", role="builder")
     invoke(world, monkeypatch, "session", "archive", "--name", "a", "--reason", "fin")
     assert [s["name"] for s in json.loads(invoke(world, monkeypatch, "session", "list", "--json").output)["sessions"]] == ["b"]
     assert len(json.loads(invoke(world, monkeypatch, "session", "list", "-a", "--json").output)["sessions"]) == 2
     assert "archived" in invoke(world, monkeypatch, "session", "list", "--all").output
-    for flag in (("--owner", "card:7"), ("--role", "builder")):
+    for flag in (("--owner", "ticket:7"), ("--role", "builder")):
         assert [s["name"] for s in json.loads(invoke(world, monkeypatch, "session", "list", "--json", *flag).output)["sessions"]] == ["b"]
 
 
@@ -223,7 +223,10 @@ def test_the_caller_is_the_session_that_runs_it(world, monkeypatch):
     a = start(world, "alpha")
     invoke(world, monkeypatch, "session", "tell", "--name", "beta", "salut", "--create", env={"DEBUSSY_SESSION_ID": a.session})
     beta = world.sessions.get("beta")
-    assert beta.messages[0].sender == "alpha" and (beta.session.owner, beta.session.requester) == ("session:alpha", "session:alpha")
+    assert (beta.messages[0].sender, beta.session.owner, beta.session.requester) == (a.session,) * 3
+    assert (beta.messages[0].sender_name, beta.session.owner_name) == ("alpha", "alpha")
+    out = invoke(world, monkeypatch, "session", "show", "--name", "beta").output
+    assert "owner alpha  requester alpha" in out and "[alpha] salut" in out
 
 
 def test_an_unknown_declared_session_falls_back_to_the_director(world):
@@ -346,17 +349,22 @@ def test_tell_with_an_unknown_effort_is_exit_2(world, monkeypatch):
     assert invoke(world, monkeypatch, "session", "tell", "x", "--create", "--effort", "enormous").exit_code == 2
 
 
-def test_show_full_prints_where_it_works_what_it_changed_and_the_context(world, monkeypatch):
+def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monkeypatch):
     t = start(world, cwd="/w")
+    world.agent.init(t.run, mode="bypassPermissions", servers=(("github", "connected"),))
     world.agent.call(t.run, "Skill", "tdd", skill="tdd")
     world.agent.edit(t.run, "/w/a.py", "x\n", "y\nz\n")
     world.agent.usage(t.run, used=100_000, window=200_000)
     plain = invoke(world, monkeypatch, "session", "show", "--name", "alpha").output
     assert "changes" not in plain and "context" not in plain
-    out = invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full").output
-    assert "/w/a.py" in out and "+2 -1" in out and "tdd" in out and "context 100000/200000 (50%)" in out
-    as_json = json.loads(invoke(world, monkeypatch, "session", "show", "--name", "alpha", "--full", "--json").output)
+    out = invoke(world, monkeypatch, "session", "trace", "--name", "alpha").output
+    assert "workspace - - /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
+    assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%)" in out
+    as_json = json.loads(invoke(world, monkeypatch, "session", "trace", "--name", "alpha", "--json").output)
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"
+    declared = invoke(world, monkeypatch, "session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
+    assert declared.exit_code == 0 and "/w/a.py" in declared.output
+    assert invoke(world, monkeypatch, "session", "trace").exit_code == 3
 
 
 def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, tmp_path):
@@ -540,18 +548,18 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
 
 
 def family(world):
-    """card -> impl-a (→ rev), impl-b; impl-a answers card; the Director tells rev; impl-b has a sister message pending."""
-    card = start(world, "card", "orchestre", role="orchestrator", title="Orchestre")
-    c = Caller("session", card.session)
+    """lead -> impl-a (→ rev), impl-b; impl-a answers lead; the Director tells rev; impl-b has a sister message pending."""
+    lead = start(world, "lead", "orchestre", role="orchestrator", title="Orchestre")
+    c = Caller("session", lead.session)
     a = world.sessions.tell(Tell(name="impl-a", text="brief A\nligne 2", start=Start(title="Tranche A", role="implementer", cwd="/w")), c)
     b = world.sessions.tell(Tell(name="impl-b", text="brief B", start=Start(title="Tranche B", role="implementer", cwd="/w")), c)
     world.sessions.tell(Tell(name="rev", text="relis", start=Start(role="reviewer", cwd="/w")), Caller("session", a.session))
-    world.sessions.tell(Tell(name="card", text="A prête"), Caller("session", a.session))
+    world.sessions.tell(Tell(name="lead", text="A prête"), Caller("session", a.session))
     world.sessions.tell(Tell(name="impl-a", text="de la soeur"), Caller("session", b.session))
     world.sessions.tell(Tell(name="rev", text="du Directeur"))
     world.agent.finish(a.run, result="résultat de A", cost=0.5)
     world.sessions.sweep()
-    return card, a, b
+    return lead, a, b
 
 
 def test_tell_with_a_title_and_a_role(world, monkeypatch):
@@ -567,7 +575,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
     r = invoke(world, monkeypatch, "session", "tree", "--name", "rev")  # any session of the family gives the whole tree
     assert r.exit_code == 0
     lines = r.output.splitlines()
-    assert lines[0].startswith("card ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
+    assert lines[0].startswith("lead ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
     assert lines[1].startswith("├─ impl-a") and "« Tranche A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
     assert lines[2].startswith("│  └─ rev") and "reviewer" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
@@ -576,31 +584,34 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
 
 def test_tree_links_prints_each_link_word_for_word_then_what_is_outside(world, monkeypatch):
     family(world)
-    out = invoke(world, monkeypatch, "session", "tree", "--name", "card", "--links").output
-    assert "-- liens" in out and "-- hors lien" in out
+    out = invoke(world, monkeypatch, "session", "tree", "--name", "lead", "--links").output
+    assert "-- lien " in out and "-- hors lien" in out
     links, outside = out.split("-- hors lien")
-    assert "card (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
-    assert "card (run 1) → impl-b (run 1)\n    brief B" in links
-    assert "impl-a (run 1) → card  en attente\n    A prête" in links  # told while card's run is live: not read yet
+    assert "-- lien lead ⇄ impl-a  ↓1 ↑1, 1 résultat" in links and "-- lien impl-a ⇄ rev  ↓1 ↑0" in links
+    assert "lead (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
+    assert "lead (run 1) → impl-b (run 1)\n    brief B" in links
+    assert "impl-a (run 1) → lead  en attente\n    A prête" in links  # told while lead's run is live: not read yet
     assert "résultat impl-a (run 1)\n    résultat de A" in links
     assert "impl-b (run 1) → impl-a (run 2)\n    de la soeur" in outside
     assert "director → rev  en attente\n    du Directeur" in outside
     assert "de la soeur" not in links and "du Directeur" not in links
-    assert out.index("brief A") < out.index("brief B") < out.index("A prête")  # in order
+    assert (
+        out.index("brief A") < out.index("A prête") < out.index("résultat de A") < out.index("relis") < out.index("brief B")
+    )  # link by link
 
 
 def test_tree_json_is_the_tree(world, monkeypatch):
-    card, a, _ = family(world)
+    lead, a, _ = family(world)
     t = json.loads(invoke(world, monkeypatch, "session", "tree", "--name", "impl-a", "--json").output)
     assert (
-        t["root"] == card.session and t["focus"] == a.session and [s["name"] for s in t["sessions"]] == ["card", "impl-a", "rev", "impl-b"]
+        t["root"] == lead.session and t["focus"] == a.session and [s["name"] for s in t["sessions"]] == ["lead", "impl-a", "rev", "impl-b"]
     )
 
 
 def test_tree_without_a_name_is_the_declared_session(world, monkeypatch):
-    card, _, _ = family(world)
-    r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": card.session})
-    assert r.exit_code == 0 and r.output.startswith("card ")
+    lead, _, _ = family(world)
+    r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": lead.session})
+    assert r.exit_code == 0 and r.output.startswith("lead ")
     assert invoke(world, monkeypatch, "session", "tree").exit_code == 3  # no session to speak of
     assert invoke(world, monkeypatch, "session", "tree", "--name", "ghost").exit_code == 1
 

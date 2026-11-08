@@ -1,8 +1,8 @@
-from debussy.session.trace import DEFAULT_WINDOW, Call, Edit, Init, Trace, Usage, digest
+from debussy.session.trace import DEFAULT_WINDOW, Call, Edit, Init, RunTrace, Usage, digest
 
 
-def tr(**kw) -> Trace:
-    return Trace(**kw)
+def tr(**kw) -> RunTrace:
+    return RunTrace(**kw)
 
 
 def test_an_edit_is_a_diff_with_its_counts():

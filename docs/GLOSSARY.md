@@ -90,9 +90,11 @@ Something told to a session, kept until a run reads it.
 _Avoid_: Prompt, mail
 
 **Owner**:
-Who a session works for, one and only one, given when it is created and never changed: a board, a card, the Director, another
-session, or *external* (a session started outside Debussy's model, whose owner is told nothing). A board owns its cards' sessions,
-a card its orchestrator, a session the sessions it starts unless it names another owner.
+Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external*
+(a session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as a card or a
+board. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows
+and filters on, and never reads (ADR 0016). A board owns its cards' sessions, a card its orchestrator, a session the sessions it
+starts unless it names another owner.
 _Avoid_: Parent, holder, creator, requester
 
 **Requester**:
@@ -128,6 +130,18 @@ _Avoid_: Topic, project, context
 Who asks for an act, as declared, never proven: the Director, a session or the engine. A message's **sender** is derived from its
 caller, never claimed.
 _Avoid_: User, identity
+
+**Party**:
+Anyone a session deals with: its owner, its requester, a message's sender. A party is shown the same way everywhere: by its **key**,
+which a link follows and a filter matches (a session by its id, never its name, which archiving frees; `director`; `engine:sweep`;
+something of another brick as it was given), and by a name for a person.
+_Avoid_: Participant, actor, entity
+
+**Trace**:
+What a session's runs did, read from what Claude Code reported and from the session's folder: what they said on the way, the tools
+they called and what they answered, the files changed, the skills, the connectors, the permission mode, how full the context is,
+the repository and branch it works in. It is read apart from the session, because it costs more.
+_Avoid_: Log, history, telemetry
 
 **Tell**:
 The one act of speaking to a session. It **starts** a new session, **resumes** one at rest, **queues** the message while a run is

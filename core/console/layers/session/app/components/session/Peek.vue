@@ -10,8 +10,8 @@ const facts = computed(() => {
   const s = props.session;
   return [
     { label: "Titre", value: s.title },
-    { label: "Owner", value: s.owner },
-    { label: "Demandée par", value: s.requester },
+    { label: "Owner", value: s.owner_name },
+    { label: "Demandée par", value: s.requester_name },
     { label: "ID", value: s.id, mono: true },
     { label: "Modèle", value: modelLabel(s) },
     { label: "Dossier", value: s.cwd, mono: true },

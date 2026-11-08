@@ -60,6 +60,10 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PT", "RUF"]
 # PT012: a transaction tested for its rollback is a block inside `pytest.raises`, by design.
 ignore = ["E501", "PT018", "PT012"]
 
+[tool.ruff.lint.per-file-ignores]
+# A brick's views derive from `kernel.views.View`, a pydantic model ruff cannot see through: their list and dict defaults are copied.
+"**/views.py" = ["RUF012"]
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI and typer read their defaults.
 extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument"]

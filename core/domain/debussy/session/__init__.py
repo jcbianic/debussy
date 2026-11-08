@@ -1,23 +1,27 @@
 """session: the Session brick. A session is a thread of conversation with Claude Code that Debussy runs for an owner: told, run,
-read, stopped, archived, always wakeable.
+read, stopped, archived, always wakeable. It is the brick every other one stands on, so it names none of them (ADR 0016): an owner
+from another brick is an opaque `<kind>:<ref>` it keeps and never reads, and a brick learns what happened here by reading this
+interface, never by being called from here.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
     from debussy.session import Sessions, Tell, Start
     sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), caller)     # started | resumed | queued | held
-    sessions.get("demo", steps=5); sessions.list(owner="card:12"); sessions.stop("demo", caller, reason="assez")
+    sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
+    sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
-    sessions.tree("demo")      # the family of a session: its root and every sub-session below, with the messages between them
+    sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests: Sessions(open_ledger(":memory:"), FakeAgent())
-    SCHEMA_V1, SCHEMA_V2      its tables, an entry of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V3       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), fake.py, service.py
-(`Sessions`), views.py (what crosses the interface), tree.py (a session's family assembled, pure). Refusals are `kernel.errors.DomainError`s.
+(`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure),
+workspace.py (a folder read with `git`). Refusals are `kernel.errors.DomainError`s.
 
 DEBUSSY_CLAUDE            the `claude` executable (default: claude)
 DEBUSSY_MODEL             the model of a session started without one (default: sonnet)
@@ -35,7 +39,7 @@ from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Sessions
-from debussy.session.store import SCHEMA_V1, SCHEMA_V2
+from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.session.views import (
     Archived,
     Capacity,
@@ -51,7 +55,11 @@ from debussy.session.views import (
     Swept,
     Tell,
     Told,
+    Trace,
+    TracedRun,
     Tree,
+    TreeLink,
+    TreeLinkStep,
     TreeMessage,
     TreeNode,
     TreeRun,
@@ -73,6 +81,7 @@ def wire(ledger: Ledger, settings: Settings) -> Sessions:
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "STATUSES",
     "Archived",
     "Capacity",
@@ -90,7 +99,11 @@ __all__ = [
     "Swept",
     "Tell",
     "Told",
+    "Trace",
+    "TracedRun",
     "Tree",
+    "TreeLink",
+    "TreeLinkStep",
     "TreeMessage",
     "TreeNode",
     "TreeRun",

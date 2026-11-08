@@ -2,8 +2,8 @@
 brick's dataclasses. It writes only its own tables: `sessions`, `runs`, `messages` (what was told, read or not) and `events` (the
 append-only trail). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
 
-    store.session("card-12")                  # by uuid, by name (the one not archived, else the newest), by a unique prefix (4+)
-    store.listed(owner=Owner("card", "12"))   # what a read shows: entries with their counts and the names behind owner and requester"""
+    store.session("lead")                     # by uuid, by name (the one not archived, else the newest), by a unique prefix (4+)
+    store.listed(owner=Owner("ticket", "12")) # what a read shows: entries with their counts and the names behind owner and requester"""
 
 from __future__ import annotations
 
@@ -67,6 +67,34 @@ SCHEMA_V2 = """
     UPDATE messages SET sender_kind = 'engine', sender_ref = sender WHERE sender <> 'director';
     UPDATE messages SET sender_kind = 'session', sender_ref = (SELECT n.id FROM sessions n WHERE n.name = messages.sender)
       WHERE sender <> 'director' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = messages.sender) = 1;
+"""
+
+# 4. Session names no other brick (ADR 0016): an owner's kind is no longer a list that names them, but any lowercase word; the
+# sessions table is rebuilt for it (SQLite cannot drop a CHECK; the ledger runs a migration with the foreign keys off). A message's
+# `sender` column goes: its sender is `sender_kind` and `sender_ref`, and a name is read when it is shown.
+SCHEMA_V3 = """
+    CREATE TABLE sessions_v3 (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, started_at TEXT NOT NULL,
+      owner_kind TEXT NOT NULL CHECK (owner_kind GLOB '[a-z]*' AND owner_kind <> 'engine'),
+      owner_ref TEXT NOT NULL DEFAULT '',
+      requester_kind TEXT NOT NULL CHECK (requester_kind IN ('director', 'session', 'engine')),
+      requester_ref TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('held', 'starting', 'running', 'done', 'failed', 'stopped', 'lost')),
+      cwd TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+      effort TEXT NOT NULL DEFAULT '' CHECK (effort IN ('', 'low', 'medium', 'high', 'xhigh', 'max')),
+      role TEXT NOT NULL DEFAULT '', thread TEXT NOT NULL DEFAULT '',
+      ended_at TEXT, cost_usd REAL NOT NULL DEFAULT 0, archived_at TEXT, archived_reason TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '');
+    INSERT INTO sessions_v3 (id, name, started_at, owner_kind, owner_ref, requester_kind, requester_ref, status, cwd, model, effort,
+      role, thread, ended_at, cost_usd, archived_at, archived_reason, title)
+      SELECT id, name, started_at, owner_kind, owner_ref, requester_kind, requester_ref, status, cwd, model, effort,
+      role, thread, ended_at, cost_usd, archived_at, archived_reason, title FROM sessions;
+    DROP TABLE sessions;
+    ALTER TABLE sessions_v3 RENAME TO sessions;
+    CREATE UNIQUE INDEX sessions_live_name ON sessions(name) WHERE archived_at IS NULL;
+    CREATE INDEX sessions_name ON sessions(name);
+    CREATE INDEX sessions_owner ON sessions(owner_kind, owner_ref);
+    ALTER TABLE messages DROP COLUMN sender;
 """
 
 _SESSION_COLS = (
@@ -360,9 +388,8 @@ class SessionStore:
     def add_message(self, m: Message) -> Message:
         """A message, `pending`, last in line for its session. Returns it with its `id`."""
         cur = self._db.execute(
-            "INSERT INTO messages (session_id, at, sender, sender_kind, sender_ref, body, state, run_id, delivered_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (m.session, m.at, m.sender, m.by.kind, m.by.ref, m.body, m.state, m.run, m.delivered_at),
+            "INSERT INTO messages (session_id, at, sender_kind, sender_ref, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?,?)",
+            (m.session, m.at, m.by.kind, m.by.ref, m.body, m.state, m.run, m.delivered_at),
         )
         return replace(m, id=cur.lastrowid)
 
@@ -458,7 +485,6 @@ def _message(r: sqlite3.Row) -> Message:
     return Message(
         session=r["session_id"],
         at=r["at"],
-        sender=r["sender"],
         body=r["body"],
         state=r["state"],
         id=r["id"],
