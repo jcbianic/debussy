@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from ..domain import episodes, layout, moment, stage as stg
+from ..domain import delivered, episodes, layout, moment, stage as stg
 from ..domain.card_log import ORCHESTRATOR, SOURCES, Journal, refusal
 from ..domain.limits import GUILDERY, board_of
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
@@ -47,7 +47,7 @@ PARIS = ZoneInfo("Europe/Paris")
 BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed cards stay this long
 REPORT_RE = re.compile(r"(?:instance/[^/]+/)?departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
-LAND_KINDS = ("land.ok", "land.refused", "land.held", "land.approved")
+LAND_KINDS = (delivered.KIND, "land.ok", "land.refused", "land.held", "land.approved")   # the delivered event and the old lander's
 ID_MAX = 40            # the v1 cuts a card id there: a longer one would name another card
 IDEA_MAX = 4000
 MODULE_OWNERS = ("guildery", "mauricio", "partagé")
@@ -62,8 +62,8 @@ INTAKE_MARK = "Entrée du contexte"   # the idea's line that ties its card to th
 INTAKE_PAGES = 5       # 100 issues a page
 STEP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 TRAIN_KINDS = ("work", "pr", "base", "promotion")
-PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # a PR row's step -> its native card's
-_PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
+PR_STEP = {"review": "delivering", "landing": "delivering", "delivering": "delivering", "delivered": "delivered", "rejected": "rejected"}   # a PR row's step -> its native card's
+_PR_STATE = {"delivering": "open", "landing": "open", "delivered": "merged", "rejected": "closed"}
 WHERE = ("local", "cloud")                       # where a Go starts its session: this machine, or Claude Code's cloud
 BOARD_MODES = ("local", "cloud", "both")          # a board's mode: one place only, or both (its default first)
 WORKERS = "operating/workers.json"               # improve_where (the default, the engine's own: _improve_cloud) and improve_both
@@ -329,7 +329,7 @@ class ProposalFlow:
                 base = ctx.pr_target
                 f = "number,title,url,headRefName," + ("author,assignees," if ctx.mine else "")
                 limit = 100 if ctx.mine else MAX_CARDS   # filtered after the read: read wider
-                add(repo, "landing" if "landing" in steps else "review", gh.prs(base=base, state="open", fields=f + "createdAt", limit=limit), "createdAt", True)
+                add(repo, "delivering" if "delivering" in steps else "landing" if "landing" in steps else "review", gh.prs(base=base, state="open", fields=f + "createdAt", limit=limit), "createdAt", True)
                 for state, step, stamp in (("merged", "delivered", "mergedAt"), ("closed", "rejected", "closedAt")):
                     rows = [r for r in gh.prs(base=base, state=state, fields=f + stamp, limit=limit) or []
                             if isinstance(r, dict) and str(r.get(stamp) or "")[:10] >= since]
@@ -376,7 +376,7 @@ class ProposalFlow:
             if found is None:
                 raise FlowRefused("invalid", "amélioration introuvable", "task")
             card, facts = found
-            if facts.mode != "orchestrated" and stg.stage_of(facts) in (Stage.LANDED, Stage.CLOSED):
+            if facts.mode != "orchestrated" and stg.stage_of(facts) in (Stage.DELIVERED, Stage.CLOSED):
                 raise FlowRefused("conflict", "carte archivée : déjà livrée ou fermée")
             to = stg.next(facts, v, note)
             if isinstance(to, stg.Refused):
@@ -501,7 +501,7 @@ class ProposalFlow:
         runtime/supervision/actions.jsonl {at, by, verb: retry, card, run} and a wake. No v1 incident (SUP-2): the gesture is a
         remedy of the card's episode, whose incident the tick writes when it closes (outcome director-acted). Refused while its
         session runs, while it waits for the Director, once ready, delivered, closed or put off. Returns `card-<id>`."""
-        why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.LANDED, Stage.CLOSED)
+        why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.DELIVERED, Stage.CLOSED)
                else "elle attend ton verdict" if facts.awaiting
                else "sa session tourne déjà" if facts.orchestrator is not None and facts.orchestrator.status == "running"
                else "elle est prête : le tick la lande" if facts.ready
@@ -584,7 +584,7 @@ class ProposalFlow:
         themes, assign = self._themes()
         theme_ids = {t["id"] for t in themes}
         module_ids = {m["id"] for m in self._modules()}
-        lands = {slug: [e for e in evs if e["kind"] == "land.ok"][-1] for slug, evs in self.landings().items() if any(e["kind"] == "land.ok" for e in evs)}
+        lands = {slug: [e for e in evs if delivered.is_delivered(e)][-1] for slug, evs in self.landings().items() if any(delivered.is_delivered(e) for e in evs)}
         ctxs = {c.id: c for c in self.contexts()}
         journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
         def landed_ts(cid: str, j: Journal) -> str | None:   # an orchestrated card's land.ok: improve-<id>'s, after its build; a context card's is its PR's merge, never a land.ok
@@ -631,13 +631,13 @@ class ProposalFlow:
                 **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen, "children": len(j.children),
                       "children_done": sum(c in journals and (journals[c].verdict == "close" or bool(landed_ts(c, journals[c]))) for c in j.children)} if j else {}))
             st = stg.stage_of(facts)
-            if not j and ctx and st is Stage.LANDED:
+            if not j and ctx and st is Stage.DELIVERED:
                 landed_at = moment.paris_epoch(stg.latest_pr(facts).at.timestamp())
             why, who, done_at = self._orch_why(st, facts, j, c) if j else self._why(st, facts, a, p, landed_at, since)
-            if j and st is Stage.LANDED and not ctx:
+            if j and st is Stage.DELIVERED and not ctx:
                 done_at = landed_at
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
-            if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
+            if st in (Stage.DELIVERED, Stage.CLOSED) and not (st is Stage.DELIVERED and report) \
                     and (moment.parse(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
                 continue
             text, source = (idea or {}).get("text", ""), (j.source if j and j.source else None) or p.get("source") or "director"
@@ -680,12 +680,12 @@ class ProposalFlow:
         alive = f.orchestrator is not None and f.orchestrator.status == "running"
         if st is Stage.CLOSED:
             return "fermée", "", moment.paris_epoch(j.verdict_at.timestamp()) if j.verdict_at else None
-        if st is Stage.LANDED and f.context:
+        if st is Stage.DELIVERED and f.context:
             merged = [p.at for p in f.prs if p.state == "merged" and (p.head == f.id or p.head.startswith(f.id + "-"))]
             return f"livrée sur {base}", "", moment.z(max(merged)) if merged else None
-        if st is Stage.LANDED:
+        if st is Stage.DELIVERED:
             return "livrée", "", None
-        if st is Stage.LANDING:
+        if st is Stage.DELIVERING:
             return f"PR vers {base} : le merge est au Directeur", "director", None
         if st is Stage.REJECTED:
             return f"PR vers {base} fermée sans fusion", "director", None
@@ -710,14 +710,14 @@ class ProposalFlow:
         if f.awaiting:
             return "question posée", "director", None
         if j.validated and not j.blocked:
-            return "validée : l'orchestrateur la prépare pour l'atterrissage", "guildery", None
+            return "validée : l'orchestrateur la prépare pour la livraison", "guildery", None
         return "calée : l'orchestrateur ne tourne plus" + (f" ({j.blocked})" if j.blocked else ""), "governor", None
 
     @staticmethod
     def _why(st: Stage, f: CardFacts, a: dict | None, p: dict, landed_at: str | None, since: str) -> tuple[str, str, str | None]:
         """(why, who, done_at) of an archived card (no journal): what it ended as. Landed (land.ok, or its PR merged), closed by the
         Director, expired without a Go (a retro, production or ux proposal), the one proposal a Go can still arm, else archived."""
-        if st is Stage.LANDED:
+        if st is Stage.DELIVERED:
             return "livrée", "", landed_at
         if st is Stage.FRAMED:
             return "à décider", "director", None

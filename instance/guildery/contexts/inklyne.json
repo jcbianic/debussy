@@ -22,11 +22,11 @@
       { "id": "building", "label": "Construction" },
       { "id": "review", "label": "Review" },
       { "id": "validation", "label": "À valider", "waitCause": "verdict" },
-      { "id": "landing", "label": "PR vers la release" },
+      { "id": "delivering", "label": "PR vers la release" },
       { "id": "delivered", "label": "Livré dans la release" },
       { "id": "rejected", "label": "Rejeté" }
     ],
-    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building", "review"], ["validation"], ["landing"], ["delivered"], ["rejected"]]
+    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building", "review"], ["validation"], ["delivering"], ["delivered"], ["rejected"]]
   },
   "train": [
     { "id": "work", "label": "Branche de travail", "kind": "work" },

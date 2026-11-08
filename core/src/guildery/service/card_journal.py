@@ -287,9 +287,9 @@ class CardJournal:
                 cut = "" if self._ends_clean(cid) else "\n"   # a line cut short stays its own, skipped by the fold
                 self._store.append(self._file(cid), cut + json.dumps(entry, ensure_ascii=False) + "\n")
                 extra = {k: entry[k] for k in _EVENT_FIELDS.get(kind, ()) if k in entry}
+                if kind == "delivered":   # the delivered event the board, the timeline and the supervisors read (delivered.KIND)
+                    extra["slug"] = f"improve-{cid}"
                 self._store.log(f"card.{kind}", card=cid, **{"from": sender}, **extra)
-                if kind == "delivered":   # the delivered event the board, the timeline and the supervisors read (it was bin/land's)
-                    self._store.log("land.ok", slug=f"improve-{cid}", by="card", ref=entry.get("ref", ""))
                 return entry
         except (OSError, GitError) as e:
             raise CardRefused(4, f"unavailable: {e}") from e

@@ -5,7 +5,7 @@
 
     phase     one of PHASES (a free or old label is « autre »), from armed to the land.ok with no gap: the phases' durations add
               up to the card's. The journal moves a phase with its `phase` lines and, by itself, with an `ask --validate`
-              (validation, unless the card already reached the landing) and `ready` (atterrissage); the card starts in cadrage.
+              (validation, unless the card already reached the landing) and `ready` (livraison); the card starts in cadrage.
     wait      the Director's wait: from a `frame` or an `ask` to its answer (the rule of card_dag: the answer closes the latest
               open wait, a validation or a refuse the validation asks, a verdict the frames); one still open at the end of the
               journal runs to the end. A `blocked` card is not a Director wait, and a free text alone answers nothing.
@@ -49,7 +49,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from . import card_log, moment
+from . import card_log, delivered, moment
 
 PHASES = card_log.PHASES      # the closed list, defined once (card_log)
 OTHER = "autre"
@@ -167,6 +167,7 @@ def _label(raw) -> str:
     """The closed-list name of a `phase` label (case and accents aside), else « autre »."""
     if not _BY_FOLD:
         _BY_FOLD.update({_fold(p): p for p in PHASES})
+        _BY_FOLD[_fold("atterrissage")] = "livraison"   # the old label of the same phase, still in the journals written before
     return _BY_FOLD.get(_fold(str(raw)), OTHER)
 
 
@@ -270,7 +271,7 @@ def _attempts(lands: Sequence, start: datetime) -> list[Attempt]:
         kind = _get(e, "kind", "")
         if t is None or t < start or not isinstance(kind, str):
             continue
-        if kind == "land.ok" or (kind == "land.approved" and _get(e, "landed") is True):
+        if delivered.is_delivered({"kind": kind, "landed": _get(e, "landed")}):
             outcome = "ok"
         elif kind in ("land.refused", "land.held"):
             outcome = "held" if kind == "land.held" else "refused"
@@ -351,10 +352,10 @@ def _transitions(lines: list[tuple[datetime, dict]], start: datetime) -> list[tu
         new = raw = None
         if e["kind"] == "phase":
             new, raw = _label(e["label"]), e["label"]
-        elif e["kind"] == "ask" and e["validate"] and out[-1][1] != "atterrissage":
+        elif e["kind"] == "ask" and e["validate"] and out[-1][1] != "livraison":
             new = "validation"
         elif e["kind"] == "ready":
-            new = "atterrissage"
+            new = "livraison"
         if new:
             out.append((max(t, out[-1][0]), new, raw if new == OTHER else ""))
     return out

@@ -1,7 +1,7 @@
 # Le board Auto-amélioration (self) en mode orchestré : ses colonnes, ses étapes, et ce qui fait entrer une carte dans une étape ou en sortir.
 #
 # Ce fichier DÉCRIT et AFFICHE le board (la fiche « Définition » de la console) ; il ne le pilote pas. Les règles vivent dans le code :
-# src/guildery/domain/stage.py (stage_of, next, allowed_verdicts), core/console2/gateway/guildery_gateway/steps.py (landing, framing) et
+# src/guildery/domain/stage.py (stage_of, next, allowed_verdicts), core/console2/gateway/guildery_gateway/steps.py (delivering, framing) et
 # core/console2/app/utils/boardModel.ts (SELF_STACKS). tests/guildery/test_board_flow.py compare ce fichier à ce code : un id, un libellé,
 # une colonne ou un verdict changé d'un seul côté fait échouer le test.
 #
@@ -20,7 +20,7 @@ columns:
     steps: [go-sent, building]
   - id: ship
     label: Livraison
-    steps: [validation, landing, delivered, closed]
+    steps: [validation, delivering, delivered, closed]
 
 steps:
   - id: framing
@@ -69,7 +69,7 @@ steps:
     exits:
       - to: building
         when: La session de l'orchestrateur (card-id) tourne.
-      - to: landing
+      - to: delivering
         when: L'orchestrateur déclare le changement prêt (ready) ; il fusionne lui-même la branche dans main.
       - to: closed
         verdict: close
@@ -86,7 +86,7 @@ steps:
         when: La session s'arrête avant la fin (calée ou perdue), plus rien ne tourne.
       - to: validation
         when: L'orchestrateur demande au Directeur de valider le changement livré (avant/après à regarder).
-      - to: landing
+      - to: delivering
         when: L'orchestrateur déclare le changement prêt (ready), sans validation à demander.
       - to: closed
         verdict: close
@@ -100,7 +100,7 @@ steps:
       - from: building
         when: L'orchestrateur a posé sa demande de validation dans le journal de la carte et attend le Directeur.
     exits:
-      - to: landing
+      - to: delivering
         verdict: go
         when: Le Directeur valide (Go), il faut une paire avant/après et une branche non vide pour un changement visible.
       - to: go-sent
@@ -110,8 +110,8 @@ steps:
         verdict: close
         when: Le Directeur rejette le changement.
 
-  - id: landing
-    label: En atterrissage
+  - id: delivering
+    label: En livraison
     column: ship
     enters:
       - from: go-sent
@@ -131,7 +131,7 @@ steps:
     label: Livrée
     column: ship
     enters:
-      - from: landing
+      - from: delivering
         when: La branche est fusionnée dans main, la carte est terminée.
 
   - id: closed
@@ -148,5 +148,5 @@ steps:
         when: Le Directeur ferme la carte.
       - from: validation
         when: Le Directeur rejette le changement.
-      - from: landing
+      - from: delivering
         when: Le Directeur ferme la carte avant la fusion.

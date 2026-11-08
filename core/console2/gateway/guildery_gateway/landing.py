@@ -1,7 +1,10 @@
-"""La livraison d'une carte : l'événement `land.ok` de memory/log/events (`{slug: "improve-<id>", by: "card", ref}`), écrit quand l'agent de la carte dit
-`card <id> delivered`, lu sans rien écrire. Les anciens `land.refused`, `land.held` et `land.approved` (plus écrits) restent lisibles et ne comptent pas.
+"""La livraison d'une carte : l'événement `card.delivered` de memory/log/events (`{card, slug: "improve-<id>", ref}`), écrit quand l'agent de la carte dit
+`card <id> delivered`, lu sans rien écrire. Les anciens `land.ok` (livraison de l'ancien lanceur) comptent aussi ; `land.refused`, `land.held` et `land.approved`
+(plus écrits) restent lisibles et ne comptent pas (`guildery.domain.delivered`).
 Le slug est `improve-<id de la carte>`. Les événements sont lus par le service (ProposalFlow.landings)."""
 from __future__ import annotations
+
+from guildery.domain import delivered
 
 from . import flow
 from .clock import parse as ts
@@ -21,4 +24,4 @@ def forget() -> None:
 
 
 def is_success(e: dict) -> bool:
-    return e["kind"] == "land.ok" or (e["kind"] == "land.approved" and e.get("landed") is True)
+    return delivered.is_delivered(e)

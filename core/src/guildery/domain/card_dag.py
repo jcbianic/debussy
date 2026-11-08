@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
-from . import card_log, moment
+from . import card_log, delivered, moment
 from .run_reading import Step, Subagent
 
 LANES = ("director", "orchestrator", "po", "architect", "planner", "implementer", "reviewer", "prover", "land", "other")
@@ -281,7 +281,7 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
                             step=step_of("building"), command=f"{cmd} build"), v.dt)
             elif k == "ready":
                 add(DagNode("", "orchestrator", "orchestrator", "Ready", at, "Annonce le changement prêt", run=run,
-                            step=step_of("landing"), command=f"{cmd} ready"), v.dt)
+                            step=step_of("delivering"), command=f"{cmd} ready"), v.dt)
             elif k == "blocked":
                 add(DagNode("", "orchestrator", "orchestrator", "Bloquée", at, e["why"], run=run, note=e["why"],
                             command=f"{cmd} blocked"), v.dt)
@@ -360,7 +360,7 @@ def build(card_id: str, runs: Sequence[Mapping], steps: Sequence[Step], subagent
             edges.append(DagEdge(agent.id, node.id, "return"))
         elif v.kind == "land":
             e = v.data
-            ok = e["kind"] == "land.ok" or (e["kind"] == "land.approved" and e.get("landed") is True)
+            ok = delivered.is_delivered(e)
             reason = str(e.get("reason") or "")
             code = _LAND_CODE.get(reason)
             if ok:

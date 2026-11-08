@@ -419,6 +419,21 @@ class Proofs(Case):
         self.j.build(ID)
         self.j.record(ID, "ready")
 
+    def test_delivered_needs_ready_once_and_logs_the_delivered_event(self):
+        self.arm()
+        self.j.frame(ID, doc(proposal(id=ID, kind="process", proof=None)))
+        self.go()
+        self.j.build(ID)
+        self.assertIn("pas prête", str(self.refused(self.j.record, ID, "delivered")))   # built, not ready: nothing delivers
+        self.j.record(ID, "ready")
+        e = self.j.record(ID, "delivered", ref="abc1234")
+        self.assertEqual((e["kind"], e["ref"]), ("delivered", "abc1234"))
+        self.assertIn("déjà livrée", str(self.refused(self.j.record, ID, "delivered")))
+        ev = [x for x in self.events() if x["kind"] == "card.delivered"]
+        self.assertEqual([(x["card"], x["slug"], x["ref"]) for x in ev], [(ID, f"improve-{ID}", "abc1234")])   # slug: what the readers group by
+        self.assertEqual([x for x in self.events() if x["kind"] == "land.ok"], [])                              # the old lander's event is not written
+        self.assertTrue(card_log.fold(self.j.thread(ID)).delivered)
+
 
 NOTE = dict(text="le run tourne en rond depuis 20 min", topic="flag")
 

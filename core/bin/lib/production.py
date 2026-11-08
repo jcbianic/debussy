@@ -40,7 +40,7 @@ STALL_TOP = 15
 STALL_LONG = timedelta(hours=24)
 IMPROVE_STALE = timedelta(hours=12)
 STALL_KINDS = ("drive.verdict", "pr.opened", "pr.pushed", "pr.reviewed", "pr.merged", "pr.closed",
-               "session.start", "session.end", "land.ok")
+               "session.start", "session.end", "land.ok", "card.delivered")
 HOST_TIERS = (("0", 0, 0), ("1-2", 1, 2), ("3-4", 3, 4), ("5+", 5, None))   # chantiers running at a host.sample
 HOST_WAIT_MAX = 30   # cpu_wait_pct over it: a saturated hour (the CPUs wait on the disk or the swap)
 HOST_TOP = 15
@@ -199,7 +199,7 @@ def stalls(evs: list[dict], start: datetime, stop: datetime) -> dict:
                 if key not in new or new[key]["since"] != ep["since"]:
                     eps.append(ep | {"until": t, "end": "changed" if key in new else "left"})
             cur = new
-        elif k == "land.ok":
+        elif k in ("land.ok", "card.delivered"):
             landed.add(e.get("slug"))
             first_land = first_land or t
         elif k.startswith("session.") and (e.get("role") or "").startswith("improve-"):

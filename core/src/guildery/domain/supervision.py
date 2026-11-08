@@ -24,7 +24,7 @@ The ladder (design § 3, plus `stopped`, a deliberate stop that must not wake a 
   director-overdue  awaiting the Director for `wait_s` while he was active at the console after the ask
   awaiting-director awaiting the Director
   held              the last start or resume was refused by the limits (held_since, SUP-2)
-  landing           ready, not delivered yet: its agent merges the change and says `delivered`
+  delivering        ready, not delivered yet: its agent merges the change and says `delivered`
   later             verdict later
   restarting        no run going: the tick starts or resumes one
   moving            a run going with recent activity
@@ -43,7 +43,7 @@ from . import moment
 from .card_log import Journal, entry_faults
 
 CLASSES = ("closed", "budget", "blocked", "restarts-spent", "stopped", "run-silent", "director-overdue",
-           "awaiting-director", "held", "landing", "later", "restarting", "moving")
+           "awaiting-director", "held", "delivering", "later", "restarting", "moving")
 JUDGMENT = ("budget", "blocked", "restarts-spent", "run-silent", "director-overdue")
 AUTO_TRIES = 2       # _tick_cards.CARD_AUTO_TRIES: resumes of a card's run before the tick gives up
 FAILURES = 2         # consecutive failed wakes that hold a supervisor (a task-master or the Board Master) for the backoff
@@ -156,7 +156,7 @@ def classify(sig: Signals, th: Thresholds, now: datetime) -> CardClass:
     if sig.held_since is not None:
         return _class(sig, "held", _stamp(sig.held_since), sig.held_since)
     if j.ready:
-        return _class(sig, "landing", _stamp(j.built_at), j.built_at)
+        return _class(sig, "delivering", _stamp(j.built_at), j.built_at)
     if j.verdict == "later":
         return _class(sig, "later", "later", j.verdict_at)
     if not going:

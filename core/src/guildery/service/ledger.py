@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
-from guildery.domain import limits, moment
+from guildery.domain import delivered, limits, moment
 from guildery.service import _usage
 from guildery.service._usage import QuotaSource, UsageReport
 from guildery.domain.spend import purpose
@@ -341,7 +341,7 @@ class Ledger:
         delivered, rejected, waits, shipped, wait_seen = [], 0, 0, [], False
         for c in cards:
             reply = c.get("reply") or {}
-            if c["stage"] == "landed" and inside(c.get("done_at")):
+            if c["stage"] == "delivered" and inside(c.get("done_at")):
                 delivered.append(delivery_ms.get(c["id"]))
                 shipped.append(c["id"])
             elif c["stage"] == "closed" and reply.get("answer") == "close" and inside(c.get("done_at")):
@@ -424,7 +424,7 @@ def _row(key: str, rs: list[dict]) -> Row:
 
 
 def _is_success(e: dict) -> bool:
-    return e.get("kind") == "land.ok" or (e.get("kind") == "land.approved" and e.get("landed") is True)
+    return delivered.is_delivered(e)
 
 
 def _is_revert(e: dict) -> bool:

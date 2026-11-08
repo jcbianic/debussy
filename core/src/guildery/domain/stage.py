@@ -6,23 +6,23 @@ context such as Tempo (context "<id>", its workflow from contexts/<id>.json). Th
 CardFacts from its files and GitHub; nothing here reads them.
 
 A card is at one Stage (the v1 console's `stage`, with `building` split in two: BUILDING is a running
-session, GO_SENT every other building case; v1 building = GO_SENT + BUILDING; plus LANDING and
+session, GO_SENT every other building case; v1 building = GO_SENT + BUILDING; plus DELIVERING and
 REJECTED, which only a production-context PR gives). Its Step is that stage seen through a
 workflow (step_of). Rules:
 
 - an orchestrated card of a production context takes its stage from its PR (branch <id> or <id>-..., the latest):
-  open = LANDING, merged = LANDED, closed = REJECTED; a card the Director closed stays CLOSED;
+  open = DELIVERING, merged = DELIVERED, closed = REJECTED; a card the Director closed stays CLOSED;
 - « À valider » (kind ux, session done, before/after pair to look at): VALIDATE. A Go there is not a
   go: the v1 answer is `validate` (it writes land.valid); « Ajuster » (reframe) is `refuse`;
-- GO_SENT, BUILDING and LANDING are already decided: only close is taken (the v1 console's
+- GO_SENT, BUILDING and DELIVERING are already decided: only close is taken (the v1 console's
   gateway guard, which the v1 itself lets through);
-- DROPPED (not framed yet) takes close only; LANDED, CLOSED and REJECTED take nothing;
+- DROPPED (not framed yet) takes close only; DELIVERED, CLOSED and REJECTED take nothing;
 - with improvement paused (operating/NO_IMPROVE; it concerns the Guildery board's cards only) go, reframe and the validation answers are refused;
 - an orchestrated card (mode "orchestrated": one session, card-<id>, talks to the Director through the card's journal,
   guildery.domain.card_log) takes its stage from `_orchestrated_stage`, from the journal's facts (answer, awaiting,
   validating, ready) and its orchestrator's run;
 - any other card (mode "archived", the default: no journal, an old classic card) is shown read-only, `_archived_stage`:
-  close = CLOSED; landed (land.ok; for a production context, its PR merged) = LANDED; a retro, production or ux proposal
+  close = CLOSED; delivered (card.delivered, or the old land.ok; for a production context, its PR merged) = DELIVERED; a retro, production or ux proposal
   framed, unanswered, inside RETRO_TTL = FRAMED, which takes a Go (it arms a card) or a close; everything else CLOSED.
   An archived card is never built, validated or landed: it takes none of the live stages.
 
@@ -44,8 +44,8 @@ class Stage(StrEnum):
     VALIDATE = "validate"    # kind ux applied, waits for the Director's look at its before/after
     GO_SENT = "go-sent"      # Go given, no session running (waiting, queued, failed, not landed yet)
     BUILDING = "building"    # a session is running
-    LANDING = "landing"      # production context: its PR to the delivery base is open
-    LANDED = "landed"        # landed (self) or its PR merged (production context)
+    DELIVERING = "delivering"   # production context: its PR to the delivery base is open
+    DELIVERED = "delivered"     # delivered (self) or its PR merged (production context)
     CLOSED = "closed"        # closed by the Director, or expired without a Go
     REJECTED = "rejected"    # production context: its PR closed without merge
 
@@ -132,7 +132,7 @@ def _orchestrated_stage(f: CardFacts) -> Stage:
     if f.answer == "close":
         return Stage.CLOSED
     if f.landed:
-        return Stage.LANDED
+        return Stage.DELIVERED
     if f.children and f.children_done < f.children:
         return Stage.BUILDING  # a mother card: its children are open, it takes close only
     if f.children and f.awaiting == "director" and f.validating:
@@ -160,9 +160,9 @@ def _archived_stage(f: CardFacts) -> Stage:
         return Stage.CLOSED
     if f.context:
         pr = latest_pr(f)
-        return Stage.LANDED if pr and pr.state == "merged" else Stage.CLOSED
+        return Stage.DELIVERED if pr and pr.state == "merged" else Stage.CLOSED
     if f.landed:
-        return Stage.LANDED
+        return Stage.DELIVERED
     if (f.framed and f.source in AUTO_SOURCES and f.answer is None
             and not (f.framed_week_end and f.framed_week_end < f.now - timedelta(days=RETRO_TTL_DAYS))):
         return Stage.FRAMED
@@ -173,7 +173,7 @@ def _own_stage(f: CardFacts) -> Stage:
     return _orchestrated_stage(f) if f.mode == "orchestrated" else _archived_stage(f)
 
 
-_PR_STAGE = {"open": Stage.LANDING, "merged": Stage.LANDED, "closed": Stage.REJECTED}
+_PR_STAGE = {"open": Stage.DELIVERING, "merged": Stage.DELIVERED, "closed": Stage.REJECTED}
 
 
 def stage_of(f: CardFacts) -> Stage:
@@ -186,8 +186,8 @@ def stage_of(f: CardFacts) -> Stage:
 
 _STEP_IDS = {
     Stage.DROPPED: ("framing",), Stage.FRAMED: ("awaiting-verdict",), Stage.VALIDATE: ("validation", "awaiting-verdict"),
-    Stage.GO_SENT: ("go-sent", "building"), Stage.BUILDING: ("building",), Stage.LANDING: ("landing", "review"),
-    Stage.LANDED: ("delivered",), Stage.CLOSED: ("closed", "rejected"), Stage.REJECTED: ("rejected", "closed"),
+    Stage.GO_SENT: ("go-sent", "building"), Stage.BUILDING: ("building",), Stage.DELIVERING: ("delivering", "landing", "review"),   # "landing": the old id, still in an instance's context file
+    Stage.DELIVERED: ("delivered",), Stage.CLOSED: ("closed", "rejected"), Stage.REJECTED: ("rejected", "closed"),
 }
 
 
@@ -205,11 +205,11 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
     """The stage after the Director's verdict, or why it is refused. A Go on a VALIDATE card is its validation; a reframe there
     is the refusal: both lead to GO_SENT (the tick lands a validated card, the governor resumes a refused one)."""
     stage = stage_of(f)
-    if stage in (Stage.LANDED, Stage.CLOSED, Stage.REJECTED):
+    if stage in (Stage.DELIVERED, Stage.CLOSED, Stage.REJECTED):
         return Refused("déjà livrée ou fermée")
     if verdict is Verdict.CLOSE:
         return Stage.CLOSED
-    if stage in (Stage.GO_SENT, Stage.BUILDING, Stage.LANDING):
+    if stage in (Stage.GO_SENT, Stage.BUILDING, Stage.DELIVERING):
         return Refused("déjà tranchée : le Go est transmis, la carte est en construction")
     if stage is Stage.DROPPED:
         return Refused("pas encore cadrée : AIOps la cadre d'abord")

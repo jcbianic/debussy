@@ -60,7 +60,7 @@ governor, forwarded to him (SUP-14).
 The engine also says what it does in the card's journal, `run` lines from `engine` (start, resume, held, told): a `held` once
 per hold (`held_said` in the state file, cleared by the next start or resume), never one per tick. A refused or failed write is
 a line of tick.log, nothing more. The `delivered` line is the card's agent's (`card <id> delivered`, which also logs land.ok), and card_time closes
-« atterrissage » on the land.* events.
+« livraison » on the delivered event.
 Skipped under --followup; while operating/NO_IMPROVE exists only the cards of a board other than the Guildery's (limits.board_of of the journal context) are driven and the sweep is skipped; a dry run prints the step's line alone.
 """
 from __future__ import annotations

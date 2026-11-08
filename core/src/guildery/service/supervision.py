@@ -63,7 +63,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Collection, Mapping
 
-from guildery.domain import incidents, limits, moment, presence, supervise_caps, supervision
+from guildery.domain import delivered, incidents, limits, moment, presence, supervise_caps, supervision
 from guildery.domain.incidents import Incident
 from guildery.domain.supervision import CardClass, Signals, Thresholds
 from guildery.repository import agent_runner
@@ -610,7 +610,7 @@ class Supervision:
             return False
         slug = f"improve-{cid}"
         for e in self._events(built_at):
-            if e.get("kind") == "land.ok" and e.get("slug") == slug:
+            if delivered.is_delivered(e) and e.get("slug") == slug:
                 t = moment.parse(e.get("ts")) if e.get("ts") else None
                 if t is not None and t >= built_at:
                     return True
@@ -638,7 +638,7 @@ def landed_cards(home: Path | str, cards: set[str], since: str = "") -> set[str]
         if f.stem < since:
             continue
         for e in _jsonl(f):
-            if e.get("kind") == "land.ok" and e.get("slug") in slugs:
+            if delivered.is_delivered(e) and e.get("slug") in slugs:
                 out.add(slugs[e["slug"]])
     return out
 
