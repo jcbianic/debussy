@@ -48,6 +48,8 @@ after(async () => {
   if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
+// The answer is also in the rail ("Résultat"): look for it in the thread.
+const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
@@ -74,7 +76,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL("**/sessions/demo");
-  await page.getByText("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -114,7 +116,7 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await page.waitForURL("**/sessions/demo");
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
-  await page.getByText("Réponse à : deuxième message").waitFor({ timeout: 20000 });
+  await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
 });
 
@@ -144,7 +146,7 @@ test("the thread opens on the latest message, and the run bar jumps between runs
 test("the rail folds as a whole and section by section", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   await page.locator("[data-test=env]").waitFor();
-  assert.match(await page.locator("[data-test=metrics]").innerText(), /Coût/);
+  assert.match(await page.locator("[data-test=metrics]").innerText(), /coût/i);
   await page.getByRole("button", { name: "Tout replier" }).click();
   await page.locator("[data-test=env]").waitFor({ state: "hidden" });
   await page.locator("[data-test=metrics]").waitFor({ state: "hidden" });
@@ -204,7 +206,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
-  await page.getByText("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
 });
 

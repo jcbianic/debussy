@@ -14,6 +14,7 @@ function onScroll() {
   current.value = currentRun(anchors(), scroller.value?.scrollTop ?? 0, atBottom.value);
 }
 function jump(n: number) {
+  current.value = n;  // tout de suite : un fil trop court pour défiler ne le ferait jamais changer
   const top = anchors().find((a) => a.n === n)?.top;
   if (top !== undefined) scroller.value?.scrollTo({ top: top - 8, behavior: "smooth" });
 }
