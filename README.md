@@ -1,7 +1,24 @@
 # Debussy
 
-Debussy runs Claude Code sessions, shows them, and lets you talk to them. This branch, **`v5`**, is the clean base the project is
-rebuilt on, brick by brick.
+Debussy lets one person get a lot of work done by Claude Code agents without losing control of it.
+
+## Why
+
+One person has a few hours a day to review and a limited budget of tokens, but a lot to build. Agents can do the work alone; what
+they cannot do is decide what matters. Left to run freely they drift, spend, and bury the person in output; held on a short leash
+they save no time.
+
+Debussy is the layer in between. The agents work on their own, in small steps that can be reviewed one by one. The person is asked
+only the questions that need them, and every decision stays theirs. The measure of success is attention spared: more work done and
+reviewed, in the hours and the budget there are.
+
+That is why the engine stays small and knows no workflow: what a step means, who may do what, when the person must decide, belongs to
+the people who use it, written as data they can change. The engine provides what that needs: sessions that agents run in, and
+a way to see them, talk to them and stop them.
+
+## This branch
+
+**`v5`** is the clean base the project is rebuilt on, brick by brick: first the session, then the card, then the board.
 
 > **All work starts from `v5`**, not from `main`: branch off `v5`, open the pull request against `v5`. `main` still holds the
 > previous engine (the tick, the cards, the v2 console) and a first session module (PR #130, ADR 0011–0013); neither is carried
