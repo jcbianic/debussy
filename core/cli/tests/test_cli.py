@@ -3,6 +3,7 @@ import json
 import pytest
 from typer.testing import CliRunner
 
+from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import common, stack, wiring
@@ -458,3 +459,102 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert r.exit_code == 0 and seen == ["as ctrl-c"] and fake.calls[-1] == ("down",)
     assert signal.getsignal(signal.SIGTERM) is before
+
+
+# ---- tree
+
+
+def family(world):
+    """card -> impl-a (→ rev), impl-b; impl-a answers card; the Director tells rev; impl-b has a sister message pending."""
+    card = start(world, "card", "orchestre", role="orchestrator", title="Orchestre")
+    c = Caller("session", card.session)
+    a = world.sessions.tell(Tell(name="impl-a", text="brief A\nligne 2", start=Start(title="Tranche A", role="implementer", cwd="/w")), c)
+    b = world.sessions.tell(Tell(name="impl-b", text="brief B", start=Start(title="Tranche B", role="implementer", cwd="/w")), c)
+    world.sessions.tell(Tell(name="rev", text="relis", start=Start(role="reviewer", cwd="/w")), Caller("session", a.session))
+    world.sessions.tell(Tell(name="card", text="A prête"), Caller("session", a.session))
+    world.sessions.tell(Tell(name="impl-a", text="de la soeur"), Caller("session", b.session))
+    world.sessions.tell(Tell(name="rev", text="du Directeur"))
+    world.agent.finish(a.run, result="résultat de A", cost=0.5)
+    world.sessions.sweep()
+    return card, a, b
+
+
+def test_tell_with_a_title_and_a_role(world, monkeypatch):
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--title", "Le titre", "--role", "po", "x")
+    assert r.exit_code == 0
+    s = world.sessions.get("a").session
+    assert (s.title, s.role) == ("Le titre", "po")
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "po", "y").exit_code == 2  # at creation only
+
+
+def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeypatch):
+    family(world)
+    r = invoke(world, monkeypatch, "session", "tree", "--name", "rev")  # any session of the family gives the whole tree
+    assert r.exit_code == 0
+    lines = r.output.splitlines()
+    assert lines[0].startswith("card ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
+    assert lines[1].startswith("├─ impl-a") and "« Tranche A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
+    assert lines[2].startswith("│  └─ rev") and "reviewer" in lines[2] and "↓1 ↑0" in lines[2]
+    assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
+    assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 en cours"
+
+
+def test_tree_links_prints_each_link_word_for_word_then_what_is_outside(world, monkeypatch):
+    family(world)
+    out = invoke(world, monkeypatch, "session", "tree", "--name", "card", "--links").output
+    assert "-- liens" in out and "-- hors lien" in out
+    links, outside = out.split("-- hors lien")
+    assert "card (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
+    assert "card (run 1) → impl-b (run 1)\n    brief B" in links
+    assert "impl-a (run 1) → card  en attente\n    A prête" in links  # told while card's run is live: not read yet
+    assert "résultat impl-a (run 1)\n    résultat de A" in links
+    assert "impl-b (run 1) → impl-a (run 2)\n    de la soeur" in outside
+    assert "director → rev  en attente\n    du Directeur" in outside
+    assert "de la soeur" not in links and "du Directeur" not in links
+    assert out.index("brief A") < out.index("brief B") < out.index("A prête")  # in order
+
+
+def test_tree_json_is_the_tree(world, monkeypatch):
+    card, a, _ = family(world)
+    t = json.loads(invoke(world, monkeypatch, "session", "tree", "--name", "impl-a", "--json").output)
+    assert (
+        t["root"] == card.session and t["focus"] == a.session and [s["name"] for s in t["sessions"]] == ["card", "impl-a", "rev", "impl-b"]
+    )
+
+
+def test_tree_without_a_name_is_the_declared_session(world, monkeypatch):
+    card, _, _ = family(world)
+    r = invoke(world, monkeypatch, "session", "tree", env={"DEBUSSY_SESSION_ID": card.session})
+    assert r.exit_code == 0 and r.output.startswith("card ")
+    assert invoke(world, monkeypatch, "session", "tree").exit_code == 3  # no session to speak of
+    assert invoke(world, monkeypatch, "session", "tree", "--name", "ghost").exit_code == 1
+
+
+def test_a_session_alone_is_a_tree_of_one(world, monkeypatch):
+    start(world, "solo")
+    out = invoke(world, monkeypatch, "session", "tree", "--name", "solo").output.splitlines()
+    assert out[0].startswith("solo ") and "↓" not in out[0] and out[1] == "-- 1 session, 1 run, $0.00, 1 en cours"
+
+
+# ---- annotate
+
+
+def test_annotate_prints_and_changes_the_title(world, monkeypatch):
+    start(world, "alpha")
+    r = invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "Le nouveau titre")
+    assert r.exit_code == 0 and r.output.strip() == "annotated alpha « Le nouveau titre »"
+    assert world.sessions.get("alpha").session.title == "Le nouveau titre"
+    assert json.loads(invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "", "--json").output)["title"] == ""
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "alpha").exit_code == 2  # --title is needed
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "alpha", "--title", "x" * 121).exit_code == 2
+    assert invoke(world, monkeypatch, "session", "annotate", "--name", "ghost", "--title", "x").exit_code == 1
+
+
+def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refused(world, monkeypatch):
+    a, b = start(world, "alpha"), start(world, "beta")
+    r = invoke(world, monkeypatch, "session", "annotate", "--title", "moi", env={"DEBUSSY_SESSION_ID": a.session})
+    assert r.exit_code == 0 and world.sessions.get("alpha").session.title == "moi"
+    r = invoke(world, monkeypatch, "session", "annotate", "--name", "beta", "--title", "intrus", env={"DEBUSSY_SESSION_ID": a.session})
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output and world.sessions.get("beta").session.title == ""
+    assert b.name == "beta"
+    assert invoke(world, monkeypatch, "session", "annotate", "--title", "x").exit_code == 3  # no session to speak of
