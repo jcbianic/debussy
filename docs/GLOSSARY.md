@@ -120,7 +120,7 @@ The map is `core/etc/layers.json` (`bin/lib/layers.py classify <path>`). The rig
 | `instance/guildery/departments/{data,tech,product,design}/*` reports, audits, plans, prototypes | instance | **Deliverable** | the result of a department's work |
 | `instance/guildery/departments/product/roadmap.md` | instance | **Deliverable** (living) | Product's own document |
 | `docs/adr/` | instance (mixed) | **Core** (founding choices 0001–0005, 0009) and **Deliverable** (the Director's decisions) | to split by record |
-| `docs/adr/registre-violations.md` | instance | **Deliverable** (to confirm) | a legal register |
+| `docs/adr/registre-violations.md` (now `instance/guildery/departments/security/`, 2026-11-08) | instance | **Deliverable** (to confirm) | a legal register, kept by Security |
 | `memory/log/`, `memory/journal/`, `runtime/`, `bridge/{inbox,outbox,asks.md,conversations,…}`, `operating/ledger/` | data | **Data** | |
 
 ## Where the console server overreached
