@@ -382,11 +382,9 @@ class Spawn(Beat):
 class Run(Beat):
     def test_a_step_that_crashes_is_a_log_line_and_the_next_one_runs(self):
         hb = self.beat()
-        self.git_.read = None   # land crashes on its first git read... and route still runs
-        self.session("r1", "improve-x", "", NOW, status="done")
-        self.git_.heads["improve-x"] = HEAD
-        self.assertFalse(hb.run(["land", "route"]))
-        self.assertTrue(self.log()[0].startswith("land step failed: "))
+        hb._ports.sessions = None   # reconcile crashes on its first call... and route still runs
+        self.assertFalse(hb.run(["reconcile", "route"]))
+        self.assertTrue(self.log()[0].startswith("reconcile step failed: "))
 
     def test_the_run_stops_at_the_first_step_that_ends_the_pass(self):
         self.put("operating/PAUSE", "x\n")
