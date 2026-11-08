@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Orchestrateur : une carte. Ce qui est demandé et son journal ; dans le rail, ses faits, son état, ses sessions et de quoi la supprimer.
+// Orchestrateur : une carte. Ce qui est demandé et son journal ; dans le rail, ses faits, son état, ses sessions et de quoi l'archiver.
 // Elle seule lit et agit ; les composants présentent.
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, remove } = useCard(id);
+const { ready, data, error, busy, failure, setState, archive } = useCard(id);
 await ready;
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
 </script>
@@ -17,6 +17,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
         <span>n° {{ data.card.id }}</span>
         <span>board {{ data.card.board || "—" }}</span>
         <span>créée par {{ data.card.requester }}</span>
+        <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
     </template>
     <template #actions><CardState :state="data.card.state" /></template>
@@ -30,7 +31,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
       <CardJournal :journal="data.journal" />
     </section>
     <template #rail>
-      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @remove="remove" />
+      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" />
     </template>
   </AppPage>
   <AppPage v-else>

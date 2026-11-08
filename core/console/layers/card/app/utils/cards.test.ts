@@ -22,6 +22,8 @@ test("the request is the form, trimmed", () => {
 test("a journal line says what happened", () => {
   assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
   assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "en-revue" }), "a passé l'état à en-revue");
+  assert.equal(cardEntryText({ id: 3, at: "", actor: "director", kind: "archived", text: "" }), "a archivé la carte");
+  assert.equal(cardEntryText({ id: 4, at: "", actor: "director", kind: "archived", text: "en double" }), "a archivé la carte : en double");
 });
 
 test("a move on the card's board reads as its label, with the board's reason when it is refused", () => {

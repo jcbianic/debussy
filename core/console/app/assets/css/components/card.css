@@ -15,11 +15,11 @@
 .card-journal li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
 .card-journal time { color: var(--sk-ink2); font-size: 12px; }
 
-/* CardRail : changer l'état, les sessions possédées, la suppression. */
+/* CardRail : changer l'état, les sessions possédées, l'archivage. */
 .card-state-form { display: flex; gap: 8px; }
 .card-move { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 .card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .card-sessions li { display: flex; align-items: center; gap: 8px; }
 .card-sessions small, .card-none { color: var(--sk-ink2); font-size: 12px; }
 .card-none { margin: 0; }
-.card-delete { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.card-archive { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }

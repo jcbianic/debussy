@@ -19,7 +19,7 @@ def card(world, monkeypatch, *args, env=None):
     return run.invoke(debussy.app, ["card", *args])
 
 
-def test_create_show_list_state_delete(world, monkeypatch):
+def test_create_show_list_state_archive(world, monkeypatch):
     world.add_board("self", "cadrage", "en-revue")
     r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "cadrage")
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
@@ -29,8 +29,13 @@ def test_create_show_list_state_delete(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "state 1 en-revue"
     listed = card(world, monkeypatch, "list").output
     assert "en-revue" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
-    assert card(world, monkeypatch, "delete", "--id", "1").output.strip() == "deleted 1 « Le tableau »"
-    assert card(world, monkeypatch, "show", "--id", "1").exit_code == 1
+    assert card(world, monkeypatch, "archive", "--id", "1", "--reason", "en double").output.strip() == "archived 1 « Le tableau »"
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "archived 2026-" in shown and "archived en double" in shown  # when, then who and why in the journal
+    assert "-- 0 of 0 card(s)" in card(world, monkeypatch, "list").output
+    listed = card(world, monkeypatch, "list", "--all").output
+    assert "Le tableau  archived" in listed and "-- 1 of 1 card(s)" in listed
+    assert card(world, monkeypatch, "state", "--id", "1", "--to", "cadrage").exit_code == 3  # an archived card no longer moves
 
 
 def test_list_narrows_and_pages(world, monkeypatch):
@@ -85,6 +90,5 @@ def test_refusals_are_exit_codes(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "7", "--to", "x").exit_code == 1
     card(world, monkeypatch, "create", "--title", "T")
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "deux mots").exit_code == 2
-    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1")))
-    r = card(world, monkeypatch, "delete", "--id", "1")
-    assert r.exit_code == 3 and "HAS_SESSIONS" in r.output
+    assert card(world, monkeypatch, "archive").exit_code == 2  # no --id
+    assert card(world, monkeypatch, "archive", "--id", "7").exit_code == 1

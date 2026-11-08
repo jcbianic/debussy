@@ -4,12 +4,12 @@
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
     debussy card show --id N [--json]
         a card: its board, state, brief, journal, and the sessions it owns
-    debussy card list [--board B] [--state S] [-q TEXT] [--limit N] [--offset N] [--json]
-        the cards, newest first
+    debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
+        the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
-    debussy card delete --id N [--json]
-        the card and its journal are gone; refused (exit 3) while a session is owned by it
+    debussy card archive --id N [--reason R] [--json]
+        out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 
@@ -25,13 +25,13 @@ from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Cards: create one, read, list, change its state, delete.", no_args_is_help=True)
+app = typer.Typer(help="Cards: create one, read, list, change its state, archive.", no_args_is_help=True)
 
 Id = Annotated[str, typer.Option("--id", help="A card: its number.")]
 
 
 def line(c: CardView) -> str:
-    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}"
+    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
 
 
 @app.command()
@@ -63,6 +63,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
     def text(d: CardDetail) -> str:
         c = d.card
         lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester}  created {c.created_at}"]
+        if c.archived_at:
+            lines.append(f"archived {c.archived_at}")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
@@ -79,17 +81,21 @@ def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
+    every: Annotated[bool, typer.Option("-a", "--all", help="Archived cards too.")] = False,
     limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
     offset: Annotated[int, typer.Option(min=0, help="Skip the first N cards.")] = 0,
     as_json: Json = False,
 ) -> None:
-    """The cards, newest first."""
+    """The cards not archived, newest first."""
 
     def text(listing: CardListing) -> str:
         rows = [line(c) for c in listing.cards]
         return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
 
-    output(wiring.debussy().cards.list(board=board, state=state, query=query, limit=limit, offset=offset), as_json, text)
+    listing = wiring.debussy().cards.list(
+        board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
+    )
+    output(listing, as_json, text)
 
 
 @app.command()
@@ -102,10 +108,10 @@ def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new sta
 
 @app.command()
 @guarded
-def delete(id: Id = "", as_json: Json = False) -> None:
-    """Delete a card and its journal; refused while a session is owned by it."""
+def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
-    output(debussy.cards.delete(_needed(id), caller_of(debussy)), as_json, lambda x: f"deleted {x.id} « {x.title} »")
+    output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archived {c.id} « {c.title} »")
 
 
 def _needed(id: str) -> str:

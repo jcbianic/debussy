@@ -32,6 +32,7 @@ class CardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
 
     @classmethod
     def of(cls, c: CardEntry) -> CardView:
@@ -44,6 +45,7 @@ class CardView(View):
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),
+            archived_at=c.archived_at,
         )
 
 
@@ -104,8 +106,3 @@ class CardsOnBoard(View):
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
-
-
-class Deleted(View):
-    id: int
-    title: str

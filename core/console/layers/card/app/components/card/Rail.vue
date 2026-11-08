@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (sur un board, un de ses états, ceux qu'il
-// refuse grisés avec leur raison ; sans board, un mot), les sessions qu'elle
-// possède (chacune mène à sa page), et la supprimer (en deux temps ; impossible tant qu'une session lui appartient).
+// refuse grisés avec leur raison ; sans board, un mot), les sessions qu'elle possède (chacune mène à sa page), et l'archiver (en deux
+// temps ; elle est gardée avec son journal, mais son état ne change plus).
 import type { CardDetail } from "../../utils/cards";
 
 const props = defineProps<{ detail: CardDetail; busy: boolean; failure: string }>();
-const emit = defineEmits<{ state: [to: string]; remove: [] }>();
+const emit = defineEmits<{ state: [to: string]; archive: [] }>();
 const next = ref("");
 const confirming = ref(false);
 const card = computed(() => props.detail.card);
@@ -15,13 +15,14 @@ const facts = computed(() => [
   { label: "Créée par", value: card.value.requester },
   { label: "Créée", value: shortTime(card.value.created_at) },
   { label: "Modifiée", value: shortTime(card.value.updated_at) },
+  ...(card.value.archived_at ? [{ label: "Archivée", value: shortTime(card.value.archived_at) }] : []),
 ]);
 function submit() { if (next.value.trim()) { emit("state", next.value.trim()); next.value = ""; } }
 </script>
 
 <template>
   <BaseFold title="Carte"><BaseFacts :facts="facts" data-test="card-facts" /></BaseFold>
-  <BaseFold title="État">
+  <BaseFold v-if="!card.archived_at" title="État">
     <form class="card-state-form" @submit.prevent="submit">
       <select v-if="card.board" v-model="next" class="card-move" aria-label="Nouvel état" data-test="card-move">
         <option value="">déplacer vers…</option>
@@ -42,10 +43,10 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
     <p v-else class="card-none">Aucune session ne lui appartient (owner <code>card:{{ card.id }}</code>).</p>
   </BaseFold>
   <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
-  <div class="card-delete">
-    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-trash" label="Supprimer" :disabled="!!detail.sessions.length" data-test="card-delete" @click="confirming = true" />
+  <div v-if="!card.archived_at" class="card-archive">
+    <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-archive" label="Archiver" data-test="card-archive" @click="confirming = true" />
     <template v-else>
-      <UButton size="sm" color="error" icon="i-lucide-trash" label="Confirmer la suppression" :loading="busy" data-test="card-delete-confirm" @click="emit('remove')" />
+      <UButton size="sm" color="neutral" icon="i-lucide-archive" label="Confirmer l'archivage" :loading="busy" data-test="card-archive-confirm" @click="emit('archive')" />
       <UButton size="sm" color="neutral" variant="ghost" label="Annuler" @click="confirming = false" />
     </template>
   </div>
