@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Incidents (SUP-12) : les entrées du journal d'événements, une par épisode, filtrées (jours, cause, carte) et agrégées par cause et par
-// étape, comme `bin/guildery incidents`. De simples entrées : aucun bouton d'acquittement, aucun cycle de vie. Le filtre vit dans l'URL
+// étape, comme `bin/debussy incidents`. De simples entrées : aucun bouton d'acquittement, aucun cycle de vie. Le filtre vit dans l'URL
 // (une carte de Supervision y mène avec ?card=<id>).
 import type { IncidentFilter, IncidentsView } from "../../../contract-guildery/supervision";
 import { INCIDENT_CAUSES } from "../../../contract-guildery/supervision";

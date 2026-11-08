@@ -114,7 +114,7 @@ will read):
 
 ## Rounds
 A new round (*This run* says so, or the Director writes to you through
-`bin/guildery tell`): read the manifest, `git log` of this branch and his
+`bin/debussy session tell --name <your session>`): read the manifest, `git log` of this branch and his
 note. « Change ça… » on a variant revises it under the same letter; a new
 direction takes the next free letter; « Écarter K » sets it `dropped` and
 removes its code; never more than 4 variants `proposed`. Then captures,

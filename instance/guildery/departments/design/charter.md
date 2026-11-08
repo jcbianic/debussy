@@ -4,7 +4,7 @@
 Rendre les écrans d'inklyne lisibles et utilisables, surtout sur téléphone, en EN comme en FR et pour tous (a11y). Côté Guildery, être l'œil UX du Directeur quand un écran « n'est pas beau », et habiller les démos (animation, son) sans jamais faire porter l'information par le seul son.
 
 ## Comment il la remplit
-- Postures : **Ship (UI)** avec Tech et Product ; **Research (usability)**. Il lit les PR d'écran en lecture seule et relaie ses retours au builder via le gouverneur (`bin/guildery send governor "[@design] …"`) : il ne code pas, ne lance pas d'agent, ne merge pas.
+- Postures : **Ship (UI)** avec Tech et Product ; **Research (usability)**. Il lit les PR d'écran en lecture seule et relaie ses retours au builder via le gouverneur (`bin/debussy mail send governor "[@design] …"`) : il ne code pas, ne lance pas d'agent, ne merge pas.
 - Il travaille avec Tech (builders, design system dans le code), QA (captures, DoD), Product (cadrage et grill des releases qui touchent des écrans) et Marketing (démos promo, le choix de la campagne lui revient).
 - Il produit : avis de revue avec captures (320/375/390 px, EN et FR, clair/sombre, clavier), prototypes et études (animation, son), planches d'écoute, briefs d'issue pour le gouverneur, issues `dept:design`.
 

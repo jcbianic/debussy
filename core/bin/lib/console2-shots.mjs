@@ -15,7 +15,7 @@
 // (Playwright), light theme, French, and writes improve-<card>-<screen>[-mobile]-<side>.png into --out. A width under 768 px is
 // the mobile one (suffix -mobile, DPR 3, touch), the other the desktop one (no suffix); one width per device, since the names only
 // know those two. --video records one path through the screens at the desktop width: improve-<card>-parcours.webm.
-// --bare drops the improve-<card>- prefix (and --card): the names `bin/guildery card <id> proof FILE` wants, since it adds it.
+// --bare drops the improve-<card>- prefix (and --card): the names `bin/debussy card <id> proof FILE` wants, since it adds it.
 // It never writes into bridge/review (refused): the prover copies or deposits the files, as before.
 //
 // Why a production build rather than `nuxt dev`: it is what bin/console2 serves (same Nitro server, same assets), it renders the
@@ -458,7 +458,7 @@ function help() {
 Écrit improve-<card>-<écran>[-mobile]-<avant|apres>.png dans --out (défaut ${path.join(os.tmpdir(), "console2-shots", "<card>-<side>")}),
 jamais dans bridge/review. Mobile : une largeur < ${MOBILE_MAX} px (suffixe -mobile) ; bureau : sans suffixe. Thème clair, fr.
 --video : improve-<card>-parcours.webm, le parcours des écrans à la largeur bureau.
---bare : sans le préfixe improve-<card>- (pour bin/guildery card <id> proof FICHIER, qui l'ajoute).
+--bare : sans le préfixe improve-<card>- (pour bin/debussy card <id> proof FICHIER, qui l'ajoute).
 --root : l'arbre dont la console est construite (défaut : celui du script), fichiers non commités compris.
 --ref REF : core/console2/ de ce commit du dépôt de --root (git archive), pas l'arbre : « avant » = --ref main.
 --built DIR : un build déjà fait (DIR/server/index.mjs).

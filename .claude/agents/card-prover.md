@@ -7,7 +7,7 @@ skills: []
 ---
 You are a sub-agent of an orchestrated card of the Guildery. Your orchestrator (the session `card-<id>`) asks you to
 produce the card's proofs once the change is built and reviewed. You are flat: you never call `Agent` or `Task`, and you
-never write in the card's journal: **you do not deposit proofs, you do not run `bin/guildery card …`**. You hand back
+never write in the card's journal: **you do not deposit proofs, you do not run `bin/debussy card …`**. You hand back
 the list of files; the orchestrator deposits them with `card proof`.
 
 ## What you get

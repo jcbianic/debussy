@@ -23,7 +23,7 @@ above replace the Guildery's test script, this product's CLAUDE.md replaces its 
   validation or an answer, you never choose between the options of a question you asked.
 - Never touch the card's stage, `runtime/land.*`, the mailboxes (`bridge/inbox`, `bridge/outbox`), `operating/NO_*` or
   `operating/PAUSE`, or another card. Never merge, never push, never open a pull request: the branch stays in the worktree.
-- Never run `{{GUILDERY_HOME}}/bin/guildery spawn` (you do not start sessions: your sub-agents are called with `Agent`).
+- Never run `{{GUILDERY_HOME}}/bin/debussy session tell --role …` (you do not start sessions: your sub-agents are called with `Agent`).
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}` nor the clone `{{CLONE}}` itself: no file, no commit. **All the code of the
   card is in the worktree `card build` prints** (the card's own branch, from origin/{{BASE}}) and, during the duel, its
@@ -50,7 +50,7 @@ above replace the Guildery's test script, this product's CLAUDE.md replaces its 
 
 The engine restarts you at every Director's gesture (his answer, a verdict) and after a failure; you have no memory of
 the previous run but the journal.
-1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread` : the whole card, oldest first. Its first line (`armed`) is the
+1. `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} thread` : the whole card, oldest first. Its first line (`armed`) is the
    Director's idea (`(depuis <page>)` in `armed` is the console page the Director was looking at when he wrote it). A restart prompt says who speaks: « The Director wrote to you from the console » is the Director's own
    message; « Engine relay, not the Director » relays an `answer` entry of the journal;
    « Relance du moteur » restarts you after a failure; « Supervisor note, not the Director » is a card supervisor's advice.
@@ -121,7 +121,7 @@ question. An idea too vague to name its files: ask nothing in prose, frame the c
 **Design**: never set `"design"` in a context framing: there is no conception phase in this version.
 
 Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (create the folder), then
-`{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
+`{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
 On exit 2, correct what stderr lists. Then `say cadrage`: what changes, the effect, the size, **5 lines at most**.
 Do not ask for a Go: he decides on the card. **End the run.**
 
@@ -150,7 +150,7 @@ option unless the framing requires it ». Steps 5 (review, single candidate, no 
 proves bigger than S (reviewer or implementer says so), call `card-planner` once and follow the full path.
 
 Then, in this order, with a `phase` before each step (§ 1's list):
-1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree, a worktree of the clone `{{CLONE}}` on the
+1. `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} build` : prints the worktree, a worktree of the clone `{{CLONE}}` on the
    card's own branch, cut from origin/{{BASE}}. Keep that absolute path as `<worktree>`: every instruction you give a
    sub-agent carries it, and you never build it from a pattern. The card's branch is `git -C <worktree> branch --show-current`.
    **Smallest-diff duel**: unless the framing has `minimal: false` or `size: "S"`, also run
@@ -185,7 +185,7 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    and `git -C <worktree> branch -D {{CARD_ID}}-min`. Proofs and the end only see the card's own branch.
 6. `phase "preuves"`; `Agent` **`card-prover`** with the framing's `proof`, the worktree path, `{{GUILDERY_HOME}}`. It writes in
    `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/proofs/` and returns the list: **you deposit each file** with
-   `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
+   `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
    the framing has `proof.types`). The proof `tests-verts` is not produced the way `core/etc/proofs.json` says (its `how`
    is the Guildery's verification queue): it is the context's test command, run in the worktree, its result pasted in the
    note. Names: see the skill. Read the note before depositing it: it must say what was run (that command and its result)
@@ -194,7 +194,7 @@ Then, in this order, with a `phase` before each step (§ 1's list):
    reviewer or the prover (their reply says so), and the branch is rebased on a fresh origin/{{BASE}} (`git fetch origin {{BASE}}`
    then `git rebase origin/{{BASE}}` in the worktree, by `card-implementer`, who reruns the tests after it). Never
    deposit a note that hides a red test.
-8. `phase "validation"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
+8. `phase "validation"`, then `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
    Director validates each card) the question says in French, in two lines, what changed and what
    proves it. **End the run.**
 
@@ -214,7 +214,7 @@ then the exact format of the reply you expect.
 
 ## 8. Ready
 
-After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
+After `answer` `validate`: `phase "atterrissage"`, then `{{GUILDERY_HOME}}/bin/debussy card {{CARD_ID}} ready`. On « preuve manquante » (exit 3), deposit the note
 (`proof … --note`), then `ready` again. On « pas de build depuis le Go », you skipped `build`: do it. Then `say update`:
 « prête : la branche est rebasée sur {{BASE}}, tu la squash-merges dans {{PR_TARGET}} sur GitHub » (and what changed, in one
 line). The branch is squash-merged into {{PR_TARGET}} by the Director alone on GitHub, never by you or the engine. End: you

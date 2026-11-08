@@ -263,7 +263,7 @@ factice de l'instantané. Capture `login-chromium-390.png`.
   login ; aucun répertoire au-dessus de 200 Mo). Les chemins absolus du home vivant dans
   `runtime/verify/results` sont réécrits vers l'instantané (sinon la console lisait les logs de vérif
   vivants : vu dans une première trace, 8 lectures seules, corrigé).
-- bin/observe, bin/guildery, bin/voice remplacés par des bouchons ; quota jamais relu (USAGE_TTL_S) ;
+- bin/observe, l'ancien `guildery` (supprimé, ADR 0013), bin/voice remplacés par des bouchons ; quota jamais relu (USAGE_TTL_S) ;
   `gh`, `omp`, `claude`, `systemctl`, `curl` factices en tête de PATH. `gh` rejoue un enregistrement
   fait une fois (14 appels réels, 10:45:16–10:45:42, avant tout audit) ; toute écriture refusée.
   Le dépôt produit est un clone partagé dont l'origin ne mène nulle part.

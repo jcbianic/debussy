@@ -22,7 +22,7 @@ Header, sidebar gauche, board d'auto-amélioration, page de détail d'une carte.
 
 **J0 - Découverte (aucun code).** Écrire `console2/MAPPING.md` : correspondance carte Debussy ↔ objet Guildery. Pistes à vérifier, pas à croire :
 - carte = proposition d'amélioration : `memory/log/proposals/*.json` (296 fichiers ; champs `id`, `kind`, `title`, `problem`, `evidence`...) + sa session `improve-<id>` (`runtime/sessions/*.json`, role `improve-*`) + événements `land.ok` / `land.refused` (`memory/log/events/<jour>.jsonl`). Depuis 2026-11-06 : un seul chemin, orchestré (journal `memory/log/cards/<id>.jsonl`, session `card-<id>`) ; les anciennes cartes sont des archives en lecture seule, les contextes de production sont refusés.
-- étapes du board (`steps`) : à dériver de cet état (proposée, en file, en cours, atterrie, refusée...). Lire `bin/tick`, `bin/guildery`, `bin/land` et `bin/console` (8400 lignes, endpoints `/api/proposal`, `/api/state`...) pour trouver où et comment la v1 donne le « go ».
+- étapes du board (`steps`) : à dériver de cet état (proposée, en file, en cours, atterrie, refusée...). Lire `bin/tick`, `bin/debussy`, `bin/land` et `bin/console` (8400 lignes, endpoints `/api/proposal`, `/api/state`...) pour trouver où et comment la v1 donne le « go ».
 - Lister aussi ce qui manque pour chaque champ du contrat et décider s'il va dans `unavailable`.
 
 **J1 - Copie.** Copier `proto/console` vers `core/console2/` et vendre le contrat (`core/src/gateway/contract*` vers `core/console2/contract/`, avec le commit source en en-tête) : pas d'import entre dépôts. `pnpm install`, typecheck, tests, et la console tourne en mock sur :3150.

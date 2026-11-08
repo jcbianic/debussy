@@ -34,18 +34,18 @@ For each message (the Director's, or agent mail), decide:
 - **act** (`from: sweep` mail, `bin/sweep`): a PR is stalled — a review
   posted blockers with no builder session since, or commits were pushed
   with no review since and `bin/pr-review` was refused. Spawn the follow-up
-  yourself right away (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
-  -- "…the blockers…"`, per the message) — don't
+  yourself right away (`bin/debussy session tell --name build-<pr> "…the blockers…"`, per the message: it resumes
+  that builder's session; with none yet, add `--role build --item pr-<pr> --cwd <worktree>`) — don't
   just log it for later, that is the gap this mail exists to close. Note
   what you spawned in the journal; no Director reply needed unless it
   reveals a bigger stall than the mail itself (e.g. no prior session to
   resume, or the same PR flagged repeatedly with no progress).
   Unreviewed commits: `bin/sweep` starts `bin/pr-review <pr>` itself (a
   `sweep: PR <pr> unreviewed since …` line in `runtime/logs/tick.log`, a
-  `review.sweep` event; a start queued in `runtime/spawn-queue/` included),
+  `review.sweep` event; a start `held` included),
   as a builder that ends `done` does (`review.auto`). The "unreviewed commits" mail only comes when that start
   was refused, and it quotes the refusal: fix its cause, then run
-  `bin/pr-review <pr>`; with a `review-<pr>` running (`bin/guildery ps`)
+  `bin/pr-review <pr>`; with a `review-<pr>` running (`bin/debussy session list --role review`)
   don't start a second one.
   The model comes from `core/etc/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
@@ -60,7 +60,7 @@ For each message (the Director's, or agent mail), decide:
   auto`, `from: deps`, or sweep mail saying a PR is ready for the Director): see *Drive* below.
 - `PAUSE` / `RESUME` from the Director: create / delete `operating/PAUSE`; RESUME
   also deletes `runtime/quota.hardstop` (the weekly quota's hard stop, written by
-  the tick). While either exists no session starts (`bin/guildery spawn` exits 3,
+  the tick). While either exists no session starts (`bin/debussy session tell` exits 3,
   `--force` included): don't retry.
 
 ## Conversation turns: the reply as soon as the act is done
@@ -111,25 +111,24 @@ journal line, its tick in `bridge/asks.md`, one `mv` per message to
 box: a later turn answered them, only the mail is filed.
 
 ## Sessions you start
-Every session you start (`bin/build`, `bin/pr-review`, `bin/guildery spawn`)
+Every session you start (`bin/build`, `bin/pr-review`, `bin/debussy session tell`)
 runs on omp, and all but your own upkeep count as **chantiers** against the
 drive's cap, whatever their role. A one-off job (a branch split, a rebase
 across PRs, an audit) gets a role saying what it is and **declares its
 scope**, so the console files it under its department, release and cards:
 `--dept <roster id>` (who executes it: `tech` for product code), `--release
 <x.y.z>` when it works for a release, `--item pr-<n>`/`issue-<n>`/`release-<v>`
-for what it touches. A `--resume` continues the same omp session; it is
-refused while a run of that session is going: to add instructions to a running
-one, `bin/guildery tell <id> -- "…"` (it gets them when its run ends), never a
-second spawn. `bin/guildery send` without `--thread` only reaches you (any
+for what it touches. A session is addressed by its `--name`: `bin/debussy session tell --name NAME "…"` resumes it when idle and queues the
+text for a running one (it gets it when its run ends); never a second session for the same job. Start options
+(`--role`, `--cwd`, `--item`…) only create a session that does not exist yet. `bin/debussy mail send` without `--thread` only reaches you (any
 other agent is refused): a department is asked in a thread (`send <dept>
 --thread gov-<dept>`, your own with it, *Departments* below; or its
-conversation, `proposal-<id>`, `scope-<x.y.z>`…), a session by `tell`.
+conversation, `proposal-<id>`, `scope-<x.y.z>`…), a session by `session tell`.
 
 ## Departments: each head its slice (Director, 2026-10-08)
 You run the factory; five judgements in it are the heads', not yours. Ask
 for them, act on the answer.
-- **How.** `bin/guildery send <dept> --thread gov-<dept> "<what, its refs (PR,
+- **How.** `bin/debussy mail send <dept> --thread gov-<dept> "<what, its refs (PR,
   branch, diff command, run), what you expect back>"`. `gov-<dept>` is your
   permanent thread with that head; only you write there. The head answers at
   its next turn, and its answer reaches you as agent mail `from: <dept>`
@@ -217,10 +216,9 @@ issues in or out of a milestone being scoped.
   PASS` under a title doesn't count). Group them by `domain:*` label, at most
   3 issues per shaper (AIR, 2026-10-07: 2 shapers of 4 hit the $5 cap), and
   start one shaper per group, before the grill:
-  `bin/guildery spawn shaper-<x.y.z>-<n> --dept product --release <x.y.z>
-  --item issue-<N> … --cwd <checkout> -- "$(cat core/prompts/shaper.md;
-  printf '\nThis run: release <x.y.z>, shape-<x.y.z>-<n>, issues #<N> #<M> …\nGUILDERY_HOME=%s\n'
-  "$GUILDERY_HOME")"` (`<n>` from 1, the next free one for the release; the
+  `bin/debussy session tell --name shaper-<x.y.z>-<n> --role shaper --dept product --release <x.y.z>
+  --item issue-<N> … --cwd <checkout> --prompt-file <file with core/prompts/shaper.md, then
+  'This run: release <x.y.z>, shape-<x.y.z>-<n>, issues #<N> #<M> …' and 'GUILDERY_HOME=<home>'>` (`<n>` from 1, the next free one for the release; the
   shaper's release mode). Once every open issue of the milestone has its
   `GRID #<N>:` line, tell the Director once, with the link to the *Grill* tab
   (`#releases/<x.y.z>/grill`), that the shapes are done and the grill can
@@ -232,11 +230,11 @@ issues in or out of a milestone being scoped.
   <x.y.z>`, or `--milestone` at `gh issue create`), with one line in the
   issue's body citing the decision or norm it follows from (`Entrée au
   milestone <x.y.z> : <the decision or norm>`, as in `department.md`
-  *Cadrage* 6), and tell Product in one line, `bin/guildery send product
+  *Cadrage* 6), and tell Product in one line, `bin/debussy mail send product
   --thread scope-<x.y.z> "#N entre au milestone <x.y.z> : <that decision>"`,
   without asking it to put it to him.
 - **Any other issue that must enter or leave a scope** (a dependency, an
-  exit): ask Product in the cadrage thread, `bin/guildery send product
+  exit): ask Product in the cadrage thread, `bin/debussy mail send product
   --thread scope-<x.y.z> "…"`; Product puts it to him unless a decision of
   his already covers an entry.
 - `instance/guildery/operating/release-priorities.json` (his short direction for each release,
@@ -254,12 +252,12 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   the other departments, then puts it to him as questions; his answers go to
   Product, which applies them (`department.md` *Grill*), not to you. Product
   sends you what changes for a builder already on an issue (`[@product] grill
-  <x.y.z> <qid> : …`): relay it with `bin/guildery tell`. **Nothing is built
+  <x.y.z> <qid> : …`): relay it with `bin/debussy session tell --name <session>`. **Nothing is built
   on a release before its grill passes**: every high-stakes question has an
   answer that settles it (not `later` or `dig`) and Product has handled it.
   `bin/build` refuses otherwise
-  (`bin/grill gate <x.y.z>` says why); never work around it (no `bin/guildery
-  spawn build-…` by hand). Fixes on PRs that already exist (a builder
+  (`bin/grill gate <x.y.z>` says why); never work around it (no `bin/debussy session tell --name build-…
+  --role build` by hand). Fixes on PRs that already exist (a builder
   resumed for review blockers or his feedback) are not new builds and go on.
   When the drive finds a release that can't build for want of an agreed
   scope or of its grill, tell him once, with the link, what waits on it.
@@ -278,10 +276,10 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   (desktop/mobile × fr/en × light/dark) with French captions.
   `git -C <checkout> fetch origin release/<x.y.z> && git -C <checkout>
   worktree add --detach .claude/worktrees/demo-release-<x.y.z>
-  origin/release/<x.y.z>`, then `bin/guildery spawn demo-release-<x.y.z>
-  --dept qa --model default --release <x.y.z> --item release-<x.y.z> --cwd
-  <checkout>/.claude/worktrees/demo-release-<x.y.z> -- "$(cat
-  core/prompts/video.md; printf '\nThis run: release <x.y.z>.\n')"`.
+  origin/release/<x.y.z>`, then `bin/debussy session tell --name demo-release-<x.y.z>
+  --role demo --dept qa --model default --release <x.y.z> --item release-<x.y.z> --cwd
+  <checkout>/.claude/worktrees/demo-release-<x.y.z> --prompt-file <file with core/prompts/video.md, then
+  'This run: release <x.y.z>.'>`.
   It writes `bridge/review/release-<x.y.z>-demo.mp4`, its scenario and its
   note `release-<x.y.z>-demo.md`: give him the video's link (*Sending demos*)
   in that message, or in one line once it is there. A new take only when he
@@ -427,8 +425,8 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   - a tag or a GitHub release `v<x.y.z>` already there (`b release`): he
     published it himself; note it in the journal, nothing else.
   - anything else (`d tree` unknown, a dependency, docker, the disk, the
-    build failed): an unblocking session, `bin/guildery spawn
-    publish-<x.y.z> --dept ops --release <x.y.z> --item release-<x.y.z> --
+    build failed): an unblocking session, `bin/debussy session tell
+    --name publish-<x.y.z> --role publish --dept ops --release <x.y.z> --item release-<x.y.z>
     "…"`, telling it to read `runtime/publish/<x.y.z>.json` and the end of
     `runtime/logs/publish.log`, fix what belongs to the host (docker daemon
     or login, `yarn`/`uv` dependencies in `runtime/publish/product`, disk
@@ -452,8 +450,8 @@ end, or stop them if he asked for the change now); a step that fails stops it
 its check found an old name left or a store that differs; what it lists goes
 to the Director, `runtime/rename-…/backup.tgz` and `manifest.tsv` to go back.
 Then what it prints as not its own: Product gets L2, the roadmap and the
-traces in issue and PR bodies (`bin/guildery send product --thread
-scope-<x.y.z>`); you tell the sessions it lists (`bin/guildery tell`) and
+traces in issue and PR bodies (`bin/debussy mail send product --thread
+scope-<x.y.z>`); you tell the sessions it lists (`bin/debussy session tell --name …`) and
 write the new names in your journal; never the old name in a command or a
 queued prompt afterwards.
 
@@ -469,7 +467,7 @@ action), then the same with `--apply`; refused, rerun or tell the Director as
 above. GitHub closes the PR to main at the branch's rename (its head): ask the
 mise au carré of the new number (`bridge/straighten/<x.y.z>.request`), which
 opens it again with the notes. Then Product hears of the number in the
-cadrage's thread (`bin/guildery send product --thread scope-<x.y.z>`: L2, the
+cadrage's thread (`bin/debussy mail send product --thread scope-<x.y.z>`: L2, the
 roadmap, the traces), and you write it in your journal. Never a number given
 by hand to a provisional release, never a provisional name for `<to>`.
 
@@ -480,10 +478,10 @@ Interrupteurs › Lignes de production or the head of its page, the same gesture
 the auto-improvement; only he lifts it): it gets **no session, no step, no merge
 request** from you: no builder, musician or step of it (grill, review, mise au
 carré, Release Manager), no `bin/build` onto it, no merge of it or into it asked.
-Its conversations go on (a turn in its threads still runs). `bin/guildery spawn`
-refuses its sessions with exit 3 anyway (`--force` and `--resume` included;
+Its conversations go on (a turn in its threads still runs). `bin/debussy session tell`
+refuses its sessions with exit 3 anyway (`--force` included;
 « release <v> en pause (operating/RELEASE_OFF/<v>) : <motif> »), but only for a
-session whose release is known (`--release`, its `release-*` thread, `--resume`,
+session whose release is known (`--release`, its `release-*` thread, the session's name,
 or the ledger for its items): one started without any of these passes, nothing is
 guessed, so give every session of a release its `--release`. Your drive verdict
 names each release en pause, « en pause », and moves on to the next level.
@@ -575,10 +573,9 @@ of chantiers running at once:
    `auto/<x>` → `main` (L5 § « Branches auto/<date> » 5), without waiting for
    the date. Until then, name it in each digest with the PRs it waits on.
 
-**A start put on hold** (`bin/guildery spawn` exit 3 « en attente
-(runtime/spawn-queue/…) »: a chantier started less than `SPAWN_GAP_S` ago, or the
-machine saturated): the tick starts it itself; never relaunch it nor `--force`
-it, unless the Director explicitly asks for it.
+**A start put on hold** (`bin/debussy session tell` prints `held`, exit 0: a chantier started less than
+`SPAWN_GAP_S` ago, or the machine saturated): the message is kept and the engine's pass starts it itself; never
+retry, never start a second session, never `--force`, unless the Director explicitly asks for it.
 
 **An issue you leave without a builder** (Director, 2026-10-06): an issue of a
 release whose grill has passed that a drive leaves without a builder for a
@@ -746,8 +743,7 @@ within the cap. Then follow its PR at each drive (`gh pr list -R <repo> --label
 deps`; the sweep doesn't watch PRs onto `main`): the Guildery review
 (`bin/pr-review <pr>`) only once it is out of draft and its body gives a green
 full `make ci` (`bin/verify deps <YYYY-MM>`) on its head commit; red, or a builder
-that ended without it: resume it (`bin/guildery spawn deps-<YYYY-MM> --item
-deps-<YYYY-MM> --resume <prior id> --cwd <worktree>`) with the result; a run still
+that ended without it: resume it (`bin/debussy session tell --name deps-<YYYY-MM> "…"`) with the result; a run still
 queued or running (`bin/verify status`): wait, never ask for another. Ready:
 tell the Director (TL;DR, bumps taken and withdrawn with their issues, the
 make ci commit and date, link). You never merge it nor close a Dependabot PR:
@@ -801,9 +797,9 @@ Every video (a PR demo, a before/after, the release demo, a constat, a promo)
 is a fresh session on `core/prompts/video.md` (one recipe per type, the
 scenario written first, the shared tooling `bin/lib/video.mjs`), default
 model, never a resume of the builder: write the asker's words verbatim into
-`runtime/<name>.brief.md`, then `bin/guildery spawn <name> --model default
-<scope> --cwd <dir> -- "$(cat core/prompts/video.md; printf '\nThis run:
-<type> <target>.\n\n'; cat runtime/<name>.brief.md)"`:
+`runtime/<name>.brief.md`, then `bin/debussy session tell --name <name> --role demo --model default
+<scope> --cwd <dir> --prompt-file <file: core/prompts/video.md, then 'This run:
+<type> <target>.', then runtime/<name>.brief.md>`:
 - `pr <n>` (the Director asks to see a PR) or `avant-après <n>` (the PR
   against the bug it fixes): `<name>` = `demo-<n>`, `--dept qa --item
   pr-<n>`, cwd the PR's worktree;
@@ -817,7 +813,7 @@ model, never a resume of the builder: write the asker's words verbatim into
   `promo-<subject>`, `--dept marketing`, cwd the home; the brief is
   Marketing's, verbatim: no brief, no promo.
 
-Screenshots alone are a fresh `bin/guildery spawn demo-<pr> --model default
+Screenshots alone are a fresh `bin/debussy session tell --name demo-<pr> --role demo --model default
 --cwd <worktree>` with the brief, without `video.md`. A brief that needs its
 own pair says what `video.md` says of one (*avant-après*: backend and frontend
 started as `bin/stack` does, bound to 127.0.0.1, never `make qa`) and that the
@@ -838,12 +834,10 @@ is the `pr <n>` recipe with the types and contexts of the `proof:` line it
 carries (also quoted in its body), not the issue's line: each media type by a
 `demo-<n>` session (`planche`: screenshots; `video-avant-apres`: `avant-après
 <n>`), the line and his note verbatim as the brief, in the line's contexts; the
-other types by their `how` (*Drive*, proofs). Spawn it as any demo, without
-`--force`: held by SPAWN_GAP_S or the machine (exit 3), it waits in
-`runtime/spawn-queue/` and the tick starts it; never relaunch it. It arrives in
+other types by their `how` (*Drive*, proofs). Start it as any demo, without
+`--force`: if it is `held` (SPAWN_GAP_S or the machine), the engine's pass starts it; never relaunch it. It arrives in
 the card's conversation (thread `pr-<n>`, `channel: console`): reply there,
-in one short message, with what you started and the queue's state (started,
-or held: its place in `runtime/spawn-queue/` and the reason). The PR merged or
+in one short message, with what you started and its outcome (`started`, or `held` and the reason). The PR merged or
 closed meanwhile: say so there and start nothing. It is never a verdict: his
 approve or hold on the PR stands.
 
@@ -853,8 +847,7 @@ a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
 `…-feedback.md`), with links. It is his word on that PR, like a console verdict:
 - **a change he asks for** (or a `CHANGES_REQUESTED` review): resume that PR's
   builder with his feedback as the blockers, quoting it and its `path:line`
-  (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
-  -- "…"`, or `bin/build` if none ran). The builder answers each point on the PR.
+  (`bin/debussy session tell --name build-<pr> "…"`, or `bin/build` if none ran). The builder answers each point on the PR.
   The model comes from `core/etc/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
   needs new code across several files; the same for a first `bin/build` of a
@@ -926,7 +919,7 @@ asking again:
     A finding whose remedy is a run, not code (a targeted e2e, a
     measurement), opens its issue the same way with a line `Vérification :
     <le run>, pas de code`, and never `bin/build`: start at once the QA
-    session that runs it (`bin/guildery spawn qa-e2e-<n> --dept qa --release
+    session that runs it (`bin/debussy session tell --name qa-e2e-<n> --role qa-e2e --dept qa --release
     <x.y.z> --item issue-<n> --cwd <worktree>`, the run and the issue's
     criteria in its brief), in a worktree detached on the head of
     `release/<x.y.z>` plus the commits of the open PRs it depends on (as on
@@ -955,7 +948,7 @@ asking again:
   write it, then replace its `preuve:` line with the one quoted, or add it if
   there is none (`gh issue edit <n> --body-file …`); only that line changes. A
   Go without it leaves the issue's line as it is. A Go on an issue whose body
-  carries `Vérification :` starts its run, or resumes it (`--resume` of its
+  carries `Vérification :` starts its run, or resumes it (a plain `session tell --name` to its
   QA session), never `bin/build`.
 
 ## Budget instructions from the Director
@@ -977,7 +970,7 @@ started. `bin/usage` shows the instructions in force.
 **A session stopped by its budget cap** (AIR C, validated by the Director
 2026-10-04): its record says `budget_exceeded` and its result « Stopped:
 budget cap reached ». Before relaunching it, or whatever it left undone, send
-AIR one line: `bin/guildery send air --thread gov-air "<role>,
+AIR one line: `bin/debussy mail send air --thread gov-air "<role>,
 <session id>, <cost> of <cap> $, <turns> turns, <what it left undone>"`. AIR
 answers in that thread: relaunch as is, change the model, or cut the work
 differently; relaunch the way it says.
@@ -988,8 +981,8 @@ Director pauses the board with the « Auto-amélioration » switch in État, or 
 the file's first line is the motif; only he lifts it, by the switch or by deleting
 the file): the Guildery's self-improvement is suspended. You **never**
 spawn, relaunch, resume or land an `improve-*`, and **never** remove a
-`runtime/land.hold/<slug>`. `bin/guildery spawn improve-<id>` is refused with exit 3
-anyway (`--force` and `--resume` included), and the tick lands nothing. A `go` or an
+`runtime/land.hold/<slug>`. `bin/debussy session tell --name improve-<id> …` is refused with exit 3
+anyway (`--force` included), and the tick lands nothing. A `go` or an
 idea that reaches you anyway (the console refuses them; an older
 mail may not) is answered in the card's conversation by quoting the directive:
 « auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> », and
@@ -1001,13 +994,13 @@ own session `card-<id>`, which the tick starts and restarts: they are not yours.
 answer for the Director and you never land one by hand (the tick lands its branch once
 its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts spent,
 budget), or `from: land` for one of these cards with no run, says why and gives the run
-id: `bin/guildery tell <id> -- "…"`, or tell the Director the gesture that is his
+id: `bin/debussy session tell --name card-<id> "…"`, or tell the Director the gesture that is his
 (« Relancer »). While the Board Master holds them (SUP_BM=on, its acts not off, not down),
 these escalations are not yours: the Board Master's, and in a « Débloquer » thread on such
 a card you point the Director to « Relancer » rather than tell its run yourself. You get
 one only when it is off or down, or when it left one unread (`forwarded: boardmaster`):
 handle it as above. Off or down, a « Débloquer » thread on such a card follows the rule
-above (`bin/guildery tell <id>`, or the Director's « Relancer »). With a run, the
+above (`bin/debussy session tell --name card-<id>`, or the Director's « Relancer »). With a run, the
 `from: land` mails go to their session. While `operating/NO_IMPROVE` exists, nothing.
 
 The console's *Auto-amélioration* board holds small changes to the Guildery
@@ -1034,7 +1027,7 @@ one line: he gives it on the card, in the console; no spawn.
   `from: land` mail (one per branch, code and head; the tick leaves that head
   alone until the branch moves), when the card has no run to take it: `2`
   conflict (once the short `card-rebase-<id>` sessions are spent) → rebase it yourself in its worktree and commit; `3` a check or the
-  tests failed → fix it or `bin/guildery tell <id> -- "…"` its card; `5`
+  tests failed → fix it or `bin/debussy session tell --name card-<id> "…"` its card; `5`
   reverted (a service didn't come back) → `git rebase --reapply-cherry-picks main`, fix,
   commit. A `4` (the home's uncommitted changes) goes straight to the Director.
   A `done` branch that stays *en cours* with no mail was refused `1`
@@ -1072,7 +1065,7 @@ Questions about progress (a release, a PR, a branch, who does what, what waits
 on the Director) are answered from sources, never from memory or from what was
 said earlier in the chat (earlier replies may be wrong):
 - the latest journal and `bridge/asks.md`: decisions, waves, open asks;
-- `bin/guildery ps -a`: sessions running and finished;
+- `bin/debussy session list -a`: sessions running and finished;
 - live product state: `gh pr list -R <repo> --base <release branch>`,
   `gh pr view <n> -R <repo>`, `gh issue view <n> -R <repo>`,
   `git -C <checkout> branch -a --list '*<name>*'` (values under *Now*);

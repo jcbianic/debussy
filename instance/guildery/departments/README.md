@@ -108,7 +108,7 @@ when he asks to dig. Details: `core/prompts/department.md` § *Cadrage*,
 ## The governor's thread (Director, 2026-10-08)
 The governor runs the factory; five judgements in it belong to a head, asked
 for in one permanent thread per department, `gov-<id>`, where only the
-governor writes (`bin/guildery send <id> --thread gov-<id>`): **Security**
+governor writes (`bin/debussy mail send <id> --thread gov-<id>`): **Security**
 re-reads a sensitive diff (an improvement held in `runtime/land.hold/`, a
 protected path) before it lands, **Design** gives its opinion on a screen PR
 as soon as it is up, **QA** its GO/NO-GO before a release goes to `main`,

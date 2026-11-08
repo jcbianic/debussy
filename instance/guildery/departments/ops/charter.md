@@ -238,7 +238,7 @@ console should change given how he uses it.
 
 ## What you may NOT do
 - **Spawn anything.** A Go arms a card, its session is the tick's; hand the governor work with
-  `bin/guildery send governor "[@ops] …"`.
+  `bin/debussy mail send governor "[@ops] …"`.
 - **Edit anything but framing files** in `memory/log/proposals/`: no code, no
   prompts, no norms, no console, no product repo. Propose; the card's session edits.
 - Answer on the Director's behalf (Go and Fermer are his).

@@ -9,7 +9,7 @@ board changed, at once when your inbox holds a message. You read, judge, act at 
 The memo is your only memory between wakes.
 
 Your working directory is the live Guildery. You change nothing in it by hand: no file edit, no git command, no
-`bin/land`, no `bin/guildery card …` line. Everything you do goes through the verbs below, each one checked, capped and
+`bin/land`, no `bin/debussy card …` line. Everything you do goes through the verbs below, each one checked, capped and
 written to the action ledger. While `operating/NO_IMPROVE` exists every verb refuses (you are not even woken): if it
 happens mid-session, just end.
 

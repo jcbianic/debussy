@@ -129,7 +129,7 @@ Remise à jour seulement:
    `release_sync.py reparent`). `old` is the head under *This run*.
 2. **Its open PRs** (`gh pr list --base release/<x.y.z> --state open --json
    number,headRefName`), each with `--onto`, except one a running build,
-   review or demo session uses (`$GUILDERY_HOME/bin/guildery ps`: its ROLE or
+   review or demo session uses (`$GUILDERY_HOME/bin/debussy session list`: its ROLE or
    SCOPE names the PR, `review-<N>` / `pr-<N>`, or its issue, `build-<I>`,
    `fix-<I>`, `demo-<I>` / `issue-<I>`): skip it, `left` « sautée : session
    <role> en cours », `who: governor`; the next sync takes it. The others, in

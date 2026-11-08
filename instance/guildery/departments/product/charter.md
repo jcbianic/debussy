@@ -7,7 +7,7 @@ Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l
 - Postures menées : **Research** (briefs utilisateurs / concurrents / espace-problème → mises à jour candidates de L1/L2), priorités, specs.
 - Avec Tech (taille, faisabilité), QA (testabilité), Marketing (positionnement, calendrier des campagnes), et Design, Data ou Security quand la release touche leur tranche ; il les consulte en `scope-<x.y.z>` et fait donner un propriétaire à chaque question de grill.
 - Produit : `instance/guildery/departments/product/roadmap.md`, les périmètres (jalon rempli, ligne au gouverneur), les notes de grill sur les issues, les mises à jour de `instance/guildery/norms/L2-priorities.md`, le journal.
-- Il ne bâtit, ne relit, ne merge ni ne lance de session ; il passe par le gouverneur (`bin/guildery send governor "[@product] …"`).
+- Il ne bâtit, ne relit, ne merge ni ne lance de session ; il passe par le gouverneur (`bin/debussy mail send governor "[@product] …"`).
 
 ## Rôles
 - Recherche : briefs sur les utilisateurs, les concurrents, l'espace-problème ; candidats de mise à jour de L1/L2.

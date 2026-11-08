@@ -56,33 +56,33 @@ elle-même.
 | `guildery-console.service` | `bin/console` | serveur HTTP de la console, observateur de fichiers, SSE |
 | `guildery-responder.service` (tmux) | `bin/responder` | relais Discord (`claude`) |
 | `guildery-stack@.service`, `guildery-stack-portal.service` | `bin/stack run`, `bin/stack portal` → `bin/stack-portal` | stacks de démonstration |
-| invites des sessions | `bin/build`, `bin/pr-review`, `bin/auto-merge`, `bin/serve-demo`, `bin/verify`, `bin/testrun`, `bin/pr-size`, `bin/grill gate`, `bin/guildery spawn/tell` | appelés par `governor.md`, `builder.md`, `reviewer.md` |
+| invites des sessions | `bin/build`, `bin/pr-review`, `bin/auto-merge`, `bin/serve-demo`, `bin/verify`, `bin/testrun`, `bin/pr-size`, `bin/grill gate`, `bin/debussy session tell/tell` | appelés par `governor.md`, `builder.md`, `reviewer.md` |
 | à la main | `bin/land`, `bin/tls`, `bin/relocate-transcripts` | |
 
 ### Qui appelle qui
 
 ```
 timer ─► bin/tick (flock runtime/tick.lock)
-          ├─ guildery reconcile                         tick:90
+          ├─ la passe du moteur (`Tick.sweep`)                         tick:90
           ├─ observe [--no-gh] (arrière-plan)           tick:97-101
           ├─ verify worker | import-full                tick:107-108
           ├─ conversation --current, notify             tick:136-241
           ├─ land (branches prêtes)                     tick:206
           ├─ usage, usage check                         tick:237-238
-          ├─ committee, converse ─► guildery spawn      tick:265, 274
+          ├─ committee, converse ─► bin/debussy session tell      tick:265, 274
           ├─ sweep ─► pr-size                           tick:290
-          ├─ brief scan ─► guildery spawn               tick:295
+          ├─ brief scan ─► bin/debussy session tell               tick:295
           ├─ grill|release-review|straighten|postmortem scan
-          │     └─ lib/release_steps.spawn ─► guildery spawn   tick:308-311
+          │     └─ lib/release_steps.spawn ─► bin/debussy session tell   tick:308-311
           ├─ stack refresh                              tick:316
-          └─ guildery spawn governor                    tick:459
-bin/guildery spawn ─► omp (setsid) ─► _watch ─► _finish ─► tick --followup   guildery:396
-bin/console ─► usage, observe --no-gh, guildery tell, voice, omp -p, gh, git,
+          └─ bin/debussy session tell governor                    tick:459
+bin/debussy session tell ─► omp (setsid) ─► _watch ─► _finish ─► tick --followup   guildery:396
+bin/console ─► usage, observe --no-gh, bin/debussy session tell, voice, omp -p, gh, git,
                systemctl --user start guildery-tick.service (wake, console:2790)
-bin/compact ─► observe, lib/ux.py stats, guildery spawn
+bin/compact ─► observe, lib/ux.py stats, bin/debussy session tell
 ```
 
-Toutes les sessions passent par `bin/guildery spawn`, appelé à 8 endroits. Il n'y a que deux
+Toutes les sessions passent par `bin/debussy session tell`, appelé à 8 endroits. Il n'y a que deux
 autres appels de modèle : `omp -p` dans `bin/console:1576` et `claude` dans `bin/responder:37`.
 
 Côté Python, `bin/lib` est chargé par `sys.path.insert(0, HOME/"bin/lib")` suivi d'un import simple :
@@ -105,7 +105,7 @@ Un nom **en gras** signale plusieurs écrivains.
 | Fichier | Écrivains | Lecteurs | Format, risque |
 |---|---|---|---|
 | `memory/log/events/<jour>.jsonl` | **observe `Log` (89-101), land `event()` (39-50), console `log_event` (2387)** | observe stats, console `events`/`day_kinds`/`quota_history` (971-1063), compact `events()`, index.html (carte `EV`, 2128) | JSONL ajouté sans verrou ; trois implémentations du même format |
-| `runtime/mailboxes/governor/*.md` | **tick (216, 368, 380, 413), sweep, guildery send/alert, console `/api/wake` (3272)** | tick (porte du gouverneur, 427), conversation --pending, observe | **deux formats** : une ligne `from: X` nue, ou un frontmatter `---`. Seuls alert et console écrivent via tmp + rename |
+| `runtime/mailboxes/governor/*.md` | **tick (216, 368, 380, 413), sweep, bin/debussy mail send/alert, console `/api/wake` (3272)** | tick (porte du gouverneur, 427), conversation --pending, observe | **deux formats** : une ligne `from: X` nue, ou un frontmatter `---`. Seuls alert et console écrivent via tmp + rename |
 | `bridge/inbox/*.md` | **console `write_inbox` (2854, `.part`), responder, guildery `send_thread` (printf direct), review** | tick (routage vers `to-<id>/`), converse, conversation, `RS.box_messages`, observe | md + frontmatter |
 | `bridge/outbox/*.md` | **sessions, tick (note /new, 131), guildery `warn_context`** | tick (horodatage par `sed -i`, vers `sent/`), conversation, console | md |
 | `bridge/conversations/<fil>.json` | **console `save_settings` (.part), tick `journal_summary` (85-87, jq + mv)** | converse, conversation | JSON ; deux lire-modifier-écrire sans verrou |
@@ -168,7 +168,7 @@ commits, dont 91 depuis le 2026-09-27. Définitions comptées : `def` et `class`
 | `bin/console` | 4 162 | 135 (130 fn + 5 classes) | 44 | serveur, lecteurs d'état, GitHub, vues de release, accès distant, actions, voix : **9 responsabilités** |
 | `bridge/console/index.html` | 3 176 | 177 | 51 | CSS (586), polices, toutes les vues sauf Usine, Labo et Auto-amélioration, boucle de rendu |
 | `guildery.conf` | 261 | – | 29 | configuration exécutable (lance `jq`, `date`) ; aucune vérification au land |
-| `bin/guildery` | 567 | 27 | 17 | sessions : ps, spawn (11 sous-sujets, 133-297), watch, finish, tell, send, reconcile |
+| `l'ancien `guildery` (supprimé, ADR 0013)` | 567 | 27 | 17 | sessions : ps, spawn (11 sous-sujets, 133-297), watch, finish, tell, send, reconcile |
 | `bin/tick` | 461 | 14 | 23 | **14 tâches** : verrou, état drive, journal, reconcile, observe, verify, routage inbox/outbox, land, pause/pacing, dispatch, scans, drive/digest/auto (gh), porte du gouverneur |
 | `bin/grill` | 478 | 23 | 5 | grill de release : scan, gate, auto, calib |
 | `bin/lib/factory.py` | 451 | 25 | 6 | onglet Usine : transcripts, /proc, courrier |
@@ -274,7 +274,7 @@ selfimprove.js appelle `renderActivity` et `renderJournal` (index).
   passés dans index.html, ce qui est fait (index.html:11-12).
 - `bin/relocate-transcripts` : déplacement unique, seulement cité en commentaire dans
   `guildery.conf:15`. `bin/review` n'est appelé par aucun script, aucune unité, aucun prompt.
-- `runtime/mailboxes/<dept>/` : écrit par `guildery send <dept>` sans `--thread`, mais personne ne
+- `runtime/mailboxes/<dept>/` : écrit par `bin/debussy mail send <dept>` sans `--thread`, mais personne ne
   le lit (console:2605 le dit : « the boxes nobody reads »).
 - `docs/operating/runtime.md:10-45` ne liste pas `relocate-transcripts`, `testrun`, `verify`, `land` ni
   `auto-merge`.

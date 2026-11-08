@@ -169,8 +169,8 @@ with quota unused, and the Director validates the whole batch once.
    or the week runs at least `AUTO_MIN_BEHIND_PCT` points behind the straight
    line (hours elapsed / hours of the week × 100 − % used),
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`),
-   fewer than `AUTO_MAX` auto chantiers run or wait in `runtime/spawn-queue/`
-   (a start held there with `--release auto/…` counts, `guildery.conf`), and
+   fewer than `AUTO_MAX` auto chantiers run or are `held`
+   (a start held with `--release auto/…` counts, `guildery.conf`), and
    the state differs from the last `auto` mail's or that mail is 4 h old (1 h
    under a burn instruction, as the drive's own guard): the lot, the objective
    picked and its runs, the id:status of the lot's sessions, the mtimes of
@@ -291,7 +291,7 @@ that comes back to the Director then.
 3. **`make ci` logged, `main` green.** The release's `make ci` run (the queue's,
    `bin/verify release`) is logged (commit, date, result) and linked in the
    release PR to `main`. No release → `main` PR is opened for merge on a red `main`.
-4. **A session is resumed only by its own role.** `--resume` continues a
+4. **A session is resumed only by its own role.** a plain `session tell --name` continues a
    session with the same role that started it (a builder resumes a builder, a
    reviewer a reviewer); another role starts a new session with the prior
    one's output as input.

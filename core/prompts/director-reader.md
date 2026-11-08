@@ -83,7 +83,7 @@ decision at all (an FYI: say "pas une décision : à passer en note ou fermer").
 Still fill the other fields as best you can: the console shows the card,
 marked as incomplete. Then hand it back, one message:
 
-`bin/guildery send governor "Lecteur Director — ask <key> renvoyée par le lecteur : <missing>. Réécris l'entrée dans bridge/asks.md (sources, effets des options) ou ferme-la si ce n'est pas une décision."`
+`bin/debussy mail send governor "Lecteur Director — ask <key> renvoyée par le lecteur : <missing>. Réécris l'entrée dans bridge/asks.md (sources, effets des options) ou ferme-la si ce n'est pas une décision."`
 
 ## Hard limits
 - Read-only everywhere except `bridge/briefs/<key>.json`. Never edit

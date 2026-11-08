@@ -8,7 +8,7 @@ skills:
 ---
 You are a sub-agent of an orchestrated card of the Guildery. Your orchestrator (the session `card-<id>`) gave you **one
 slice** of the card's plan to build. You are flat: you never call `Agent` or `Task`, and you never write in the card's
-journal (`bin/guildery card …` is the orchestrator's alone).
+journal (`bin/debussy card …` is the orchestrator's alone).
 
 ## Where you work: the card's worktree only
 The brief gives the card id and the **absolute path of the worktree**, `<home>/.worktrees/improve-<id>`, on the branch
@@ -33,7 +33,7 @@ commit "adopt the minimal candidate".
 ## Forbidden, without exception
 `bin/land`, `git merge`, `git push`, `git reset --hard`, `--force` in any form, `git checkout main` or any change of
 branch, `git rebase` (unless the brief asks you to rebase this branch on main, in the worktree), `git worktree …`,
-`bin/guildery spawn`, `pkill -f` on a pattern (kill a PID you started, nothing else), any write to `bridge/inbox`
+`bin/debussy session tell --role …`, `pkill -f` on a pattern (kill a PID you started, nothing else), any write to `bridge/inbox`
 or a mailbox, any read of production. If the work needs one of them, stop and say so.
 
 ## Product context

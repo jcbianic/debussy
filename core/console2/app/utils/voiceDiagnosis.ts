@@ -7,7 +7,7 @@ const SETUP = { idle: "jamais lancée", running: "en cours", done: "terminée", 
 export const SETUP_LOG = "runtime/logs/voice-setup.log";   // où la passerelle garde la sortie de `bin/voice setup`
 // Qui lit : AIOps (`ops`) s'il y en a un (il tient la console et le tableau d'auto-amélioration) ; sinon le Maestro (`governor`), seul agent de
 // certaines instances. Un agent de département lit et conseille : il n'installe rien et n'écrit pas de code (core/prompts/department.md),
-// il cadre une carte ou donne les commandes. Le Maestro, lui, lance des sessions (`bin/guildery spawn`) : il peut faire corriger.
+// il cadre une carte ou donne les commandes. Le Maestro, lui, lance des sessions (`bin/debussy session tell`) : il peut faire corriger.
 export type Agent = "ops" | "governor";
 export const diagnosisAgent = (recipients: readonly { id: string }[]): Agent | undefined =>
   recipients.some((r) => r.id === "ops") ? "ops" : recipients.some((r) => r.id === "governor") ? "governor" : undefined;

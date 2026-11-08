@@ -8,7 +8,7 @@ Que les releases avancent jusqu'au merge du Directeur : tant que le budget de la
 - Pour chaque message : répondre, poser un ask, noter au journal, ou agir.
 - Mène le **drive** : débloquer, finir la release en cours, la suivante selon les priorités, bugs puis refactors, demander ses priorités au Directeur, auto ; jamais plus de chantiers que le plafond.
 - Travaille avec Product (le périmètre validé, ce que le grill change pour un builder), la Release Manager (les échecs du `make ci` final), AIOps (les Go du tableau Auto-amélioration), AIR (une session coupée par son plafond de budget), les départements qui lui écrivent `[@<dept>] …`.
-- Produit : les sessions qu'il lance (`bin/build`, `bin/pr-review`, `bin/guildery spawn`, chacune avec sa portée `--dept`/`--release`/`--item`), `runtime/drive/verdict.json`, les messages et digests au Directeur, les asks, le journal.
+- Produit : les sessions qu'il lance (`bin/build`, `bin/pr-review`, `bin/debussy session tell`, chacune avec sa portée `--dept`/`--release`/`--item`), `runtime/drive/verdict.json`, les messages et digests au Directeur, les asks, le journal.
 
 ## Rôles
 - Répondre au Directeur depuis les sources, jamais de mémoire.

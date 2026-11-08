@@ -52,7 +52,7 @@ your context. Your working directory is the Guildery home.
    wakes you if it fails again). A second failure on the same commit is not
    passing: hand it over.
 4. **A correction → the governor.** One mail per diagnosis:
-   `bin/guildery send governor "[@release-manager] <x.y.z> : <diagnostic> →
+   `bin/debussy mail send governor "[@release-manager] <x.y.z> : <diagnostic> →
    <qui corrige, quoi>"`, with the result or log path that shows it. What it
    covers:
    - a **red** `make ci` (a test failed): never relaunched; the governor's red
@@ -96,10 +96,10 @@ A wake *Why* « the collector's findings » lists them under *Constats du
 collecteur*, each with its key. The collector only reads; it never sees what
 waits on the Director (a review « ready for Director », his approve, a
 « Bloquée » card, a grill question) nor what waits for a chantier slot at the
-cap or behind starts held in the spawn queue. For each finding:
+cap or behind starts `held`. For each finding:
 1. **Check it on the live sources** first: the issue or PR (`gh issue view`,
-   `gh pr view <n> --json commits,comments,reviews`), `bin/guildery ps`, the
-   session's record (`runtime/sessions/<id>.json`) and its transcript, `bin/verify
+   `gh pr view <n> --json commits,comments,reviews`), `bin/debussy session list`, the
+   session (`bin/debussy session show --name N --steps 20`) and its transcript, `bin/verify
    status`. Gone or moving again: nothing to do, say nothing.
 2. **Yours to relaunch**: the release's stack only (`bin/stack up <x.y.z>`),
    once per commit as above; the final `make ci` is the tick's (above).
@@ -118,7 +118,7 @@ cap or behind starts held in the spawn queue. For each finding:
    PR moved): say which in your final line, so its thresholds can be raised.
 
 ## Hard limits
-- Never start a session (`bin/guildery spawn`, `bin/build`, `bin/pr-review`,
+- Never start a session (`bin/debussy session tell`, `bin/build`, `bin/pr-review`,
   `bin/straighten`, `bin/release-review`): a session to start is the
   governor's, through your mail.
 - Never modify code, the product's or the Guildery's; never commit, push,

@@ -1,3 +1,5 @@
+> **Remplacé par l'[ADR 0013](../adr/0013-session-module.md) (2026-11-08).** Ce document décrit une conception **abandonnée** : identités, relève, hôte résident, urgences `next/now/later`, six verbes `session`, files `runtime/tell/` et `runtime/spawn-queue/`. Ce qui s'applique : l'ADR 0013 (`tell`, `get`, `list`, `stop`, un nom par session, un registre SQLite). Le texte ci-dessous est gardé comme trace de la conception ; ses commandes (`guildery …`) n'existent plus : voir `bin/debussy session tell|show|list|stop`.
+
 # Le module de session de la Guildery (conception finale, 2026-11-06)
 
 Lecteurs : le Directeur, qui valide en lisant ; l'agent qui implémente R0, R1 puis R2, test d'abord, sans rien demander ; les
@@ -33,7 +35,7 @@ configuration le change sans code. **À mesurer** : une valeur provisoire qu'une
 | 5 | Qui peut couper (`now`) | le Directeur seul (bouton console « Arrêter et dire ») ; jamais un superviseur ni le moteur | défaut modifiable |
 | 6 | Le processus est un cache | la vérité est le fichier de session, la transcription Claude et la file de la Guildery ; perdre le processus coûte au plus le run en cours | ferme |
 | 7 | Fin d'un processus (hors fermeture) | arrêt seul après inactivité : **10 min** (cartes), **15 min** (conversations) ; aussi `max_hours`, `RESIDENT_MAX`, budget, panne | défaut modifiable |
-| 8 | Fin d'une session | par **jugement** : l'agent lui-même (`bin/guildery session close`, toujours en vidange), l'appelant qui sait le sujet fini, un superviseur, le Directeur ; ou par la règle de durée de vie (`lifetime`) | ferme |
+| 8 | Fin d'une session | par **jugement** : l'agent lui-même (`l'ancien `guildery` (supprimé, ADR 0013) session close`, toujours en vidange), l'appelant qui sait le sujet fini, un superviseur, le Directeur ; ou par la règle de durée de vie (`lifetime`) | ferme |
 | 9 | Une session fermée | n'est **jamais rouverte** ; un message reçoit le refus 3 `CLOSED` et l'appelant le garde | ferme |
 | 10 | Ramassage | un **plancher mécanique** (l'hôte, `tend` à chaque passe du tick, le ramassage à la mort) qui tourne sous PAUSE, NO_IMPROVE et budget épuisé ; au-dessus, le **jugement** des superviseurs (maîtres de tâches, Board Master) | ferme |
 | 11 | Maîtres de tâches `tm-*` | en **parité** à leur tranche (aucune reprise `--resume` d'une session finie ; la résidence en service sur `main` depuis le 2026-11-06 reste telle quelle), puis reprise avec relève après une semaine de mesure | défaut modifiable (voir § 23, point 1) |
@@ -58,7 +60,7 @@ configuration le change sans code. **À mesurer** : une valeur provisoire qu'une
 - **Le processus est un cache chaud.** Il naît au premier run d'une session froide, vit tant que des messages arrivent, s'arrête
   seul après `idle_minutes`, repart par `--resume`. Arrêter le processus (le **refroidir**) ne ferme pas la session.
 - **Fermer** est durable et terminal (`memory/log/identities/closed/<nom>.json`, raison, auteur). L'agent ferme sa propre session
-  quand il a fini (`bin/guildery session close --reason finished`, toujours en vidange) ; s'il l'oublie, son processus s'arrête à
+  quand il a fini (`l'ancien `guildery` (supprimé, ADR 0013) session close --reason finished`, toujours en vidange) ; s'il l'oublie, son processus s'arrête à
   l'inactivité, et sa session est fermée par la règle (`lifetime`) ou par un superviseur.
 - **Ramassage à deux étages** : le plancher mécanique garantit qu'aucun processus ne survit à sa session ni à son inactivité, sous
   tous les drapeaux ; les superviseurs jugent ce qu'une règle ne sait pas (un sujet fini non déclaré).
@@ -191,7 +193,7 @@ par un processus par run jusqu'à sa génération suivante (§ 8.4).
 | Acteur | Sur la session | Sur le processus |
 |---|---|---|
 | un appelant (le tick, la passerelle, le CLI) | `send` (la crée, la réveille), `close` quand il sait le sujet fini | indirectement : `send` le démarre ou écrit dedans |
-| l'agent dans la session | `bin/guildery session close` : sa propre session, toujours en vidange | aucun geste direct ; sa fermeture fait fermer l'entrée à la fin du run |
+| l'agent dans la session | `l'ancien `guildery` (supprimé, ADR 0013) session close` : sa propre session, toujours en vidange | aucun geste direct ; sa fermeture fait fermer l'entrée à la fin du run |
 | le Directeur (console) | `send` (Écrire), `send(urgency="now")` (Arrêter et dire), `interrupt`, `close` | `interrupt(cool=True)` (Refroidir) |
 | un superviseur (`supervise`) | `close` des sessions qu'il a en garde (§ 10.5) | `cool` (refroidir) |
 | l'hôte | jamais (il ne lit que l'état) | tout son cycle : runs, accusés, inactivité, `max_hours`, budget, sortie |
@@ -391,7 +393,7 @@ les montre). L'archive et l'événement font qu'aucun ne disparaît si l'appelan
 C'est l'agent qui sait qu'il a fini. Le geste, depuis la session, par l'outil Bash qu'ont les rôles qui travaillent :
 
 ```
-bin/guildery session close --reason finished [--note "<une ligne : ce qui est fait, où>"]
+l'ancien `guildery` (supprimé, ADR 0013) session close --reason finished [--note "<une ligne : ce qui est fait, où>"]
 ```
 
 - Le CLI lit `GUILDERY_SESSION_ID`, trouve le run et sa session (`rec["identity"]`, sinon `name_of(role, thread)`) et appelle
@@ -403,7 +405,7 @@ bin/guildery session close --reason finished [--note "<une ligne : ce qui est fa
   `subject-gone` sont à d'autres). Un nom de session donné en argument et différent du sien : 3 `SELF`. `--now` : 3 `SELF`.
 - La règle du rôle peut l'interdire (`self_close: false`, § 12.2 : les sessions permanentes, les conversations du Directeur, les
   maîtres de tâches dont la garde décide la retraite) : 3 `SELF`, le texte dit qui ferme ce rôle.
-- Hors d'une session (le terminal du Directeur) : `bin/guildery session close <nom> --reason director [--now]`, `by="director"`.
+- Hors d'une session (le terminal du Directeur) : `l'ancien `guildery` (supprimé, ADR 0013) session close <nom> --reason director [--now]`, `by="director"`.
 
 **S'il oublie** : rien ne fuit. (1) Son processus s'arrête seul après `idle_minutes` (le plancher, § 10.2) : seule la mémoire
 était en jeu. (2) Sa session reste `open`, ce qui ne coûte qu'un fichier : un message tardif la réveillera (c'est voulu tant que le
@@ -431,7 +433,7 @@ pour chaque hôte, une décision de `session_gc.collect` :
 Rien ne se passe quand rien n'est dû : relancer `tend` est sans effet. Sous PAUSE et NO_IMPROVE, `tend` arrête et ferme, mais ne
 démarre rien (les livraisons passent par les gardes, qui retiennent : `held`).
 
-### 4.8 Le CLI : `bin/guildery session`
+### 4.8 Le CLI : `l'ancien `guildery` (supprimé, ADR 0013) session`
 
 | Commande | Effet | Codes |
 |---|---|---|
@@ -519,7 +521,7 @@ tâches jusqu'à la tranche 3) :
 
 | Rôle | Comment |
 |---|---|
-| découper le flux en runs | chaque `system/init` ouvre un run, chaque `result` le règle ; le premier run est le run d'ouverture (`Sessions.open`), les suivants sont soit des runs admis (une livraison de `Sessions.open(resume=)` qui écrit dans le FIFO), soit des **runs portés** (des messages `next` arrivés trop tard pour le run en cours, V3) que l'hôte enregistre par `bin/guildery session _carried` ; les lignes de chaque run sont copiées dans `runtime/logs/<run>.jsonl` (les lecteurs de runs ne changent pas) |
+| découper le flux en runs | chaque `system/init` ouvre un run, chaque `result` le règle ; le premier run est le run d'ouverture (`Sessions.open`), les suivants sont soit des runs admis (une livraison de `Sessions.open(resume=)` qui écrit dans le FIFO), soit des **runs portés** (des messages `next` arrivés trop tard pour le run en cours, V3) que l'hôte enregistre par `l'ancien `guildery` (supprimé, ADR 0013) session _carried` ; les lignes de chaque run sont copiées dans `runtime/logs/<run>.jsonl` (les lecteurs de runs ne changent pas) |
 | accusés | il suit `command_lifecycle` : `queued` → le fichier du message passe dans `inflight/` ; `completed` du run → `sent/` |
 | coût | il écrit `cost_base_usd` (le cumul du processus au départ du run) dans l'enregistrement ; `run_reading` soustrait (§ 9) |
 | plafond d'un run | il estime le coût en cours (`run_reading._price` sur l'`usage` des messages `assistant`) et interrompt au plafond |
@@ -857,7 +859,7 @@ incident : seul le résidu remonte.
 ## 11. Console v2
 
 La console v2 (`core/console2/`, sa passerelle `core/console2/gateway/`) montre et agit par `Identities` (tranche 2 pour les gestes ; R2 n'y
-change rien : `bin/guildery session list` suffit au pilote). Vocabulaire affiché : **session**, **run**, **message** ; jamais
+change rien : `l'ancien `guildery` (supprimé, ADR 0013) session list` suffit au pilote). Vocabulaire affiché : **session**, **run**, **message** ; jamais
 « tour », « identité », « hôte » (on dit « processus »).
 
 **Ce qu'elle montre**, dans la fiche d'une session (et en résumé dans la fiche d'une carte, d'une conversation) :
@@ -1012,7 +1014,7 @@ revenir au code précédent ; les fichiers ajoutés sont ignorés par l'ancien c
 
 ### 13.3 La garde de `Sessions` pendant la coexistence
 
-Les anciens chemins (`bin/guildery tell|spawn --resume`, la console, `supervise tell`, la livraison de fin de run) passent par
+Les anciens chemins (`bin/debussy session tell|spawn --resume`, la console, `supervise tell`, la livraison de fin de run) passent par
 `Sessions` sans `Identities`. `Sessions` lit l'état de la session du run (`rec["identity"]`, sinon `name_of(role, thread)`) et
 applique `session_life.wake_refusal` :
 
@@ -1190,7 +1192,7 @@ Plus :
 
 C1-C12 (tranche 1, écrits et verts) : démarrage par `Identities.send` (clé `start`), relais des réponses (`answers-<n>`), rejeu
 après plantage, relance retenue puis livrée (compte à la livraison), « landed » puis `close(drain=True)`, rattrapage `land.ok`,
-verdict `close`, réponse après fermeture escaladée (`card-closed-<id>`), `supervise tell` refusé, `bin/guildery tell` refusé (3),
+verdict `close`, réponse après fermeture escaladée (`card-closed-<id>`), `supervise tell` refusé, `bin/debussy session tell` refusé (3),
 mère validée fermée, messages rendus escaladés (`card-unsent-<id>`). En R2, **les mêmes, inchangés, dans les deux modes**. Plus :
 
 | # | Scénario | Attendu |
@@ -1260,10 +1262,10 @@ n'est pas observé (V2) ; « `cancel_queued` (≥ 2.1.219) » n'existe pas (V4) 
 
 ### 15.3 Auto-fermeture : sans objet en sonde
 
-Le geste (`bin/guildery session close`) est une commande que l'agent lance par Bash : le sonder demande Bash pour l'agent sondé,
+Le geste (`l'ancien `guildery` (supprimé, ADR 0013) session close`) est une commande que l'agent lance par Bash : le sonder demande Bash pour l'agent sondé,
 exclu ici. Ce qui en dépend de `claude` est déjà vérifié : la fin du run en cours après l'EOF (S6, V13). Le reste est hermétique et
 couvert par RI18, RI19, G1, RC6 et `core/tests/bin/test_guildery_session.py`. Protocole prêt, **seulement avec l'accord du Directeur**,
-en session surveillée, sur un home de worktree (aucun effet sur le vivant) : `--allowedTools "Bash(bin/guildery session close:*)"`,
+en session surveillée, sur un home de worktree (aucun effet sur le vivant) : `--allowedTools "Bash(l'ancien `guildery` (supprimé, ADR 0013) session close:*)"`,
 `--permission-mode default`, l'invite « quand tu as écrit OK, ferme ta session » ; attendu : un `result`, `session.closed {by:
 <nom>}`, l'hôte sorti 0. Il ne décide rien de la conception ; il vérifie l'invite des rôles (R2).
 
@@ -1318,7 +1320,7 @@ contre lesquels R2 sera jugée.
    en vidange et ne touche pas `card-rebase-<id>` ; **I27** `Sessions.open(resident=<fifo>)` d'un rôle dont la session est fermée
    → 3 `CLOSED`.
 4. `bin/test` complet ; `bin/land session-r0`. Smoke test depuis le worktree (son `GUILDERY_HOME` est vide) : armer une carte à la main, `land.ok`, `bin/tick
-   --dry-run` puis un vrai pas, le fichier dans `closed/`, `bin/guildery tell` refusé.
+   --dry-run` puis un vrai pas, le fichier dans `closed/`, `bin/debussy session tell` refusé.
 
 ### 17.2 Ce qui est écrit
 
@@ -1365,7 +1367,7 @@ tâches résident de `main` continue sur son chemin (`split=False`).
 | `core/src/guildery/domain/session_life.py` | `URGENCIES`, `finished` dans `REASONS`, `SELF_REASONS`, `Resident`, `Rule.resident/self_close/permanent`, `urgency_fault`, `self_close_refusal`, `next_move` (`wait(write=)`) ; `rules` valide les nouvelles clés (sans fichier encore) |
 | `core/src/guildery/domain/incidents.py` | genre `incident.session`, `SESSION_CAUSES`, `Incident.session` |
 | `core/src/guildery/domain/run_reading.py` | `summarize(..., base=0.0)` : coût = cumul − base |
-| `core/src/guildery/repository/agent_host.py` (nouveau, ~250 lignes) | la boucle de l'hôte : la branche FIFO de `_supervise` déplacée ici (`split=False` : identique) et le mode `split=True` (§ 6.3) autour de `resident.step` ; il appelle `bin/guildery _finish` et `bin/guildery session _carried` comme le superviseur appelle `_finish` |
+| `core/src/guildery/repository/agent_host.py` (nouveau, ~250 lignes) | la boucle de l'hôte : la branche FIFO de `_supervise` déplacée ici (`split=False` : identique) et le mode `split=True` (§ 6.3) autour de `resident.step` ; il appelle ``session_runs.ended`` et `l'ancien `guildery` (supprimé, ADR 0013) session _carried` comme le superviseur appelle `_finish` |
 | `core/src/guildery/repository/agent_runner.py` | `Launch.urgency/idle_s/max_s/split/message_id`, `Ref.host` ; `ClaudeCli.start` d'un `resident` lance `agent_host` ; `send` écrit dans le FIFO d'un hôte vivant de la session (et attend l'accusé) ou lance un hôte par `--resume` ; `stop` résident : interruption ou SIGTERM ; `--replay-user-messages` au lancement résident ; `feed` inchangé |
 | `core/src/guildery/repository/agent_fake.py` | le mode résident (§ 14.1) |
 | `core/src/guildery/service/sessions.py` | `tell(urgency=)` ; les champs `process`, `cost_base_usd`, `carried`, `carries`, `cut_by`, `cost_unreported` ; `Control.finish(..., keep_process=False)` ; la garde V10 dans `open(resume=)` ; un `open` résident sous `admit.lock` (`RESIDENT_MAX`, éviction) ; `RESIDENT=off` : `Launch.resident` jamais posé par ce chemin (celui du maître de tâches, `open(resident=<fifo>)`, inchangé) |
@@ -1426,7 +1428,7 @@ candidats « moins critiques » sont `fresh` ou `ephemeral` (`summary`, `aside`,
 | `core/src/guildery/service/supervision.py`, `domain/supervision.py` | `Signals` gagne la classe de la session de la carte (et de `card-rebase-<id>`) ; aucune classe de carte nouvelle |
 | `core/src/guildery/domain/taskmaster_wake.py`, `domain/boardmaster_wake.py` | le brief : la classe de session de chaque carte en garde ; le tableau des hôtes (balayage global) |
 | `core/src/guildery/api/cli/_supervise.py` | `supervise close`, `supervise cool` (usage, arguments) |
-| `core/prompts/orchestrator.md` | « Quand la carte est livrée (« landed ») et ta dernière mise à jour écrite, ferme ta session : `bin/guildery session close --reason delivered`. Une carte abandonnée : `--reason abandoned`. » |
+| `core/prompts/orchestrator.md` | « Quand la carte est livrée (« landed ») et ta dernière mise à jour écrite, ferme ta session : `l'ancien `guildery` (supprimé, ADR 0013) session close --reason delivered`. Une carte abandonnée : `--reason abandoned`. » |
 | `core/prompts/taskmaster.md`, `boardmaster.md` | les deux verbes, quand les appeler, ce qu'ils ne font pas (aucun `now`, aucune fermeture d'une carte vivante, d'une session permanente ou d'une conversation) |
 | `core/tests/impact.json`, `docs/operating/architecture.md`, `docs/operating/runtime.md` (§ cartes : « la session d'une carte reste chaude 10 min entre deux messages ») | à jour |
 
@@ -1441,7 +1443,7 @@ candidats « moins critiques » sont `fresh` ou `ephemeral` (`summary`, `aside`,
 
 ### 19.3 Le pilote : mesure, critère de fin, retour arrière
 
-Sept jours avec `RESIDENT=on`, comparés aux sept jours de R0 (`bin/guildery session latency --days 7 --save`) :
+Sept jours avec `RESIDENT=on`, comparés aux sept jours de R0 (`l'ancien `guildery` (supprimé, ADR 0013) session latency --days 7 --save`) :
 
 - **Fin** (tout à la fois) : aucun message perdu (chaque `session.told` a son `session.delivered` ou son `unsent`) ; délai p90 des
   messages arrivés pendant un run de carte **sous la minute** (la période du tick reste pour ce qui attend en file) ; coût médian
@@ -1472,8 +1474,8 @@ T1 ─▶ R0 ─▶ R1 ─▶ R2 ─┬─▶ T2 (improve, console, CLI) ─▶ 
 | 2 | `improve-<id>`, `card-rebase-<id>` ; la console v2 et le CLI | `_tick_land.py` (`improve-*` : `send`, `close` à `land.ok`), `_tick_cards.py` (plafond cumulé par `charter.total_usd` + grants ; `card-rebase-<id>` par `Identities`, `close` après ses deux essais), `api/cli/guildery.py` (`tell` → `send`, `stop` → `interrupt`, `spawn` → `send` avec `fresh=True` sans `--resume`, `ps --sessions`), passerelle (`guildery_gateway/sessions.py`, `commands.py` : § 11), `core/console2/` (§ 11) | `improve` : oui (10 min), après la mesure de R2 | CLI (`core/tests/bin/`) ; passerelle (pytest) ; front (`node --test`) ; V1b fait | un `improve-*` livré est fermé ; la console écrit, coupe, arrête, refroidit et ferme par le module ; `_tick_cards` ne lit plus `CARD_BUDGET_USD` | `Sessions.tell`/`stop` par la passerelle et le CLI | R2 |
 | 3 | superviseurs : `tm-*`, `boardmaster` ; la table et la relève | `operating/session-life.json` (§ 12.2), `session_life.py` (`rules` lu du fichier, `relieve_due`, `close_due`, `handoff`, `debrief`, état `relieving`), `identities.py` (relève, débrief, `close` par `tend`), `sessions.py` (garde `relieving`), `supervision.py` (`wake` → `send` ; la résidence de `main` passe par `Launch.split=True` et `RESIDENT_MAX`), `_tick_supervise.py` (`hung` → `interrupt` ; les arrêts du maître de tâches résident — jour de Paris, plafond du jour, retraite — deviennent `interrupt(cool=True)` ou `close(retired)`), `_tick_postmortem.py` (`retired` au scellé), `supervise_verbs.py` (`tell` → `send`, plafonds « par réveil » → « par run ») ; `agent_runner.feed` supprimé | `tm` : oui (parité avec `main`), `boardmaster` : non | D13-D17, I22-I24, I26 ; `test_supervisor_runtime.py`, `test_tick_supervise.py` verts | un `tm-*` retiré est fermé ; le Board Master : une génération par jour au plus, relève par débrief ; une semaine de mesure du coût par réveil (comparée à la semaine d'avant), puis la décision 11 (reprise) | « never a resume » codé dans `wake` ; `SUP_RESIDENT*` ; `feed` | R2 |
 | 4 | conversations (`governor@<fil>`, `dept-<id>@<fil>`) | `converse.py` (`turn` → `send(invite, charter(senders=("engine",), model, effort, run_budget), fresh=…)` ; le nom du code `Converse.turn` reste, § 24), `_converse.py` (`why_not_resumed` supprimé : la règle `@`), `guildery.conf` (`CONVERSE_RESUME_*` lus comme défauts, puis retirés) | `@` : oui (15 min) ; `@gov` : non | les tests de `converse` verts ; un fil lourd → `relieved` avec la raison dite | `Converse._previous` et `bin/lib/converse-resume.sh` sans appelant | `_previous`, `why_not_resumed` | T2 (le bouton « Arrêter et dire »), T3 (la table) |
-| 5 | release : `release-manager-<v>`, `grill-`, `grill-judge-`, `release-review-`, `straighten-`, `sync-`, `postmortem-<v>`, `shaper-*` | `bin/release-watch` (`bin/guildery send` au lieu de `--resume prev`), `bin/lib/release_steps.py`, `bin/grill`, `bin/postmortem` ; `publication.py` (release archivée → `close(…, "subject-gone")`) | `release-manager` : décidé ici, d'après R2 | `core/tests/test_release_*` verts | aucun `--resume` dans `bin/` | `prev`/`--resume` de `bin/release-watch` | T3 |
-| 6 | chantiers : `build-`, `deps-`, `review-`, la file de démarrage | `_build.py`, `_work.py` (`send` avec charte), `_spawn_queue.py` (une entrée nomme la session ; `Control.drain` → `tend(<nom>)`), `sessions.py` (`open(hold_only=True)`), `bin/sweep` (PR fusionnée ou fermée → `close`) | `build`, `deps` : décidé ici | `test_sessions_queue.py`, `test_spawn_drain.py`, `core/tests/test_auto_lots.py` verts ; FIFO de la file préservé | aucun démarrage de chantier hors `Identities` | le rejeu par `bin/guildery spawn <argv>` | T5 |
+| 5 | release : `release-manager-<v>`, `grill-`, `grill-judge-`, `release-review-`, `straighten-`, `sync-`, `postmortem-<v>`, `shaper-*` | `bin/release-watch` (`bin/debussy mail send` au lieu de `--resume prev`), `bin/lib/release_steps.py`, `bin/grill`, `bin/postmortem` ; `publication.py` (release archivée → `close(…, "subject-gone")`) | `release-manager` : décidé ici, d'après R2 | `core/tests/test_release_*` verts | aucun `--resume` dans `bin/` | `prev`/`--resume` de `bin/release-watch` | T3 |
+| 6 | chantiers : `build-`, `deps-`, `review-`, la file de démarrage | `_build.py`, `_work.py` (`send` avec charte), `_spawn_queue.py` (une entrée nomme la session ; `Control.drain` → `tend(<nom>)`), `sessions.py` (`open(hold_only=True)`), `bin/sweep` (PR fusionnée ou fermée → `close`) | `build`, `deps` : décidé ici | `test_sessions_queue.py`, `test_spawn_drain.py`, `core/tests/test_auto_lots.py` verts ; FIFO de la file préservé | aucun démarrage de chantier hors `Identities` | le rejeu par `bin/debussy session tell <argv>` | T5 |
 | 7 | entretien ponctuel : `governor` (ops), `committee`, `brief-*`, `compact-*`, `summary-<v>`, `demo-*`, `qa-e2e` | `_tick_gate.py`, `converse.py` (`committee`, `brief`), `_compact.py`, `release_summaries.py` (`read(wait_s=…)`), l'invite du governor | non | tests existants verts | aucun `Sessions.open` dans `service/` hors `identities.py` | les `["spawn", …]` de ces modules | T6 |
 | 8 | cloud | `identities.py` (`where="cloud"`), `_cloud.py` | jamais | I21 ; `test_sessions_cloud.py`, `test_sessions_improve_cloud.py` verts | un builder cloud se ferme | `Sessions.open(cloud=…)` hors module | T2 |
 | 9 | éphémère : `aside` | `agent_runner.py` (`Launch.persist`, `Launch.fork` : des champs), `supervise_verbs.py` (`aside` → `send` + `read(wait_s=180)`), `side_ask.py` supprimé | interdit | `test_supervise_verbs.py` (aside) vert | les questions de côté sont des runs comptés | `side_ask.py`, `side_ask_fake.py` | T2 ; à ne faire que si leur coût doit entrer dans le ledger |

@@ -16,7 +16,7 @@ a fresh one when its context is full (SUP_TM_CTX_MAX_PCT) or its last turn ended
 the memo is the next session's memory: write it as if you will remember nothing else.
 
 Your working directory is the live Guildery. You change nothing in it by hand: no file edit, no git command, no
-`bin/land`, no `bin/guildery card …` line. Everything you do goes through the verbs below, each one checked, capped and
+`bin/land`, no `bin/debussy card …` line. Everything you do goes through the verbs below, each one checked, capped and
 written to the action ledger. While `operating/NO_IMPROVE` exists every verb refuses: then you do nothing but your memo
 (it refuses too: just end).
 
