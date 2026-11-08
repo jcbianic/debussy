@@ -38,7 +38,7 @@
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/guildery/test_pull_requests.py",
-   "tests/guildery/test_sessions_queue.py",
+   "tests/guildery/test_sessions_tell.py",
    "tests/guildery/test_switches.py",
    "tests/guildery/test_verify_collaborators.py",
    "tests/guildery/test_verify_queue.py",
@@ -57,7 +57,7 @@
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/guildery/test_pull_requests.py",
-   "tests/guildery/test_sessions_queue.py",
+   "tests/guildery/test_sessions_tell.py",
    "tests/guildery/test_switches.py",
    "tests/guildery/test_verify_collaborators.py",
    "tests/guildery/test_verify_queue.py",
@@ -76,7 +76,7 @@
    "tests/bin/test_verify_kick.py",
    "tests/bin/test_verify_lock_wait.py",
    "tests/guildery/test_pull_requests.py",
-   "tests/guildery/test_sessions_queue.py",
+   "tests/guildery/test_sessions_tell.py",
    "tests/guildery/test_switches.py",
    "tests/guildery/test_verify_collaborators.py",
    "tests/guildery/test_verify_queue.py",
@@ -155,7 +155,7 @@
   ],
   "src/guildery/domain/role_settings.py": [
    "tests/guildery/test_role_settings.py",
-   "tests/guildery/test_sessions.py"
+   "tests/guildery/test_sessions_tell.py"
   ],
   "src/guildery/service/role_settings.py": [
    "tests/guildery/test_role_settings_service.py",
@@ -211,7 +211,7 @@
   "src/guildery/api/cli/_supervise.py": ["tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_escalate.py": ["tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_land.py": ["tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_heartbeat.py", "tests/guildery/test_tick_cards.py"],
-  "src/guildery/domain/session_life.py": ["tests/guildery/test_session_life.py", "tests/guildery/test_identities.py", "tests/guildery/test_sessions.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_tell_closed.py", "tests/test_architecture.py"],
+  "src/guildery/domain/session_life.py": ["tests/guildery/test_session_life.py", "tests/guildery/test_identities.py", "tests/guildery/test_sessions_tell.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_tell_closed.py", "tests/test_architecture.py"],
   "src/guildery/service/identities.py": ["tests/guildery/test_identities.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_heartbeat.py", "tests/test_architecture.py"],
   "src/guildery/service/_tick_cards.py": ["tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_supervise.py", "tests/guildery/test_tick_land_orchestrated.py"],
   "src/guildery/service/_tick_supervise.py": ["tests/guildery/test_tick_supervise.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_tick_dry.py", "tests/test_architecture.py"],
@@ -219,7 +219,7 @@
   "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_supervise_wiring.py", "tests/test_architecture.py"],
   "tests/spike/aside_fork.py": ["tests/test_spike_aside.py"],
   "tests/gitfix.py": ["tests/bin/test_build_cloud.py", "tests/guildery/test_git.py", "tests/guildery/test_land.py", "tests/lib/test_release_sync.py", "tests/test_land.py"],
-  "src/guildery/repository/agent_runner.py": ["tests/guildery/test_agent_runner.py", "tests/guildery/test_sessions.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/repository/agent_runner.py": ["tests/guildery/test_agent_runner.py", "tests/guildery/test_sessions_tell.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_tick_supervise.py", "tests/test_architecture.py"],
   "src/guildery/repository/agent_cloud.py": ["tests/guildery/test_agent_cloud.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/session_runs.py": ["tests/guildery/test_session_runs_cli.py", "tests/test_architecture.py"],
   "bin/lib/session-runs": ["tests/guildery/test_session_runs_cli.py"],
@@ -228,17 +228,19 @@
   "src/guildery/domain/presence.py": ["tests/guildery/test_presence.py", "tests/guildery/test_supervision_scan.py", "tests/guildery/test_supervise_verbs.py", "tests/test_console2_gateway.py", "tests/test_architecture.py"],
   "src/guildery/service/switches.py": ["tests/guildery/test_switches.py", "tests/guildery/test_budget.py", "tests/guildery/test_card_journal.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_guards.py", "tests/bin/test_debussy_guards.py", "tests/bin/test_guildery_supervise.py", "tests/test_no_improve.py", "tests/test_console2_gateway.py", "tests/test_architecture.py"],
   "src/guildery/domain/session_gates.py": ["tests/guildery/test_session_gates.py", "tests/test_architecture.py"],
-  "src/guildery/domain/limits.py": ["tests/guildery/test_limits.py", "tests/guildery/test_switches.py", "tests/guildery/test_sessions.py", "tests/bin/test_guildery_guards.py", "tests/test_architecture.py"],
-  "src/guildery/service/sessions.py": ["tests/guildery/test_sessions_ledger.py", "tests/guildery/test_sessions.py", "tests/guildery/test_sessions_cloud.py", "tests/guildery/test_sessions_ends.py", "tests/guildery/test_sessions_improve_cloud.py", "tests/guildery/test_sessions_queue.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_supervision_scan.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_talk.py", "tests/bin/test_guildery_guards.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_guildery_ps.py", "tests/bin/test_guildery_send.py", "tests/bin/test_guildery_tell_closed.py", "tests/guildery/test_identities.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_supervise_verbs.py", "tests/test_architecture.py"],
+  "src/guildery/domain/limits.py": ["tests/guildery/test_limits.py", "tests/guildery/test_switches.py", "tests/guildery/test_sessions_tell.py", "tests/bin/test_guildery_guards.py", "tests/test_architecture.py"],
+  "src/guildery/service/sessions.py": ["tests/guildery/test_sessions_tell.py", "tests/guildery/test_sessions_read.py", "tests/guildery/test_sessions_stop.py", "tests/guildery/test_aftermath.py", "tests/guildery/test_supervisor_runtime.py", "tests/guildery/test_supervision_scan.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_talk.py", "tests/bin/test_guildery_guards.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_guildery_ps.py", "tests/bin/test_guildery_send.py", "tests/bin/test_guildery_tell_closed.py", "tests/guildery/test_identities.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_supervise_verbs.py", "tests/test_architecture.py"],
   "src/guildery/service/card_journal.py": ["tests/guildery/test_card_journal.py", "tests/guildery/test_proposal_flow_orchestrated.py", "tests/guildery/test_supervise_verbs.py", "tests/guildery/test_tick_cards.py", "tests/guildery/test_tick_land_orchestrated.py", "tests/guildery/test_tick_supervise.py", "tests/bin/test_guildery_card.py", "tests/test_architecture.py"],
   "src/guildery/domain/card_log.py": ["tests/guildery/test_card_log.py", "tests/guildery/test_card_journal.py", "tests/guildery/test_custody.py", "tests/guildery/test_episodes.py", "tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervision.py", "tests/guildery/test_taskmaster_wake.py", "tests/guildery/test_proposal_flow_orchestrated.py", "tests/test_architecture.py"],
   "src/guildery/service/proposal_flow.py": ["tests/guildery/test_proposal_flow.py", "tests/guildery/test_proposal_flow_orchestrated.py", "tests/guildery/test_converse_board.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_console2_gateway.py", "tests/test_architecture.py"],
-  "src/guildery/api/cli/guildery.py": ["tests/bin/test_guildery_postmortems.py", "tests/bin/test_guildery_card.py", "tests/bin/test_guildery_guards.py", "tests/bin/test_guildery_incidents.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_guildery_startup.py", "tests/bin/test_supervise_wiring.py", "tests/bin/test_guildery_ps.py", "tests/bin/test_guildery_send.py", "tests/bin/test_guildery_usage.py", "tests/guildery/test_sessions_improve_cloud.py", "tests/test_card_crew.py", "tests/test_architecture.py"],
+  "src/guildery/api/cli/guildery.py": ["tests/bin/test_guildery_postmortems.py", "tests/bin/test_guildery_card.py", "tests/bin/test_guildery_guards.py", "tests/bin/test_guildery_incidents.py", "tests/bin/test_guildery_supervise.py", "tests/bin/test_guildery_startup.py", "tests/bin/test_supervise_wiring.py", "tests/bin/test_guildery_ps.py", "tests/bin/test_guildery_send.py", "tests/bin/test_guildery_usage.py", "tests/test_card_crew.py", "tests/test_architecture.py"],
   "instance/guildery/departments/ops/cycle-de-vie-carte.md": ["tests/test_cycle_de_vie_carte.py"],
-  "src/guildery/domain/session_ledger.py": ["tests/guildery/test_session_ledger.py", "tests/guildery/test_session_store.py", "tests/test_architecture.py"],
-  "src/guildery/repository/session_store.py": ["tests/guildery/test_session_ledger.py", "tests/guildery/test_session_store.py", "tests/test_architecture.py"],
-  "src/guildery/service/session_ledger.py": ["tests/guildery/test_session_ledger.py", "tests/test_architecture.py"],
-  "src/guildery/service/agent_ops.py": ["tests/bin/test_debussy_session.py", "tests/test_architecture.py"],
+  "src/guildery/domain/session_ledger.py": ["tests/guildery/test_session_store.py", "tests/test_architecture.py"],
+  "src/guildery/repository/session_store.py": ["tests/guildery/test_session_store.py", "tests/test_architecture.py"],
+  "src/guildery/service/agent_ops.py": ["tests/guildery/test_agent_ops.py", "tests/guildery/test_sessions_tell.py", "tests/bin/test_debussy_session.py", "tests/test_architecture.py"],
+  "src/guildery/service/_session_core.py": ["tests/guildery/test_sessions_tell.py", "tests/guildery/test_sessions_read.py", "tests/guildery/test_sessions_stop.py", "tests/guildery/test_aftermath.py", "tests/test_architecture.py"],
+  "src/guildery/service/_aftermath.py": ["tests/guildery/test_aftermath.py", "tests/test_architecture.py"],
+  "tests/guildery/session_fixture.py": ["tests/guildery/test_sessions_tell.py", "tests/guildery/test_sessions_read.py", "tests/guildery/test_sessions_stop.py", "tests/guildery/test_aftermath.py"],
   "src/guildery/api/cli/debussy.py": ["tests/bin/test_debussy_session.py", "tests/bin/test_debussy_guards.py", "tests/bin/test_debussy_mail.py", "tests/bin/test_debussy_switch.py", "tests/bin/test_debussy_card.py", "tests/bin/test_debussy_supervise.py", "tests/bin/test_debussy_incidents.py", "tests/bin/test_debussy_postmortems.py", "tests/bin/test_debussy_wiring.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_root.py": ["tests/bin/test_debussy_session.py", "tests/bin/test_debussy_guards.py", "tests/bin/test_debussy_mail.py", "tests/bin/test_debussy_switch.py", "tests/bin/test_debussy_card.py", "tests/bin/test_debussy_supervise.py", "tests/bin/test_debussy_incidents.py", "tests/bin/test_debussy_postmortems.py", "tests/bin/test_debussy_wiring.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_session_cmd.py": ["tests/bin/test_debussy_session.py", "tests/bin/test_debussy_guards.py", "tests/test_architecture.py"],
@@ -252,7 +254,6 @@
   "src/guildery/service/mail.py": ["tests/bin/test_debussy_mail.py", "tests/test_architecture.py"],
   "src/guildery/service/mail_ops.py": ["tests/bin/test_debussy_mail.py", "tests/test_architecture.py"],
   "src/guildery/service/improve_where.py": ["tests/bin/test_debussy_switch.py", "tests/test_architecture.py"],
-  "src/guildery/service/_session_mirror.py": ["tests/guildery/test_sessions_ledger.py", "tests/guildery/test_sessions.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/_agent_common.py": ["tests/bin/test_debussy_session.py", "tests/bin/test_guildery_ps.py", "tests/test_architecture.py"],
   "src/guildery/api/cli/land.py": ["tests/guildery/test_land.py", "tests/test_land.py", "tests/test_architecture.py"],
   "src/guildery/domain/testrun.py": [
@@ -971,8 +972,8 @@
    "tests/bin/test_delivery_base.py"
   ],
   "src/guildery/service/_improve_cloud.py": [
-   "tests/guildery/test_sessions_improve_cloud.py",
-   "tests/guildery/test_sessions_cloud.py"
+   "tests/guildery/test_sessions_tell.py",
+   "tests/guildery/test_sessions_stop.py"
   ],
   "core/etc/cloud-env-setup.sh": [
    "tests/bin/test_build_cloud.py"

@@ -253,5 +253,31 @@ class Stores(unittest.TestCase):
             r.messages.add(msg("A"))
 
 
+class Opening(unittest.TestCase):
+    """(From the v1 ledger service's suite, folded into the session module: the store's own concurrency.)"""
+
+    def test_several_processes_opening_a_new_file_at_once_all_get_the_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, errors, gate = Path(tmp) / "s.sqlite", [], threading.Barrier(6)
+
+            def open_it():
+                try:
+                    gate.wait()
+                    SqliteSessionStore(path)
+                except Exception as e:   # noqa: BLE001
+                    errors.append(repr(e))
+            threads = [threading.Thread(target=open_it) for _ in range(6)]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+            self.assertEqual(errors, [])
+            with sqlite3.connect(path) as raw:
+                self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
+
+    def test_a_caller_is_one_of_three_kinds(self):
+        self.assertEqual(Caller().kind, "unknown")
+        with self.assertRaises(ValueError):
+            Caller("director")
+
+
 if __name__ == "__main__":
     unittest.main()

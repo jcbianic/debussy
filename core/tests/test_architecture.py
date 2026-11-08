@@ -61,7 +61,6 @@ VERB_CEILING = 7
 VERB_EXCEPTIONS = {
     "repository/github.py:GhCli": 10,
     "repository/host.py:Host": 8,
-    "service/sessions.py:Sessions": 9,
 }
 
 

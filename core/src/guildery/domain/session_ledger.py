@@ -3,7 +3,7 @@
 A **session** is a Claude Code session (its uuid is the key, its `name` the handle callers use); a **run** is one execution of it
 (one `claude -p`), numbered from 1. A **message** is something told to a session and not yet read by a run (ADR 0013 D5). The
 ledger records them, with who asked (a `Caller`, declared, never proven) and in what context. Nothing here touches a file:
-`repository.session_store` keeps the rows, `service.session_ledger` writes them.
+`repository.session_store` keeps the rows, the session module (`service.sessions`, `service._session_core`) writes them.
 
 Status and closure are two things. A session's `status` is the roll-up of its runs (`held` when it has none yet: a held start
 waits for its first message to be delivered). Closure is separate: `closed_at` set means the session is closed, whatever its

@@ -4,7 +4,7 @@
 yet), in WAL mode with a busy timeout. The schema is numbered by `PRAGMA user_version` (`SCHEMA_VERSION`): a file of another
 version (the v1 ledger) is never opened half-compatible; a writer moves it aside as `<file>.v<version>-<n>` and starts a fresh
 one, a reader sees an empty ledger. A path of `:memory:` is a private database for a test. `readonly=True` opens the file
-`mode=ro`: its verbs that write then raise. Only `service.session_ledger` writes; every other reader opens read-only.
+`mode=ro`: its verbs that write then raise. Only the session module (`service.sessions`, through `service._session_core`) writes; every other reader opens read-only.
 
     store.session("card-12")                      # by uuid, name or a unique prefix of four characters or more
     store.sessions(cwd="/w", closed=False, limit=5)
