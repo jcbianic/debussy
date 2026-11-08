@@ -1,6 +1,7 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
+    /instance…      which Debussy runs, for which instance, and the newer versions published (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
@@ -20,10 +21,10 @@ from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
 from debussy.kernel.errors import DomainError, Kind
-from debussy_gateway import session
+from debussy_gateway import instance, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
-ROUTERS = (session.router,)  # one per brick: a function of `() -> Debussy` that returns an APIRouter
+ROUTERS = (instance.router, session.router)  # one per brick, and the instance's: a function of `() -> Debussy` that returns an APIRouter
 
 
 def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> FastAPI:

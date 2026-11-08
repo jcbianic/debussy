@@ -4,5 +4,6 @@ caller.py    who asks: the director, a session (by its id), the engine (`Caller`
 errors.py    `DomainError` and its three kinds (not found, invalid, refused), that the CLI and the gateway translate
 clock.py     the time stamps and the ids, injected into the bricks so a test can read them
 sqlite.py    `Ledger`: one SQLite file, its numbered migrations, its transactions (Debussy has one: `debussy.schema`)
-settings.py  where Debussy keeps its state (home, runtime, the ledger's path, PAUSE) and the environment, for each brick to read
-             its own variables when it wires itself"""
+settings.py  where Debussy keeps its state (home, the instance, runtime, the ledger's path, PAUSE) and the environment, for each
+             brick to read its own variables when it wires itself
+instance.py  the instance Debussy runs for, from its `debussy.toml`, and which Debussy runs (ADR 0015); not a brick"""

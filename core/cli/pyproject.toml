@@ -1,6 +1,6 @@
 [project]
 name = "debussy-cli"
-version = "5.0.0"
+version = "0.0.0"
 description = "The `debussy` command: a noun per brick, and `debussy start`, which runs the gateway and the console."
 requires-python = ">=3.14"
 # debussy-gateway: `debussy start` runs it as a process (never imported).
@@ -19,3 +19,15 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["debussy_cli"]
+
+# The console's sources, carried in the wheel: an installed Debussy has no checkout, so `debussy start` builds the console from them in
+# the instance's state (ADR 0015). Its tests, its lint and its end-to-end run stay in the checkout.
+[tool.hatch.build.targets.wheel.force-include]
+"../console/app" = "debussy_cli/console/app"
+"../console/layers" = "debussy_cli/console/layers"
+"../console/public" = "debussy_cli/console/public"
+"../console/nuxt.config.ts" = "debussy_cli/console/nuxt.config.ts"
+"../console/package.json" = "debussy_cli/console/package.json"
+"../console/pnpm-lock.yaml" = "debussy_cli/console/pnpm-lock.yaml"
+"../console/pnpm-workspace.yaml" = "debussy_cli/console/pnpm-workspace.yaml"
+"../console/tsconfig.json" = "debussy_cli/console/tsconfig.json"

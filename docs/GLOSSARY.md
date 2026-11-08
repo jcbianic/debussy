@@ -56,8 +56,11 @@ whole.
 _Avoid_: Module, plugin, integration
 
 **Instance**:
-What configures Debussy for one context so that its behaviour can be reproduced: its departments and their charters, its
-constitution, its norms, the extensions it enables. It is versioned. The Guildery is one.
+What configures Debussy for one context so that its behaviour can be reproduced, kept in a repository of its own, outside
+Debussy's: its definition (`debussy.toml`: id, name, version, icon), its configuration, and the version of Debussy it runs, a uv
+dependency pinned to a tag. It is versioned (its own tags `vX.Y.Z`) and may edit itself. Its data live out of its repository
+(`~/.local/state/debussy/<id>`) and change through Debussy only. Not a brick: every brick runs for it (ADR 0015). The Guildery
+is one, Mauricio another.
 _Avoid_: Deployment, project, fork
 
 **Data**:
