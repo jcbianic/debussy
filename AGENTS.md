@@ -5,7 +5,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
 ## What the repository is
 
-`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` is kept as it was; `docs/` is the glossary, the ADRs and the design notes.
+`core/` is Debussy; `extensions/` holds only the intent of each extension and the template for a new one, with its code skeleton (no extension code yet; the core's `pytest` also runs `extensions/*/tests`); `instance/` holds one folder per instance (`guildery`, `mauricio`), each a README only until the instance is redefined; `docs/` is the glossary, the ADRs and the design notes.
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; today one, **Session**; Card and
 Board next) and three **edges** that serve it: the CLI, the gateway, the console.
 
@@ -72,7 +72,7 @@ cd core/console && pnpm lint && pnpm test && pnpm exec nuxt typecheck && pnpm e2
 
 `docs/GLOSSARY.md` (the words), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
-intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/`.
+intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 
 ## Agent skills
 

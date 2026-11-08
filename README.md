@@ -30,7 +30,7 @@ a way to see them, talk to them and stop them.
 |---|---|
 | `core/` | Debussy: one domain so far, **Session**, with three layers: the CLI (`debussy`), the gateway (HTTP) and the console (Nuxt). Start with [`core/README.md`](core/README.md). |
 | `extensions/` | The intent of the three extensions (voice, vpn, schedule) and the template for a new one (intent sheet and code skeleton). No extension code yet. |
-| `instance/` | One instance's configuration (`instance/<id>/`): its norms, departments, constitution. `instance/*/data/` and `clones/` are never versioned. |
+| `instance/` | One folder per instance (`guildery` for Inklyne, `mauricio` for Libon Tempo), a README each: what an instance is, and what it holds, is being redefined. `instance/*/data/` and `clones/` are never versioned. |
 | `docs/` | The glossary, the ADRs, and the design notes that rethink sessions, cards and the engine (below). |
 
 ## The session domain
@@ -70,5 +70,5 @@ cd core/console && pnpm e2e                                   # `debussy start`,
 - [`docs/operating/session-module.md`](docs/operating/session-module.md) and [`architecture.md`](docs/operating/architecture.md):
   the design notes that rethink sessions, cards and the layers. They describe the former engine and what it should become; read
   them for the concepts, and check the code in `core/` for what exists.
-- [`instance/guildery/departments/ops/`](instance/guildery/departments/ops/): studies on the card's life cycle and the swimlanes.
+- `instance/guildery/departments/ops/` on `main`: studies on the card's life cycle and the swimlanes.
 - [`AGENTS.md`](AGENTS.md): how to work on this repository (agents and people).
