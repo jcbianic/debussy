@@ -7,6 +7,7 @@ export function useSession(key: Ref<string>) {
   const { data, refresh, error } = asyncData;
   usePolling(refresh);
 
+  const now = useNow();
   const draft = ref("");
   const { busy, failure, run } = useAct();
   const live = computed(() => !!data.value && isLive(data.value.session.status));
@@ -19,5 +20,5 @@ export function useSession(key: Ref<string>) {
   /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
   const ready = asyncData.then(() => undefined);
 
-  return { ready, data, error, refresh, draft, failure, busy, live, chat, send, stop, close };
+  return { ready, data, error, refresh, now, draft, failure, busy, live, chat, send, stop, close };
 }

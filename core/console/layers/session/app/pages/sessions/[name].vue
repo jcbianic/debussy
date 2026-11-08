@@ -4,7 +4,7 @@
 definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
 const route = useRoute();
 const key = computed(() => String(route.params.name));
-const { ready, data, error, draft, failure, busy, live, chat, send, stop, close } = useSession(key);
+const { ready, data, error, now, draft, failure, busy, live, chat, send, stop, close } = useSession(key);
 await ready;
 useHead({ title: computed(() => `${key.value} · Debussy`) });
 </script>
@@ -19,14 +19,14 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
           <template #meta><SessionMeta :session="data.session" /></template>
           <template #actions><SessionStatus :status="data.session.status" /></template>
         </BasePageHeader>
-        <SessionChat :chat="chat">
+        <SessionChat :chat="chat" :now="now">
           <template #footer>
             <SessionComposer v-if="!data.session.closed" v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
           </template>
         </SessionChat>
       </template>
       <template #rail>
-        <SessionRail :session="data.session" :chat="chat" :busy="busy" @stop="stop" @close="close" />
+        <SessionRail :session="data.session" :chat="chat" :now="now" :busy="busy" @stop="stop" @close="close" />
       </template>
     </BaseSplit>
   </div>

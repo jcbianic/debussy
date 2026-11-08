@@ -4,7 +4,7 @@
 // attente en pointillé. Le champ de saisie est le slot `footer`. Présentateur : la lecture et les actes sont ceux de la page.
 import type { Chat } from "../../utils/chat";
 
-const props = defineProps<{ chat: Chat }>();
+const props = defineProps<{ chat: Chat; now: number }>();
 const scroller = ref<HTMLElement>();
 const { atBottom, measure, toBottom, follow } = useStickyScroll(scroller);
 const current = ref(props.chat.runs.length);
@@ -26,12 +26,12 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
 
 <template>
   <section class="chat" data-test="thread">
-    <SessionRunNav :runs="chat.runs" :current="current" @jump="jump" />
+    <SessionRunNav :runs="chat.runs" :current="current" :now="now" @jump="jump" />
     <div ref="scroller" class="chat__scroll" data-test="chat" @scroll="onScroll">
       <BaseEmpty v-if="empty">Rien n'a encore été dit.</BaseEmpty>
-      <template v-for="r in chat.runs" :key="r.id">
+      <div v-for="r in chat.runs" :key="r.id" class="chat__run">
         <span class="chat__anchor" :data-run="r.n" />
-        <div class="chat__sep"><span>run {{ r.n }} · {{ duration(r.start, r.end) }}<template v-if="r.turns"> · {{ r.turns }} tours</template></span></div>
+        <div class="chat__sep"><span>run {{ r.n }} · {{ duration(r.start, r.end, now) }}<template v-if="r.turns"> · {{ r.turns }} tour{{ r.turns > 1 ? "s" : "" }}</template></span></div>
         <BaseBubble v-for="m in r.asked" :key="m.id ?? m.at" side="out" :head="head(m.sender, m.at)" data-test="bubble">{{ m.body }}</BaseBubble>
         <BaseBubble side="in" :head="`run ${r.n}${r.end ? ' · ' + shortTime(r.end) : ''}`" :typing="r.live" :tone="statusTone(r.status) === 'bad' ? 'bad' : undefined" data-test="bubble">
           <p v-for="(say, i) in r.says" :key="i" class="chat__say">{{ say }}</p>
@@ -39,7 +39,7 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
           <span v-else-if="!r.live && !r.says.length && !r.tools.length" class="chat__say">{{ r.status }}</span>
           <SessionTools :tools="r.tools" />
         </BaseBubble>
-      </template>
+      </div>
       <BaseBubble v-for="m in chat.queue" :key="m.id ?? m.at" side="out" wait :head="head(m.sender, m.at, ' · lu par le prochain run')" data-test="bubble">{{ m.body }}</BaseBubble>
     </div>
     <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />

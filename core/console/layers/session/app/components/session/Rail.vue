@@ -4,7 +4,7 @@
 import type { Chat } from "../../utils/chat";
 import type { SessionView } from "../../utils/sessions";
 
-const props = defineProps<{ session: SessionView; chat: Chat; busy: boolean }>();
+const props = defineProps<{ session: SessionView; chat: Chat; now: number; busy: boolean }>();
 defineEmits<{ stop: []; close: [] }>();
 const open = reactive({ env: true, metrics: true, result: true });
 const setAll = (v: boolean) => { open.env = open.metrics = open.result = v; };
@@ -17,7 +17,7 @@ const environment = computed(() => [
 ]);
 const metrics = computed(() => [
   { label: "Coût", value: usd(props.session.cost_usd) },
-  { label: "Durée", value: duration(props.session.started_at, props.session.ended_at) },
+  { label: "Durée", value: duration(props.session.started_at, props.session.ended_at, props.now) },
   { label: "Runs", value: props.chat.runs.length },
   { label: "Tours", value: props.chat.runs.reduce((t, r) => t + (r.turns ?? 0), 0) },
   { label: "En attente", value: props.chat.queue.length, wide: true },

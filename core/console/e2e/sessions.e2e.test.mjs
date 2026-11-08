@@ -157,6 +157,20 @@ test("the rail folds as a whole and section by section", async () => {
   await page.locator("[data-test=metrics]").waitFor();
 });
 
+test("a page opened while a run is live hydrates without error and shows the run going", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.fill("[data-test=message]", "un run un peu long [lent]");
+  await page.click("button:has-text('Envoyer')");
+  await page.locator(".bubble__typing").waitFor();
+  const before = errors.length;
+  await page.reload();   // the duration of a live run is computed from the clock: server and browser must agree
+  await page.locator(".bubble__typing").waitFor();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(errors.slice(before), []);
+  await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
+  await page.locator(".bubble__typing").waitFor({ state: "hidden" });
+});
+
 test("an unknown session says so", async () => {
   await page.goto(`${BASE}/sessions/fantome`);
   await page.getByText("Session introuvable : fantome").waitFor();
