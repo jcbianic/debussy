@@ -180,6 +180,7 @@ class AccessView(View):
 class ContextView(View):
     used: int
     window: int
+    model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
 
 
 class TracedRun(View):

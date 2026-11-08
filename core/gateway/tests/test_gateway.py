@@ -185,13 +185,14 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     run = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).json()["run"]
     world.agent.call(run, "Read", "/w/a.py", output="42 lignes")
     world.agent.edit(run, "/w/a.py", "x\n", "y\n")
+    world.agent.init(run, model="claude-sonnet-x")
     world.agent.usage(run, used=1000, window=200_000)
     light = c.get("/sessions/alpha").json()
     assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
     t = c.get("/sessions/alpha/trace").json()
     assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
     assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
-    assert t["context"] == {"used": 1000, "window": 200_000} and t["workspace"]["cwd"] == "/w"
+    assert t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x"} and t["workspace"]["cwd"] == "/w"
     assert c.get("/sessions/ghost/trace").status_code == 404
 
 

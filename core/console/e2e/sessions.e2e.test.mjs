@@ -229,6 +229,7 @@ test("the rail says where the session works, how full its context is, its permis
   assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
   assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
+  assert.equal(await page.locator("[data-test=context-model]").innerText(), "claude-opus");   // the model served, from its init
   assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
   assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
   assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
