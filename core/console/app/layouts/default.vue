@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // La racine de composition du front : la seule partie de la coque qui connaît les briques. Elle compose leur navigation, résout les
-// miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin) et le passe en props.
-// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous.
+// miettes que la page déclare (definePageMeta({ crumbs })), tient l'état de la coque (repli, tiroir, skin, panneau du rail) et le passe en props.
+// Ajouter une brique : sa couche dans layers/, et son entrée de navigation ci-dessous. Ses pages se dessinent dans AppPage.
 const bricks = [useSessionNav()];
 const nav = computed(() => bricks.map((b) => unref(b)));
 
@@ -11,6 +11,7 @@ const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));
 const { skin, skins } = useSkin();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
+const aside = useAsideDrawer();
 </script>
 
 <template>
@@ -20,7 +21,8 @@ const drawer = useNavDrawer();
                 @toggle="toggle" @close="drawer.open.value = false" />
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
-      <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" @open="drawer.open.value = true">
+      <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
+                 @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
           <AppThemePicker v-model="skin" :skins="skins" />
           <ClientOnly><UColorModeButton /></ClientOnly>

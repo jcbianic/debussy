@@ -1,7 +1,7 @@
 // ESLint de la console : les règles recommandées de Nuxt (Vue, TypeScript), sans mise en forme, et les règles d'architecture du
 // projet (lint/debussy.mjs). `pnpm lint` ; la preuve que chaque règle mord est dans lint/rules.test.mjs.
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, UTILITY_CLASSES, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, UTILITY_CLASSES, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 export default withNuxt(
   {
@@ -29,6 +29,11 @@ export default withNuxt(
     name: "debussy/components-present",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
     rules: { "no-restricted-syntax": ["error", ...presenterSyntax], "vue/no-restricted-syntax": ["error", ...presenterSyntax] },
+  },
+  {
+    name: "debussy/pages-in-the-frame",
+    files: BRICKS.map((b) => `layers/${b}/app/pages/**/*.vue`),
+    rules: { "vue/no-restricted-syntax": ["error", ...pageSyntax] },
   },
   {
     name: "debussy/no-layout-rules",

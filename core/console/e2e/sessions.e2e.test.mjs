@@ -247,6 +247,56 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
+test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const gap = () => page.evaluate(() => {
+    const main = document.querySelector("#main").getBoundingClientRect();
+    return main.right - document.querySelector(".page").getBoundingClientRect().right;
+  });
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    assert.equal(await gap(), 0);
+    await page.goto(`${BASE}/sessions`);
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await gap(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("on a phone the rail is a panel: hidden, opened from the header, closed by its cross, the scrim or Escape", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = page.locator("[data-test=page-rail]");
+  const open = page.locator("[data-test=aside-open]");
+  try {
+    await page.goto(`${BASE}/sessions/demo`);
+    await page.locator("[data-test=chat]").waitFor();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    assert.equal(await open.getAttribute("aria-expanded"), "true");
+    await rail.getByText("Environnement").waitFor();
+    await rail.getByRole("button", { name: "Fermer le panneau" }).click();
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await page.locator(".page__scrim").click({ position: { x: 10, y: 400 } });
+    await rail.waitFor({ state: "hidden" });
+    await open.click();
+    await rail.waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await rail.waitFor({ state: "hidden" });
+    await page.goto(`${BASE}/sessions`);   // a page without a rail has no button
+    await page.locator("[data-test=capacity]").waitFor();
+    assert.equal(await open.count(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  await page.goto(`${BASE}/sessions/demo`);   // wide again: the rail is a column beside the chat, and no button
+  await rail.waitFor({ state: "visible" });
+  assert.equal(await open.count(), 0);
+});
+
 test("the skin is chosen in the header and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
   assert.equal(await skin(), "strip");
