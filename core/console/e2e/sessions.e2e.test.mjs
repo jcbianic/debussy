@@ -485,10 +485,10 @@ test("the header says at once that a newer Debussy is published, and leads to th
   await page.goto(BASE);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
-  assert.match(await pill.innerText(), /Debussy 0\.1\.0 disponible/);
+  assert.match(await pill.innerText(), /Debussy 99\.0\.0 disponible/);
   await pill.click();
   await page.waitForURL(/\/instance$/);
-  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 0\.1\.0\./);   // already known there too
+  assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
 });
 
 test("the instance's page says which Debussy runs, for which instance, and checks for updates", async () => {
