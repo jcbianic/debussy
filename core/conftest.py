@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from debussy.build import Debussy
+from debussy.schema import open_ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.service import Sessions
 from debussy.session.store import SqliteSessionStore
@@ -20,7 +21,7 @@ class World:
 
     def __init__(self, cap=4):
         self.agent = FakeAgent()
-        self.store = SqliteSessionStore(":memory:")
+        self.store = SqliteSessionStore(open_ledger(":memory:"))
         self.paused = False
         ids, ticks = itertools.count(1), itertools.count(0)
         self.sessions = Sessions(

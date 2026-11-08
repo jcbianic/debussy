@@ -11,7 +11,7 @@ Behind it, the brick's own files:
 
     model.py    the words and the pure rules (Run, SessionEntry, Message, Event, rollup, settled)
     gates.py    may it run now? Go | Held | Refused, pure
-    store.py    the ledger, `runtime/sessions.sqlite` (a `kernel.sqlite.Ledger`)
+    store.py    its tables in Debussy's one ledger (`debussy.schema`), and their SQL
     runner.py   the seam to Claude Code: `AgentRunner` and its adapter `ClaudeLocal`
     fake.py     the other adapter, `FakeAgent`, for tests
     service.py  `Sessions`

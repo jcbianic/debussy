@@ -73,9 +73,9 @@ type = "independence"
 modules = ["debussy_cli", "debussy_gateway"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of the domain: the composition root, the bricks, the kernel (which names no brick)"
+name = "Layers of the domain: the composition root, the ledger's schema, the bricks, the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.session", "debussy.kernel"]
+layers = ["debussy.build", "debussy.schema", "debussy.session", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter"

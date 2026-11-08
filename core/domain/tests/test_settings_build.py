@@ -3,14 +3,18 @@ from pathlib import Path
 
 from debussy import build
 from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
+from debussy.session.model import SessionEntry
 from debussy.session.runner import ClaudeLocal
+from debussy.session.store import SqliteSessionStore
 
 
 def test_defaults_derive_from_the_home():
     s = Settings.from_env({"DEBUSSY_HOME": "/h"})
     assert s.home == Path("/h") and s.runtime == Path("/h/runtime")
-    assert s.ledger("sessions") == Path("/h/runtime/sessions.sqlite") and s.logs == Path("/h/runtime/logs")
+    assert s.ledger == Path("/h/runtime/debussy.sqlite") and s.logs == Path("/h/runtime/logs")
     assert (s.claude, s.model, s.cap, s.permission_mode) == ("claude", "sonnet", 4, "bypassPermissions")
 
 
@@ -52,7 +56,7 @@ def test_build_wires_the_real_adapters_and_the_pause_flag(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude", "DEBUSSY_CAP": "2"})
     sessions = build.build(s).sessions
     assert isinstance(sessions._runner, ClaudeLocal) and sessions.list().capacity.cap == 2
-    assert (tmp_path / "runtime" / "sessions.sqlite").exists()
+    assert (tmp_path / "runtime" / "debussy.sqlite").exists()
     (tmp_path / "operating").mkdir()
     (tmp_path / "operating" / "PAUSE").write_text("")
     assert sessions.list().capacity.paused
@@ -82,16 +86,15 @@ def test_ports_and_urls():
 
 def test_init_ledger_creates_then_finds_it_up_to_date(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path)})
-    [first] = build.init_ledgers(s)
-    db = s.ledger("sessions")
-    assert (first.brick, first.what, first.version, first.path) == ("sessions", "created", 1, db) and db.exists()
-    assert [x.what for x in build.init_ledgers(s)] == ["up to date"]
+    first = build.init_ledger(s)
+    assert (first.what, first.version, first.path) == ("created", len(MIGRATIONS), s.ledger) and s.ledger.exists()
+    assert build.init_ledger(s).what == "up to date"
 
 
 def test_init_ledger_keeps_the_sessions_it_finds(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     build.build(s).sessions.tell(Tell(name="alpha", text="x", start=Start()))
-    build.init_ledgers(s)
+    build.init_ledger(s)
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
 
 
@@ -99,7 +102,24 @@ def test_ledger_says_what_a_migration_did():
     from debussy.build import LedgerState as L
 
     assert (
-        L("b", Path("l"), 3, 1).what == "migrated v1 -> v3"
-        and L("b", Path("l"), 3, 3).what == "up to date"
-        and L("b", Path("l"), 3, 0).what == "created"
+        L(Path("l"), 3, 1).what == "migrated v1 -> v3" and L(Path("l"), 3, 3).what == "up to date" and L(Path("l"), 3, 0).what == "created"
     )
+
+
+def test_every_brick_lives_in_the_one_ledger():
+    ledger = open_ledger(":memory:")
+    tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"sessions", "runs", "events", "messages"} <= tables
+
+
+def test_the_sessions_file_of_an_older_host_becomes_the_ledger_with_its_sessions(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    old = s.runtime / "sessions.sqlite"
+    s.runtime.mkdir(parents=True)
+    SqliteSessionStore(Ledger(old, MIGRATIONS[:1])).save_session(_entry("alpha"))
+    assert build.init_ledger(s).what == "up to date" and not old.exists()
+    assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
+
+
+def _entry(name):
+    return SessionEntry(id="00000001-aaaa", name=name, status="held", started_at="2026-11-08T10:00:00Z")

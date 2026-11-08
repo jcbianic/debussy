@@ -1,7 +1,7 @@
 """settings: where Debussy keeps its state and how it runs Claude, read from the environment.
 
 DEBUSSY_HOME      the checkout (default: the repository this file lives in)
-DEBUSSY_RUNTIME   the host's state (default: <home>/runtime): the ledgers (<brick>.sqlite) and the runs' files
+DEBUSSY_RUNTIME   the host's state (default: <home>/runtime): the ledger (debussy.sqlite) and the runs' files
 DEBUSSY_CLAUDE    the `claude` executable (default: claude)
 DEBUSSY_MODEL     the model of a session started without one (default: sonnet)
 DEBUSSY_CAP       the most runs live at once (default: 4)
@@ -57,9 +57,10 @@ class Settings:
             console_port=int(env.get("DEBUSSY_CONSOLE_PORT", "3150")),
         )
 
-    def ledger(self, brick: str) -> Path:
-        """The ledger file of a brick: `<runtime>/<brick>.sqlite` (`sessions`, later `cards`, `boards`)."""
-        return self.runtime / f"{brick}.sqlite"
+    @property
+    def ledger(self) -> Path:
+        """Debussy's one ledger: every brick's tables (see `debussy.schema`)."""
+        return self.runtime / "debussy.sqlite"
 
     @property
     def console_dir(self) -> Path:

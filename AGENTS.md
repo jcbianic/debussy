@@ -11,7 +11,8 @@ Board next) and three **edges** that serve it: the CLI, the gateway, the console
 
     core/domain/src/debussy/kernel/     what every brick shares, no brick owns: caller.py, errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py
     core/domain/src/debussy/session/    the Session brick: model.py, gates.py (pure) · store.py, runner.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface)
-    core/domain/src/debussy/build.py    the composition root: `Debussy` (the bricks wired), `init_ledgers`
+    core/domain/src/debussy/schema.py   the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
+    core/domain/src/debussy/build.py    the composition root: `Debussy` (the bricks wired on the ledger), `init_ledger`
     core/cli/src/debussy_cli/           `debussy`, typer, noun-verb, identifiers are options (`--name`): session.py, start.py (+ stack.py), common.py (exit codes), app.py
     core/gateway/src/debussy_gateway/   the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
     core/console/app/                   the shell: layout, sidebar, header, components/base/ (reused by every brick), ALL the CSS (assets/css/)
@@ -39,7 +40,7 @@ relays the gateway; its pages orchestrate, its components present.
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`).
-- **A new brick lives in four places** (ADR 0014, its checklist): `domain/src/debussy/<brick>/` and `build.py`, `cli/…/<brick>.py`,
+- **A new brick lives in four places** (ADR 0014, its checklist): `domain/src/debussy/<brick>/` with `build.py` and `schema.py`, `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
 - **Orchestrators and presenters in the console.** Only pages call composables with effects (read, poll, act, navigate); a component
@@ -47,8 +48,9 @@ relays the gateway; its pages orchestrate, its components present.
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
 - **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
   `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
-- **A ledger changes by migration**: each brick has its file (`runtime/<brick>.sqlite`) and its `MIGRATIONS` (`session/store.py`); a new
-  schema version is a new entry, never an edit of an old one. `debussy start` applies what is missing in every brick's ledger.
+- **One ledger, changed by migration.** Every brick's tables live in `runtime/debussy.sqlite`. A schema change is a new SQL constant in
+  the brick's `store.py` and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one; `debussy start` applies what
+  is missing. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
 - **A session's sender is derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`) it is that
   session. A message to a running session is queued and read by its next run.
 - **One commit message line per change**: what changed and why.

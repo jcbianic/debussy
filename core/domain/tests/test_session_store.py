@@ -3,8 +3,9 @@ import sqlite3
 import pytest
 
 from debussy.kernel.caller import Caller
+from debussy.schema import open_ledger
 from debussy.session.model import Event, Message, Run, SessionEntry
-from debussy.session.store import SCHEMA_VERSION, SqliteSessionStore
+from debussy.session.store import SqliteSessionStore
 
 
 def sess(i, name=None, **kw):
@@ -15,7 +16,7 @@ def sess(i, name=None, **kw):
 
 @pytest.fixture
 def store():
-    return SqliteSessionStore(":memory:")
+    return SqliteSessionStore(open_ledger(":memory:"))
 
 
 def test_session_round_trips_every_field(store):
@@ -149,85 +150,6 @@ def test_events_trail(store):
 
 
 def test_the_file_persists_across_openings(tmp_path):
-    path = tmp_path / "deep" / "sessions.sqlite"
-    one = SqliteSessionStore(path)
-    one.save_session(sess(1, "alpha"))
-    assert [s.name for s in SqliteSessionStore(path).sessions()] == ["alpha"]
-
-
-def test_a_ledger_of_another_version_is_never_half_read(tmp_path):
-    path = tmp_path / "old.sqlite"
-    db = sqlite3.connect(path)
-    db.execute(f"PRAGMA user_version={SCHEMA_VERSION + 1}")
-    db.execute("CREATE TABLE x (a)")
-    db.commit()
-    db.close()
-    with pytest.raises(RuntimeError, match="schema"):
-        SqliteSessionStore(path)
-
-
-# ---- migrations
-
-V1 = "CREATE TABLE a (x INTEGER);"
-V2 = "ALTER TABLE a ADD COLUMN y TEXT;"
-V3 = "CREATE TABLE b (z INTEGER);"
-
-
-def _tables(path):
-    db = sqlite3.connect(path)
-    try:
-        return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}, [
-            r[1] for r in db.execute("PRAGMA table_info(a)")
-        ]
-    finally:
-        db.close()
-
-
-def test_a_new_file_gets_every_migration(tmp_path):
-    s = SqliteSessionStore(tmp_path / "l.sqlite", migrations=(V1, V2))
-    assert (s.version, s.migrated_from) == (2, 0)
-    assert _tables(tmp_path / "l.sqlite")[1] == ["x", "y"]
-
-
-def test_an_older_file_gets_only_the_missing_migrations_and_keeps_its_data(tmp_path):
-    path = tmp_path / "l.sqlite"
-    SqliteSessionStore(path, migrations=(V1,))
-    db = sqlite3.connect(path)
-    db.execute("INSERT INTO a (x) VALUES (7)")
-    db.commit()
-    db.close()
-    s = SqliteSessionStore(path, migrations=(V1, V2, V3))
-    assert (s.version, s.migrated_from) == (3, 1)
-    tables, cols = _tables(path)
-    assert {"a", "b"} <= tables and cols == ["x", "y"]
-    db = sqlite3.connect(path)
-    assert db.execute("SELECT x FROM a").fetchall() == [(7,)]
-    db.close()
-
-
-def test_opening_an_up_to_date_file_changes_nothing(tmp_path):
-    path = tmp_path / "l.sqlite"
-    SqliteSessionStore(path, migrations=(V1, V2))
-    again = SqliteSessionStore(path, migrations=(V1, V2))
-    assert (again.version, again.migrated_from) == (2, 2)
-
-
-def test_a_file_from_a_newer_code_is_refused(tmp_path):
-    path = tmp_path / "l.sqlite"
-    SqliteSessionStore(path, migrations=(V1, V2))
-    with pytest.raises(RuntimeError, match="reads up to v1"):
-        SqliteSessionStore(path, migrations=(V1,))
-
-
-def test_a_failing_migration_leaves_the_file_at_its_version(tmp_path):
-    path = tmp_path / "l.sqlite"
-    SqliteSessionStore(path, migrations=(V1,))
-    with pytest.raises(sqlite3.OperationalError):
-        SqliteSessionStore(path, migrations=(V1, "THIS IS NOT SQL;"))
-    assert SqliteSessionStore(path, migrations=(V1,)).version == 1
-
-
-def test_the_real_schema_is_the_list_of_its_migrations(store):
-    from debussy.session.store import MIGRATIONS
-
-    assert store.version == len(MIGRATIONS) == SCHEMA_VERSION
+    path = tmp_path / "deep" / "debussy.sqlite"
+    SqliteSessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
+    assert [s.name for s in SqliteSessionStore(open_ledger(path)).sessions()] == ["alpha"]

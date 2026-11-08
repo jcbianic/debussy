@@ -1,4 +1,4 @@
-"""store: the session ledger, one SQLite file (`runtime/sessions.sqlite`), a `kernel.sqlite.Ledger`.
+"""store: the Session brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`).
 
 `SqliteSessionStore` keeps `sessions`, `runs`, `events` (an append-only trail) and `messages` (what was told and no run has read
 yet). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable
-from pathlib import Path
+from contextlib import AbstractContextManager
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
@@ -50,10 +50,8 @@ SCHEMA_V1 = """
     CREATE INDEX messages_pending ON messages(state, session_id, id);
 """
 
-# The schema is a list of migrations (`kernel.sqlite.Ledger` applies the missing ones). A new version of the ledger is a new entry
-# here, never an edit of an old one.
-MIGRATIONS = (SCHEMA_V1,)
-SCHEMA_VERSION = len(MIGRATIONS)
+# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
+# new constant here and a new entry at the end of that tuple, never an edit of an old one.
 
 _SESSION_COLS = (
     "id",
@@ -155,13 +153,18 @@ class SessionMessages:
         ]
 
 
-class SqliteSessionStore(Ledger):
-    """The session ledger's file (`runtime/sessions.sqlite`): explicit transactions (`transaction`), rows in and out as the brick's
-    dataclasses."""
+class SqliteSessionStore:
+    """The Session brick's tables in the ledger (sessions, runs, events, messages), rows in and out as the brick's dataclasses. The
+    ledger is shared by every brick (`debussy.schema.open_ledger`); this store writes only its own tables."""
 
-    def __init__(self, path: Path | str, migrations: tuple[str, ...] = MIGRATIONS):
-        super().__init__(path, migrations)
+    def __init__(self, ledger: Ledger):
+        self._ledger = ledger
+        self.db = ledger.db
         self._messages = SessionMessages(self.db)
+
+    def transaction(self) -> AbstractContextManager[None]:
+        """One write transaction on the ledger: kept whole, or not at all."""
+        return self._ledger.transaction()
 
     @property
     def messages(self) -> SessionMessages:

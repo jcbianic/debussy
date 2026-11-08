@@ -1,15 +1,12 @@
-"""sqlite: a ledger in one SQLite file. Each brick's store is a `Ledger` with its own migrations, in its own file
-(`runtime/<brick>.sqlite`), so a brick's schema moves without touching another's.
+"""sqlite: the machinery of a ledger in one SQLite file. Debussy has one (`debussy.schema`), shared by every brick's store.
 
 The schema is a tuple of migrations; the file's `PRAGMA user_version` says how many were applied. A new version is a new entry at the
 end of the tuple, never an edit of an old one: opening the file applies the missing ones in order, each in its own transaction, and a
 file newer than the code is refused. WAL mode and a busy timeout let several processes share the file (the gateway, the CLI); one
 connection is shared by the threads of a process, so a caller serialises its use. `:memory:` is a private database, for a test.
 
-    class CardStore(Ledger):
-        def __init__(self, path, migrations=MIGRATIONS): super().__init__(path, migrations)
-        def save(self, c): self.db.execute(...)
-    with store.transaction(): store.save(c)      # kept, or nothing is"""
+    ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
+    with ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
 
 from __future__ import annotations
 

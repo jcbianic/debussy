@@ -1,12 +1,13 @@
 """The extension's tests: on the core's public verbs, with its fake agent and an in-memory ledger, no process, no network."""
 import debussy_template
+from debussy.schema import open_ledger
 from debussy.session import Sessions
 from debussy.session.fake import FakeAgent
 from debussy.session.store import SqliteSessionStore
 
 
 def sessions():
-    return Sessions(SqliteSessionStore(":memory:"), FakeAgent())
+    return Sessions(SqliteSessionStore(open_ledger(":memory:")), FakeAgent())
 
 
 def test_the_extension_speaks_as_itself():

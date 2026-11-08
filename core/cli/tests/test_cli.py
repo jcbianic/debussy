@@ -270,7 +270,7 @@ def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(monke
         and "(created)" in r.output
         and "debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150" in r.output
     )
-    assert (tmp_path / "runtime" / "sessions.sqlite").exists()
+    assert (tmp_path / "runtime" / "debussy.sqlite").exists()
     assert [c[0] for c in fake.calls] == ["prepare", "up", "wait", "down"] and fake.calls[1][1] == ["gateway", "console"]
     assert r.output.rstrip().endswith("stopped")
 

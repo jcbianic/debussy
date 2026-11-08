@@ -57,6 +57,19 @@ def test_an_older_file_gets_only_what_it_lacks_and_keeps_its_rows(tmp_path):
     assert (n.version, n.migrated_from, n.bodies()) == (2, 1, ["kept"])
 
 
+def test_opening_an_up_to_date_file_changes_nothing(tmp_path):
+    Notes(tmp_path / "n.sqlite")
+    again = Notes(tmp_path / "n.sqlite")
+    assert (again.version, again.migrated_from) == (2, 2)
+
+
+def test_a_failing_migration_leaves_the_file_at_its_version(tmp_path):
+    Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
+    with pytest.raises(sqlite3.OperationalError):
+        Notes(tmp_path / "n.sqlite", migrations=(Notes.V1, "THIS IS NOT SQL;"))
+    assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,)).version == 1
+
+
 def test_a_file_newer_than_the_code_is_refused(tmp_path):
     Notes(tmp_path / "n.sqlite")
     with pytest.raises(RuntimeError, match="v2"):

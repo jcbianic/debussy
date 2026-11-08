@@ -51,7 +51,7 @@ after(async () => {
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
-  assert.ok(existsSync(join(tmp, "runtime", "sessions.sqlite")));
+  assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
