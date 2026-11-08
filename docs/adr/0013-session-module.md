@@ -148,3 +148,10 @@ the reason on that run. There is no `CLOSED` gate, no `fresh`. A session also ha
 its meaning (a role over a scope, e.g. orchestrator of a card). Not done yet: the rights (`tell`, `stop`, `archive` for the Director,
 the owner and the session itself) wait for the permissions step, and `list` filters on owner, role, status and thread, not on the
 requester. Each `tell` decides and writes in one SQLite transaction, so two processes never decide on the same state.
+
+## Amendment (2026-11-08, the Director): annotate
+
+A sixth verb, `annotate(name, title)`, changes a session's **title** only: the role and the owner stay fixed at creation. It never
+wakes the session, touches no run and no message, and works on an archived session too. It is allowed to the Director, the owner and
+the session itself, and refused to anyone else: the first verb to enforce the rights of the amendment above, before the permissions
+step gives them to `tell`, `stop` and `archive`.

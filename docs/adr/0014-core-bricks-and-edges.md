@@ -59,7 +59,8 @@ la passe de toutes les briques ; la passerelle la lance toutes les 2 s.
 **orchestrateurs** (seules à appeler des composables à effets : lecture, relecture, actes, navigation) ; `components/<brique>/`
 sont des **présentateurs** (props en entrée, événements en sortie, aucun fetch) ; `composables/` sont les modules profonds de la
 brique côté front (`useSession(key)` : la lecture relue, le brouillon, les actes) ; `utils/` le modèle pur, testé par `node --test`.
-La coque (`app/`) porte le layout, la barre latérale, l'en-tête, les composants `base/` réutilisés par toutes les briques, et
+La coque (`app/`) porte le layout, la barre latérale, l'en-tête, le cadre de page (`AppPage` : toute page de brique s'y dessine en
+remplissant ses slots, en-tête, contenu et rail, et la coque tient sa largeur et son rail, colonne ou panneau selon l'écran), les composants `base/` réutilisés par toutes les briques, et
 **tout** le CSS (`app/assets/css/` : `theme/` pour les skins et les jetons, `components/` pour les classes) ; aucun `.vue` n'a de
 `<style>`. La coque ne nomme une brique qu'à un endroit : le layout, racine de composition du front, qui liste leurs entrées de
 navigation.

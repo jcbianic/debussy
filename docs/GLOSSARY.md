@@ -97,6 +97,21 @@ What a session does, given when it is created, for example the orchestrator of a
 as a role over a scope.
 _Avoid_: Kind, type, persona
 
+**Title**:
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+_Avoid_: Label, description, name (the name is the handle callers use)
+
+**Sub-session**:
+A session whose owner is another session. A session with its sub-sessions, and theirs in turn, from the highest one, is that
+session's **tree**; seen over time, the runs of each and every message from the run that said it to the run that read it, it is the
+session's **DAG**. French: *sous-session*.
+_Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
+
+**Link**:
+What a sub-session and its owner said to each other: every message from one to the other, both ways, in order and word for word,
+with the results of the sub-session's runs. French: *lien*.
+_Avoid_: Edge (a drawing word), channel
+
 **Thread**:
 The line of work a session belongs to, named freely; several sessions may share one. French: *fil*.
 _Avoid_: Topic, project, context
@@ -119,6 +134,10 @@ _Avoid_: Kill, interrupt, close
 Taking a session out of the default lists and freeing its name. It is not an end: a tell on the session's id wakes it, with the
 same context and the same owner.
 _Avoid_: Close, delete
+
+**Annotate**:
+Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
+_Avoid_: Rename (the name does not change), edit
 
 **Gate**:
 A check before a run starts. A **hard gate** refuses, and nothing starts. A **soft gate** holds: the message is kept, and the pass

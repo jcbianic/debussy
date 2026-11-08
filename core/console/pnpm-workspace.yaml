@@ -1,0 +1,4 @@
+# Les scripts de build que pnpm peut lancer : esbuild vérifie son binaire ; vue-demi n'en a pas besoin (sa version par défaut vise Vue 3).
+allowBuilds:
+  esbuild: true
+  vue-demi: false

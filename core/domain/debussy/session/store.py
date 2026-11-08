@@ -7,9 +7,11 @@ append-only trail). The file's machinery (WAL, migrations, transactions, `:memor
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from typing import Any
 
 from debussy.kernel.caller import Caller
@@ -56,6 +58,17 @@ SCHEMA_V1 = """
     CREATE INDEX events_session ON events(session_id, id);
 """
 
+# 2. a session's title; a message's sender as the caller who told it (kind and ref: a session by its id), `sender` staying the word shown.
+# The messages already there: the Director; a sender that is the name of exactly one session, that session; any other, the engine.
+SCHEMA_V2 = """
+    ALTER TABLE sessions ADD COLUMN title TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN sender_kind TEXT NOT NULL DEFAULT 'director' CHECK (sender_kind IN ('director', 'session', 'engine'));
+    ALTER TABLE messages ADD COLUMN sender_ref TEXT NOT NULL DEFAULT '';
+    UPDATE messages SET sender_kind = 'engine', sender_ref = sender WHERE sender <> 'director';
+    UPDATE messages SET sender_kind = 'session', sender_ref = (SELECT n.id FROM sessions n WHERE n.name = messages.sender)
+      WHERE sender <> 'director' AND (SELECT COUNT(*) FROM sessions n WHERE n.name = messages.sender) = 1;
+"""
+
 _SESSION_COLS = (
     "id",
     "name",
@@ -70,6 +83,7 @@ _SESSION_COLS = (
     "effort",
     "role",
     "thread",
+    "title",
     "ended_at",
     "cost_usd",
     "archived_at",
@@ -102,7 +116,7 @@ _LISTED = (
     "SELECT s.*,"
     " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
     " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
-    " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_children,"
+    " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
@@ -127,7 +141,7 @@ def _where(
     thread: str,
     archived: bool | None,
     query: str,
-    top: bool = False,
+    roots: bool = False,
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -141,7 +155,7 @@ def _where(
     if owner is not None:
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
-    if top:
+    if roots:
         terms.append("s.owner_kind != 'session'")
     if archived is not None:
         terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
@@ -184,6 +198,31 @@ class SessionStore:
             row = rows[0] if len(rows) == 1 else None
         return _session(row) if row else None
 
+    def names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these session ids that exists (the others are left out)."""
+        rows = self._db.execute(
+            "SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),)
+        )
+        return {r["id"]: r["name"] for r in rows}
+
+    def family(self, root: str, limit: int) -> tuple[list[SessionEntry], list[Run], list[Message]]:
+        """The sessions below `root`, itself included (those whose owner is a session, recursively), at most `limit` of them, the nearest
+        first; their runs, and every message told to one of them in the ledger's order. One recursive query, three reads, no write."""
+        found = [
+            _session(r)
+            for r in self._db.execute(
+                "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
+                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+                " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
+                (root, limit),
+            )
+        ]
+        ids = json.dumps([s.id for s in found])
+        in_tree = "session_id IN (SELECT value FROM json_each(?))"
+        runs = [_run(r) for r in self._db.execute(f"SELECT * FROM runs WHERE {in_tree} ORDER BY session_id, n", (ids,))]
+        said = [_message(r) for r in self._db.execute(f"SELECT * FROM messages WHERE {in_tree} ORDER BY id", (ids,))]
+        return found, runs, said
+
     def name_taken(self, name: str) -> bool:
         """A session not archived carries this name."""
         return self._db.execute("SELECT 1 FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone() is not None
@@ -203,6 +242,7 @@ class SessionStore:
             s.effort,
             s.role,
             s.thread,
+            s.title,
             s.ended_at,
             s.cost_usd,
             s.archived_at,
@@ -221,7 +261,7 @@ class SessionStore:
         thread: str = "",
         archived: bool | None = None,
         query: str = "",
-        top: bool = False,
+        roots: bool = False,
         sort: str = "started",
         asc: bool = False,
         limit: int = 0,
@@ -229,9 +269,9 @@ class SessionStore:
     ) -> list[Listed]:
         """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list: `status` is one status,
         `statuses` any of several; `archived` True or False keeps only the archived or the other ones; `query` is a text searched in
-        the name, id, folder, role, thread and owner (case ignored); `top` keeps the ones no session owns. `sort` is a key of `SORTS`,
+        the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no session owns them). `sort` is a key of `SORTS`,
         descending unless `asc`, the newest first among equals. `limit` caps the count (0: all) after `offset` skipped some."""
-        where, args = _where(id, status, statuses, owner, role, thread, archived, query, top)
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots)
         sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.id DESC"
         if limit:
             sql += " LIMIT ?"
@@ -246,7 +286,7 @@ class SessionStore:
                 _session(r),
                 runs=r["n_runs"],
                 pending=r["n_pending"],
-                children=r["n_children"],
+                sub_sessions=r["n_sub_sessions"],
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
             )
@@ -263,10 +303,10 @@ class SessionStore:
         thread: str = "",
         archived: bool | None = None,
         query: str = "",
-        top: bool = False,
+        roots: bool = False,
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
-        where, args = _where("", status, statuses, owner, role, thread, archived, query, top)
+        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots)
         return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
 
     def by_status(self) -> dict[str, int]:
@@ -320,10 +360,11 @@ class SessionStore:
     def add_message(self, m: Message) -> Message:
         """A message, `pending`, last in line for its session. Returns it with its `id`."""
         cur = self._db.execute(
-            "INSERT INTO messages (session_id, at, sender, body, state, run_id, delivered_at) VALUES (?,?,?,?,?,?,?)",
-            (m.session, m.at, m.sender, m.body, m.state, m.run, m.delivered_at),
+            "INSERT INTO messages (session_id, at, sender, sender_kind, sender_ref, body, state, run_id, delivered_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (m.session, m.at, m.sender, m.by.kind, m.by.ref, m.body, m.state, m.run, m.delivered_at),
         )
-        return Message(m.session, m.at, m.sender, m.body, m.state, cur.lastrowid, m.run, m.delivered_at)
+        return replace(m, id=cur.lastrowid)
 
     def messages(self, session: str) -> list[Message]:
         return [_message(r) for r in self._db.execute("SELECT * FROM messages WHERE session_id=? ORDER BY id", (session,))]
@@ -385,6 +426,7 @@ def _session(r: sqlite3.Row) -> SessionEntry:
         model=r["model"],
         effort=r["effort"],
         role=r["role"],
+        title=r["title"],
         thread=r["thread"],
         ended_at=r["ended_at"],
         cost_usd=r["cost_usd"],
@@ -422,4 +464,5 @@ def _message(r: sqlite3.Row) -> Message:
         id=r["id"],
         run=r["run_id"],
         delivered_at=r["delivered_at"],
+        by=Caller(r["sender_kind"], r["sender_ref"]),
     )

@@ -7,8 +7,8 @@ export type RunStatus = "starting" | "running" | "done" | "failed" | "stopped" |
 export type SessionStatus = "held" | RunStatus;
 
 export interface SessionView {
-  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string;
-  thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; children: number; archived: boolean;
+  id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string; title: string;
+  thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; sub_sessions: number; archived: boolean;
   archived_reason: string;
 }
 export interface ToolView { name: string; arg: string; output: string; ok: boolean }
@@ -117,23 +117,23 @@ function narrowing(s: TableState): ListQuery {
   return out;
 }
 
-/** Une liste en arbre tant que rien ne la restreint : les sessions mères, et sous chacune celles qu'elle a créées. Une recherche ou un
- * statut montre à plat toutes les sessions qui correspondent, enfants compris. */
+/** Une liste en arbres tant que rien ne la restreint : les racines, et sous chacune ses sous-sessions. Une recherche ou un statut montre
+ * à plat toutes les sessions qui correspondent, sous-sessions comprises. */
 export const isTree = (s: TableState) => !s.q.trim() && s.status === "all";
 
-/** Ce qu'on demande à la passerelle pour cette page : les mères seules en arbre ; le décalage vient de la page et de la taille. */
+/** Ce qu'on demande à la passerelle pour cette page : les racines seules en arbre ; le décalage vient de la page et de la taille. */
 export function toListQuery(s: TableState): ListQuery {
   const out: ListQuery = {};
   if (s.q) out.q = s.q;
   if (s.status !== "all") out.status = s.status;
   const { all, ...order } = narrowing(s);
   if (all) out.all = true;
-  if (isTree(s)) out.top = true;
+  if (isTree(s)) out.roots = true;
   return { ...out, ...order, limit: s.size, offset: (s.page - 1) * s.size };
 }
 
-/** Les enfants d'une session (celles dont elle est l'owner), demandés par son id, dans l'ordre de la table. */
-export const childrenQuery = (id: string, s: TableState): ListQuery => ({ owner: `session:${id}`, ...narrowing(s), limit: 200 });
+/** Les sous-sessions d'une session (celles dont elle est l'owner), demandées par son id, dans l'ordre de la table. */
+export const subSessionsQuery = (id: string, s: TableState): ListQuery => ({ owner: `session:${id}`, ...narrowing(s), limit: 200 });
 
 /** Cliquer une colonne : la même retourne son ordre ; une autre commence dans son sens naturel (descendant, sauf le nom). */
 export const nextSort = (s: TableState, key: SortKey): { sort: SortKey; asc: boolean } =>
@@ -142,20 +142,20 @@ export const nextSort = (s: TableState, key: SortKey): { sort: SortKey; asc: boo
 /** La liste est « filtrée » quand une recherche, un statut ou les archivées la restreignent (la page n'est pas un filtre). */
 export const isFiltered = (s: TableState) => !!s.q.trim() || s.status !== "all" || s.archived;
 
-/** Une ligne de la table : la session, sa profondeur (0 pour une mère), dépliée ou non, et à plat le nom de la session qui l'a créée. */
-export interface SessionRow { session: SessionView; depth: number; open: boolean; mother: string }
+/** Une ligne de la table : la session, sa profondeur (0 pour une racine), dépliée ou non, et à plat le nom de sa session owner. */
+export interface SessionRow { session: SessionView; depth: number; open: boolean; ownerSession: string }
 
 /** Le nom de la session owner (« session:alpha » → « alpha »), vide si l'owner n'est pas une session. */
-export const motherOf = (owner: string) => (owner.startsWith("session:") ? owner.slice("session:".length) : "");
+export const ownerSession = (owner: string) => (owner.startsWith("session:") ? owner.slice("session:".length) : "");
 
-/** L'arbre à dessiner : chaque mère, puis, si elle est dépliée, ses enfants lus (par id de la mère) un cran plus loin, et ainsi de suite. */
-export function treeRows(top: readonly SessionView[], children: Readonly<Record<string, readonly SessionView[]>>, open: ReadonlySet<string>, depth = 0): SessionRow[] {
-  return top.flatMap((session) => {
-    const isOpen = session.children > 0 && open.has(session.id);
-    const below = isOpen ? treeRows(children[session.id] ?? [], children, open, depth + 1) : [];
-    return [{ session, depth, open: isOpen, mother: "" }, ...below];
+/** L'arbre à dessiner : chaque racine, puis, si elle est dépliée, ses sous-sessions lues (par id de leur owner) un cran plus loin, et ainsi de suite. */
+export function treeRows(roots: readonly SessionView[], subs: Readonly<Record<string, readonly SessionView[]>>, open: ReadonlySet<string>, depth = 0): SessionRow[] {
+  return roots.flatMap((session) => {
+    const isOpen = session.sub_sessions > 0 && open.has(session.id);
+    const below = isOpen ? treeRows(subs[session.id] ?? [], subs, open, depth + 1) : [];
+    return [{ session, depth, open: isOpen, ownerSession: "" }, ...below];
   });
 }
 
-/** La liste à plat : chaque session dit qui l'a créée quand c'est une session. */
-export const flatRows = (sessions: readonly SessionView[]): SessionRow[] => sessions.map((session) => ({ session, depth: 0, open: false, mother: motherOf(session.owner) }));
+/** La liste à plat : une sous-session dit de quelle session elle est la sous-session. */
+export const flatRows = (sessions: readonly SessionView[]): SessionRow[] => sessions.map((session) => ({ session, depth: 0, open: false, ownerSession: ownerSession(session.owner) }));

@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from debussy.kernel.caller import Caller
+from debussy.session import Start, Tell
 from debussy_gateway.app import create_app
 
 
@@ -186,6 +188,44 @@ def test_detail_is_light_unless_full_is_asked(world):
     assert full["context"] == {"used": 1000, "window": 200_000} and full["workspace"]["cwd"] == "/w"
 
 
+def test_the_tree_of_a_session_is_its_family_from_the_root(world):
+    c = client(world)
+    mother = c.post("/sessions", json={"name": "card", "text": "orchestre", "start": {"cwd": "/w"}}).json()
+    kid = world.sessions.tell(
+        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
+        Caller("session", mother["session"]),
+    )
+    t = c.get("/sessions/impl/tree").json()
+    assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
+    assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
+        ("card", 0, "", ""),
+        ("impl", 1, "Tranche A", "implementer"),
+    ]
+    brief = t["messages"][-1]
+    assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
+        "le brief exact",
+        "card",
+        1,
+        kid.session,
+        1,
+    )
+
+
+def test_the_tree_of_a_session_that_does_not_exist_is_a_404(world):
+    assert client(world).get("/sessions/ghost/tree").status_code == 404
+
+
+def test_annotate_changes_the_title_and_maps_its_errors(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"cwd": "/w"}})
+    r = c.post("/sessions/alpha/annotate", json={"title": "Un titre"})
+    assert r.status_code == 200 and r.json()["title"] == "Un titre" and r.json()["name"] == "alpha"
+    assert c.get("/sessions/alpha").json()["session"]["title"] == "Un titre"
+    assert c.post("/sessions/alpha/annotate", json={"title": ""}).json()["title"] == ""
+    assert c.post("/sessions/alpha/annotate", json={"title": "a\nb"}).status_code == 422
+    assert c.post("/sessions/ghost/annotate", json={"title": "x"}).status_code == 404
+
+
 def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     c = client(world)
     for n in "abcde":
@@ -201,13 +241,13 @@ def test_the_listing_is_a_page_with_a_total_a_search_and_status_groups(world):
     assert len(c.get("/sessions").json()["sessions"]) == 5 and "total" in c.get("/sessions").json()
 
 
-def test_the_listing_gives_the_mothers_their_children_an_order_and_the_state_of_the_sessions(world):
+def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_of_the_sessions(world):
     c = client(world)
-    c.post("/sessions", json={"name": "mother", "text": "x", "start": {}})
-    c.post("/sessions", json={"name": "child", "text": "x", "start": {"owner": "session:mother"}})
-    top = c.get("/sessions", params={"top": True}).json()
-    assert [(s["name"], s["children"]) for s in top["sessions"]] == [("mother", 1)] and top["total"] == 1
-    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:mother"}).json()["sessions"]] == ["child"]
-    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["child", "mother"]
+    c.post("/sessions", json={"name": "root", "text": "x", "start": {}})
+    c.post("/sessions", json={"name": "sub", "text": "x", "start": {"owner": "session:root"}})
+    roots = c.get("/sessions", params={"roots": True}).json()
+    assert [(s["name"], s["sub_sessions"]) for s in roots["sessions"]] == [("root", 1)] and roots["total"] == 1
+    assert [s["name"] for s in c.get("/sessions", params={"owner": "session:root"}).json()["sessions"]] == ["sub"]
+    assert [s["name"] for s in c.get("/sessions", params={"sort": "name", "asc": True}).json()["sessions"]] == ["root", "sub"]
     assert c.get("/sessions", params={"sort": "size"}).status_code == 422
-    assert top["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}
+    assert roots["summary"] == {"statuses": {"starting": 2}, "spent_day": 0.0, "spent_week": 0.0}

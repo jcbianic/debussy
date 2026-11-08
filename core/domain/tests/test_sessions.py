@@ -471,25 +471,25 @@ def test_list_status_is_a_status_or_a_group(world):
     assert [s.name for s in world.sessions.list(status="done").sessions] == ["a"]
 
 
-# ---- list: the mothers and their children, an order, the state of the sessions
+# ---- list: the roots and their sub-sessions, an order, the state of the sessions
 
 
-def test_list_top_keeps_the_sessions_no_session_owns_and_each_says_how_many_children_it_has(world):
-    tell(world, "mother", "x", START)
-    tell(world, "child", "x", Start(owner="session:mother"))
-    tell(world, "grandchild", "x", Start(owner="session:child"))
+def test_list_roots_keeps_the_sessions_no_session_owns_and_each_says_how_many_sub_sessions_it_has(world):
+    tell(world, "root", "x", START)
+    tell(world, "sub", "x", Start(owner="session:root"))
+    tell(world, "subsub", "x", Start(owner="session:sub"))
     tell(world, "other", "x", Start(owner="card:12"))
-    top = world.sessions.list(top=True)
-    assert [s.name for s in top.sessions] == ["other", "mother"] and top.total == 2
-    assert {s.name: s.children for s in world.sessions.list().sessions} == {"other": 0, "grandchild": 0, "child": 1, "mother": 1}
-    assert [s.name for s in world.sessions.list(owner="session:mother").sessions] == ["child"]
+    roots = world.sessions.list(roots=True)
+    assert [s.name for s in roots.sessions] == ["other", "root"] and roots.total == 2
+    assert {s.name: s.sub_sessions for s in world.sessions.list().sessions} == {"other": 0, "subsub": 0, "sub": 1, "root": 1}
+    assert [s.name for s in world.sessions.list(owner="session:root").sessions] == ["sub"]
 
 
-def test_an_archived_child_is_not_counted(world):
-    tell(world, "mother", "x", START)
-    tell(world, "child", "x", Start(owner="session:mother"))
-    world.sessions.archive("child")
-    assert world.sessions.list(top=True).sessions[0].children == 0
+def test_an_archived_sub_session_is_not_counted(world):
+    tell(world, "root", "x", START)
+    tell(world, "sub", "x", Start(owner="session:root"))
+    world.sessions.archive("sub")
+    assert world.sessions.list(roots=True).sessions[0].sub_sessions == 0
 
 
 def test_list_sorts_by_start_cost_status_or_name_either_way(world):

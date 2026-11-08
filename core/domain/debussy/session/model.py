@@ -30,10 +30,15 @@ ENDED: tuple[RunStatus, ...] = ("done", "failed", "stopped", "lost")
 STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE), "ended": ENDED}
 OWNER_KINDS: tuple[OwnerKind, ...] = get_args(OwnerKind.__value__)
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+TITLE_MAX = 120  # a title is a few words on one line
 
 
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
+
+
+def valid_title(title: str) -> bool:
+    return len(title) <= TITLE_MAX and "\n" not in title and "\r" not in title
 
 
 @dataclass(frozen=True)
@@ -104,6 +109,7 @@ class SessionEntry:
     model: str = ""
     effort: Effort = ""
     role: str = ""
+    title: str = ""  # what it is for, in a few words, for a human: the one thing about a session that `annotate` can change
     thread: str = ""
     ended_at: str | None = None
     cost_usd: float = 0.0
@@ -117,13 +123,13 @@ class SessionEntry:
 
 @dataclass(frozen=True)
 class Listed:
-    """A session as a read shows it: the entry, its counts (runs, pending messages, children), and the names of the sessions its owner
+    """A session as a read shows it: the entry, its counts (runs, pending messages, sub-sessions), and the names of the sessions its owner
     and requester point to."""
 
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
-    children: int = 0  # the sessions not archived it owns
+    sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
     requester_name: str = ""
 
@@ -131,7 +137,8 @@ class Listed:
 @dataclass(frozen=True)
 class Message:
     """Something told to a session: `pending` until a run reads it (`run` is that run), then `delivered`. `sender` is derived from
-    the caller when it was told. `id` is the ledger's order (None before it is added)."""
+    the caller when it was told (a session by its name, for display); `by` is that caller, a session by its id, which is what a link
+    follows. `id` is the ledger's order (None before it is added)."""
 
     session: str
     at: str
@@ -141,6 +148,7 @@ class Message:
     id: int | None = None
     run: str = ""
     delivered_at: str | None = None
+    by: Caller = DIRECTOR
 
 
 @dataclass(frozen=True)
@@ -174,6 +182,13 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
     if not valid_name(name):
         raise invalid("NAME", f"nom invalide {name!r} : minuscules, chiffres, . _ - (64 au plus)")
     return None
+
+
+def may_annotate(entry: SessionEntry, caller: Caller) -> bool:
+    """Who may retitle a session: the Director, its owner (a session), the session itself; not another session, not the engine."""
+    if caller.kind == "director":
+        return True
+    return caller.kind == "session" and (caller.ref == entry.id or (entry.owner.kind == "session" and entry.owner.ref == caller.ref))
 
 
 def archive(entry: SessionEntry, at: str, reason: str = "") -> SessionEntry:
