@@ -1,20 +1,28 @@
-"""update: is a newer Debussy published, and (later) taking it (ADR 0015 D4, D7). Behind `Keeper.check`.
+"""update: is a newer Debussy there to take (ADR 0015 D4, D7). Behind `Keeper.check`.
 
-A version of Debussy is a tag `vX.Y.Z` of its repository. `check` reads the published ones (`git ls-remote`, nothing is fetched into
-any checkout) and compares them, as numbers, with the version that runs (its package's):
+What a version is depends on the instance:
 
-    updates = Updates(source, running=debussy_version())
-    updates.check()      # UpdateCheck(running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
+- a published version is a tag `vX.Y.Z` of Debussy's repository (`releases`): the published ones are read (`git ls-remote`, nothing
+  is fetched into any checkout) and compared, as numbers, with the version that runs (its package's);
+- a dev instance runs Debussy from its checkout (`dev = true`), and a `git pull` there is its update (`commits`): the commits of the
+  branch the checkout follows that it does not hold yet, fetched (`git fetch`: its remote branches only, never its work tree), oldest
+  first, a version being a commit's short hash.
+
+    updates = Updates(releases(source, running=debussy_version()))     # or Updates(commits(checkout))
+    updates.check()      # UpdateCheck(by="tag", running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
     updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
     updates.known()      # the last check, or one now when none is known
 
-The repository is read through one function, `tags(url) -> versions`: `remote_tags` on this machine, any list in the tests."""
+The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine) or `git(checkout, *args) -> output`
+(`run_git`); any other in the tests."""
 
 from __future__ import annotations
 
 import re
 import subprocess
 from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, computed_field
 
@@ -27,16 +35,20 @@ RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)$")
 
 
 class UpdateCheck(BaseModel):
+    by: Literal["tag", "commit"]  # what a version is: a published tag vX.Y.Z, or (a dev instance) a commit of the checkout's branch
     running: str
-    latest: str | None  # the highest version published; None: none yet
-    behind: list[str]  # the versions published above the running one, oldest first
-    source: str
+    latest: str | None  # the highest version published, or the head of the branch; None: none yet
+    behind: list[str]  # the versions above the running one, oldest first
+    source: str  # Debussy's repository, or the branch the checkout follows (`origin/v5`)
     checked_at: str
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def up_to_date(self) -> bool:
         return not self.behind
+
+
+Look = Callable[[str], UpdateCheck]  # a check, made now, at the time it is given
 
 
 def key(v: str) -> tuple[int, ...]:
@@ -58,17 +70,50 @@ def remote_tags(url: str) -> list[str]:
     return parse_tags(r.stdout)
 
 
+def run_git(checkout: Path, *args: str) -> str:
+    try:
+        r = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, timeout=TIMEOUT, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise not_found("UPSTREAM", f"{checkout}: {e}") from None
+    if r.returncode != 0:
+        raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} failed'])[-1]}")
+    return r.stdout.strip()
+
+
+def releases(source: str, *, running: str, tags: Callable[[str], Iterable[str]] = remote_tags) -> Look:
+    """The tags `vX.Y.Z` of Debussy's repository `source` above the version that runs."""
+
+    def look(at: str) -> UpdateCheck:
+        published = sorted(set(tags(source)), key=key)
+        behind = [v for v in published if key(v) > key(running)]
+        latest = published[-1] if published else None
+        return UpdateCheck(by="tag", running=running, latest=latest, behind=behind, source=source, checked_at=at)
+
+    return look
+
+
+def commits(checkout: Path | None, *, git: Callable[..., str] = run_git) -> Look:
+    """The commits of the branch Debussy's checkout follows that it does not hold yet (what a `git pull` there would bring)."""
+
+    def look(at: str) -> UpdateCheck:
+        if checkout is None:
+            raise not_found("NO_CHECKOUT", "a dev instance updates by the commits of Debussy's checkout, and this Debussy is installed")
+        branch = git(checkout, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+        git(checkout, "fetch", "--quiet")
+        behind = git(checkout, "log", "--reverse", "--format=%h", "HEAD..@{upstream}").split()
+        running, latest = git(checkout, "rev-parse", "--short", "HEAD"), git(checkout, "rev-parse", "--short", "@{upstream}")
+        return UpdateCheck(by="commit", running=running, latest=latest, behind=behind, source=branch, checked_at=at)
+
+    return look
+
+
 class Updates:
-    def __init__(self, source: str, *, running: str, tags: Callable[[str], Iterable[str]] = remote_tags, clock: Callable[[], str] = now):
-        self.source, self.running = source, running
-        self._tags, self._clock = tags, clock
+    def __init__(self, look: Look, *, clock: Callable[[], str] = now):
+        self._look, self._clock = look, clock
         self.last: UpdateCheck | None = None
 
     def check(self) -> UpdateCheck:
-        published = sorted(set(self._tags(self.source)), key=key)
-        behind = [v for v in published if key(v) > key(self.running)]
-        latest = published[-1] if published else None
-        self.last = UpdateCheck(running=self.running, latest=latest, behind=behind, source=self.source, checked_at=self._clock())
+        self.last = self._look(self._clock())
         return self.last
 
     def known(self) -> UpdateCheck:

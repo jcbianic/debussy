@@ -285,6 +285,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
         "version": "0.1.0",
         "icon": None,
         "product": None,
+        "dev": False,
     }
 
 
@@ -293,7 +294,7 @@ def test_update_check_lists_the_versions_published_above_the_running_one(world):
     assert c.get("/instance/update").json()["up_to_date"] is True
     world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
     j = c.get("/instance/update", params={"fresh": True}).json()
-    assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
+    assert (j["by"], j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("tag", "0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
 
 
 def test_an_unreachable_upstream_is_404(world):

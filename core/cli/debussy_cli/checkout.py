@@ -1,7 +1,8 @@
 """checkout: what acts on the checkout itself rather than on a running Debussy.
 
-    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
-                           answers the same (`GET /instance/update`)
+    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015), or, for a
+                           dev instance, the commits of the checkout's branch it does not hold yet; the gateway answers the same
+                           (`GET /instance/update`)
     debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
                            whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
                            console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
@@ -90,13 +91,14 @@ def check(as_json: Json = False) -> None:
 
 
 def said(c: UpdateCheck) -> str:
+    unit = "commit" if c.by == "commit" else "version"
     if c.latest is None:
         state = "nothing published yet"
     elif c.up_to_date:
         state = f"up to date (latest {c.latest})"
     else:
-        state = f"{len(c.behind)} behind: {', '.join(c.behind)} (latest {c.latest})"
-    return f"debussy {c.running}\n{state}\nsource {c.source}"
+        state = f"{len(c.behind)} {unit}{'s' if len(c.behind) > 1 else ''} behind: {', '.join(c.behind)} (latest {c.latest})"
+    return f"debussy {c.running}" + (" (checkout, dev)" if c.by == "commit" else "") + f"\n{state}\nsource {c.source}"
 
 
 @update_app.command()

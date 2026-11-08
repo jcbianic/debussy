@@ -1,10 +1,11 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick: `show` and `init` open no ledger.
 
-debussy instance show [--json]   which Debussy runs, the instance (its id, name, version, Product, folder, icon), where its state is
+debussy instance show [--json]   which Debussy runs, the instance (its id, name, version, `dev` for a dev instance, Product, folder,
+                                 icon), where its state is
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
-    that `git pull` there updates; and
+    (`dev = true` in its debussy.toml) that `git pull` there updates, and whose updates are the commits of the checkout's branch; and
     `git init` when D is not in a repository and was new or empty (a folder that holds files: only if a person says yes). What is missing is asked on a terminal; without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance.
 debussy instance restart
@@ -40,7 +41,12 @@ def show(as_json: Json = False) -> None:
     if i is None:
         lines.append("instance - (none: no debussy.toml from here up, and DEBUSSY_INSTANCE is not set)")
     else:
-        lines += [f"instance {i.id} ({i.name}) {i.version}", f"product {i.product or '-'}", f"folder {i.folder}", f"icon {i.icon or '-'}"]
+        lines += [
+            f"instance {i.id} ({i.name}) {i.version}" + (" dev" if i.dev else ""),
+            f"product {i.product or '-'}",
+            f"folder {i.folder}",
+            f"icon {i.icon or '-'}",
+        ]
     lines.append(f"state {s.runtime}")
     output(a, as_json, lambda _: "\n".join(lines))
 

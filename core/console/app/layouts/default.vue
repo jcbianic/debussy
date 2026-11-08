@@ -13,13 +13,15 @@ const { skin, skins } = useSkin();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-const { update } = useInstanceUpdate();   // la pastille de l'en-tête : Debussy en retard, que la passerelle a vu seule
+const { about, update } = useInstance();   // la pastille de l'en-tête (Debussy en retard, que la passerelle a vu seule) et la marque
+const tag = computed(() => instanceTag(about.value));   // une instance de dev : sur la marque, et devant le titre de l'onglet
+useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
 </script>
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
+    <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 @toggle="toggle" @close="drawer.open.value = false" />
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">

@@ -15,6 +15,9 @@ const notice = computed(() => upkeepNotice(upkeep.value));
 <template>
   <AppPage>
     <template #title>{{ displayName(about) }}</template>
+    <template v-if="about?.instance?.dev" #meta>
+      <BaseMeta><BasePill tone="active" data-test="dev">instance de dev</BasePill></BaseMeta>
+    </template>
     <template v-if="about?.instance" #actions>
       <InstanceRestart :busy="restarting" :restarting="!!upkeep?.restarting" @restart="restart" />
     </template>
