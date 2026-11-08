@@ -5,7 +5,7 @@ import type { Tone } from "~/utils/tone";
 
 export interface SessionView {
   id: string; name: string; status: string; started_at: string; ended_at: string | null; cwd: string; model: string;
-  cost_usd: number; owner: string; thread: string; runs: number; pending: number; closed: boolean; closed_reason: string; effort: string;
+  cost_usd: number; owner: string; thread: string; runs: number; pending: number; closed: boolean; closed_reason: string; effort: string; title: string; role: string;
 }
 export interface RunView { id: string; n: number; status: string; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string; requested_by: string }
 export interface MessageView { id: number | null; at: string; sender: string; body: string; state: string; run: string }

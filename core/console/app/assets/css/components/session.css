@@ -13,3 +13,62 @@
 /* SessionTable : la colonne dossier · modèle. */
 .sess-cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .sess-cwd small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
+
+/* SessionSequence : la séquence d'un arbre (une ligne de vie par session, le temps vers le bas). Le rôle (`data-role`) donne sa couleur,
+   par les jetons --sk-role-* du skin ; `--sk-role` est cette couleur pour tout ce qui est dans l'élément. */
+[data-role] { --sk-role: var(--sk-role-other); }
+[data-role="director"] { --sk-role: var(--sk-role-director); }
+[data-role="orchestrator"] { --sk-role: var(--sk-role-orchestrator); }
+[data-role="po"] { --sk-role: var(--sk-role-po); }
+[data-role="architect"] { --sk-role: var(--sk-role-architect); }
+[data-role="planner"] { --sk-role: var(--sk-role-planner); }
+[data-role="implementer"] { --sk-role: var(--sk-role-implementer); }
+[data-role="reviewer"] { --sk-role: var(--sk-role-reviewer); }
+[data-role="prover"] { --sk-role: var(--sk-role-prover); }
+
+.seq { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.seq__svg { display: block; font: 11.5px var(--sk-font-ui); }
+.seq__life { stroke: var(--sk-line2); stroke-dasharray: 2 4; }
+.seq__head-box { fill: var(--sk-surface); stroke: var(--sk-role); }
+.seq__name { fill: var(--sk-ink); font-weight: 600; font-size: 12.5px; }
+.seq__role { fill: var(--sk-role); font: 600 10.5px var(--sk-font-mono); }
+.seq__sub { fill: var(--sk-ink2); font-size: 10.5px; }
+.seq__time { fill: var(--sk-ink3); font: 10.5px var(--sk-font-mono); }
+.seq__bar { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); stroke: var(--sk-role); }
+.seq__bar[data-open] { stroke-dasharray: 3 2; }
+.seq__label { fill: var(--sk-ink); font-size: 11.5px; }
+.seq__arrow { fill: none; stroke: var(--sk-role); stroke-width: 1.6; }
+.seq__arrow[data-kind="result"] { stroke-dasharray: 5 3; }
+.seq__arrow[data-side] { stroke-dasharray: 2 3; }
+.seq__head { fill: var(--sk-ink2); }
+.seq__pad { fill: transparent; }
+.seq__hit { cursor: pointer; }
+.seq__hit[data-dim] { opacity: .2; }
+.seq__hit[data-selected] .seq__arrow { stroke-width: 3; }
+.seq__hit[data-selected] .seq__label { font-weight: 700; }
+.seq__hit:hover .seq__arrow { stroke-width: 3; }
+
+/* SessionLinkPanel : à côté du diagramme sur un écran large (collé sous l'en-tête, son propre défilement) ; sur un écran étroit une
+   feuille fixée en bas, que le clic sur une flèche ouvre (`.tree[data-open]`) et que × ferme. */
+.tree { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.linkpanel__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
+.linkpanel__title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; color: var(--sk-ink2); }
+.linkpanel__title b { color: var(--sk-ink); font-size: 14px; overflow-wrap: anywhere; }
+.linkpanel__nav, .linkpanel__close { flex: none; width: 30px; height: 30px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; cursor: pointer; }
+.linkpanel__nav:hover, .linkpanel__close:hover { background: var(--sk-sunk); }
+.linkpanel__close { display: none; font-size: 18px; line-height: 1; }
+.linkpanel__items { list-style: none; margin: 0; padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.linkpanel__item { padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-role); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.linkpanel__item[data-kind="result"] { border-style: dashed; border-left-style: solid; }
+.linkpanel__item[data-selected] { background: var(--sk-sunk); border: 1px solid var(--sk-accent); border-left: 3px solid var(--sk-accent); box-shadow: 0 0 0 1px var(--sk-accent); }
+.linkpanel__meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
+.linkpanel__wait[data-pending] { color: var(--sk-warn); font-weight: 600; }
+.linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .tree { display: block; }
+  .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-radius) var(--sk-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+  .tree[data-open] .linkpanel { display: flex; }
+  .linkpanel__close { display: block; }
+}
