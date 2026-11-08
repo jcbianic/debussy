@@ -106,8 +106,9 @@ class SessionLedger:
         context, board, release, dept or thread."""
         return self._store.sessions(limit=limit, **equals)
 
-    def runs(self, session: str) -> list[Run]:
-        return self._store.runs(session)
+    def runs(self, session: str = "", *, id: str = "") -> list[Run]:
+        """The runs of a session, oldest first; or, with `id`, the one run of that id (zero or one)."""
+        return self._store.runs(session, id=id)
 
     # ------------------------------------------------------------------ internal
 

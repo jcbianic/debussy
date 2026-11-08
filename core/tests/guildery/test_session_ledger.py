@@ -130,6 +130,14 @@ class Ledger(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ledger.list(cost_usd="1")
 
+    def test_a_run_is_found_by_its_id_to_reach_its_session(self):
+        self.make()
+        self.ledger.settle_run(ORCH, "R1", "done")
+        self.ledger.open_run(ORCH, "S1", "R2", resumed_from="R1")
+        (run,) = self.ledger.runs(id="R2")
+        self.assertEqual((run.session, run.n), ("S1", 2))
+        self.assertEqual(self.ledger.runs(id="nope"), [])
+
     def test_a_caller_is_one_of_three_kinds(self):
         self.assertEqual(Caller().kind, "unknown")
         with self.assertRaises(ValueError):
