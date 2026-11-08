@@ -42,6 +42,12 @@
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
 .table [data-align="end"] { text-align: right; }
+/* Un en-tête qui trie, une ligne cliquable (`data-selectable`), la ligne choisie (`data-selected`). */
+.table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }
+.table[data-selectable] tbody tr { cursor: pointer; }
+.table tbody tr[data-selected] td { background: var(--sk-surface); }
+.table tbody tr[data-selected] td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
 
 /* Formulaires (BaseComposer, BaseFormDialog) : pile de champs, champs pleine largeur. */
 .form-stack { display: flex; flex-direction: column; gap: 16px; }
