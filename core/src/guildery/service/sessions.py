@@ -61,6 +61,7 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
+from guildery.service._session_mirror import SessionMirror
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
 from guildery.service.proposal_flow import CONTEXT_ID
@@ -216,6 +217,7 @@ class Sessions:
         self._queue = SpawnQueue(store, settings, host, self._records, runtime=runtime, home=self._home, clock=self._clock, alive=self._alive)
         self._cloud = Cloud(self)
         self._followups = Followups(self)
+        self._mirror = SessionMirror(self)
         self.control = Control(self)
 
     @classmethod
@@ -402,8 +404,10 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
             if permissions:
                 record["permissions"] = permissions
             self._store.write(self._file(run_id), record)   # this start is on record: the next gate sees it
+            self._mirror.opened(record, prev)
         if cloud:
             started = self._cloud.start(run_id)
+            self._mirror.started(started)
             if mark is not None and started.get("pid"):
                 self._queue.pool_adopt(mark, started["pid"])   # an improve-* in the cloud keeps its place: the watcher's pid
             return _session(started)
@@ -411,11 +415,12 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
         try:
             ref = self._runner.send(osession, launch) if osession else self._runner.start(launch)
         except Exception as e:   # the run did not start: the record ends failed, as bin/guildery's does
-            self._update(run_id, lambda r: r.update(status="failed", ended_at=self._now(), result=f"launch failed: {e}"[:400]))
+            self._mirror.ended(self._update(run_id, lambda r: r.update(status="failed", ended_at=self._now(), result=f"launch failed: {e}"[:400])))
             raise SessionError(f"spawn of {role} failed: {e}", 1) from e
         if mark is not None and ref.pid:
             self._queue.pool_adopt(mark, ref.pid)   # the marker names the runner now, whose end frees it
         record = self._update(run_id, lambda r: r.update(pid=ref.pid))
+        self._mirror.started(record)
         return _session(record)
 
     def _board(self, role: str, context: str) -> "tuple[str, Optional[role_settings.BoardRole]]":
@@ -532,6 +537,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
         claude.ai/code until archived there: its watcher only is stopped, the governor and `warn` get its URL."""
         rid = self._resolve(id)
         rec = self._update(rid, lambda r: r.update(status="stopped", ended_at=self._now()))
+        self._mirror.ended(rec)
         self._runner.stop(self._ref(rec))
         self._cloud.notice(rec, "arrêtée par stop")
         return _session(rec)
@@ -829,6 +835,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
                 r["context_tokens"], r["model_id"], r["context_window"] = ev.context.tokens, ev.context.model or r.get("model"), ev.context.window
         rec = self._update(rec["id"], apply)
         if ended:
+            self._mirror.ended(rec)
             self._followups.ended(rec)
         return rec
 
@@ -840,6 +847,7 @@ prev, force, cloud, queued, replay, mark, context, role_board, permissions=None,
             if r.get("status") == "running":
                 r["status"], r["ended_at"], r["lost_cause"] = LOST, self._now(), cause
         rec = self._update(rec["id"], apply)
+        self._mirror.ended(rec)
         self._deliver(rec)
         self._cloud.notice(rec, "son veilleur a disparu (lost)")
         return rec

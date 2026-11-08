@@ -75,9 +75,13 @@ kind, requester, context. The mailbox send (`send`) and the `improve-where` swit
 (`debussy mail`, `debussy switch`; open question 2). The runner's protocol verbs (`_watch`, `_finish`, `_reap`, `_cloudwatch`)
 stay outside the typer app (a plain entry), and they write the ledger through the same service.
 
-**D8. No history.** The ledger starts empty; nothing is imported from `runtime/sessions/` or `memory/log/identities/`. The readers
-of those files (the gateway's `sessions.py`, `pool.py`, `dag.py`, bash and jq scripts) are moved to the ledger, and the run files
-stop being written when the last one is moved; until then there is one authority, the ledger, and the files are a copy.
+**D8. No history, and a mirror first.** The ledger starts empty; nothing is imported from `runtime/sessions/` or
+`memory/log/identities/`. A run started before the ledger existed is simply not in it. In the first landings `Sessions` writes the
+ledger as a **best-effort side effect** of what it already does (`service/_session_mirror.py`: create or next run at the start,
+the pid when the process is up, the end, the stop, the loss): the run files stay the authority, and a ledger that cannot be
+written is warned once and never stops a run. The readers (the gateway's `sessions.py`, `pool.py`, `dag.py`, bash and jq
+scripts, `ps`, `logs`) move to the ledger next; when the last one has moved, the ledger becomes the authority, the mirror's
+tolerance goes (a failed write fails the verb), and the run files stop being written.
 
 **D9. Hooks complete the ledger (later, optional).** A Claude Code `SessionStart` hook receives the real Claude session uuid, the
 transcript path and the origin (`startup`, `resume`, `compact`), and can register sessions the spawner did not start (opened by
@@ -102,7 +106,8 @@ and `reconcile` remain the base. To be confirmed against Claude Code's current d
 ## Plan
 0. **Done (the schema and its one writer):** `domain/session_ledger.py`, `repository/session_store.py` (`SqliteSessionStore`),
    `service/session_ledger.py` (`SessionLedger`: `create`, `open_run`, `start_run`, `settle_run`, `get`, `list`, `runs`), tested in
-   memory and on disk. Not yet called by `Sessions`.
+   memory and on disk.
+0b. **Done (the mirror):** `Sessions` writes the ledger as a side effect (`service/_session_mirror.py`), best effort.
 1. Inventory the readers and writers of `runtime/sessions/` and `memory/log/identities/` (the planner's grep, extended).
 2. `SessionStore` port, `SqliteSessionStore`, the fake, the schema and its migrations; `SessionLedger` with `create`, `open_run`,
    `settle_run`, `close`, `list`, `get`; requester and kind recorded from the declared identity. Tests first.
