@@ -10,14 +10,14 @@ from debussy.kernel.sqlite import Ledger
 
 
 def test_caller_sender_is_derived_from_its_kind():
-    assert Caller().sender == "director" and DIRECTOR == Caller()
+    assert Caller().sender == "director" and Caller() == DIRECTOR
     assert Caller("session", session="beta").sender == "beta"
     assert engine("sweep").sender == "sweep"
     assert Caller("engine").sender == "engine"
 
 
 def test_caller_kind_is_checked():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="caller kind"):
         Caller("stranger")
 
 
@@ -65,10 +65,9 @@ def test_a_transaction_keeps_all_or_nothing():
     n = Notes(":memory:")
     with n.transaction():
         n.add("a")
-    with pytest.raises(sqlite3.IntegrityError):
-        with n.transaction():
-            n.add("b")
-            n.add(None)
+    with pytest.raises(sqlite3.IntegrityError), n.transaction():
+        n.add("b")
+        n.add(None)
     assert n.bodies() == ["a"]
 
 

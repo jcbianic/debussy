@@ -68,7 +68,7 @@ def test_sessions_filters_and_order(store):
     assert [s.name for s in store.sessions(closed=True)] == ["s1"]
     assert [s.name for s in store.sessions(status="running", thread="a")] == ["s2"]
     assert [s.name for s in store.sessions(limit=1)] == ["s3"]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="filter"):
         store.sessions(colour="red")
 
 
@@ -122,10 +122,9 @@ def test_waiting_lists_sessions_to_wake(store):
 def test_transaction_commits_or_rolls_back(store):
     with store.transaction():
         store.save_session(sess(1))
-    with pytest.raises(RuntimeError):
-        with store.transaction():
-            store.save_session(sess(2))
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), store.transaction():
+        store.save_session(sess(2))
+        raise RuntimeError("boom")
     assert [s.name for s in store.sessions()] == ["s1"]
 
 

@@ -1,123 +1,61 @@
-"""The architecture, held by a test: who may import whom. Read from the source (ast), nothing is imported.
+"""The architecture's shape, where a linter cannot see it. The import rules themselves are import-linter's contracts
+(`[tool.importlinter]` in core/pyproject.toml, `uv run lint-imports`); this test holds that every brick is whole and under them.
 
-    core/domain/src/debussy/     the bricks and their kernel: no CLI, no HTTP, nothing of the edges
-      kernel/                    names no brick
-      <brick>/model.py, gates.py the pure rules: the standard library and the kernel's pure parts (caller, errors), nothing else
-      <brick>/…                  its own files; another brick only through its package (`from debussy.card import Cards`)
-      build.py                   the composition root: the only file outside a brick that may reach into its files
-    core/cli/, core/gateway/     the edges: a brick only through its package, the kernel freely; never each other
-    extensions/*/src/            like an edge: a brick only through its package"""
+A brick lives in four places (ADR 0014): `domain/src/debussy/<brick>/` wired by `build.py`, `cli/…/<brick>.py`, `gateway/…/<brick>.py`,
+`console/layers/<brick>/`."""
 from __future__ import annotations
 
-import ast
-import sys
+import tomllib
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[1]
 DOMAIN = CORE / "domain" / "src" / "debussy"
-EDGES = {"cli": CORE / "cli" / "src" / "debussy_cli", "gateway": CORE / "gateway" / "src" / "debussy_gateway"}
-EXTENSIONS = sorted((CORE.parent / "extensions").glob("*/src"))
-PURE = ("model.py", "gates.py")
-PURE_KERNEL = {"debussy.kernel.caller", "debussy.kernel.errors"}
-EDGE_LIBRARIES = {"typer", "click", "fastapi", "starlette", "uvicorn", "httpx", "debussy_cli", "debussy_gateway"}
+CLI = CORE / "cli" / "src" / "debussy_cli"
+GATEWAY = CORE / "gateway" / "src" / "debussy_gateway"
+CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
 def bricks() -> list[str]:
     return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name != "kernel")
 
 
-def imports(path: Path) -> list[str]:
-    """Every module a file imports, absolute (`from x import y` gives x and x.y, for y may be a module)."""
-    out = []
-    for node in ast.walk(ast.parse(path.read_text(), str(path))):
-        if isinstance(node, ast.Import):
-            out += [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            out.append(node.module)
-            out += [f"{node.module}.{a.name}" for a in node.names]
-    return out
+def files_of(brick: str) -> set[str]:
+    return {f"debussy.{brick}.{p.stem}" for p in (DOMAIN / brick).glob("*.py") if p.stem != "__init__"}
 
 
-def sources(root: Path) -> list[Path]:
-    return sorted(p for p in root.rglob("*.py") if "__pycache__" not in p.parts)
-
-
-def reaches_into(module: str, brick: str) -> bool:
-    """`module` is one of the brick's own files, not its package (its interface)."""
-    return module.startswith(f"debussy.{brick}.") and module.count(".") >= 2 and _is_file(module)
-
-
-def _is_file(module: str) -> bool:
-    parts = module.split(".")
-    return (DOMAIN.parent.joinpath(*parts).with_suffix(".py")).is_file() or DOMAIN.parent.joinpath(*parts).is_dir()
+def contract(name_starts: str) -> dict:
+    [c] = [c for c in CONTRACTS if c["name"].startswith(name_starts)]
+    return c
 
 
 def test_there_is_at_least_the_session_brick():
     assert "session" in bricks()
 
 
-def test_the_domain_knows_nothing_of_the_edges():
-    bad = [(p.relative_to(CORE), m) for p in sources(DOMAIN) for m in imports(p) if m.split(".")[0] in EDGE_LIBRARIES]
-    assert bad == []
-
-
-def test_the_kernel_names_no_brick():
-    bad = [(p.relative_to(CORE), m) for p in sources(DOMAIN / "kernel") for m in imports(p)
-           if m.startswith("debussy.") and not m.startswith("debussy.kernel")]
-    assert bad == []
-
-
-def test_the_pure_rules_touch_no_file_no_process_no_other_layer():
-    allowed_std = set(sys.stdlib_module_names) - {"os", "subprocess", "sqlite3", "socket", "shutil", "signal", "pathlib", "io"}
-    bad = []
-    for brick in bricks():
-        for name in PURE:
-            p = DOMAIN / brick / name
-            if not p.is_file():
-                continue
-            for m in imports(p):
-                top = m.split(".")[0]
-                ok = (top == "__future__" or (top in allowed_std and top != "debussy") or m in PURE_KERNEL
-                      or any(m == f"debussy.{brick}.{x[:-3]}" or m.startswith(f"debussy.{brick}.{x[:-3]}.") for x in PURE)
-                      or (m.startswith("debussy.kernel.") and m.rsplit(".", 1)[0] in PURE_KERNEL))
-                if not ok:
-                    bad.append((p.relative_to(CORE), m))
-    assert bad == []
-
-
-def test_a_brick_reaches_another_only_through_its_package():
-    bad = []
-    for brick in bricks():
-        for p in sources(DOMAIN / brick):
-            bad += [(p.relative_to(CORE), m) for other in bricks() if other != brick for m in imports(p) if reaches_into(m, other)]
-    assert bad == []
-
-
-def test_the_edges_and_the_extensions_reach_a_brick_only_through_its_package():
-    roots = [*EDGES.values(), *EXTENSIONS]
-    bad = [(p.relative_to(CORE.parent), m) for root in roots for p in sources(root) for m in imports(p)
-           for brick in bricks() if reaches_into(m, brick)]
-    assert bad == []
-
-
-def test_the_cli_and_the_gateway_never_import_each_other():
-    bad = [(p.relative_to(CORE), m) for name, root in EDGES.items() for p in sources(root) for m in imports(p)
-           if m.split(".")[0] == ("debussy_gateway" if name == "cli" else "debussy_cli")]
-    assert bad == []
-
-
-def test_every_brick_is_wired_served_and_spoken():
-    """A brick is whole when the composition root builds it, the gateway mounts its router, the CLI has its noun and the console its layer."""
+def test_every_brick_is_wired_served_spoken_and_shown():
     build = (DOMAIN / "build.py").read_text()
     for brick in bricks():
         assert f"debussy.{brick}" in build, f"build.py does not wire {brick}"
-        assert (EDGES["gateway"] / f"{brick}.py").is_file(), f"no gateway router for {brick}"
-        assert (EDGES["cli"] / f"{brick}.py").is_file(), f"no CLI noun for {brick}"
+        assert (GATEWAY / f"{brick}.py").is_file(), f"no gateway router for {brick}"
+        assert (CLI / f"{brick}.py").is_file(), f"no CLI noun for {brick}"
         assert (CORE / "console" / "layers" / brick).is_dir(), f"no console layer for {brick}"
 
 
-def test_the_rule_catches_a_reach(tmp_path):
-    """The checks are not vacuous: a file reaching into a brick's store is seen."""
-    p = tmp_path / "x.py"
-    p.write_text("from debussy.session.store import SqliteSessionStore\nfrom debussy.session import Sessions\n")
-    assert [m for m in imports(p) if reaches_into(m, "session")] == ["debussy.session.store"]
+def test_every_brick_is_a_layer_between_the_composition_root_and_the_kernel():
+    layers = contract("Layers of the domain")["layers"]
+    assert layers[0] == "debussy.build" and layers[-1] == "debussy.kernel"
+    named = {m.strip() for layer in layers[1:-1] for m in layer.split("|")}
+    assert named == {f"debussy.{b}" for b in bricks()}
+
+
+def test_the_edges_may_not_reach_any_file_of_any_brick():
+    forbidden = set(contract("The edges reach a brick only")["forbidden_modules"])
+    for brick in bricks():
+        assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden to the edges"
+
+
+def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
+    sources = set(contract("A brick's pure rules")["source_modules"])
+    for brick in bricks():
+        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates") if (DOMAIN / brick / f"{n}.py").is_file()}
+        assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"

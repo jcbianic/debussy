@@ -1,13 +1,13 @@
 import pytest
 
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
 START = Start(cwd="/w", model="sonnet")
 
 
-def tell(w, name, text, start=None, caller=Caller(), **kw):
+def tell(w, name, text, start=None, caller=DIRECTOR, **kw):
     return w.sessions.tell(Tell(name=name, text=text, start=start, **kw), caller)
 
 

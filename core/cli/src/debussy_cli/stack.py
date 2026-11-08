@@ -9,6 +9,7 @@ The console is built against the gateway's address (`CONSOLE_CORE_URL`, baked in
 and a build for another address is redone."""
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import signal
@@ -17,9 +18,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Mapping, Optional
 
 from debussy.kernel.settings import Settings
 
@@ -38,7 +39,7 @@ class Command:
     cwd: Path
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
-    marker: Optional[tuple[Path, str]] = None
+    marker: tuple[Path, str] | None = None
 
 
 def prepare_steps(s: Settings, *, dev: bool = False, build: bool = False) -> list[Command]:
@@ -126,7 +127,7 @@ class Stack:
             self.down()
             raise
 
-    def wait(self) -> Optional[str]:
+    def wait(self) -> str | None:
         """Block until a service exits (its name) or the user interrupts (None)."""
         try:
             while True:
@@ -150,10 +151,8 @@ class Stack:
         self._procs.clear()
 
     def _signal(self, proc, sig) -> None:
-        try:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             self._kill(proc.pid, sig)
-        except (ProcessLookupError, PermissionError):
-            pass
 
     def _need(self, c: Command) -> None:
         exe = c.argv[0]

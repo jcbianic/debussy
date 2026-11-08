@@ -16,7 +16,7 @@ Board next) and three **edges** that serve it: the CLI, the gateway, the console
     core/gateway/src/debussy_gateway/   the FastAPI gateway the console relays: session.py (a router), app.py (errors → HTTP, the pass)
     core/console/app/                   the shell: layout, sidebar, header, components/base/ (reused by every brick), ALL the CSS (assets/css/)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
-    core/tests/                         test_architecture.py (who may import whom), the extensions' template; each package has its own tests/
+    core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
 another brick, an extension) only its package is imported (`from debussy.session import Sessions, Tell`), never its files; only
@@ -30,7 +30,8 @@ relays the gateway; its pages orchestrate, its components present.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). Design with `/codebase-design` (deep modules, real seams).
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/src/debussy/<brick>/` and `build.py`, `cli/…/<brick>.py`,
-  `gateway/…/<brick>.py`, `console/layers/<brick>/`. `core/tests/test_architecture.py` checks the four and the import rules.
+  `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
+  `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
 - **Orchestrators and presenters in the console.** Only pages call composables with effects (read, poll, act, navigate); a component
   takes props and emits events. What two bricks would both draw is a `components/base/` component.
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
@@ -45,11 +46,12 @@ relays the gateway; its pages orchestrate, its components present.
 ## Check before you push
 
 ```bash
-cd core && uv run pytest
+cd core && uv run ruff check && uv run ruff format --check && uv run lint-imports && uv run mypy && uv run pytest
 cd core/console && pnpm test && pnpm exec nuxt typecheck && pnpm e2e
 ```
 
-`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, build included) with a fake
+`ruff` lints and formats (`uv run ruff format` to apply), `lint-imports` holds who may import whom (the contracts are in
+`core/pyproject.toml`), `mypy` checks the types of the three packages and their tests. `pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, build included) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser. To run Debussy by hand: `cd core && uv run debussy start`. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
 ## Where the design is

@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable, Optional
+from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
@@ -28,8 +29,7 @@ from debussy.session import model as d
 from debussy.session.model import Event, Message, Run, SessionEntry
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SqliteSessionStore
-from debussy.session.views import (Capacity, Detail, Listing, MessageView, RunView, SessionView, Start, StepView, Stopped,
-                                         Swept, Tell, Told)
+from debussy.session.views import Capacity, Detail, Listing, MessageView, RunView, SessionView, StepView, Stopped, Swept, Tell, Told
 
 SEPARATOR = "\n\n---\n\n"   # between the messages of one batch, read by one run
 
@@ -61,7 +61,7 @@ class Sessions:
                     self._store.save_run(replace(r, status="stopped", ended_at=at))
                 self._refresh(s.id)
                 if reason:
-                    self._store.save_session(d.close(self._store.session(s.id), at, caller, reason))
+                    self._store.save_session(d.close(self._need(s.id), at, caller, reason))
                 self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
             return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "", closed=bool(reason))
 
@@ -77,7 +77,7 @@ class Sessions:
 
     # ------------------------------------------------------------------- reads
 
-    def get(self, key: str, *, steps: int = 0, wait_s: Optional[float] = None) -> Detail:
+    def get(self, key: str, *, steps: int = 0, wait_s: float | None = None) -> Detail:
         """A session. With `wait_s`, first wait that long at most for its live runs to end (settling them as it goes)."""
         if wait_s:
             deadline = time.monotonic() + wait_s
@@ -99,12 +99,12 @@ class Sessions:
             return Detail(session=SessionView.of(s, len(runs), sum(m.state == "pending" for m in msgs)),
                           runs=[RunView.of(r) for r in runs], messages=[MessageView.of(m) for m in msgs], steps=seen)
 
-    def list(self, *, status: str = "", thread: str = "", closed: Optional[bool] = False) -> Listing:
+    def list(self, *, status: str = "", thread: str = "", closed: bool | None = False) -> Listing:
         """The sessions, newest first. By default the open ones (`closed=False`); `closed=None` for all of them."""
         with self._lock:
             if status and status not in d.SESSION_STATUSES:
                 raise invalid("STATUS", f"status: one of {'|'.join(d.SESSION_STATUSES)}, not {status!r}")
-            filters = {k: v for k, v in (("status", status), ("thread", thread)) if v}
+            filters: dict[str, Any] = {k: v for k, v in (("status", status), ("thread", thread)) if v}
             found = self._store.sessions(closed=closed, **filters)
             views = [SessionView.of(s, len(self._store.runs(s.id)), self._store.messages.count_pending(s.id)) for s in found]
             return Listing(sessions=views, capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap,
@@ -128,7 +128,7 @@ class Sessions:
         if s is None:
             if req.start is None:
                 raise not_found("UNKNOWN", f"pas de session {req.name!r} : donnez de quoi la démarrer (--cwd, --model)")
-            if self._store.session(req.name) is not None and not self._store.session(req.name).closed:
+            if (named := self._store.session(req.name)) is not None and not named.closed:
                 raise invalid("EXISTS", f"{req.name!r} existe déjà")
             s = SessionEntry(id=self._new_id(), name=req.name, status="held", started_at=at, cwd=req.start.cwd,
                              model=req.start.model or self._model, thread=req.start.thread, owner=caller)
@@ -161,7 +161,7 @@ class Sessions:
     def _facts(self) -> gates.Facts:
         return gates.Facts(paused=self._paused(), running=self._store.count_live_runs(), cap=self._cap)
 
-    def _wake(self, s: SessionEntry, caller: Caller) -> Optional[Run]:
+    def _wake(self, s: SessionEntry, caller: Caller) -> Run | None:
         """A new run of `s` reading everything pending in one batch, if the gates let it. The run's row and the delivery are written
         before the process is launched; a launch that fails leaves the messages pending."""
         if gates.admit(gates.Ask(closed=s.closed), self._facts()) != gates.Go():
@@ -174,7 +174,7 @@ class Sessions:
         run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller)
         with self._store.transaction():
             self._store.save_run(run)
-            self._store.messages.deliver([m.id for m in pending], run.id, at)
+            self._store.messages.deliver([m.id for m in pending if m.id is not None], run.id, at)
             self._refresh(s.id)
         launch = Launch(session=s.id, run=run.id, prompt=SEPARATOR.join(m.body for m in pending), cwd=s.cwd, model=s.model)
         try:
@@ -209,6 +209,6 @@ class Sessions:
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""
-        s = self._store.session(session)
+        s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))

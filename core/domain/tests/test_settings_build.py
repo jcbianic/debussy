@@ -2,7 +2,7 @@ import time
 from pathlib import Path
 
 from debussy import build
-from debussy.kernel.settings import Settings, checkout
+from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy.session.runner import ClaudeLocal
 

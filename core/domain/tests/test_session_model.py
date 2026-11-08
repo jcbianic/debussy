@@ -13,18 +13,18 @@ def run(n, status, cost=None, ended=None):
     return d.Run(id=f"r{n}", session="s1", n=n, status=status, started_at=f"t{n}", cost_usd=cost, ended_at=ended)
 
 
-@pytest.mark.parametrize("name,ok", [("a", True), ("card-12", True), ("a.b_c-1", True), ("", False), ("-a", False),
+@pytest.mark.parametrize(("name", "ok"), [("a", True), ("card-12", True), ("a.b_c-1", True), ("", False), ("-a", False),
                                      ("A", False), ("a b", False), ("é", False), ("a" * 64, True), ("a" * 65, False)])
 def test_valid_name(name, ok):
     assert d.valid_name(name) is ok
 
 
 def test_statuses_are_checked():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="run status"):
         d.Run(id="r", session="s", n=1, status="paused", started_at="t")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="session status"):
         entry(status="paused")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="message state"):
         d.Message("s", "t", "x", "b", state="read")
 
 
@@ -50,7 +50,7 @@ def test_close_is_idempotent_and_keeps_the_first_closure():
     assert first.closed and again == first and again.closed_reason == "why"
 
 
-@pytest.mark.parametrize("alive,rc,error,want", [(True, None, False, "running"), (True, 0, False, "running"), (False, None, False, "lost"),
+@pytest.mark.parametrize(("alive", "rc", "error", "want"), [(True, None, False, "running"), (True, 0, False, "running"), (False, None, False, "lost"),
                                                  (False, 0, False, "done"), (False, 0, True, "failed"), (False, 1, False, "failed")])
 def test_settled(alive, rc, error, want):
     assert d.settled(alive, rc, error) == want
@@ -80,4 +80,5 @@ def test_hard_gates_come_before_soft_ones():
     v = g.admit(g.Ask(), g.Facts(paused=True, running=9, cap=1))
     assert isinstance(v, g.Refused)
     assert isinstance(g.admit(g.Ask(closed=True), g.Facts(paused=True)), g.Refused)
-    assert g.admit(g.Ask(closed=True), g.Facts(paused=True)).code == "CLOSED"
+    closed = g.admit(g.Ask(closed=True), g.Facts(paused=True))
+    assert isinstance(closed, g.Refused) and closed.code == "CLOSED"

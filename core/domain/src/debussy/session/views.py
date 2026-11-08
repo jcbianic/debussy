@@ -2,8 +2,6 @@
 the gateway serves them as JSON, the console mirrors them (`core/console/layers/session/app/utils/sessions.ts`)."""
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, Field
 
 from debussy.session import model as d
@@ -20,7 +18,7 @@ class Start(BaseModel):
 class Tell(BaseModel):
     name: str
     text: str = Field(min_length=1)
-    start: Optional[Start] = None
+    start: Start | None = None
     fresh: bool = False   # a new Claude session under a name whose previous one is closed
 
 
@@ -33,20 +31,20 @@ class RunView(BaseModel):
     n: int
     status: str
     started_at: str
-    ended_at: Optional[str] = None
-    cost_usd: Optional[float] = None
-    turns: Optional[int] = None
+    ended_at: str | None = None
+    cost_usd: float | None = None
+    turns: int | None = None
     result: str = ""
     requested_by: str = ""
 
     @classmethod
-    def of(cls, r: Run) -> "RunView":
+    def of(cls, r: Run) -> RunView:
         return cls(id=r.id, n=r.n, status=r.status, started_at=r.started_at, ended_at=r.ended_at, cost_usd=r.cost_usd,
                    turns=r.turns, result=r.result, requested_by=r.requested_by.sender)
 
 
 class MessageView(BaseModel):
-    id: Optional[int]
+    id: int | None
     at: str
     sender: str
     body: str
@@ -54,7 +52,7 @@ class MessageView(BaseModel):
     run: str = ""
 
     @classmethod
-    def of(cls, m: Message) -> "MessageView":
+    def of(cls, m: Message) -> MessageView:
         return cls(id=m.id, at=m.at, sender=m.sender, body=m.body, state=m.state, run=m.run)
 
 
@@ -68,7 +66,7 @@ class SessionView(BaseModel):
     name: str
     status: str
     started_at: str
-    ended_at: Optional[str] = None
+    ended_at: str | None = None
     cwd: str = ""
     model: str = ""
     cost_usd: float = 0.0
@@ -80,7 +78,7 @@ class SessionView(BaseModel):
     closed_reason: str = ""
 
     @classmethod
-    def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> "SessionView":
+    def of(cls, s: SessionEntry, runs: int = 0, pending: int = 0) -> SessionView:
         return cls(id=s.id, name=s.name, status=s.status, started_at=s.started_at, ended_at=s.ended_at, cwd=s.cwd, model=s.model,
                    cost_usd=s.cost_usd, owner=s.owner.sender, thread=s.thread, runs=runs, pending=pending, closed=s.closed,
                    closed_reason=s.closed_reason)

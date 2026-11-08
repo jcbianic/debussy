@@ -9,8 +9,8 @@ yet). The file's machinery (WAL, migrations, transactions, `:memory:` for a test
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Optional
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
@@ -136,7 +136,7 @@ class SqliteSessionStore(Ledger):
                r.transcript, r.requested_by.kind, r.requested_by.session, r.requested_by.entry)
         self.db.execute(_upsert("runs", _RUN_COLS), row)
 
-    def session(self, key: str) -> Optional[SessionEntry]:
+    def session(self, key: str) -> SessionEntry | None:
         """One session by uuid, else by name (the live one, else the newest that carried it), else by a unique uuid prefix of
         `MIN_PREFIX` characters or more. None when nothing matches or the prefix is ambiguous."""
         row = self.db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
@@ -149,7 +149,7 @@ class SqliteSessionStore(Ledger):
             row = rows[0] if len(rows) == 1 else None
         return _session(row) if row else None
 
-    def sessions(self, *, limit: int = 0, closed: Optional[bool] = None, **equals: str) -> list[SessionEntry]:
+    def sessions(self, *, limit: int = 0, closed: bool | None = None, **equals: str) -> list[SessionEntry]:
         """Sessions, newest first; each keyword (one of `FILTERS`) is an equality; `closed` True or False keeps only the closed or
         the open ones; `limit` caps the count (0: all)."""
         bad = [k for k in equals if k not in FILTERS]
@@ -159,7 +159,7 @@ class SqliteSessionStore(Ledger):
         if closed is not None:
             terms.append("closed_at IS NOT NULL" if closed else "closed_at IS NULL")
         sql = "SELECT * FROM sessions" + (" WHERE " + " AND ".join(terms) if terms else "") + " ORDER BY started_at DESC, id DESC"
-        args = list(equals.values())
+        args: list[object] = list(equals.values())
         if limit:
             sql += " LIMIT ?"
             args.append(limit)

@@ -11,7 +11,7 @@ cloud left out; the CLI's grammar follows the one that landed on `main` (`--name
     cli/       `debussy-cli`: `debussy session tell|show|list|stop|sweep`, `debussy whoami`, `debussy start` (identifiers are options: --name/--id)
     gateway/   `debussy-gateway`: FastAPI, 127.0.0.1:3151, a router per brick, a background pass every 2 s
     console/   Nuxt 4 + Nuxt UI, the V2's skins, sidebar and header: the shell in app/, a layer per brick in layers/ (layers/session: Sessions)
-    tests/     the architecture (who may import whom), the extensions' template; each package has its own tests/ (FakeAgent, SQLite on :memory:)
+    tests/     the architecture (every brick whole and under the import contracts), the extensions' template; each package has its own tests/ (FakeAgent, SQLite on :memory:)
 
 A **brick** is a part of the domain with its words, rules and ledger: Session today, Card and Board next. It lives in four places,
 always the same (`domain/src/debussy/<brick>/`, `cli/…/<brick>.py`, `gateway/…/<brick>.py`, `console/layers/<brick>/`); ADR 0014
@@ -44,6 +44,8 @@ closes it and frees its name. Text is the words after the options, or `--prompt-
 ## Tests
 
 ```bash
+cd core && uv run ruff check && uv run ruff format --check        # lint and format
+cd core && uv run lint-imports && uv run mypy                     # who may import whom (contracts in pyproject.toml), the types
 cd core && uv run pytest                                          # the bricks, the kernel, the CLI, the gateway, the architecture
 cd core/console && pnpm test && pnpm exec nuxt typecheck           # the console's logic, its types
 cd core/console && pnpm e2e                                       # `debussy start`, then the console in a browser, with a fake claude

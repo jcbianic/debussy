@@ -17,7 +17,8 @@ Session aujourd'hui. Elle vit à quatre endroits, toujours les mêmes, et nulle 
       console/  Nuxt : la coque dans `app/`, une couche Nuxt par brique dans `layers/<brique>/`
 
 Les trois paquets Python forment un workspace uv ; leurs dépendances déclarées portent le sens des flèches (le domaine n'a ni typer
-ni fastapi). `core/tests/test_architecture.py` tient les règles d'import.
+ni fastapi). Les règles d'import sont des contrats d'import-linter (`[tool.importlinter]` dans `core/pyproject.toml`,
+`uv run lint-imports`) ; `core/tests/test_architecture.py` vérifie qu'une brique est entière et couverte par ces contrats.
 
 ## Les décisions
 
@@ -59,7 +60,10 @@ navigation.
 4. `core/gateway/src/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS`.
 5. `core/console/layers/<brique>/` (pages, `components/<brique>/`, composables, utils) et son entrée de navigation dans le layout ; ses classes dans `app/assets/css/components/<brique>.css`.
 
-`test_architecture.py` vérifie qu'une brique a bien ses quatre endroits.
+6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers dans les
+   listes « pure rules » et « edges ».
+
+`test_architecture.py` vérifie qu'une brique a bien ses quatre endroits et qu'elle est sous les contrats.
 
 ## Options écartées
 

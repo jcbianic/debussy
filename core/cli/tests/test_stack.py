@@ -97,8 +97,12 @@ class Proc:
 
 class Fakes:
     def __init__(self, tmp_path, ready_after=1):
-        self.procs, self.started, self.killed, self.answers = [], [], [], {}
-        self.t, self.ready_after, self.probes = 0.0, ready_after, {}
+        self.procs: list = []
+        self.started: list = []
+        self.killed: list[tuple[int, int]] = []
+        self.answers: dict = {}
+        self.t, self.ready_after = 0.0, ready_after
+        self.probes: dict = {}
         self.stack = Stack(tmp_path / "logs", popen=self.popen, run=self.run, probe=self.probe, which=lambda e: "/bin/" + e,
                            clock=lambda: self.t, sleep=self.sleep, kill=lambda pid, sig: self.killed.append((pid, sig)), say=lambda m: self.said.append(m))
         self.said, self.ran, self.rc = [], [], 0
@@ -151,8 +155,13 @@ def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "gateway.log").write_text("boom: address in use\n")
     orig = f.popen
-    f.popen = lambda argv, **kw: (lambda p: (setattr(p, "alive", False), setattr(p, "returncode", 3), p)[-1])(orig(argv, **kw))
-    f.stack._popen = f.popen
+
+    def popen_dead(argv, **kw):   # the service starts, then dies at once with exit 3
+        p = orig(argv, **kw)
+        p.alive, p.returncode = False, 3
+        return p
+
+    f.stack._popen = popen_dead
     with pytest.raises(StartError, match=r"gateway stopped at start \(exit 3\):\nboom: address in use"):
         f.stack.up([svc("gateway", "http://g/")])
 

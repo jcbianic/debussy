@@ -25,9 +25,81 @@ debussy-gateway = { workspace = true }
 [dependency-groups]
 dev = [
     "httpx>=0.28",
+    "import-linter>=2.16",
+    "mypy>=2.4.1",
     "pytest>=8",
+    "ruff>=0.17.4",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "../extensions/*/tests"]
 addopts = "-p no:cacheprovider --import-mode=importlib"
+
+[tool.ruff]
+line-length = 140
+target-version = "py314"
+extend-exclude = ["console"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, comprehensions, pytest style, ruff's own
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PT", "RUF"]
+# E501: the formatter owns the line length (strings and docstrings may run over).
+# PT018: `assert a and b` on one line is the house style of the tests (one behaviour, one assertion line).
+# PT012: a transaction tested for its rollback is a block inside `pytest.raises`, by design.
+ignore = ["E501", "PT018", "PT012"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI and typer read their defaults; pydantic request models are immutable enough to be defaults.
+extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument", "debussy.session.Stop", "debussy.session.views.Stop"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["debussy", "debussy_cli", "debussy_gateway", "debussy_template"]
+
+# The architecture's import rules, checked by `uv run lint-imports` (ADR 0014). A new brick adds its name where a contract lists the
+# bricks (`debussy.session`); a brick that uses another (a Card telling a Session) sits above it in the layers.
+[tool.importlinter]
+root_packages = ["debussy", "debussy_cli", "debussy_gateway"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The domain knows nothing of the edges: no CLI, no HTTP"
+type = "forbidden"
+source_modules = ["debussy"]
+forbidden_modules = ["debussy_cli", "debussy_gateway", "typer", "click", "fastapi", "starlette", "uvicorn", "httpx"]
+
+[[tool.importlinter.contracts]]
+name = "The CLI and the gateway never import each other"
+type = "independence"
+modules = ["debussy_cli", "debussy_gateway"]
+
+[[tool.importlinter.contracts]]
+name = "Layers of the domain: the composition root, the bricks, the kernel (which names no brick)"
+type = "layers"
+layers = ["debussy.build", "debussy.session", "debussy.kernel"]
+
+[[tool.importlinter.contracts]]
+name = "A brick's pure rules touch no file, no process, no adapter"
+type = "forbidden"
+source_modules = ["debussy.session.model", "debussy.session.gates"]
+forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
+    "debussy.session.store", "debussy.session.runner", "debussy.session.fake", "debussy.session.service", "debussy.session.views",
+    "debussy.kernel.sqlite", "debussy.kernel.settings", "pydantic",
+]
+
+[[tool.importlinter.contracts]]
+name = "The edges reach a brick only through its package (its interface), never its files"
+type = "forbidden"
+source_modules = ["debussy_cli", "debussy_gateway"]
+forbidden_modules = [
+    "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session.fake",
+    "debussy.session.service", "debussy.session.views",
+]
+allow_indirect_imports = true
+
+[tool.mypy]
+files = ["domain/src", "cli/src", "gateway/src", "domain/tests", "cli/tests", "gateway/tests", "tests", "conftest.py"]
+python_version = "3.14"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

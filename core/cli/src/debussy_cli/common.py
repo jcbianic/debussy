@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import functools
 import os
-from typing import Annotated, Callable, Optional
+from collections.abc import Callable, Mapping
+from typing import Annotated
 
 import pydantic
 import typer
@@ -22,13 +23,12 @@ EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 Json = Annotated[bool, typer.Option("--json", help="As JSON.")]
 
 
-def declared(env: Optional[dict] = None) -> str:
+def declared(env: Mapping[str, str] | None = None) -> str:
     """The session this process runs in, as its environment declares it (DEBUSSY_SESSION_ID), or ''."""
-    env = os.environ if env is None else env
-    return env.get("DEBUSSY_SESSION_ID", "")
+    return (os.environ if env is None else env).get("DEBUSSY_SESSION_ID", "")
 
 
-def caller_of(debussy: Debussy, env: Optional[dict] = None) -> Caller:
+def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
     if sid := declared(env):
         try:
             return Caller("session", session=debussy.sessions.get(sid).session.name)
@@ -45,12 +45,12 @@ def guarded(fn):
             return fn(*a, **k)
         except DomainError as e:
             typer.echo(str(e), err=True)
-            raise typer.Exit(EXIT[e.kind])
+            raise typer.Exit(EXIT[e.kind]) from None
         except pydantic.ValidationError as e:
             typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
-            raise typer.Exit(2)
+            raise typer.Exit(2) from None
     return wrapper
 
 
-def output(out: BaseModel, as_json: bool, text: Callable[[BaseModel], str]) -> None:
+def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> None:
     typer.echo(out.model_dump_json(indent=2) if as_json else text(out))

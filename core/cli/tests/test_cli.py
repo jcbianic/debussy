@@ -154,7 +154,8 @@ def test_list_json_filters_and_limit(world, monkeypatch):
     start(world, "a", thread="fil-1")
     start(world, "b", thread="fil-2")
     start(world, "c", thread="fil-2")
-    j = lambda *a: json.loads(invoke(world, monkeypatch, "session", "list", "--json", *a).output)["sessions"]
+    def j(*a):
+        return json.loads(invoke(world, monkeypatch, "session", "list", "--json", *a).output)["sessions"]
     assert [s["name"] for s in j()] == ["c", "b", "a"]
     assert [s["name"] for s in j("--thread", "fil-2")] == ["c", "b"]
     assert [s["name"] for s in j("--limit", "1")] == ["c"]

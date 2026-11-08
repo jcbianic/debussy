@@ -13,12 +13,12 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional
 
 
-def checkout(start: Optional[Path] = None) -> Path:
+def checkout(start: Path | None = None) -> Path:
     """The repository this code lives in: the first folder above it that holds `core/console` (counted from the file, never by
     `parents[n]`, so moving a file does not move the home)."""
     here = (start or Path(__file__)).resolve()
@@ -41,7 +41,7 @@ class Settings:
     console_port: int = 3150
 
     @classmethod
-    def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if env is None else env
         home = Path(env.get("DEBUSSY_HOME") or checkout())
         return cls(home=home,

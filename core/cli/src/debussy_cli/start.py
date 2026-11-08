@@ -8,7 +8,7 @@ and the console, waits until both answer, runs until Ctrl-C, then stops them; if
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Annotated, Optional
+from typing import Annotated
 
 import typer
 
@@ -23,12 +23,15 @@ def start(
     rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
     no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledgers, apply their migrations, and stop.")] = False,
-    gateway_port: Annotated[Optional[int], typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
-    console_port: Annotated[Optional[int], typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
+    gateway_port: Annotated[int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
+    console_port: Annotated[int | None, typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
 ):
     """Start everything: the ledgers and their migrations, then the gateway and the console, until Ctrl-C."""
     s = wiring.settings()
-    s = replace(s, **{k: v for k, v in (("gateway_port", gateway_port), ("console_port", console_port)) if v is not None})
+    if gateway_port is not None:
+        s = replace(s, gateway_port=gateway_port)
+    if console_port is not None:
+        s = replace(s, console_port=console_port)
     for ledger in init_ledgers(s):
         typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
@@ -40,7 +43,7 @@ def start(
         st.up(stack.commands(s, dev=dev, console=not no_console))
     except stack.StartError as e:
         typer.echo(f"START: {e}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + ("" if no_console else f", console {s.console_url}") + "  (Ctrl-C to stop)")
     try:
         died = st.wait()

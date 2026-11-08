@@ -6,8 +6,6 @@ with no exit code (a lost run). `observe` answers from that script; `kill` is re
 the next launches and sends raise LaunchError."""
 from __future__ import annotations
 
-from typing import Optional
-
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
 
 
@@ -15,15 +13,15 @@ class FakeAgent:
     def __init__(self, first_pid: int = 4000):
         self._pid = first_pid
         self._runs: dict[str, dict] = {}
-        self.launches: list[tuple[Launch, Optional[str]]] = []   # (launch, the session it resumes, None for a new one)
+        self.launches: list[tuple[Launch, str | None]] = []   # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
         self.refuse = ""
 
-    def launch(self, l: Launch) -> Ref:
-        return self._register(l, None)
+    def launch(self, launch: Launch) -> Ref:
+        return self._register(launch, None)
 
-    def send(self, session: str, l: Launch) -> Ref:
-        return self._register(l, session)
+    def send(self, session: str, launch: Launch) -> Ref:
+        return self._register(launch, session)
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         run = self._runs.get(ref.run)
@@ -47,10 +45,10 @@ class FakeAgent:
     def vanish(self, run: str) -> None:
         self._runs[run].update(alive=False, rc=None)
 
-    def _register(self, l: Launch, resumes: Optional[str]) -> Ref:
+    def _register(self, launch: Launch, resumes: str | None) -> Ref:
         if self.refuse:
             raise LaunchError(self.refuse)
         self._pid += 1
-        self.launches.append((l, resumes))
-        self._runs[l.run] = {"alive": True, "rc": None, "summary": Summary(), "steps": []}
-        return Ref(l.run, self._pid, l.session)
+        self.launches.append((launch, resumes))
+        self._runs[launch.run] = {"alive": True, "rc": None, "summary": Summary(), "steps": []}
+        return Ref(launch.run, self._pid, launch.session)

@@ -3,7 +3,7 @@
 The port (`AgentRunner`, four verbs) and its adapter `ClaudeLocal`: `claude -p --output-format stream-json --verbose`, started
 detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
 
-  launch(l)          a new Claude session (`--session-id <l.session>`), in its own process group
+  launch(l)          a new Claude session (`--session-id <launch.session>`), in its own process group
   send(session, l)   a new run of an existing session (`--resume <session>`)
   observe(ref, n)    where the run stands: alive, exit code, what it cost and said so far, its last `n` steps
   kill(ref)          SIGTERM the run's process group
@@ -14,6 +14,7 @@ whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -21,7 +22,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, Protocol
+from typing import Protocol
 
 STEP_TEXT_MAX = 2000
 
@@ -41,7 +42,7 @@ class Launch:
 class Ref:
     """A run already started: its id, the pid of its supervisor (a process group leader), the session it belongs to."""
     run: str
-    pid: Optional[int] = None
+    pid: int | None = None
     session: str = ""
 
 
@@ -54,8 +55,8 @@ class Step:
 
 @dataclass(frozen=True)
 class Summary:
-    cost: Optional[float] = None
-    turns: Optional[int] = None
+    cost: float | None = None
+    turns: int | None = None
     error: bool = False
     result: str = ""
 
@@ -63,10 +64,10 @@ class Summary:
 @dataclass(frozen=True)
 class Events:
     alive: bool
-    exit_code: Optional[int] = None      # None: the run has not ended, or left no exit code
+    exit_code: int | None = None      # None: the run has not ended, or left no exit code
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
-    transcript: Optional[str] = None
+    transcript: str | None = None
 
 
 class LaunchError(Exception):
@@ -78,8 +79,8 @@ class LaunchError(Exception):
 
 
 class AgentRunner(Protocol):
-    def launch(self, l: Launch) -> Ref: ...
-    def send(self, session: str, l: Launch) -> Ref: ...
+    def launch(self, launch: Launch) -> Ref: ...
+    def send(self, session: str, launch: Launch) -> Ref: ...
     def observe(self, ref: Ref, steps: int = 0) -> Events: ...
     def kill(self, ref: Ref) -> None: ...
 
@@ -96,11 +97,11 @@ class ClaudeLocal:
         self._permission_mode = permission_mode
         self._procs: dict[str, subprocess.Popen] = {}
 
-    def launch(self, l: Launch) -> Ref:
-        return self._run(l, ["--session-id", l.session])
+    def launch(self, launch: Launch) -> Ref:
+        return self._run(launch, ["--session-id", launch.session])
 
-    def send(self, session: str, l: Launch) -> Ref:
-        return self._run(l, ["--resume", session])
+    def send(self, session: str, launch: Launch) -> Ref:
+        return self._run(launch, ["--resume", session])
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         proc = self._procs.get(ref.run)
@@ -111,23 +112,21 @@ class ClaudeLocal:
 
     def kill(self, ref: Ref) -> None:
         if ref.pid:
-            try:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(ref.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass
 
     # --------------------------------------------------------------- internal
 
-    def _run(self, l: Launch, which: list[str]) -> Ref:
+    def _run(self, launch: Launch, which: list[str]) -> Ref:
         self._logs.mkdir(parents=True, exist_ok=True)
-        (self._logs / f"{l.run}.rc").unlink(missing_ok=True)
-        prompt = self._logs / f"{l.run}.prompt"
-        prompt.write_text(l.prompt)
-        args = ["-p", "--output-format", "stream-json", "--verbose", "--model", l.model,
+        (self._logs / f"{launch.run}.rc").unlink(missing_ok=True)
+        prompt = self._logs / f"{launch.run}.prompt"
+        prompt.write_text(launch.prompt)
+        args = ["-p", "--output-format", "stream-json", "--verbose", "--model", launch.model,
                 "--permission-mode", self._permission_mode, *which]
-        cfg = {"claude": self._claude, "cwd": l.cwd, "prompt": str(prompt), "out": str(self._logs / f"{l.run}.jsonl"),
-               "err": str(self._logs / f"{l.run}.err"), "rc": str(self._logs / f"{l.run}.rc"), "args": args}
-        env = {**os.environ, "DEBUSSY_SESSION_ID": l.session, "DEBUSSY_RUN_ID": l.run,
+        cfg = {"claude": self._claude, "cwd": launch.cwd, "prompt": str(prompt), "out": str(self._logs / f"{launch.run}.jsonl"),
+               "err": str(self._logs / f"{launch.run}.err"), "rc": str(self._logs / f"{launch.run}.rc"), "args": args}
+        env = {**os.environ, "DEBUSSY_SESSION_ID": launch.session, "DEBUSSY_RUN_ID": launch.run,
                "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH")]))}
         try:
             proc = subprocess.Popen([sys.executable, "-m", "debussy.session.runner", json.dumps(cfg)],
@@ -135,21 +134,21 @@ class ClaudeLocal:
                                     env=env, start_new_session=True, close_fds=True)
         except OSError as e:
             raise LaunchError(str(e)) from e
-        self._procs[l.run] = proc
-        return Ref(l.run, proc.pid, l.session)
+        self._procs[launch.run] = proc
+        return Ref(launch.run, proc.pid, launch.session)
 
-    def _exit_code(self, run: str) -> Optional[int]:
+    def _exit_code(self, run: str) -> int | None:
         try:
             return int((self._logs / f"{run}.rc").read_text().strip())
         except (OSError, ValueError):
             return None
 
-    def _transcript(self, session: str) -> Optional[str]:
+    def _transcript(self, session: str) -> str | None:
         hits = list((self._claude_dir / "projects").glob(f"*/{session}.jsonl"))
         return str(max(hits, key=lambda p: p.stat().st_mtime)) if hits else None
 
 
-def _alive(pid: Optional[int]) -> bool:
+def _alive(pid: int | None) -> bool:
     if not pid:
         return False
     try:
@@ -163,7 +162,7 @@ def _alive(pid: Optional[int]) -> bool:
 
 def read_stream(path: Path) -> tuple[Summary, list[Step]]:
     """What a run's stream-json says: its summary (the `result` event) and its steps (what it said, which tools it called)."""
-    summary, steps = Summary(), []
+    summary, steps = Summary(), list[Step]()
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:

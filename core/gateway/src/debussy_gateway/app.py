@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from typing import Callable, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -24,7 +23,7 @@ STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (session.router,)   # one per brick: a function of `() -> Debussy` that returns an APIRouter
 
 
-def create_app(debussy: Optional[Debussy] = None, *, sweep_every: float = 2.0) -> FastAPI:
+def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0) -> FastAPI:
     holder: dict[str, Debussy] = {}
 
     def bricks() -> Debussy:   # built on first use, so importing the app opens no file

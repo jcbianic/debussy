@@ -8,9 +8,9 @@ gateway; nothing else in Debussy builds a brick.
 Adding a brick: its field on `Debussy`, its line in `build`, its pass in `sweep`, its store in `LEDGERS`."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -33,7 +33,7 @@ class Debussy:
         return {"sessions": self.sessions.sweep()}
 
 
-def build(settings: Optional[Settings] = None) -> Debussy:
+def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     sessions = Sessions(SqliteSessionStore(s.ledger("sessions")),
                         ClaudeLocal(s.logs, claude=s.claude, claude_dir=s.claude_dir, permission_mode=s.permission_mode),
@@ -56,7 +56,7 @@ class LedgerState:
         return "up to date" if self.migrated_from == self.version else f"migrated v{self.migrated_from} -> v{self.version}"
 
 
-def init_ledgers(settings: Optional[Settings] = None) -> list[LedgerState]:
+def init_ledgers(settings: Settings | None = None) -> list[LedgerState]:
     """Create every brick's ledger that is not there, apply the migrations each lacks. Idempotent."""
     s = settings or Settings.from_env()
     out = []

@@ -10,10 +10,10 @@ last run was, and its name is free again."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, replace
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 
 RUN_STATUSES = ("starting", "running", "done", "failed", "stopped", "lost")
 LIVE = ("starting", "running")
@@ -34,14 +34,14 @@ class Run:
     n: int
     status: str
     started_at: str
-    requested_by: Caller = Caller()
-    ended_at: Optional[str] = None
-    cost_usd: Optional[float] = None
-    turns: Optional[int] = None
+    requested_by: Caller = DIRECTOR
+    ended_at: str | None = None
+    cost_usd: float | None = None
+    turns: int | None = None
     result: str = ""
-    pid: Optional[int] = None
-    exit_code: Optional[int] = None
-    transcript: Optional[str] = None
+    pid: int | None = None
+    exit_code: int | None = None
+    transcript: str | None = None
 
     def __post_init__(self):
         if self.status not in RUN_STATUSES:
@@ -64,11 +64,11 @@ class SessionEntry:
     cwd: str = ""
     model: str = ""
     thread: str = ""
-    owner: Caller = Caller()
-    ended_at: Optional[str] = None
+    owner: Caller = DIRECTOR
+    ended_at: str | None = None
     cost_usd: float = 0.0
-    closed_at: Optional[str] = None
-    closed_by: Caller = Caller()
+    closed_at: str | None = None
+    closed_by: Caller = DIRECTOR
     closed_reason: str = ""
 
     def __post_init__(self):
@@ -89,9 +89,9 @@ class Message:
     sender: str
     body: str
     state: str = "pending"
-    id: Optional[int] = None
+    id: int | None = None
     run: str = ""
-    delivered_at: Optional[str] = None
+    delivered_at: str | None = None
 
     def __post_init__(self):
         if self.state not in MESSAGE_STATES:
@@ -117,7 +117,7 @@ def close(entry: SessionEntry, at: str, by: Caller, reason: str = "") -> Session
     return replace(entry, closed_at=at, closed_by=by, closed_reason=reason)
 
 
-def rollup(runs: Sequence[Run]) -> tuple[str, Optional[str], float]:
+def rollup(runs: Sequence[Run]) -> tuple[str, str | None, float]:
     """(status, ended_at, cost) of a session from its runs: the status and the end are the latest run's; the cost is the sum.
     No run yet: `held`, no end, no cost."""
     if not runs:
@@ -126,7 +126,7 @@ def rollup(runs: Sequence[Run]) -> tuple[str, Optional[str], float]:
     return last.status, last.ended_at if last.status in ENDED else None, round(sum(r.cost_usd or 0.0 for r in runs), 6)
 
 
-def settled(status_alive: bool, exit_code: Optional[int], error: bool) -> str:
+def settled(status_alive: bool, exit_code: int | None, error: bool) -> str:
     """The status of a run from what was observed of its process: alive → running; gone with no exit code → lost;
     exit 0 and no error in its result → done; else failed."""
     if status_alive:

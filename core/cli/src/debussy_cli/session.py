@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated
 
 import typer
 
@@ -32,9 +32,9 @@ Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, 
 @app.command()
 @guarded
 def tell(
-    text: Annotated[Optional[list[str]], typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
     name: Name = "",
-    prompt_file: Annotated[Optional[Path], typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
+    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     cwd: Annotated[str, typer.Option(help="START: the working directory (a new name only).")] = "",
     model: Annotated[str, typer.Option(help="START: the model (a new name only).")] = "",
     thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to (a new name only).")] = "",
@@ -61,7 +61,7 @@ def tell(
 def show(
     name: Name = "",
     steps: Annotated[int, typer.Option(min=0, help="Also the last N steps of the latest run.")] = 0,
-    wait: Annotated[Optional[float], typer.Option(min=0, help="First wait S seconds at most for the live run to end.")] = None,
+    wait: Annotated[float | None, typer.Option(min=0, help="First wait S seconds at most for the live run to end.")] = None,
     runs: Annotated[bool, typer.Option("--runs", help="Also every run, oldest first.")] = False,
     as_json: Json = False,
 ):
@@ -98,10 +98,10 @@ def list_(
     as_json: Json = False,
 ):
     """The open sessions, newest first, with the capacity."""
-    def text(l):
-        c = l.capacity
-        rows = [f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner:<10} {s.thread or '-':<14} runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" for s in l.sessions]
-        return "\n".join(rows + [f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")])
+    def text(listing):
+        c = listing.capacity
+        rows = [f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner:<10} {s.thread or '-':<14} runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" for s in listing.sessions]
+        return "\n".join([*rows, f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")])
     listing = wiring.debussy().sessions.list(status=status, thread=thread, closed=None if every else False)
     if limit:
         listing = listing.model_copy(update={"sessions": listing.sessions[:limit]})

@@ -1,8 +1,9 @@
-import pytest
 import json
 import stat
 import sys
 import time
+
+import pytest
 
 from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
 
@@ -113,6 +114,7 @@ def test_kill_stops_the_process_group(tmp_path):
 
 def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
     import subprocess
+
     from debussy.session.runner import LaunchError
 
     def boom(*a, **k):
