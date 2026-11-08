@@ -99,3 +99,27 @@
 .tiles > [data-wide] { grid-column: 1 / -1; }
 .tiles dt { font: 600 10px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
 .tiles dd { margin: 4px 0 0; font: 600 18px/1.1 var(--sk-font-display); }
+
+/* BaseGauge : une jauge en anneau, teintée par `data-tone` (ok, warn, bad). */
+.gauge { position: relative; width: 148px; height: 148px; }
+.gauge__ring { width: 100%; height: 100%; }
+.gauge__track { fill: none; stroke: var(--sk-sunk); stroke-width: 9; }
+.gauge__arc { fill: none; stroke: var(--sk-accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .4s; }
+.gauge[data-tone="ok"] .gauge__arc { stroke: var(--sk-ok); }
+.gauge[data-tone="warn"] .gauge__arc { stroke: var(--sk-warn); }
+.gauge[data-tone="bad"] .gauge__arc { stroke: var(--sk-bad); }
+.gauge__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gauge__center b { font: 600 30px/1 var(--sk-font-display); }
+.gauge__center small { margin-top: 4px; font-size: 11.5px; color: var(--sk-ink2); }
+
+/* BaseDiff : un diff, une ligne par ligne, teintée par `data-kind`. */
+.diff { margin: 4px 0 8px; padding: 8px 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
+.diff span { display: block; padding: 0 10px; white-space: pre; }
+.diff [data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 14%, transparent); color: var(--sk-ok); }
+.diff [data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 14%, transparent); color: var(--sk-bad); }
+.diff [data-kind="hunk"] { background: var(--sk-surface); color: var(--sk-info); }
+
+/* BaseTags : des étiquettes avec un compte. */
+.tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: 99px; background: var(--sk-raised); font-size: 12px; }
+.tags b { color: var(--sk-ink2); font-weight: 500; }

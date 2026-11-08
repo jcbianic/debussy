@@ -1,23 +1,16 @@
 // La conversation d'une session, sans Vue ni Nuxt : de la lecture de la passerelle (Detail) aux runs que la messagerie montre. Un run
 // porte ce qui lui a été demandé (les messages qu'il a lus), ce qu'il a dit en route, ses appels d'outils et sa réponse ; les messages pas
 // encore lus attendent à part. Testé par `pnpm test`.
-import { isRunning, type Detail, type MessageView, type RunStatus, type RunView } from "./sessions.ts";
+import { isRunning, type Detail, type MessageView, type RunStatus, type RunView, type ToolView } from "./sessions.ts";
 
-export interface Tool { name: string; arg: string }
 export interface ChatRun {
   n: number; id: string; status: RunStatus; live: boolean; start: string; end: string | null; cost: number | null; turns: number | null;
-  asked: MessageView[]; says: string[]; tools: Tool[]; result: string;
+  asked: MessageView[]; says: string[]; tools: ToolView[]; result: string;
 }
 export interface Chat { runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null }
 
-/** Un pas « tool » est « Nom {arguments} » : l'outil et ce qu'on lui a donné. */
-export function parseTool(text: string): Tool {
-  const i = text.indexOf(" ");
-  return i < 0 ? { name: text, arg: "" } : { name: text.slice(0, i), arg: text.slice(i + 1) };
-}
-
 /** « Read ×3, Edit, Bash » : une série d'outils résumée par nom, dans l'ordre de première apparition. */
-export function toolSummary(tools: readonly Tool[]): string {
+export function toolSummary(tools: readonly ToolView[]): string {
   const counts = new Map<string, number>();
   for (const t of tools) counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
   return [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(", ");
@@ -29,20 +22,12 @@ function outcome(r: RunView): string {
   return r.stop_reason ? `arrêté : ${r.stop_reason}` : "arrêté";
 }
 
-/** La conversation : un run par run du registre (ses messages lus, sa réponse), la file d'attente à part. Les pas de la passerelle sont ceux
- *  du dernier run seulement : lui seul a des outils et des paroles « en route ». */
+/** La conversation : un run par run du registre (ses messages lus, ses paroles en route, ses outils, sa réponse), la file d'attente à part. */
 export function buildChat(d: Detail): Chat {
-  const lastId = d.runs.length ? d.runs[d.runs.length - 1]?.id : undefined;
-  const runs = d.runs.map((r): ChatRun => {
-    const mine = r.id === lastId ? d.steps : [];
-    return {
-      n: r.n, id: r.id, status: r.status, live: isRunning(r.status), start: r.started_at, end: r.ended_at, cost: r.cost_usd, turns: r.turns,
-      asked: d.messages.filter((m) => m.run === r.id),
-      says: mine.filter((s) => s.kind === "say").map((s) => s.text),
-      tools: mine.filter((s) => s.kind === "tool").map((s) => parseTool(s.text)),
-      result: outcome(r),
-    };
-  });
+  const runs = d.runs.map((r): ChatRun => ({
+    n: r.n, id: r.id, status: r.status, live: isRunning(r.status), start: r.started_at, end: r.ended_at, cost: r.cost_usd, turns: r.turns,
+    asked: d.messages.filter((m) => m.run === r.id), says: r.says, tools: r.tools, result: outcome(r),
+  }));
   return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null };
 }
 

@@ -10,10 +10,23 @@ export interface SessionView {
   id: string; name: string; status: SessionStatus; started_at: string; ended_at: string | null; owner: string; requester: string; role: string;
   thread: string; cwd: string; model: string; effort: string; cost_usd: number; runs: number; pending: number; archived: boolean; archived_reason: string;
 }
-export interface RunView { id: string; n: number; status: RunStatus; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string; stop_reason: string }
+export interface ToolView { name: string; arg: string; output: string; ok: boolean }
+export interface RunView {
+  id: string; n: number; status: RunStatus; started_at: string; ended_at: string | null; cost_usd: number | null; turns: number | null; result: string;
+  stop_reason: string; says: string[]; tools: ToolView[];
+}
 export interface MessageView { id: number | null; at: string; sender: string; body: string; state: "pending" | "delivered"; run: string }
-export interface StepView { kind: string; text: string }
-export interface Detail { session: SessionView; runs: RunView[]; messages: MessageView[]; steps: StepView[] }
+export interface WorkspaceView { repo: string; branch: string; cwd: string; linked: boolean }
+export interface ChangeView { path: string; kind: "edit" | "write"; added: number; removed: number; run: number; diff: string[] }
+export interface SkillView { name: string; count: number; runs: number[] }
+export interface ConnectorView { name: string; status: string; calls: number }
+export interface AccessView { mode: string; tools: { name: string; uses: number }[] }
+export interface ContextView { used: number; window: number }
+/** Le détail d'une session tel que la console le lit (`?full=true`) : l'échange, et ce que les runs ont fait. */
+export interface Detail {
+  session: SessionView; runs: RunView[]; messages: MessageView[];
+  workspace: WorkspaceView | null; changes: ChangeView[]; skills: SkillView[]; connectors: ConnectorView[]; access: AccessView | null; context: ContextView | null;
+}
 export interface Capacity { running: number; cap: number; waiting: number; paused: boolean }
 export interface Listing { sessions: SessionView[]; capacity: Capacity }
 export interface Told { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; run: string; n: number; why: string }

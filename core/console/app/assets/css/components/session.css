@@ -65,3 +65,28 @@
 .rail-tools__fold button:hover { color: var(--sk-ink); }
 .sess-actions { display: flex; align-items: center; gap: 8px; }
 .rail-result { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; line-clamp: 8; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* SessionTools : un appel en échec, sa réponse. */
+.tool-failed { margin-left: 6px; color: var(--sk-bad); font-size: 11.5px; font-weight: 500; }
+.tool-output { margin-top: 0; background: var(--sk-surface); }
+
+/* SessionContext : le remplissage du contexte. */
+.sess-context { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sess-context__left { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
+
+/* SessionChanges : les fichiers modifiés, nom et dossier l'un sous l'autre, lignes ajoutées et retirées. */
+.sess-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sess-changes .disclosure__label { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.sess-changes__name { display: flex; flex-direction: column; min-width: 0; }
+.sess-changes__name b, .sess-changes__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess-changes__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
+.sess-changes__run { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
+.sess-add { color: var(--sk-ok); font-style: normal; }
+.sess-del { color: var(--sk-bad); font-style: normal; }
+
+/* SessionAccess, SessionSkills, SessionConnectors. */
+.sess-access__mode { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+.sess-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sess-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.sess-list li > span { color: var(--sk-ink2); white-space: nowrap; font-size: 11.5px; }
+.sess-list li[data-idle] { opacity: .55; }

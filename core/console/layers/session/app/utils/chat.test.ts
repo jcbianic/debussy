@@ -1,23 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAT_MAX, buildChat, currentRun, isCompact, parseTool, toolIcon, toolSummary } from "./chat.ts";
-import type { Detail, MessageView, RunView, SessionView, StepView } from "./sessions.ts";
+import { FLAT_MAX, buildChat, currentRun, isCompact, toolIcon, toolSummary } from "./chat.ts";
+import type { Detail, MessageView, RunView, SessionView, ToolView } from "./sessions.ts";
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
 const run = (n: number, o: Partial<RunView> = {}): RunView => ({
-  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", ...o,
+  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", says: [], tools: [], ...o,
 });
 const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", body, state: "delivered", run: "", ...o });
-const detail = (runs: RunView[], messages: MessageView[], steps: StepView[] = []): Detail => ({ session, runs, messages, steps });
-
-test("a tool step is a name and what it was given", () => {
-  assert.deepEqual(parseTool('Read {"file_path": "/w/a.py"}'), { name: "Read", arg: '{"file_path": "/w/a.py"}' });
-  assert.deepEqual(parseTool("Bash"), { name: "Bash", arg: "" });
-});
+const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, workspace: null, changes: [], skills: [], connectors: [], access: null, context: null });
+const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok });
 
 test("a series of tools is summed up by name, in order of first appearance", () => {
-  const t = (name: string) => ({ name, arg: "" });
-  assert.equal(toolSummary([t("Read"), t("Edit"), t("Read"), t("Read"), t("Bash")]), "Read ×3, Edit, Bash");
+  assert.equal(toolSummary([tool("Read"), tool("Edit"), tool("Read"), tool("Read"), tool("Bash")]), "Read ×3, Edit, Bash");
   assert.equal(toolSummary([]), "");
 });
 
@@ -33,12 +28,12 @@ test("a run that is starting or running is live, the others are not", () => {
   assert.equal(chat.runs[1]?.end, null);
 });
 
-test("the steps belong to the latest run only: its tools and what it said on the way", () => {
-  const steps: StepView[] = [{ kind: "say", text: "je lis" }, { kind: "tool", text: 'Read {"f": 1}' }, { kind: "tool", text: "Bash" }, { kind: "result", text: "fini" }];
-  const chat = buildChat(detail([run(1), run(2)], [], steps));
-  assert.deepEqual(chat.runs[0]?.tools, []);
-  assert.deepEqual(chat.runs[1]?.tools.map((t) => t.name), ["Read", "Bash"]);
-  assert.deepEqual(chat.runs[1]?.says, ["je lis"]);
+test("every run keeps its own tools, their outputs and what it said on the way", () => {
+  const first = run(1, { says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)] });
+  const chat = buildChat(detail([first, run(2, { tools: [tool("Edit", "/w/a.py")] })], []));
+  assert.deepEqual(chat.runs[0]?.tools.map((t) => [t.name, t.output, t.ok]), [["Read", "42 lignes", true], ["Bash", "boom", false]]);
+  assert.deepEqual(chat.runs[0]?.says, ["je lis"]);
+  assert.deepEqual(chat.runs[1]?.tools.map((t) => t.name), ["Edit"]);
 });
 
 test("a run stopped without a result answers with the stop and its reason", () => {
