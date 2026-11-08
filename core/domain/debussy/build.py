@@ -4,8 +4,7 @@ Debussy builds a brick.
 
     debussy = build()        # Debussy(sessions=…, cards=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
-    debussy.about()          # which Debussy runs, and for which instance (`kernel.instance`, ADR 0015)
-    debussy.updates.check()  # the versions of Debussy published above the running one (`debussy.update`)
+    debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
@@ -15,36 +14,34 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import card, session, update
-from debussy.kernel.instance import About, Instance, about
+from debussy import card, instance, session
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 
 
 @dataclass(frozen=True)
 class Debussy:
-    """The bricks, wired on one ledger (`sessions`, and `cards` above them: a card reads the sessions it owns), the instance they run
-    for (None: bare), and its updates."""
+    """The bricks, wired on one ledger (`sessions`, and `cards` above them: a card reads the sessions it owns), and the instance they
+    run for (`debussy.instance`: what runs, its versions, its session, its restart)."""
 
     sessions: session.Sessions
     cards: card.Cards
-    updates: update.Updates
-    instance: Instance | None = None
-    checkout: Path | None = None  # Debussy's checkout it runs from (Settings.home); None: installed
+    instance: instance.Keeper
 
     def sweep(self) -> dict[str, session.Swept]:
         """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
         return {"sessions": self.sessions.sweep()}
-
-    def about(self) -> About:
-        return about(self.instance, self.checkout)
 
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
-    return Debussy(sessions=sessions, cards=card.wire(ledger, s, sessions), updates=update.wire(s), instance=s.instance, checkout=s.home)
+    return Debussy(
+        sessions=sessions,
+        cards=card.wire(ledger, s, sessions),
+        instance=instance.wire(s, sessions),
+    )
 
 
 @dataclass(frozen=True)

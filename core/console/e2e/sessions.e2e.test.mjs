@@ -561,6 +561,36 @@ test("an unknown card says so", async () => {
   await page.getByText("Carte introuvable : 99").waitFor();
 });
 
+// ---- the instance's session and the restart
+
+test("the instance's session is started from its page, with its brief, in the instance's folder", async () => {
+  await page.goto(`${BASE}/instance`);
+  await page.click("[data-test=instance-session-start]");
+  await page.waitForURL(/\/sessions\/instance$/);
+  await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
+  await page.goto(`${BASE}/instance`);
+  assert.match(await page.locator("[data-test=instance-session-meta]").innerText(), /instance/);
+  await page.locator("[data-test=instance-session-composer]").fill("Écris le README.");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await page.waitForURL(/\/sessions\/instance$/);
+  await said("Écris le README.").first().waitFor();
+});
+
+test("a definition changed is announced, and the restart from the page applies it", async () => {
+  await page.goto(`${BASE}/instance`);
+  writeFileSync(join(aside, "demo", "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo II"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
+  await page.locator("[data-test=upkeep-notice]", { hasText: "redémarrez" }).waitFor();
+  const before = errors.length;
+  await page.click("[data-test=instance-restart]");
+  await page.click("[data-test=instance-restart-confirm]");
+  await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
+  await page.locator("#rail nav a", { hasText: "Démo II" }).waitFor();
+  assert.equal(await page.locator("[data-test=upkeep-notice]").count(), 0);
+  assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
+  // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
+  errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

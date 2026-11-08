@@ -1,4 +1,4 @@
-// Le modèle pur de l'instance dans la console : les formes que rend la passerelle (GET /instance, GET /instance/update) et ce qu'on
+// Le modèle pur de l'instance dans la console : les formes que rend la passerelle (GET /instance, /instance/update, /instance/upkeep) et ce qu'on
 // en dit. Sans Vue ni Nuxt ; testé par `pnpm test`.
 import type { Tone } from "~/utils/tone";
 
@@ -39,3 +39,22 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
 
 /** Le nom que la console montre : celui de l'instance, ou « Debussy » quand il tourne nu. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
+
+/** La session de l'instance, telle que la passerelle la rend : ce que la page en montre. */
+export interface InstanceSession { id: string; name: string; status: string; title: string; pending: number }
+/** L'entretien de l'instance (GET /instance/upkeep) : sa session, sa définition telle que son fichier la dit maintenant, et le redémarrage. */
+export interface Upkeep { session: InstanceSession | null; defined: Instance | null; problem: string; changed: boolean; restarting: boolean }
+/** Ce que rend une parole à la session de l'instance (POST /instance/session). */
+export interface InstanceTold { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; why: string }
+
+/** Ce que la page dit de la définition : rien quand le fichier dit ce qui tourne, sinon ce qui se passe ou ce qu'il faut faire. */
+export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "info"; text: string } | null {
+  if (!u) return null;
+  if (u.restarting) return { tone: "info", text: "Redémarrage demandé : la passerelle et la console reviennent dans quelques secondes." };
+  if (u.problem) return { tone: "bad", text: `debussy.toml ne se lit pas : ${u.problem}` };
+  if (u.changed) return { tone: "info", text: "La définition a changé depuis le démarrage : redémarrez pour l'appliquer." };
+  return null;
+}
+
+/** Le chemin de la page d'une session, où se tient sa conversation. */
+export const instanceSessionPath = (name: string): string => `/sessions/${encodeURIComponent(name)}`;
