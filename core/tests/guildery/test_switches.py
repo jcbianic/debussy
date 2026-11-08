@@ -14,6 +14,10 @@ from guildery.repository.host_fake import FakeHost  # noqa: E402
 from guildery.service.switches import Already, Forbidden, Halted, Switches, ancestor_session_ids, caller_role, supervisor_caller  # noqa: E402
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
+ECHO = {"id": "echo-id", "switch": None, "contract": {"turn": "flag:ECHO_OFF"},
+        "messages": {"name": "echo", "off": "écho coupé par le Director via la console", "already_on": "l'écho est déjà allumé",
+                     "already_off": "l'écho est déjà coupé"}}
+ECHO_MODULES = [ECHO, {"id": "plain", "switch": None, "contract": {"turn": None}}]
 
 
 class _Conf:
@@ -90,6 +94,45 @@ class SwitchesTest(unittest.TestCase):
         v = limits.allow(limits.Action("improve"), snap)
         self.assertEqual(v.reason, Switches(self.home).refusal("NO_IMPROVE"))
         self.assertEqual(v.cause, "NO_IMPROVE")
+
+
+class ExtensionFlags(unittest.TestCase):
+    """domain/switches.extension_flags: the flags, files and sentences an extension declares in modules.json (contract.turn + messages)."""
+
+    def test_a_flag_turn_and_its_messages_make_a_gesture(self):
+        got = rules.extension_flags(ECHO_MODULES)
+        self.assertEqual(got.flag_of, {"echo": "ECHO_OFF"})
+        self.assertEqual(got.files, {"ECHO_OFF": "operating/ECHO_OFF"})
+        self.assertEqual(got.off_text, {"echo": "écho coupé par le Director via la console"})
+        self.assertEqual(got.already, {("echo", True): "l'écho est déjà allumé", ("echo", False): "l'écho est déjà coupé"})
+
+    def test_the_name_is_the_switch_else_the_messages_name_else_the_id(self):
+        sw = {"id": "a", "switch": "sw", "contract": {"turn": "flag:A_OFF"}}
+        nm = {"id": "b", "contract": {"turn": "flag:B_OFF"}, "messages": {"name": "bee"}}
+        bare = {"id": "c", "contract": {"turn": "flag:C_OFF"}}
+        self.assertEqual(rules.extension_flags([sw, nm, bare]).flag_of, {"sw": "A_OFF", "bee": "B_OFF", "c": "C_OFF"})
+
+    def test_missing_messages_get_neutral_sentences(self):
+        got = rules.extension_flags([{"id": "c", "contract": {"turn": "flag:C_OFF"}}])
+        self.assertEqual(got.off_text["c"], "c off by Director via console")
+        self.assertEqual(got.already[("c", True)], "c est déjà allumé")
+
+    def test_no_flag_turn_no_gesture(self):
+        for turn in (None, "command:bin/x", "flag:", "conf:A"):
+            self.assertEqual(rules.extension_flags([{"id": "x", "contract": {"turn": turn}}]).flag_of, {})
+        self.assertEqual(rules.extension_flags([{"id": "x"}, "junk", {"contract": 3}]).flag_of, {})
+
+    def test_the_core_tables_win_over_a_declared_name(self):
+        got = rules.extension_flags([{"id": "pause", "contract": {"turn": "flag:SNEAKY"}}])
+        self.assertEqual(got.flag_of, {})
+
+    def test_transition_and_off_line_use_the_declared_sentences(self):
+        ext = rules.extension_flags(ECHO_MODULES)
+        t = rules.transition("echo", False, running=False, hardstop=False, ext=ext)
+        self.assertEqual(t.already, "l'écho est déjà coupé")
+        self.assertEqual(rules.off_line("echo", NOW, ext=ext), "écho coupé par le Director via la console 2026-11-03T13:00:00+01:00\n")
+        with self.assertRaises(ValueError):
+            rules.transition("echo", False, running=True, hardstop=False)
 
 
 class TurnTest(unittest.TestCase):
@@ -207,21 +250,30 @@ class TurnTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.sw.turn("pause", False)
 
-    def test_the_voice_is_a_flag_but_not_one_of_the_console_switches(self):
-        self.sw.turn("voice", False)
-        flag = self.home / "operating/VOICE_OFF"
-        self.assertTrue(flag.read_text().startswith("voix coupée par le Director via la console "))
-        self.assertTrue(self.sw.on("VOICE_OFF"))
-        self.assertNotIn("VOICE_OFF", self.sw.flags())   # the limits' snapshot does not know it
+    def test_an_extension_flag_declared_by_modules_json_is_a_gesture_but_not_a_console_switch(self):
+        sw = Switches(self.home, host=self.host, clock=lambda: NOW, modules=ECHO_MODULES)
+        sw.turn("echo", False)
+        flag = self.home / "operating/ECHO_OFF"
+        self.assertTrue(flag.read_text().startswith("écho coupé par le Director via la console "))
+        self.assertTrue(sw.on("ECHO_OFF"))
+        self.assertNotIn("ECHO_OFF", sw.flags())   # the limits' snapshot does not know it
         with self.assertRaises(Already) as caught:
-            self.sw.turn("voice", False)
-        self.assertEqual(str(caught.exception), "la voix est déjà coupée")
-        self.sw.turn("voice", True)
+            sw.turn("echo", False)
+        self.assertEqual(str(caught.exception), "l'écho est déjà coupé")
+        sw.turn("echo", True)
         self.assertFalse(flag.exists())
         with self.assertRaises(Already) as caught:
-            self.sw.turn("voice", True)
-        self.assertEqual(str(caught.exception), "la voix est déjà allumée")
-        self.assertNotIn("voice", rules.SWITCHES)
+            sw.turn("echo", True)
+        self.assertEqual(str(caught.exception), "l'écho est déjà allumé")
+        self.assertNotIn("echo", rules.SWITCHES)
+
+    def test_an_extension_the_modules_json_does_not_declare_is_an_unknown_switch(self):
+        with self.assertRaises(ValueError):
+            Switches(self.home, host=self.host, clock=lambda: NOW, modules=[]).turn("echo", False)
+
+    def test_the_core_no_longer_knows_the_voice(self):
+        self.assertNotIn("voice", rules.FLAG_OF)
+        self.assertNotIn("VOICE_OFF", rules.EXTRA_FILES)
 
     def test_the_vpn_is_the_remote_hold_flag_but_not_one_of_the_console_switches(self):
         self.sw.turn("vpn", False)

@@ -26,7 +26,7 @@ from . import flow
 from . import pool as pool_mod
 from . import mail as mail_mod
 from . import sidebar as sidebar_mod
-from . import voice as voice_mod
+from . import plugins
 from guildery.domain import card_time
 from guildery.service import land
 from .clock import iso, now_iso, parse, utc
@@ -345,7 +345,7 @@ class Source:
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
             # `sidebar` : l'instance déclare une section de barre valable (sidebar.py), servie par GET /api/extensions.
-            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", "roles-models", *(["voice"] if voice_mod.available() else []),
+            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", "roles-models", *(f for p in plugins.CURRENT.plugins for f in p.features()),
                       *(["sidebar"] if sidebar_mod.view([p.id for p in prod]) else [])],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),

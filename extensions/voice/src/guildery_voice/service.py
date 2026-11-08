@@ -14,7 +14,7 @@ Each console only does the transport.
   uninstall(voice)                  (module) the workers stopped, then `bin/voice remove` (several GB gone); refuses 409 while an install,
                                     a dictation or a reading runs, or when another bin/voice process does; returns {dir, removed}
 
-`bin/voice` does the work (setup, Whisper, Piper); `repository.voice` keeps its two resident workers; this holds the locks that make
+`bin/voice` does the work (setup, Whisper, Piper); `workers` keeps its two resident workers; this holds the locks that make
 it one at a time (the GPU's), the one-shot fallbacks, the events and the status each failure answers. Nothing of an audio or of its
 text is logged: voice.transcribe and voice.speak hold lengths and times.
 
@@ -33,10 +33,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Iterator, Mapping
 
-from guildery.domain.speakable import lexicon_of, speakable
+from guildery_voice.speakable import lexicon_of, speakable
 from guildery.repository import command
 from guildery.repository.settings import Settings
-from guildery.repository.voice import DictationWorker, ReadingWorker, SetupRun, SpeakProcess, wav_header
+from guildery_voice.workers import DictationWorker, ReadingWorker, SetupRun, SpeakProcess, wav_header
 from guildery.service.switches import Already, Switches
 
 MAX_BYTES, TIMEOUT = 4 * 1024 * 1024, 60   # 3 min of audio at most: bin/voice refuses longer (code 4)

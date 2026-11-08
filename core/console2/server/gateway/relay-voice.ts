@@ -1,4 +1,4 @@
-// L'extension Voix (guildery.service.voice, servie par la passerelle sur /api/voice/*) relayée par le BFF : logique pure, sans Nitro. Six
+// L'extension Voix (guildery_voice.service, servie par la passerelle sur /api/voice/*) relayée par le BFF : logique pure, sans Nitro. Six
 // routes seulement, chemins et requête validés AVANT tout appel (la passerelle les revérifie) ; rien d'un enregistrement ni d'un texte n'est
 // gardé ni journalisé. Le login et l'adresse du navigateur suivent, comme pour une commande. Sans cœur (démo), 404 : rien n'est simulé.
 import { CLIENT_IP_HEADER, SESSION_HEADER } from "./http-gateway.ts";

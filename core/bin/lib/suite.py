@@ -15,6 +15,10 @@ reads: `Ran N tests in X s` (the Python tests run, all units), `# tests M` (the 
 tests run), `Suite T tests` (the whole suite's count, discovered, whatever ran: what
 bin/land compares with the last landing), then OK or FAILED (…).
 
+Extension tests: extensions/<name>/tests/ (it has an __init__.py) is discovered with the core's, as
+`extensions.<name>.tests.test_x` (the home is the top level; the unit gets PYTHONPATH = the home, core/src and
+every extensions/*/src). A touched file of extensions/<name>/ runs that extension's tests in a fast run.
+
 --fast: only the core (tests/impact.json "core") and the tests the given files touch
 (its "map": path → test files; a test file touched is its own test; "none": paths that
 touch no test). One path in none of them, or in "full": the whole suite, said. No FILE:
@@ -46,6 +50,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import testqueue  # noqa: E402
 
 ROOT = Path.cwd()
+HOME = ROOT.parent            # the tree's root (guildery.conf, extensions/): core/ sits in it
+EXT = HOME / "extensions"     # extensions/<name>/tests/ holds extension <name>'s own tests
 DURATIONS = ROOT / "bin/lib/test-durations.json"
 IMPACT = ROOT / "tests/impact.json"
 SPLIT_S = 15        # a module known to take longer is cut into chunks of its tests…
@@ -64,10 +70,21 @@ class Unit:
         self.stats = {}
         self.tests = {}   # test id → seconds, from unittest --durations
 
+    def is_ext(self):
+        return self.path.startswith("extensions/")
+
     def cmd(self):
         if self.kind == "node":
-            return ["node", "--test", *self.target]
+            return ["node", "--test", *(str(HOME / t) if t.startswith("extensions/") else t for t in self.target)]
         return [sys.executable, "-m", "unittest", "--durations", "0", *self.target]
+
+    def env(self):
+        """An extension's unit sees the home (its dotted module name starts at `extensions`) and the packages
+        of core and of every extension, as pyrun and the gateway put them; a core unit sees none of that."""
+        if not self.is_ext():
+            return {}
+        paths = [str(HOME), str(ROOT / "src"), *map(str, sorted(EXT.glob("*/src")))]
+        return {"PYTHONPATH": os.pathsep.join(paths + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))}
 
 
 def leaves(suite):
@@ -82,6 +99,7 @@ def discover():
     """(module → its test ids in run order, the modules that failed to load): every Python test,
     as discover finds it. A module that fails to import counts one (its unit reruns it whole)."""
     sys.path.insert(0, str(ROOT))
+    sys.path.insert(1, str(HOME))
     loader = unittest.TestLoader()
     # discover() imports every module here: what they print at import is not the runner's output.
     with open(os.devnull, "w") as null:
@@ -91,8 +109,19 @@ def discover():
             suite = loader.discover("tests", pattern="test_*.py", top_level_dir=str(ROOT))
         finally:
             sys.stdout = saved
+    suites = [suite]
+    for tests in sorted(EXT.glob("*/tests")):   # extensions/<name>/tests: module names start at `extensions.` (top level = the home)
+        if not tests.is_dir() or not (tests / "__init__.py").is_file():
+            continue
+        with open(os.devnull, "w") as null:
+            saved = sys.stdout
+            sys.stdout = null
+            try:
+                suites.append(loader.discover(str(tests), pattern="test_*.py", top_level_dir=str(HOME)))
+            finally:
+                sys.stdout = saved
     mods, broken = {}, set()
-    for t in leaves(suite):
+    for t in (t for s in suites for t in leaves(s)):
         if type(t).__module__ == "unittest.loader":   # _FailedTest: an import or load error
             mod = t._testMethodName
             broken.add(mod)
@@ -111,7 +140,9 @@ def module_of(u):
 
 
 def node_files():
-    return sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.test.mjs"))
+    core = [str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.test.mjs")]
+    ext = [str(p.relative_to(HOME)) for p in EXT.glob("*/tests/**/*.test.mjs")]
+    return sorted(core + ext)
 
 
 def load_json(p, default):
@@ -170,6 +201,16 @@ def changed_files():
     return sorted({f for f in files if f})
 
 
+def extension_tests(f, test_paths):
+    """The tests of extension X when f is in extensions/X/ (its own tests dir, or anything else of it): every test file
+    under extensions/X/tests/. Empty for a path of no extension, or of an extension with no tests."""
+    parts = f.split("/")
+    if len(parts) < 3 or parts[0] != "extensions":
+        return set()
+    prefix = f"extensions/{parts[1]}/tests/"
+    return {p for p in test_paths if p.startswith(prefix)}
+
+
 def impacted(files, impact, test_paths):
     """(test files to run, None) or (None, reason for the full suite)."""
     if not files:
@@ -184,6 +225,9 @@ def impacted(files, impact, test_paths):
             want.add(f)
             continue
         hit = [tests for pat, tests in impact.get("map", {}).items() if glob_match(f, pat)]
+        own = extension_tests(f, test_paths)   # a file of an extension runs that extension's tests, whatever the map says
+        if own:
+            hit.append(sorted(own))
         if hit:
             for tests in hit:
                 want.update(tests)
@@ -210,7 +254,7 @@ def run_unit(u, tmp_root):
     if stopping.is_set():
         return u
     tmp = tempfile.mkdtemp(prefix="gt", dir=tmp_root)
-    env = dict(os.environ, TMPDIR=tmp, GUILDERY_TEST_QUEUE="off")   # a nested bin/test already runs inside this run's slot
+    env = dict(os.environ, TMPDIR=tmp, GUILDERY_TEST_QUEUE="off", **u.env())   # a nested bin/test already runs inside this run's slot
     t0 = time.monotonic()
     p = subprocess.Popen(u.cmd(), cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
