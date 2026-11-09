@@ -14,6 +14,7 @@ const facts = computed(() => [
   { label: "Naissance", value: board.value.start, mono: true },
   { label: "Créé par", value: board.value.requester_name },
   { label: "Définition", value: shortTime(board.value.updated_at) },
+  ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));
 </script>
@@ -25,7 +26,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <ol v-else class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
-        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
+        <small>{{ s.start ? "une carte y naît · " : "" }}{{ s.end ? "une carte y a fini · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
       </li>
     </ol>
   </BaseFold>
