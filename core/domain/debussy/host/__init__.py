@@ -14,7 +14,7 @@ another brick, an extension):
     SCHEMA_V1               its table, an entry of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the measures, their limits, the history's buckets: pure), probe.py (the machine read:
-/proc, `os`, `shutil`), store.py (its table), service.py (`Host`), views.py (what crosses the interface). Refusals are
+/proc, `os`, `shutil`, and on macOS `sysctl` and `vm_stat`), store.py (its table), service.py (`Host`), views.py (what crosses the interface). Refusals are
 `kernel.errors.DomainError`s."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-// The machine now, read again every 10 s (cheap: the gateway reads /proc, no ledger), shared under the key "host": the tab Machine and
+// The machine now, read again every 10 s (cheap: the gateway reads /proc, or two quick commands on macOS, no ledger), shared under the key "host": the tab Machine and
 // the header's card both read it.
 export function useHost() {
   const api = useHostApi();
