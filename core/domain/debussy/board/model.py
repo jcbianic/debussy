@@ -29,6 +29,9 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     [[artifacts]]                       # optional: the types of artifact a card of the board may carry (files deposited on it)
     id = "diff"
     label = "Le changement"
+    group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
+    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director: see the Card brick)
 
     [[decisions]]                       # optional: the decisions taken on a card of the board
     id = "framing"                      # a word
@@ -75,6 +78,7 @@ MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 DIRECTOR_ONLY = "director"  # a decision's `by`: the Director only
+FORMS = ("file", "questionnaire")  # an artifact type's `form`
 
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
@@ -129,6 +133,8 @@ class Column:
 class ArtifactType:
     id: str
     label: str
+    group: str = ""  # the category the console files it under, with the others of the same group; empty: none
+    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
 
 
 @dataclass(frozen=True)
@@ -486,9 +492,13 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label"})
+        self.keys(a, at, {"id", "label", "group", "form"})
         id = self.word(a.get("id"), f"{at}.id")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"))
+        group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
+        form = a.get("form", "file")
+        if form not in FORMS:
+            raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
 
     def master(self, value: Any) -> Master:
         m = self.table(value, "master")
@@ -567,6 +577,13 @@ ORCHESTRATION = (
 )
 
 
+QUESTIONNAIRE = (
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
+    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+)
+
+
 def brief(id: str, d: Definition) -> str:
     """What a board's master is told first: its instructions, the board in a few lines, and how it reads and moves the cards."""
     return "\n".join(
@@ -602,7 +619,10 @@ def _described(id: str, d: Definition) -> list[str]:
             line += f" ; il faut {' et '.join(describe(d, c) for c in s.when)}"
         lines.append(line)
     if d.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :", *(f"- `{a.id}` {a.label}" for a in d.artifacts)]
+        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
+        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in d.artifacts]
+        if any(a.form == "questionnaire" for a in d.artifacts):
+            lines += [QUESTIONNAIRE]
     if d.decisions:
         lines += ["", "Ses décisions :"]
         for x in d.decisions:

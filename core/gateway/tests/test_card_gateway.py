@@ -129,6 +129,8 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
         "name": "demo.gif",
         "at": "",
         "actor": "director",
+        "actor_name": "director",
+        "questions": [],
     }
     got = c.get(f"/cards/1/artifacts/{a.id}")
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
@@ -158,3 +160,24 @@ def test_a_journal_is_read_at_a_scope(world):
     assert c.get("/cards/journal", params={"card": "9"}).status_code == 404
     assert c.get("/cards/journal", params={"limit": 0}).status_code == 422
     assert c.get("/cards/1").status_code == 200  # /journal is no card
+
+
+def test_a_questionnaire_is_answered_and_the_page_reads_its_course_and_groups(world, tmp_path):
+    c = client(world)
+    world.define(
+        "ask",
+        '[board]\nname = "Ask"\n[[artifacts]]\nid = "questions"\ngroup = "Cadrage"\nform = "questionnaire"\n[[states]]\nid = "todo"\n',
+    )
+    c.post("/cards", json={"title": "T", "board": "ask"})
+    f = tmp_path / "q.toml"
+    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    a = world.cards.deposit("1", "questions", f)
+    r = c.post("/cards/1/answers", json={"artifact": a.id, "question": "tri", "option": "c"})
+    assert r.status_code == 200 and r.json() == {"text": "Quel tri ? : Création", "told": "", "why": ""}
+    d = c.get("/cards/1").json()
+    [group] = d["groups"]
+    assert group["label"] == "Cadrage" and group["types"][0]["form"] == "questionnaire" and group["types"][0]["open"] == 0
+    assert group["types"][0]["versions"][0]["deposits"][0]["questions"][0]["answer"]["label"] == "Création"
+    assert [s["status"] for s in d["course"]] == ["current"] and d["since"]
+    assert c.post("/cards/1/answers", json={"artifact": a.id, "question": "tri", "option": "z"}).status_code == 422
+    assert c.post("/cards/1/answers", json={"artifact": 99, "question": "tri", "option": "a"}).status_code == 404

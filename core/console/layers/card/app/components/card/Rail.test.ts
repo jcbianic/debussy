@@ -6,7 +6,7 @@ import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", board, requester: "director", created_at: "", updated_at: "", archived_at },
-  journal: [], sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
+  journal: [], sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 

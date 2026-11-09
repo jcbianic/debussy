@@ -381,3 +381,16 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `validation` validation, sur La démo, prise par le Directeur ou une session" in text
     assert m.orchestration("b", m.parse(minimal())).startswith(m.ORCHESTRATION)
+
+
+def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
+    d = m.parse(
+        minimal(
+            '[[artifacts]]\nid = "questions"\nlabel = "Questions"\ngroup = "Cadrage"\nform = "questionnaire"\n[[artifacts]]\nid = "diff"\n'
+        )
+    )
+    assert [(a.id, a.group, a.form) for a in d.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
+    assert "`questions` Questions (un questionnaire)" in m.orchestration("b", d) and "[[questions]]" in m.orchestration("b", d)
+    assert "un questionnaire" not in m.orchestration("b", m.parse(minimal('[[artifacts]]\nid = "diff"\n')))
+    assert "artifacts[0].form" in refused(minimal('[[artifacts]]\nid = "x"\nform = "video"\n'))
+    assert "artifacts[0].group" in refused(minimal('[[artifacts]]\nid = "x"\ngroup = ""\n'))

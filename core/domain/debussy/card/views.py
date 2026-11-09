@@ -4,6 +4,8 @@ gateway serves them as JSON, the console reads them through the types generated 
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from debussy.board import DecisionView, MoveView
@@ -91,9 +93,37 @@ class Decide(BaseModel):
     note: str = ""
 
 
+class QuestionOption(View):
+    id: str
+    label: str
+
+
+class AnswerView(View):
+    """The last answer to a question: the option chosen (and its label), the note, when and by whom."""
+
+    option: str = ""
+    label: str = ""
+    note: str = ""
+    at: str
+    actor: str
+    actor_name: str
+
+
+class QuestionView(View):
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open)."""
+
+    id: str
+    text: str
+    context: str = ""
+    options: list[QuestionOption]
+    recommend: str = ""
+    why: str = ""
+    answer: AnswerView | None = None
+
+
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with, when and by whom."""
+    on the board, the name it was deposited with, when and by whom; a questionnaire's questions, each with its last answer."""
 
     id: int
     type: str
@@ -101,6 +131,8 @@ class ArtifactView(View):
     name: str
     at: str
     actor: str
+    actor_name: str = ""
+    questions: list[QuestionView] = []
 
 
 class DecisionTaken(View):
@@ -115,6 +147,78 @@ class DecisionTaken(View):
     note: str = ""
     at: str
     actor: str
+    actor_name: str = ""
+
+
+class VersionView(View):
+    """A version of a type of artifact on a card: its deposits since the last decision taken on that type (numbered from 1), and the
+    decision that closed it (None: none yet, it is the current one)."""
+
+    n: int
+    deposits: list[ArtifactView]
+    decision: DecisionTaken | None = None
+
+
+class ArtifactsOfType(View):
+    """A type of artifact its board declares, as the card holds it: its label, its form, how many files were deposited, its versions
+    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are open."""
+
+    type: str
+    label: str
+    form: str = "file"
+    count: int = 0
+    awaited: bool = False
+    open: int = 0
+    versions: list[VersionView] = []
+
+
+class ArtifactGroup(View):
+    """The types of artifact of a category its board declares (`group`; empty: none), in the board's order."""
+
+    label: str = ""
+    types: list[ArtifactsOfType]
+
+
+class Visit(View):
+    entered: str
+    left: str | None = None  # None: the card is there now
+
+
+class CourseStep(View):
+    """A state of the card's board on its course: its visits (read from its journal), the time spent there (to now for the current
+    one), and whether the card is there, was there, or never went."""
+
+    state: str
+    label: str
+    status: Literal["current", "visited", "never"]
+    visits: list[Visit] = []
+    seconds: int = 0
+
+
+class AwaitedView(DecisionView):
+    """A decision the card awaits, since when (the last deposit of what it is taken on), for how long now, and those deposits."""
+
+    since: str = ""
+    waiting: int = 0
+    deposits: list[ArtifactView] = []
+
+
+class Answer(BaseModel):
+    """An answer to a question of a questionnaire deposited on a card (its line in the journal): an option of it, a note, or both."""
+
+    artifact: int
+    question: str = Field(min_length=1)
+    option: str = ""
+    note: str = ""
+
+
+class Answered(View):
+    """An answer written in the journal (`text`: the question and the answer in words), and what telling the card's orchestrator came
+    to (`told`; empty: not told, `why` says why when it was refused)."""
+
+    text: str
+    told: str = ""
+    why: str = ""
 
 
 class Decided(View):
@@ -136,7 +240,9 @@ class ArtifactFile(View):
 class CardDetail(View):
     """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
     artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits."""
+    (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
+    on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
+    long the Director took over the decisions taken (`waited`, seconds)."""
 
     card: CardView
     journal: list[JournalLine]
@@ -145,7 +251,11 @@ class CardDetail(View):
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
-    awaited: list[DecisionView] = []
+    awaited: list[AwaitedView] = []
+    course: list[CourseStep] = []
+    since: str = ""
+    groups: list[ArtifactGroup] = []
+    waited: int = 0
 
 
 class CardListing(View):

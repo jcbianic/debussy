@@ -229,8 +229,21 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 **Artifact**:
 A file deposited on a card, of a type its board declares (`[[artifacts]]`), copied where Debussy keeps its state
 (`<runtime>/media/cards/<id>/`) and written in the journal. A deposit replaces nothing: several files of a type are several
-deposits, and the last one dates the type. French: *artefact*.
+deposits, and the last one dates the type. A type may be filed under a **category** (`group`), which only the console reads, and
+has a **form**: a file shown as it is, or a **questionnaire**. A **version** of a type is its deposits since the last decision taken
+on it (ADR 0022). French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
+
+**Questionnaire**:
+An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
+the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
+both; an answer is a line of the journal, told to the orchestrator, and moves nothing (ADR 0022). French: *questionnaire*.
+_Avoid_: Form, survey, poll
+
+**Course**:
+A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
+spent there, and whether the card is there, was there, or never went. French: *parcours*.
+_Avoid_: Steps, timeline, history
 
 **Decision**:
 What a decider chooses about a card, among the **options** its board declares for it: the board names it ("Verdict de cadrage"),

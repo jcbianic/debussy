@@ -302,7 +302,7 @@ class Boards:
         if a is None:
             known = ", ".join(y.id for y in x.artifacts) or "aucun"
             raise invalid("ARTIFACT", f"le board « {x.name} » n'a pas de type d'artefact {type!r} : {known}")
-        return ArtifactTypeView(id=a.id, label=a.label)
+        return ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form)
 
     def allow(self, board: str, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
         x, o = d.allow(self._definition(board), facts, decision, option, note, director)

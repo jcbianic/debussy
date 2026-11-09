@@ -14,6 +14,8 @@ POST   /cards/{id}/state                        {to}  its state becomes `to`, a 
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
+                                                 told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none"""
 
@@ -26,7 +28,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, JournalPage, NewCard
+from debussy.card import Answer, Answered, CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, JournalPage, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 
@@ -89,6 +91,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/decisions", response_model=Decided)
     def decide_card(id: str, body: Decide) -> Decided:
         return bricks().cards.decide(id, body, DIRECTOR)
+
+    @r.post("/{id}/answers", response_model=Answered)
+    def answer_card(id: str, body: Answer) -> Answered:
+        return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:

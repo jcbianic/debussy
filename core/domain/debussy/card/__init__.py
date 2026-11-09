@@ -14,6 +14,7 @@ another brick, an extension):
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a lane, the instance): its last lines
 
@@ -33,6 +34,8 @@ from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
 from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.card.views import (
+    Answer,
+    Answered,
     ArtifactFile,
     ArtifactView,
     CardColumn,
@@ -66,6 +69,8 @@ __all__ = [
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
+    "Answer",
+    "Answered",
     "ArtifactFile",
     "ArtifactView",
     "CardColumn",

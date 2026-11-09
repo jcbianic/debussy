@@ -10,13 +10,14 @@ const detail = (brief: string, more: Partial<CardDetail> = {}): CardDetail => ({
     id: 1, at: "2026-11-08T10:00:00Z", actor: "director", actor_name: "director", kind: "created", text: "T", card: 1, card_title: "T", board: "flux",
     state: "", state_label: "", artifact: "", label: "", decision: "", option: "", green: false, note: "",
   }],
-  sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
+  sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
   ...more,
 });
 
 const validation = {
   id: "validation", label: "Validation", on: ["demo"], by: "director",
   options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
+  since: "", waiting: 0, deposits: [],
 };
 
 test("a card shows what is asked, or that nothing is", async () => {
@@ -45,7 +46,7 @@ test("a card shows the decisions it awaits, and what the Director chose", async 
 });
 
 test("a card on a board shows its artifacts, an image drawn; a card on no board has none", async () => {
-  const demo = { id: 7, type: "demo", label: "La démo", name: "demo.gif", at: "2026-11-09T10:00:00Z", actor: "id-1" };
+  const demo = { id: 7, type: "demo", label: "La démo", name: "demo.gif", at: "2026-11-09T10:00:00Z", actor: "id-1", actor_name: "card-1", questions: [] };
   const notes = { ...demo, id: 8, type: "framing", label: "Le cadrage", name: "cadrage.md" };
   const { find, findAll, set } = await mount(Body, { detail: detail("", { artifacts: [demo, notes] }) });
   assert.deepEqual(findAll("[data-test=card-artifacts] a").map((a) => a.getAttribute("href")), ["/api/cards/1/artifacts/7", "/api/cards/1/artifacts/8"]);

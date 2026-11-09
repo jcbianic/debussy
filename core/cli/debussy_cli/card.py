@@ -17,6 +17,8 @@
         the file F deposited on the card as an artifact of type T (its board declares it): kept by Debussy, written in the journal
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
+    debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
+        an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one starts it, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
@@ -31,15 +33,15 @@ from typing import Annotated
 
 import typer
 
-from debussy.card import CardDetail, CardListing, CardView, Decide, Decided, JournalPage, NewCard
+from debussy.card import Answer, Answered, CardDetail, CardListing, CardView, Decide, Decided, JournalPage, NewCard
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(
     help=(
-        "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, tell its orchestrator,"
-        " read a journal."
+        "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, answer a question,"
+        " tell its orchestrator, read a journal."
     ),
     no_args_is_help=True,
 )
@@ -83,6 +85,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
+        lines.append("course " + "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in d.course))
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
             lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
@@ -90,7 +93,11 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
-        lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor}" for a in d.artifacts]
+        for a in d.artifacts:
+            lines.append(f"artifact {a.id}  {a.label}: {a.name}  by {a.actor_name or a.actor}")
+            for q in a.questions:
+                answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
+                lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
         lines += [f"{e.at}  {e.actor:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
@@ -183,6 +190,29 @@ def decide(
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
     output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
+
+
+@app.command()
+@guarded
+def answer(
+    id: Id = "",
+    artifact: Annotated[
+        int, typer.Option("--artifact", help="The questionnaire: its line in the card's journal (card show lists it).")
+    ] = 0,
+    question: Annotated[str, typer.Option("--question", help="The question, by its id.")] = "",
+    option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
+    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Answer a question of a questionnaire deposited on a card; it is told to its orchestrator, and moves nothing."""
+    req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+    debussy = wiring.debussy()
+
+    def text(x: Answered) -> str:
+        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        return f"answered {x.text}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.answer(_needed(id), req, caller_of(debussy)), as_json, text)
 
 
 @app.command()

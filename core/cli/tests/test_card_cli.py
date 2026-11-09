@@ -138,7 +138,8 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_pat
     assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
-    assert "artifact 3  La démo: demo.gif  by id-0001" in shown and "orchestrator card-1 " in shown
+    assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
+    assert "course review* 1x  delivered 0x" in shown
     assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
     r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the orchestrator (queued)"
@@ -189,3 +190,31 @@ def test_journal_reads_a_card_a_board_a_lane_or_every_card(world, monkeypatch):
     assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
     assert card(world, monkeypatch, "journal", "--id", "9").exit_code == 1
     assert card(world, monkeypatch, "journal", "--limit", "0").exit_code == 2
+
+
+ASK = """
+[board]
+name = "Ask"
+[[artifacts]]
+id = "questions"
+form = "questionnaire"
+[[states]]
+id = "todo"
+[orchestrator]
+instructions = "Pose tes questions."
+"""
+
+
+def test_a_question_of_a_questionnaire_is_answered(world, monkeypatch, tmp_path):
+    world.define("ask", ASK)
+    card(world, monkeypatch, "create", "--title", "T", "--board", "ask")
+    f = tmp_path / "q.toml"
+    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
+    assert "  question tri  Quel tri ?  [a, c]  open" in card(world, monkeypatch, "show", "--id", "1").output
+    r = card(world, monkeypatch, "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--note", "Comme partout.")
+    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (queued)"
+    assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in card(world, monkeypatch, "show", "--id", "1").output
+    assert card(world, monkeypatch, "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
+    assert card(world, monkeypatch, "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1

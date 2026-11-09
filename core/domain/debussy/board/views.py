@@ -71,6 +71,8 @@ class ColumnView(View):
 class ArtifactTypeView(View):
     id: str
     label: str
+    group: str = ""  # the category the console files it under; empty: none
+    form: str = "file"  # file, or questionnaire
 
 
 class OptionView(View):
@@ -161,7 +163,7 @@ class BoardView(View):
             start=x.start,
             states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in x.artifacts],
             decisions=[DecisionView.of(y) for y in x.decisions],
             orchestrator=OrchestratorView(model=x.orchestrator.model, instructions=x.orchestrator.instructions) if x.orchestrator else None,
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
