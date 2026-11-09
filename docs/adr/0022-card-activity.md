@@ -79,11 +79,12 @@ quand » est la durée la plus utile d'une carte, et `updated_at` bouge aussi à
 
 ## Ce que la vue d'une carte porte de plus
 
-`activity`, `since` (depuis quand dure cette activité : l'entrée dans l'état pour `done`, `running` et `manual` ; le dernier dépôt des
-artefacts de la décision attendue pour `awaits` ; la fin du dernier run de l'orchestrateur pour `failed` et `idle`), `late`,
-`orchestrator` (son nom), `active` (ses sessions et celles de leurs arbres dans un run), `cost_usd` (ce qu'elles ont coûté),
-`deposited` (les types d'artefact déposés, et combien), `progress` et `progress_at` ; `state_at` sur la carte. Une heure, jamais une
-durée : la console calcule « 12 min » à l'affichage.
+La vue d'une carte sur son board (`PlacedCard`) et son détail (`CardDetail`) portent la même `activity`, un `CardActivity` : `word`
+(le mot de D1), `since` (depuis quand dure cette activité : l'entrée dans l'état pour `done`, `running` et `manual` ; le dernier dépôt
+des artefacts de la décision attendue pour `awaits` ; la fin du dernier run de l'orchestrateur pour `failed` et `idle` ; sa création
+pour `queued`), `late`, `orchestrator` (son nom), `active` (ses sessions et celles de leurs arbres dans un run), `cost_usd` (ce
+qu'elles ont coûté), `deposited` (les types d'artefact déposés, et combien), `progress` et `progress_at` ; `state_at` sur la carte.
+Une heure, jamais une durée : la console calcule « 12 min » à l'affichage.
 
 ## Options écartées
 

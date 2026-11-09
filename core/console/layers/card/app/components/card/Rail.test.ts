@@ -5,7 +5,8 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", board, requester: "director", created_at: "", updated_at: "", archived_at },
+  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", created_at: "", updated_at: "", archived_at },
+  activity: { word: "manual", since: "", late: false, orchestrator: "", active: 0, cost_usd: 0, deposited: {}, progress: "", progress_at: "" },
   journal: [], sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;

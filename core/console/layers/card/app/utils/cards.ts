@@ -40,6 +40,7 @@ export function cardEntryText(e: EntryView): string {
   if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
   if (e.kind === "artifact") return `a déposé « ${e.text} »`;
   if (e.kind === "decision") return `a décidé : ${e.text}`;
+  if (e.kind === "progress") return `a dit où en est la carte : ${e.text}`;
   return `a passé l'état à ${e.text}`;
 }
 
