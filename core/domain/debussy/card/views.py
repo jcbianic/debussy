@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView
+from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
 from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -332,6 +332,9 @@ class CardDetail(View):
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
@@ -356,6 +359,7 @@ class PlacedCard(View):
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
+    outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
 class CardsAtState(View):
@@ -364,6 +368,7 @@ class CardsAtState(View):
     state: str
     label: str
     start: bool = False
+    fold: bool = False  # its board shows its cards folded to a line by default
     cards: list[PlacedCard]
 
 

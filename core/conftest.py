@@ -183,8 +183,10 @@ class World:
         self.ledger.db.execute("UPDATE boards SET definition=? WHERE id=?", (text, id))
 
     def add_board(self, id, *states, name=""):
-        """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""
-        return self.define(id, f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states))
+        """A board whose states are `states`, in order, free to enter from anywhere, and one card type (`card`) through them all: the
+        first is where its cards are born."""
+        text = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
+        return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
 
     @property
     def store(self):

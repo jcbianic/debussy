@@ -93,6 +93,13 @@ export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+
+/** The form of a card type asked of a board (POST /boards/{id}/types): its master writes it in the board's file (ADR 0030). */
+export interface NewBoardType { id: string; label: string; brief: string }
+export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "" });
+/** An id is enough; its shape is a rule of the board, which the gateway judges. */
+export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
+export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 
@@ -129,12 +136,6 @@ export function boardIssueFacts(i: BoardIssue): string {
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
-
-/** Does the card have at least one move its board admits? */
-export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
-
-/** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
-export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
 export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>

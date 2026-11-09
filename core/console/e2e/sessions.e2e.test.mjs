@@ -50,7 +50,8 @@ before(async () => {
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
-    '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
+    '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -884,7 +885,8 @@ test("asking for a board starts its author session in the instance's repository,
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
   // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
   writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
-    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n');
+    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
@@ -934,15 +936,12 @@ test("on a wide screen the board's three columns share the whole width beside it
   }
 });
 
-test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
+test("a card is put on the board in its first state, and dragged to the states its board allows", async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
-  assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
-  assert.equal(await boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]").isDisabled(), true);
-  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
+  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
 });
@@ -962,7 +961,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
-    + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n');
+    + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
@@ -972,12 +971,9 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a move the board refuses is offered disabled, with its reason, and the card stays", async () => {
-  const done = boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]");
+test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
-  assert.equal(await done.isDisabled(), true);
-  assert.equal(await done.getAttribute("title"), "on n'entre dans done que depuis todo, pas depuis doing");
-  assert.equal(await done.innerText(), "Fait (refusé)");
+  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-done]"));
   assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
   assert.equal(await page.locator("[data-test=board-state-doing] [data-test=board-card]").count(), 1);
 });
@@ -1021,6 +1017,44 @@ test("a board's file is read when its configuration is shown, and again when the
   writeFileSync(flux, saved);
   await page.click("[data-test=board-file-reread]");
   await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
+});
+
+test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", async () => {
+  writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
+    + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
+    + '[[types]]\nid = "rapide"\nlabel = "Rapide"\nstates = ["todo", "done"]\n'
+    + '[[types]]\nid = "conception"\nlabel = "Avec conception"\nstates = ["todo", "conception", "done"]\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "deux" }).waitFor();
+  await page.goto(`${BASE}/boards/deux`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
+  await page.selectOption("[data-test=board-new-card-type]", "conception");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-state-todo] [data-test=board-card] a", { hasText: "Une carte à concevoir" }).click();
+  await page.locator("[data-test=card-facts]", { hasText: "Avec conception" }).waitFor();
+  await page.selectOption("[data-test=card-retype]", "rapide");
+  await page.click("[data-test=card-retype-submit]");
+  await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
+  await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
+  await page.selectOption("[data-test=card-move]", "done");
+  await page.click("[data-test=card-state-submit]");
+  await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
+});
+
+test("a board without a card type takes no card: it asks its master for one", async () => {
+  writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "nu" }).waitFor();
+  await page.goto(`${BASE}/boards/nu`);
+  await page.locator("[data-test=board-no-type]").waitFor();
+  assert.equal(await page.locator("[data-test=board-new-card]").count(), 0);
+  await page.click("[data-test=board-new-type]");
+  await page.fill("[data-test=board-new-type-id]", "carte");
+  await page.fill("[data-test=board-new-type-brief]", "De todo à todo.");
+  await page.click("button:has-text('Demander au master')");
+  await page.waitForURL("**/sessions/**");
+  await said("De todo à todo.").first().waitFor();
 });
 
 test("an unknown board says so, on its cards and on its configuration", async () => {
@@ -1152,7 +1186,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
 
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
-const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n';
+const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';
 
 test("a board's issue group is set on its configuration, not in its file", async () => {
   writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
@@ -1305,7 +1339,10 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
-  await card.click();
+  await card.click();   // a popover: the account, the windows, the way to the consumption
+  await page.locator("[data-test=quota-pop-seven_day]").waitFor();
+  assert.match(await page.locator("[data-test=quota-pop-who]").innerText(), /@/);
+  await page.click("[data-test=quota-pop-link]");
   await page.waitForURL(/\/observability\/quota$/);
   assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);

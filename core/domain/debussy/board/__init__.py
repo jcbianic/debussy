@@ -17,13 +17,16 @@ another brick, an extension):
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
+    boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
     rules.activity                               # how the board weighs its cards' activity (`first`, `late`): the board's, no cycle's
     rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
     rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
-    rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first); a card's (its board's first once undeclared)
+    rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first; none: refused); a card's (OFF once undeclared)
+    rules.cards.retype(facts, "idea"); rules.cards.retypes(facts)    # a type the card may take (its state on the new path), or why not
+    rules.cards.outcome("done"); rules.cards.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
     rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
     rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
     rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # what its journal takes; its orchestrator, briefed
@@ -97,10 +100,12 @@ from debussy.board.views import (
     MasterView,
     MoveView,
     NewBoard,
+    NewType,
     OptionView,
     Orchestration,
     OrchestratorView,
     Pending,
+    RetypeView,
     StateView,
     Synced,
     Unloaded,
@@ -175,10 +180,12 @@ __all__ = [
     "MasterView",
     "MoveView",
     "NewBoard",
+    "NewType",
     "OptionView",
     "Orchestration",
     "OrchestratorView",
     "Pending",
+    "RetypeView",
     "Rules",
     "StateView",
     "Synced",

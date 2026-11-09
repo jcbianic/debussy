@@ -109,6 +109,13 @@ def deposit(w, type, tmp_path, name, body="x"):
     return w.cards.deposit("1", type, f, ORCHESTRATOR)
 
 
+def deposit_set(w, type, tmp_path, *names):
+    fs = [tmp_path / n for n in names]
+    for f in fs:
+        f.write_text("x")
+    return w.cards.deposit_set("1", type, fs, ORCHESTRATOR)
+
+
 def decide(w, decision, option, note=""):
     return w.cards.decide("1", Decide(decision=decision, option=option, note=note), DIRECTOR)
 
@@ -161,8 +168,7 @@ def test_the_artifacts_are_filed_by_category_then_type_every_type_its_board_decl
 def test_a_decision_closes_a_version_and_the_next_deposit_opens_the_next(auto, tmp_path):
     deposit(auto, "framing", tmp_path, "cadrage.md")
     decide(auto, "framing", "revise", "Garde le tri actuel.")
-    deposit(auto, "framing", tmp_path, "cadrage.md")
-    deposit(auto, "framing", tmp_path, "annexe.md")
+    deposit_set(auto, "framing", tmp_path, "cadrage.md", "annexe.md")
     framing = shelves(auto)["framing"]
     assert [(v.n, [x.name for x in v.deposits], v.decision and v.decision.text) for v in framing.versions] == [
         (1, ["cadrage.md"], "Verdict de cadrage : Réviser"),
@@ -170,6 +176,23 @@ def test_a_decision_closes_a_version_and_the_next_deposit_opens_the_next(auto, t
     ]
     assert framing.versions[0].decision.note == "Garde le tri actuel." and framing.awaited  # its decision is awaited again
     assert framing.versions[1].deposits[0].actor_name == "card-1"  # a session by its name
+
+
+def test_each_deposit_is_a_version_with_or_without_a_decision_between_and_its_files_stay_together(auto, tmp_path):
+    deposit(auto, "framing", tmp_path, "v1.md")
+    deposit(auto, "framing", tmp_path, "v2.md")
+    deposit_set(auto, "framing", tmp_path, "gif.gif", "capture.png")
+    framing = shelves(auto)["framing"]
+    assert [(v.n, [x.name for x in v.deposits], v.decision) for v in framing.versions] == [
+        (1, ["v1.md"], None),
+        (2, ["v2.md"], None),
+        (3, ["gif.gif", "capture.png"], None),
+    ]
+
+
+def test_a_deposit_set_with_no_file_deposits_nothing(auto):
+    assert kind_of(lambda: auto.cards.deposit_set("1", "framing", [], ORCHESTRATOR)) == (Kind.INVALID, "FILE")
+    assert shelves(auto)["framing"].versions == []
 
 
 def test_what_a_card_awaits_says_since_when_and_on_which_deposits(auto, tmp_path):

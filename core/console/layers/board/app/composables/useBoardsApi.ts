@@ -19,6 +19,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** A message to the board's master, started by the first. */
   tell: (id: string, text: string) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
+  /** A card type asked of the board: its master is told to write it in the board's file. */
+  askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
   /** The path of the board's clone on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path } }),
   /** The board's clone made where it belongs, if it is not there (`git clone` of its repository). */

@@ -41,6 +41,15 @@ class GroupIssues(BaseModel):
     milestone: str = ""
 
 
+class NewType(BaseModel):
+    """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
+    it). The board's master writes it in the board's file from that."""
+
+    id: str = Field(min_length=1)
+    label: str = ""  # default: the id
+    brief: str = ""
+
+
 class Designate(BaseModel):
     """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
@@ -53,7 +62,8 @@ class StateView(View):
     start: bool = False  # where a card of the board is born
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
     when: str = ""  # what it takes to enter, in words; empty: nothing
-    end: bool = False  # an end state: a card there is done
+    end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
+    fold: bool = False  # the console shows its cards folded to a line by default
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -63,7 +73,8 @@ class StateView(View):
             start=s.id == x.start,
             sources=list(s.sources) if s.sources is not None else None,
             when=" et ".join(x.describe(c) for c in s.when),
-            end=s.end,
+            end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
+            fold=s.fold,
         )
 
 
@@ -72,6 +83,15 @@ class MoveView(View):
     board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
 
     state: str
+    label: str
+    refused: str = ""
+
+
+class RetypeView(View):
+    """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
+    (`model.Cycle.retype`); the console offers a refused one disabled, with its reason."""
+
+    type: str
     label: str
     refused: str = ""
 
@@ -160,22 +180,29 @@ class JournalKindView(View):
 
 
 class CardTypeView(View):
-    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal) and
-    the orchestrator it is given (None: none)."""
+    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
+    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    gives some of them in place of the board's."""
 
     id: str
     label: str
+    states: list[str] = []
+    birth: str = ""
+    sources: dict[str, list[str]] = {}
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: OrchestratorView | None = None
 
     @classmethod
-    def of(cls, t: d.CardType) -> CardTypeView:
+    def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
         o = t.orchestrator
         return cls(
             id=t.id,
             label=t.label,
+            states=list(t.states) or [s.id for s in x.states],
+            birth=x.birth(t),
+            sources={s: list(w) for s, w in t.sources},
             artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
@@ -321,7 +348,7 @@ class BoardView(View):
             start=x.cards.start,
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
-            types=[CardTypeView.of(y) for y in x.cards.types],
+            types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             activity=ActivityView.of(x.activity),

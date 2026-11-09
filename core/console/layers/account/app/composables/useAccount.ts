@@ -1,9 +1,9 @@
 // The account, for its page: read once when it opens (Claude Code is asked: no polling), then each act answers with the account as
-// it now is, so nothing is read twice.
+// it now is, so nothing is read twice. `immediate: false`: the caller reads it (`reload`) when it needs it (the header's popover).
 
-export function useAccount() {
+export function useAccount(o: { immediate?: boolean } = {}) {
   const api = useAccountApi();
-  const asyncData = useAsyncData("account", () => api.show());
+  const asyncData = useAsyncData("account", () => api.show(), { immediate: o.immediate ?? true });
   const { data: account, error, refresh } = asyncData;
   /** Why the account cannot be read (Claude Code does not answer, or the gateway), in words. */
   const unreadable = computed(() => (error.value ? errorText(error.value) : ""));

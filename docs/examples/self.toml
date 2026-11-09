@@ -33,13 +33,15 @@ when = { decision = "validation" }
 id = "delivered"
 label = "Livrée"
 from = ["landing"]
-end = true
+end = "success"
+fold = true
 
 [[states]]
 id = "closed"
 label = "Fermée"
 from = ["framing", "build", "validation", "landing"]
-end = true
+end = "success"
+fold = true
 
 # Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
 [activity]

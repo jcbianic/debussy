@@ -49,7 +49,7 @@ when = { decision = "check" }
 
 [[states]]
 id = "done"
-end = true
+end = "success"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
