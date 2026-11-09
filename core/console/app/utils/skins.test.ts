@@ -44,26 +44,39 @@ test("every skin is imported by the theme and declares the default skin's tokens
   }
 });
 
-test("every skin's text reads on what it is drawn on, in both modes (WCAG AA; 3:1 for a role's or a tint's colour)", () => {
-  const text = [
-    ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
-    ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
-    ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
-  ];
-  const marks = [
-    ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
-    ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
-  ];
-  for (const { id } of SKINS) {
-    for (const [mode, tokens] of Object.entries(skinModes(id).both)) {
-      for (const [pairs, least] of [[text, 4.5], [marks, 3]] as const) {
-        for (const [fg = "", bg = ""] of pairs) {
-          const ratio = contrast(tokens[`--sk-${fg}`] ?? "", tokens[`--sk-${bg}`] ?? "");
-          assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} is ${ratio.toFixed(2)}, under ${least}`);
-        }
-      }
+/** What the console draws on what: its text, and its marks (a role's colour, what is drawn on a tint, a border). */
+const TEXT = [
+  ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
+  ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
+  ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
+];
+const MARKS = [
+  ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
+  ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
+];
+
+/** Asserts that every pair reads at `least` at least, in both modes of the skin. */
+function assertReads(id: string, pairs: string[][], least: number) {
+  for (const [mode, tokens] of Object.entries(skinModes(id).both)) {
+    for (const [fg = "", bg = ""] of pairs) {
+      const ratio = contrast(tokens[`--sk-${fg}`] ?? "", tokens[`--sk-${bg}`] ?? "");
+      assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} is ${ratio.toFixed(2)}, under ${least}`);
     }
   }
+}
+
+test("every skin's text reads on what it is drawn on, in both modes (WCAG AA; 3:1 for a role's or a tint's colour)", () => {
+  for (const { id } of SKINS) {
+    assertReads(id, TEXT, 4.5);
+    assertReads(id, MARKS, 3);
+  }
+});
+
+test("the skin Contraste is made for it: its text at 7:1 (WCAG AAA), its marks at 4.5:1, its borders at 3:1", () => {
+  assert.ok(isSkin("contraste"));
+  assertReads("contraste", TEXT, 7);
+  assertReads("contraste", MARKS, 4.5);
+  assertReads("contraste", [["line2", "surface"], ["line2", "ground"]], 3);
 });
 
 test("only a known id is a skin", () => {

@@ -5,6 +5,7 @@ export const SKINS = [
   { id: "partition", label: "Partition", hint: "éditorial, calme" },
   { id: "nocturne", label: "Nocturne", hint: "chaud, tamisé, sombre d'abord" },
   { id: "estampe", label: "Estampe", hint: "encre sur papier, net" },
+  { id: "contraste", label: "Contraste", hint: "contraste fort (AAA), pour un écran projeté ou une pièce lumineuse" },
 ] as const;
 
 export type SkinId = (typeof SKINS)[number]["id"];
