@@ -2,9 +2,9 @@
 
 A run's `RunTrace` is what Claude Code reported: what it said on the way, the tools it called (with their outputs), the edits it made,
 how it was set up (`Init`: permission mode, tools, MCP servers) and how full its context was (`Usage`). `digest` adds the traces of a
-session's runs up into the `Trace` the brick answers: each run's words and tools, the files changed (as diffs), the skills used, the
-tools by name, the connectors and their calls, the context. The runner builds the traces (it knows the stream); `Sessions.trace`
-digests them."""
+session's runs up into the `Trace` the brick answers: each run's steps (its words and its tools, in order), the files changed (as
+diffs), the skills used, the tools by name, the connectors and their calls, the context. The runner builds the traces (it knows the
+stream); `Sessions.trace` digests them."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from debussy.session.views import (
     ToolView,
     Trace,
     TracedRun,
+    TraceStep,
     WorkspaceView,
 )
 
@@ -135,10 +136,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
     window = window or DEFAULT_WINDOW
     return Trace(
         session=session,
-        runs=[
-            TracedRun(id=r.id, n=r.n, says=list(t.says), tools=[ToolView.model_validate(c) for c in t.calls], order=t.order)
-            for r, t in runs
-        ],
+        runs=[TracedRun(id=r.id, n=r.n, steps=_steps(t)) for r, t in runs],
         workspace=workspace,
         changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
@@ -146,6 +144,18 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
         access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
         context=ContextView(used=used, window=window, model=model) if used else None,
     )
+
+
+def _steps(t: RunTrace) -> list[TraceStep]:
+    """A run's words and calls, interleaved as `order` says they came; what `order` does not cover follows, words then calls."""
+    say, call = iter(t.says), iter(t.calls)
+    steps: list[TraceStep] = []
+    for k in t.order:
+        if k == "s" and (s := next(say, None)) is not None:
+            steps.append(TraceStep(say=s))
+        elif k == "t" and (c := next(call, None)) is not None:
+            steps.append(TraceStep(tool=ToolView.model_validate(c)))
+    return [*steps, *(TraceStep(say=s) for s in say), *(TraceStep(tool=ToolView.model_validate(c)) for c in call)]
 
 
 def _cut(lines: list[str]) -> list[str]:

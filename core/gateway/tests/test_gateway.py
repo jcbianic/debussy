@@ -200,7 +200,7 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     light = c.get("/sessions/alpha").json()
     assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
     t = c.get("/sessions/alpha/trace").json()
-    assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
+    assert t["runs"][0]["steps"] == [{"say": "", "tool": {"name": "Read", "arg": "/w/a.py", "output": "42 lignes", "ok": True}}]
     assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
     assert t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x"} and t["workspace"]["cwd"] == "/w"
     assert c.get("/sessions/ghost/trace").status_code == 404

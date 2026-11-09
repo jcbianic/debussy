@@ -57,7 +57,9 @@ def test_skills_are_counted_with_the_runs_that_used_them():
 def test_tools_are_counted_by_name():
     d = digest([(1, tr(calls=(Call("Read", "a"), Call("Edit", "b"), Call("Read", "c"))))])
     assert d.access is not None and {t.name: t.uses for t in d.access.tools} == {"Read": 2, "Edit": 1}
-    assert [(r.n, [c.name for c in r.tools]) for r in d.runs] == [(1, ["Read", "Edit", "Read"])]
+    assert [(r.n, [s.tool.name for s in r.steps if s.tool]) for r in d.runs] == [
+        (1, ["Read", "Edit", "Read"])
+    ]  # no order: the calls in turn
 
 
 def test_connectors_are_the_servers_of_the_latest_init_with_their_calls():
@@ -83,6 +85,23 @@ def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goe
     assert d.context is not None and (d.context.window, d.context.model) == (DEFAULT_WINDOW, "claude-sonnet-y")
     d = digest([done, (2, tr(init=Init(mode="bypassPermissions")))])  # a run that used nothing changes nothing
     assert d.context is not None and (d.context.used, d.context.model) == (50_000, "claude-opus-x")
+
+
+def test_a_run_s_steps_are_its_words_and_calls_in_the_order_they_came():
+    t = tr(says=("je lis", "je corrige"), calls=(Call("Read", "/w/a.py", "42 lignes"), Call("Edit", "/w/a.py", ok=False)), order="stst")
+    (run,) = digest([(1, t)]).runs
+    assert [(s.say, s.tool.name if s.tool else None) for s in run.steps] == [
+        ("je lis", None),
+        ("", "Read"),
+        ("je corrige", None),
+        ("", "Edit"),
+    ]
+    assert run.steps[1].tool is not None and (run.steps[1].tool.output, run.steps[3].tool and run.steps[3].tool.ok) == ("42 lignes", False)
+
+
+def test_what_the_order_does_not_cover_follows_words_then_calls():
+    (run,) = digest([(1, tr(says=("un", "deux"), calls=(Call("Bash", "ls"),), order="t"))]).runs
+    assert [s.say or (s.tool and s.tool.name) for s in run.steps] == ["Bash", "un", "deux"]
 
 
 def test_nothing_traced_digests_to_nothing():

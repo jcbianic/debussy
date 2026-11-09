@@ -435,7 +435,7 @@ def test_get_reads_no_stream_trace_does(world):
     world.agent.observe = watching
     world.sessions.get("alpha")
     assert seen == []  # cheap: the ledger only
-    assert world.sessions.trace("alpha").runs[0].tools[0].name == "Read" and seen == [t.run]
+    assert (step := world.sessions.trace("alpha").runs[0].steps[0]).tool is not None and step.tool.name == "Read" and seen == [t.run]
 
 
 def test_trace_is_read_with_the_lock_released(world):
@@ -495,9 +495,9 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
 
     d = world.sessions.trace("alpha")
     assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
-    assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
-    assert d.runs[0].order == "stt"  # what it said, then its two calls, as they happened
-    assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
+    steps = [(s.say, s.tool and (s.tool.name, s.tool.output)) for s in d.runs[0].steps]
+    assert steps == [("je lis", None), ("", ("Skill", "")), ("", ("Read", "42 lignes"))]  # what it said, then its calls, as they came
+    assert [s.tool.name for s in d.runs[1].steps if s.tool] == ["mcp__github__get_me"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
         "/w/a.py": ("edit", 1, 1, 1),
         "/w/new.py": ("write", 2, 0, 2),

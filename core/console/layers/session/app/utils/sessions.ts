@@ -21,6 +21,7 @@ export type Detail = Schemas["Detail"];
 /** What its runs did (`GET /sessions/{key}/trace`): dearer, read again while a run goes. */
 export type Trace = Schemas["Trace"];
 export type TracedRun = Schemas["TracedRun"];
+export type TraceStep = Schemas["TraceStep"];
 export type Capacity = Schemas["Capacity"];
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];

@@ -205,15 +205,19 @@ class ContextView(View):
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
 
 
+class TraceStep(View):
+    """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
+
+    say: str = ""
+    tool: ToolView | None = None
+
+
 class TracedRun(View):
-    """What one run did on the way: what it said, and the tools it called (with what they answered). `order` interleaves them as they
-    happened: a letter each, `s` the next of `says`, `t` the next of `tools`."""
+    """What one run did on the way, in the order it happened: what it said, and the tools it called."""
 
     id: str
     n: int
-    says: list[str]
-    tools: list[ToolView]
-    order: str = ""
+    steps: list[TraceStep]
 
 
 class Trace(View):

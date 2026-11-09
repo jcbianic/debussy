@@ -238,24 +238,25 @@ test("a message sent from the detail page is answered by a new run", async () =>
   assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
 
-test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
+test("what every run did is folded beside the agent, and unfolds on a click: its words and its tools, in order", async () => {
   await page.goto(`${BASE}/sessions/demo`);
-  const all = page.locator("[data-test=tools]");
+  const all = page.locator("[data-test=work]");
   await all.first().waitFor();
-  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own tools, not only the latest
-  const tools = all.last();
-  assert.match(await tools.innerText(), /5 appels d'outils/);
-  assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
-  assert.equal(await tools.locator("[data-test=tool]").count(), 0);
-  await tools.getByRole("button", { name: /5 appels d'outils/ }).click();
-  assert.equal(await tools.locator("[data-test=tool]").count(), 5);
-  await tools.locator("[data-test=tool]").first().getByRole("button").click();
-  await tools.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
-  await tools.getByText("contenu de notes.md").waitFor();   // and what it answered
-  const bash = tools.locator("[data-test=tool]").last();
-  assert.match(await bash.innerText(), /échec/);   // a failed call says so
+  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own steps, not only the latest
+  const work = all.last();
+  assert.match(await work.textContent(), /1 remarque · 5 outils · 1 échec/);
+  assert.match(await work.textContent(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
+  assert.equal(await work.locator("[data-test=tool]").count(), 0);
+  await work.getByRole("button", { name: /Travail/ }).click();
+  assert.equal(await work.locator("[data-test=tool]").count(), 5);
+  await work.getByText(/^Je lis : /).waitFor();   // what it said on the way, before its tools
+  await work.locator("[data-test=tool]").first().getByRole("button").click();
+  await work.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+  await work.getByText("contenu de notes.md").waitFor();   // and what it answered
+  const bash = work.locator("[data-test=tool]").last();
+  assert.match(await bash.textContent(), /échec/);   // a failed call says so
   await bash.getByRole("button").first().click();
-  await tools.getByText("boom").waitFor();
+  await work.getByText("boom").waitFor();
 });
 
 test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
@@ -1035,7 +1036,7 @@ test("the instance's sessions, one per subject, start from its page and are held
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
   const first = await atSession("instance");
-  await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
+  await said("Réponse à : Tu es la session de l'instance « Démo »").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
