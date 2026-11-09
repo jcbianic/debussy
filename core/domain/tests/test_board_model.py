@@ -630,6 +630,12 @@ def test_who_may_write_the_answer_to_a_waiting_line_says_whether_it_waits_for_th
     assert [(k.id, k.by) for k in d.cards.types[0].answering("question")] == [("answer", "director"), ("advice", "session")]
 
 
+def test_a_kind_that_answers_is_not_written_on_its_own_it_names_the_line_it_answers():
+    d = m.parse(minimal(ASKING))
+    assert [k.id for k in d.cards.writable(asking(), "director")] == ["phase"]  # « Réponse » waits for a line to answer
+    assert [k.id for k in d.cards.writable(asking(), "session")] == ["question", "phase"]
+
+
 def test_the_kinds_that_take_part_in_an_answer_are_the_ones_a_journal_is_read_for():
     assert m.parse(minimal(ASKING)).cards.weighed == ("advice", "answer", "question")
     assert m.parse(minimal(TYPE + '[[types.journal]]\nid = "phase"\n')).cards.weighed == ()

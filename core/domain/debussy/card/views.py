@@ -424,7 +424,7 @@ class CardDetail(View):
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
     stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
-    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
+    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []

@@ -534,8 +534,9 @@ class Cycle:
         return x, o
 
     def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:
-        """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
-        return tuple(k for k in self.type_of(f).journal if may_write(k, author))
+        """The kinds of line a caller of this kind may write to the card's journal on its own, in the order its type declares them: a
+        kind that answers another names the line it answers (`waiting` says which, and with what the Director may answer it)."""
+        return tuple(k for k in self.type_of(f).journal if may_write(k, author) and not k.answers)
 
     def allow_write(self, f: Facts, kind: str, author: str, to: int = 0) -> JournalKind:
         """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own

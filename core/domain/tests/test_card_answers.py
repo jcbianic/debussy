@@ -126,6 +126,7 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
         "director",
         [("answer", "Réponse du Directeur", "director", "question")],
     )
+    assert [k.id for k in d.writable] == ["phase"]  # an answer is written through the line it answers, not on its own
     assert (d.activity.word, d.activity.since) == ("awaits", q.at)  # its orchestrator runs: the Director comes first
     assert (placed(ask, c).activity.word, placed(ask, c).activity.since) == ("awaits", q.at)  # the board draws the same word
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
