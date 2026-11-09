@@ -9,7 +9,8 @@ export function useCard(id: Ref<string>) {
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
-  const archive = () => run(async () => { await api.archive(id.value); await navigateTo("/cards"); });
+  /** Archived, the page leads back to where the card is seen: its board, or the cards. */
+  const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : "/cards"; await api.archive(id.value); await navigateTo(home); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);

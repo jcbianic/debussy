@@ -87,7 +87,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  assert.equal(await page.locator("#rail nav a").count(), 4);   // the Session brick, the Board brick, the Card brick, then the instance
+  // the sessions, the cards, then the instance; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Démo"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -527,31 +528,35 @@ test("the instance's page says which Debussy runs, for which instance, and check
 // ---- the Card brick
 
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
+const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
 test("the cards page is empty at first and reached from the sidebar", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.locator("#rail nav a", { hasText: "Cartes" }).click();
   await page.waitForURL("**/cards");
   await page.getByText("Aucune carte.").waitFor();
-  assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Cartes");
+  assert.equal(await crumbs().innerText(), "Cartes");
+  assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // a card is created in its board, not here
 });
 
-test("creating a card lands on its page: what is asked, its state as a plain word, its journal", async () => {
-  await page.click("[data-test=new-card]");
-  assert.equal(await page.locator("button:has-text('Créer')").isDisabled(), true);   // the title is the only required field
-  await page.fill("[data-test=new-card-title]", "Le tableau des cartes");
-  await page.fill("[data-test=new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
-  await page.getByText("Plus d'options").click();
-  await page.fill("[data-test=new-card-board]", "self");
-  await page.fill("[data-test=new-card-state]", "cadrage");
-  await page.click("button:has-text('Créer')");
-  await page.waitForURL("**/cards/1");
-  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();   // the card's page is drawn, the form is gone
+test("a card is created in its board and seen there: what is asked, its state as a plain word, its journal", async () => {
+  await page.locator("#rail nav a[data-test=nav-board-self]").click();
+  await page.waitForURL(/\/boards\/self$/);
+  await page.click("[data-test=board-new-card]");
+  assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);   // the title is the only required field
+  await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
+  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-lane-cadrage] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
+  await page.waitForURL("**/boards/self/cards/1");
+  await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
-  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
-  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Cartes\s+1/);
+  await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
+  assert.match(await crumbs().innerText(), /self\s+1/);
+  await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
 test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
@@ -572,26 +577,45 @@ test("the sessions a card owns are in its rail", async () => {
   await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
 });
 
-test("the list shows the cards; a card is archived in two steps, leaves the list and keeps its page", async () => {
+test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
-  await page.click("[data-test=new-card]");
-  await page.fill("[data-test=new-card-title]", "Une carte de trop");
-  await page.click("button:has-text('Créer')");
-  await page.waitForURL("**/cards/2");
+  await cardRow("Le tableau des cartes").locator("a").click();
+  await page.waitForURL("**/boards/self/cards/1");
+  await page.goto(`${BASE}/boards/self`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
+  await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
   await page.click("[data-test=card-archive]");
   await page.click("[data-test=card-archive-confirm]");
-  await page.waitForURL("**/cards");
-  await cardRow("Le tableau des cartes").waitFor();
-  assert.equal(await cardRow("Une carte de trop").count(), 0);
+  await page.waitForURL(/\/boards\/self$/);
+  await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
+  await page.goto(`${BASE}/cards`);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
-  await page.goto(`${BASE}/cards/2`);   // kept: its page says it is archived, and its journal says who did it
+  await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
+  await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
   assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
   assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
+});
+
+test("a card with no board is seen among the cards, and archived leads back to them", async () => {
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte sans board" }),
+  });
+  assert.equal(r.status, 201);
+  const { id } = await r.json();
+  await page.goto(`${BASE}/cards/${id}`);
+  await page.locator("[data-test=card-meta]", { hasText: "sans board" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
+  await page.click("[data-test=card-archive]");
+  await page.click("[data-test=card-archive-confirm]");
+  await page.waitForURL(/\/cards$/);
 });
 
 // ---- the Board brick
@@ -600,10 +624,10 @@ const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: t
 // A refusal the test asks for reaches the browser as a failed request: it is taken off the errors, once.
 const expected = (status) => { const i = errors.findIndex((e) => e.includes(`status of ${status}`)); if (i >= 0) errors.splice(i, 1); };
 
-test("the boards page lists the instance's boards, says which files are none, and searches", async () => {
-  await page.goto(`${BASE}/cards`);
-  await page.locator("#rail nav a", { hasText: "Boards" }).click();
-  await page.waitForURL("**/boards");
+test("the boards are a page of the instance: it lists them, says which files are none, and searches", async () => {
+  await page.goto(`${BASE}/instance`);
+  await page.click("[data-test=instance-boards-link]");
+  await page.waitForURL("**/instance/boards");
   await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
   assert.match(await page.locator("[data-test=board-row]").innerText(), /self\s+Auto-amélioration\s+Cadrage → En revue/);
   assert.match(await page.locator("[data-test=board-unloaded]").innerText(), /brouillon\.toml\s+— .*au moins un état/);
@@ -611,6 +635,21 @@ test("the boards page lists the instance's boards, says which files are none, an
   await page.getByText("Aucun board ne correspond.").waitFor();
   await page.fill("[data-test=board-search]", "AUTO");
   await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
+  assert.match(await crumbs().innerText(), /Instance\s+Boards/);
+});
+
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, the whole width", async () => {
+  await page.locator("[data-test=board-row] td", { hasText: "Cadrage" }).click();
+  await page.waitForURL("**/instance/boards/self");
+  await page.locator("[data-test=board-editor]").waitFor();
+  await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();
+  await page.waitForURL(/\/boards\/self$/);
+  await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
+  await page.locator("[data-test=board-columns]").waitFor();
+  assert.equal(await page.locator("[data-test=board-rules]").count(), 0);   // no rail on the cards
+  await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/self");
+  await page.goto(`${BASE}/instance/boards`);
 });
 
 test("asking for a board starts its author session in the instance's repository, and the board is pending", async () => {
@@ -622,26 +661,33 @@ test("asking for a board starts its author session in the instance's repository,
   await page.click("button:has-text('Demander')");
   await page.waitForURL("**/sessions/author-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
-  await page.goto(`${BASE}/boards`);
+  await page.goto(`${BASE}/instance/boards`);
   assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— la session\s+author-flux\s+écrit son fichier/);
 });
 
-test("once its file is written, the pass registers the board: the starter's columns, empty", async () => {
+test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
   // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
   writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
     + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
-  await page.waitForURL("**/boards/flux");
+  await page.waitForURL("**/instance/boards/flux");
+  await page.locator("[data-test=board-editor]").waitFor();
+  await crumbs().locator("[aria-current=page]", { hasText: "flux" }).waitFor();
+  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+flux/);
+  await page.locator("[data-test=board-sessions] a", { hasText: "author-flux" }).waitFor();   // the session that configured it
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
+  await page.waitForURL(/\/boards\/flux$/);
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
+  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
-  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Boards\s+flux/);
 });
 
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
-  await page.fill("[data-test=board-add-title]", "Une carte du flux");
-  await page.click("[data-test=board-add]");
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
+  await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
   assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
@@ -651,8 +697,9 @@ test("a card is put on the board in its first state, and moved to the states its
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
 });
 
-test("the definition is edited on the page: a mistake is refused with its place, a valid one reshapes the board", async () => {
-  await page.locator("[data-test=board-view] button", { hasText: "Définition" }).click();
+test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
+  await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/flux");
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["nowhere"]\n');
@@ -669,7 +716,9 @@ test("the definition is edited on the page: a mistake is refused with its place,
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
-  await page.locator("[data-test=board-view] button", { hasText: "Cartes" }).click();
+  await page.click("[data-test=board-open]");
+  await page.waitForURL(/\/boards\/flux$/);
+  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Tout" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
@@ -683,7 +732,8 @@ test("a move the board refuses is offered disabled, with its reason, and the car
   assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
 });
 
-test("the board's master is started by a first message from the rail", async () => {
+test("the board's master is started by a first message from the rail of its configuration", async () => {
+  await page.click("[data-test=board-configure]");
   await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
@@ -692,8 +742,10 @@ test("the board's master is started by a first message from the rail", async () 
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("an unknown board says so", async () => {
+test("an unknown board says so, on its cards and on its configuration", async () => {
   await page.goto(`${BASE}/boards/absent`);
+  await page.getByText("Board introuvable : absent").waitFor();
+  await page.goto(`${BASE}/instance/boards/absent`);
   await page.getByText("Board introuvable : absent").waitFor();
 });
 

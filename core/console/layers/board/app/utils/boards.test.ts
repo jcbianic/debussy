@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardDetail, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardCanMove, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
 const BOARD: BoardView = {
@@ -42,4 +42,13 @@ test("the draft is the file's text, or the active definition when there is no fi
   const d = (status: "same" | "missing"): BoardDetail => ({ board: BOARD, definition: "ACTIVE", file: { path: "", status, problem: "", text: status === "same" ? "FILE" : "" }, master: null, sessions: [] });
   assert.equal(boardDraft(d("same")), "FILE");
   assert.equal(boardDraft(d("missing")), "ACTIVE");
+});
+
+test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
+  assert.equal(boardPath("a b"), "/boards/a%20b");
+  assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
+  assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
+  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
+  assert.deepEqual(boardNavItems([]), []);
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
 });

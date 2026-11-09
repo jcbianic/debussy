@@ -109,6 +109,15 @@ leur `from`, et le refus le dit (`… ; hors du board, une carte revient d'abord
 **A4. Une carte posée sur un board encore en création** est refusée en le disant (la session d'auteur qui l'écrit), et non par un
 simple « pas de board ».
 
+## Amendement (2026-11-09, le Directeur : « le board est une sous-page de l'instance »)
+
+**A5. Dans la console, un board a deux pages, et une carte se crée et se voit dans son board.** Ses cartes (`/boards/<id>`), que son
+entrée de la barre latérale ouvre (un board défini, une entrée : la plupart des instances n'en ont qu'un), sur toute la largeur, sans
+rail ; une carte y est posée (« Nouvelle carte ») et s'y voit (`/boards/<id>/cards/<n>`, l'entrée du board restant la page courante).
+La liste des boards et la configuration de chacun sont des pages de l'instance (`/instance/boards`, `/instance/boards/<id>` : sa
+définition, et dans le rail ses états, son master et les sessions qui le configurent). La liste des cartes n'en crée plus ; elle
+deviendra l'exploration des types de carte, quand ils seront conçus. Une carte sans board reste vue parmi les cartes.
+
 ## Options écartées
 
 - **YAML** : il faudrait une dépendance (ou le lecteur maison de `main`, un sous-ensemble à maintenir) pour un format plus ambigu.

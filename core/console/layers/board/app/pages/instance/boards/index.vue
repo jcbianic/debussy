@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Orchestrator: the boards. Their table (by id), a search in the id and the name, a way to ask for one (an author session writes its file:
-// one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason. It alone
-// speaks to the brick's composables; the board/ components show.
-definePageMeta({ crumbs: [{ label: "Boards" }] });
+// Orchestrator: the instance's boards, one of its pages (each board defined has its own page and its entry in the sidebar). Their table
+// (by id; a row opens the board's configuration), a search in the id and the name, a way to ask for one (an author session writes its
+// file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
+// It alone speaks to the brick's composables; the board/ components show.
+definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
 useHead({ title: "Boards · Debussy" });
 
 const query = ref("");
@@ -14,6 +15,7 @@ async function create() {
   const session = await creation.submit();
   if (session !== null) await navigateTo(`/sessions/${encodeURIComponent(session)}`);
 }
+const configure = (id: string) => navigateTo(boardConfigPath(id));
 </script>
 
 <template>
@@ -28,7 +30,7 @@ async function create() {
     <template v-else-if="data">
       <BaseToolbar><BaseSearch v-model="query" label="Chercher un board" placeholder="id ou nom" data-test="board-search" /></BaseToolbar>
       <BaseEmpty v-if="!boards.length">{{ query.trim() ? "Aucun board ne correspond." : "Aucun board." }}</BaseEmpty>
-      <BoardTable v-else :boards="boards" />
+      <BoardTable v-else :boards="boards" @select="configure" />
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
         <h2>En création</h2>
         <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
