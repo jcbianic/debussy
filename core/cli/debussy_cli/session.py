@@ -124,7 +124,7 @@ def trace(name: Name = "", as_json: Json = False) -> None:
     def text(t: Trace) -> str:
         w = t.workspace
         lines = [f"workspace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
-        lines += [f"run {r.n} " + (", ".join(c.name for c in r.tools) or "-") for r in t.runs]
+        lines += [f"run {r.n} " + (", ".join(s.tool.name for s in r.steps if s.tool) or "-") for r in t.runs]
         lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
         lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in t.skills]
         lines += [f"connector {k.name} {k.status} x{k.calls}" for k in t.connectors]

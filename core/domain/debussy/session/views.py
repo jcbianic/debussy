@@ -255,13 +255,19 @@ class ContextView(View):
     level: Literal["ok", "warn", "bad"] = "ok"
 
 
+class TraceStep(View):
+    """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
+
+    say: str = ""
+    tool: ToolView | None = None
+
+
 class TracedRun(View):
-    """What one run did on the way: what it said, and the tools it called (with what they answered)."""
+    """What one run did on the way, in the order it happened: what it said, and the tools it called."""
 
     id: str
     n: int
-    says: list[str]
-    tools: list[ToolView]
+    steps: list[TraceStep]
 
 
 class Trace(View):
