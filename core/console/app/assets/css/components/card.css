@@ -30,7 +30,7 @@
 .card-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-tabs { display: flex; flex-direction: column; gap: 14px; }
 .card-tabs ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .card-tab { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .card-tab > svg, .card-tab > span:first-child { flex: none; width: 15px; height: 15px; }
 .card-tab:hover { background: var(--sk-surface); color: var(--sk-ink); }
@@ -43,7 +43,7 @@
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
-.card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: 99px; color: var(--sk-accent); font-size: 12px; }
+.card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
 @media (max-width: 900px) {
   .card-course { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -55,7 +55,7 @@
 
 /* CardVersions: a type's versions, the newest open; each deposit drawn (an image, a text as it is) and named. */
 .card-versions { display: flex; flex-direction: column; gap: 10px; }
-.card-version { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-version { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .card-version:not([open]) { background: transparent; }
 .card-version[open] > * + * { margin-top: 10px; }
 .card-version__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; list-style: none; }
@@ -73,7 +73,7 @@
 .card-questionnaire { display: flex; flex-direction: column; gap: 14px; }
 .card-questions { display: flex; flex-direction: column; gap: 10px; }
 .card-questions__head { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
-.card-question { display: flex; flex-direction: column; gap: 8px; max-width: 78ch; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-question { display: flex; flex-direction: column; gap: 8px; max-width: 78ch; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .card-question[data-open] { border-left: 4px solid var(--sk-human); }
 .card-question h3 { margin: 0; font-size: 14.5px; }
 .card-question__context, .card-question__why { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
@@ -93,7 +93,7 @@
 /* CardJournal: by day, the newest first; a line per fact (its hour, its icon, who and what, the state the card was at), the Director's
    lines tinted as a person's, a decision's note quoted. In a rail, the state goes under the line. */
 .card-journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
-.card-journal__day h3 { margin: 0; padding: 4px 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.card-journal__day h3 { margin: 0; padding: 4px 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
 .card-journal__day ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .card-line { display: grid; grid-template-columns: 42px 22px minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
 .card-line time { color: var(--sk-ink2); font: 500 12px/22px var(--sk-font-mono); }

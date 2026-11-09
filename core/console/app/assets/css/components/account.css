@@ -22,7 +22,7 @@
 
 /* AccountQuotaCard: in the header beside the machine's card, the quota at a glance; dimmed when stale; on a narrow screen, its icon
    and the dot of its level. */
-.quota-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); text-decoration: none; }
+.quota-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); text-decoration: none; }
 button.quota-card { cursor: pointer; }
 .quota-card:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .quota-card[data-stale] { opacity: .6; }
