@@ -1,0 +1,14 @@
+/* What belongs to the account alone (layers/account/app/components/account/); the rest comes from the base components (base.css). */
+
+/* AccountLogin: under the facts, how to log in, then the address and the code. */
+.account-login { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
+.account-login h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.account-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
+.account-login > .segmented { justify-self: start; }
+.account-steps { display: grid; gap: 6px; margin: 0; padding-left: 20px; list-style: decimal; color: var(--sk-ink); font-size: 13.5px; line-height: 1.55; }
+.account-link { color: var(--sk-ink); font-weight: 600; }
+.account-link:hover { text-underline-offset: 3px; }
+.account-code { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* AccountLogout: the header's button, then its confirmation. */
+.account-logout { display: flex; flex-wrap: wrap; gap: 8px; }

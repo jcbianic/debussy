@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
 // `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -937,6 +937,25 @@ test("a definition changed is announced with its fields, and the restart from th
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("the account, reached from the sidebar's foot, is shown, logged out, and logged in again with the code its page gives", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
+  // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
+  for (let i = 0; i < 150 && (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
+  await page.click("[data-test=account-logout]");
+  await page.click("[data-test=account-logout-confirm]");
+  await page.locator("[data-test=account-verdict]", { hasText: "Non connecté" }).waitFor();
+  await page.click("[data-test=account-login-start]");
+  assert.equal(await page.locator("[data-test=account-login-url]").getAttribute("href"), "https://claude.example/oauth/authorize?e2e=1");
+  await page.locator("[data-test=account-login-code]").fill("le-code");
+  await page.click("[data-test=account-login-send]");
+  await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

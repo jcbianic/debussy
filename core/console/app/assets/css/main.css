@@ -3,7 +3,8 @@
      theme/       the tokens: a skin = a file theme/skins/<id>.css (the --sk-* tokens of both modes), its @import below and its
                   entry in app/utils/skins.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
      components/  the classes the components use: the shell (shell, rail, topbar, page), the base components (base.css),
-                  then a file per brick for what belongs to it alone (session.css, board.css, card.css), and the instance's (instance.css). */
+                  then a file per brick for what belongs to it alone (session.css, board.css, card.css), the instance's (instance.css) and the
+                  account's (account.css). */
 @import "tailwindcss";
 @import "@nuxt/ui";
 
@@ -23,3 +24,4 @@
 @import "./components/card.css";
 @import "./components/host.css";
 @import "./components/instance.css";
+@import "./components/account.css";
