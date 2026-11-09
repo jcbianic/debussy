@@ -164,7 +164,9 @@ class Orchestration(View):
 
 
 class BoardView(View):
-    """A board: who made it and when, and its active definition as the core reads it."""
+    """A board: who made it and when, and its active definition as the core reads it; or, when that definition no longer reads
+    (Debussy's grammar changed since it was adopted), why (`problem`), with nothing of it but its name: no state, no column, no type,
+    until its file is repaired."""
 
     id: str
     name: str
@@ -180,6 +182,22 @@ class BoardView(View):
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
+    problem: str = ""  # why its active definition no longer reads; empty: it reads
+
+    @classmethod
+    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str]) -> BoardView:
+        return cls(
+            id=b.id,
+            name=b.name,
+            created_at=b.created_at,
+            updated_at=b.updated_at,
+            requester=key(b.requester),
+            requester_name=shown(b.requester, names),
+            start="",
+            states=[],
+            columns=[],
+            problem=problem,
+        )
 
     @classmethod
     def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
@@ -212,8 +230,8 @@ class CloneView(View):
 
 
 class FileView(View):
-    """The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the
-    board stays on its active definition; `problem` says why), `missing`."""
+    """The board's file beside its active definition: `same` (with a `problem` when that definition no longer reads), `changed`
+    (valid, adopted at the engine's next pass), `invalid` (the board stays on its active definition; `problem` says why), `missing`."""
 
     path: str
     status: FileStatus
