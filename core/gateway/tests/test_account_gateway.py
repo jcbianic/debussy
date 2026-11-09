@@ -65,3 +65,15 @@ def test_the_quota_read_cheaply_then_probed(world):
     }
     assert c.post("/account/quota/probe", json={"force": True}).json()["probed_at"] != q["probed_at"]
     assert c.get("/account/quota").json()["reading"]["source"] == "probe"
+
+
+def test_the_quota_s_history(world):
+    c = client(world)
+    assert c.get("/account/quota/history").json()["series"] == []
+    world.claude(quota={"status": "allowed", "rateLimitType": "five_hour", "utilization": 0.25, "resetsAt": 1794236400})
+    c.post("/account/quota/probe", json={})
+    world.debussy.sweep()
+    h = c.get("/account/quota/history", params={"period": "30d"}).json()
+    assert h["period"] == "30d" and h["step"] == 3600 and h["series"][0]["kind"] == "five_hour"
+    assert h["series"][0]["points"][0]["used"] == 0.25 and h["series"][0]["points"][0]["restarted"] is False
+    assert c.get("/account/quota/history", params={"period": "1y"}).status_code == 422
