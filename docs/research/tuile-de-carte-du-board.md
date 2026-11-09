@@ -12,6 +12,10 @@ lignes, dont 116 de script) et ce qui la nourrit : `app/utils/cards.ts` (`tileMe
 
 **Mots** : en v4, l'*étape* (`step`) ; en v5, l'**état** d'une carte, un mot du board (le glossaire écarte « étape » pour la v5).
 
+**Exemples** : les états, artefacts et décisions cités ici (et ceux de la maquette) viennent de `docs/examples/self.toml`, l'exemple de
+board du dépôt. Ils illustrent ; ils ne disent rien des boards d'une instance, que le core ne voit pas. La tuile et l'activité ne
+supposent aucune politique de board : ni qui fusionne, ni quand une carte atterrit, ni ce qu'un orchestrateur fait de son temps.
+
 **Décisions du Directeur** (2026-11-09, ses réponses au § 8), reprises dans l'ADR 0022 et le glossaire (**Activity**, **Progress**,
 **Late**, **Relaunch**, **End state**) :
 
@@ -205,7 +209,7 @@ une seule façon de dire où en est une carte.
 l'orchestrateur s'est arrêté : les deux seraient « à l'arrêt », un mensonge (P3). Le temps total s'arrête aussi à l'entrée dans un état
 de fin.
 
-**On ne peut pas le déduire.** Un état que nul `from` ne cite n'est pas forcément final : dans `docs/examples/self.toml`, `framing` n'a
+**On ne peut pas le déduire.** Un état que nul `from` ne cite n'est pas forcément final : dans l'exemple du dépôt, `framing` n'a
 pas de `from`, donc on y entre de partout, y compris de `delivered`.
 
 **Proposition.** Un drapeau par état, symétrique de `start` : `end = true` (« une carte qui y entre a fini »), zéro, un ou plusieurs
@@ -234,10 +238,11 @@ carte en profite (« à Construction depuis 2 h »).
 
 ### 5.3 Session : ce que fait et coûte l'arbre d'une session
 
-**Besoin.** L'orchestrateur délègue à des sessions qu'il crée (l'exemple self : `debussy session tell --create … : elles
-t'appartiennent`) ; leur owner est l'orchestrateur, pas la carte. Or rien ne réveille un owner quand sa sous-session finit : un
-orchestrateur peut se reposer pendant que ses sous-sessions travaillent. Sans regarder l'arbre, la tuile dirait « à l'arrêt » une carte
-qui travaille (P3), et son coût ne compterait que l'orchestrateur.
+**Besoin.** Une session qu'une autre crée lui appartient par défaut (**Owner**) : ce qu'un orchestrateur délègue appartient à
+l'orchestrateur, pas à la carte. Et depuis que la fin d'un run d'une sous-session réveille son owner (#230), une session qui délègue
+peut terminer son run et se reposer pendant que ses sous-sessions travaillent. Sans regarder l'arbre, la tuile dirait « à l'arrêt » une
+carte qui travaille (P3), et son coût ne compterait que l'orchestrateur. Le core n'a pas à savoir comment un board fait travailler ses
+orchestrateurs : il regarde les sessions de la carte et leurs arbres, quelles qu'elles soient.
 
 **Proposition**, deux ajouts génériques à la brique Session (elle ne nomme toujours aucune brique au-dessus : un owner reste une clé
 opaque, ADR 0016) :
@@ -292,8 +297,9 @@ Plus tard, quand un board le demandera :
   attendre le Directeur que les décisions du board ; une question libre (`question`, puis `answer` dite à l'orchestrateur comme une
   décision, ADR 0021 D7) ferait passer la carte en `awaits` avec « Répondre ». Aujourd'hui, une décision à note (« Réviser le cadrage »)
   couvre l'essentiel ; à introduire au premier besoin.
-- **L'artefact-lien.** La PR que le Directeur fusionne à la main (étape 6 de l'orchestrateur de l'exemple self) mériterait son lien sur
-  la tuile, comme `publishPr` en v4. L'ADR 0021 l'attend « à sa deuxième utilisation » ; la tuile en serait une.
+- **L'artefact-lien.** Un lien qu'un orchestrateur veut montrer (une PR, par exemple) mériterait sa place sur la tuile, comme
+  `publishPr` en v4. L'ADR 0021 l'attend « à sa deuxième utilisation » ; la tuile en serait une. Ce qu'un board en fait (qui fusionne,
+  quand) reste l'affaire de l'instance.
 
 Ces lignes de journal sont lues par le core (l'activité), donc des genres du core, pas des genres qu'un board déclare (#165).
 

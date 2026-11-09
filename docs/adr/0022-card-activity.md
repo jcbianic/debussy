@@ -35,11 +35,13 @@ carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit
 
 Le premier qui tient l'emporte : `done`, puis `awaits` et `failed` dans l'ordre que dit son board (D3), puis `running`, `queued`,
 `unstarted`, `idle`, `manual`. Une décision attendue qu'une session peut prendre ne fait pas `awaits` : l'orchestrateur peut la
-prendre. Aucun nom d'état n'entre dans le calcul : la v5 ne connaît pas les états, elle connaît l'orchestrateur et ce qu'on attend.
+prendre. Aucun nom d'état n'entre dans le calcul, ni rien de ce qu'un board fait faire à ses orchestrateurs : la v5 ne connaît pas
+les états, elle connaît les sessions de la carte et ce qu'on attend d'elle.
 
 **D2. Le board déclare ses états de fin** (le Directeur, 2026-11-09 : « l'état de fin est également défini dans le board »). Un état
 porte `end = true` : une carte qui y entre a fini (`done`), quoi que fassent ses sessions. Zéro, un ou plusieurs par board. On ne le
-déduit pas des `from` : un état sans `from` s'entre de partout, y compris d'un état de fin (`framing` dans `docs/examples/self.toml`).
+déduit pas des `from` : un état sans `from` s'entre de partout, y compris d'un état de fin (`framing` dans l'exemple du dépôt,
+`docs/examples/self.toml`).
 
 **D3. Le board déclare le seuil d'attente et l'ordre entre « à toi » et « en échec »** (le Directeur, 2026-11-09 : « le seuil
 d'attente doit être défini dans le board. L'ordre de priorité entre à toi et en échec aussi »). Une section facultative :
@@ -52,8 +54,9 @@ Une carte **en retard** est une carte `awaits` depuis plus de `late` minutes ; l
 horloge. Sans `late`, une carte n'est jamais en retard : le core ne fixe aucun seuil.
 
 **D4. On compte toutes les sessions de la carte, et leurs arbres** (le Directeur, 2026-11-09 : « On compte toutes les sessions »).
-L'orchestrateur délègue à des sous-sessions qu'il possède, et rien ne le réveille quand l'une finit : sans leurs arbres, une carte au
-travail paraîtrait à l'arrêt et son coût ne compterait que l'orchestrateur. La brique Session lit, pour plusieurs owners en une fois
+Ce qu'un orchestrateur délègue lui appartient, pas à la carte ; et depuis que la fin d'un run d'une sous-session réveille son owner
+(ADR 0015, la sous-session), une session qui délègue se repose pendant que ses sous-sessions travaillent : sans leurs arbres, une
+carte au travail paraîtrait à l'arrêt et son coût ne compterait que l'orchestrateur. La brique Session lit, pour plusieurs owners en une fois
 (`owners`), les sessions de chacun et, pour chaque session, ce que fait et coûte son arbre (ses sessions dans un run, son coût, elle
 comprise). Elle ne nomme toujours aucune brique au-dessus : un owner reste une clé opaque (ADR 0016). C'est une lecture du registre
 seul : le board la relit à chaque tour.
