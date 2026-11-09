@@ -7,7 +7,7 @@ import Attention from "./Attention.vue";
 const behind: Item = { kind: "behind", tone: "warn", text: "Debussy 0.2.0 est publié", detail: "1 version au-dessus de 0.1.0", act: "update" };
 const changed: Item = { kind: "changed", tone: "info", text: "La définition a changé", detail: "name : A → B", act: "restart" };
 const paused: Item = { kind: "paused", tone: "warn", text: "Debussy est en pause", detail: "", act: "" };
-const none: Item = { kind: "no_session", tone: "info", text: "L'instance n'a pas encore de session", act: "start" };
+const none: Item = { kind: "no_session", tone: "info", text: "L'instance n'a pas encore de session", detail: "", act: "start" };
 const button = (find: (s: string) => Element | null, act: string) => find(`[data-test=attention-act-${act}]`) as HTMLButtonElement;
 
 test("each thing that waits is a tinted line, in the order given, with its act when it has one", async () => {

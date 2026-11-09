@@ -128,7 +128,10 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 test("a restart is followed from the page: asked, down while nothing answers, then back", () => {
-  const u = (o: Partial<Upkeep>): Upkeep => ({ restarting: false, updating: false, attention: [], ...o });
+  const u = (o: Partial<Upkeep>): Upkeep => ({
+    sessions: [], defined: null, problem: "", changed: false, changes: [], restarting: false, updating: false, last: null, paused: false,
+    product: null, attention: [], ...o,
+  });
   assert.equal(nextInstanceTransition(null, u({})), null);
   assert.equal(nextInstanceTransition(null, null), null);   // a read that fails, nothing asked: nothing to follow
   const asked = nextInstanceTransition(null, u({ restarting: true }));
