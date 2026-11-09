@@ -20,9 +20,8 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -31,11 +30,8 @@ from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
 type EntryKind = Literal["created", "type", "state", "archived", "unarchived", "artifact", "decision", "reply", "comment", "progress"]
-type Activity = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
-ACTIVITIES: tuple[Activity, ...] = get_args(Activity.__value__)
-STAMP = "%Y-%m-%dT%H:%M:%SZ"  # the ledger's stamps (`kernel.clock`)
 
 
 @dataclass(frozen=True)
@@ -416,45 +412,6 @@ class Turns:
     def rank(self, card: int) -> int:
         """The card's place in the queue, from 1 (the next to start); 0: not in it."""
         return self.queue.index(card) + 1 if card in self.queue else 0
-
-
-def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0) -> Activity:
-    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
-    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
-    order its board says; `running` when one of its
-    sessions or of their trees is in a run (`active`); `queued` when a soft gate holds its orchestrator, or when its board is full and it waits its turn (`turn`, its place in the queue); `unstarted` when its type
-    gives it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none.
-    `orchestrator` is its orchestrator's status, empty when it has none."""
-    if end:
-        return "done"
-    pair: list[tuple[Activity, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
-    for word, holds in reversed(pair) if failed_first else pair:
-        if holds:
-            return word
-    if active:
-        return "running"
-    if orchestrator == "held":
-        return "queued"
-    if orchestrator:
-        return "idle"
-    if turn:
-        return "queued"
-    return "unstarted" if orchestrated else "manual"
-
-
-def awaiting_since(
-    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
-) -> str:
-    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
-    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`),
-    when it was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
-    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
-    return min([*since, *(at[n] for n in lines if n in at)], default="")
-
-
-def minutes(since: str, now: str) -> float:
-    """The minutes from one of the ledger's stamps to another."""
-    return (datetime.strptime(now, STAMP) - datetime.strptime(since, STAMP)).total_seconds() / 60
 
 
 def relaunched(c: CardEntry) -> str:

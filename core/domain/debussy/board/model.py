@@ -109,9 +109,10 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol
+from datetime import datetime
+from typing import Any, Literal, Protocol
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -144,6 +145,10 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+STAMP = "%Y-%m-%dT%H:%M:%SZ"  # the ledger's stamps (`kernel.clock`)
+
+# what a card, or a lane, is doing now (ADR 0023, 0024 D14)
+type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
@@ -391,12 +396,70 @@ class Waiting:
 
 
 @dataclass(frozen=True)
+class Works:
+    """What an owner of a cycle (a card) tells of the agent that makes it move forward and of its sessions, for its activity: whether
+    its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator`; empty: it has none) and when its
+    last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run (`active`), and
+    its place in its board's queue (`turn`; 0: it waits for none)."""
+
+    orchestrated: bool = False
+    orchestrator: str = ""
+    started_at: str = ""
+    ended_at: str = ""
+    active: int = 0
+    turn: int = 0
+
+
+@dataclass(frozen=True)
+class Doing:
+    """What an owner is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
+    board allows (`late`)."""
+
+    word: ActivityWord
+    since: str
+    late: bool = False
+
+
+@dataclass(frozen=True)
 class Activity:
     """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
-    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never)."""
+    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never). It weighs a card's
+    (`doing`), and a lane's later (ADR 0024, D14), by the same rule."""
 
     first: str = AWAITS
     late: int = 0
+
+    def doing(
+        self,
+        *,
+        end: bool,
+        works: Works,
+        on: Sequence[Sequence[str]],
+        lines: Sequence[int],
+        deposits: Mapping[str, int],
+        at: Mapping[int, str],
+        entered: str,
+        now: str,
+    ) -> Doing:
+        """What an owner is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
+        cycle. It awaits the Director for each decision only he takes (`on`: the artifact types it is taken on, one list a decision)
+        and each waiting line he may answer (`lines`: its place in the journal); `awaiting_since` dates the wait from `deposits`
+        and `at`. A wait is `late` once it has lasted this board's `late` minutes. `entered`: when it entered its state, what an
+        activity with no date of its own is since."""
+        waits = bool(on or lines)
+        awaiting = awaiting_since(on, deposits, at, entered, lines)
+        word = activity(
+            end=end,
+            awaits=waits,
+            failed_first=self.first == FAILED,
+            orchestrated=works.orchestrated,
+            orchestrator=works.orchestrator,
+            active=works.active,
+            turn=works.turn,
+        )
+        rested = works.ended_at or works.started_at
+        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
+        return Doing(word, since.get(word) or entered, waits and bool(self.late) and minutes(awaiting, now) >= self.late)
 
 
 @dataclass(frozen=True)
@@ -641,6 +704,47 @@ class Definition:
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
+
+
+def activity(
+    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0
+) -> ActivityWord:
+    """What an owner is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
+    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
+    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when a soft gate holds
+    its orchestrator, or when its board is full and it waits its turn (`turn`, its place in the queue); `unstarted` when its type gives
+    it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
+    its orchestrator's status, empty when it has none."""
+    if end:
+        return "done"
+    pair: list[tuple[ActivityWord, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
+    for word, holds in reversed(pair) if failed_first else pair:
+        if holds:
+            return word
+    if active:
+        return "running"
+    if orchestrator == "held":
+        return "queued"
+    if orchestrator:
+        return "idle"
+    if turn:
+        return "queued"
+    return "unstarted" if orchestrated else "manual"
+
+
+def awaiting_since(
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+) -> str:
+    """Since when an owner awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
+    the artifacts it is taken on (`default`, its entry in its state, for a decision on none); for each waiting line (`lines`), when it
+    was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
+    return min([*since, *(at[n] for n in lines if n in at)], default="")
+
+
+def minutes(since: str, now: str) -> float:
+    """The minutes from one of the ledger's stamps to another."""
+    return (datetime.strptime(now, STAMP) - datetime.strptime(since, STAMP)).total_seconds() / 60
 
 
 def key(text: str) -> str:
