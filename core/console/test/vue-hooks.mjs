@@ -21,7 +21,13 @@ let maps;
 async function autoImports() {
   if (maps) return maps;
   const values = new Map();
+  const composables = new Map();
   for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
+    if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
+      // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
+      for (const name of names.split(", ")) composables.set(name, pathToFileURL(resolve(NUXT, `${src}.ts`)).href);
+      continue;
+    }
     const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolve(NUXT, `${src}.ts`)).href : null;
     if (!from) continue;
     const runtime = await import(from);
@@ -31,7 +37,9 @@ async function autoImports() {
   for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
     components.set(name, pathToFileURL(resolve(NUXT, path)).href);
   const stubs = new Set(Object.keys(await import("./stubs.mjs")));
-  return (maps = { values, components, stubs, ...(await import("vue/compiler-sfc")) });
+  // What a composable may use of Nuxt: the stand-ins of test/nuxt.ts.
+  const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh)[A-Z]/.test(n)));
+  return (maps = { values, composables, nuxt, components, stubs, ...(await import("vue/compiler-sfc")) });
 }
 
 /** The imports Nuxt would add to this component: each name it uses and does not declare. */
@@ -63,11 +71,30 @@ function compile(raw, filename, maps) {
   return stripTypeScriptTypes(content);
 }
 
+/** A composable (`composables/*.ts`) as Nuxt would build it: the auto-imports it uses (Vue, the utils, the other composables, and
+ * Nuxt's own, from test/nuxt.ts) added at its head. */
+function composable(raw, { values, composables, nuxt }) {
+  const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let) (\w+)/gm)].map((m) => m[1]));
+  for (const [, names] of raw.matchAll(/^import \{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
+  const named = new Map();
+  for (const word of new Set(raw.match(/[A-Za-z_$][\w$]*/g))) {
+    if (declared.has(word)) continue;
+    const from = nuxt.has(word) ? url("test/nuxt.ts") : (values.get(word) ?? composables.get(word));
+    if (from) named.set(from, [...(named.get(from) ?? []), word]);
+  }
+  const lines = [...named].map(([from, names]) => `import { ${names.join(", ")} } from "${from}";`);
+  // Nuxt resolves `../utils/x`; node wants the extension.
+  const code = stripTypeScriptTypes(raw).replace(/^(import .* from ")(\.[^"]*?)(?<!\.ts)"/gm, '$1$2.ts"');
+  return `${lines.join("\n")}\n${code}`;
+}
+
 export async function load(href, context, next) {
   if (href.endsWith("/node_modules/vue/index.mjs")) {
     const vue = await next(href, context);
     return { ...vue, source: `import "${url("test/window.mjs")}";\n${vue.source}` };
   }
+  if (/\/composables\/[^/]+(?<!\.test)\.ts$/.test(href))
+    return { format: "module", shortCircuit: true, source: composable(readFileSync(fileURLToPath(href), "utf8"), await autoImports()) };
   if (!href.endsWith(".vue")) return next(href, context);
   const filename = fileURLToPath(href);
   return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };

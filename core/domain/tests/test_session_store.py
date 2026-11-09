@@ -190,7 +190,7 @@ def test_events_trail(store):
     for i in range(3):
         store.log(Event(f"t{i}", Caller("session", "x"), "tell", sid(1), f"r{i}", detail=str(i)))
     evs = store.events(sid(1), limit=2)
-    assert [e.detail for e in evs] == ["1", "2"] and evs[0].actor == Caller("session", "x")
+    assert [e.detail for e in evs] == ["2", "1"] and evs[0].actor == Caller("session", "x") and len(store.events(sid(1))) == 3
 
 
 def test_the_file_persists_across_openings(tmp_path):
