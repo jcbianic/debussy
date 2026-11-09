@@ -118,7 +118,7 @@ def test_a_link_is_no_file_to_fetch(landing):
     assert refused(lambda: landing.cards.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
-def test_the_state_of_the_last_link_of_each_type_is_read_on_demand(landing):
+def test_every_link_says_whether_it_is_a_pull_request_and_the_last_of_each_type_its_state_read_on_demand(landing):
     other = "https://github.com/acme/produit/pull/7"
     first = landing.cards.deposit("1", "pr", caller=ORCHESTRATOR, url=other)
     last = landing.cards.deposit("1", "pr", caller=ORCHESTRATOR, url=PR)
@@ -126,10 +126,10 @@ def test_the_state_of_the_last_link_of_each_type_is_read_on_demand(landing):
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
     assert [(x.id, x.pull, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (last.id, True, "merged", "Le tableau"),  # a pull request: the board's rule says it
+        (first.id, True, "", ""),  # a pull request, the board's rule says it; an older one: its state is not asked
+        (last.id, True, "merged", "Le tableau"),
         (ticket.id, False, "", ""),
     ]
-    assert first.id not in [x.id for x in landing.cards.links("1").links]
     assert "state" not in landing.cards.get("1").artifacts[0].model_dump()  # `get`, which the console polls, never asks GitHub
 
 

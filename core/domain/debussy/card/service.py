@@ -250,19 +250,19 @@ class Cards:
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
 
     def links(self, key: str) -> CardLinks:
-        """What GitHub says now of the last link deposited of each type on the card, read on demand with the lock released (`Boards.pull`):
-        a link it cannot say anything of (not a pull request, no `gh`) comes with no state. The state is not kept: it would go stale."""
+        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
+        GitHub says now of it, read on demand with the lock released (`Boards.pull`): a link it cannot say anything of (not a pull
+        request, no `gh`) comes with no state. The state is not kept: it would go stale."""
         with self._lock:
             c = self._need(key)
             lines = self._store.journal(c.id)
-        last = {x.type: (e.id or 0, x.url) for e in lines if e.kind == "artifact" and (x := j.deposited(e)).url}
-        found = [((n, url), self._boards.pull(url)) for n, url in last.values()]
-        return CardLinks(
-            links=[
-                LinkState(id=n, pull=self._boards.is_pull(url), state=p.state if p else "", title=p.title if p else "")
-                for (n, url), p in found
-            ]
-        )
+        deposits = [(e.id or 0, x) for e in lines if e.kind == "artifact" and (x := j.deposited(e)).url]
+        last = {x.type: n for n, x in deposits}
+        links = []
+        for n, x in deposits:
+            p = self._boards.pull(x.url) if last[x.type] == n else None
+            links.append(LinkState(id=n, pull=self._boards.is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+        return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
