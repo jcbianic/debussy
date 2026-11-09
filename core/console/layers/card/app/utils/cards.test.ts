@@ -125,6 +125,7 @@ test("a pull request's state is said and tinted; a state GitHub did not give is 
 test("the states of the links are told by their line of the journal, and a link's address is shown short", () => {
   assert.deepEqual(cardLinkStates([{ id: 3, pull: true, state: "open", title: "A" }, { id: 8, pull: false, state: "", title: "" }]), { 3: { id: 3, pull: true, state: "open", title: "A" }, 8: { id: 8, pull: false, state: "", title: "" } });
   assert.equal(cardLinkWhere("https://github.com/acme/produit/pull/12/"), "github.com/acme/produit/pull/12");
+});
 
 // ---- the timeline
 
