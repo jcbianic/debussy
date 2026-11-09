@@ -12,7 +12,7 @@ import pytest
 from debussy import account, instance
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
-from debussy.card import Cards
+from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
@@ -72,6 +72,7 @@ class World:
             product="acme/produit",
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
+            cards=commands_on_board,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept

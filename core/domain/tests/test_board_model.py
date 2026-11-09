@@ -446,7 +446,7 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
 
 
 def test_the_master_is_briefed_on_its_board():
-    text = m.brief("livraison", m.parse(FULL))
+    text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text

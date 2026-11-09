@@ -477,7 +477,7 @@ end = true  # un état de fin : une carte qui y est a fini
 # Le master du board : une session que le board possède, qui veille sur lui tout entier.
 [master]
 instructions = \"\"\"
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board <id>`), où elles en sont et ce qui bloque,
+Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
 et tu en rends compte au Directeur en quelques lignes.
 \"\"\"
 """
@@ -739,16 +739,16 @@ ORCHESTRATION = (
 )
 
 
-def brief(id: str, d: Definition) -> str:
-    """What a board's master is told first: its instructions, the board in a few lines, and how it reads and moves the cards."""
+def brief(id: str, d: Definition, cards: str = "") -> str:
+    """What a board's master is told first: its instructions, the board in a few lines, how it reads and moves the cards (`cards`, in
+    the Card brick's words: the board names no card command), and how it reads the board."""
     return "\n".join(
         [
             d.master.instructions or INSTRUCTIONS,
             "",
             *_described(id, d),
             "",
-            f"Ses cartes : `debussy card list --board {id}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
-            "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas).",
+            *([cards] if cards else []),
             f"Le board lui-même : `debussy board show --id {id}`.",
         ]
     )
@@ -795,7 +795,7 @@ def _typed(t: CardType) -> list[str]:
             )
             lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
     if t.journal:
-        lines += ["", "Ce que son journal prend (`debussy card write`) :"]
+        lines += ["", "Ce que son journal prend :"]
         for k in t.journal:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
             lines.append(f"- `{k.id}` {k.label}, écrit par {who}")
