@@ -3,6 +3,7 @@
 // tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
+import { dayTime } from "../../../../app/utils/format.ts";
 
 /** The machine now: its numbers (null: not read), its measures, its level (the worst measure's). */
 export type HostView = Schemas["HostView"];
@@ -47,21 +48,20 @@ export function hostTime(at: string): string {
   return new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 }
 
-/** An instant as a person reads it, in French, to the minute. */
-export function hostWhen(at: string): string {
-  return new Date(at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-}
-
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */
 export function hostHistoryStatus(h: HostHistoryView): string {
   if (!h.points.length) return "Pas encore de relevé : la passe en prend un toutes les 5 minutes tant que Debussy tourne.";
   const step = h.step < 3600 ? `toutes les ${h.step / 60} min` : "toutes les heures";
-  return `Un point ${step}, depuis le ${hostWhen(h.since ?? h.points[0]!.at)} (UTC).`;
+  return `Un point ${step}, depuis le ${dayTime(h.since ?? h.points[0]!.at)} (UTC).`;
 }
 
-/** The pieces of a measure's line over the period, as (t in ms, % used): a line stops at a gap and where the measure was not read,
- * never drawn through it. */
-export function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; v: number }[][] {
+/** The machine's history as the chart draws it: a series per measure, in pieces as (t in ms, % used); a piece stops at a gap and where
+ * the measure was not read, never drawn through it. */
+export function hostSeries(points: readonly HostPoint[]): { key: HostKey; label: string; pieces: { t: number; v: number }[][] }[] {
+  return HOST_KEYS.map((key) => ({ key, label: HOST_LABELS[key], pieces: hostSegments(points, key) }));
+}
+
+function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; v: number }[][] {
   const out: { t: number; v: number }[][] = [];
   let open = false;
   for (const p of points) {

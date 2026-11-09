@@ -9,6 +9,11 @@ export function shortTime(iso: string | null | undefined): string {
   return m ? `${m[2]}/${m[1]} ${m[3]}:${m[4]}` : "—";
 }
 
+/** An instant as a person reads it, in French, to the minute (UTC): « 9 nov., 14:05 ». */
+export function dayTime(at: string): string {
+  return new Date(at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
+
 /** An amount in dollars, two decimals. */
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 
