@@ -1,6 +1,6 @@
 # ADR 0018 — L'identité est déclarée, jamais prouvée : un droit du domaine garde d'une erreur, pas d'un adversaire
 
-**Statut** : proposé (2026-11-08), à confirmer par le Directeur dans la pull request. Vient de la revue de la qualité du code de
+**Statut** : accepté (2026-11-09, le Directeur ; proposé le 2026-11-08). Vient de la revue de la qualité du code de
 `v5`. Ne change aucun code : il dit ce que les droits d'aujourd'hui valent, et ce que les prochains devront dire d'eux-mêmes.
 
 Le glossaire dit déjà de l'**appelant** qu'il est « déclaré, jamais prouvé », et le journal d'une carte signe chaque ligne de « qui

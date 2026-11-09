@@ -1,6 +1,6 @@
 # ADR 0017 — Le board : un fichier TOML de l'instance qui pilote, sa définition active dans le registre, la carte qui lui demande
 
-**Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire »). Première livraison : la brique Board, ses quatre endroits, la grammaire
+**Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire ») ; son premier amendement (A1 à A4), confirmé (2026-11-09, le Directeur). Première livraison : la brique Board, ses quatre endroits, la grammaire
 de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
 encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
 revient toujours à l'état où une carte naît.
@@ -81,7 +81,8 @@ board (le Scope d'un rôle, #76).
 
 ## Amendement (2026-11-08, revue « Board et Carte doivent mieux fonctionner ensemble »)
 
-D2 et D4 sont amendés ; le reste tient.
+D2 et D4 sont amendés ; le reste tient. **Confirmé** (2026-11-09, le Directeur) : le retrait des conditions d'entrée est définitif
+jusqu'aux tickets qui donnent à la carte ce qu'elles lisent.
 
 **A1. Pas encore de condition d'entrée.** Une carte n'a aujourd'hui ni artefact, ni verdict, ni enfant, et son journal n'a que deux
 genres de ligne, que le core écrit lui-même (`created` à sa création, `state` à chaque état, y compris le premier sur un board). Les
@@ -91,7 +92,8 @@ pouvait sembler garder une entrée et ne rien garder. `when` est retiré de la g
 l'écrit est refusé avec sa place et la raison (`states[1].when : pas de condition d'entrée…`). `event` aussi : les genres de ligne
 qu'un board pourrait déclarer sont la question ouverte de #165 ; tant qu'elle n'est pas tranchée, une condition sur le journal ne
 lirait que ce que le core écrit à coup sûr. Les conditions reviennent, chacune avec le ticket qui donne à la carte ce qu'elle lit
-(artefacts, verdicts, graphe de cartes, genres de ligne du board). `[[artifacts]]` reste, déclaratif : il ne garde rien.
+(artefacts, verdicts, graphe de cartes, genres de ligne du board). `[[artifacts]]` reste, purement déclaratif (le Directeur,
+2026-11-09) : il ne garde rien.
 
 **A2. Les déplacements offerts sont ceux que le board admet.** `Boards.targets` calculait les états où une carte pouvait aller par
 `from` seul, quand `Boards.admit` jugeait aussi `when` : la console offrait des déplacements que le board refusait ensuite. La
