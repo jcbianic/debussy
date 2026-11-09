@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: false });
 const BOARD: BoardView = {
@@ -24,14 +24,11 @@ test("the request is the form, trimmed", () => {
     { id: "b", name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
-test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
+test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
   const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" };
   const activity: BoardPlaced["activity"] = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
   const p: BoardPlaced = { card, activity, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
-  assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
-  assert.equal(boardCanMove(p), true);
-  assert.equal(boardCanMove({ card, activity, moves: [p.moves[1]!], awaited: [] }), false);
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {

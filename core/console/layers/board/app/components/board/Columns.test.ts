@@ -35,25 +35,10 @@ test("each column shows its count, and the heads of its states only when it has 
   assert.equal(text(find("[data-test=board-state-review] .board-state__empty")), "—");
 });
 
-test("a card links to its page in its board, and offers every other state, a refused one off and marked, with its reason", async () => {
+test("a card links to its page in its board", async () => {
   const { findAll } = await mount(Columns, props());
-  const [first, second] = findAll("[data-test=board-card]");
+  const [, second] = findAll("[data-test=board-card]");
   assert.equal(second!.querySelector("a")!.getAttribute("href"), "/boards/flux/cards/2");
-  const options = [...first!.querySelectorAll("option")].map((o) => [o.getAttribute("value"), o.textContent, o.disabled, o.getAttribute("title")]);
-  assert.deepEqual(options, [
-    ["", "déplacer vers…", false, null],
-    ["doing", "En cours", false, null],
-    ["review", "En revue (refusé)", true, "pas depuis todo"],
-  ]);
-});
-
-test("picking a state in a card's menu asks to move it there, and the menu returns to its prompt", async () => {
-  const { findAll, emitted } = await mount(Columns, props());
-  const menu = findAll("[data-test=board-move]")[1] as HTMLSelectElement;
-  menu.value = "review";
-  menu.dispatchEvent(new Event("change"));
-  assert.deepEqual(emitted.move, [[2, "review"]]);
-  assert.equal(menu.value, "");
 });
 
 test("dropping a card on another state asks to move it; on its own state, or one its board refuses, nothing", async () => {
@@ -76,14 +61,6 @@ test("while a card is dragged, a state its board refuses says why", async () => 
   await set({});
   assert.equal(text(find("[data-test=board-state-review] [data-test=board-state-refused]")), "pas depuis todo");
   assert.equal(find("[data-test=board-state-doing] [data-test=board-state-refused]"), null);
-});
-
-test("while the board is busy, and for a card its board lets go nowhere, the menu is off", async () => {
-  const menus = async (more = {}) => (await mount(Columns, props(more))).findAll("[data-test=board-move]").map((m) => (m as HTMLSelectElement).disabled);
-  assert.deepEqual(await menus(), [false, false]);
-  assert.deepEqual(await menus({ busy: true }), [true, true]);
-  const stuck = placed(1, "todo", [move("doing", "non"), move("review", "non")]);
-  assert.deepEqual(await menus({ columns: [{ ...COLUMNS[0]!, states: [{ ...COLUMNS[0]!.states[0]!, cards: [stuck] }] }] }), [true]);
 });
 
 test("cards at a state the board does not declare are set apart, with their state or none", async () => {
