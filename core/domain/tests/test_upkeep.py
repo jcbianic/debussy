@@ -107,8 +107,7 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
         ("icon", None, "logo.svg"),
         ("product", "acme/app", None),
-        ("dev", "false", "true"),
-    ]
+    ]  # `dev` is no field of the definition any more: the mode is this machine's, in its ledger
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     st = kept.state()
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
@@ -138,6 +137,7 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
 def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     u = instance.wire(
+        world.ledger,
         Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")}),
         world.sessions,
         world.agents,
@@ -161,7 +161,9 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    installed = instance.wire(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions, world.agents)
+    installed = instance.wire(
+        world.ledger, Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions, world.agents
+    )
     with pytest.raises(DomainError) as e:
         installed.update()
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and installed.state().phase.state == "nothing"
@@ -176,7 +178,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
 def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     settings = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
-    k = instance.wire(settings, world.sessions, world.agents)
+    k = instance.wire(world.ledger, settings, world.sessions, world.agents)
     assert k.state().paused is False
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")

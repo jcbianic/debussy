@@ -104,4 +104,4 @@ def test_ledger_says_what_a_migration_did():
 def test_every_brick_lives_in_the_one_ledger():
     ledger = open_ledger(":memory:")
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"sessions", "runs", "events", "messages"} <= tables
+    assert {"sessions", "runs", "events", "messages", "instance_mode"} <= tables

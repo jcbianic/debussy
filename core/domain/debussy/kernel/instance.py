@@ -8,14 +8,14 @@ owns it, and its definition is a versioned file of its repository, not a table o
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
-    dev = true                  # optional: a dev instance, which runs Debussy from its checkout and updates by its commits, not its tags
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     debussy_version()    the version of Debussy that runs (its package's)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
-say what runs, its versions, its session, its restart) is the module `debussy.instance`."""
+say what runs, its versions, its session, its restart) is the module `debussy.instance`. Whether it runs as a dev instance is not
+here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), while this file is the same for everyone who runs it."""
 
 from __future__ import annotations
 
@@ -40,7 +40,6 @@ class Instance(View):
     version: str
     icon: str | None = None
     product: str | None = None
-    dev: bool = False
 
 
 def find(start: Path) -> Path | None:
@@ -65,7 +64,7 @@ def read(folder: Path) -> Instance:
 
     if not isinstance(section, dict):
         raise bad("pas de table [instance]")
-    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product", "dev")}
+    fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product")}
     if not isinstance(fields["id"], str) or not ID.fullmatch(fields["id"]):
         raise bad("id : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*")
     if not isinstance(fields["name"], str) or not fields["name"].strip():
@@ -78,12 +77,7 @@ def read(folder: Path) -> Instance:
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
         raise bad("product : un dépôt, owner/name")
-    dev = fields["dev"]
-    if dev is not None and not isinstance(dev, bool):
-        raise bad("dev : true ou false")
-    return Instance(
-        folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product, dev=bool(dev)
-    )
+    return Instance(folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product)
 
 
 def debussy_version() -> str:

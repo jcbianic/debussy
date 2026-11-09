@@ -140,7 +140,7 @@ class World:
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
+            self.ledger, s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
         )
 
     def _tags(self, url):
