@@ -9,7 +9,7 @@ const session = (id: string, name: string, archived = false) =>
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"]): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: "todo",
-    states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }], columns: [], artifacts: [], decisions: [], orchestrator: null,
+    states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }], columns: [], types: [],
     master: { model: "", instructions: "" }, repository: "", product: false,
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
