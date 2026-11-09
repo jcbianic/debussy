@@ -80,7 +80,8 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   view reuses them, and the edges show `x_name`. `test_a_party_is_shown_by_its_key_and_its_name_in_every_view` holds it.
 - **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
   (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
-  checks, `pnpm gen:gateway` alone serves the editor.
+  checks, `pnpm gen:gateway` alone serves the editor. Every model the gateway answers with derives from `kernel.views.View` (a module's
+  too), so its type requires every field: `test_every_view_the_gateway_answers_with_says_every_field_is_there` holds it.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick. A brick above Session reads it through the reads made for it (`find`, `capacity`,

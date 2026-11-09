@@ -415,10 +415,44 @@ def test_bare_there_is_no_icon_to_send(world):
     assert client(world).put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
 
 
-def test_the_openapi_says_every_field_of_a_view_is_there():
-    schemas = openapi.document()["components"]["schemas"]
-    for view in ("SessionView", "Tree", "Trace", "CardView", "Limits", "SessionLimits"):
-        assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
+def refs(node):
+    """The schemas a piece of the OpenAPI document names (`$ref`), at any depth."""
+    if isinstance(node, dict):
+        if "$ref" in node:
+            yield node["$ref"].rsplit("/", 1)[-1]
+        for v in node.values():
+            yield from refs(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from refs(v)
+
+
+def answered(doc):
+    """Every schema the gateway answers with (a success's body, and all it holds), by name."""
+    todo = [
+        r
+        for path in doc["paths"].values()
+        for op in path.values()
+        for code, res in op["responses"].items()
+        if code[0] == "2"
+        for r in refs(res)
+    ]
+    seen: set[str] = set()
+    while todo:
+        if (name := todo.pop()) not in seen:
+            seen.add(name)
+            todo += refs(doc["components"]["schemas"][name])
+    return seen
+
+
+def test_every_view_the_gateway_answers_with_says_every_field_is_there():
+    # A view derives from `kernel.views.View`: its OpenAPI schema requires every field, so the console's generated types never make
+    # optional a field that is always there (ADR 0016). Every model a route answers with, at any depth, not a sample of them.
+    doc = openapi.document()
+    schemas = doc["components"]["schemas"]
+    partial = sorted(n for n in answered(doc) if set(schemas[n].get("required", [])) != set(schemas[n].get("properties", {})))
+    assert not partial, f"answered with a model that is no View (some fields optional in the console's types): {partial}"
+    assert {"SessionView", "Tree", "CardView", "UpkeepState", "Instance"} <= answered(doc)
     assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
 
 

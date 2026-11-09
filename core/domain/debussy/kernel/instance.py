@@ -24,9 +24,8 @@ import tomllib
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from pydantic import BaseModel
-
 from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.views import View
 
 FILE = "debussy.toml"
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -34,7 +33,7 @@ VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
-class Instance(BaseModel):
+class Instance(View):
     folder: Path
     id: str
     name: str

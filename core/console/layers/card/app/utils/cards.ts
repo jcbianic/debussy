@@ -117,13 +117,14 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
   if (l.kind === "decision") return `a décidé : ${l.text}`;
   if (l.kind === "reply") return `a répondu : ${l.text}`;
+  if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
   if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
   return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
 }
 
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
-  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply",
+  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";

@@ -10,15 +10,14 @@ import re
 import unicodedata
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from debussy.kernel.errors import invalid, refused
 from debussy.kernel.instance import FILE, PRODUCT, Instance, read
+from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
 
 
-class Created(BaseModel):
+class Created(View):
     """What `init` made: the instance, and the files it wrote in its folder."""
 
     instance: Instance

@@ -23,6 +23,7 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "reply", text: "Quel tri ? : Activité" }), "a répondu : Quel tri ? : Activité");
   assert.equal(cardLineText({ kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");   // a kind its type declares
   assert.equal(cardLineText({ kind: "phase", text: "On code." }), "phase : On code.");
+  assert.equal(cardLineText({ kind: "progress", text: "Plan validé." }), "a dit où en est la carte : Plan validé.");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {
