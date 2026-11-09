@@ -7,7 +7,7 @@ export function useBoard(id: Ref<string>) {
   const cards = useAsyncData(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
-  usePolling(refresh);
+  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);

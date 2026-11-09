@@ -7,7 +7,7 @@ export function useCard(id: Ref<string>) {
   const api = useCardsApi();
   const asyncData = useAsyncData(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
   const { data, refresh, error } = asyncData;
-  usePolling(refresh);
+  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
