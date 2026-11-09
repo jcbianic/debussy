@@ -244,8 +244,8 @@ class FileView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clone, and the sessions it owns (newest first, archived ones too), its master
-    among them. Its file is no part of it (`Boards.file`): the console polls it."""
+    """A board, the text of its active definition, its clone, and the sessions of its agents (newest first, archived ones too, with
+    those it owns directly), its master's current session among them. Its file is no part of it (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
@@ -263,11 +263,11 @@ class Unloaded(View):
 
 
 class Pending(View):
-    """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
+    """A board being created: the agent writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's id, what its page's link follows
-    session_name: str  # its name, for a person
+    session: str  # the author's current session's id, what its page's link follows ("" while it has none)
+    session_name: str  # its name, for a person (the author's own while it has none)
     status: str
 
 

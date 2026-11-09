@@ -1,12 +1,12 @@
 """service: `Boards`, the deep module of the Board brick. Its files, its table and its master sit behind its verbs:
 
-  create(req, caller)       a new board asked for: a session (`board:<id>` owns it, role `board-author`) starts in the instance's
+  create(req, caller)       a new board asked for: an agent (`board:<id>` owns it, role `board-author`) starts in the instance's
                             repository, writes `boards/<id>.toml` from the Director's brief, checks it and commits it; the pass
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its clone, the sessions it owns and its master among them; what the
-                            console polls, so it reads no file
+  get(key)                  a board: its active definition, its clone, the sessions of its agents (and those it owns directly) and
+                            its master's current session among them; what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
@@ -38,7 +38,7 @@ An active definition may no longer read once Debussy's grammar changes: the boar
 refused (UNREADABLE) until its file reads again and is adopted.
 Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
 
-The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
+The ledger's lock guards its connection, nothing else: the folder is read and written, and `Agents.tell` called (it launches a
 process once its own transaction is committed), with the lock released. A file is read before the transaction that decides on it,
 and the ledger it is compared with is read inside; a file is written before the transaction that adopts it, so a ledger that failed
 to adopt it is caught up by the pass."""
@@ -50,6 +50,7 @@ from collections.abc import Callable, Mapping
 from functools import lru_cache
 from pathlib import Path
 
+from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -78,7 +79,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import clipped_title
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.session import Sessions, Told
 
 
 @lru_cache(maxsize=64)
@@ -111,6 +112,7 @@ class Boards:
         self,
         ledger: Ledger,
         sessions: Sessions,
+        agents: Agents,
         files: BoardFiles | None,
         *,
         cwd: str = "",
@@ -123,14 +125,14 @@ class Boards:
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL."""
-        self._store, self._sessions, self._files, self._clock = BoardStore(ledger), sessions, files, clock
+        self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
-        """A board asked for: its author session starts in the instance's repository, told what to write. The board exists once its
+        """A board asked for: its author, an agent the board owns, starts in the instance's repository, told what to write. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
@@ -139,10 +141,12 @@ class Boards:
             if self._store.board(id) is not None or on_file:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
-                raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
-        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=clipped_title(f"Création du board {name}"), cwd=self._cwd)
+                raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
         prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        told = self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
+        author = Birth(
+            role=d.AUTHOR_ROLE, owner=f"board:{id}", title=clipped_title(f"Création du board {name}"), cwd=self._cwd, brief=prompt
+        )
+        told = self._agents.tell(AgentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -166,18 +170,26 @@ class Boards:
             return BoardView.of(b, x, self._names(b), self._product)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
-        """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
-        message starts it, with the board's instructions and a brief of the board before the message. While the board's definition
+        """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
+        message makes it born, its first session told the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
         with self._lock:
             b = self._need(key)
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
-        start = Start(title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd, instructions=brief)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        req = Tell(owner=f"board:{b.id}", role=d.MASTER_ROLE, name=f"master-{b.id}", text=why + text, start=start)
-        return self._sessions.tell(req, caller)
+        if (master := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
+            return self._agents.tell(AgentTell(name=master.key, text=why + text), caller)
+        birth = Birth(
+            role=d.MASTER_ROLE,
+            owner=f"board:{b.id}",
+            title=clipped_title(f"Master du board {name}"),
+            model=model,
+            cwd=self._cwd,
+            brief=brief,
+        )
+        return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -239,17 +251,18 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
-        """A board as the ledger keeps it, with its clone and the sessions it owns: cheap enough to poll, its file is `file`'s."""
+        """A board as the ledger keeps it, with its clone and the sessions of its agents: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
-            owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
-            master = self._sessions.held(f"board:{b.id}", d.MASTER_ROLE)
+            where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
+            direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
+        owned = self._agents.owned(f"board:{b.id}")
         return BoardDetail(
             board=self._view(b, self._names(b)),
             definition=b.definition,
             clone=_clone_view(where, designated),
-            master=master,
-            sessions=owned,
+            master=owned.current(d.MASTER_ROLE),
+            sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
         )
 
     def view(self, key: str) -> BoardView:
@@ -290,9 +303,14 @@ class Boards:
                 self._store.counted(query=query),
             )
             pending = [
-                Pending(id=board, session=s.id, session_name=s.name, status=s.status)
-                for s in self._sessions.find(role=d.AUTHOR_ROLE)
-                if (board := s.owner.removeprefix("board:")) not in known
+                Pending(
+                    id=board,
+                    session=a.current.id if a.current else "",
+                    session_name=a.current.name if a.current else a.name,
+                    status=a.current.status if a.current else "held",
+                )
+                for a in self._agents.list(role=d.AUTHOR_ROLE).agents
+                if (board := a.owner.removeprefix("board:")) not in known
             ]
         names = self._names(*found)
         return BoardListing(
@@ -307,7 +325,7 @@ class Boards:
         with self._lock:
             b = self._store.board(d.key(board))
             if b is None and (authors := self._authors(board)):
-                raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
+                raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
             return _read(self._need(board)).start
 
     def admit(self, board: str, facts: d.Facts, to: str) -> None:
@@ -392,12 +410,9 @@ class Boards:
             )
         return self._files
 
-    def _authors(self, id: str) -> builtins.list[SessionView]:
-        """The sessions writing the board `id`, not archived."""
-        return self._sessions.find(owner=f"board:{id}", role=d.AUTHOR_ROLE)
-
-    def _owned(self, id: str) -> builtins.list[SessionView]:
-        return self._sessions.find(owner=f"board:{id}", archived=None)
+    def _authors(self, id: str) -> builtins.list[AgentView]:
+        """The agents writing the board `id`, not archived."""
+        return self._agents.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).agents
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""

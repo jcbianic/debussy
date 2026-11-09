@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from debussy import account, instance
+from debussy.agent import Agents
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
 from debussy.card import Cards
@@ -38,7 +39,7 @@ LOGGED_IN = {
 
 
 class World:
-    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
+    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.agents`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets). `world.store` is the brick's store, for the tests that read the trail; `world.ledger` the one ledger."""
@@ -61,11 +62,13 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
+        self.agents = Agents(ledger, self.sessions, clock=clock)
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.boards = Boards(
             ledger,
             self.sessions,
+            self.agents,
             BoardFiles(self.folder),
             cwd=str(self.folder.parent),
             instance="Test",
@@ -75,7 +78,7 @@ class World:
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
-        self.cards = Cards(ledger, self.sessions, self.boards, media=self.media, clock=clock)
+        self.cards = Cards(ledger, self.sessions, self.agents, self.boards, media=self.media, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, lambda at: dataclasses.replace(self.machine, at=at), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
@@ -86,7 +89,13 @@ class World:
         self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
-            sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance, account=self.accounts
+            sessions=self.sessions,
+            agents=self.agents,
+            boards=self.boards,
+            cards=self.cards,
+            host=self.host,
+            instance=self.instance,
+            account=self.accounts,
         )
 
     def _accounts(self, at, clock=None):
@@ -112,7 +121,9 @@ class World:
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
-        return instance.wire(s, self.sessions, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0")
+        return instance.wire(
+            s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
+        )
 
     def _tags(self, url):
         if self.upstream_down:
@@ -123,6 +134,7 @@ class World:
         """`Debussy` on the world's bricks, for the instance `settings` define."""
         return Debussy(
             sessions=self.sessions,
+            agents=self.agents,
             boards=self.boards,
             cards=self.cards,
             host=self.host,

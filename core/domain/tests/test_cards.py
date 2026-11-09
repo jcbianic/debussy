@@ -251,7 +251,8 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     cards = Cards(
         world.store._ledger,
         world.sessions,
-        Boards(world.store._ledger, world.sessions, Unread(world.folder)),
+        world.agents,
+        Boards(world.store._ledger, world.sessions, world.agents, Unread(world.folder)),
         media=world.media,
         clock=world.clock,
     )

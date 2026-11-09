@@ -47,6 +47,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
+from debussy.session.model import Effort, SessionStatus
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Sessions
 from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
@@ -107,6 +108,7 @@ __all__ = [
     "Archived",
     "Capacity",
     "Detail",
+    "Effort",
     "FakeAgent",
     "Listing",
     "MessageView",
@@ -114,6 +116,7 @@ __all__ = [
     "RateWindowView",
     "RunView",
     "SessionLimits",
+    "SessionStatus",
     "SessionView",
     "Sessions",
     "Start",

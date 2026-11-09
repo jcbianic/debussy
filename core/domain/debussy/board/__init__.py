@@ -1,8 +1,8 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
 kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
-to tell it apart), and its master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
-`model`'s): a session writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
+to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
+`model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
 this machine (Debussy's, in the instance's runtime, when none is). Boards live in an instance only.
 
@@ -10,7 +10,7 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.board import Boards, Facts, NewBoard
-    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
+    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
@@ -27,7 +27,7 @@ another brick, an extension):
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
-    wire(ledger, settings, sessions)    the brick on the ledger and on the instance's `boards/` folder, beside the Session brick
+    wire(ledger, settings, sessions, agents)    the brick on the ledger and on the instance's `boards/` folder, above Agent and Session
     SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the grammar and the rules, pure), store.py (its tables), files.py (the definitions' files),
@@ -35,6 +35,7 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 
 from __future__ import annotations
 
+from debussy.agent import Agents
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.model import AUTHOR_ROLE, COLORS, CORE_KINDS, ICONS, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
 from debussy.board.service import Boards
@@ -70,15 +71,16 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
-    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its sessions work too.
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents) -> Boards:
+    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its agents work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or edited."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, None)
+        return Boards(ledger, sessions, agents, None)
     return Boards(
         ledger,
         sessions,
+        agents,
         BoardFiles(inst.folder / FOLDER),
         cwd=str(inst.folder),
         instance=inst.name,

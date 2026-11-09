@@ -111,17 +111,14 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR):
 # ---- the orchestrator
 
 
-def test_a_card_is_given_its_boards_orchestrator_when_it_is_created(auto):
+def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(auto):
     c = new(auto)
     d = auto.cards.get(c)
     o = d.orchestrator
-    assert o is not None and (o.name, o.owner, o.role, o.model, o.cwd) == (
-        "card-1",
-        "card:1",
-        ORCHESTRATOR_ROLE,
-        "sonnet",
-        str(auto.folder.parent),
-    )
+    assert o is not None and (o.name, o.role, o.model, o.cwd) == ("card-1", ORCHESTRATOR_ROLE, "sonnet", str(auto.folder.parent))
+    agent = auto.agents.get(o.owner).agent
+    assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", ORCHESTRATOR_ROLE, o.id)
+    assert [s.id for s in d.sessions] == [o.id]
     [first] = auto.sessions.get("card-1").messages
     assert first.body.startswith("Fais avancer la carte.") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
     assert "`debussy card artifact --id 1 --type <type> --file <chemin>`" in first.body and "Verdict de cadrage" in first.body
@@ -155,7 +152,8 @@ def test_a_session_of_another_owner_under_the_orchestrators_name_does_not_block_
     told = auto.cards.tell(c, "Commence.")
     assert told.outcome == "started" and told.name != "card-1"  # started under a name the brick chose
     d = auto.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.name == told.name and d.orchestrator.owner == "card:1"
+    assert d.orchestrator is not None and d.orchestrator.name == told.name
+    assert auto.agents.get(d.orchestrator.owner).agent.owner == "card:1"
     assert [m.body for m in auto.sessions.get("card-1").messages] == ["x"]  # the squatter was not told
 
 
@@ -165,7 +163,7 @@ def test_two_messages_in_a_row_start_one_orchestrator(auto):
     auto.paused = False
     first, second = auto.cards.tell(c, "un"), auto.cards.tell(c, "deux")
     assert (first.outcome, second.outcome, second.name) == ("started", "queued", "card-1")
-    assert auto.sessions.list(owner="card:1", archived=None).total == 1
+    assert len(auto.agents.owned("card:1").sessions) == 1 and auto.agents.list(owner="card:1").total == 1
 
 
 # ---- artifacts
@@ -335,12 +333,14 @@ def test_a_decision_is_kept_when_telling_the_orchestrator_is_refused(auto, tmp_p
     assert decided.told == "" and "pause" in decided.why and [x.text for x in auto.cards.get(c).decisions] == ["Verdict de cadrage : Go"]
 
 
-def test_a_decision_on_a_card_without_an_orchestrator_is_told_to_no_one(auto, tmp_path):
+def test_a_decision_on_a_card_whose_orchestrator_was_born_during_the_pause_starts_its_first_session(auto, tmp_path):
     auto.paused = True
     c = new(auto)
     auto.paused = False
     deposit(auto, c, "framing", tmp_path)
-    assert decide(auto, c, "framing", "go").told == "" and auto.sessions.list().total == 0
+    assert decide(auto, c, "framing", "go").told == "started"
+    [first] = auto.sessions.get("card-1").messages
+    assert "## Ta carte : 1" in first.body and "Verdict de cadrage : Go" in first.body.split("---")[-1]
 
 
 def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_path):
