@@ -27,7 +27,9 @@ def test_list_detail_edit(world):
     listing = c.get("/boards").json()
     assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison" and listing["unloaded"] == []
     d = c.get("/boards/livraison").json()
-    assert d["file"]["status"] == "same" and d["definition"].startswith("# Un board") and d["master"] is None
+    assert "file" not in d and d["definition"].startswith("# Un board") and d["master"] is None  # polled: it reads no file
+    file = c.get("/boards/livraison/file").json()
+    assert (file["status"], file["path"], file["text"]) == ("same", str(world.folder / "livraison.toml"), d["definition"])
     assert [s["id"] for s in d["board"]["states"]] == ["todo", "doing", "done"] and d["board"]["states"][0]["start"]
     edited = c.put("/boards/livraison/definition", json={"text": FLOW})
     assert edited.status_code == 200 and edited.json()["name"] == "Flux"
@@ -62,6 +64,7 @@ def test_the_master_is_told_through_its_board(world):
 def test_errors_map_to_http(world):
     c = client(world)
     assert c.get("/boards/absent").status_code == 404
+    assert c.get("/boards/absent/file").status_code == 404
     assert c.post("/boards", json={"id": ""}).status_code == 422
     assert c.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
     world.define("b", FLOW)

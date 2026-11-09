@@ -122,8 +122,8 @@ class Cards:
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`Boards.moves`, asked once per state); those at a state the board does not declare are
-        `strays`."""
-        b = self._boards.get(board).board
+        `strays`. Its board is read from the ledger alone (`Boards.view`): the console polls it."""
+        b = self._boards.view(board)  # the ledger's: what the board's page polls reads no file
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)

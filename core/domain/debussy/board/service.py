@@ -5,15 +5,19 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its file beside it, the sessions it owns and its master among them
+  get(key)                  a board: its active definition, its clone, the sessions it owns and its master among them; what the
+                            console polls, so it reads no file
+  file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
+                            a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state:
+and, for the Card brick, which asks its card's board before it writes a state, from the ledger alone (no file, no session):
 
+  view(board)               the board as its active definition reads: its states, its columns (`Cards.on_board` places cards by it)
   first(board)              the state a card of the board is born in
   admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
   moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
@@ -204,17 +208,40 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
+        """A board as the ledger keeps it, with its clone and the sessions it owns: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
             owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
         return BoardDetail(
             board=BoardView.of(b, _parsed(b.definition), self._product),
             definition=b.definition,
-            file=self._file(b),
             clone=_clone_view(where, designated),
             master=self._master(owned),
             sessions=owned,
         )
+
+    def view(self, key: str) -> BoardView:
+        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, no session)."""
+        with self._lock:
+            b = self._need(key)
+        return BoardView.of(b, _parsed(b.definition), self._product)
+
+    def file(self, key: str) -> FileView:
+        """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
+        with self._lock:
+            b = self._need(key)
+        if self._files is None:
+            return FileView(path="", status="missing")
+        path, text = str(self._files.path(b.id)), self._files.read(b.id)
+        if text is None:
+            return FileView(path=path, status="missing")
+        if text == b.definition:
+            return FileView(path=path, status="same", text=text)
+        try:
+            d.parse(text)
+        except DomainError as e:
+            return FileView(path=path, status="invalid", problem=e.why, text=text)
+        return FileView(path=path, status="changed", text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
@@ -296,20 +323,6 @@ class Boards:
         """Where the board's clone is: the path designated, or Debussy's in the instance's runtime (None without one)."""
         designated = self._store.clone(id)
         return Path(designated) if designated else self._clones / id if self._clones else None
-
-    def _file(self, b: BoardEntry) -> FileView:
-        if self._files is None:
-            return FileView(path="", status="missing")
-        path, text = str(self._files.path(b.id)), self._files.read(b.id)
-        if text is None:
-            return FileView(path=path, status="missing")
-        if text == b.definition:
-            return FileView(path=path, status="same", text=text)
-        try:
-            d.parse(text)
-        except DomainError as e:
-            return FileView(path=path, status="invalid", problem=e.why, text=text)
-        return FileView(path=path, status="changed", text=text)
 
     def _unloaded(self, known: set[str]) -> builtins.list[Unloaded]:
         """The files of the folder that are no board of `known` (read with the lock released), and why."""

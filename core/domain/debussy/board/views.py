@@ -127,12 +127,11 @@ class FileView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its file, and the sessions it owns (newest first, archived ones too), its master
-    among them."""
+    """A board, the text of its active definition, its clone, and the sessions it owns (newest first, archived ones too), its master
+    among them. Its file is no part of it (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
-    file: FileView
     clone: CloneView
     master: SessionView | None = None
     sessions: list[SessionView] = []

@@ -1,5 +1,5 @@
-"""`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, list,
-tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit, moves)."""
+"""`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, file,
+list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (view, first, admit, moves)."""
 
 import pytest
 
@@ -70,7 +70,7 @@ def test_without_an_instance_no_board_is_created_or_edited(world):
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
     bare_on_the_ledger = Boards(world.store._ledger, world.sessions, None)
-    assert bare_on_the_ledger.get("b").file.status == "missing" and bare_on_the_ledger.first("b") == "todo"
+    assert bare_on_the_ledger.file("b").status == "missing" and bare_on_the_ledger.first("b") == "todo"
     assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
@@ -98,27 +98,29 @@ def test_a_mistaken_edit_is_refused_and_changes_nothing(world):
     assert kind_of(lambda: world.boards.edit("z", TWO)) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-# ---- get: the file beside the active definition
+# ---- file: the file beside the active definition, a read of its own
 
 
 def test_a_file_edited_by_hand_is_shown_beside_the_active_definition_until_the_pass_adopts_it(world):
     world.define("b", TWO)
     f = world.folder / "b.toml"
     f.write_text(TWO.replace("Deux", "Deux bis"))
-    d = world.boards.get("b")
-    assert (d.board.name, d.file.status, d.file.problem) == ("Deux", "changed", "")
+    assert (world.boards.get("b").board.name, world.boards.file("b").status, world.boards.file("b").problem) == ("Deux", "changed", "")
+    assert world.boards.file("b").text == TWO.replace("Deux", "Deux bis")
     assert world.boards.sync().adopted == ["b"] and world.boards.get("b").board.name == "Deux bis"
+    assert (world.boards.file("b").status, world.boards.file("b").path) == ("same", str(f))
     f.write_text("[board]\nname = 'cassé'\n")
-    d = world.boards.get("b")
-    assert (d.board.name, d.file.status) == ("Deux bis", "invalid") and "au moins un état" in d.file.problem
+    file = world.boards.file("b")
+    assert (world.boards.get("b").board.name, file.status) == ("Deux bis", "invalid") and "au moins un état" in file.problem
     assert world.boards.sync().adopted == []  # the board stays on its last valid definition
     f.unlink()
-    assert world.boards.get("b").file.status == "missing" and world.boards.get("b").board.name == "Deux bis"
+    assert world.boards.file("b").status == "missing" and world.boards.get("b").board.name == "Deux bis"
 
 
 def test_a_board_is_found_by_its_id_only(world):
     for key in ("x", "Self", ""):
-        assert kind_of(lambda k=key: world.boards.get(k))[0] == Kind.NOT_FOUND
+        for read in (world.boards.get, world.boards.view, world.boards.file):
+            assert kind_of(lambda k=key, r=read: r(k))[0] == Kind.NOT_FOUND
 
 
 # ---- list and sync
@@ -289,10 +291,39 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
     boards.list()
     boards.sync()
     boards.get("b")
+    boards.file("b")
     boards.edit("b", starter("b"))
     boards.tell("b", "x")
     assert {verb for verb, _ in files.used} == {"read", "write", "ids"} and all(free for _, free in files.used)
     assert launched == [True, True]
+
+
+class Counted(BoardFiles):
+    """The boards' folder, counting what is read in it."""
+
+    def __init__(self, folder):
+        super().__init__(folder)
+        self.reads = 0
+
+    def read(self, id):
+        self.reads += 1
+        return super().read(id)
+
+    def ids(self):
+        self.reads += 1
+        return super().ids()
+
+
+def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world):
+    files = Counted(world.folder)
+    boards = Boards(world.store._ledger, world.sessions, files, product="acme/p", clock=world.clock)
+    world.define("b", TWO)
+    files.reads = 0
+    assert boards.get("b").board == boards.view("b") and boards.view("b").repository == "acme/p"
+    assert boards.first("b") == "todo" and [m.state for m in boards.moves("b", "todo")] == ["done"]
+    boards.admit("b", "todo", "done")
+    assert files.reads == 0  # what the console polls, and what a card asks, comes from the ledger alone
+    assert boards.file("b").status == "same" and files.reads == 1  # the file is a read of its own
 
 
 # ---- wiring
@@ -303,7 +334,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
     boards = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.sessions)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
-    assert boards.sync().registered == ["b"] and boards.get("b").file.path == str(tmp_path / "boards" / "b.toml")
+    assert boards.sync().registered == ["b"] and boards.file("b").path == str(tmp_path / "boards" / "b.toml")
     b = boards.get("b")
     assert b.board.repository == "acme/inst" and b.clone.path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
