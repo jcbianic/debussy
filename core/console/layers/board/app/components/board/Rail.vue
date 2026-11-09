@@ -35,7 +35,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       <SessionLink :session="detail.master" />
       <BasePill>{{ detail.master.status }}</BasePill>
     </p>
-    <p v-else class="board-none">Pas encore de master : le premier message le démarre (owner <code>board:{{ board.id }}</code>).</p>
+    <p v-else class="board-none">Pas encore de master : le premier message le fait naître, un agent du board (owner <code>board:{{ board.id }}</code>).</p>
     <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-tell" @submit="$emit('tell')" />
   </BaseFold>
   <BaseFold v-if="others.length" title="Sessions" icon="i-lucide-radar" :count="others.length">

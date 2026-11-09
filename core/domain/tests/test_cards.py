@@ -66,7 +66,7 @@ def test_a_session_that_creates_and_moves_a_card_is_keyed_by_its_id_and_read_by_
     assert world.cards.set_state(str(c.id), "shipped", lead).requester_name == "lead"
     assert {(e.actor, e.actor_name) for e in world.cards.get(str(c.id)).journal} == {(lead.ref, "lead")}
     assert [x.requester_name for x in world.cards.list().cards] == ["lead"]
-    assert world.cards.on_board("self").columns[1].lanes[0].cards[0].card.requester_name == "lead"
+    assert world.cards.on_board("self").columns[1].states[0].cards[0].card.requester_name == "lead"
     assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"  # no such session: shown as it is
     assert card(world).requester_name == "director"
 
@@ -216,7 +216,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     on = world.cards.on_board("flux")
     assert on.board == "flux" and on.total == 2 and on.strays == []
     assert [
-        (c.id, c.label, c.count, [(ln.state, ln.label, ln.start, [p.card.title for p in ln.cards]) for ln in c.lanes]) for c in on.columns
+        (c.id, c.label, c.count, [(s.state, s.label, s.start, [p.card.title for p in s.cards]) for s in c.states]) for c in on.columns
     ] == [
         ("all", "Tout", 2, [("todo", "À faire", True, ["A"]), ("doing", "doing", False, ["B"])]),
         ("end", "Fin", 0, [("done", "done", False, [])]),
@@ -225,7 +225,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     def offered(p):  # the moves a card is shown: those its board admits, and those it refuses
         return [m.state for m in p.moves if not m.refused], [m.state for m in p.moves if m.refused]
 
-    assert offered(on.columns[0].lanes[0].cards[0]) == (["doing"], ["done"]) and offered(on.columns[0].lanes[1].cards[0]) == (
+    assert offered(on.columns[0].states[0].cards[0]) == (["doing"], ["done"]) and offered(on.columns[0].states[1].cards[0]) == (
         ["todo", "done"],
         [],
     )
@@ -237,11 +237,11 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     )
     on = world.cards.on_board("flux")
     assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo", "review", "done"], []))] and a.id in [
-        p.card.id for p in on.columns[0].lanes[0].cards
+        p.card.id for p in on.columns[0].states[0].cards
     ]
     assert world.cards.set_state(str(b.id), "done").state == "done"
     on = world.cards.on_board("flux")  # back on a state of the board: its `from` holds again
-    assert on.strays == [] and offered(on.columns[2].lanes[0].cards[0]) == (["todo"], ["review"])
+    assert on.strays == [] and offered(on.columns[2].states[0].cards[0]) == (["todo"], ["review"])
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -261,14 +261,37 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     cards = Cards(
         world.store._ledger,
         world.sessions,
-        Boards(world.store._ledger, world.sessions, Unread(world.folder)),
+        world.agents,
+        Boards(world.store._ledger, world.sessions, world.agents, Unread(world.folder)),
         media=world.media,
         clock=world.clock,
     )
     on = cards.on_board("self")  # what the board's page polls: its file is no part of it
-    assert [p.card.id for p in on.columns[0].lanes[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
+    assert [p.card.id for p in on.columns[0].states[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
     assert cards.create(NewCard(title="Une autre", board="self")).state == "todo"
     assert cards.set_state(str(c.id), "done").state == "done"
+
+
+class Asked(Boards):
+    """The Board brick, counting the times a card asks for a board's rules: each reads the board's active definition."""
+
+    def __init__(self, world):
+        super().__init__(world.store._ledger, world.sessions, world.agents, None)
+        self.asked = 0
+
+    def rules(self, board):
+        self.asked += 1
+        return super().rules(board)
+
+
+def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_number(world):
+    world.add_board("self", "todo", "done")
+    for title in ("A", "B", "C"):
+        card(world, title, board="self")
+    boards = Asked(world)
+    cards = Cards(world.store._ledger, world.sessions, world.agents, boards, media=world.media, clock=world.clock)
+    on = cards.on_board("self")
+    assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read
 
 
 def test_a_state_is_a_word_and_a_card_must_exist(world):
@@ -303,7 +326,7 @@ def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
     assert [c.title for c in world.cards.list(archived=True).cards] == ["Rangée"]
     assert [c.title for c in world.cards.list(archived=None).cards] == ["Rangée", "Gardée"]
     on = world.cards.on_board("self")
-    assert on.total == 1 and [p.card.id for p in on.columns[0].lanes[0].cards] == [kept.id]
+    assert on.total == 1 and [p.card.id for p in on.columns[0].states[0].cards] == [kept.id]
 
 
 def test_archiving_is_idempotent_and_keeps_the_first_archiving(world):
@@ -352,7 +375,7 @@ def test_an_unarchived_card_is_back_on_its_board_at_its_state_and_moves_again(wo
     assert world.cards.get(c).moves == []
     world.cards.unarchive(c)
     on = world.cards.on_board("self")
-    assert on.total == 1 and [p.card.id for p in on.columns[0].lanes[0].cards] == [int(c)]
+    assert on.total == 1 and [p.card.id for p in on.columns[0].states[0].cards] == [int(c)]
     assert [m.state for m in world.cards.get(c).moves] == ["livree"]
     assert world.cards.set_state(c, "livree").state == "livree"
 

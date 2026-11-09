@@ -13,7 +13,7 @@ const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], b
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
 const placed = (activity: Partial<BoardActivity> = {}, more: Partial<BoardPlaced> = {}): BoardPlaced => ({
   card: { id: 12, title: "Le tableau des sessions", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", brief: "", requester: "director",
-    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea" },
+    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "" },
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
@@ -63,7 +63,7 @@ test("a card at work says its last progress, and its skeleton its time, its cost
   assert.equal(text(find(".board-card__cell")), "Ouvrir");
 });
 
-test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no lane names", async () => {
+test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no column names", async () => {
   const { find } = await mount(Card, props(placed(), { stray: true, state: "gone" }));
   assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "gone", "3 h", "—", "—"]);
   assert.equal(find("[data-test=board-card-message]"), null);   // a quiet card on a board without orchestrator says nothing

@@ -30,7 +30,7 @@ def test_a_card_is_moved_on_its_board_through_the_cards_routes_and_read_there(cl
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
     assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).json()["state"] == "doing"
     on = client.get("/cards/board/flux").json()
-    assert [[lane["state"] for lane in col["lanes"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
+    assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     assert [x["id"] for x in client.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
 
 
@@ -67,3 +67,20 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     world.outdate("b", FLOW + '[[artifacts]]\nid = "diff"\n')
     unreadable = client.get("/cards/board/b")
     assert unreadable.status_code == 409 and unreadable.json()["code"] == "UNREADABLE"
+
+
+def test_a_boards_issue_groups_are_set_and_removed(client, world):
+    world.add_board("p", "todo")
+    r = client.put("/boards/p/groups", json={"id": "backlog", "label": "À cadrer", "milestone": "v5"})
+    assert r.status_code == 200 and [(g["id"], g["criteria"]) for g in r.json()["groups"]] == [
+        ("backlog", "ouvertes · assignées à vous (@me) · milestone « v5 »")
+    ]
+    assert (
+        client.put("/boards/p/groups", json={"id": "bugs", "state": "all", "assignee": ""}).json()["groups"][1]["criteria"]
+        == "ouvertes ou fermées"
+    )
+    assert [g["id"] for g in client.get("/boards/p").json()["board"]["issues"]] == ["backlog", "bugs"]
+    assert client.put("/boards/p/groups", json={"id": "b", "state": "opened"}).status_code == 422
+    assert client.put("/boards/zz/groups", json={"id": "b"}).status_code == 404
+    assert [g["id"] for g in client.delete("/boards/p/groups/backlog").json()["groups"]] == ["bugs"]
+    assert client.delete("/boards/p/groups/backlog").status_code == 404

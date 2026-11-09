@@ -9,8 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
-from debussy.card.model import Activity, CardEntry
+from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView
+from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -27,6 +27,16 @@ class NewCard(BaseModel):
     type: str = ""  # its card type, one its board declares; default: the board's first
 
 
+class Arm(BaseModel):
+    """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
+    repository, and its card type (default: the board's first)."""
+
+    board: str = Field(min_length=1)
+    group: str = ""
+    issue: int = Field(ge=1)
+    type: str = ""
+
+
 class CardView(View):
     id: int
     title: str
@@ -40,6 +50,8 @@ class CardView(View):
     requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
     type: str = ""  # its card type on its board; empty on no board
+    issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
+    issue_url: str = ""  # where that issue is read on GitHub
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -57,7 +69,26 @@ class CardView(View):
             requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
             type=c.type,
+            issue=c.issue,
+            issue_url=issue_url(c.issue),
         )
+
+
+class ArmableIssue(View):
+    """An issue of a board's group, and the card not archived armed from it (None: none yet, it may be armed)."""
+
+    issue: IssueView
+    card: int | None = None
+
+
+class ArmableIssues(View):
+    """The issues of one of a board's groups, read on GitHub now in the board's repository, the newest first, each with the card armed
+    from it: what a card is armed from."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    issues: list[ArmableIssue]
 
 
 class JournalLine(View):
@@ -289,8 +320,8 @@ class CardActivity(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
-    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
+    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
     (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
@@ -327,8 +358,8 @@ class PlacedCard(View):
     awaited: list[DecisionView] = []
 
 
-class CardLane(View):
-    """A state of the board and the cards at it, newest first."""
+class CardsAtState(View):
+    """A state of the board, in its column, and the cards at it, newest first."""
 
     state: str
     label: str
@@ -339,8 +370,8 @@ class CardLane(View):
 class CardColumn(View):
     id: str
     label: str
-    lanes: list[CardLane]
-    count: int = 0  # the cards in its lanes
+    states: list[CardsAtState]
+    count: int = 0  # the cards at its states
 
 
 class CardsOnBoard(View):

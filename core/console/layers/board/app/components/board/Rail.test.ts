@@ -9,7 +9,7 @@ const session = (id: string, name: string, archived = false) =>
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
-    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: false }], columns: [], types: [],
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: false }], columns: [], types: [], issues: [],
     master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "",
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
@@ -26,9 +26,9 @@ test("its master and the other sessions it owns lead to their pages by their ids
   assert.match(find("[data-test=board-facts]")!.textContent!, /author-flux/); // who asked for it, by its name
 });
 
-test("without a master, the first message starts it", async () => {
+test("without a master, the first message makes it born, an agent of the board", async () => {
   const { find } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
-  assert.match(find(".board-none")!.textContent!, /premier message le démarre/);
+  assert.match(find(".board-none")!.textContent!, /premier message le fait naître, un agent du board/);
   assert.equal(find("[data-test=board-sessions]"), null);
 });
 

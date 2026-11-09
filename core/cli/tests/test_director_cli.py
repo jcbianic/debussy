@@ -1,0 +1,60 @@
+"""The Director's door in the CLI (ADR 0027): `debussy start` makes the key and says how to open the console, `debussy director
+password` sets the login, on a terminal only."""
+
+import pytest
+from typer.testing import CliRunner
+
+from debussy.kernel.settings import Settings
+from debussy_cli import app as debussy
+from debussy_cli import wiring
+
+
+def credentials(tmp_path):
+    return Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}).director
+
+
+def test_start_makes_the_director_s_key_before_the_gateway_and_prints_the_console_s_link_that_gives_it(tmp_path, start_cmd, FakeStack):
+    r = start_cmd(FakeStack())
+    key = (tmp_path / "runtime" / "director.key").read_text().strip()
+    assert key and f"the console asks the Director's key for a day: http://127.0.0.1:3150/login#{key}" in r.output
+    alone = start_cmd(FakeStack(), "--no-console").output  # no console, no link: where the key is
+    assert "login#" not in alone and f"the gateway asks the Director's key: {tmp_path / 'runtime' / 'director.key'}" in alone
+
+
+def test_once_the_director_s_login_is_set_start_prints_the_console_s_door_without_the_key(tmp_path, start_cmd, FakeStack):
+    credentials(tmp_path).set_login("jc", "un mot de passe")
+    out = start_cmd(FakeStack()).output
+    assert "the console asks the Director's login for a day: http://127.0.0.1:3150/login\n" in out and "login#" not in out
+    assert "director.key" not in start_cmd(FakeStack(), "--no-console").output
+
+
+@pytest.fixture
+def password(monkeypatch, tmp_path):
+    """`debussy director password --name jc`, its state in `tmp_path/runtime`; `tty`: a person types it (`input`)."""
+
+    def invoke(*, tty: bool = True, input: str = ""):
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}))
+        monkeypatch.setattr(wiring, "interactive", lambda: tty)
+        return CliRunner().invoke(debussy.app, ["director", "password", "--name", "jc"], input=input)
+
+    return invoke
+
+
+def test_the_director_sets_their_login_on_a_terminal_the_password_asked_twice_hidden(tmp_path, password):
+    r = password(input="un mot de passe\nun mot de passe\n")
+    assert r.exit_code == 0 and "the Director's login is set: jc" in r.output and "un mot de passe" not in r.output
+    login = credentials(tmp_path).login()
+    assert login is not None and login.opens("jc", "un mot de passe")
+    assert password(input="un nouveau mot\nun nouveau mot\n").exit_code == 0  # set again: the former one opens nothing
+    assert credentials(tmp_path).login().opens("jc", "un nouveau mot") and not credentials(tmp_path).login().opens("jc", "un mot de passe")
+
+
+def test_the_director_s_password_is_never_passed_without_a_terminal(tmp_path, password):
+    r = password(tty=False, input="un mot de passe\nun mot de passe\n")
+    assert r.exit_code == 3 and "NOT_A_TERMINAL" in r.output
+    assert credentials(tmp_path).login() is None
+
+
+def test_a_password_too_short_is_refused(password):
+    r = password(input="court\ncourt\n")
+    assert r.exit_code == 2 and "LOGIN" in r.output

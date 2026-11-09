@@ -77,7 +77,7 @@ def test_an_unreachable_repository_is_not_found_and_says_why(monkeypatch, outcom
 def test_the_source_is_read_from_the_environment_and_the_running_version_from_the_package(world):
     s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"})
     assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
-    c = instance.wire(s, world.sessions, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]).check()
+    c = instance.wire(s, world.sessions, world.agents, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]).check()
     assert (c.source, c.running, c.behind) == ("https://x/d.git", debussy_version(), ["99.0.0"])
 
 
@@ -182,7 +182,7 @@ def test_the_keeper_reads_the_commit_that_runs_once(world, tmp_path):
         asked.append(args)
         return "abc1234"
 
-    k = instance.wire(Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, git=fake_git)
+    k = instance.wire(Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, world.agents, git=fake_git)
     assert k.about().commit == "abc1234"
     k.state()
     k.about()
@@ -201,8 +201,10 @@ def test_wire_checks_a_dev_instance_by_its_commits_and_any_other_by_the_tags(wor
         return said.get(args[1] if args[1] == "--abbrev-ref" else args[0] if args[0] == "log" else args[-1], "")
 
     dev = Settings(home=Path("/src/debussy"), runtime=tmp_path / "st", instance=read(folder))
-    c = instance.wire(dev, world.sessions, git=fake_git, tags=lambda url: ["9.0.0"]).check()
+    c = instance.wire(dev, world.sessions, world.agents, git=fake_git, tags=lambda url: ["9.0.0"]).check()
     assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
     assert ("fetch", "--quiet") in asked
-    c = instance.wire(Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, tags=lambda url: ["9.0.0"]).check()
+    c = instance.wire(
+        Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, world.agents, tags=lambda url: ["9.0.0"]
+    ).check()
     assert (c.by, c.behind) == ("tag", ["9.0.0"])

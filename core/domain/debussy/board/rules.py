@@ -1,0 +1,118 @@
+"""rules: what `Boards.rules` returns, a board's rules on its active definition read once, judging in the views that cross the brick's
+interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`model.Cycle`: its states, its end states
+among them, its card types), `Rules.columns` groups their states for the console, and `Rules.activity` says how the board weighs its
+cards' activity (the board's, not a cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
+read. The rules themselves are `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
+stays outside the pure rules' import contract."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cached_property
+
+from debussy.board import model as d
+from debussy.board.views import (
+    ActivityView,
+    Allowed,
+    ArtifactTypeView,
+    CardTypeView,
+    ColumnView,
+    DecisionView,
+    JournalKindView,
+    MoveView,
+    Orchestration,
+    StateView,
+)
+from debussy.kernel.errors import invalid
+
+
+class CycleRules:
+    """The rules of a board's cycle of cards, judging a card on its facts (`model.Cycle`), in the interface's views. Its states and its
+    card types are drawn once, however many cards it judges."""
+
+    def __init__(self, board: str, x: d.Definition, cycle: d.Cycle):
+        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged."""
+        self._board, self._x, self._cycle = board, x, cycle
+
+    @property
+    def start(self) -> str:
+        """The state a card is born in."""
+        return self._cycle.start
+
+    @cached_property
+    def states(self) -> list[StateView]:
+        """The board's states, in order: where a card is born, whence it enters each, what it takes, and its end states (`end`)."""
+        return [StateView.of(s, self._cycle) for s in self._cycle.states]
+
+    @cached_property
+    def _types(self) -> dict[str, CardTypeView]:
+        return {t.id: CardTypeView.of(t) for t in self._cycle.types}
+
+    def admit(self, facts: d.Facts, to: str) -> None:
+        """A card with these facts may enter `to`, or the refusal says why (`model.Cycle.admit`)."""
+        self._cycle.admit(facts, to)
+
+    def moves(self, facts: d.Facts) -> list[MoveView]:
+        """Each state but the card's, with why it may not enter it now (`refused`; empty: it may): what the console offers is what
+        `admit` then lets through."""
+        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
+
+    def awaited(self, facts: d.Facts) -> list[DecisionView]:
+        """The decisions the card awaits (`model.Cycle.awaited`)."""
+        return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
+
+    def allow(self, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
+        """A decision the card may be given, or refused (`model.Cycle.allow`)."""
+        x, o = self._cycle.allow(facts, decision, option, note, director)
+        return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
+
+    def allow_write(self, facts: d.Facts, kind: str, author: str) -> JournalKindView:
+        """A kind of line the card's journal takes from an author of this kind, or refused (`model.Cycle.allow_write`)."""
+        return JournalKindView.of(self._cycle.allow_write(facts, kind, author))
+
+    def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
+        """The kinds of line an author of this kind may write to the card's journal."""
+        return [JournalKindView.of(k) for k in self._cycle.writable(facts, author)]
+
+    def type(self, type: str = "") -> CardTypeView:
+        """A card type of the board ("" its first, the default), or refused: what a new card of it is, and what it carries."""
+        t = self._cycle.type(type)
+        if t is None:
+            known = ", ".join(y.id for y in self._cycle.types)
+            raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de carte {type!r} : {known}")
+        return self._types[t.id]
+
+    def type_of(self, facts: d.Facts) -> CardTypeView:
+        """The card's type: its own, or the board's first once the board no longer declares it (`model.Cycle.type_of`)."""
+        return self._types[self._cycle.type_of(facts).id]
+
+    def artifact(self, facts: d.Facts, artifact: str) -> ArtifactTypeView:
+        """A type of artifact the card's type declares (its group and its form with it), or refused."""
+        t = self._cycle.type_of(facts)
+        a = t.artifact(artifact)
+        if a is None:
+            known = ", ".join(y.id for y in t.artifacts) or "aucun"
+            raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
+        return ArtifactTypeView.of(a)
+
+    def orchestration(self, type: str = "") -> Orchestration | None:
+        """What a card of this type is given as its orchestrator (its model, its brief), or None when its type gives none. Where it
+        works is no rule: the board's `workdir`."""
+        t = self._cycle.type_of(d.Facts(type=type))
+        if t.orchestrator is None:
+            return None
+        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(self._board, self._x, t))
+
+
+@dataclass(frozen=True)
+class Rules:
+    """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts; `columns` groups its
+    cards' states for the console; `activity`, how the board weighs its cards' activity (ADR 0023), is the board's, not a cycle's."""
+
+    columns: list[ColumnView]
+    cards: CycleRules
+    activity: ActivityView
+
+    @classmethod
+    def of(cls, board: str, x: d.Definition) -> Rules:
+        return cls(columns=[ColumnView.of(c) for c in x.columns], cards=CycleRules(board, x, x.cards), activity=ActivityView.of(x.activity))

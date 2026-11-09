@@ -5,21 +5,21 @@ import type { Tree } from "../utils/sessionTree";
 
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
 
-export const useSessionsApi = () => ({
+export const useSessionsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** A page of sessions (see utils/sessions.ts, toListQuery), its total and the gateway's capacity. */
-  list: (query: Record<string, string | number | boolean> = {}) => $fetch<Listing>("/api/sessions", { query }),
+  list: (query: Record<string, string | number | boolean> = {}) => gateway<Listing>("/api/sessions", { query }),
   /** A session: its runs, its messages (light: the ledger only, read again and again). */
-  detail: (key: string) => $fetch<Detail>(at(key), { query: { steps: 0 } }),
+  detail: (key: string) => gateway<Detail>(at(key), { query: { steps: 0 } }),
   /** What its runs did: what they said and their tools, the files changed, the context, the folder (dearer: read on demand). */
-  trace: (key: string) => $fetch<Trace>(`${at(key)}/trace`),
+  trace: (key: string) => gateway<Trace>(`${at(key)}/trace`),
   /** A session's family: its root, its sub-sessions, what was said. */
-  tree: (key: string) => $fetch<Tree>(`${at(key)}/tree`),
+  tree: (key: string) => gateway<Tree>(`${at(key)}/tree`),
   /** The title only; empty, it is cleared. */
-  annotate: (key: string, title: string) => $fetch<SessionView>(`${at(key)}/annotate`, { method: "POST", body: { title } }),
-  create: (body: NewSessionRequest) => $fetch<Told>("/api/sessions", { method: "POST", body }),
-  tell: (key: string, text: string) => $fetch<Told>(`${at(key)}/messages`, { method: "POST", body: { text } }),
+  annotate: (key: string, title: string) => gateway<SessionView>(`${at(key)}/annotate`, { method: "POST", body: { title } }),
+  create: (body: NewSessionRequest) => gateway<Told>("/api/sessions", { method: "POST", body }),
+  tell: (key: string, text: string) => gateway<Told>(`${at(key)}/messages`, { method: "POST", body: { text } }),
   /** Interrupts the live run; the session stays and a message wakes it. */
-  stop: (key: string, reason = "") => $fetch(`${at(key)}/stop`, { method: "POST", body: { reason } }),
+  stop: (key: string, reason = "") => gateway(`${at(key)}/stop`, { method: "POST", body: { reason } }),
   /** Takes it out of the default lists and frees its name; it stays wakeable. */
-  archive: (key: string, reason = "") => $fetch(`${at(key)}/archive`, { method: "POST", body: { reason } }),
+  archive: (key: string, reason = "") => gateway(`${at(key)}/archive`, { method: "POST", body: { reason } }),
 });

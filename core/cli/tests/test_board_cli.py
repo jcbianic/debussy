@@ -186,3 +186,17 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
     assert "  orchestrator: each card is given one (sonnet)" in shown
+
+
+def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
+    world.add_board("p", "todo")
+    r = cli("board", "group", "--id", "p", "--group", "backlog", "--label", "À cadrer", "--milestone", "v5")
+    assert r.exit_code == 0 and r.output.strip() == "backlog « À cadrer »: ouvertes · assignées à vous (@me) · milestone « v5 »"
+    out = cli("board", "group", "--id", "p", "--group", "bugs", "--state", "all", "--assignee", "").output
+    assert out.splitlines()[-1] == "bugs « bugs »: ouvertes ou fermées"
+    assert "issue group backlog « À cadrer »: ouvertes" in cli("board", "show", "--id", "p").output
+    assert cli("board", "group", "--id", "p", "--group", "x", "--state", "opened").exit_code == 2
+    assert cli("board", "ungroup", "--id", "p", "--group", "backlog").output.strip().startswith("bugs")
+    assert cli("board", "ungroup", "--id", "p", "--group", "bugs").output.strip() == "p: no issue group"
+    assert cli("board", "ungroup", "--id", "p", "--group", "bugs").exit_code == 1
+    assert cli("board", "ungroup", "--id", "p").exit_code == 2

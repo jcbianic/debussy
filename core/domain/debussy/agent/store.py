@@ -1,0 +1,191 @@
+"""store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
+brick's dataclasses. It writes only its own table, `agents`: what an agent was born with. What its sessions say of it (how many, their
+cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
+(`Sessions.held`).
+
+    store.agent("lead-7")             # by `agent:<id>`, or by name (the one not archived, else the newest)
+    store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
+from dataclasses import replace
+from typing import Any
+
+from debussy.agent.model import AgentEntry, Listed, Owner
+from debussy.kernel.caller import Caller, CallerKind
+from debussy.kernel.sqlite import Ledger
+
+# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a new
+# constant here and a new entry at the end of that tuple, never an edit of an old one.
+#
+# 1. The agents, and the adoption of what was there (ADR 0028): each session that something of a brick above owned (neither a session,
+# nor the Director, nor `external`) is given an agent born with its name, role, owner, model, effort, folder, title and date, and is then
+# owned by it. The one time a brick writes another's table: a line of the ledger's history, never a verb.
+SCHEMA_V1 = """
+    CREATE TABLE agents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, born_at TEXT NOT NULL, role TEXT NOT NULL,
+      owner_kind TEXT NOT NULL CHECK (owner_kind GLOB '[a-z]*' AND owner_kind NOT IN ('engine', 'session', 'external')),
+      owner_ref TEXT NOT NULL DEFAULT '',
+      requester_kind TEXT NOT NULL CHECK (requester_kind IN ('director', 'session', 'engine')),
+      requester_ref TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', effort TEXT NOT NULL DEFAULT '', cwd TEXT NOT NULL DEFAULT '',
+      brief TEXT NOT NULL DEFAULT '');
+    CREATE INDEX agents_name ON agents(name);
+    CREATE INDEX agents_owner ON agents(owner_kind, owner_ref);
+    CREATE TEMP TABLE agents_adopted AS
+      SELECT id AS session_id, ROW_NUMBER() OVER (ORDER BY started_at, id) AS agent_id FROM sessions
+      WHERE owner_kind NOT IN ('session', 'director', 'external');
+    INSERT INTO agents (id, name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd)
+      SELECT a.agent_id, s.name, s.started_at, s.role, s.owner_kind, s.owner_ref, s.requester_kind, s.requester_ref, s.title, s.model,
+      s.effort, s.cwd FROM agents_adopted a JOIN sessions s ON s.id = a.session_id;
+    UPDATE sessions SET owner_kind = 'agent',
+      owner_ref = (SELECT CAST(a.agent_id AS TEXT) FROM agents_adopted a WHERE a.session_id = sessions.id)
+      WHERE id IN (SELECT session_id FROM agents_adopted);
+    DROP TABLE agents_adopted;
+"""
+
+# An agent's sessions, counted and summed, and what an agent owner is called.
+_OWN = "s.owner_kind = 'agent' AND s.owner_ref = CAST(a.id AS TEXT)"
+_LISTED = f"""
+    SELECT a.*,
+      (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
+      (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
+      (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
+      COALESCE(o.name, '') AS owner_name
+    FROM agents a
+    LEFT JOIN agents o ON a.owner_kind = 'agent' AND CAST(o.id AS TEXT) = a.owner_ref"""
+_ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
+
+
+def _caller(kind: str, ref: str) -> Caller:
+    k: CallerKind = "session" if kind == "session" else "engine" if kind == "engine" else "director"
+    return Caller(k, ref)
+
+
+def _load(r: sqlite3.Row) -> Listed:
+    entry = AgentEntry(
+        name=r["name"],
+        born_at=r["born_at"],
+        role=r["role"],
+        owner=Owner(r["owner_kind"], r["owner_ref"]),
+        requester=_caller(r["requester_kind"], r["requester_ref"]),
+        title=r["title"],
+        model=r["model"],
+        effort=r["effort"],
+        cwd=r["cwd"],
+        brief=r["brief"],
+        id=r["id"],
+    )
+    return Listed(
+        entry,
+        sessions=r["n_sessions"],
+        live=r["n_live"],
+        cost_usd=r["cost"],
+        owner_name=r["owner_name"],
+    )
+
+
+class AgentStore:
+    def __init__(self, ledger: Ledger):
+        self._ledger = ledger
+        self._db = ledger.db
+
+    def transaction(self) -> AbstractContextManager[None]:
+        """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
+        commit, and everything written is kept whole, or not at all."""
+        return self._ledger.transaction()
+
+    def add(self, a: AgentEntry) -> AgentEntry:
+        cur = self._db.execute(
+            "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                a.name,
+                a.born_at,
+                a.role,
+                a.owner.kind,
+                a.owner.ref,
+                a.requester.kind,
+                a.requester.ref,
+                a.title,
+                a.model,
+                a.effort,
+                a.cwd,
+                a.brief,
+            ),
+        )
+        return replace(a, id=cur.lastrowid)
+
+    def agent(self, key: str) -> Listed | None:
+        """By `agent:<id>`, or by name: the agent of that name not archived, else the newest."""
+        if key.startswith("agent:"):
+            ref = key.removeprefix("agent:")
+            found = self.listed(id=int(ref)) if ref.isdigit() else []
+        else:
+            found = self.listed(name=key, archived=None)
+            found.sort(key=lambda x: x.archived)  # stable: the newest first among the not archived, then among the archived
+        return found[0] if found else None
+
+    def listed(
+        self,
+        *,
+        id: int | None = None,
+        name: str = "",
+        owner: Owner | None = None,
+        owners: Sequence[Owner] = (),
+        role: str = "",
+        archived: bool | None = None,
+        limit: int = 0,
+        offset: int = 0,
+    ) -> list[Listed]:
+        sql, args = self._where(id=id, name=name, owner=owner, owners=owners, role=role, archived=archived)
+        sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
+        if limit:
+            sql += " LIMIT ? OFFSET ?"
+            args += [limit, offset]
+        return [_load(r) for r in self._db.execute(sql, args)]
+
+    def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
+        sql, args = self._where(owner=owner, role=role, archived=archived)
+        return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+
+    def free_name(self, prefix: str) -> str:
+        """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
+        n = 1
+        while (held := self.agent(f"{prefix}-{n}")) is not None and not held.archived:
+            n += 1
+        return f"{prefix}-{n}"
+
+    @staticmethod
+    def _where(
+        *,
+        id: int | None = None,
+        name: str = "",
+        owner: Owner | None = None,
+        owners: Sequence[Owner] = (),
+        role: str = "",
+        archived: bool | None = None,
+    ) -> tuple[str, list[Any]]:
+        terms: list[str] = []
+        args: list[Any] = []
+        if id is not None:
+            terms.append("x.id = ?")
+            args.append(id)
+        if name:
+            terms.append("x.name = ?")
+            args.append(name)
+        if owner is not None:
+            terms.append("x.owner_kind = ? AND x.owner_ref = ?")
+            args += [owner.kind, owner.ref]
+        if owners:
+            terms.append("(" + " OR ".join("(x.owner_kind = ? AND x.owner_ref = ?)" for _ in owners) + ")")
+            args += [v for o in owners for v in (o.kind, o.ref)]
+        if role:
+            terms.append("x.role = ?")
+            args.append(role)
+        if archived is not None:
+            terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
+        return (" WHERE " + " AND ".join(terms)) if terms else "", args

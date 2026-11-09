@@ -133,16 +133,22 @@ def test_the_background_pass_settles_runs_and_a_failing_one_is_logged_then_goes_
     assert len(calls) >= 2 and "the engine's pass failed" in caplog.text
 
 
-def test_main_serves_on_the_gateway_port(monkeypatch):
+def test_main_serves_on_the_gateway_port_and_asks_the_director_s_session(monkeypatch, tmp_path):
     import uvicorn
+    from fastapi.testclient import TestClient
 
     from debussy_gateway import app
 
     seen: dict[str, object] = {}
-    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(host=host, port=port))
+    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(app=a, host=host, port=port))
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
+    monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path))
     app.main()
-    assert seen == {"host": "127.0.0.1", "port": 4123}
+    assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
+    c = TestClient(seen["app"])  # type: ignore[arg-type]
+    assert c.get("/limits").status_code == 401
+    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director.key()  # the one it read, made at its first need
+    assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):

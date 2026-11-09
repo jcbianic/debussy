@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from debussy.build import Debussy
+from debussy.kernel.director import Credentials
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy_gateway.app import create_app
@@ -22,10 +23,14 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def gateway(world: World) -> Callable[..., TestClient]:
-    """A client on the gateway for `debussy` (default: the world's), with no background pass or update check unless asked for."""
+    """A client on the gateway for `debussy` (default: the world's), with no background pass or update check unless asked for, and no
+    door unless the Director's `credentials` are given (ADR 0027)."""
 
-    def make(debussy: Debussy | None = None, *, sweep_every: float = 0, update_every: float = 0) -> TestClient:
-        return TestClient(create_app(debussy or world.debussy, sweep_every=sweep_every, update_every=update_every))
+    def make(
+        debussy: Debussy | None = None, *, credentials: Credentials | None = None, sweep_every: float = 0, update_every: float = 0
+    ) -> TestClient:
+        app = create_app(debussy or world.debussy, credentials=credentials, sweep_every=sweep_every, update_every=update_every)
+        return TestClient(app)
 
     return make
 

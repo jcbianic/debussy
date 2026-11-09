@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, board, card, host, session
+from debussy import account, agent, board, card, host, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
@@ -31,6 +31,9 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V2,  # 13. account: the account the instance expects, and the one Claude Code was last seen logged in to
     card.SCHEMA_V5,  # 14. cards.state_at: when a card entered its state
     card.SCHEMA_V6,  # 15. card_journal.state: the state the card was at once the line was written
+    agent.SCHEMA_V1,  # 16. agents: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
+    card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
+    board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
 )
 
 

@@ -1,6 +1,7 @@
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
-// definition, and its acts (save the definition, speak to its master, designate the path of its clone, make it). The board's
+// definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone, make
+// it, set or remove an issue group). The board's
 // configuration page speaks to the gateway only through here.
 export function useBoardConfig(id: Ref<string>) {
   const api = useBoardsApi();
@@ -30,8 +31,13 @@ export function useBoardConfig(id: Ref<string>) {
   const clone = () => cloning.run(async () => { await api.clone(id.value); await refresh(); });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+  const grouping = useAct();
+  const groupForm = ref(emptyBoardGroup());
+  /** The form's group set (a new one, or the one its id names changed); the form empties. */
+  const setGroup = () => grouping.run(async () => { await api.group(id.value, groupForm.value); groupForm.value = emptyBoardGroup(); await refresh(); });
+  const removeGroup = (group: string) => grouping.run(async () => { await api.ungroup(id.value, group); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { ready, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone };
+  return { ready, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
 }

@@ -70,8 +70,8 @@ export const boardCardPath = (board: string, card: number) => `${boardPath(board
 /** A board's cards by state, in the order of its columns: a segment per state it declares, empty ones included (the board decides which
  * states exist; the console only counts). `progress` is the state's place along the flow, 0 for the first, 100 for the last. */
 export function boardPipeline(cards: BoardCards): PipelineSegment[] {
-  const lanes = cards.columns.flatMap((c) => c.lanes);
-  return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
+  const states = cards.columns.flatMap((c) => c.states);
+  return states.map((s, i) => ({ id: s.state, label: s.label, n: s.cards.length, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
 }
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
@@ -95,6 +95,37 @@ export interface NewBoardCard { title: string; brief: string; type: string }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
+
+/** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
+export type BoardIssueGroup = Schemas["IssueGroupView"];
+/** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+/** The states a group may filter on, in words. */
+export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
+export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
+/** A group's form filled from the group, to change its label or filters. */
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+/** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
+export type BoardArmable = Schemas["ArmableIssues"];
+export type BoardIssue = Schemas["IssueView"];
+/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
+ * card takes the board's first type. */
+export interface BoardArming { group: string; issue: number }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** What the gateway receives (POST /cards/arm). */
+export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
+/** The issue the form chose, among those read (null: none chosen, or not read). */
+export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): BoardIssue | null =>
+  armable?.issues.find((x) => x.issue.number === f.issue)?.issue ?? null;
+/** The form's group: the one it names, or the board's first. */
+export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
+  groups.find((g) => g.id === f.group) ?? groups[0];
+/** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
+export function boardIssueFacts(i: BoardIssue): string {
+  return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
+    .filter(Boolean).join(" · ");
+}
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";

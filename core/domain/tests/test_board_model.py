@@ -152,32 +152,32 @@ DECISION = TYPE + '[[types.decisions]]\nid = "d"\noptions = [{options}]\n'
 
 def test_a_full_board_is_read_whole():
     d = m.parse(FULL)
-    assert (d.name, d.description, d.start) == ("Livraison", "Du brouillon à la livraison.", "doing")
-    assert [(s.id, s.label) for s in d.states] == [("todo", "À faire"), ("doing", "En cours"), ("review", "review"), ("done", "done")]
-    todo, doing, review, done = d.states
-    assert todo.sources is None and doing.sources == ("todo", "review") and d.state("review") is review
+    assert (d.name, d.description, d.cards.start) == ("Livraison", "Du brouillon à la livraison.", "doing")
+    assert [(s.id, s.label) for s in d.cards.states] == [("todo", "À faire"), ("doing", "En cours"), ("review", "review"), ("done", "done")]
+    todo, doing, review, done = d.cards.states
+    assert todo.sources is None and doing.sources == ("todo", "review") and d.cards.state("review") is review
     assert review.sources == ("doing",) and done.sources == ("review",)
     assert [(c.id, c.states) for c in d.columns] == [("backlog", ("todo",)), ("work", ("doing", "review", "done"))]
-    [change] = d.types
-    assert (change.id, change.label) == ("change", "Changement") and d.type("") is change and d.type("change") is change
+    [change] = d.cards.types
+    assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
     assert (d.master.model, d.master.instructions) == ("opus", "Veille sur la livraison.")
-    assert d.state("nowhere") is None
+    assert d.cards.state("nowhere") is None
 
 
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
-    assert d.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert d.master == m.Master() and d.repository == "" and d.states[0].when == ()
-    assert d.types == (m.IMPLICIT,) and m.CardType("card", "Carte") == m.IMPLICIT  # no type declared: one that carries nothing
+    assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
+    assert d.master == m.Master() and d.repository == "" and d.cards.states[0].when == ()
+    assert d.cards.types == (m.IMPLICIT,) and m.CardType("card", "Carte") == m.IMPLICIT  # no type declared: one that carries nothing
 
 
 def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orchestrator_and_its_conditions():
     d = m.parse(GATED)
-    idea, fix = d.types
-    assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.type("") is idea
+    idea, fix = d.cards.types
+    assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.cards.type("") is idea
     assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.orchestrator is None
-    assert d.type("nope") is None and d.type_of(Facts(type="nope")) is idea and d.type_of(Facts(type="fix")) is fix
+    assert d.cards.type("nope") is None and d.cards.type_of(Facts(type="nope")) is idea and d.cards.type_of(Facts(type="fix")) is fix
     framing, validation = idea.decisions
     assert (framing.id, framing.label, framing.on, framing.by) == ("framing", "Verdict de cadrage", ("framing",), "director")
     assert framing.options == (m.Option("go", "Go", green=True), m.Option("revise", "Réviser le cadrage", note=True))
@@ -187,7 +187,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
         m.Option("fix", "Corriger", note=True),
         None,
     )
-    assert [s.when for s in d.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
+    assert [s.when for s in d.cards.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
     assert idea.orchestrator == m.Orchestrator("sonnet", "Fais avancer la carte.")
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == m.ArtifactType("demo", "La démo")
     assert idea.journal == (
@@ -215,9 +215,46 @@ def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_co
     assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
 
 
+GROUPS = (m.IssueGroup("backlog", "À cadrer", "open", "@me", "v5"), m.IssueGroup("all-bugs", "all-bugs", "all", "octo-cat"))
+
+
+def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
+    assert m.checked_group(" backlog ", " À cadrer ", "open", " @me ", " v5 ") == GROUPS[0]
+    assert m.checked_group("all-bugs", "", "all", "octo-cat") == GROUPS[1]  # its label: the id
+    assert m.checked_group("b") == m.IssueGroup("b", "b")  # open issues, anyone's, any milestone
+    assert [m.criteria(g) for g in GROUPS] == [
+        "ouvertes · assignées à vous (@me) · milestone « v5 »",
+        "ouvertes ou fermées · assignées à octo-cat",
+    ]
+    assert m.criteria(m.IssueGroup("x", "x", "closed")) == "fermées" and m.issue_ref("acme/app", 12) == "acme/app#12"
+
+
+@pytest.mark.parametrize(
+    ("args", "code"),
+    [
+        (("B",), "GROUP"),
+        (("",), "GROUP"),
+        (("b", "x" * 61), "LABEL"),
+        (("b", "deux\nlignes"), "LABEL"),
+        (("b", "", "opened"), "STATE"),
+        (("b", "", "open", "pas un login"), "ASSIGNEE"),
+        (("b", "", "open", "-x"), "ASSIGNEE"),
+        (("b", "", "open", "", "x" * 121), "MILESTONE"),
+    ],
+)
+def test_an_issue_group_out_of_its_rules_is_refused(args, code):
+    with pytest.raises(DomainError) as e:
+        m.checked_group(*args)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, code)
+
+
+def test_issue_groups_are_no_part_of_a_boards_file():
+    assert refused(minimal('[[issues]]\nid = "b"\n')).startswith("issues : clé inconnue")
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
-    assert d.name == 'Mon "board"' and [s.id for s in d.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.master.instructions
     assert (d.icon, d.color) == ("kanban", "blue")
 
 
@@ -258,7 +295,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal('[master]\nprompt = "x"\n'), "master.prompt : clé inconnue"),
         ('master = "x"\n' + minimal(), "master : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
-        ('swimlanes = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "swimlanes : clé inconnue"),
+        ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
         (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : clé inconnue"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
@@ -309,10 +346,10 @@ def test_a_condition_is_an_artifact_or_a_decision_the_board_declares(when, where
 
 def test_a_card_enters_a_declared_state_from_where_the_board_allows():
     d = m.parse(FULL)
-    m.admit(d, Facts("todo"), "doing")
-    m.admit(d, Facts("doing"), "todo")  # no `from`: from anywhere
-    m.admit(d, Facts("doing"), "review")
-    m.admit(d, Facts("review"), "done")
+    d.cards.admit(Facts("todo"), "doing")
+    d.cards.admit(Facts("doing"), "todo")  # no `from`: from anywhere
+    d.cards.admit(Facts("doing"), "review")
+    d.cards.admit(Facts("review"), "done")
 
 
 @pytest.mark.parametrize(
@@ -324,37 +361,42 @@ def test_a_card_enters_a_declared_state_from_where_the_board_allows():
 )
 def test_a_card_is_refused_with_the_reason(state, to, code, why):
     with pytest.raises(DomainError) as e:
-        m.admit(m.parse(FULL), Facts(state), to)
+        m.parse(FULL).cards.admit(Facts(state), to)
     assert e.value.kind == (Kind.INVALID if code == "STATE" else Kind.REFUSED) and e.value.code == code and why in e.value.why
 
 
 def test_a_stray_card_may_move_to_any_state_of_its_board_whatever_its_from():
     d = m.parse(FULL)  # `review` is entered only from doing, `done` only from review
-    m.admit(d, Facts("gone"), "review")
-    m.admit(d, Facts(""), "done")
+    d.cards.admit(Facts("gone"), "review")
+    d.cards.admit(Facts(""), "done")
     with pytest.raises(DomainError) as e:
-        m.admit(d, Facts("todo"), "done")  # a state of the board: its `from` holds
+        d.cards.admit(Facts("todo"), "done")  # a state of the board: its `from` holds
     assert e.value.why == "on n'entre dans done que depuis review, pas depuis todo"
     with pytest.raises(DomainError) as e:
-        m.admit(d, Facts("gone"), "shipped")  # but only to a state of its board
+        d.cards.admit(Facts("gone"), "shipped")  # but only to a state of its board
     assert e.value.code == "STATE"
 
 
 def test_a_state_entered_from_nowhere_says_so():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nfrom = []\n'))
     with pytest.raises(DomainError) as e:
-        m.admit(d, Facts("a"), "b")
+        d.cards.admit(Facts("a"), "b")
     assert "que depuis aucun état" in e.value.why
 
 
 def test_the_moves_are_every_other_state_with_admits_refusal():
     d = m.parse(FULL)
-    assert [(s.id, why) for s, why in m.moves(d, Facts("doing"))] == [
+    assert [(s.id, why) for s, why in d.cards.moves(Facts("doing"))] == [
         ("todo", ""),
         ("review", ""),
         ("done", "on n'entre dans done que depuis review, pas depuis doing"),
     ]
-    assert [(s.id, why) for s, why in m.moves(d, Facts("gone"))] == [("todo", ""), ("doing", ""), ("review", ""), ("done", "")]  # a stray
+    assert [(s.id, why) for s, why in d.cards.moves(Facts("gone"))] == [
+        ("todo", ""),
+        ("doing", ""),
+        ("review", ""),
+        ("done", ""),
+    ]  # a stray
 
 
 def framed(**decisions):
@@ -365,34 +407,34 @@ def framed(**decisions):
 def test_a_state_behind_a_decision_is_entered_once_the_decision_is_green_and_fresh():
     d = m.parse(GATED)
     with pytest.raises(DomainError) as e:
-        m.admit(d, Facts("framing"), "build")
+        d.cards.admit(Facts("framing"), "build")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans build, il faut une décision verte « Verdict de cadrage »"
-    m.admit(d, framed(framing=("go", 3)), "build")
-    x = d.types[0].decision("framing")
+    d.cards.admit(framed(framing=("go", 3)), "build")
+    x = d.cards.types[0].decision("framing")
     assert x is not None and m.green(x, framed(framing=("go", 3)))
     for stale in (framed(framing=("revise", 3)), framed(framing=("go", 1)), framed(framing=("gone", 3)), framed()):
         assert not m.green(x, stale)  # not green, taken before the last deposit, an option the board no longer has, none taken
-    m.admit(d, Facts("framing", type="fix"), "build")  # a correction declares no framing decision: the condition does not concern it
+    d.cards.admit(Facts("framing", type="fix"), "build")  # a correction declares no framing decision: the condition does not concern it
 
 
 def test_a_state_behind_an_artifact_is_entered_once_one_was_deposited():
     d = m.parse(GATED)
-    assert [(s.id, why) for s, why in m.moves(d, Facts("build"))][1] == (
+    assert [(s.id, why) for s, why in d.cards.moves(Facts("build"))][1] == (
         "review",
         "pour entrer dans review, il faut un artefact « La démo »",
     )
-    m.admit(d, Facts("build", {"demo": 5}), "review")
+    d.cards.admit(Facts("build", {"demo": 5}), "review")
 
 
 def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_artifacts_are_there():
     d = m.parse(GATED)
-    assert m.awaited(d, Facts("framing")) == ()  # no framing deposited yet
-    assert [x.id for x in m.awaited(d, framed())] == ["framing"]
-    assert m.awaited(d, framed(framing=("revise", 3))) == ()  # answered: the orchestrator's turn
-    assert [x.id for x in m.awaited(d, framed(framing=("revise", 1)))] == ["framing"]  # a new framing since
-    assert m.awaited(d, Facts("build", {"framing": 2, "demo": 4})) == ()  # validation is asked from review only
-    assert [x.id for x in m.awaited(d, Facts("review", {"demo": 4}))] == ["validation"]
+    assert d.cards.awaited(Facts("framing")) == ()  # no framing deposited yet
+    assert [x.id for x in d.cards.awaited(framed())] == ["framing"]
+    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the orchestrator's turn
+    assert [x.id for x in d.cards.awaited(framed(framing=("revise", 1)))] == ["framing"]  # a new framing since
+    assert d.cards.awaited(Facts("build", {"framing": 2, "demo": 4})) == ()  # validation is asked from review only
+    assert [x.id for x in d.cards.awaited(Facts("review", {"demo": 4}))] == ["validation"]
 
 
 @pytest.mark.parametrize(
@@ -416,21 +458,21 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
 )
 def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, director, kind, code, why):
     with pytest.raises(DomainError) as e:
-        m.allow(m.parse(GATED), facts, decision, option, note, director)
+        m.parse(GATED).cards.allow(facts, decision, option, note, director)
     assert (e.value.kind, e.value.code) == (kind, code) and why in e.value.why
 
 
 def test_a_decision_the_board_declares_is_allowed():
     d = m.parse(GATED)
-    x, o = m.allow(d, framed(), "framing", "revise", "trop large", director=True)
+    x, o = d.cards.allow(framed(), "framing", "revise", "trop large", director=True)
     assert (x.id, o.id, o.green) == ("framing", "revise", False)
-    x, o = m.allow(d, Facts("review", {"demo": 4}), "validation", "ok", "", director=False)  # no `by`: a session takes it too
+    x, o = d.cards.allow(Facts("review", {"demo": 4}), "validation", "ok", "", director=False)  # no `by`: a session takes it too
     assert (x.label, o.label, o.green) == ("validation", "Validé", True)
 
 
 def test_a_board_without_decisions_says_so():
     with pytest.raises(DomainError) as e:
-        m.allow(m.parse(FULL), Facts("todo"), "x", "y", "", director=True)
+        m.parse(FULL).cards.allow(Facts("todo"), "x", "y", "", director=True)
     assert e.value.why.endswith(": aucune")
 
 
@@ -450,12 +492,14 @@ def test_the_master_is_briefed_on_its_board():
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS)
+    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS) and "groupes d'issues" not in text
+    armed = m.brief("b", m.parse(minimal()), groups=GROUPS)
+    assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
     d = m.parse(GATED)
-    text = m.orchestration("auto", d, d.types[0])
+    text = m.orchestration("auto", d, d.cards.types[0])
     assert text.startswith("Fais avancer la carte.") and "## Le board « Auto » (`auto`)" in text
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
@@ -471,27 +515,27 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = m.parse(minimal())
-    assert m.orchestration("b", plain, plain.types[0]).startswith(m.ORCHESTRATION) and "Ses types de carte" not in m.brief("b", plain)
+    assert m.orchestration("b", plain, plain.cards.types[0]).startswith(m.ORCHESTRATION) and "Ses types de carte" not in m.brief("b", plain)
 
 
 def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_allows():
     d = m.parse(GATED)
     idea = Facts("framing")
-    assert m.allow_write(d, idea, "question", "session").label == "Question au Directeur"
-    assert m.allow_write(d, idea, "phase", "director").id == "phase"
-    assert [k.id for k in m.writable(d, idea, "director")] == ["answer", "phase"]
-    assert [k.id for k in m.writable(d, idea, "session")] == ["question", "phase"]
-    assert m.writable(d, Facts("framing", type="fix"), "director") == ()
+    assert d.cards.allow_write(idea, "question", "session").label == "Question au Directeur"
+    assert d.cards.allow_write(idea, "phase", "director").id == "phase"
+    assert [k.id for k in d.cards.writable(idea, "director")] == ["answer", "phase"]
+    assert [k.id for k in d.cards.writable(idea, "session")] == ["question", "phase"]
+    assert d.cards.writable(Facts("framing", type="fix"), "director") == ()
     for kind, author, code, why in (
         ("question", "director", "NOT_YOURS", "« Question au Directeur » s'écrit par une session seulement"),
         ("answer", "session", "NOT_YOURS", "« Réponse » s'écrit par le Directeur seulement"),
         ("state", "director", "KIND", "ne prend pas de ligne 'state' : question, answer, phase"),
     ):
         with pytest.raises(DomainError) as e:
-            m.allow_write(d, idea, kind, author)
+            d.cards.allow_write(idea, kind, author)
         assert e.value.code == code and why in e.value.why
     with pytest.raises(DomainError) as e:
-        m.allow_write(d, Facts(type="fix"), "phase", "session")
+        d.cards.allow_write(Facts(type="fix"), "phase", "session")
     assert e.value.why.endswith(": aucun")
 
 
@@ -500,12 +544,12 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
         '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\ngroup = "Cadrage"\nform = "questionnaire"\n'
     )
     d = m.parse(minimal(typed + '[[types.artifacts]]\nid = "diff"\n'))
-    t = d.types[0]
+    t = d.cards.types[0]
     assert [(a.id, a.group, a.form) for a in t.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
     text = m.orchestration("b", d, t)
     assert "`questions` Questions (un questionnaire)" in text and "[[questions]]" in text
     plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
-    assert "un questionnaire" not in m.orchestration("b", plain, plain.types[0])
+    assert "un questionnaire" not in m.orchestration("b", plain, plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
@@ -520,10 +564,10 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
             states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n[[states]]\nid = "closed"\nend = true\n',
         )
     )
-    assert [s.end for s in d.states] == [False, True, True]
+    assert [s.end for s in d.cards.states] == [False, True, True]
     assert d.activity == m.Activity(first=m.FAILED, late=60)
-    assert m.parse(minimal()).activity == m.Activity(m.AWAITS, 0) and not m.parse(minimal()).states[0].end  # no threshold: never late
-    assert [s.id for s in m.parse(m.starter("B")).states if s.end] == ["done"]
+    assert m.parse(minimal()).activity == m.Activity(m.AWAITS, 0) and not m.parse(minimal()).cards.states[0].end  # no threshold: never late
+    assert [s.id for s in m.parse(m.starter("B")).cards.states if s.end] == ["done"]
 
 
 @pytest.mark.parametrize(
@@ -545,7 +589,7 @@ def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
 
 def test_the_orchestrator_is_told_which_states_are_end_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n'))
-    text = m.orchestration("b", d, d.types[0])
+    text = m.orchestration("b", d, d.cards.types[0])
     assert "- `done` done (une carte y a fini)" in text and "- `a` a (une carte y naît)\n" in text + "\n"
 
 

@@ -1,5 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
+from debussy.board import Issue
+
 AUTO = """
 [board]
 name = "Auto"
@@ -64,7 +66,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     client.post("/cards", json={"title": "T", "board": "auto"})
     d = client.get("/cards/1").json()
     assert {"card", "journal", "sessions", "orchestrator", "awaited", "groups", "course", "activity", "moves"} <= set(d)
-    assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["lanes"][0]["cards"]] == [1]
+    assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
 def test_a_journal_is_read_at_a_scope(client, world):
@@ -127,3 +129,30 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     client.post("/cards/1/archive")
     refused = client.post("/cards/1/state", json={"to": "draft"})
     assert refused.status_code == 409 and refused.json()["detail"]
+
+
+ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n'
+
+
+def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
+    world.define("p", ISSUES)
+    assert client.put("/boards/p/groups", json={"id": "backlog", "label": "À cadrer"}).json()["groups"][0]["assignee"] == "@me"
+    world.on_github["acme/produit"] = [Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page.")]
+    found = client.get("/cards/board/p/issues").json()
+    assert (found["repository"], found["group"]["criteria"]) == ("acme/produit", "ouvertes · assignées à vous (@me)")
+    assert [(x["issue"]["ref"], x["card"]) for x in found["issues"]] == [("acme/produit#12", None)]
+    r = client.post("/cards/arm", json={"board": "p", "issue": 12})
+    assert r.status_code == 201 and (r.json()["title"], r.json()["brief"], r.json()["issue"]) == (
+        "Le tableau",
+        "Une page.",
+        "acme/produit#12",
+    )
+    assert r.json()["issue_url"] == "https://github.com/acme/produit/issues/12"
+    assert client.get("/cards/board/p/issues", params={"group": "backlog"}).json()["issues"][0]["card"] == 1
+    assert client.post("/cards/arm", json={"board": "p", "issue": 12}).status_code == 409  # it has its card
+    assert client.post("/cards/arm", json={"board": "p", "issue": 99}).status_code == 409  # not in the group
+    assert client.post("/cards/arm", json={"board": "p", "issue": 0}).status_code == 422
+    assert client.get("/cards/board/p/issues", params={"group": "nope"}).status_code == 422
+    assert client.get("/cards/board/zz/issues").status_code == 404
+    world.github_down = "gh auth login"
+    assert client.get("/cards/board/p/issues").status_code == 409

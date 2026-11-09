@@ -2,9 +2,10 @@
 
     kernel/    what every brick shares and no brick owns: who asks (caller), the errors, the clock, the ledger's machinery, the settings
     session/   the Session brick: its words and rules, its ledger, its runner, and `Sessions`, the one module callers talk to
+    agent/     the Agent brick, above Session: a role held for an owner, played by sessions (ADR 0028); `Agents`
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
-    board/     the Board brick, above Session: the states a card may enter, read from `boards/<id>.toml`; `Boards`
-    card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Sessions`
+    board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
+    card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
     instance/  what Debussy does for the instance (ADR 0015; a module, not a brick: no table): its files, versions, sessions; `Keeper`
     account/   the Account brick, beside Board: the Claude Code account the sessions run under, its quota (ADR 0020); `Accounts`
     schema.py  the one ledger: every brick's tables, its migrations in order across bricks
