@@ -51,7 +51,7 @@ test("a tint draws the icon on a tile of that colour; without one, the icon alon
 
 test("its tooltip, sidebar folded, says the shortcut that goes to it, when one does", async () => {
   const { find, set } = await mount(RailLink, { item: { ...item, keys: ["g i"] }, path: "/", collapsed: true });
-  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "g i");
+  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
   await set({ item: { ...item, keys: [] } });
   assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");   // no key: none drawn
 });

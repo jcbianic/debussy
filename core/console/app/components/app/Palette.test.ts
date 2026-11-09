@@ -16,7 +16,7 @@ test("it lists the commands by group, this page's first, each with its first sho
   const { findAll, find } = await mount(Palette, { commands: COMMANDS, open: true });
   assert.deepEqual(findAll("[data-group]").map((g) => g.getAttribute("data-group")), ["Cette page", "Aller à", "Console"]);
   assert.deepEqual(findAll("[data-item]").map((i) => [i.textContent, i.getAttribute("data-kbds")]),
-    [["Arbre", "a"], ["Sessions", "g s"], ["Compte", ""], ["Palette", "meta k"]]);
+    [["Arbre", "A"], ["Sessions", "G S"], ["Compte", ""], ["Palette", "meta K"]]);
   assert.equal(find("[data-item='go.sessions']")!.getAttribute("data-icon"), "i-go.sessions");
 });
 

@@ -673,8 +673,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   // « / » puts the focus on the page's search, where a key is a letter, not a command; ⌘B folds the sidebar, even there
   await keys("g", "s");
   await page.waitForURL(/\/sessions/);
-  await keys("/");
   const search = page.locator("[data-test=search]");
+  await search.waitFor();   // the address changes before the page is drawn
+  await keys("/");
   assert.ok(await search.evaluate((el) => el === document.activeElement));
   await keys("g", "o");
   assert.equal(await search.inputValue(), "go");

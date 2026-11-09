@@ -38,7 +38,7 @@ const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap(() => [
   ...[...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, ACCOUNT_PAGE].map((d) => goCommand(d, go)),
   ...consoleCommands({
-    palette: () => (palette.value = true),
+    palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     search: () => document.querySelector<HTMLElement>("#main [data-search]")?.focus(),
     up: parent.value ? () => go(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),

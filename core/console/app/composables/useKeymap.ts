@@ -2,7 +2,7 @@
 // the layout alone resolves and binds, once for the whole console (useKeymap): no other defineShortcuts binds a command. Escape stays
 // what closes what is open (a drawer, a panel, a dialog): no command, and not chosen by the instance.
 
-/** The palette, open or not: ⌘K or ?, and from anywhere the layout or a page opens it. */
+/** The palette, open or not: ⌘K or ? opens it, ⌘K closes it. */
 export const usePalette = () => useState("palette-open", () => false);
 
 /** The commands of the pages shown: each page's own, while it is mounted (in the browser only: the server binds no key). */

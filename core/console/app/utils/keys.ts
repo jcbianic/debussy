@@ -67,8 +67,8 @@ export const whileTyping = (k: string): boolean => k.split("+").slice(0, -1).som
 export const shortcuts = (bound: readonly BoundCommand[]): Record<string, { handler: () => void; usingInput: boolean }> =>
   Object.fromEntries(bound.flatMap((c) => c.keys.map((k) => [shortcutKey(k), { handler: c.run, usingInput: whileTyping(k) }])));
 
-/** A shortcut's keys, as UKbd draws them one by one (`meta+k`: meta, k; `g s`: g, s); none for no shortcut. */
-export const kbds = (k: string | undefined): string[] => (k ? k.split(/[+ ]/) : []);
+/** A shortcut's keys, as UKbd draws them one by one, a letter as on its keycap (`meta+k`: meta, K; `g s`: G, S); none for no shortcut. */
+export const kbds = (k: string | undefined): string[] => (k ? k.split(/[+ ]/).map((key) => (key.length === 1 ? key.toUpperCase() : key)) : []);
 
 /** The first shortcut of a command, as UKbd draws it: what a tooltip shows. */
 export const commandKbds = (bound: readonly BoundCommand[], id: string): string[] => kbds(bound.find((c) => c.id === id)?.keys[0]);

@@ -50,12 +50,14 @@ test("defineShortcuts reads a chord with underscores and two keys with a dash; a
 });
 
 test("a shortcut is drawn key by key, and a tooltip shows a command's first", () => {
-  assert.deepEqual(kbds("meta+shift+b"), ["meta", "shift", "b"]);
-  assert.deepEqual(kbds("g s"), ["g", "s"]);
+  assert.deepEqual(kbds("meta+shift+b"), ["meta", "shift", "B"]);
+  assert.deepEqual(kbds("g s"), ["G", "S"]);
+  assert.deepEqual(kbds("ctrl+?"), ["ctrl", "?"]);
+  assert.deepEqual(kbds("alt+arrowleft"), ["alt", "arrowleft"]);
   assert.deepEqual(kbds("meta+-"), ["meta", "-"]);
   assert.deepEqual(kbds(undefined), []);
   const bound = keymap([command("palette", ["meta+k", "?"]), command("up")]);
-  assert.deepEqual(commandKbds(bound, "palette"), ["meta", "k"]);
+  assert.deepEqual(commandKbds(bound, "palette"), ["meta", "K"]);
   assert.deepEqual(commandKbds(bound, "up"), []);
   assert.deepEqual(commandKbds(bound, "nothing"), []);
 });
@@ -77,8 +79,8 @@ test("the console's own keys never collide, and the shortcut that opens the pale
 test("the palette groups the commands, this page's first, then where to go and the console's, without an empty group", () => {
   const bound = keymap([command("palette", ["meta+k"]), command("go.sessions", ["g s"], "go"), command("go.account", undefined, "go")]);
   assert.deepEqual(paletteGroups(bound), [
-    { id: "go", label: "Aller à", items: [{ id: "go.sessions", label: "go.sessions", icon: undefined, kbds: ["g", "s"] }, { id: "go.account", label: "go.account", icon: undefined, kbds: [] }] },
-    { id: "console", label: "Console", items: [{ id: "palette", label: "palette", icon: undefined, kbds: ["meta", "k"] }] },
+    { id: "go", label: "Aller à", items: [{ id: "go.sessions", label: "go.sessions", icon: undefined, kbds: ["G", "S"] }, { id: "go.account", label: "go.account", icon: undefined, kbds: [] }] },
+    { id: "console", label: "Console", items: [{ id: "palette", label: "palette", icon: undefined, kbds: ["meta", "K"] }] },
   ]);
   assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page"), command("up")]))[0]!.label, "Cette page");
 });
