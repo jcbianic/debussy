@@ -58,12 +58,12 @@ from debussy.board import (
     FAILED,
     ORCHESTRATOR_ROLE,
     Boards,
-    Capacity,
     CardTypeView,
     DecisionView,
     Facts,
     Orchestration,
     Rules,
+    SetCapacity,
     checked_id,
     checked_state,
 )
@@ -438,7 +438,7 @@ class Cards:
     def preview(self, board: str, value: int) -> Preview:
         """What a capacity of `value` (0: no limit) would do to the board's cards: those at work now, how many in line would start, how
         many at work stay beyond it. A read: nothing changes."""
-        n = Capacity(value=value).value
+        n = SetCapacity(value=value).value
         turns, _ = self._line(board, self._boards.rules(board))
         changed = replace(turns, capacity=n)
         return Preview(capacity=n, active=len(turns.active), starts=len(changed.starts), over=changed.over(n))

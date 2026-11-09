@@ -5,7 +5,7 @@ Through the interface, on an in-memory ledger shared with `Sessions`, `Agents` a
 import pytest
 from pydantic import ValidationError
 
-from debussy.board import Capacity
+from debussy.board import SetCapacity
 from debussy.card import NewCard
 from debussy.kernel.errors import DomainError, Kind
 
@@ -56,7 +56,7 @@ def new(w, board="cap"):
 
 
 def capacity(w, n, board="cap"):
-    w.boards.set_capacity(board, Capacity(value=n))
+    w.boards.set_capacity(board, SetCapacity(value=n))
 
 
 def turns(w, board="cap"):

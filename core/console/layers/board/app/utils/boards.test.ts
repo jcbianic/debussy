@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardAwaiting, boardBand, boardCapacityText, boardInLine, boardPreviewText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: false });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "",
+  types: [], issues: [], master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -26,7 +26,7 @@ test("the request is the form, trimmed", () => {
 
 test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
   const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" };
-  const activity: BoardPlaced["activity"] = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
+  const activity: BoardPlaced["activity"] = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
   const p: BoardPlaced = { card, activity, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
 });
@@ -82,7 +82,7 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
 });
 
 const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, cards: Array.from({ length: n }, () => ({}) as BoardPlaced) });
-const CARDS: BoardCards = { board: "flux", total: 3, strays: [], columns: [
+const CARDS: BoardCards = { board: "flux", total: 3, strays: [], turns: { capacity: 0, active: [], queue: [] }, columns: [
   { id: "x", label: "X", count: 2, states: [at("todo", 2), at("doing", 0)] }, { id: "y", label: "Y", count: 1, states: [at("done", 1)] }] };
 
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
@@ -106,7 +106,7 @@ test("a board's look is its icon, Lucide's, on a tile of its colour in its entry
   assert.equal(boardNavItems([BOARD])[0]!.tint, undefined);   // no colour: the icon alone
 });
 
-const QUIET: BoardActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
+const QUIET: BoardActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<BoardActivity>, awaited: BoardPlaced["awaited"] = []): BoardPlaced => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" },
@@ -173,4 +173,33 @@ test("an issue group's form starts on open issues assigned to @me, is filled fro
   const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", criteria: "ouvertes ou fermées · milestone « v5 »" };
   assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5" });
   assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
+});
+
+test("a card in its board's line says its place in its band and under its title", () => {
+  assert.equal(boardBand({ ...QUIET, word: "queued", turn: 2 }), "En file · n° 2");
+  assert.equal(boardBand({ ...QUIET, word: "running" }), "En cours");
+  assert.equal(boardBand({ ...QUIET, word: "done" }, "Livrée"), "Livrée");   // a card that is done shows its state's label
+  assert.match(boardMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
+});
+
+const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5] };
+test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
+  assert.equal(boardCapacityText(TURNS), "2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [] }), "1 / 3 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [] }), "Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [] }), "Capacité : aucune · 2 actives");
+});
+
+test("a preview says what would start or what stays beyond, from the brick's numbers", () => {
+  assert.equal(boardPreviewText({ capacity: 4, active: 2, starts: 2, over: 0 }), "2 carte(s) en file vont démarrer.");
+  assert.match(boardPreviewText({ capacity: 1, active: 3, starts: 0, over: 2 }), /2 carte\(s\) restent actives au-delà : aucune n'est interrompue/);
+  assert.equal(boardPreviewText({ capacity: 3, active: 3, starts: 0, over: 0 }), "Aucune carte ne change.");
+});
+
+test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
+  const placed = (id: number, word: BoardActivity["word"], turn = 0): BoardPlaced => ({ ...on({ word, turn }), card: { ...on({}).card, id } });
+  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 3, states: [{ state: "todo", label: "À faire", start: true, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits")] }] }] } as BoardCards;
+  assert.deepEqual(boardAwaiting(cards), [2]);
+  assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
+  assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
 });

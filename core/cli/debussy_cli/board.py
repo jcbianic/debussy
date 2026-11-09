@@ -51,13 +51,13 @@ from debussy.board import (
     BoardListing,
     Boards,
     BoardView,
-    Capacity,
     CardTypeView,
     CloneView,
     FileView,
     GroupIssues,
     IssueGroups,
     NewBoard,
+    SetCapacity,
     StateView,
 )
 from debussy.card import TurnsView
@@ -264,7 +264,7 @@ def capacity(
     debussy = wiring.debussy()
     key = _needed(id)
     if value is not None:
-        debussy.boards.set_capacity(key, Capacity(value=value), caller_of(debussy))
+        debussy.boards.set_capacity(key, SetCapacity(value=value), caller_of(debussy))
     output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
 
 

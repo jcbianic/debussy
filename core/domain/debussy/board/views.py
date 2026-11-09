@@ -44,7 +44,7 @@ class GroupIssues(BaseModel):
 CAPACITY_MAX = 99
 
 
-class Capacity(BaseModel):
+class SetCapacity(BaseModel):
     """A board's capacity, set: how many of its cards may work at once, from 0 (no limit) to `CAPACITY_MAX`."""
 
     value: int = Field(ge=0, le=CAPACITY_MAX)

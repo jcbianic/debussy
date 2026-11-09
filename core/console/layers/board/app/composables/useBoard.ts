@@ -1,5 +1,6 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card, the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), and its
+// the form of a new card, the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), its capacity
+// held against its cards (who works, who waits, the lever and its preview, which the brick computes), and its
 // acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail). The board's cards page
 // speaks to the gateway only through here; its configuration, through useBoardConfig.
 export function useBoard(id: Ref<string>) {
@@ -12,6 +13,22 @@ export function useBoard(id: Ref<string>) {
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
+  const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [] });
+  const awaiting = computed(() => boardAwaiting(cards.data.value));
+  const inLine = computed(() => boardInLine(cards.data.value));
+  /** The lever's value, which follows the board's capacity until it is moved; its preview is asked of the brick, and dropped when the
+   * value comes back to the capacity. */
+  const draft = ref(0);
+  const preview = ref<BoardPreview | null>(null);
+  const previewing = useAct();
+  const capacitating = useAct();
+  watch(() => turns.value.capacity, (n) => { draft.value = n; preview.value = null; }, { immediate: true });
+  watch(draft, (n) => {
+    if (n === turns.value.capacity) { preview.value = null; return; }
+    void previewing.run(async () => { const found = await api.preview(id.value, n); if (n === draft.value) preview.value = found; });
+  });
+  /** The lever's value set as the board's capacity. */
+  const setCapacity = () => capacitating.run(async () => { await api.capacity(id.value, draft.value); await refresh(); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -47,5 +64,5 @@ export function useBoard(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
-  return { ready, data, error, columns, strays, count, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading, readIssues, armed, arm, message, telling, tell };
+  return { ready, data, error, columns, strays, count, turns, awaiting, inLine, draft, preview, previewing, capacitating, setCapacity, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading, readIssues, armed, arm, message, telling, tell };
 }

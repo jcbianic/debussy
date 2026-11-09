@@ -17,7 +17,7 @@ another brick, an extension):
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
-    boards.set_capacity("livraison", Capacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
+    boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
@@ -83,7 +83,6 @@ from debussy.board.views import (
     BoardLimits,
     BoardListing,
     BoardView,
-    Capacity,
     CapacityView,
     CardTypeView,
     Checked,
@@ -105,6 +104,7 @@ from debussy.board.views import (
     Orchestration,
     OrchestratorView,
     Pending,
+    SetCapacity,
     StateView,
     Synced,
     Unloaded,
@@ -161,7 +161,6 @@ __all__ = [
     "BoardListing",
     "BoardView",
     "Boards",
-    "Capacity",
     "CapacityView",
     "CardTypeView",
     "Checked",
@@ -188,6 +187,7 @@ __all__ = [
     "OrchestratorView",
     "Pending",
     "Rules",
+    "SetCapacity",
     "StateView",
     "Synced",
     "Unloaded",

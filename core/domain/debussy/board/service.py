@@ -56,7 +56,6 @@ from debussy.board.views import (
     BoardDetail,
     BoardListing,
     BoardView,
-    Capacity,
     CapacityView,
     Checked,
     CloneView,
@@ -68,6 +67,7 @@ from debussy.board.views import (
     IssueView,
     NewBoard,
     Pending,
+    SetCapacity,
     Synced,
     Unloaded,
 )
@@ -207,7 +207,7 @@ class Boards:
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
 
-    def set_capacity(self, key: str, req: Capacity, caller: Caller = DIRECTOR) -> CapacityView:
+    def set_capacity(self, key: str, req: SetCapacity, caller: Caller = DIRECTOR) -> CapacityView:
         """How many of the board's cards may work at once: 0 lifts the limit. Kept by the ledger, the machine's, not the file's: the
         Director changes it often, from the board."""
         del caller  # a setting of this machine, not of the instance's history: nothing keeps who set it

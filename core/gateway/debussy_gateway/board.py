@@ -29,7 +29,6 @@ from debussy.board import (
     BoardDetail,
     BoardListing,
     BoardView,
-    Capacity,
     CapacityView,
     CloneView,
     Designate,
@@ -37,6 +36,7 @@ from debussy.board import (
     GroupIssues,
     IssueGroups,
     NewBoard,
+    SetCapacity,
 )
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -75,7 +75,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.tell(id, body.text, DIRECTOR)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
-    def set_capacity(id: str, body: Capacity) -> CapacityView:
+    def set_capacity(id: str, body: SetCapacity) -> CapacityView:
         return bricks().boards.set_capacity(id, body, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)

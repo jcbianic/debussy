@@ -22,6 +22,8 @@ export type BoardMove = Schemas["MoveView"];
 /** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
  * work and what they cost, its deposits, its last progress. */
 export type BoardActivity = Schemas["CardActivity"];
+export type BoardTurns = Schemas["TurnsView"];
+export type BoardPreview = Schemas["Preview"];
 export type BoardActivityWord = BoardActivity["word"];
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
@@ -165,12 +167,15 @@ const ACTIVITIES: Record<BoardActivityWord, { label: string; icon: string; act: 
   awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
-  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
+  queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
   unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
 };
 export const boardActivity = (word: BoardActivityWord) => ACTIVITIES[word];
+
+/** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
+export const boardBand = (a: BoardActivity, fallback = ""): string => `${ACTIVITIES[a.word].label || fallback}${a.turn ? ` · n° ${a.turn}` : ""}`;
 
 /** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
 export function boardSpan(start: string, end: string | null, now: number): string {
@@ -200,8 +205,32 @@ export function boardMessage(p: BoardPlaced, now: number): BoardMessage | null {
   const say = (kind: BoardMessage["kind"], text: string, when = ""): BoardMessage => ({ kind, text, when });
   if (a.word === "awaits") return say("awaits", boardAwaitedText(p));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
   return p.awaited.length ? say("quiet", boardAwaitedText(p)) : null;
+}
+
+/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
+export function boardCapacityText(t: BoardTurns): string {
+  const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
+  return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+}
+
+/** What a new capacity would do, from the numbers the brick gave for it (nothing is done until it is set). */
+export function boardPreviewText(p: BoardPreview): string {
+  if (p.starts) return `${p.starts} carte(s) en file vont démarrer.`;
+  if (p.over) return `${p.over} carte(s) restent actives au-delà : aucune n'est interrompue, elles sortent en finissant.`;
+  return "Aucune carte ne change.";
+}
+
+/** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */
+export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
+  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "awaits").map((p) => p.card.id)));
+
+/** The cards in the board's line, the next to start first, as the brick numbered them. */
+export function boardInLine(cards: BoardCards | null | undefined): BoardPlaced[] {
+  const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
+  return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
 }

@@ -12,7 +12,7 @@ const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => boardActivity(a.value.word));
-const label = computed(() => look.value.label || props.state);
+const label = computed(() => boardBand(a.value, props.state));
 const message = computed(() => boardMessage(props.placed, props.now));
 const path = computed(() => boardCardPath(card.value.board, card.value.id));
 </script>
