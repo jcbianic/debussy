@@ -41,7 +41,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
-from debussy.kernel.text import TITLE_MAX
+from debussy.kernel.text import clipped_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 ROLE = "instance"
@@ -130,9 +130,7 @@ def settled(runtime: Path, debussy: str, *, clock: Callable[[], str] = now) -> N
 def title(i: Instance, text: str) -> str:
     """The new session's title: the first line of what the Director says, cut to fit, or the instance's name."""
     line = text.splitlines()[0].strip() if text else ""
-    if not line:
-        return f"L'instance {i.name}"
-    return line if len(line) <= TITLE_MAX else line[: TITLE_MAX - 1].rstrip() + "…"
+    return clipped_title(line or f"L'instance {i.name}")
 
 
 def brief(i: Instance, runtime: Path) -> str:

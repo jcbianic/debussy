@@ -8,6 +8,7 @@ from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
+from debussy.kernel.text import TITLE_MAX
 from debussy.schema import open_ledger
 from debussy.session import Start, Tell
 
@@ -33,6 +34,12 @@ def test_a_board_asked_for_starts_its_author_session_in_the_instances_repository
     assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
     assert "git commit" in prompt and "[[states]]" in prompt
     assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
+
+
+def test_the_author_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_name(world):
+    world.boards.create(NewBoard(id="long", name="Un nom\nsur deux lignes " + "x" * 200))
+    title = world.sessions.get("author-long").session.title
+    assert title.startswith("Création du board Un nom sur deux lignes x") and title.endswith("x…") and len(title) == TITLE_MAX
 
 
 def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(world):
@@ -193,6 +200,13 @@ def test_the_first_message_to_the_master_starts_it_owned_by_the_board_and_briefe
     assert prompt.startswith("Veille.") and "## Le board « Deux » (`b`)" in prompt and prompt.endswith("---\n\nOù en est-on ?")
     d = world.boards.get("b")
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
+
+
+def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
+    world.define("b", TWO.replace('"Deux"', '"' + "n" * 120 + '"'))
+    world.boards.tell("b", "Où en est-on ?")
+    title = world.sessions.get("master-b").session.title
+    assert title.startswith("Master du board nnn") and len(title) == TITLE_MAX
 
 
 def test_the_next_messages_go_to_the_same_master_even_archived(world):

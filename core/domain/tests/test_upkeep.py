@@ -9,6 +9,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
+from debussy.kernel.text import TITLE_MAX
 from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -55,6 +56,15 @@ def test_a_session_of_the_instance_starts_in_its_folder_with_the_brief_then_the_
     [first] = prompts(world)
     assert first.startswith("Tu es la session de l'instance « Démo »") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
     assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
+
+
+def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_name(world, tmp_path):
+    folder = tmp_path / "long"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML.replace('"Démo"', '"' + "D" * 200 + '"'))
+    Upkeep(world.sessions, read(folder), tmp_path / "state").start("")
+    [s] = world.sessions.list().sessions
+    assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
 
 
 def test_each_start_is_a_new_session_one_per_subject_newest_first(world, kept, tmp_path):
