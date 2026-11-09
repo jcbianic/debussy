@@ -83,6 +83,7 @@ class World:
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
         self.clock = clock
         self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance, account=self.accounts

@@ -37,7 +37,7 @@ elif args[:2] == ["auth", "login"]:
         print("Error: network unreachable")
         sys.exit(1)
     print("Opening browser to sign in…")
-    print(f"If the browser didn't open, visit: https://claude.example/oauth/authorize?console={int('--console' in args)}&state=x")
+    print("If the browser didn't open, visit: https://claude.example/oauth/authorize?state=x")
     print("Paste code here if prompted > ", end="", flush=True)
     if state.get("by_itself"):
         time.sleep(0.1)

@@ -13,7 +13,7 @@ def client(world):
 
 def test_the_account_and_nothing_of_claude_s_secrets(world):
     r = client(world).get("/account")
-    assert r.status_code == 200 and r.json() == {
+    assert r.status_code == 200 and {k: v for k, v in r.json().items() if k != "expected"} == {
         "logged_in": True,
         "method": "claude.ai",
         "provider": "firstParty",
@@ -33,14 +33,13 @@ def test_a_claude_that_does_not_answer_is_404(world):
 def test_a_login_from_the_console_address_then_code(world):
     c = client(world)
     world.claude(account={"loggedIn": False}, next={"loggedIn": True, "email": "marie@example.org"})
-    started = c.post("/account/login", json={"method": "console"}).json()
-    assert "console=1" in started["url"] and started["method"] == "console"
+    started = c.post("/account/login").json()
+    assert started["url"] == "https://claude.example/oauth/authorize?state=x"
     assert c.get("/account").json()["login"] == started
     assert c.post("/account/login/code", json={"code": ""}).status_code == 422  # awaited, not given
     done = c.post("/account/login/code", json={"code": "bon"}).json()
     assert done["logged_in"] and done["email"] == "marie@example.org" and done["login"] is None
     assert c.post("/account/login/code", json={"code": "bon"}).status_code == 404  # none under way
-    assert c.post("/account/login", json={"method": "elsewhere"}).status_code == 422
 
 
 def test_a_logout_is_refused_while_a_session_runs(world):
@@ -53,7 +52,8 @@ def test_a_logout_is_refused_while_a_session_runs(world):
 
 def test_the_quota_read_cheaply_then_probed(world):
     c = client(world)
-    assert c.get("/account/quota").json() == {"reading": None, "fresh": False, "probed_at": None, "problem": ""}
+    none = {"email": "", "seen": "", "seen_at": None, "differs": False}
+    assert c.get("/account/quota").json() == {"reading": None, "fresh": False, "probed_at": None, "problem": "", "expected": none}
     world.claude(quota={"status": "allowed", "rateLimitType": "five_hour", "utilization": 0.25, "resetsAt": 1794236400})
     q = c.post("/account/quota/probe", json={}).json()
     assert q["reading"]["source"] == "probe" and q["reading"]["windows"][0] == {
@@ -77,3 +77,18 @@ def test_the_quota_s_history(world):
     assert h["period"] == "30d" and h["step"] == 3600 and h["series"][0]["kind"] == "five_hour"
     assert h["series"][0]["points"][0]["used"] == 0.25 and h["series"][0]["points"][0]["restarted"] is False
     assert c.get("/account/quota/history", params={"period": "1y"}).status_code == 422
+
+
+def test_the_expected_account_set_then_warned_of_then_none(world):
+    c = client(world)
+    a = c.put("/account/expected", json={"email": "jean.dupont@example.org"}).json()
+    assert a["expected"]["email"] == "jean.dupont@example.org" and not a["expected"]["differs"]
+    world.claude(account={"loggedIn": True, "email": "marie@example.org"})
+    assert c.get("/account").json()["expected"]["differs"] and c.get("/account/quota").json()["expected"]["differs"]
+    assert c.put("/account/expected", json={"email": "pas un email"}).status_code == 422
+    assert c.put("/account/expected", json={}).json()["expected"] == {
+        "email": "",
+        "seen": "marie@example.org",
+        "seen_at": c.get("/account/quota").json()["expected"]["seen_at"],
+        "differs": False,
+    }

@@ -945,8 +945,11 @@ test("an unknown board says so, on its cards and on its configuration", async ()
 });
 
 test("an unknown card says so", async () => {
+  const before = errors.length;
   await page.goto(`${BASE}/cards/99`);
   await page.getByText("Carte introuvable : 99").waitFor();
+  await page.goto("about:blank");   // its page reads it again every 2 s, a 404 the browser logs each time, until it is left
+  errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
 // ---- artifacts and decisions (ADR 0019): the orchestrator deposits, the Director decides from the card's page
@@ -1093,12 +1096,15 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the account, reached from the sidebar's foot, is shown, logged out, and logged in again with the code its page gives", async () => {
+test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
   await page.waitForURL(/\/account$/);
   assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
+  assert.equal(await page.locator("[data-test=account-login]").count(), 0);   // logged in: no login offered; to change, log out
+  await page.click("[data-test=account-expect]");   // this instance expects this account (its ledger keeps it)
+  await page.locator("[data-test=account-expected]", { hasText: "attend ce compte" }).waitFor();
   // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
   for (let i = 0; i < 150 && (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
   await page.click("[data-test=account-logout]");
@@ -1110,6 +1116,12 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   await page.click("[data-test=account-login-send]");
   await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
+  // Logged in to another account than the expected one: the page and the header's card warn of it, until this one is expected.
+  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /attendu : jean@example\.org/);
+  await page.locator("[data-test=quota-card-other]").waitFor();
+  await page.click("[data-test=account-expect]");
+  await page.locator("[data-test=account-verdict]", { hasText: /^Connecté : marie@example\.org$/ }).waitFor();
+  await page.locator("[data-test=quota-card-other]").waitFor({ state: "detached" });
 });
 
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
