@@ -6,10 +6,10 @@ import type { BoardClone, BoardView } from "../../utils/boards.ts";
 import Repository from "./Repository.vue";
 
 const board = (repository: string, product: boolean): BoardView => ({
-  id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
-  states: [{ id: "todo", label: "todo", start: true, sources: null, when: "" }], columns: [], artifacts: [], decisions: [], orchestrator: null,
+  id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
+  states: [{ id: "todo", label: "todo", start: true, sources: null, when: "" }], columns: [], types: [],
   master: { model: "", instructions: "" },
-  repository, product,
+  repository, product, problem: "", icon: "kanban", color: "",
 });
 const clone = (path: string, present = false, designated = false): BoardClone => ({ path, present, designated });
 const props = (more = {}) => ({ board: board("acme/p", true), clone: clone("/r/clones/b"), busy: false, failure: "", path: "", ...more });

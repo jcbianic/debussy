@@ -278,7 +278,7 @@ class SessionStore:
         the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no session owns them). `sort` is a key of `SORTS`,
         descending unless `asc`, the newest first among equals. `limit` caps the count (0: all) after `offset` skipped some."""
         where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots)
-        sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.id DESC"
+        sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
         if limit:
             sql += " LIMIT ?"
             args.append(limit)

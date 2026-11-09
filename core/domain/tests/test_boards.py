@@ -34,6 +34,7 @@ def test_a_board_asked_for_starts_its_author_session_in_the_instances_repository
     assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
     assert "git commit" in prompt and "[[states]]" in prompt
+    assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # its look, to tell it apart
     assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
 
 
@@ -44,13 +45,15 @@ def test_the_author_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_na
 
 
 def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(world):
-    world.boards.create(NewBoard(id="flux"))
-    assert [(p.id, p.session, p.status) for p in world.boards.list().pending] == [("flux", "author-flux", "starting")]
+    told = world.boards.create(NewBoard(id="flux"))
+    pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
+    assert pending == [("flux", told.session, "author-flux", "starting")]  # its session by its id, what a link follows, and its name
     world.define("flux", TWO)  # what the author session does
     listed = world.boards.list()
     assert [b.id for b in listed.boards] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
-    assert d.board.requester == "engine:sweep" and [x.name for x in d.sessions] == ["author-flux"] and d.master is None
+    assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
+    assert [x.name for x in d.sessions] == ["author-flux"] and d.master is None
 
 
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
@@ -206,10 +209,12 @@ def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
 GATED = """
 [board]
 name = "Auto"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
@@ -220,7 +225,7 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
-[orchestrator]
+[types.orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 """
@@ -229,7 +234,8 @@ instructions = "Fais avancer la carte."
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
-    [x] = b.decisions
+    [t] = b.types
+    [x] = t.decisions
     assert (x.id, x.label, x.on, x.by, [(o.id, o.label, o.green, o.note) for o in x.options]) == (
         "framing",
         "Verdict de cadrage",
@@ -237,14 +243,17 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert b.orchestrator is not None and (b.orchestrator.model, b.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
-    assert world.define("b", TWO).orchestrator is None
+    assert t.orchestrator is not None and (t.orchestrator.model, t.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
+    plain = world.define("b", TWO).types
+    assert [(y.id, y.label, y.orchestrator) for y in plain] == [("card", "Carte", None)]  # no type declared: the implicit one
 
 
 def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     world.define("auto", GATED)
-    assert world.boards.artifact("auto", "framing").label == "Le cadrage"
-    assert kind_of(lambda: world.boards.artifact("auto", "demo")) == (Kind.INVALID, "ARTIFACT")
+    assert world.boards.artifact("auto", Facts(), "framing").label == "Le cadrage"
+    assert kind_of(lambda: world.boards.artifact("auto", Facts(), "demo")) == (Kind.INVALID, "ARTIFACT")
+    assert world.boards.card_type("auto").id == "work" and world.boards.card_type("auto", "work").label == "work"
+    assert kind_of(lambda: world.boards.card_type("auto", "bug")) == (Kind.INVALID, "TYPE")
     framed = Facts("framing", {"framing": 2})
     assert [x.id for x in world.boards.awaited("auto", framed)] == ["framing"]
     ok = world.boards.allow("auto", framed, "framing", "go", "", director=True)
@@ -330,6 +339,67 @@ def test_a_session_named_like_the_master_but_not_the_boards_is_not_told(world):
     world.define("b", starter("b"))
     world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
     assert kind_of(lambda: world.boards.tell("b", "x")) == (Kind.REFUSED, "EXISTS")
+
+
+# ---- a board whose active definition no longer reads (Debussy's grammar changed since it was adopted)
+
+OLD = TWO + '[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n'  # ADR 0021's decisions, a card type's since 0022
+
+
+def test_a_board_whose_definition_no_longer_reads_is_still_shown_with_why(world):
+    world.define("b", TWO)
+    world.add_board("c", "todo")
+    world.outdate("b", OLD)
+    d = world.boards.get("b")
+    assert d.board.problem.startswith("decisions : se déclare dans un type de carte") and d.definition == OLD
+    assert (d.board.name, d.board.start, d.board.states, d.board.columns, d.board.types) == ("Deux", "", [], [], [])
+    assert [(b.id, bool(b.problem)) for b in world.boards.list().boards] == [("b", True), ("c", False)]  # the others are listed too
+    file = world.boards.file("b")
+    assert (file.status, file.problem, file.text) == ("same", d.board.problem, OLD)  # the file is it: the problem is the file's
+    assert world.boards.sync() == Synced() and world.boards.get("c").board.problem == ""
+
+
+def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_repaired(world):
+    world.define("b", TWO)
+    world.outdate("b", OLD)
+    for ask in (
+        lambda: world.boards.view("b"),
+        lambda: world.boards.first("b"),
+        lambda: world.boards.moves("b", Facts("todo")),
+        lambda: world.boards.card_type("b"),
+        lambda: world.boards.orchestration("b"),
+        lambda: world.boards.clone("b"),
+    ):
+        assert kind_of(ask) == (Kind.REFUSED, "UNREADABLE")
+    with pytest.raises(DomainError) as e:
+        world.boards.first("b")
+    assert e.value.why.startswith("le board b ne se lit plus (decisions : ") and "boards/b.toml" in e.value.why and "master" in e.value.why
+    (world.folder / "b.toml").write_text(TWO.replace("Deux", "Deux réparé"))  # the Director, or its master, repairs the file
+    assert world.boards.file("b").status == "changed" and world.boards.sync().adopted == ["b"]
+    assert world.boards.get("b").board.problem == "" and world.boards.first("b") == "todo"
+    world.outdate("b", OLD)
+    assert world.boards.edit("b", TWO).states and world.boards.view("b").problem == ""  # an edit repairs it too
+
+
+def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
+    world.define("b", TWO + '[master]\nmodel = "opus"\n')
+    world.outdate("b", OLD + '[master]\nmodel = "opus"\n')
+    problem = world.boards.get("b").board.problem
+    told = world.boards.tell("b", "Aide-moi à le réparer.")
+    assert (told.outcome, told.name) == ("started", "master-b")
+    s = world.sessions.get("master-b")
+    assert (s.session.owner, s.session.role, s.session.title) == ("board:b", MASTER_ROLE, "Master du board Deux")
+    assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
+    first = s.messages[0].body
+    assert f"Le board `b` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem})" in first
+    assert "## La grammaire d'un board (TOML)" in first and "debussy board check --file boards/b.toml" in first and "git commit" in first
+    assert first.endswith("---\n\nAide-moi à le réparer.")
+    world.boards.tell("b", "Et maintenant ?")
+    again = world.sessions.get("master-b").messages[-1].body
+    assert again.startswith("Le board `b` ne se lit plus") and "## La grammaire" not in again and again.endswith("---\n\nEt maintenant ?")
+    world.boards.edit("b", TWO)
+    world.boards.tell("b", "Merci.")
+    assert world.sessions.get("master-b").messages[-1].body == "Merci."  # it reads again: the message alone
 
 
 # ---- the ledger's lock guards its connection, nothing else
@@ -431,6 +501,14 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
 
 
 # ---- its repository and its clone
+
+
+def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
+    b = world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
+    assert (b.icon, b.color) == ("rocket", "teal")
+    assert (world.boards.list().boards[0].icon, world.boards.view("b").color) == ("rocket", "teal")
+    b = world.define("c", TWO)
+    assert (b.icon, b.color) == ("kanban", "")
 
 
 def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(world):

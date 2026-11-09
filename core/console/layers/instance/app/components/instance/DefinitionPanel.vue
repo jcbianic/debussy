@@ -1,10 +1,19 @@
 <script setup lang="ts">
 // The instance's definition, its `debussy.toml` as the file says it now (else what runs, when it does not read): the fields a restart
-// would change are marked. And the restart, which makes Debussy read it again, in two steps.
+// would change are marked. Its icon, changed from here (an image picked, emitted as `icon`; `sending` while it goes); and the restart,
+// which makes Debussy read the file again, in two steps.
 import type { Change, Instance } from "../../utils/instance";
 
-const props = defineProps<{ running: Instance; defined: Instance | null; changes: readonly Change[]; problem: string; busy: boolean; restarting: boolean }>();
-defineEmits<{ restart: [] }>();
+const props = defineProps<{
+  running: Instance; defined: Instance | null; changes: readonly Change[]; problem: string; busy: boolean; restarting: boolean; sending: boolean;
+}>();
+const emit = defineEmits<{ restart: []; icon: [image: File] }>();
+const picker = useTemplateRef<HTMLInputElement>("picker");
+function picked() {
+  const image = picker.value?.files?.[0];
+  if (image) emit("icon", image);
+  if (picker.value) picker.value.value = "";   // the same image may be picked again
+}
 const facts = computed(() => instanceDefinitionFacts(props.defined ?? props.running, props.changes));
 const state = computed(() =>
   props.problem ? { tone: "bad" as const, text: "illisible" } : props.changes.length ? { tone: "active" as const, text: "modifiée" } : { tone: "ok" as const, text: "appliquée" });
@@ -24,6 +33,11 @@ const state = computed(() =>
       <template v-else-if="changes.length">Le fichier, tel qu'il est maintenant : un redémarrage applique ce qui est marqué.</template>
       <template v-else><code>debussy.toml</code>, tel que Debussy le fait tourner.</template>
     </p>
-    <InstanceRestart :busy="busy" :restarting="restarting" @restart="$emit('restart')" />
+    <div class="instance-panel__acts">
+      <input ref="picker" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/svg+xml" hidden data-test="instance-icon-file" @change="picked">
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-image-up" label="Changer l'icône" :loading="sending" :disabled="!!problem"
+               data-test="instance-icon-change" @click="picker?.click()" />
+      <InstanceRestart :busy="busy" :restarting="restarting" @restart="$emit('restart')" />
+    </div>
   </section>
 </template>

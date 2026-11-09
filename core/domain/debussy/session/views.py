@@ -337,6 +337,7 @@ class TreeLink(View):
     the sub-session's runs. `down` counts the messages from the owner, `up` those to it, `results` the runs that ended with a result."""
 
     owner: str
+    owner_name: str
     session: str
     steps: list[TreeLinkStep]
     down: int

@@ -5,7 +5,7 @@
 import type { CardsShown } from "../../utils/cards";
 
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes" }], observability: { label: "Cartes", order: 20 } });
-useHead({ title: "Cartes · Observabilité · Debussy" });
+useHead({ title: "Cartes · Observabilité" });
 const tabs = useObservabilityTabs();
 
 const route = useRoute();

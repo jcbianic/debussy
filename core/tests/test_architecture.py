@@ -6,11 +6,16 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 
 from __future__ import annotations
 
+import ast
 import importlib
 import re
 import tomllib
 from pathlib import Path
 from typing import Any
+
+from pydantic import BaseModel
+
+from debussy.kernel.views import View
 
 CORE = Path(__file__).resolve().parents[1]
 DOMAIN = CORE / "domain" / "debussy"
@@ -25,10 +30,6 @@ MODULES = ["instance"]
 
 def bricks() -> list[str]:
     return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name not in NOT_BRICKS)
-
-
-def files_of(brick: str) -> set[str]:
-    return {f"debussy.{brick}.{p.stem}" for p in (DOMAIN / brick).glob("*.py") if p.stem != "__init__"}
 
 
 def contract(name_starts: str) -> dict[str, Any]:
@@ -55,15 +56,15 @@ def test_every_brick_is_a_layer_between_the_schema_and_the_kernel():
     layers = contract("Layers of the domain")["layers"]
     assert layers[:2] == ["debussy.build", "debussy.schema"] and layers[-1] == "debussy.kernel"
     named = {m.strip() for layer in layers[2:-1] for m in layer.split("|")}
-    assert named == {f"debussy.{b}" for b in bricks()}
+    assert named == {f"debussy.{b}" for b in [*bricks(), *MODULES]}
 
 
 def test_outside_a_brick_nothing_reaches_its_files():
-    c = contract("Outside a brick (or a module: the instance's), only its package")
-    assert set(c["source_modules"]) == {"debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"}
-    forbidden = set(c["forbidden_modules"])
+    # One `protected` contract per brick and module, by wildcard: its files are imported from inside it only, whoever imports it from
+    # outside (an edge, the composition root, the schema, another brick, a module); a file added to it is held by itself.
+    protected = {(tuple(c["protected_modules"]), tuple(c["allowed_importers"])) for c in CONTRACTS if c["type"] == "protected"}
     for brick in [*bricks(), *MODULES]:
-        assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden outside the brick"
+        assert ((f"debussy.{brick}.*",), (f"debussy.{brick}",)) in protected, f"{brick}: no contract keeps its files inside it"
 
 
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
@@ -71,6 +72,74 @@ def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     for brick in bricks():
         pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
+
+
+# A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
+# per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
+PARTIES = {"owner", "requester", "sender", "actor"}
+
+
+def views() -> list[type[BaseModel]]:
+    """Every view of every brick and module: the subclasses of `kernel.views.View`, at any depth."""
+    for b in [*bricks(), *MODULES]:
+        importlib.import_module(f"debussy.{b}")
+    found: list[type[BaseModel]] = []
+    todo: list[type[BaseModel]] = [View]
+    while todo:
+        for sub in todo.pop().__subclasses__():
+            if sub not in found:
+                found.append(sub)
+                todo.append(sub)
+    return found
+
+
+def unnamed(models: list[type[BaseModel]]) -> list[str]:
+    return sorted(
+        f"{m.__module__}.{m.__name__}.{f}" for m in models for f in m.model_fields if f in PARTIES and f"{f}_name" not in m.model_fields
+    )
+
+
+def test_a_party_is_shown_by_its_key_and_its_name_in_every_view():
+    assert not (missing := unnamed(views())), "a party without its name (add `<field>_name`, from `shown`):\n" + "\n".join(missing)
+
+
+def test_the_party_guard_bites():
+    class Bare(BaseModel):
+        requester: str
+
+    class Named(BaseModel):
+        actor: str
+        actor_name: str
+
+    assert [x.rsplit(".", 2)[-2:] for x in unnamed([Bare, Named])] == [["Bare", "requester"]]
+
+
+# A brick above Session reads it through the reads made for it (`find`, `capacity`, `names`, `get`), never through `list`: that is the
+# console's page, which counts every session, reads the capacity and sums the spending at each call (AGENTS.md, "What the console
+# polls is cheap"), a cost a brick above pays for nothing, on every poll of its own page.
+
+
+def pages_read(source: str) -> list[int]:
+    """The lines of `source` that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
+    return [
+        n.lineno
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "list"
+        and (getattr(n.func.value, "attr", None) or getattr(n.func.value, "id", None)) in ("_sessions", "sessions")
+    ]
+
+
+def test_a_brick_above_session_never_reads_the_consoles_page_of_sessions():
+    above = [p for b in [*bricks(), *MODULES] if b != "session" for p in sorted((DOMAIN / b).rglob("*.py"))]
+    found = [f"{p.relative_to(CORE)}:{n}" for p in above for n in pages_read(p.read_text(encoding="utf-8"))]
+    assert not found, "Sessions.list read by a brick above (use find, capacity or names):\n" + "\n".join(found)
+
+
+def test_the_page_guard_bites():
+    assert pages_read("x = self._sessions.list(owner='card:1').sessions\ny = sessions.list(limit=1).capacity\n") == [1, 2]
+    assert pages_read("self._sessions.find(owner='card:1')\nfound = list(x)\nself._store.list()\n") == []
 
 
 # Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its

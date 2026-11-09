@@ -91,11 +91,11 @@ def assemble(
         )
         for s, depth in order
     ]
-    links = [_link(owner, sub, said, by_session.get(sub, ()), i) for i, (owner, sub) in enumerate(ends)]
+    links = [_link(owner, names.get(owner, owner), sub, said, by_session.get(sub, ()), i) for i, (owner, sub) in enumerate(ends)]
     return Tree(root=root, focus=focus, sessions=nodes, messages=said, links=links, partial=partial)
 
 
-def _link(owner: str, sub: str, said: Sequence[TreeMessage], runs: Sequence[Run], index: int) -> TreeLink:
+def _link(owner: str, owner_name: str, sub: str, said: Sequence[TreeMessage], runs: Sequence[Run], index: int) -> TreeLink:
     """A link's steps in order of time (a message before a result said at the same second), and its counts."""
     told = [m for m in said if m.link == index]
     results = [r for r in runs if r.ended_at is not None and r.result]
@@ -105,7 +105,9 @@ def _link(owner: str, sub: str, said: Sequence[TreeMessage], runs: Sequence[Run]
         key=lambda t: t[:3],
     )
     down = sum(m.sender == owner for m in told)
-    return TreeLink(owner=owner, session=sub, steps=[t[3] for t in steps], down=down, up=len(told) - down, results=len(results))
+    return TreeLink(
+        owner=owner, owner_name=owner_name, session=sub, steps=[t[3] for t in steps], down=down, up=len(told) - down, results=len(results)
+    )
 
 
 def _run_at(runs: Sequence[Run], at: str) -> int | None:

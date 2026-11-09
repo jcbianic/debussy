@@ -6,7 +6,7 @@ export function useBoardConfig(id: Ref<string>) {
   const api = useBoardsApi();
   const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   const { data, error, refresh } = detail;
-  usePolling(refresh);
+  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const filed = useAsyncData(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
   const file = computed(() => filed.data.value ?? null);

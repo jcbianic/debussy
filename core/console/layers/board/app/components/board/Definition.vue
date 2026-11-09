@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
-// its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Presenter: the page holds the draft
-// (v-model) and saves it.
+// its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
+// it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
+// and saves it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
@@ -12,7 +13,7 @@ defineEmits<{ save: []; reset: [] }>();
 <template>
   <section class="board-definition" data-test="board-definition">
     <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
-    <BaseNotice v-if="file.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
+    <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
       <UTextarea v-model="draft" class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-save-error">{{ failure }}</BaseNotice>
@@ -23,14 +24,20 @@ defineEmits<{ save: []; reset: [] }>();
     </form>
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
-      <pre>[board]                       name (requis), description
+      <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
+                              icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
+                              when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
-[[artifacts]]                 id, label                   (les types d'artefact des cartes)
+[[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
+[[types.artifacts]]           id, label                   (les types d'artefact de ses cartes)
+[[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
+[[types.journal]]             id, label, by = "director" ou "session"
+[types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
 
-Pas encore de condition d'entrée (when) : une carte n'a ni artefact, ni verdict, ni enfant
-à lire. Une carte hors du board peut aller à n'importe lequel de ses états.</pre>
+Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte
+hors du board peut aller à n'importe lequel de ses états.</pre>
     </details>
   </section>
 </template>

@@ -58,6 +58,19 @@ def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
     assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "draft", "id-0001")
 
 
+def test_a_session_that_creates_and_moves_a_card_is_keyed_by_its_id_and_read_by_its_name(world):
+    world.add_board("self", "draft", "shipped")
+    lead = Caller("session", world.sessions.tell(Tell(name="lead", text="x", start=Start())).session)
+    c = card(world, board="self", caller=lead)
+    assert (c.requester, c.requester_name) == (lead.ref, "lead")
+    assert world.cards.set_state(str(c.id), "shipped", lead).requester_name == "lead"
+    assert {(e.actor, e.actor_name) for e in world.cards.get(str(c.id)).journal} == {(lead.ref, "lead")}
+    assert [x.requester_name for x in world.cards.list().cards] == ["lead"]
+    assert world.cards.on_board("self").columns[1].lanes[0].cards[0].card.requester_name == "lead"
+    assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"  # no such session: shown as it is
+    assert card(world).requester_name == "director"
+
+
 def test_cards_are_numbered_in_order(world):
     assert [card(world, f"carte {i}").id for i in range(3)] == [1, 2, 3]
 

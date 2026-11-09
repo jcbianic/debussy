@@ -29,7 +29,9 @@ def test_create_list_detail_state_archive(world):
         "id": 4,
         "at": "",
         "actor": "director",
+        "actor_name": "director",
         "kind": "archived",
+        "label": "",
         "text": "en double",
     }
     assert c.post("/cards/1/state", json={"to": "todo"}).status_code == 409  # an archived card no longer moves
@@ -49,7 +51,9 @@ def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(wor
         "id": 4,
         "at": "",
         "actor": "director",
+        "actor_name": "director",
         "kind": "unarchived",
+        "label": "",
         "text": "pas en double",
     }
     assert c.get("/cards").json()["total"] == 2 and c.get("/cards", params={"archived": True}).json()["total"] == 0
@@ -89,10 +93,12 @@ def test_errors_map_to_http(world):
 AUTO = """
 [board]
 name = "Auto"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -102,8 +108,19 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+[[types]]
+id = "fix"
+label = "Correction"
 """
 
 
@@ -123,6 +140,7 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
         "name": "demo.gif",
         "at": "",
         "actor": "director",
+        "actor_name": "director",
     }
     got = c.get(f"/cards/1/artifacts/{a.id}")
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
@@ -135,3 +153,17 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
     assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
     assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
     assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
+
+
+def test_a_card_of_a_type_and_the_director_writes_to_its_journal(world):
+    c = client(world)
+    world.define("auto", AUTO)
+    assert c.post("/cards", json={"title": "Un bug", "board": "auto", "type": "fix"}).json()["type"] == "fix"
+    assert c.post("/cards", json={"title": "T", "board": "auto", "type": "bug"}).status_code == 422
+    idea = c.post("/cards", json={"title": "Une idée", "board": "auto"}).json()
+    d = c.get(f"/cards/{idea['id']}").json()
+    assert d["type"]["id"] == "work" and [k["id"] for k in d["writable"]] == ["answer"]
+    written = c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": "Une seule."}).json()
+    assert (written["entry"]["kind"], written["entry"]["label"], written["told"]) == ("answer", "Réponse", "queued")
+    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "question", "text": "x"}).status_code == 409
+    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": ""}).status_code == 422

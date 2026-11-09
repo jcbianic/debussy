@@ -13,11 +13,15 @@ FULL = """
 name = "Livraison"
 description = "Du brouillon à la livraison."
 
-[[artifacts]]
+[[types]]
+id = "change"
+label = "Changement"
+
+[[types.artifacts]]
 id = "diff"
 label = "Le changement"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "proof"
 
 [[states]]
@@ -60,15 +64,19 @@ GATED = """
 [board]
 name = "Auto"
 
-[[artifacts]]
+[[types]]
+id = "idea"
+label = "Idée"
+
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
 
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
@@ -78,7 +86,7 @@ options = [
   { id = "revise", label = "Réviser le cadrage", note = true },
 ]
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 on = ["demo"]
 options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
@@ -101,9 +109,26 @@ id = "delivered"
 from = ["review"]
 when = { decision = "validation" }
 
-[orchestrator]
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+
+[[types.journal]]
+id = "phase"
+
+[types.orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
+
+[[types]]
+id = "fix"
+label = "Correction"
 """
 
 
@@ -118,7 +143,8 @@ def minimal(extra="", states='[[states]]\nid = "todo"\n'):
     return f'[board]\nname = "B"\n{states}{extra}'
 
 
-DECISION = '[[decisions]]\nid = "d"\noptions = [{options}]\n'
+TYPE = '[[types]]\nid = "t"\n'
+DECISION = TYPE + '[[types.decisions]]\nid = "d"\noptions = [{options}]\n'
 
 
 # ---- parse
@@ -132,7 +158,9 @@ def test_a_full_board_is_read_whole():
     assert todo.sources is None and doing.sources == ("todo", "review") and d.state("review") is review
     assert review.sources == ("doing",) and done.sources == ("review",)
     assert [(c.id, c.states) for c in d.columns] == [("backlog", ("todo",)), ("work", ("doing", "review", "done"))]
-    assert [(a.id, a.label) for a in d.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
+    [change] = d.types
+    assert (change.id, change.label) == ("change", "Changement") and d.type("") is change and d.type("change") is change
+    assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
     assert (d.master.model, d.master.instructions) == ("opus", "Veille sur la livraison.")
     assert d.state("nowhere") is None
 
@@ -140,13 +168,17 @@ def test_a_full_board_is_read_whole():
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert d.master == m.Master() and d.artifacts == () and d.repository == ""
-    assert d.decisions == () and d.orchestrator is None and d.states[0].when == ()
+    assert d.master == m.Master() and d.repository == "" and d.states[0].when == ()
+    assert d.types == (m.IMPLICIT,) and m.CardType("card", "Carte") == m.IMPLICIT  # no type declared: one that carries nothing
 
 
-def test_a_board_declares_its_decisions_its_conditions_and_its_orchestrator():
+def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orchestrator_and_its_conditions():
     d = m.parse(GATED)
-    framing, validation = d.decisions
+    idea, fix = d.types
+    assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.type("") is idea
+    assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.orchestrator is None
+    assert d.type("nope") is None and d.type_of(Facts(type="nope")) is idea and d.type_of(Facts(type="fix")) is fix
+    framing, validation = idea.decisions
     assert (framing.id, framing.label, framing.on, framing.by) == ("framing", "Verdict de cadrage", ("framing",), "director")
     assert framing.options == (m.Option("go", "Go", green=True), m.Option("revise", "Réviser le cadrage", note=True))
     assert (validation.label, validation.by, validation.option("fix"), validation.option("x")) == (
@@ -156,8 +188,14 @@ def test_a_board_declares_its_decisions_its_conditions_and_its_orchestrator():
         None,
     )
     assert [s.when for s in d.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
-    assert d.orchestrator == m.Orchestrator("sonnet", "Fais avancer la carte.")
-    assert d.decision("framing") is framing and d.decision("x") is None and d.artifact("demo") == m.ArtifactType("demo", "La démo")
+    assert idea.orchestrator == m.Orchestrator("sonnet", "Fais avancer la carte.")
+    assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == m.ArtifactType("demo", "La démo")
+    assert idea.journal == (
+        m.JournalKind("question", "Question au Directeur", "session"),
+        m.JournalKind("answer", "Réponse", "director"),
+        m.JournalKind("phase", "phase"),
+    )
+    assert idea.kind("phase") is idea.journal[2] and idea.kind("x") is None
 
 
 def test_a_board_may_name_its_repository():
@@ -168,9 +206,19 @@ def test_a_board_may_name_its_repository():
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
 
 
+def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_console_draws():
+    d = m.parse('[board]\nname = "B"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "a"\n')
+    assert (d.icon, d.color) == ("rocket", "teal")
+    least = m.parse(minimal())
+    assert (least.icon, least.color) == ("kanban", "")  # none declared: the default icon, no colour
+    assert m.ICONS[0] == m.DEFAULT_ICON == "kanban" and len(set(m.ICONS)) == len(m.ICONS) > 30
+    assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
     assert d.name == 'Mon "board"' and [s.id for s in d.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert (d.icon, d.color) == ("kanban", "blue")
 
 
 @pytest.mark.parametrize(
@@ -179,7 +227,11 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ("name = ", "TOML illisible"),
         ('[[states]]\nid = "a"\n', "board : une table est attendue"),
         ('[board]\nname = ""\n[[states]]\nid = "a"\n', "board.name : un texte non vide"),
-        ('[board]\nname = "B"\ncolor = "red"\n[[states]]\nid = "a"\n', "board.color : clé inconnue"),
+        ('[board]\nname = "B"\nemoji = "x"\n[[states]]\nid = "a"\n', "board.emoji : clé inconnue"),
+        ('[board]\nname = "B"\nicon = "fusée"\n[[states]]\nid = "a"\n', "board.icon : une icône parmi kanban, rocket, "),
+        ('[board]\nname = "B"\nicon = ""\n[[states]]\nid = "a"\n', "board.icon : une icône parmi"),
+        ('[board]\nname = "B"\ncolor = "fuchsia"\n[[states]]\nid = "a"\n', "board.color : une couleur parmi red, orange, "),
+        ('[board]\nname = "B"\ncolor = 3\n[[states]]\nid = "a"\n', "pas 3"),
         ('[board]\nname = "B"\n', "au moins un état"),
         (minimal(states='[states]\nid = "a"\n'), "states : une liste de tables"),
         (minimal(states='[[states]]\nid = "Deux Mots"\n'), "states[0].id : un mot"),
@@ -193,21 +245,41 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal('[[columns]]\nid = "c"\nstates = ["todo", "todo"]\n'), "todo est déjà dans la colonne c"),
         (minimal('[[columns]]\nid = "c"\nstates = []\n'), "todo n'est dans aucune"),
         (minimal('[[columns]]\nid = "c"\nstates = ["todo"]\n[[columns]]\nid = "c"\nstates = []\n'), "c est déclaré deux fois"),
-        (minimal('[[artifacts]]\nid = "d"\n[[artifacts]]\nid = "d"\n'), "artifacts : d est déclaré deux fois"),
+        (minimal(TYPE + '[[types.artifacts]]\nid = "d"\n[[types.artifacts]]\nid = "d"\n'), "types[0].artifacts : d est déclaré deux fois"),
+        (minimal('[[artifacts]]\nid = "d"\n'), "artifacts : se déclare dans un type de carte : [[types]] puis [[types.artifacts]]"),
+        (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),
+        (minimal('[orchestrator]\nmodel = "x"\n'), "orchestrator : se déclare dans un type de carte : [[types]] puis [types.orchestrator]"),
+        (minimal(TYPE * 2), "types : t est déclaré deux fois"),
+        (minimal(TYPE + 'kind = "x"\n'), "types[0].kind : clé inconnue"),
+        (minimal(TYPE + '[[types.journal]]\nid = "state"\n'), "types[0].journal[0].id : state est un genre du core"),
+        (minimal(TYPE + '[[types.journal]]\nid = "q"\nby = "engine"\n'), "types[0].journal[0].by : director, session, ou rien"),
+        (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "q"\n'), "types[0].journal : q est déclaré deux fois"),
         (minimal("[master]\nmodel = 4\n"), "master.model : un texte est attendu"),
         (minimal('[master]\nprompt = "x"\n'), "master.prompt : clé inconnue"),
         ('master = "x"\n' + minimal(), "master : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('swimlanes = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "swimlanes : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
-        (minimal('[orchestrator]\nprompt = "x"\n'), "orchestrator.prompt : clé inconnue"),
-        (minimal(DECISION.format(options='{ id = "go" }')), "decisions[0].options : au moins une option verte"),
-        (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "decisions[0].options[0].green : true ou false"),
+        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : clé inconnue"),
+        (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
+        (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
         (minimal(DECISION.format(options='{ id = "go", green = true, to = "x" }')), "options[0].to : clé inconnue"),
-        (minimal(DECISION.format(options="") + 'on = ["diff"]\n'), "decisions[0].on : 'diff' n'est pas un type d'artefact"),
-        (minimal(DECISION.format(options='{ id = "go", green = true }') + 'by = "session"\n'), "decisions[0].by : director, ou rien"),
-        (minimal(DECISION.format(options='{ id = "go", green = true }') * 2), "decisions : d est déclaré deux fois"),
+        (
+            minimal(DECISION.format(options="") + 'on = ["diff"]\n'),
+            "types[0].decisions[0].on : 'diff' n'est pas un type d'artefact de ce type de carte",
+        ),
+        (
+            minimal(DECISION.format(options='{ id = "go", green = true }') + 'by = "session"\n'),
+            "types[0].decisions[0].by : director, ou rien",
+        ),
+        (
+            minimal(
+                DECISION.format(options='{ id = "go", green = true }')
+                + '[[types.decisions]]\nid = "d"\noptions = [{ id = "go", green = true }]\n'
+            ),
+            "types[0].decisions : d est déclaré deux fois",
+        ),
     ],
 )
 def test_a_mistake_is_refused_with_its_place(text, where):
@@ -226,12 +298,12 @@ def test_a_mistake_is_refused_with_its_place(text, where):
         ('{ artifact = "diff", decision = "d" }', "states[1].when : une condition est"),
         ("[]", "states[1].when : au moins une condition"),
         ('{ artifact = "proof" }', "states[1].when.artifact : 'proof' n'est pas un type d'artefact"),
-        ('[{ decision = "d" }]', "states[1].when[0].decision : 'd' n'est pas une décision du board"),
+        ('[{ decision = "d" }]', "states[1].when[0].decision : 'd' n'est pas une décision d'un type de carte"),
         ('"diff"', "states[1].when : une table est attendue"),
     ],
 )
 def test_a_condition_is_an_artifact_or_a_decision_the_board_declares(when, where):
-    board = minimal('[[artifacts]]\nid = "diff"\n', states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n')
+    board = minimal(TYPE + '[[types.artifacts]]\nid = "diff"\n', states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n')
     assert where in refused(board)
 
 
@@ -297,9 +369,11 @@ def test_a_state_behind_a_decision_is_entered_once_the_decision_is_green_and_fre
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans build, il faut une décision verte « Verdict de cadrage »"
     m.admit(d, framed(framing=("go", 3)), "build")
-    for stale in (framed(framing=("revise", 3)), framed(framing=("go", 1)), framed(framing=("gone", 3))):
-        assert not m.green(d, "framing", stale)  # not green, taken before the last deposit, an option the board no longer has
-    assert not m.green(d, "nothing", framed(nothing=("go", 3)))
+    x = d.types[0].decision("framing")
+    assert x is not None and m.green(x, framed(framing=("go", 3)))
+    for stale in (framed(framing=("revise", 3)), framed(framing=("go", 1)), framed(framing=("gone", 3)), framed()):
+        assert not m.green(x, stale)  # not green, taken before the last deposit, an option the board no longer has, none taken
+    m.admit(d, Facts("framing", type="fix"), "build")  # a correction declares no framing decision: the condition does not concern it
 
 
 def test_a_state_behind_an_artifact_is_entered_once_one_was_deposited():
@@ -324,7 +398,16 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
 @pytest.mark.parametrize(
     ("facts", "decision", "option", "note", "director", "kind", "code", "why"),
     [
-        (framed(), "shipping", "go", "", True, Kind.INVALID, "DECISION", "« Auto » n'a pas de décision 'shipping' : framing, validation"),
+        (
+            framed(),
+            "shipping",
+            "go",
+            "",
+            True,
+            Kind.INVALID,
+            "DECISION",
+            "le type « Idée » n'a pas de décision 'shipping' : framing, validation",
+        ),
         (framed(), "framing", "maybe", "", True, Kind.INVALID, "OPTION", "« Verdict de cadrage » n'a pas d'option 'maybe' : go, revise"),
         (framed(), "framing", "revise", " ", True, Kind.INVALID, "NOTE", "« Réviser le cadrage » se prend avec une note"),
         (framed(), "framing", "go", "", False, Kind.REFUSED, "DIRECTOR_ONLY", "« Verdict de cadrage » est prise par le Directeur seul"),
@@ -371,7 +454,8 @@ def test_the_master_is_briefed_on_its_board():
 
 
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
-    text = m.orchestration("auto", m.parse(GATED))
+    d = m.parse(GATED)
+    text = m.orchestration("auto", d, d.types[0])
     assert text.startswith("Fais avancer la carte.") and "## Le board « Auto » (`auto`)" in text
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
@@ -380,4 +464,32 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
         in text
     )
     assert "- `validation` validation, sur La démo, prise par le Directeur ou une session" in text
-    assert m.orchestration("b", m.parse(minimal())).startswith(m.ORCHESTRATION)
+    assert "Ses types de carte : `idea` Idée, `fix` Correction" in text and "## Le type de carte « Idée » (`idea`)" in text
+    assert (
+        "- `question` Question au Directeur, écrit par une session seule" in text
+        and "- `answer` Réponse, écrit par le Directeur seul" in text
+    )
+    assert "- `phase` phase, écrit par le Directeur ou une session" in text
+    plain = m.parse(minimal())
+    assert m.orchestration("b", plain, plain.types[0]).startswith(m.ORCHESTRATION) and "Ses types de carte" not in m.brief("b", plain)
+
+
+def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_allows():
+    d = m.parse(GATED)
+    idea = Facts("framing")
+    assert m.allow_write(d, idea, "question", "session").label == "Question au Directeur"
+    assert m.allow_write(d, idea, "phase", "director").id == "phase"
+    assert [k.id for k in m.writable(d, idea, "director")] == ["answer", "phase"]
+    assert [k.id for k in m.writable(d, idea, "session")] == ["question", "phase"]
+    assert m.writable(d, Facts("framing", type="fix"), "director") == ()
+    for kind, author, code, why in (
+        ("question", "director", "NOT_YOURS", "« Question au Directeur » s'écrit par une session seulement"),
+        ("answer", "session", "NOT_YOURS", "« Réponse » s'écrit par le Directeur seulement"),
+        ("state", "director", "KIND", "ne prend pas de ligne 'state' : question, answer, phase"),
+    ):
+        with pytest.raises(DomainError) as e:
+            m.allow_write(d, idea, kind, author)
+        assert e.value.code == code and why in e.value.why
+    with pytest.raises(DomainError) as e:
+        m.allow_write(d, Facts(type="fix"), "phase", "session")
+    assert e.value.why.endswith(": aucun")

@@ -8,12 +8,13 @@
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
-        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master;
-        --definition prints the active definition's text
+        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
+        why its active definition no longer reads; --definition prints the active definition's text
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
-        the boards, by id, then the files of the folder that are no board yet, and why
+        the boards, by id (`unreadable`: its active definition no longer reads), then the files of the folder that are no board
+        yet, and why
     debussy board edit --id ID --file F [--json]
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
@@ -36,7 +37,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, FileView, NewBoard, StateView
+from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CardTypeView, CloneView, FileView, NewBoard, StateView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -57,22 +58,36 @@ def state_line(s: StateView) -> str:
 
 
 def board_text(b: BoardView) -> str:
-    lines = [f"{b.id}  « {b.name} »  by {b.requester}  updated {b.updated_at}"]
+    lines = [f"{b.id}  « {b.name} »  by {b.requester_name}  updated {b.updated_at}"]
+    if b.problem:
+        lines += [f"unreadable: its active definition no longer reads ({b.problem})", "repair its file; its master can help"]
+        return "\n".join(lines)
     if b.description:
         lines.append(b.description)
+    lines.append(f"icon {b.icon}, " + (f"color {b.color}" if b.color else "no color"))
     lines += ["states (* where a card is born, ← whence it may come):", *(state_line(s) for s in b.states)]
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
-    if b.artifacts:
-        lines.append("artifacts: " + ", ".join(a.id for a in b.artifacts))
-    for x in b.decisions:
-        options = ", ".join(o.id + (" (green)" if o.green else "") + (" (note)" if o.note else "") for o in x.options)
-        on = f" on {', '.join(x.on)}" if x.on else ""
-        lines.append(f"decision {x.id} « {x.label} »{on}" + (" (the Director only)" if x.by else "") + f": {options}")
-    if b.orchestrator:
-        lines.append("orchestrator: each card is given one" + (f" ({b.orchestrator.model})" if b.orchestrator.model else ""))
+    for t in b.types:
+        lines += type_lines(t)
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     return "\n".join(lines)
+
+
+def type_lines(t: CardTypeView) -> list[str]:
+    """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its orchestrator, a line each."""
+    lines = [f"type {t.id} « {t.label} »"]
+    if t.artifacts:
+        lines.append("  artifacts: " + ", ".join(a.id for a in t.artifacts))
+    for x in t.decisions:
+        options = ", ".join(o.id + (" (green)" if o.green else "") + (" (note)" if o.note else "") for o in x.options)
+        on = f" on {', '.join(x.on)}" if x.on else ""
+        lines.append(f"  decision {x.id} « {x.label} »{on}" + (" (the Director only)" if x.by else "") + f": {options}")
+    for k in t.journal:
+        lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
+    if t.orchestrator:
+        lines.append("  orchestrator: each card is given one" + (f" ({t.orchestrator.model})" if t.orchestrator.model else ""))
+    return lines
 
 
 def clone_text(c: CloneView) -> str:
@@ -150,8 +165,12 @@ def list_(
 ) -> None:
     """The boards, by id, and the files that are no board yet."""
 
+    def row(b: BoardView) -> str:
+        shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
+        return f"{b.id:<20} {shape:>11}  {b.name}"
+
     def text(listing: BoardListing) -> str:
-        rows = [f"{b.id:<20} {len(b.states):>2} state(s)  {b.name}" for b in listing.boards]
+        rows = [row(b) for b in listing.boards]
         rows += [f"-- {len(listing.boards)} of {listing.total} board(s)"]
         rows += [f"not a board: {u.path}: {u.problem}" for u in listing.unloaded]
         return "\n".join(rows)

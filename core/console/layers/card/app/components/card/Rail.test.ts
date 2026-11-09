@@ -5,8 +5,8 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", board, requester: "director", created_at: "", updated_at: "", archived_at },
-  journal: [], sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
+  card: { id: 1, title: "T", brief: "", state: "todo", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "" },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -33,7 +33,27 @@ test("a card on a board shows its orchestrator, or that it has none, and is told
   assert.match(find(".card-none")!.textContent!, /Pas d'orchestrateur/);
   const orchestrator = { id: "s1", name: "card-1", status: "idle" } as unknown as CardDetail["orchestrator"];
   await set({ detail: { ...detail(null, "flux"), orchestrator }, message: "Où en es-tu ?" });
-  assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/card-1");
+  assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/s1"); // by its id, never its name
+  assert.equal(find("[data-test=card-orchestrator] a")!.textContent, "card-1");
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
+});
+
+test("the kinds the Director may write are offered, and a line is written from the rail", async () => {
+  const kinds = [{ id: "answer", label: "Réponse", by: "director" }, { id: "phase", label: "Phase", by: "" }];
+  const lines: unknown[] = [];
+  const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  assert.equal(find("[data-test=card-line]"), null); // nothing it may write
+  await set({ detail: { ...detail(null, "flux"), writable: kinds } });
+  const select = find("[data-test=card-line-kind]") as HTMLSelectElement;
+  assert.deepEqual([...select.options].map((o) => o.textContent), ["Réponse", "Phase"]);
+  select.value = "phase";
+  select.dispatchEvent(new Event("change"));
+  assert.deepEqual(lines.at(-1), { kind: "phase", text: "" });
+  await set({ line: { kind: "phase", text: "Une seule page." } });
+  find("[data-test=card-line]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.write, [[]]);
+  await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
+  assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
+  assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
 });

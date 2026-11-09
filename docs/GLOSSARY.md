@@ -73,9 +73,16 @@ _Avoid_: Target, project, codebase
 The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
 keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
-**consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and asks Claude Code to log in or out, the
-Director's act alone. A brick above Session: its table is the quota's history (ADR 0020).
+**consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
+to log in or out, the Director's act alone. A brick above Session: its tables are the quota's history and the expected account
+(ADR 0020).
 _Avoid_: User, login, profile
+
+**Expected account**:
+The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
+(local to the host, never in `debussy.toml`). When Claude Code is seen logged in to another, the console warns of it: the sessions
+consume another account's quota. A warning, never a gate (ADR 0020, D9).
+_Avoid_: Default account, required account
 
 **Data**:
 What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it
@@ -209,8 +216,8 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on (fixed when
-it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
+A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
+**type** on that board (both fixed when it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
@@ -218,7 +225,9 @@ _Avoid_: Ticket, task, issue, proposal
 
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
-card. An artifact deposited and a decision taken are lines of it, with their data.
+card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
+archived, unarchived, artifact, decision, progress), written by its verbs, and those its card type declares (a phase, a question…),
+written through one verb, by the authors the type allows (ADR 0022, 0023).
 _Avoid_: Log, history, card log
 
 **State**:
@@ -227,32 +236,63 @@ to enter one are the board's; on no board, any word is a state.
 _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Artifact**:
-A file deposited on a card, of a type its board declares (`[[artifacts]]`), copied where Debussy keeps its state
+A file deposited on a card, of a type its card type declares (`[[types.artifacts]]`), copied where Debussy keeps its state
 (`<runtime>/media/cards/<id>/`) and written in the journal. A deposit replaces nothing: several files of a type are several
 deposits, and the last one dates the type. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
 
 **Decision**:
-What a decider chooses about a card, among the **options** its board declares for it: the board names it ("Verdict de cadrage"),
+What a decider chooses about a card, among the **options** its card type declares for it: the type names it ("Verdict de cadrage"),
 says which artifacts it is taken on and who takes it (`by = "director"`: the Director only; without, the Director or a session),
 and which options are **green** (they open a condition) or ask for a note. The core knows its shape, never its meaning. A decision
 is **fresh** when it comes after the last deposit of each artifact it is taken on. An option that is not green moves nothing: the
 card tells its orchestrator, who reads it and moves the card. French: *décision*.
 _Avoid_: Verdict, go, approval, vote
 
+**Card type**:
+What a card carries, declared by its board (`[[types]]`): its types of artifact, its decisions, the kinds of line of its journal and
+who writes them, its orchestrator. A board declares one or more; a card has one, fixed when it is created (the board's first by
+default). A board that declares none has an implicit one that carries nothing. A condition of the board concerns only the cards whose
+type declares what it reads. French: *type de carte*.
+_Avoid_: Template, kind (a journal line's), category, label
+
 **Orchestrator**:
 The session a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
-artifacts, asks for the decisions and moves the card. Started when the card is created, if its board declares one
-(`[orchestrator]`); each decision taken by another is told to it. French: *orchestrateur*.
+artifacts, asks for the decisions, says the card's progress and moves the card. Started when the card is created, if its card type
+declares one (`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. French:
+*orchestrateur*.
 _Avoid_: Card session, worker, taskmaster
+
+**Progress**:
+A line of a card's journal, of a kind the core fixes, in which whoever works on it, its orchestrator first, says in a few words where
+the card is; the last one is what is shown of a card at work. French: *avancement*.
+_Avoid_: Status, phase, note (a decision's), comment
+
+**Activity**:
+What a card is doing now, in one word the core computes from its state, the decisions it awaits and the sessions it owns: *done*,
+*awaits* (the Director), *failed*, *running*, *queued*, *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+state. French: *activité*.
+_Avoid_: Status (a session's), state, stage, health
+
+**Late**:
+Said of a card that has awaited the Director longer than its board allows; a board that sets no threshold has no late card.
+French: *en retard*.
+_Avoid_: Overdue, stale
+
+**Relaunch**:
+Asking a card's orchestrator, in Debussy's words, where its card is: it wakes the orchestrator, or starts it when the card has none.
+French: *relancer*.
+_Avoid_: Retry, restart, nudge
 
 ### Boards
 
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, what it takes to enter each (its **conditions**), the types of artifact its cards carry, the
-**decisions** taken on them, the **orchestrator** each of its cards is given, and its **master**. A board has a **repository**, the one its
+are grouped in **columns**, what it takes to enter each (its **conditions**), which are **end states**, its **card types** (what its
+cards carry: artifacts, decisions, journal kinds, an orchestrator), how long a card may await the Director before it is **late** and
+which comes first between that wait and a failed orchestrator, its look (an icon and a colour, each among those Debussy knows, to tell
+it apart at a glance), and its **master**. A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
@@ -267,7 +307,9 @@ _Avoid_: Checkout, workspace (a session's), worktree
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
-definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was.
+definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was. An active definition that
+no longer reads, once Debussy's grammar has changed, leaves the board shown with why; its cards wait (what they ask of it is
+refused) until its file reads again, and its **master**, told why, helps the Director repair it.
 _Avoid_: Config, settings, schema
 
 **Condition**:
@@ -281,6 +323,11 @@ A state of its board a card may be moved to, with why the board refuses it now, 
 move by the very rule that judges the move itself (`admit`); the card carries its moves, and the console offers a refused one
 disabled, with its reason.
 _Avoid_: Target, transition
+
+**End state**:
+A state its board marks as the end of a card's work: a card there is done, whatever its sessions do. A board has none, one or
+several. French: *état de fin*.
+_Avoid_: Terminal, final
 
 **Stray**:
 A card at a state its board does not declare (or at none), after its board was edited. It may move to any state of its board,

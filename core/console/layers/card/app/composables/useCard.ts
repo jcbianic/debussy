@@ -1,12 +1,13 @@
 // An open card: its read (read again and again) and its acts (change its state, archive it, unarchive it, decide, tell its
 // orchestrator). The detail page speaks to the gateway only through here.
 import type { CardChoice } from "../utils/cards";
+import { emptyCardLine } from "../utils/cards";
 
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
   const asyncData = useAsyncData(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
   const { data, refresh, error } = asyncData;
-  usePolling(refresh);
+  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
@@ -22,7 +23,16 @@ export function useCard(id: Ref<string>) {
   const message = ref("");
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
 
+  const writing = useAct();
+  const line = ref(emptyCardLine());
+  const write = () => writing.run(async () => {
+    const kind = line.value.kind || data.value?.writable[0]?.id || "";
+    await api.write(id.value, { kind, text: line.value.text });
+    line.value = emptyCardLine();
+    await refresh();
+  });
+
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell };
+  return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell, writing, line, write };
 }

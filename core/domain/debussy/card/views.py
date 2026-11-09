@@ -4,23 +4,26 @@ gateway serves them as JSON, the console reads them through the types generated 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel, Field
 
-from debussy.board import DecisionView, MoveView
-from debussy.card.model import CardEntry, Entry, EntryKind
-from debussy.kernel.caller import key
+from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
+from debussy.card.model import CardEntry, Entry
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
 
 class NewCard(BaseModel):
-    """What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state
-    may be given (a word), or left for later."""
+    """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
+    no board, its state may be given (a word), or left for later, and it has no type."""
 
     title: str = Field(min_length=1)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
+    type: str = ""  # its card type, one its board declares; default: the board's first
 
 
 class CardView(View):
@@ -32,10 +35,13 @@ class CardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
+    type: str = ""  # its card type on its board; empty on no board
 
     @classmethod
-    def of(cls, c: CardEntry) -> CardView:
+    def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`)."""
         return cls(
             id=c.id,
             title=c.title,
@@ -45,20 +51,41 @@ class CardView(View):
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),
+            requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
+            type=c.type,
         )
 
 
 class EntryView(View):
+    """A line of the journal; `label`: a kind the card's type declares, as it names it (empty for the core's kinds)."""
+
     id: int | None
     at: str
     actor: str
-    kind: EntryKind
+    actor_name: str
+    kind: str
     text: str = ""
+    label: str = ""
 
     @classmethod
-    def of(cls, e: Entry) -> EntryView:
-        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text)
+    def of(cls, e: Entry, names: Mapping[str, str], label: str = "") -> EntryView:
+        return cls(id=e.id, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), kind=e.kind, text=e.text, label=label)
+
+
+class Write(BaseModel):
+    """A line written to a card's journal: a kind its type declares, and its text."""
+
+    kind: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
+class Written(View):
+    """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
+
+    entry: EntryView
+    told: str = ""
+    why: str = ""
 
 
 class Decide(BaseModel):
@@ -79,10 +106,13 @@ class ArtifactView(View):
     name: str
     at: str
     actor: str
+    actor_name: str
 
     @classmethod
-    def of(cls, e: Entry, label: str) -> ArtifactView:
-        return cls(id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor))
+    def of(cls, e: Entry, label: str, names: Mapping[str, str]) -> ArtifactView:
+        return cls(
+            id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+        )
 
 
 class DecisionTaken(View):
@@ -97,9 +127,10 @@ class DecisionTaken(View):
     note: str = ""
     at: str
     actor: str
+    actor_name: str
 
     @classmethod
-    def of(cls, e: Entry) -> DecisionTaken:
+    def of(cls, e: Entry, names: Mapping[str, str]) -> DecisionTaken:
         x = e.data
         return cls(
             id=e.id or 0,
@@ -110,6 +141,7 @@ class DecisionTaken(View):
             note=x.get("note", ""),
             at=e.at,
             actor=key(e.actor),
+            actor_name=shown(e.actor, names),
         )
 
 
@@ -138,6 +170,8 @@ class CardDetail(View):
     journal: list[EntryView]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
+    type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
