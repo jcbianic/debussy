@@ -7,7 +7,7 @@ POST   /cards                                   {title, brief?, board?, state?} 
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
-                                                 why refused
+                                                 why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'

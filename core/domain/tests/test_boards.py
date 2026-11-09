@@ -3,10 +3,12 @@ list, tell (its master), note (its journal), sync (the engine's pass over the fi
 issues: its issue groups read on GitHub)."""
 
 import pytest
+from pydantic import ValidationError
 
 from debussy import board as board_brick
 from debussy.board import (
     AUTHOR_ROLE,
+    CAPACITY_MAX,
     MASTER_ROLE,
     BoardFiles,
     BoardLimits,
@@ -20,6 +22,7 @@ from debussy.board import (
     NewType,
     Pull,
     RetypeView,
+    SetCapacity,
     Synced,
     wire,
 )
@@ -560,7 +563,7 @@ def test_the_master_is_told_how_to_write_the_boards_journal(world):
 
 def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V4)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V5)])
     old.db.execute(
         "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) "
         "VALUES ('b', 'Deux', ?, '2026-11-01T10:00:00Z', 't', 'engine', 'sweep')",
@@ -977,6 +980,31 @@ def test_the_master_is_told_the_boards_issue_groups_and_how_to_arm_a_card(world)
     first = world.sessions.get("master-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
     assert "debussy card arm --board b --group <groupe> --issue N" in first
+
+
+# ---- capacity: how many cards work at once, a setting of the machine kept by the ledger
+
+
+def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lifts_it(world):
+    world.define("b", TWO)
+    assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0  # no limit by default
+    assert world.boards.set_capacity("b", SetCapacity(value=3)).capacity == 3
+    assert world.boards.capacity("b") == 3
+    assert world.boards.get("b").board.capacity == 3 and world.boards.list().boards[0].capacity == 3
+    assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3  # an edited definition leaves it
+    assert not (world.folder / "b.toml").read_text().count("capacity")  # no part of its file: the machine's
+    assert world.boards.set_capacity("b", SetCapacity(value=0)).capacity == 0
+    assert world.boards.capacity("b") == 0
+
+
+def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
+    world.define("b", TWO)
+    for value in (-1, CAPACITY_MAX + 1):  # a request malformed is refused before the brick (the edges make it a 422)
+        with pytest.raises(ValidationError):
+            SetCapacity(value=value)
+    assert kind_of(lambda: world.boards.set_capacity("zz", SetCapacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.capacity("b") == 0
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):

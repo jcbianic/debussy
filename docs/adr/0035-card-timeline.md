@@ -1,4 +1,4 @@
-# ADR 0034 — La chronologie d'une carte : son journal raconté dans le temps
+# ADR 0035 — La chronologie d'une carte : son journal raconté dans le temps
 
 **Statut** : proposé (2026-11-09), à confirmer par le Directeur. Vient de sa demande : « le journal a besoin d'être totalement repensé,
 et d'avoir une visualisation probablement plus alignée sur ce que faisait la V4 dans le détail d'une carte » ; ses choix : la carte

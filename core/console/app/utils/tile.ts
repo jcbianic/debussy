@@ -31,12 +31,15 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act:
   awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
-  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
+  queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
   unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
 };
 export const tileActivity = (word: PlacedActivityWord) => ACTIVITIES[word];
+
+/** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
+export const tileBand = (a: PlacedActivity, fallback = ""): string => `${ACTIVITIES[a.word].label || fallback}${a.turn ? ` · n° ${a.turn}` : ""}`;
 
 /** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
 export function tileSpan(start: string, end: string | null, now: number): string {
@@ -66,6 +69,7 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
   if (a.word === "awaits") return say("awaits", tileAwaitedText(p));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);

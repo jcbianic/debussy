@@ -327,7 +327,7 @@ spent there, and whether the card is there, was there, or never went. French: *p
 _Avoid_: Steps, timeline, history
 
 **Timeline**:
-A card's journal told as time (ADR 0034): a **phase** per visit to a state, from the line that moved the card there to the next, and
+A card's journal told as time (ADR 0035): a **phase** per visit to a state, from the line that moved the card there to the next, and
 the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
 **Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
 its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the
@@ -376,9 +376,21 @@ _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, the decisions it awaits and its agents' sessions: *done*,
-*awaits* (the Director), *failed*, *running*, *queued*, *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+*awaits* (the Director), *failed*, *running*, *queued* (a gate holds its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
+
+**Capacity**:
+How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
+orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
+a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
+cards at work stops none (ADR 0034). French: *capacité*.
+_Avoid_: Limit, quota (the account's), WIP
+
+**Line**:
+The cards of a full board that wait their turn, in the order of their numbers; the first is the next to start when a place frees up,
+and a card shows its place in it (*en file*, n° 1). Nothing moves a card past another. French: *file d'attente*, *en file*.
+_Avoid_: Queue (a session's messages), backlog
 
 **Late**:
 Said of a card that has awaited the Director longer than its board allows; a board that sets no threshold has no late card.

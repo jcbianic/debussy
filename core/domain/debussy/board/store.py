@@ -2,8 +2,9 @@
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_issue_groups`, a board's issue groups and their filters, set on this machine too (ADR 0029), in the order they were first set;
-`board_journal`, the append-only journal of each board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_issue_groups`, a board's issue groups and
+their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
+board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
 
     store.board("self")            # by its id, or None
     store.listed(query="livr")     # by id, a page of them
@@ -40,10 +41,14 @@ SCHEMA_V3 = """
       milestone TEXT NOT NULL DEFAULT '', PRIMARY KEY (board, id));
 """
 
+# A board's capacity: how many cards work at once, set on this machine too; a board with no row has none (no limit).
+SCHEMA_V4 = """
+    CREATE TABLE board_capacity (board TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity > 0));
+"""
 
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
-SCHEMA_V4 = """
+SCHEMA_V5 = """
     CREATE TABLE board_journal (
       id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL REFERENCES boards(id), at TEXT NOT NULL,
       actor_kind TEXT NOT NULL CHECK (actor_kind IN ('director', 'session', 'engine')), actor_ref TEXT NOT NULL DEFAULT '',
@@ -128,6 +133,21 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_clones WHERE board=?", (id,))
+
+    def capacity(self, id: str) -> int:
+        """How many cards the board lets work at once, or 0 for no limit."""
+        r = self._db.execute("SELECT capacity FROM board_capacity WHERE board=?", (id,)).fetchone()
+        return int(r[0]) if r else 0
+
+    def set_capacity(self, id: str, n: int) -> None:
+        """The board's capacity at `n`; 0 lifts it."""
+        if n:
+            self._db.execute(
+                "INSERT INTO board_capacity (board, capacity) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET capacity=excluded.capacity",
+                (id, n),
+            )
+        else:
+            self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""

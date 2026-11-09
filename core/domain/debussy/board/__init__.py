@@ -18,6 +18,7 @@ another brick, an extension):
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
+    boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
@@ -45,7 +46,7 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V4                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V5                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -80,8 +81,9 @@ from debussy.board.model import (
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
 from debussy.board.views import (
+    CAPACITY_MAX,
     ActivityView,
     Allowed,
     ArtifactTypeView,
@@ -90,6 +92,7 @@ from debussy.board.views import (
     BoardLineView,
     BoardListing,
     BoardView,
+    CapacityView,
     CardTypeView,
     Checked,
     CloneView,
@@ -112,6 +115,7 @@ from debussy.board.views import (
     OrchestratorView,
     Pending,
     RetypeView,
+    SetCapacity,
     StateView,
     Synced,
     Unloaded,
@@ -148,6 +152,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
 __all__ = [
     "AUTHOR_ROLE",
     "AWAITS",
+    "CAPACITY_MAX",
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
@@ -160,6 +165,7 @@ __all__ = [
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
+    "SCHEMA_V5",
     "ActivityView",
     "Allowed",
     "ArtifactTypeView",
@@ -170,6 +176,7 @@ __all__ = [
     "BoardListing",
     "BoardView",
     "Boards",
+    "CapacityView",
     "CardTypeView",
     "Checked",
     "CloneView",
@@ -198,6 +205,7 @@ __all__ = [
     "Pull",
     "RetypeView",
     "Rules",
+    "SetCapacity",
     "StateView",
     "Synced",
     "Unloaded",
