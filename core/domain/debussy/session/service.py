@@ -396,6 +396,7 @@ class Sessions:
                 role=start.role,
                 title=title,
                 thread=start.thread,
+                args=json.dumps(start.args) if start.args else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -451,7 +452,9 @@ class Sessions:
         self._refresh(s.id)
         prompt = SEPARATOR.join(m.body for m in pending)
         return _Launching(
-            run, Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort), resume=bool(runs)
+            run,
+            Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort, args=s.launch_args),
+            resume=bool(runs),
         )
 
     def _launch(self, x: _Launching) -> bool:

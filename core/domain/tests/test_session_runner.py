@@ -103,6 +103,14 @@ def test_the_effort_reaches_claude_only_when_given(tmp_path):
     assert "--effort" not in _wait(runner, Ref("r-2", without.pid, "s-2")).summary.result
 
 
+def test_the_launch_arguments_reach_claude_as_they_are(tmp_path):
+    runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':json.dumps(sys.argv[1:])}))")
+    args = ("--agents", '{"lead": {"prompt": ""}}', "--agent", "lead")
+    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="opus", args=args))
+    argv = json.loads(_wait(runner, Ref("r-1", ref.pid, "s-1")).summary.result)
+    assert argv[argv.index("--agents") : argv.index("--agents") + 4] == list(args)
+
+
 def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
     runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':sys.stdin.read()+'|'+' '.join(sys.argv[1:])}))")
     new = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd=str(tmp_path), model="opus"))

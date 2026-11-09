@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 
+from debussy.agent import Role
 from debussy.board import model as d
 from debussy.board.views import (
     ActivityView,
@@ -120,12 +121,13 @@ class CycleRules:
         return ArtifactTypeView.of(a)
 
     def orchestration(self, type: str = "") -> Orchestration | None:
-        """What a card of this type is given as its orchestrator (its model, its brief), or None when its type gives none. Where it
+        """What a card of this type is given as its orchestrator (its role, its brief), or None when its type gives none. Where it
         works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(d.Facts(type=type))
-        if t.orchestrator is None:
+        if (o := t.orchestrator) is None:
             return None
-        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(self._board, self._x, t))
+        role = Role(d.ORCHESTRATOR_ROLE, instructions=o.instructions or d.ORCHESTRATION, model=o.model or None)
+        return Orchestration(role=role, brief=d.orchestration(self._board, self._x, t))
 
 
 @dataclass(frozen=True)
