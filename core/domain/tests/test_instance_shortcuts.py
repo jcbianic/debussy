@@ -174,7 +174,7 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     )  # a subject of the instance's master
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")
-    assert "Tu es la session de l'instance « Démo »" in brief and "[shortcuts]" in brief
+    assert brief.startswith("L'instance « Démo », c'est son dépôt") and "[shortcuts]" in brief
     assert "`go.sessions` — Sessions — par défaut : `g s` — choisi par l'instance : `g x`" in subject
     assert "`session.tree` — Arbre (page Session) — par défaut : `a`" in subject and "`up` — Remonter — par défaut : aucun" in subject
     assert "ne connaît pas (une faute de frappe ?) : `go.oops`" in subject and "debussy instance show" in subject

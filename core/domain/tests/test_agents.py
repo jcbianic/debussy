@@ -2,17 +2,27 @@
 through its current session, read, listed; and the migration that adopts the sessions a brick above owned. The owners are made up
 (`ticket:7`): Agent names no brick above it."""
 
+import json
+
 import pytest
+from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import AgentTell, Birth
+from debussy.agent import AgentTell, Birth, Role
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell, Told
 
-LEAD = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", model="opus", effort="high", cwd="/w", brief="Tu mènes le ticket 7.")
+LEAD = Birth(
+    role="lead",
+    owner="ticket:7",
+    title="Mène le ticket 7",
+    cwd="/w",
+    brief="Tu mènes le ticket 7.",
+    default=Role("lead", model="opus", effort="high"),
+)
 
 
 def kind_of(fn):
@@ -51,6 +61,68 @@ def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its
     )
     current = a.agent.current
     assert current is not None and (current.id, current.name, current.status) == (told.session, "lead-7", "starting")
+
+
+# ---- its declared role (ADR 0032)
+
+
+def declare(world, id, text):
+    folder = world.folder.parent / "roles"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{id}.toml").write_text(text)
+
+
+def launched(world):
+    """The launch arguments of the last run, by flag."""
+    args = world.agent.launches[-1][0].args
+    return {args[i]: args[i + 1] for i in range(0, len(args), 2) if args[i].startswith("--")}
+
+
+def test_the_cores_role_is_completed_by_the_instances_then_by_the_brick_above_field_by_field(world):
+    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    core = Role("lead", instructions="Tu mènes le ticket.", model="haiku", effort="low", disallowed_tools=("WebFetch",))
+    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7", default=core, over=Role("lead", effort="max")))
+    s = world.sessions.get("lead-7").session
+    assert (s.model, s.effort) == ("sonnet", "max")  # the instance's model, the brick above's effort
+    args = launched(world)
+    assert json.loads(args["--agents"])["lead"] == {
+        "description": "Le rôle lead de Debussy",
+        "prompt": "",
+        "disallowedTools": ["WebFetch"],
+        "skills": ["tdd"],
+        "model": "sonnet",
+        "effort": "max",
+    }
+    assert args["--agent"] == "lead" and args["--append-system-prompt"] == "Tu t'appelles Ravel.\n\nTu mènes le ticket."
+    assert world.sessions.get("lead-7").messages[0].body == "go"  # what it is goes in its role, not in its first message
+
+
+def test_a_role_declared_nowhere_is_claude_codes_own(world):
+    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
+    assert world.agent.launches[-1][0].args == ()
+
+
+def test_the_role_an_agent_was_born_with_starts_its_session_when_the_pause_held_it_back(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    world.paused = True
+    assert kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))) == (Kind.REFUSED, "PAUSE")
+    declare(world, "lead", 'instructions = "Changé depuis."\n')
+    world.paused = False
+    tell(world, "lead-7", "go")
+    assert launched(world)["--append-system-prompt"] == "Tu mènes."  # the role as it was declared at its birth
+
+
+def test_a_role_file_that_does_not_read_refuses_the_birth_saying_why(world):
+    declare(world, "lead", 'modele = "opus"\n')
+    e = kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7")))
+    assert e == (Kind.INVALID, "BAD_ROLE") and world.agents.list().total == 0
+    declare(world, "lead", "model = \n")
+    assert kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))) == (Kind.INVALID, "BAD_ROLE")
+
+
+def test_a_birth_carries_no_model_of_its_own():
+    with pytest.raises(ValidationError):
+        Birth.model_validate({"role": "lead", "model": "opus"})
 
 
 def test_the_next_messages_go_to_its_current_session_by_its_name_or_its_key(world):

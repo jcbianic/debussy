@@ -9,6 +9,7 @@ from debussy.board import (
     AUTHOR_ROLE,
     CAPACITY_MAX,
     MASTER_ROLE,
+    ORCHESTRATOR_ROLE,
     BoardFiles,
     BoardLimits,
     Boards,
@@ -344,7 +345,8 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and o.model == "sonnet" and o.brief.startswith("Fais avancer la carte.")
+    assert o is not None and (o.role.id, o.role.model, o.role.instructions) == (ORCHESTRATOR_ROLE, "sonnet", "Fais avancer la carte.")
+    assert o.brief.startswith("## Le board « Auto » (`auto`)")
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
     where = world.boards.clone("auto").path
@@ -374,7 +376,9 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     assert (master.name, master.owner, master.role, master.current.id) == ("master-b", "board:b", MASTER_ROLE, s.session.id)
     assert (s.session.role, s.session.model, s.session.title) == (MASTER_ROLE, "opus", "Master du board Deux")
     prompt = s.messages[0].body
-    assert prompt.startswith("Veille.") and "## Le board « Deux » (`b`)" in prompt and prompt.endswith("---\n\nOù en est-on ?")
+    assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
+    args = world.agent.launches[-1][0].args
+    assert args[args.index("--append-system-prompt") + 1] == "Veille."  # what it is: its role
     assert commands_on_board("b") in prompt  # its cards, in the Card brick's words, handed to the board by the composition root
     d = world.boards.get("b")
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]

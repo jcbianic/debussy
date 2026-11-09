@@ -521,6 +521,18 @@ def test_no_effort_is_the_claude_default(world):
     assert world.agent.launches[0][0].effort == "" and world.sessions.get("alpha").session.effort == ""
 
 
+def test_the_launch_arguments_are_kept_and_given_to_every_run_unread(world):
+    first = tell(world, "alpha", "x", Start(cwd="/w", args=["--agent", "lead", "--append-system-prompt", "Tu es Ravel."]))
+    settle(world, first)
+    tell(world, "alpha", "et ensuite ?")
+    assert [launch.args for launch, _ in world.agent.launches] == [("--agent", "lead", "--append-system-prompt", "Tu es Ravel.")] * 2
+
+
+def test_a_session_started_without_launch_arguments_gives_none(world):
+    tell(world, "alpha", "x", START)
+    assert world.agent.launches[0][0].args == ()
+
+
 def test_an_unknown_effort_is_a_validation_error():
     with pytest.raises(ValidationError):
         Start.model_validate({"effort": "enormous"})

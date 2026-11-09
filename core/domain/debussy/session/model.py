@@ -126,10 +126,15 @@ class SessionEntry:
     cost_usd: float = 0.0
     archived_at: str | None = None
     archived_reason: str = ""
+    args: str = ""  # its runs' launch arguments as its starter gave them, a JSON list ("" for none): kept and given, never read
 
     @property
     def archived(self) -> bool:
         return self.archived_at is not None
+
+    @property
+    def launch_args(self) -> tuple[str, ...]:
+        return tuple(json.loads(self.args)) if self.args else ()
 
 
 @dataclass(frozen=True)
