@@ -1,5 +1,5 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
-import type { About, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
+import type { About, Instance, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 
 export const useInstanceApi = () => ({
   about: () => $fetch<About>("/api/instance"),
@@ -13,6 +13,9 @@ export const useInstanceApi = () => ({
   /** A new session of the instance: its brief, then the text (which may be empty). */
   start: (text: string) => $fetch<InstanceTold>("/api/instance/sessions", { method: "POST", body: { text } }),
   restart: () => $fetch<{ asked_at: string }>("/api/instance/restart", { method: "POST" }),
+  /** A new icon, the image as the body: written in the instance's folder and named in its definition, as the file now says it. */
+  setIcon: (image: Blob) =>
+    $fetch<Instance>("/api/instance/icon", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
   /** Update Debussy (the Director alone): the `debussy start` that runs pulls its checkout, syncs again, and runs again on the new
    * code. */
   apply: () => $fetch<{ asked_at: string }>("/api/instance/update", { method: "POST" }),

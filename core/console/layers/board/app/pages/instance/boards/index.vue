@@ -4,7 +4,7 @@
 // file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
 // It alone speaks to the brick's composables; the board/ components show.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
-useHead({ title: "Boards · Debussy" });
+useHead({ title: "Boards" });
 
 const query = ref("");
 const { ready, data, boards, total, unloaded, pending, error } = useBoardList(query);

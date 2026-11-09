@@ -394,6 +394,26 @@ def test_the_instance_s_icon_is_served_from_its_folder(world, tmp_path):
     d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
     r = TestClient(create_app(d, sweep_every=0)).get("/instance/icon")
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg") and r.text.startswith("<svg")
+    assert "sandbox" in r.headers["content-security-policy"]  # opened on its own, it runs nothing
+
+
+def test_the_console_sends_a_new_icon_and_the_favicon_is_drawn_from_it(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/favicon").json()["code"] == "NO_ICON"
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+    r = c.put("/instance/icon", content=svg, headers={"content-type": "image/svg+xml"})
+    assert r.status_code == 200 and r.json()["icon"] == "icon.svg"
+    assert (tmp_path / "demo" / "icon.svg").read_bytes() == svg
+    assert c.get("/instance/upkeep").json()["changes"] == [{"field": "icon", "running": None, "defined": "icon.svg"}]
+    bad = c.put("/instance/icon", content=b"plain", headers={"content-type": "image/png"})
+    assert bad.status_code == 422 and bad.json()["code"] == "BAD_ICON"
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    f = TestClient(create_app(d, sweep_every=0)).get("/instance/favicon")  # restarted: the definition names it
+    assert f.status_code == 200 and f.headers["content-type"].startswith("image/svg+xml") and "data:image/svg+xml;base64," in f.text
+
+
+def test_bare_there_is_no_icon_to_send(world):
+    assert client(world).put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
 
 
 def test_the_openapi_says_every_field_of_a_view_is_there():

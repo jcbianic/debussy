@@ -2,6 +2,7 @@
 // /instance/product), generated from its contract, and what the Instance page says of them. What waits for the Director (`attention`)
 // and what a restart would change (`changes`) are computed by the domain; here, only words and shapes. Without Vue or Nuxt.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Brand } from "~/utils/nav";
 import type { Tone } from "~/utils/tone";
 
 /** An instance's definition (its `debussy.toml`); `dev`: a dev instance, which runs Debussy from its checkout. */
@@ -86,9 +87,31 @@ export const displayName = (a: About | null | undefined): string => a?.instance?
 /** The letter that stands for the icon when the instance has none (or it does not load). */
 export const instanceInitial = (a: About | null | undefined): string => displayName(a).trim().charAt(0).toUpperCase() || "D";
 
+/** The query that names an icon: its path and the instance's version, and `stamp` once the console has written it over (same path, new
+ * file). */
+const iconQuery = (i: Instance, stamp: number): string => `v=${encodeURIComponent(`${i.icon}@${i.version}`)}${stamp ? `&t=${stamp}` : ""}`;
+
 /** The address of the instance's icon (served by the gateway from its folder), which changes with it; null: no icon. */
-export function instanceIconUrl(i: Instance | null | undefined): string | null {
-  return i?.icon ? `/api/instance/icon?v=${encodeURIComponent(`${i.icon}@${i.version}`)}` : null;
+export function instanceIconUrl(i: Instance | null | undefined, stamp = 0): string | null {
+  return i?.icon ? `/api/instance/icon?${iconQuery(i, stamp)}` : null;
+}
+
+/** The console's favicon: drawn by the gateway from the instance's icon, else Debussy's own. */
+export function instanceFaviconUrl(i: Instance | null | undefined, stamp = 0): string {
+  return i?.icon ? `/api/instance/favicon?${iconQuery(i, stamp)}` : "/debussy.svg";
+}
+
+/** The console's brand: the instance's name and icon, with « Debussy » under it; « Debussy », its console, when it runs bare. */
+export function instanceBrand(a: About | null | undefined, stamp = 0): Brand {
+  return a?.instance ? { name: a.instance.name, logo: instanceIconUrl(a.instance, stamp), by: "Debussy" } : { name: "Debussy", logo: null, by: "console" };
+}
+
+/** The tab's title: the page's, then whom the console runs for; before it, a dev instance's tag. */
+export function instanceTitle(page: string | null | undefined, a: About | null | undefined): string {
+  const name = displayName(a);
+  const tag = instanceTag(a);
+  const title = page && page !== name ? `${page} · ${name}` : name;
+  return tag ? `[${tag}] ${title}` : title;
 }
 
 /** The Product's GitHub page. */

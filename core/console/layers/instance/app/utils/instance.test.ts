@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  debussyVersion, instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceHint, instanceLastRestart,
+  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag,
+  instanceHint, instanceLastRestart, instanceTitle,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -63,10 +64,32 @@ test("the name shown is the instance's, else Debussy, and its initial stands for
   assert.equal(instanceInitial(null), "D");
 });
 
-test("the icon is served by the gateway, its address moving with the definition", () => {
+test("the icon is served by the gateway, its address moving with the definition, and with each icon the console writes over it", () => {
   assert.equal(instanceIconUrl(demo), null);
   assert.equal(instanceIconUrl(null), null);
   assert.equal(instanceIconUrl({ ...demo, icon: "imagery/logo.svg" }), "/api/instance/icon?v=imagery%2Flogo.svg%400.3.0");
+  assert.equal(instanceIconUrl({ ...demo, icon: "imagery/logo.svg" }, 2), "/api/instance/icon?v=imagery%2Flogo.svg%400.3.0&t=2");
+});
+
+test("the favicon is drawn from the icon by the gateway, else it is Debussy's", () => {
+  assert.equal(instanceFaviconUrl({ ...demo, icon: "logo.png" }, 1), "/api/instance/favicon?v=logo.png%400.3.0&t=1");
+  assert.equal(instanceFaviconUrl(demo), "/debussy.svg");
+  assert.equal(instanceFaviconUrl(null), "/debussy.svg");
+});
+
+test("the brand is the instance's, its name over Debussy's; Debussy's console when it runs bare", () => {
+  assert.deepEqual(instanceBrand(about({ instance: { ...demo, icon: "logo.png" } })), { name: "Démo", logo: "/api/instance/icon?v=logo.png%400.3.0", by: "Debussy" });
+  assert.deepEqual(instanceBrand(about()), { name: "Démo", logo: null, by: "Debussy" });   // no icon: Debussy's logo stands for it
+  assert.deepEqual(instanceBrand(about({ instance: null })), { name: "Debussy", logo: null, by: "console" });
+  assert.deepEqual(instanceBrand(null), { name: "Debussy", logo: null, by: "console" });
+});
+
+test("the tab's title is the page's then the instance's, tagged for a dev instance", () => {
+  assert.equal(instanceTitle("Sessions", about()), "Sessions · Démo");
+  assert.equal(instanceTitle(undefined, about()), "Démo");
+  assert.equal(instanceTitle("Démo", about()), "Démo");   // a page named as the instance is not named twice
+  assert.equal(instanceTitle("Sessions", about({ instance: { ...demo, dev: true } })), "[dev] Sessions · Démo");
+  assert.equal(instanceTitle("Sessions", null), "Sessions · Debussy");
 });
 
 test("where Debussy runs from, in a word, and the Product's page", () => {

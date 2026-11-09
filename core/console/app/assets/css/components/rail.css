@@ -8,7 +8,7 @@
 .rail__logo img { width: 34px; height: 34px; object-fit: contain; }
 .rail__tag { position: absolute; right: -8px; bottom: -6px; padding: 0 5px; border-radius: 99px; font: 700 10px/16px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sk-rail-warn); color: var(--sk-rail-bg); box-shadow: 0 0 0 2px var(--sk-rail-bg); }
 .rail__who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.rail__who b { font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; }
+.rail__who b { overflow: hidden; font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; }
 .rail__who small { margin-top: 3px; font: 11px var(--sk-font-mono); color: var(--sk-rail-ink2); letter-spacing: .04em; }
 .rail__fold { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-rail-ink2); cursor: pointer; }
 .rail__fold:hover { background: var(--sk-rail-on); color: var(--sk-rail-ink); }

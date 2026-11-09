@@ -119,6 +119,7 @@ forbidden_modules = [
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
     "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views", "debussy.card.media",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service", "debussy.instance.attention", "debussy.instance.product",
+    "debussy.instance.icon",
     "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
     "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
     "debussy.board.clones",
