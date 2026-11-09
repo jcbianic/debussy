@@ -1,0 +1,13 @@
+// The Director's session (ADR 0027): the gateway answers only whoever presents one, in the cookie it set. Before drawing a page, the
+// console asks the gateway whether this browser has one (the first page on the server, which the browser then hydrates without asking
+// again); if not, it goes to /login, the page asked for kept in `then`. A gateway that does not answer lets the page draw itself, and
+// say so.
+import type { Schemas } from "~/utils/gateway.gen";
+
+export default defineNuxtRouteMiddleware(async (to) => {
+  if (to.path === "/login") return;
+  const nuxtApp = useNuxtApp();
+  if (import.meta.client && nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return;   // the server asked already: hydrate at once
+  const known = await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
+  if (known && !known.director) return navigateTo({ path: "/login", query: to.fullPath === "/" ? {} : { then: to.fullPath } });
+});

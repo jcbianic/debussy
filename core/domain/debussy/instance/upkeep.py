@@ -9,7 +9,7 @@ Three acts, one read:
                                 (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
-    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0027), role `instance`, in its folder, its first
+    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0028), role `instance`, in its folder, its first
                                 session told the brief (`brief`: what the instance is made of, what to set up, how to restart) followed by
                                 the text, which may be empty. One agent per subject: the Director then speaks to it on its session page.
                                 The master, `instance:<id>` its owner, is born with the first subject, with no session of its own yet

@@ -21,7 +21,7 @@ from debussy.kernel.sqlite import Ledger
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a new
 # constant here and a new entry at the end of that tuple, never an edit of an old one.
 #
-# 1. The agents, and the adoption of what was there (ADR 0027): each session that something of a brick above owned (neither a session,
+# 1. The agents, and the adoption of what was there (ADR 0028): each session that something of a brick above owned (neither a session,
 # nor the Director, nor `external`) is given an agent born with its name, role, owner, model, effort, folder, title and date, and is then
 # owned by it. The one time a brick writes another's table: a line of the ledger's history, never a verb.
 SCHEMA_V1 = """

@@ -177,7 +177,7 @@ def test_the_command_guard_bites():
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
 
 
-# Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0027): neither names a brick above
+# Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
 # it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
 # the tests use made-up kinds (`ticket:12`).
 ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
@@ -205,7 +205,7 @@ def test_session_and_agent_name_no_brick_above_them(brick):
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := ABOVE_SESSION.search(line)) and line not in shipped
     ]
-    assert not named, f"{brick} names a brick above it (ADR 0016, 0027):\n" + "\n".join(named)
+    assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
 
 
 def test_the_guard_reads_every_file_of_both():

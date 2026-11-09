@@ -2,7 +2,7 @@
 
     kernel/    what every brick shares and no brick owns: who asks (caller), the errors, the clock, the ledger's machinery, the settings
     session/   the Session brick: its words and rules, its ledger, its runner, and `Sessions`, the one module callers talk to
-    agent/     the Agent brick, above Session: a role held for an owner, played by sessions (ADR 0027); `Agents`
+    agent/     the Agent brick, above Session: a role held for an owner, played by sessions (ADR 0028); `Agents`
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`

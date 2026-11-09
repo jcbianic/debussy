@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Orchestrator: the Observabilité page's tab Agents: every agent not archived, newest first, a role held for an owner and played by
-// sessions (ADR 0027), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
+// sessions (ADR 0028), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Agents" }], observability: { label: "Agents", order: 30 } });
 useHead({ title: "Agents · Observabilité" });
 const tabs = useObservabilityTabs();

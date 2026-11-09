@@ -9,8 +9,20 @@ words; the code, the commands and the console speak them.
 
 **Director**:
 The person who directs Debussy: they own the intent and take every decision. Debussy takes as the Director whoever acts outside
-any session (the console, a terminal), as declared, never proven (ADR 0018).
+any session (the console, a terminal), as declared, never proven (ADR 0018); the console's door asks them their login, or their
+key (ADR 0027).
 _Avoid_: User, operator, admin
+
+**Director's key**:
+A secret kept in the instance's runtime, which signs the console's **sessions**: a session opens the gateway to a browser for a day.
+Until the Director sets their login, the key opens the door too, given by the link `debussy start` prints. French: *clé du Directeur*.
+_Avoid_: Token, password, authentication (it proves nothing)
+
+**Director's login**:
+The Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
+door, in place of the key. The name is the Director's own, for Debussy to show. Like the key, it makes speaking to the gateway as the
+Director harder for a session, never impossible: a session runs as the Director's user (ADR 0027). French: *login du Directeur*.
+_Avoid_: Account (the Claude Code account is another thing), user, credentials
 
 **Core**:
 What every instance runs, whatever its context: the domain and the edges that serve it.
@@ -109,7 +121,7 @@ _Avoid_: Prompt, mail
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external* (a
 session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an agent, a card, a board
 or a lane. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
-filters on, and never reads (ADR 0016). An agent owns its sessions (ADR 0027); a session owns the sessions it
+filters on, and never reads (ADR 0016). An agent owns its sessions (ADR 0028); a session owns the sessions it
 starts unless it names another owner. An agent has an owner too, in the same words: a card (its orchestrator), a board (its master),
 a lane, the instance, the Director, or another agent.
 _Avoid_: Parent, holder, creator, requester
@@ -199,7 +211,7 @@ session is an agent's. An agent works for one owner, given at its birth, and car
 orchestrators of card 12 and of card 15 share a role, never a memory. One of its sessions is its **current session** (the newest not
 archived), the one that hears what is said to the agent and bears its name; seeing that session's context fill, the agent may start
 a new one to go on. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes it. It
-keeps no journal of its own (ADR 0027). French: *agent*.
+keeps no journal of its own (ADR 0028). French: *agent*.
 _Avoid_: Session (one of its sessions), subagent (Claude Code's), worker, bot
 
 **Sub-agent**:
@@ -250,7 +262,7 @@ of the same shape, its kinds declared by its lane type.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
 that state of the board, the **instance's** every card's line. A board is to have lines of its own too: what its agents learn
-from one card to the next, the only memory they share (ADR 0027).
+from one card to the next, the only memory they share (ADR 0028).
 _Avoid_: Log, history, card log
 
 **State**:

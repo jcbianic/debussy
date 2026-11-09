@@ -9,6 +9,8 @@ DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. D
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
+<runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,
+                  `kernel.director`, ADR 0027)
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from debussy.kernel import instance as _instance
+from debussy.kernel.director import Credentials
 from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Instance
 
@@ -64,6 +67,11 @@ class Settings:
 
     def paused(self) -> bool:
         return (self.runtime / "PAUSE").exists()
+
+    @property
+    def director(self) -> Credentials:
+        """The Director's key and login (ADR 0027): what the gateway asks of whoever reaches it."""
+        return Credentials(self.runtime)
 
 
 def default_runtime(home: Path | None, inst: Instance | None, env: Mapping[str, str], here: Path) -> Path:

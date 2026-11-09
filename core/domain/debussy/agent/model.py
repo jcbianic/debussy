@@ -1,6 +1,6 @@
 """model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
 
-An **agent** is a role held for an owner, played by sessions (ADR 0027). Its **owner** is who it works for, given at its birth and never
+An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
 changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `agent:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived

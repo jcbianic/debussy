@@ -27,12 +27,20 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
   await Promise.resolve();
   return structuredClone(out);
 }
+/** ofetch's `create`: the same gateway, which calls `onResponseError` on a failed request before it throws, as ofetch does. */
+fetcher.create = (o: { onResponseError?: (ctx: { response: { status: number } }) => unknown }) =>
+  async (path: string, opts?: Parameters<typeof fetcher>[1]) => {
+    try { return await fetcher(path, opts); } catch (e) {
+      await o.onResponseError?.({ response: { status: (e as { statusCode: number }).statusCode } });
+      throw e;
+    }
+  };
 (globalThis as Record<string, unknown>).$fetch = fetcher;
 
 /** The route, where the composables sent the browser, and the data they keep. */
 export const nuxt = {
-  route: reactive({ query: {} as Record<string, string | string[]> }),
-  navigations: [] as string[],
+  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]> }),
+  navigations: [] as unknown[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
   refreshed: [] as string[][],
@@ -40,10 +48,10 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  nuxt.route.query = {}; nuxt.navigations.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {} }); nuxt.navigations.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
 }
 
-export const navigateTo = async (to: string) => { nuxt.navigations.push(to); };
+export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
 export const useRoute = () => nuxt.route;
 export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {

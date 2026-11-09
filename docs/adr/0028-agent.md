@@ -1,4 +1,4 @@
-# ADR 0027 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
+# ADR 0028 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
 
 **Statut** : accepté (2026-11-09, le Directeur : « squash merge »). Vient de sa question : « conceptualiser la
 notion d'agent, et comment elle pourrait s'insérer dans les briques existantes ». Ses mots : « une session est forcément celle d'un
