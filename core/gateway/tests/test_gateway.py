@@ -41,6 +41,7 @@ def test_errors_map_to_http(world):
     assert c.get("/sessions/ghost").status_code == 404
     assert c.post("/sessions/ghost/messages", json={"text": "x"}).status_code == 404
     assert c.post("/sessions", json={"name": "Bad Name", "text": "x"}).status_code == 422
+    assert c.post("/sessions", json={"name": "a", "text": "x", "start": {"title": "a\nb"}}).status_code == 422
     world.paused = True
     assert c.post("/sessions", json={"name": "a", "text": "x"}).status_code == 409
     assert c.post("/sessions", json={"name": "a", "text": ""}).status_code == 422

@@ -56,6 +56,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import clipped_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 
@@ -99,7 +100,7 @@ class Boards:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
-        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
+        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=clipped_title(f"Création du board {name}"), cwd=self._cwd)
         prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         told = self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
         with self._lock, self._store.transaction():
@@ -129,7 +130,13 @@ class Boards:
         b, master = self._master_of(key)
         if master is None:
             x = _parsed(b.definition)
-            start = Start(owner=f"board:{b.id}", role=d.MASTER_ROLE, title=f"Master du board {x.name}", model=x.master.model, cwd=self._cwd)
+            start = Start(
+                owner=f"board:{b.id}",
+                role=d.MASTER_ROLE,
+                title=clipped_title(f"Master du board {x.name}"),
+                model=x.master.model,
+                cwd=self._cwd,
+            )
             try:
                 return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
             except DomainError as e:  # EXISTS: another message started it between the lookup and the start

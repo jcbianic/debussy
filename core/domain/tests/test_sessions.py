@@ -50,6 +50,15 @@ def test_invalid_name(world):
     assert kind_of(lambda: tell(world, "Not Valid", "x", START)) == (Kind.INVALID, "NAME")
 
 
+def test_a_title_at_creation_is_one_line_trimmed_or_refused_and_nothing_is_written(world):
+    t = tell(world, "alpha", "x", Start(cwd="/w", title="  Le but  "))
+    assert world.sessions.get(t.session).session.title == "Le but"
+    for bad in ("deux\nlignes", "x" * 121):
+        assert kind_of(lambda bad=bad: tell(world, "beta", "y", Start(cwd="/w", title=bad))) == (Kind.INVALID, "TITLE")
+    assert [s.name for s in world.sessions.list(archived=None).sessions] == ["alpha"] and len(world.agent.launches) == 1
+    assert world.store.events("") == []  # no line of the trail either: an invalid request is not an act
+
+
 def test_message_during_a_run_is_queued_then_read_by_the_next_run(world):
     t = tell(world, "alpha", "un", START)
     q1, q2 = tell(world, "alpha", "deux"), tell(world, "alpha", "trois")

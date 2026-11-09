@@ -1,5 +1,6 @@
 """text: the shapes of text every brick shares and no brick owns. A **title** says in a few words, on one line, what a thing is for
-(a session, a card): one rule, one message for each mistake."""
+(a session, a card): one rule, one message for each mistake. A title a brick composes around a name it does not bound (a board's,
+the instance's) is `clipped_title`, never refused."""
 
 from __future__ import annotations
 
@@ -16,3 +17,9 @@ def checked_title(text: str, *, required: bool = False) -> str:
     if required and not text:
         raise invalid("TITLE", "titre invalide : il ne peut pas être vide")
     return text
+
+
+def clipped_title(text: str) -> str:
+    """A title composed by Debussy (`Master du board <name>`): its whitespace folded to one line, cut to `TITLE_MAX` with an ellipsis."""
+    text = " ".join(text.split())
+    return text if len(text) <= TITLE_MAX else text[: TITLE_MAX - 1] + "…"

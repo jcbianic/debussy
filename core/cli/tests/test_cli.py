@@ -571,6 +571,7 @@ def test_tell_with_a_title_and_a_role(world, monkeypatch):
     s = world.sessions.get("a").session
     assert (s.title, s.role) == ("Le titre", "po")
     assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "po", "y").exit_code == 3  # at creation only: it exists
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "b", "--create", "--title", "x" * 121, "y").exit_code == 2
 
 
 def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeypatch):

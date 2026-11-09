@@ -25,7 +25,7 @@ class Start(BaseModel):
     model: str = ""  # empty: the instance's default model
     effort: Effort = ""  # empty: Claude's own default
     role: str = ""  # free text until the Agent brick defines roles
-    title: str = ""  # what the session is for, in a few words, for a human
+    title: str = ""  # what the session is for, in a few words, for a human: one line, trimmed, `TITLE_MAX` at most (checked by `tell`)
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
 
