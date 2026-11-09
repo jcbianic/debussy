@@ -32,3 +32,40 @@ test("different keys have their own timers, and giving back a timer nobody holds
   t.give(own);
   assert.deepEqual([f.stopped, t.count()], [[2], 1]);
 });
+
+test("two holders on two keys each get their own tick, and the last to give a key back stops its timer", () => {
+  const f = fake();
+  const t = sharedTimers(f.clock);
+  const layout = t.follow(() => {}, 2000);
+  const page = t.follow(() => {}, 2000);
+  layout.to("boards:");
+  page.to("boards:ada");
+  assert.deepEqual([f.started, t.count()], [[2000, 2000], 2]);
+  page.release();
+  assert.deepEqual([f.stopped, t.count()], [[2], 1]);
+  layout.release();
+  layout.release();
+  assert.deepEqual([f.stopped, t.count()], [[2, 1], 0]);
+});
+
+test("a key that changes gives the old timer back and takes the new one", () => {
+  const f = fake();
+  const t = sharedTimers(f.clock);
+  const h = t.follow(() => {}, 1000);
+  h.to("a");
+  h.to("a");
+  assert.deepEqual(f.started, [1000]);
+  h.to("b");
+  assert.deepEqual([f.started, f.stopped, t.count()], [[1000, 1000], [1], 1]);
+});
+
+test("a key moving onto one that another holds shares its timer", () => {
+  const f = fake();
+  const t = sharedTimers(f.clock);
+  const a = t.follow(() => {}, 1000);
+  const b = t.follow(() => {}, 1000);
+  a.to("x");
+  b.to("y");
+  b.to("x");
+  assert.deepEqual([f.started.length, f.stopped, t.count()], [2, [2], 1]);
+});

@@ -6,7 +6,7 @@
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
 
-const props = defineProps<{ detail: Detail; trace: Trace | null; chat: Chat; now: number; busy: boolean }>();
+const props = defineProps<{ detail: Detail; trace: Trace | null; chat: Chat; now: number; busy: boolean; failure: string }>();
 defineEmits<{ stop: []; archive: [] }>();
 const SECTIONS = ["env", "context", "metrics", "access", "skills", "result", "changes", "connectors"] as const;
 const open = reactive<Record<(typeof SECTIONS)[number], boolean>>({ env: true, context: true, metrics: true, access: true, skills: true, result: true, changes: true, connectors: false });
@@ -42,7 +42,7 @@ const totals = computed(() => changeTotals(changes.value));
 
 <template>
   <div class="rail-tools">
-    <SessionActions :session="session" :busy="busy" @stop="$emit('stop')" @archive="$emit('archive')" />
+    <SessionActions :session="session" :busy="busy" :failure="failure" @stop="$emit('stop')" @archive="$emit('archive')" />
     <span class="rail-tools__fold"><button type="button" @click="setAll(false)">Tout replier</button><button type="button" @click="setAll(true)">Tout déplier</button></span>
   </div>
   <BaseFold v-model:open="open.env" title="Environnement" icon="i-lucide-folder-git-2"><BaseFacts :facts="environment" data-test="env" /></BaseFold>
