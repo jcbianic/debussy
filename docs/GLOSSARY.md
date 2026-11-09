@@ -107,10 +107,10 @@ _Avoid_: Prompt, mail
 
 **Owner**:
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external*
-(a session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as a card or a
-board. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows
-and filters on, and never reads (ADR 0016). A board owns its cards' sessions, a card its orchestrator, a session the sessions it
-starts unless it names another owner.
+(a session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an agent. The
+Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and filters
+on, and never reads (ADR 0016). An agent owns its sessions; a session owns the sessions it starts unless it names another owner. An
+agent has an owner too, in the same words: a card, a board, the instance, the Director, or another agent.
 _Avoid_: Parent, holder, creator, requester
 
 **Requester**:
@@ -193,17 +193,22 @@ _Avoid_: Pool, saturation, slots
 ### Agents
 
 **Agent**:
-A role held for an owner, played by sessions: a card's orchestrator, a board's master, the instance's master. Every session is an
-agent's. An agent works for one owner, given at its birth, and carries nothing from one owner to another: the orchestrators of
-card 12 and of card 15 share a role, never a memory. One of its sessions is its **current session**, the one that hears what is
-said to the agent; seeing that session's context fill, the agent may start a new one to go on. What it cost is what its sessions
-cost. It keeps no journal of its own. French: *agent*.
+A role held for an owner, played by sessions: a card's orchestrator, a board's master or its author, the instance's master. Every
+session is an agent's. An agent works for one owner, given at its birth, and carries nothing from one owner to another: the
+orchestrators of card 12 and of card 15 share a role, never a memory. One of its sessions is its **current session** (the newest not
+archived), the one that hears what is said to the agent and bears its name; seeing that session's context fill, the agent may start
+a new one to go on. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes it. It
+keeps no journal of its own (ADR 0023). French: *agent*.
 _Avoid_: Session (one of its sessions), subagent (Claude Code's), worker, bot
+
+**Sub-agent**:
+An agent whose owner is another agent: under the instance's master, one per subject the Director opens. French: *sous-agent*.
+_Avoid_: Sub-session (a session's), child, helper
 
 **Role**:
 What an agent is: its instructions, its skills, its permissions, its model and effort, and, if it is given one, a **persona** (a
 name, a face, a personality: a board's orchestrators may all be Ravel). The instance declares its roles in its repository, for all
-its boards or for one. An agent's role is given at its birth and never changes. French: *rôle*.
+its boards; a board declares its own in its file. An agent's role is given at its birth and never changes. French: *rôle*.
 _Avoid_: Kind, type, charter
 
 ### Host
@@ -229,7 +234,7 @@ _Avoid_: Gauge (what draws it), health
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
 **type** on that board (both fixed when it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
+levels at most), and the agents whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
@@ -238,7 +243,8 @@ _Avoid_: Ticket, task, issue, proposal
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
 archived, unarchived, artifact, decision), written by its verbs, and those its card type declares (a phase, a question…), written
-through one verb, by the authors the type allows (ADR 0022).
+through one verb, by the authors the type allows (ADR 0022). A board is to have a journal of its own: the only memory its agents
+share, from one card to the next (ADR 0023).
 _Avoid_: Log, history, card log
 
 **State**:
@@ -268,7 +274,7 @@ type declares what it reads. French: *type de carte*.
 _Avoid_: Template, kind (a journal line's), category, label
 
 **Orchestrator**:
-The session a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
+The agent a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
 artifacts, asks for the decisions and moves the card. Started when the card is created, if its card type declares one
 (`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. French: *orchestrateur*.
 _Avoid_: Card session, worker, taskmaster
@@ -282,7 +288,7 @@ are grouped in **columns**, what it takes to enter each (its **conditions**), it
 decisions, journal kinds, an orchestrator), and its **master**. A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
-of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
+of boards, and a board exists in an instance only. Creating one is asking an agent (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
@@ -319,6 +325,6 @@ nothing to a card.
 _Avoid_: Stage, lane, swimlane
 
 **Master**:
-The session a board owns (`board:<id>`, role `board-master`) to watch over it as a whole, started by the first message told to it,
+The agent a board owns (`board:<id>`, role `board-master`) to watch over it as a whole, started by the first message told to it,
 with the instructions of the board's file. French: *master du board*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
