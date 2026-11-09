@@ -168,6 +168,23 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_pat
     assert world.sessions.get("card-1").messages[-1].body == "Encore."
 
 
+def test_progress_and_relaunch(world, monkeypatch):
+    world.define("auto", AUTO)
+    card(world, monkeypatch, "create", "--title", "T", "--board", "auto")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    r = card(world, monkeypatch, "progress", "--id", "1", "Plan", "validé.", env=orchestrator)
+    assert r.exit_code == 0 and r.output.strip() == "progress 1: Plan validé."
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "activity running since " in shown and "1 session(s) at work  0.00 $" in shown
+    assert "progress " in shown and "  Plan validé." in shown
+    assert card(world, monkeypatch, "progress", "--id", "1").exit_code == 2  # nothing said
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert card(world, monkeypatch, "relaunch", "--id", "1").output.strip() == "resumed card-1 run 2"
+    assert world.sessions.get("card-1").messages[-1].body.startswith("Où en est ta carte 1 « T » ?")
+    assert card(world, monkeypatch, "relaunch").exit_code == 2  # no --id
+
+
 def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monkeypatch, tmp_path):
     world.define("auto", AUTO)
     world.paused = True

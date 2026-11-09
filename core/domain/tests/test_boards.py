@@ -231,6 +231,13 @@ instructions = "Fais avancer la carte."
 """
 
 
+def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world):
+    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nlate = 30\n')
+    assert [(s.id, s.end) for s in b.states] == [("a", False), ("z", True)]
+    assert (b.activity.first, b.activity.late) == ("awaits", 30)
+    assert (world.define("b", TWO).activity.first, world.boards.view("b").activity.late) == ("awaits", 0)
+
+
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]

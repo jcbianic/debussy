@@ -7,8 +7,8 @@ import Repository from "./Repository.vue";
 
 const board = (repository: string, product: boolean): BoardView => ({
   id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
-  states: [{ id: "todo", label: "todo", start: true, sources: null, when: "" }], columns: [], types: [],
-  master: { model: "", instructions: "" },
+  states: [{ id: "todo", label: "todo", start: true, sources: null, when: "", end: false }], columns: [], types: [],
+  master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 },
   repository, product, problem: "", icon: "kanban", color: "",
 });
 const clone = (path: string, present = false, designated = false): BoardClone => ({ path, present, designated });

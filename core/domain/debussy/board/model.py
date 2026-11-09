@@ -4,8 +4,8 @@ A **board** says what its cards' states mean: which states exist and in what ord
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
 that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
-icon and a colour, to tell it apart at a glance), and the instructions of its **master**, the session it owns that watches over it as a
-whole. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+icon and a colour, to tell it apart at a glance), the instructions of its **master**, the session it owns that watches over it as a
+whole, which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -23,6 +23,10 @@ whose grammar is this module's:
     id = "review"
     from = ["doing"]                    # optional: the states a card may come from (default: any)
     when = { decision = "framing" }     # optional: what must hold to enter (default: nothing); a list is all of them
+
+    [[states]]
+    id = "done"
+    end = true                          # optional: an end state: a card there is done, whatever its sessions do (none, one or several)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -60,6 +64,11 @@ whose grammar is this module's:
     model = "sonnet"
     instructions = "…"
 
+    [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
+    first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
+                                        # and its orchestrator failed
+    late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
+
 Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
 board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
 
@@ -89,7 +98,9 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
-CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision")  # the kinds the Card brick writes itself
+CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision", "progress")  # the kinds the Card brick writes itself
+AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
+LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -146,6 +157,7 @@ class State:
     label: str
     sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
+    end: bool = False  # an end state: a card there is done
 
 
 @dataclass(frozen=True)
@@ -225,6 +237,15 @@ IMPLICIT = CardType("card", "Carte")  # the type of a board that declares none: 
 
 
 @dataclass(frozen=True)
+class Activity:
+    """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
+    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never)."""
+
+    first: str = AWAITS
+    late: int = 0
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole. `columns` is always filled (a column per state when the file gives none), and
     `types` (the implicit one when the file gives none)."""
@@ -239,6 +260,7 @@ class Definition:
     types: tuple[CardType, ...] = (IMPLICIT,)
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
+    activity: Activity = field(default_factory=Activity)
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -450,6 +472,7 @@ from = ["todo", "done"]
 id = "done"
 label = "Fait"
 from = ["doing"]
+end = true  # un état de fin : une carte qui y est a fini
 
 # Le master du board : une session que le board possède, qui veille sur lui tout entier.
 [master]
@@ -477,7 +500,7 @@ class _Reader:
                     if moved != "orchestrator"
                     else "se déclare dans un type de carte : [[types]] puis [types.orchestrator]",
                 )
-        self.keys(data, "", {"board", "states", "columns", "types", "master"})
+        self.keys(data, "", {"board", "states", "columns", "types", "master", "activity"})
         head = self.table(data.get("board"), "board")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
         name = self.text(head.get("name"), "board.name", required=True)
@@ -508,7 +531,8 @@ class _Reader:
         columns = self.columns(data.get("columns"), states)
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
-        return Definition(name, states, start, columns, description, master, repository, types, icon, color)
+        activity = self.activity(data.get("activity", {}))
+        return Definition(name, states, start, columns, description, master, repository, types, icon, color, activity)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
@@ -538,13 +562,13 @@ class _Reader:
         return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start"})
+        self.keys(s, at, {"id", "label", "from", "when", "start", "end"})
         id = s["id"]
         sources = None
         if "from" in s:
             sources = tuple(self.ref(x, f"{at}.from", self.state_ids, "un état du board") for x in self.items(s["from"], f"{at}.from"))
         when = self.when(s["when"], f"{at}.when") if "when" in s else ()
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when)
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, self.flag(s, "end", at))
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -594,6 +618,17 @@ class _Reader:
         return Orchestrator(
             self.text(o.get("model", ""), f"{at}.model"), self.text(o.get("instructions", ""), f"{at}.instructions", one_line=False)
         )
+
+    def activity(self, value: Any) -> Activity:
+        a = self.table(value, "activity")
+        self.keys(a, "activity", {"first", "late"})
+        first = a.get("first", AWAITS)
+        if first not in (AWAITS, FAILED):
+            raise self.bad("activity.first", f"{AWAITS} ou {FAILED}, pas {first!r}")
+        late = a.get("late", 0)
+        if "late" in a and (not isinstance(late, int) or isinstance(late, bool) or not 1 <= late <= LATE_MAX):
+            raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
+        return Activity(first, late)
 
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
         if value is None:
@@ -734,6 +769,7 @@ def _described(id: str, d: Definition) -> list[str]:
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.start else "")
+        line += " (une carte y a fini)" if s.end else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:

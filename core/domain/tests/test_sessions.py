@@ -625,6 +625,31 @@ def test_list_roots_keeps_the_sessions_no_session_owns_and_each_says_how_many_su
     assert [s.name for s in world.sessions.list(owner="session:root").sessions] == ["sub"]
 
 
+def test_each_session_says_what_its_tree_does_and_costs(world):
+    root = tell(world, "root", "x", START)
+    sub = tell(world, "sub", "x", Start(owner="session:root"))
+    subsub = tell(world, "subsub", "x", Start(owner="session:sub"))
+    world.agent.finish(root.run, cost=1.0)
+    world.agent.finish(sub.run, cost=0.25)
+    world.agent.spend(subsub.run, 0.5)
+    world.sessions.sweep()
+    world.sessions.archive("sub")  # archived, it still counts: what it cost was spent for the tree
+    trees = {s.name: (s.tree_active, s.tree_cost_usd) for s in world.sessions.list(archived=None).sessions}
+    assert trees == {"root": (1, 1.75), "sub": (1, 0.75), "subsub": (0, 0.5)}  # subsub runs: it is active below root and sub
+    assert (world.sessions.get("root").session.tree_active, world.sessions.get("subsub").session.tree_cost_usd) == (1, 0.5)
+
+
+def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
+    tell(world, "a", "x", Start(owner="ticket:1"))
+    tell(world, "b", "x", Start(owner="ticket:2"))
+    tell(world, "c", "x", Start(owner="ticket:3"))
+    tell(world, "d", "x", START)
+    tell(world, "e", "x", Start(owner="session:d"))
+    found = world.sessions.find(owners=["ticket:1", "ticket:3", "session:d"])
+    assert sorted(s.name for s in found) == ["a", "c", "e"]
+    assert kind_of(lambda: world.sessions.find(owners=["nobody:"])) == (Kind.INVALID, "OWNER")
+
+
 def test_an_archived_sub_session_is_not_counted(world):
     tell(world, "root", "x", START)
     tell(world, "sub", "x", Start(owner="session:root"))
