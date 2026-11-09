@@ -16,7 +16,9 @@ FLOW = """
 [board]
 name = "Flux"
 description = "Un flux court."
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "diff"
 [[states]]
 id = "todo"
@@ -141,11 +143,12 @@ def test_a_clone_nowhere_says_so():
 def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, monkeypatch):
     world.define(
         "auto",
-        '[board]\nname = "Auto"\n[[artifacts]]\nid = "demo"\n[[decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
-        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[orchestrator]\nmodel = "sonnet"\n',
+        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[types.orchestrator]\nmodel = "sonnet"\n',
     )
     shown = board(world, monkeypatch, "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
-    assert "decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
-    assert "orchestrator: each card is given one (sonnet)" in shown
+    assert "type work « work »" in shown
+    assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
+    assert "  orchestrator: each card is given one (sonnet)" in shown

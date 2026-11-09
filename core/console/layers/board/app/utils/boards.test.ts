@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], decisions: [], orchestrator: null, master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
@@ -24,7 +24,7 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
+  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null, type: "" };
   const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);

@@ -948,10 +948,12 @@ test("an unknown card says so", async () => {
 
 const LIVRAISON = `[board]
 name = "Livraison"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -964,7 +966,7 @@ label = "En revue"
 id = "delivered"
 label = "Livrée"
 when = { decision = "validation" }
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.
