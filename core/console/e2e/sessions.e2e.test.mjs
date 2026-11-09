@@ -1036,6 +1036,26 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
 });
 
+test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "lis", "la", "carte.").status, 0);
+  await page.goto(`${BASE}/boards/livraison`);
+  const tile = boardCard("Une carte qui avance");
+  await tile.locator("[data-test=board-card-message]", { hasText: "Je lis la carte." }).waitFor();   // its orchestrator's last word
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+  await tile.locator("[data-test=board-decide]").waitFor();   // the Director's turn, read on the next poll
+  assert.equal(await tile.getAttribute("data-activity"), "awaits");
+  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
+  await tile.locator("[data-test=board-decide]").click();
+  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
+});
+
 // ---- the instance's session and the restart
 
 test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {

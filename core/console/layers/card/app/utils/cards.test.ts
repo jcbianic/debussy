@@ -18,6 +18,7 @@ test("a journal line says what happened", () => {
   assert.equal(cardEntryText({ id: 6, at: "", actor: "director", actor_name: "director", kind: "unarchived", text: "pas en double", label: "" }), "a désarchivé la carte : pas en double");
   assert.equal(cardEntryText({ id: 7, at: "", actor: "id-1", actor_name: "id-1", kind: "artifact", text: "demo.gif", label: "" }), "a déposé « demo.gif »");
   assert.equal(cardEntryText({ id: 8, at: "", actor: "director", actor_name: "director", kind: "decision", text: "Validation : Corriger", label: "" }), "a décidé : Validation : Corriger");
+  assert.equal(cardEntryText({ id: 9, at: "", actor: "id-1", actor_name: "card-1", kind: "progress", text: "Plan validé.", label: "" }), "a dit où en est la carte : Plan validé.");
   assert.equal(cardEntryText({ id: 9, at: "", actor: "id-1", actor_name: "id-1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
 });
 
