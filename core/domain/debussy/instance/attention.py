@@ -23,9 +23,9 @@ from debussy.kernel.instance import FILE, Instance
 from debussy.kernel.views import View
 
 if TYPE_CHECKING:
+    from debussy.instance.cycle import Phase
     from debussy.instance.product import ProductCheck
     from debussy.instance.update import UpdateCheck
-    from debussy.instance.upkeep import Restarted
     from debussy.session import SessionView
 
 FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person writes in `[instance]`; `folder` is where it was found
@@ -83,7 +83,7 @@ def attention(
     problem: str,
     changed: list[Change],
     sessions: list[SessionView],
-    last: Restarted | None,
+    cycle: Phase,
     paused: bool,
     update: UpdateCheck | None,
     product: ProductCheck | None,
@@ -93,18 +93,18 @@ def attention(
     out: list[Attention] = []
     if problem:
         out.append(Attention(kind="unreadable", tone="bad", text=f"{FILE} ne se lit pas", detail=problem, act="start"))
-    if last is not None and last.ok is False:
+    if cycle.state == "failed":
         what, kept = (
             ("mise à jour", "Debussy tourne toujours sur l'ancien code")
-            if last.kind == "update"
+            if cycle.kind == "update"
             else ("redémarrage", "Debussy est reparti sur l'ancienne définition")
         )
-        detail = f"{last.why} ; {kept}" if last.why else kept
+        detail = f"{cycle.why} ; {kept}" if cycle.why else kept
         out.append(
             Attention(
                 kind="not_restarted",
                 tone="bad",
-                text=f"La dernière {what} a échoué" if last.kind == "update" else f"Le dernier {what} a échoué",
+                text=f"La dernière {what} a échoué" if cycle.kind == "update" else f"Le dernier {what} a échoué",
                 detail=detail,
             )
         )

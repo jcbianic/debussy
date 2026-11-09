@@ -342,9 +342,7 @@ def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_
         "problem": "",
         "changed": False,
         "changes": [],
-        "restarting": False,
-        "updating": False,
-        "last": None,
+        "phase": {"state": "nothing", "kind": None, "asked_at": "", "done_at": None, "why": "", "debussy": ""},
         "paused": False,
         "product": None,
         "attention": st["attention"],
@@ -361,7 +359,7 @@ def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_
 def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
     c = kept_client(world, tmp_path)
     r = c.post("/instance/restart")
-    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["restarting"] is True
+    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["phase"]["state"] == "asked"
     (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
     assert c.post("/instance/restart").status_code == 422 and c.get("/instance/upkeep").json()["problem"]
 
@@ -492,7 +490,19 @@ def test_the_console_asks_an_update_of_a_debussy_run_from_its_checkout(world, tm
     checkout = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined))
     c = TestClient(create_app(checkout, sweep_every=0))
     r = c.post("/instance/update")
-    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["updating"] is True
+    assert (
+        r.status_code == 202
+        and r.json()["asked_at"]
+        and c.get("/instance/upkeep").json()["phase"] | {"asked_at": ""}
+        == {
+            "state": "asked",
+            "kind": "update",
+            "asked_at": "",
+            "done_at": None,
+            "why": "",
+            "debussy": "",
+        }
+    )
     installed = world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined))
     r = TestClient(create_app(installed, sweep_every=0)).post("/instance/update")
     assert r.status_code == 409 and r.json()["code"] == "INSTALLED"

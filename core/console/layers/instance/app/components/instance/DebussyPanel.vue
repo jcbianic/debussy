@@ -1,15 +1,15 @@
 <script setup lang="ts">
 // Debussy, the engine that runs the instance: the track of versions (the running one, those above), what the last check says and
 // when, how the last restart went, and the acts (InstanceUpdateActs): check now, update.
-import type { Restarted, UpdateCheck } from "../../utils/instance";
+import type { Phase, UpdateCheck } from "../../utils/instance";
 
 const props = defineProps<{
-  update: UpdateCheck | null; checking: boolean; checkError: string; last: Restarted | null; now: number;
+  update: UpdateCheck | null; checking: boolean; checkError: string; phase: Phase | null; now: number;
   updatable: boolean; applying: boolean; updating: boolean; applyError: string;
 }>();
 defineEmits<{ check: []; apply: [] }>();
 const verdict = computed(() => (props.update ? updateVerdict(props.update) : null));
-const lastLine = computed(() => instanceLastRestart(props.last, (iso) => ago(iso, props.now)));
+const lastLine = computed(() => instanceLastRestart(props.phase, (iso) => ago(iso, props.now)));
 </script>
 
 <template>
