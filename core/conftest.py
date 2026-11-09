@@ -23,6 +23,11 @@ from debussy.session import FakeAgent, Sessions
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
     sys.path.insert(0, str(_ext.parent))
 
+# The edges' harnesses (fixtures; modules of their own, no new `conftest`: mypy would take them for one module).
+for _tests in ("cli", "gateway"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
+pytest_plugins = ["cli_harness", "gateway_harness"]
+
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
 LOGGED_IN = {

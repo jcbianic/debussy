@@ -63,7 +63,7 @@ test("a card at work says its last progress, and its skeleton its time, its cost
   assert.equal(text(find(".board-card__cell")), "Ouvrir");
 });
 
-test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no lane names", async () => {
+test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no column names", async () => {
   const { find } = await mount(Card, props(placed(), { stray: true, state: "gone" }));
   assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "gone", "3 h", "—", "—"]);
   assert.equal(find("[data-test=board-card-message]"), null);   // a quiet card on a board without orchestrator says nothing

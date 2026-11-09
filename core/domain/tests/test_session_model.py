@@ -49,7 +49,7 @@ def test_run_live_and_session_archived():
         ("director", d.Owner()),
         ("external", d.Owner("external")),
         ("ticket:12", d.Owner("ticket", "12")),  # something of another brick: kept as given, never read
-        ("lane-2:self", d.Owner("lane-2", "self")),
+        ("batch-2:self", d.Owner("batch-2", "self")),
         ("session:alpha", d.Owner("session", "alpha")),
     ],
 )
