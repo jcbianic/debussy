@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactIsImage, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardPath, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
-import type { CardLine } from "./cards.ts";
+import { cardArtifactIsImage, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardPath, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
+import type { CardGroup, CardLine, CardShelf } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
@@ -71,4 +71,34 @@ test("a journal's read names its scope, whose lines and how many", () => {
   assert.deepEqual(cardJournalQuery({ card: 12 }, "all"), { limit: 50, card: "12" });
   assert.deepEqual(cardJournalQuery({ board: "self", state: "build" }, "director", 100), { limit: 100, board: "self", state: "build", actor: "director" });
   assert.deepEqual(cardJournalQuery({ state: "build" }, "all", 900), { limit: 500 });   // a state alone is no lane; 500 at most
+  assert.deepEqual(cardJournalQuery({ card: 12, state: "build" }, "all"), { limit: 50, card: "12", state: "build" });   // a card's state put forward
+});
+
+test("a time spent is said short", () => {
+  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(cardDuration), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
+  assert.equal(cardStepText({ visits: [], seconds: 0 }), "—");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }), "2 passages · 1 h 00");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }), "1 passage · 1 min");
+});
+
+const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
+  type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
+  versions: ids.length ? [{ n: 1, decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [] })) }] : [],
+  ...more,
+});
+const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
+
+test("a card's page opens on what waits for the Director, else on what was deposited last, else on its journal", () => {
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("demo", [7]))), "demo");   // deposited last
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]))), "framing");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("questions", [5], { form: "questionnaire", open: 2 }))), "questions");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [], { awaited: true }))), "journal");   // nothing deposited yet
+  assert.equal(cardDefaultTab([]), "journal");
+  assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
+  assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
+  assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
+});
+
+test("an artifact is drawn as text by its name", () => {
+  assert.deepEqual(["cadrage.md", "q.toml", "x.patch", "demo.png", "rapport.pdf"].map((name) => cardArtifactIsText({ name })), [true, true, true, false, false]);
 });

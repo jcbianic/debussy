@@ -1,15 +1,14 @@
 <script setup lang="ts">
-// Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). What
-// is asked and its journal; in the rail, its facts, its state, its sessions and a way to archive it (or to unarchive it). It alone reads and acts; the
-// components present.
+// Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
+// dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, its facts, its state, its sessions
+// and a way to archive it (or to unarchive it). It alone reads and acts (useCardPage); the components present.
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell } = useCard(id);
-// Its journal, read again when it grew; the Director's lines alone, or everyone's.
-const journal = useCardJournal(() => ({ card: id.value }), { changed: () => data.value?.journal.length });
+const page = useCardPage(id);
+const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, journal, tab, setTab, focus, setFocus, texts } = page;
 const { who, lines, more, older } = journal;
-await Promise.all([ready, journal.ready]);
+await page.ready;
 const now = useNow();
 if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
@@ -26,12 +25,16 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
     </template>
-    <template #actions><CardState :state="data.card.state" /></template>
-    <CardBody :detail="data" :busy="deciding.busy.value" :failure="deciding.failure.value" @decide="decide" />
-    <section class="card-section">
-      <h2>Journal</h2>
-      <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" @older="older" />
-    </section>
+    <template #actions>
+      <CardState :state="data.card.state" />
+      <BasePill v-if="data.since" outline data-test="card-since">depuis {{ cardDuration(cardAge(data.since, now)) }}</BasePill>
+    </template>
+    <CardDashboard
+      v-model:who="who" :detail="data" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
+      :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value"
+      @tab="setTab" @focus="setFocus" @decide="decide" @answer="answer" @older="older"
+    />
     <template #rail>
       <CardRail
         v-model:message="message" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"

@@ -1,6 +1,6 @@
-// An open card: its read (read again and again) and its acts (change its state, archive it, unarchive it, decide, tell its
-// orchestrator). The detail page speaks to the gateway only through here.
-import type { CardChoice } from "../utils/cards";
+// An open card: its read (read again and again) and its acts (change its state, archive it, unarchive it, decide, answer a question,
+// tell its orchestrator). The detail page speaks to the gateway only through here.
+import type { CardAnswer, CardChoice } from "../utils/cards";
 
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
@@ -18,11 +18,13 @@ export function useCard(id: Ref<string>) {
 
   const deciding = useAct();
   const decide = (choice: CardChoice) => deciding.run(async () => { await api.decide(id.value, choice); await refresh(); });
+  const answering = useAct();
+  const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
   const telling = useAct();
   const message = ref("");
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell };
+  return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell };
 }

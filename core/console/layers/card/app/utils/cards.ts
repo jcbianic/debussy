@@ -22,6 +22,55 @@ export type CardOption = Schemas["OptionView"];
 export type CardDecided = Schemas["Decided"];
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
+/** A decision the card awaits, since when, and the deposits it is taken on. */
+export type CardAwaited = Schemas["AwaitedView"];
+/** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
+export type CardStep = Schemas["CourseStep"];
+/** A category of artifacts (its board's `group`) and its types. */
+export type CardGroup = Schemas["ArtifactGroup"];
+/** A type of artifact on the card: its versions, whether a decision awaits on it, its open questions. */
+export type CardShelf = Schemas["ArtifactsOfType"];
+export type CardVersion = Schemas["VersionView"];
+export type CardQuestion = Schemas["QuestionView"];
+/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+export type CardAnswer = { artifact: number; question: string; option: string; note: string };
+
+/** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
+export const CARD_JOURNAL_TAB = "journal";
+
+/** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
+export function cardDuration(seconds: number): string {
+  if (!(seconds > 0)) return "—";
+  const m = Math.max(1, Math.round(seconds / 60));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
+  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
+}
+
+/** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
+export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
+
+/** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
+export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
+  if (!s.visits.length) return "—";
+  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${cardDuration(s.seconds)}`;
+}
+
+/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
+ *  last, else its journal. */
+export function cardDefaultTab(groups: readonly CardGroup[]): string {
+  const shelves = groups.flatMap((g) => g.types);
+  const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
+  const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
+  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+}
+
+/** The tab `?vue=` asks for when the card has it, else its default one. */
+export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
+  const ids = [CARD_JOURNAL_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
+}
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
 
@@ -35,7 +84,8 @@ export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} �
 export type CardJournalPage = Schemas["JournalPage"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
 export type CardJournalWho = "all" | "director";
-/** What a journal is read for: a card, a board, a lane (a board and one of its states), or every card (nothing). */
+/** What a journal is read for: a card (and, put forward, one of its states), a board, a lane (a board and one of its states), or every
+ *  card (nothing). */
 export type CardJournalScope = { card?: number | string; board?: string; state?: string };
 /** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */
 export const CARD_JOURNAL_PAGE = 50;
@@ -46,7 +96,7 @@ export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, l
   const q: Record<string, string | number> = { limit: Math.min(limit, CARD_JOURNAL_MAX) };
   if (scope.card !== undefined && scope.card !== "") q.card = String(scope.card);
   if (scope.board) q.board = scope.board;
-  if (scope.board && scope.state) q.state = scope.state;
+  if (scope.state && (q.card || scope.board)) q.state = scope.state;
   if (who === "director") q.actor = "director";
   return q;
 }
@@ -114,6 +164,9 @@ export const cardsListQuery = (shown: CardsShown): Record<string, string | numbe
 
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
+
+/** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);

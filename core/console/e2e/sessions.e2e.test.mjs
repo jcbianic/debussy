@@ -940,8 +940,14 @@ test("an unknown card says so", async () => {
 const LIVRAISON = `[board]
 name = "Livraison"
 [[artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
+[[artifacts]]
 id = "demo"
 label = "La démo"
+group = "Revue"
 [[decisions]]
 id = "validation"
 label = "Validation"
@@ -975,11 +981,17 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
-  await page.locator("[data-test=card-artifacts] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
+  assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
+  await page.locator("[data-test=card-versions] img").waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
+  await page.locator("[data-test=card-decision-since]").waitFor();
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
   await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
   assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
@@ -990,6 +1002,16 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.selectOption("[data-test=card-move]", "delivered");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+  // A questionnaire: its tab, under its category, draws its questions; the Director answers one, and the answer is written.
+  const questions = join(tmp, "questions.toml");
+  writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
+  await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "LA CARTE"]);
+  await page.click("[data-test=card-tab-questions]");
+  await page.click("[data-test=card-answer-tri-a]");
+  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
 });
 
 // ---- the instance's session and the restart
