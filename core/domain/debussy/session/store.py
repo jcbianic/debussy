@@ -107,7 +107,7 @@ SCHEMA_V4 = """
     CREATE INDEX runs_rate_limits_at ON runs(rate_limits_at) WHERE rate_limits_at IS NOT NULL;
 """
 
-# 20. a session's launch arguments: what its starter adds to each run's command line, a JSON list kept and given, never read (ADR 0032).
+# 21. a session's launch arguments: what its starter adds to each run's command line, a JSON list kept and given, never read (ADR 0032).
 SCHEMA_V5 = """
     ALTER TABLE sessions ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """

@@ -13,6 +13,7 @@
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
@@ -56,6 +57,7 @@ from debussy.board.views import (
     BoardDetail,
     BoardListing,
     BoardView,
+    CapacityView,
     Checked,
     CloneView,
     FileView,
@@ -67,6 +69,7 @@ from debussy.board.views import (
     NewBoard,
     NewType,
     Pending,
+    SetCapacity,
     Synced,
     Unloaded,
 )
@@ -177,7 +180,7 @@ class Boards:
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id))
+            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id))
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
@@ -225,6 +228,20 @@ class Boards:
             self._store.designate(id, p)
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
+
+    def set_capacity(self, key: str, req: SetCapacity, caller: Caller = DIRECTOR) -> CapacityView:
+        """How many of the board's cards may work at once: 0 lifts the limit. Kept by the ledger, the machine's, not the file's: the
+        Director changes it often, from the board."""
+        del caller  # a setting of this machine, not of the instance's history: nothing keeps who set it
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            self._store.set_capacity(id, req.value)
+        return CapacityView(board=id, capacity=req.value)
+
+    def capacity(self, key: str) -> int:
+        """How many of the board's cards may work at once; 0: no limit. What the Card brick holds its cards to."""
+        with self._lock:
+            return self._store.capacity(self._need(key).id)
 
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
@@ -423,7 +440,10 @@ class Boards:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`: its issue groups, which the ledger keeps)."""
         problem = _problem(b.definition)
-        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product, groups)
+        capacity = self._store.capacity(b.id)
+        if problem:
+            return BoardView.unreadable(b, problem, names, capacity)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""

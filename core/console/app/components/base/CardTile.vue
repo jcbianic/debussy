@@ -15,7 +15,7 @@ const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => tileActivity(a.value.word));
-const label = computed(() => look.value.label || props.state);
+const label = computed(() => tileBand(a.value, props.state));
 const message = computed(() => tileMessage(props.placed, props.now));
 </script>
 
