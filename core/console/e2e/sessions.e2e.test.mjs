@@ -93,8 +93,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, the cards, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Observabilité", "Démo"]);
+  // the sessions, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité", "Démo"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -600,11 +600,10 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
-test("the cards page is empty at first and reached from the sidebar", async () => {
-  await page.goto(`${BASE}/sessions`);
-  await page.locator("#rail nav a", { hasText: "Cartes" }).click();
-  await page.waitForURL("**/cards");
+test("the cards page is empty at first and has no entry in the sidebar: a card is seen in its board", async () => {
+  await page.goto(`${BASE}/cards`);
   await page.getByText("Aucune carte.").waitFor();
+  assert.equal(await page.locator("#rail nav [aria-current=page]").count(), 0);
   assert.equal(await crumbs().innerText(), "Cartes");
   assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // a card is created in its board, not here
 });
