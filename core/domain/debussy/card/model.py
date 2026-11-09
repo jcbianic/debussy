@@ -466,19 +466,6 @@ def relaunched(c: CardEntry) -> str:
     )
 
 
-def fold(entries: Iterable[Entry]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
-    """What a board reads of a journal: the place of the last deposit of each type of artifact, and the last decision of each (its
-    option, its place)."""
-    deposits: dict[str, int] = {}
-    decisions: dict[str, tuple[str, int]] = {}
-    for e in entries:
-        if e.kind == "artifact" and e.id is not None:
-            deposits[e.data["type"]] = e.id
-        elif e.kind == "decision" and e.id is not None:
-            decisions[e.data["decision"]] = (e.data["option"], e.id)
-    return deposits, decisions
-
-
 def briefed(c: CardEntry, board: str) -> str:
     """What a card's orchestrator is told first: what its board says (its rules' `orchestration`), then its card and how to move it."""
     n = c.id

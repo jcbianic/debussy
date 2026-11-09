@@ -109,9 +109,9 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Protocol
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -204,6 +204,34 @@ class Facts:
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
+
+
+class Journaled(Protocol):
+    """A line of a journal as `fold` reads it, whichever brick keeps the journal: its place in it (None: not placed yet), its kind
+    and its data."""
+
+    @property
+    def id(self) -> int | None: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def data(self) -> Mapping[str, str]: ...
+
+
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+    """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
+    its data's `type`), and the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place.
+    A line not yet placed in the journal is left out. They are `Facts.deposits` and `Facts.decisions`."""
+    deposits: dict[str, int] = {}
+    decisions: dict[str, tuple[str, int]] = {}
+    for e in lines:
+        if e.id is None:
+            continue
+        if e.kind == "artifact":
+            deposits[e.data["type"]] = e.id
+        elif e.kind == "decision":
+            decisions[e.data["decision"]] = (e.data["option"], e.id)
+    return deposits, decisions
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board

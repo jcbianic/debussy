@@ -76,6 +76,7 @@ from debussy.board import (
     WaitingView,
     checked_id,
     checked_state,
+    fold,
 )
 from debussy.card import journal as j
 from debussy.card import model as d
@@ -784,7 +785,7 @@ class Cards:
         lines = [w.id for w in _for_the_director(asked)]
         waits = bool(mine or lines)
         entered = c.state_at or c.created_at
-        deposits, _ = d.fold(journal)
+        deposits, _ = fold(journal)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered, lines)
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
