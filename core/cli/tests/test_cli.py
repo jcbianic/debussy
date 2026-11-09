@@ -372,6 +372,26 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monk
     assert invoke(world, monkeypatch, "session", "trace").exit_code == 2  # no session to speak of
 
 
+def test_trail_prints_the_acts_newest_first_as_text_or_json(world, monkeypatch):
+    t = start(world, cwd="/w")
+    world.sessions.stop("alpha", reason="assez")
+    out = invoke(world, monkeypatch, "session", "trail", "--name", "alpha")
+    assert out.exit_code == 0
+    lines = out.output.strip().splitlines()
+    assert [x.split()[2] for x in lines] == ["stop", "tell", "create"] and lines[0].endswith("assez") and "director" in lines[0]
+    assert f"run {t.run[:8]}" in lines[1]
+    assert len(invoke(world, monkeypatch, "session", "trail", "--name", "alpha", "--limit", "1").output.strip().splitlines()) == 1
+    as_json = json.loads(invoke(world, monkeypatch, "session", "trail", "--name", "alpha", "--json").output)
+    assert (
+        [x["verb"] for x in as_json] == ["stop", "tell", "create"] and as_json[0]["actor"] == "director" and as_json[0]["detail"] == "assez"
+    )
+    declared = invoke(world, monkeypatch, "session", "trail", env={"DEBUSSY_SESSION_ID": t.session})
+    assert declared.exit_code == 0 and "create" in declared.output
+    assert invoke(world, monkeypatch, "session", "trail").exit_code == 2  # no session to speak of
+    assert invoke(world, monkeypatch, "session", "trail", "--name", "ghost").exit_code == 1
+    assert invoke(world, monkeypatch, "session", "trail", "--name", "alpha", "--limit", "-1").exit_code == 2
+
+
 def test_start_leaves_its_pid_while_up_and_removes_it_once_stopped(monkeypatch, tmp_path):
     seen = []
 
