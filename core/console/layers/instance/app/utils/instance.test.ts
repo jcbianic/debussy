@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
-  instanceBusy, instanceHint, instanceLastRestart, instanceTitle,
+  instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -194,4 +194,24 @@ test("the instance's link says the commit of a dev instance, the version of the 
   assert.equal(instanceHint(about(), check({})), "Debussy 0.1.0");
   assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null), "Debussy 0.1.0+h0");
   assert.equal(instanceHint(null, null), "Debussy");
+});
+
+test("the Raccourcis page's fields say the instance's choice, and say it back: empty, the command's own keys; « aucun », none", () => {
+  const chosen = { "go.instance": ["g d", "meta+i"], "go.account": [] };
+  assert.deepEqual(instanceShortcutDraft(chosen), { "go.instance": "g d, meta+i", "go.account": "aucun" });
+  assert.deepEqual(instanceShortcutChoice({ "go.instance": " g d ,meta+i ", "go.account": "Aucun", "go.sessions": "  ", palette: "meta+k,," }),
+    { "go.instance": ["g d", "meta+i"], "go.account": [], palette: ["meta+k"] });
+  assert.equal(instanceShortcutsChanged(instanceShortcutDraft(chosen), chosen), false);
+  assert.equal(instanceShortcutsChanged({ ...instanceShortcutDraft(chosen), "go.sessions": "" }, chosen), false);   // an empty field changes nothing
+  assert.equal(instanceShortcutsChanged({ ...instanceShortcutDraft(chosen), "go.sessions": "g x" }, chosen), true);
+  assert.equal(instanceShortcutsChanged({ "go.instance": "g d, meta+i" }, chosen), true);
+});
+
+test("the console's commands are told a session of the instance by id, label, page and own keys; what it chooses is said in a line", () => {
+  const entry = { id: "session.tree", label: "Arbre", icon: "i", group: "page" as const, page: "Session", own: ["a"], keys: ["t"], chosen: true };
+  assert.deepEqual(instanceShortcutCommands([entry]), [{ id: "session.tree", label: "Arbre", page: "Session", keys: ["a"] }]);
+  assert.equal(instanceShortcutsSaid(null), "");
+  assert.equal(instanceShortcutsSaid({ chosen: {}, problem: "" }), "Les touches de la console : l'instance n'en choisit aucune");
+  assert.equal(instanceShortcutsSaid({ chosen: { a: ["x"], b: [] }, problem: "" }), "2 commandes aux touches choisies par l'instance");
+  assert.match(instanceShortcutsSaid({ chosen: {}, problem: "bad" }), /^Les tables \[shortcuts\] ne se lisent pas : la console garde ses touches\. bad$/);
 });
