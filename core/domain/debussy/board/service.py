@@ -296,7 +296,7 @@ class Boards:
             )
             pending = [
                 Pending(id=board, session=s.id, session_name=s.name, status=s.status)
-                for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
+                for s in self._sessions.find(role=d.AUTHOR_ROLE)
                 if (board := s.owner.removeprefix("board:")) not in known
             ]
         names = self._names(*found)
@@ -404,10 +404,10 @@ class Boards:
 
     def _authors(self, id: str) -> builtins.list[SessionView]:
         """The sessions writing the board `id`, not archived."""
-        return self._sessions.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).sessions
+        return self._sessions.find(owner=f"board:{id}", role=d.AUTHOR_ROLE)
 
     def _owned(self, id: str) -> builtins.list[SessionView]:
-        return self._sessions.list(owner=f"board:{id}", archived=None).sessions
+        return self._sessions.find(owner=f"board:{id}", archived=None)
 
     @staticmethod
     def _master(owned: builtins.list[SessionView]) -> SessionView | None:

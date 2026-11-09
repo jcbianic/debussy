@@ -83,7 +83,8 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   checks, `pnpm gen:gateway` alone serves the editor.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
-  something changed rather than on every tick.
+  something changed rather than on every tick. A brick above Session reads it through the reads made for it (`find`, `capacity`,
+  `names`), never through `list`, the console's page (counts, capacity, summary): `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`.
 - **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
   there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
   fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
