@@ -1,7 +1,8 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick: `show` and `init` open no ledger.
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
-                                 version, `dev` for a dev instance, Product, folder, icon), where its state is
+                                 version, `dev` for a dev instance, Product, folder, icon, the console's shortcuts it
+                                 chooses, read now, or why they do not read), where its state is
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
@@ -20,7 +21,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import Created, about, entries
+from debussy.instance import Created, Shortcuts, about, chosen_shortcuts, entries
 from debussy.instance import create as define
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -44,9 +45,17 @@ def show(as_json: Json = False) -> None:
             f"product {i.product or '-'}",
             f"folder {i.folder}",
             f"icon {i.icon or '-'}",
+            _shortcuts(chosen_shortcuts(i)),
         ]
     lines.append(f"state {s.runtime}")
     output(a, as_json, lambda _: "\n".join(lines))
+
+
+def _shortcuts(s: Shortcuts) -> str:
+    """The console's shortcuts the instance chooses, read now (they apply without a restart), or why its tables do not read."""
+    if s.problem:
+        return f"shortcuts unreadable ({s.problem}): the console keeps its own"
+    return "shortcuts " + (", ".join(f"{c}={'|'.join(k) or 'none'}" for c, k in s.chosen.items()) or "- (the console's own)")
 
 
 @app.command()
