@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { detail, PR } from "../../../test/fixtures.ts";
+import { CHANGES, detail, PR } from "../../../test/fixtures.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -43,4 +43,11 @@ test("a link type's tab draws its links and a button that asks the page to read 
   assert.equal(emitted.links?.length, 1);
   await set({ tab: "demo" });
   assert.equal(find("[data-test=card-links-refresh]"), null);
+});
+
+test("the diff tab draws what the card's sessions changed", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "diff", changes: CHANGES }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Diff/);
+  assert.ok(find("[data-test=card-changes]"));
+  assert.equal(find("[data-test=card-versions]"), null);
 });

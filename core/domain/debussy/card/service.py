@@ -85,8 +85,10 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     CardActivity,
+    CardChange,
     CardColumn,
     CardDetail,
+    CardDiff,
     CardLinks,
     CardListing,
     CardsAtState,
@@ -442,6 +444,24 @@ class Cards:
             groups=j.groups(journal, w, names, awaited),
             waited=j.waited(journal, w),
         )
+
+    def diff(self, key: str) -> CardDiff:
+        """What the card's sessions changed: the files each one's trace says (its agents' sessions, those it owns directly, and what they
+        delegated, at any depth), the oldest session first. Read apart from `get`: a trace reads streams and asks `git`, with the lock released."""
+        with self._lock:
+            c = self._need(key)
+            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
+        found = list(level)
+        while any(s.sub_sessions for s in level):
+            level = self._sessions.find(owners=[f"session:{s.id}" for s in level if s.sub_sessions], archived=None)
+            found += level
+        files = [
+            CardChange(session=s.id, session_name=s.name, **ch.model_dump())
+            for s in sorted({s.id: s for s in found}.values(), key=lambda s: s.started_at)
+            for ch in self._sessions.trace(s.id).changes
+        ]
+        return CardDiff(card=c.id, files=files)
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
