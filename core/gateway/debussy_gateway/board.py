@@ -10,6 +10,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
