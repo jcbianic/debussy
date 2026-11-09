@@ -53,7 +53,7 @@ before(async () => {
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -878,6 +878,21 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.waitForURL(/\/observability\/cards$/);
 });
 
+test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", async () => {
+  const url = "https://github.com/acme/demo/pull/12";
+  const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
+  assert.equal(deposited.status, 0, deposited.stderr);
+  await page.goto(`${BASE}/boards/self/cards/1?vue=pr`);
+  const row = page.locator("[data-test=card-panel] .card-linkrow");
+  assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
+  await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  const open = row.locator("[data-test=card-link-open]");
+  assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
+  writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked
+  await page.click("[data-test=card-links-refresh]");
+  await row.locator("[data-test=card-link-state]", { hasText: "Fusionnée" }).waitFor();
+});
+
 // ---- the Board brick
 
 const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
@@ -1379,7 +1394,8 @@ test("Observabilité opens on its tab Machine: the measures now and their histor
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
   assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j", exact: true }).click();   // exact: the header's quota card is a button too, its name « 5 h … 7 j … »
+  // In its history: the header's quota card is a button too, its name « 5 h … 7 j … ».
+  await page.locator("[data-test=host-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
@@ -1462,7 +1478,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
   await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
   assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j", exact: true }).click();
+  await page.locator("[data-test=quota-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();

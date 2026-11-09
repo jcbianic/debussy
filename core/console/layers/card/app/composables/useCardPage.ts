@@ -1,6 +1,6 @@
 // A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on), the state put forward
 // on its course (its journal then shows what was written while the card was there), its journal, and the texts of the open tab's
-// deposits. Both card pages orchestrate through here; the dashboard draws.
+// deposits, and the state of its links (read from GitHub apart from the card). Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
@@ -19,6 +19,8 @@ export function useCardPage(id: Ref<string>) {
   };
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits) ?? []);
+  const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
+  const links = useCardLinks(() => id.value, linked);
   /** Decided, the Director is led to the card that has waited longest, if one waits; else the card stays. */
   const decide: typeof card.decide = async (choice) => {
     const done = await card.decide(choice);
@@ -30,5 +32,5 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready]).then(() => undefined);
-  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts };
+  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links };
 }

@@ -5,8 +5,8 @@ import type { About } from "../../utils/instance.ts";
 import Rail from "./Rail.vue";
 
 const about: About = {
-  debussy: "0.1.0", checkout: "/home/me/src/debussy", commit: "4853a38", runtime: "/home/me/.local/state/debussy/demo", updatable: true,
-  instance: { folder: "/home/me/src/demo", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", dev: false },
+  debussy: "0.1.0", checkout: "/home/me/src/debussy", commit: "4853a38", runtime: "/home/me/.local/state/debussy/demo", dev: null, updatable: true,
+  instance: { folder: "/home/me/src/demo", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo" },
 };
 
 test("the repository, the engine and the state, the long paths short and whole on hover", async () => {

@@ -1,13 +1,14 @@
-"""The instance Debussy runs for (ADR 0015): its definition read from `debussy.toml`, found from a folder up, and where its state
-lives by default."""
+"""The instance Debussy runs for (ADR 0015): its definition read from `debussy.toml`, found from a folder up, where its state
+lives by default, and its mode on this machine (dev or production), kept in the ledger."""
 
+import sqlite3
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from debussy.instance import about
 from debussy.instance.scaffold import entries, in_checkout, init
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, VERSION, debussy_version, find, read
 from debussy.kernel.settings import Settings
@@ -32,9 +33,9 @@ def test_read_gives_the_definition(tmp_path):
     assert (i.folder, i.id, i.name, i.version, i.icon) == (tmp_path, "acme", "Acme", "0.1.0", "imagery/logo.svg")
 
 
-def test_a_dev_instance_says_so_and_any_other_is_not_one(tmp_path):
-    assert read(define(tmp_path, TOML + "dev = true\n")).dev is True
-    assert read(define(tmp_path)).dev is False and read(define(tmp_path, TOML + "dev = false\n")).dev is False
+def test_whether_it_is_a_dev_instance_is_not_its_definition_s_to_say(tmp_path):
+    # the definition is the repository's, the same for everyone who runs it; the mode is each machine's (`Keeper.set_dev`)
+    assert "dev" not in read(define(tmp_path, TOML + "dev = true\n")).model_dump()
 
 
 def test_the_icon_is_optional(tmp_path):
@@ -51,7 +52,6 @@ def test_the_icon_is_optional(tmp_path):
         (TOML.replace('version = "0.1.0"', 'version = "one"'), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "/etc/logo.svg"), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "../logo.svg"), "BAD_INSTANCE"),
-        (TOML + 'dev = "yes"\n', "BAD_INSTANCE"),
     ],
 )
 def test_a_bad_definition_is_invalid_and_says_why(tmp_path, text, code):
@@ -81,10 +81,10 @@ def test_the_four_packages_carry_one_version_the_one_that_runs():
     assert versions == {debussy_version()} and VERSION.fullmatch(debussy_version())  # ADR 0015 D4: tagged vX.Y.Z
 
 
-def test_about_says_which_debussy_runs_and_for_which_instance(tmp_path):
-    a = about(read(define(tmp_path)))
+def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
+    a = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path)))).about()
     assert a.debussy == debussy_version() and a.instance is not None and a.instance.id == "acme"
-    assert about(None).instance is None
+    assert world.instance.about().instance is None
 
 
 def test_settings_find_the_instance_from_the_working_folder_and_keep_its_state_out_of_it(tmp_path):
@@ -154,8 +154,7 @@ def test_a_dev_instance_pins_debussy_s_checkout_and_needs_no_tag(tmp_path):
     pin = tomllib.loads((tmp_path / "dev" / "pyproject.toml").read_text())
     assert pin["tool"]["uv"]["sources"]["debussy-cli"] == {"path": "/src/debussy/core/cli", "editable": True}
     assert made.instance.id == "debussy-dev" and "git pull" in (tmp_path / "dev" / "pyproject.toml").read_text()
-    assert made.instance.dev is True  # marked in its debussy.toml: it updates by the checkout's commits
-    assert init(tmp_path / "prod", "Prod", "acme/app", debussy="0.0.0", upstream="u").instance.dev is False
+    assert "dev" not in tomllib.loads((tmp_path / "dev" / FILE).read_text())["instance"]  # the mode is said to its ledger, on this machine
 
 
 def test_an_instance_is_refused_in_debussy_s_checkout_and_a_dev_one_without_a_checkout(tmp_path):
@@ -191,6 +190,65 @@ def test_a_folder_already_in_a_repository_is_not_initialised_again(tmp_path):
     assert ".git" not in init(tmp_path / "sub", "B", "a/b", debussy="0.0.0", upstream="u").files
 
 
-def test_about_says_when_debussy_runs_from_a_checkout():
-    assert about(None, checkout=Path("/src/debussy")).checkout == Path("/src/debussy")
-    assert about(None).checkout is None
+def test_about_says_when_debussy_runs_from_a_checkout(world, tmp_path):
+    assert world.keeper(Settings(home=Path("/src/debussy"), runtime=tmp_path)).about().checkout == Path("/src/debussy")
+    assert world.instance.about().checkout is None
+
+
+# ---- its mode on this machine: dev or production, in the ledger
+
+
+def a_checkout(folder: Path) -> Path:
+    """A checkout of Debussy, as far as the mode looks: its workspace, `core/pyproject.toml`."""
+    (folder / "core").mkdir(parents=True)
+    (folder / "core" / "pyproject.toml").write_text("")
+    return folder
+
+
+def test_an_instance_runs_in_production_until_the_director_says_dev_from_a_checkout(world, tmp_path):
+    src, other = a_checkout(tmp_path / "src"), a_checkout(tmp_path / "other")
+    settings = Settings(home=src, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
+    k = world.keeper(settings)
+    assert k.about().dev is None
+    assert k.set_dev(True).dev == src and k.about().dev == src  # by default, the checkout this Debussy runs from
+    again = world.keeper(settings)  # another process on the same ledger (the CLI, the gateway): it reads the mode as it is now
+    assert again.about().dev == src
+    assert again.set_dev(True, checkout=other / "core" / "..").dev == other  # another checkout, kept as an absolute path
+    assert again.set_dev(False).dev is None and k.about().dev is None
+
+
+def test_the_mode_is_the_director_s_alone_and_needs_a_checkout_of_debussy(world, tmp_path):
+    installed = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme"))))
+    src = a_checkout(tmp_path / "src")
+    for asked, kind, code in [
+        (lambda: installed.set_dev(True, Caller("session", "id-0001"), checkout=src), Kind.REFUSED, "DIRECTOR_ONLY"),
+        (lambda: installed.set_dev(True), Kind.NOT_FOUND, "NO_CHECKOUT"),  # installed, it runs from none: name one
+        (lambda: installed.set_dev(True, checkout=tmp_path / "acme"), Kind.INVALID, "BAD_CHECKOUT"),
+        (lambda: world.instance.set_dev(True, checkout=src), Kind.NOT_FOUND, "NO_INSTANCE"),
+    ]:
+        with pytest.raises(DomainError) as e:
+            asked()
+        assert (e.value.kind, e.value.code) == (kind, code) and installed.about().dev is None
+    assert installed.set_dev(True, checkout=src).dev == src
+    assert world.instance.about().dev is None  # the ledger says dev, but Debussy runs bare: for no instance, no mode
+
+
+def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating_it(tmp_path):
+    from debussy import instance
+    from debussy.build import build
+
+    src = a_checkout(tmp_path / "src")
+    settings = Settings(home=src, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
+    assert instance.runs_from(settings) is None  # no ledger yet: production
+    build(settings).instance.set_dev(True)
+    assert instance.runs_from(settings) == src
+    db = sqlite3.connect(settings.ledger)
+    db.execute("PRAGMA user_version = 999")  # a ledger a newer Debussy migrated: this one would not open it, and reads the mode
+    db.commit()
+    db.close()
+    assert instance.runs_from(settings) == src
+    assert instance.runs_from(Settings(home=src, runtime=tmp_path / "st")) is None  # bare: no instance, no mode
+    old = Settings(home=src, runtime=tmp_path / "old", instance=settings.instance)
+    old.runtime.mkdir()
+    sqlite3.connect(old.ledger).close()  # a ledger without the mode's table (a Debussy before it): production
+    assert instance.runs_from(old) is None

@@ -133,14 +133,16 @@ class Manifest:
 
 @dataclass(frozen=True)
 class Deposit:
-    """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it, and, when its
-    type is a questionnaire, its questions, when it is captures, its plan (the manifest) or the capture it is (read at the deposit), and `set`, the token the files of one deposit
-    share (empty on a line from before: it joins the version open, as it always did)."""
+    """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it (empty for a link),
+    its address when its type is a link, its questions when its type is a questionnaire, its plan (the manifest) or the capture it is when
+    it is captures (read at the deposit), and `set`, the token the files of one deposit share (empty on a line from before: it joins the
+    version open, as it always did)."""
 
     type: str
     file: str
     questions: tuple[Question, ...] = ()
     set: str = ""
+    url: str = ""
     plan: Plan | None = None
     shot: Shot | None = None
 
@@ -454,7 +456,7 @@ def briefed(c: CardEntry, board: str) -> str:
             "",
             "## Comment la faire avancer",
             f"- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
-            f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier) : `debussy card artifact --id {n} --type <type> --file <chemin>`.",
+            f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id {n} --type <type>`.",
             f"- Déposer des captures (un seul dépôt : le manifeste TOML et ses images, une version) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image).",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
             f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> "…"`.',

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { detail } from "../../../test/fixtures.ts";
+import { detail, PR } from "../../../test/fixtures.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -32,4 +32,15 @@ test("an archived card awaits nothing, and a card with no board has no course to
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-test=card-course]"), null);
+});
+
+test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
+  const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*1 version · 2 liens/);
+  assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
+  (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
+  assert.equal(emitted.links?.length, 1);
+  await set({ tab: "demo" });
+  assert.equal(find("[data-test=card-links-refresh]"), null);
 });
