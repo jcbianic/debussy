@@ -2,7 +2,7 @@
 // through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
 // it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -30,6 +30,14 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
     gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),
   /** A card relaunched: its orchestrator asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
+  /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */
+  group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: { ...f, id: f.id.trim(), label: f.label.trim() } }),
+  /** One of the board's issue groups removed. */
+  ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
+  /** The issues of one of the board's groups, read on GitHub now (a read of its own, never polled), each with the card armed from it. */
+  issues: (id: string, group: string) => gateway<BoardArmable>(`/api/cards/board/${encodeURIComponent(id)}/issues`, { query: { group } }),
+  /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */
+  arm: (id: string, f: BoardArming) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: toBoardArmRequest(id, f) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => gateway<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

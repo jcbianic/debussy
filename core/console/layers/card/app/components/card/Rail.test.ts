@@ -5,7 +5,7 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "" },
+  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "" },
   activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" },
   journal: [], sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Orchestrator: a board, its cards; the page its entry in the sidebar opens. Its cards in columns that share the whole width, a way
-// to put one on it, in the column of the state a card is born in (a card is created and seen in its board), to move them, to relaunch one and to fold them to a line; in the rail, which folds to give its width back to
+// to put one on it, in the column of the state a card is born in (a card is created and seen in its board), to arm one from an issue of
+// its groups when it declares some, to move them, to relaunch one and to fold them to a line; in the rail, which folds to give its width back to
 // the columns, its facts, its states and their rules, its master (spoken to from here), its sessions, and its journal (its cards' lines,
 // all of them or those written at one of its states). A board whose definition no
 // longer reads is still opened: why, in place of its cards, which wait for it to be repaired, and its master to help. Its
@@ -9,7 +10,7 @@ definePageMeta({ crumbs: [{ param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const b = useBoard(id);
-const { data, error, columns, strays, count, moving, relaunching, newCard, open, adding, message, telling } = b;
+const { data, error, columns, strays, count, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -31,6 +32,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #actions>
       <UButton v-if="!data.board.problem" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
+      <BoardArm
+        v-if="!data.board.problem && data.board.issues.length" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
+        :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
+      />
       <UButton :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>

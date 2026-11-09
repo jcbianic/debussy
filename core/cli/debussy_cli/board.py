@@ -24,6 +24,11 @@
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
+    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
+        one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of its repository by their
+        filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
+    debussy board ungroup --id ID --group G [--json]
+        one of the board's issue groups removed
     debussy board sync
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
@@ -37,12 +42,27 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import AWAITS, BoardDetail, BoardListing, Boards, BoardView, CardTypeView, CloneView, FileView, NewBoard, StateView
+from debussy.board import (
+    AWAITS,
+    BoardDetail,
+    BoardListing,
+    Boards,
+    BoardView,
+    CardTypeView,
+    CloneView,
+    FileView,
+    GroupIssues,
+    IssueGroups,
+    NewBoard,
+    StateView,
+)
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
-app = typer.Typer(help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone.", no_args_is_help=True)
+app = typer.Typer(
+    help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone, its issue groups.", no_args_is_help=True
+)
 
 Id = Annotated[str, typer.Option("--id", help="A board: its id, the name of its file.")]
 File = Annotated[Path | None, typer.Option("--file", help="The board's definition, a TOML file.")]
@@ -76,7 +96,12 @@ def board_text(b: BoardView) -> str:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
+    lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
     return "\n".join(lines)
+
+
+def groups_text(x: IssueGroups) -> str:
+    return "\n".join([f"{g.id} « {g.label} »: {g.criteria}" for g in x.groups] or [f"{x.board}: no issue group"])
 
 
 def type_lines(t: CardTypeView) -> list[str]:
@@ -226,6 +251,36 @@ def clone_(id: Id = "", as_json: Json = False) -> None:
     """Make a board's clone where it belongs, if it is not there yet."""
     debussy = wiring.debussy()
     output(debussy.boards.clone(_needed(id), caller_of(debussy)), as_json, clone_text)
+
+
+Group = Annotated[str, typer.Option("--group", help="The issue group, by id (a word).")]
+
+
+@app.command()
+@guarded
+def group(
+    id: Id = "",
+    group: Group = "",
+    label: Annotated[str, typer.Option(help="What the console calls it (default: its id).")] = "",
+    state: Annotated[str, typer.Option(help="The issues' state: open, closed or all.")] = "open",
+    assignee: Annotated[str, typer.Option(help='Whom they are assigned to: a GitHub login, @me, or "" for anyone.')] = "@me",
+    milestone: Annotated[str, typer.Option(help="Their milestone's title (default: any).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
+    req = GroupIssues.model_validate({"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone})
+    debussy = wiring.debussy()
+    output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
+
+
+@app.command()
+@guarded
+def ungroup(id: Id = "", group: Group = "", as_json: Json = False) -> None:
+    """Remove one of a board's issue groups."""
+    if not group:
+        raise invalid("GROUP", "give --group")
+    debussy = wiring.debussy()
+    output(debussy.boards.ungroup(_needed(id), group, caller_of(debussy)), as_json, groups_text)
 
 
 @app.command()

@@ -79,7 +79,10 @@ A condition (`when`) is one of two forms, naming what at least one card type dec
 declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
 `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
 each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021, 0022)."""
+moves the card (ADR 0021, 0022).
+
+A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
+the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
 
 from __future__ import annotations
 
@@ -94,6 +97,8 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 ID_MAX = 40
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
+LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
+ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
@@ -250,6 +255,35 @@ class CardType:
 
 
 IMPLICIT = CardType("card", "Carte")  # the type of a board that declares none: it carries nothing
+
+
+@dataclass(frozen=True)
+class IssueGroup:
+    """Issues of the board's repository a card may be armed from, by their filters: their state (`ISSUE_STATES`), whom they are
+    assigned to (a login, or `@me`; empty: anyone) and their milestone (its title; empty: any). Kept by the ledger, never by the board's
+    file; GitHub reads the issues, the core keeps none."""
+
+    id: str
+    label: str
+    state: str = "open"
+    assignee: str = ""
+    milestone: str = ""
+
+
+@dataclass(frozen=True)
+class Issue:
+    """An issue as GitHub tells it, when it is read: its number in its repository, its title and text, its address, whether it is open,
+    whom it is assigned to, its milestone and labels, when it last changed."""
+
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"  # open | closed
+    assignees: tuple[str, ...] = ()
+    milestone: str = ""
+    labels: tuple[str, ...] = ()
+    updated_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -430,6 +464,34 @@ def checked_repository(text: str) -> str:
     if text and not REPOSITORY.fullmatch(text):
         raise invalid("REPOSITORY", f"un dépôt s'écrit owner/name, pas {text!r}")
     return text
+
+
+def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "") -> IssueGroup:
+    """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
+    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any)."""
+    id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
+    if not WORD.fullmatch(id):
+        raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
+    if len(label) > LABEL_MAX or "\n" in label:
+        raise invalid("LABEL", f"le libellé d'un groupe : une ligne, {LABEL_MAX} caractères au plus")
+    if state not in ISSUE_STATES:
+        raise invalid("STATE", f"l'état des issues d'un groupe : {', '.join(ISSUE_STATES)}, pas {state!r}")
+    if assignee and not LOGIN.fullmatch(assignee):
+        raise invalid("ASSIGNEE", f"un login GitHub, ou @me (vide : n'importe qui), pas {assignee!r}")
+    if len(milestone) > LABEL_MAX * 2 or "\n" in milestone:
+        raise invalid("MILESTONE", f"le titre d'un milestone : une ligne, {LABEL_MAX * 2} caractères au plus")
+    return IssueGroup(id, label, state, assignee, milestone)
+
+
+def criteria(g: IssueGroup) -> str:
+    """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
+    who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
+    return " · ".join(x for x in (ISSUE_STATES[g.state], who, f"milestone « {g.milestone} »" if g.milestone else "") if x)
+
+
+def issue_ref(repository: str, number: int) -> str:
+    """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
+    return f"{repository}#{number}"
 
 
 def green(x: Decision, f: Facts) -> bool:
@@ -774,14 +836,15 @@ QUESTIONNAIRE = (
 )
 
 
-def brief(id: str, d: Definition, cards: str = "") -> str:
-    """What a board's master is told first: its instructions, the board in a few lines, how it reads and moves the cards (`cards`, in
-    the Card brick's words: the board names no card command), and how it reads the board."""
+def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
+    """What a board's master is told first: its instructions, the board in a few lines (and its issue groups, which the ledger keeps),
+    how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it reads the board."""
     return "\n".join(
         [
             d.master.instructions or INSTRUCTIONS,
             "",
             *_described(id, d),
+            *_grouped(groups),
             "",
             *([cards] if cards else []),
             f"Le board lui-même : `debussy board show --id {id}`.",
@@ -813,6 +876,17 @@ def _described(id: str, d: Definition) -> list[str]:
     if d.cards.types != (IMPLICIT,):
         lines += ["", "Ses types de carte : " + ", ".join(f"`{x.id}` {x.label}" for x in d.cards.types)]
     return lines
+
+
+def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
+    """A board's issue groups for its master: each with its filters in words."""
+    if not groups:
+        return []
+    return [
+        "",
+        "Ses groupes d'issues (une carte s'arme depuis l'une d'elles) :",
+        *(f"- `{g.id}` {g.label} : {criteria(g)}" for g in groups),
+    ]
 
 
 def _typed(t: CardType) -> list[str]:

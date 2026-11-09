@@ -4,7 +4,7 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -28,6 +28,17 @@ class NewBoard(BaseModel):
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: Debussy clones the repository in the instance's runtime (<runtime>/clones/<id>)
+
+
+class GroupIssues(BaseModel):
+    """An issue group of a board, set: its id (a word), its label (default: the id), and its filters: the issues' state (open, closed,
+    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any)."""
+
+    id: str = Field(min_length=1)
+    label: str = ""
+    state: str = "open"
+    assignee: str = "@me"
+    milestone: str = ""
 
 
 class Designate(BaseModel):
@@ -172,6 +183,69 @@ class CardTypeView(View):
         )
 
 
+class IssueGroupView(View):
+    """An issue group of the board, as the ledger keeps it: its filters (`state`: open, closed, all; `assignee`: a login or @me, empty:
+    anyone; `milestone`: a title, empty: any), and those filters in words (`criteria`), computed once, here."""
+
+    id: str
+    label: str
+    state: str = "open"
+    assignee: str = ""
+    milestone: str = ""
+    criteria: str = ""
+
+    @classmethod
+    def of(cls, g: d.IssueGroup) -> IssueGroupView:
+        return cls(id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, criteria=d.criteria(g))
+
+
+class IssueGroups(View):
+    """A board's issue groups, in the order they were first set (the first is the default), once one was set or removed."""
+
+    board: str
+    groups: list[IssueGroupView]
+
+
+class IssueView(View):
+    """An issue of the board's repository as GitHub told it when it was read: `ref` (`owner/name#12`) is what a card armed from it
+    keeps."""
+
+    ref: str
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"
+    assignees: list[str] = []
+    milestone: str = ""
+    labels: list[str] = []
+    updated_at: str = ""
+
+    @classmethod
+    def of(cls, repository: str, i: d.Issue) -> IssueView:
+        return cls(
+            ref=d.issue_ref(repository, i.number),
+            number=i.number,
+            title=i.title,
+            url=i.url,
+            body=i.body,
+            state=i.state,
+            assignees=list(i.assignees),
+            milestone=i.milestone,
+            labels=list(i.labels),
+            updated_at=i.updated_at,
+        )
+
+
+class IssueListing(View):
+    """The issues of one of the board's groups, read on GitHub now, in the board's repository, the newest first."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    issues: list[IssueView]
+
+
 class Allowed(View):
     """A decision a card may be given, as its board names it: the decision and the option, their labels, whether the option is green."""
 
@@ -206,6 +280,7 @@ class BoardView(View):
     states: list[StateView]
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
+    issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
     master: MasterView = MasterView()
     activity: ActivityView = ActivityView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
@@ -230,8 +305,11 @@ class BoardView(View):
         )
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's."""
+    def of(
+        cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "", groups: Sequence[d.IssueGroup] = ()
+    ) -> BoardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
+        groups, which the ledger keeps."""
         return cls(
             id=b.id,
             name=x.name,
@@ -244,6 +322,7 @@ class BoardView(View):
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y) for y in x.cards.types],
+            issues=[IssueGroupView.of(g) for g in groups],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,

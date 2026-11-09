@@ -2,6 +2,7 @@
 
 import json
 
+from debussy.board import GroupIssues, Issue
 from debussy.session import Start, Tell
 
 
@@ -259,3 +260,25 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in cli("card", "show", "--id", "1").output
     assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
     assert cli("card", "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1
+
+
+ISSUES = '[board]\nname = "P"\n[[types]]\nid = "idea"\n[[types]]\nid = "fix"\n[[states]]\nid = "todo"\n'
+
+
+def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
+    world.define("p", ISSUES)
+    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee="", milestone="v5"))
+    world.on_github["acme/produit"] = [Issue(12, "Le tableau", labels=("ui", "v5")), Issue(7, "Une autre")]
+    out = cli("card", "issues", "--board", "p").output
+    assert out.splitlines()[0] == "group backlog « À cadrer » of acme/produit: ouvertes · milestone « v5 »"
+    assert "#12    -          Le tableau  [ui, v5]" in out and "-- 2 issue(s)" in out
+    r = cli("card", "arm", "--board", "p", "--issue", "12", "--type", "fix")
+    assert r.exit_code == 0 and r.output.strip() == "armed 1 « Le tableau » from acme/produit#12"
+    assert "#12    card 1     Le tableau" in cli("card", "issues", "--board", "p", "--group", "backlog").output
+    shown = cli("card", "show", "--id", "1").output
+    assert "type fix" in shown and "armed from acme/produit#12  https://github.com/acme/produit/issues/12" in shown
+    assert json.loads(cli("card", "issues", "--board", "p", "--json").output)["issues"][0]["card"] == 1
+    assert cli("card", "arm", "--board", "p", "--issue", "12").exit_code == 3  # it has its card
+    assert cli("card", "arm", "--board", "p").exit_code == 2  # no issue
+    assert cli("card", "issues").exit_code == 2  # no board
+    assert cli("card", "issues", "--board", "zz").exit_code == 1

@@ -12,6 +12,8 @@
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
+  ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
@@ -20,6 +22,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
+  issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -37,7 +40,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
@@ -45,6 +48,7 @@ from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
+from debussy.board.github import Gh
 from debussy.board.rules import Rules
 from debussy.board.store import BoardEntry, BoardStore
 from debussy.board.views import (
@@ -54,6 +58,11 @@ from debussy.board.views import (
     Checked,
     CloneView,
     FileView,
+    GroupIssues,
+    IssueGroups,
+    IssueGroupView,
+    IssueListing,
+    IssueView,
     NewBoard,
     Pending,
     Synced,
@@ -106,15 +115,18 @@ class Boards:
         clones_at: Path | None = None,
         remote: Callable[[str], str] = clones.github,
         cards: Callable[[str], str] = lambda board: "",
+        github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
-        what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition root)."""
+        what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
+        root); `github`: the issues of a group in a repository, read on GitHub (default: `github.Gh().issues`, the `gh` of this machine)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._cards = cards
+        self._github = github or Gh().issues
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -155,7 +167,7 @@ class Boards:
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product)
+            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id))
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
@@ -164,9 +176,11 @@ class Boards:
         checked_text(text)
         with self._lock:
             b = self._need(key)
+            groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name, model, brief = (x.name, x.master.model, d.brief(b.id, x, self._cards(b.id))) if x else (b.name, "", d.repair(b.id, problem))
+        name, model = (x.name, x.master.model) if x else (b.name, "")
+        brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         if (master := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
             return self._agents.tell(AgentTell(name=master.key, text=why + text), caller)
@@ -189,6 +203,25 @@ class Boards:
             self._store.designate(id, p)
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
+
+    def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
+        """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
+        and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
+        del caller  # the machine's setting, not the instance's history: nothing keeps who set it
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone)
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            self._store.set_group(id, g)
+            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+
+    def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
+        """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
+        del caller
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            if not self._store.drop_group(id, group.strip()):
+                raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
+            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
 
     def clone(self, key: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone made where it belongs, if no git clone is there: `git clone` of its repository, with the lock released."""
@@ -245,9 +278,10 @@ class Boards:
             b = self._need(key)
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
+            groups = self._store.groups(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         return BoardDetail(
-            board=self._view(b, self._names(b)),
+            board=self._view(b, self._names(b), groups),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(d.MASTER_ROLE),
@@ -294,9 +328,10 @@ class Boards:
                 for a in self._agents.list(role=d.AUTHOR_ROLE).agents
                 if (board := a.owner.removeprefix("board:")) not in known
             ]
+            groups = {b.id: self._store.groups(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names) for b in found],
+            boards=[self._view(b, names, groups[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -311,6 +346,28 @@ class Boards:
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
             b = self._need(board)
         return Rules.of(b.id, _read(b))
+
+    def issues(self, board: str, group: str = "") -> IssueListing:
+        """The issues of one of the board's groups ("" its first), in its repository, read on GitHub now with the lock released: a read
+        of its own, done when it is shown, never polled. Refused when the board has no such group or no repository, and when GitHub does
+        not answer (`github`)."""
+        with self._lock:
+            b = self._need(board)
+            groups = self._store.groups(b.id)
+        x = _read(b)
+        g = next((y for y in groups if y.id == group.strip() or not group.strip()), None)
+        if g is None:
+            known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
+            raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
+        repository = x.repository or self._product
+        if not repository:
+            raise not_found(
+                "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
+            )
+        found = self._github(repository, g)
+        return IssueListing(
+            board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
+        )
 
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
@@ -327,10 +384,11 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
-    def _view(self, b: BoardEntry, names: Mapping[str, str]) -> BoardView:
-        """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`)."""
+    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = ()) -> BoardView:
+        """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
+        `groups`: its issue groups, which the ledger keeps)."""
         problem = _problem(b.definition)
-        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product)
+        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product, groups)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""

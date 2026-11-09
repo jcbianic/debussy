@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", re
 const move = (state: string, why = ""): BoardMove => ({ state, label: LABELS[state] ?? state, refused: why });
 const quiet: BoardActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
 const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced["awaited"] = [], activity: Partial<BoardActivity> = {}): BoardPlaced => ({
-  card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
+  card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "" },
   activity: { ...quiet, ...activity }, moves, awaited,
 });
 const COLUMNS: BoardColumn[] = [

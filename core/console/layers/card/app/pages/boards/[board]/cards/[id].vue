@@ -24,6 +24,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
         <span>n° {{ data.card.id }}</span>
         <span>board {{ data.card.board }}</span>
         <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
+        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
         <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>

@@ -8,7 +8,9 @@ forward. Its **artifacts** (files deposited on it) and the **decisions** taken o
 board says which types and which decisions exist, and what they open. A card is never destroyed: **archiving** takes it out of the
 default lists and off its board, keeps it and its journal (whose line says who archived it and why), and freezes its state;
 **unarchiving** brings it back, at its state, and its journal says who and why. Its **progress** is a line of its journal in which who
-works on it says where it is. Its **activity** is what it is doing now, one word computed and never kept (ADR 0023).
+works on it says where it is. Its **activity** is what it is doing now, one word computed and never kept (ADR 0023). A card may be
+**armed** from an issue of one of its board's issue groups: the issue's title and text become its own, and it keeps the issue it comes
+from (`owner/name#12`), fixed.
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
 by the instance (the Board brick, which the service asks). On no board, any word is a state. The form of a state and of a board's
@@ -53,6 +55,7 @@ class CardEntry:
     archived_at: str | None = None
     type: str = ""  # its card type on its board, fixed at creation; empty: the board's first (a card of before types, or on no board)
     state_at: str = ""
+    issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
 
 
 @dataclass(frozen=True)
@@ -194,6 +197,12 @@ def key(text: str) -> int:
     return int(text)
 
 
+def issue_url(ref: str) -> str:
+    """Where an issue a card was armed from is read on GitHub (`owner/name#12`: `https://github.com/owner/name/issues/12`)."""
+    repository, _, number = ref.partition("#")
+    return f"https://github.com/{repository}/issues/{number}" if number else ""
+
+
 def orchestrator(card: int) -> str:
     """The name of a card's orchestrator."""
     return f"card-{card}"
@@ -272,6 +281,7 @@ def briefed(c: CardEntry, board: str) -> str:
             "",
             f"## Ta carte : {n} « {c.title} »",
             c.brief or "(pas de brief : le titre dit ce qui est demandé)",
+            *_armed(c),
             "",
             "## Comment la faire avancer",
             f"- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
@@ -293,5 +303,15 @@ def commands_on_board(board: str) -> str:
     return (
         f"Ses cartes : `debussy card list --board {board}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
         "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; écrire au journal d'une carte, d'un genre que son "
-        'type déclare : `debussy card write --id N --kind <genre> "…"`.'
+        'type déclare : `debussy card write --id N --kind <genre> "…"` ; lire les issues d\'un groupe du board : '
+        f"`debussy card issues --board {board} --group <groupe>`, et armer une carte d'une issue : "
+        f"`debussy card arm --board {board} --group <groupe> --issue N`."
     )
+
+
+def _armed(c: CardEntry) -> list[str]:
+    """The issue a card was armed from, for its orchestrator: where it is, how to read it."""
+    if not c.issue:
+        return []
+    repository, _, number = c.issue.partition("#")
+    return ["", f"Elle est armée depuis l'issue {c.issue} ({issue_url(c.issue)}) : `gh issue view {number} --repo {repository}`."]

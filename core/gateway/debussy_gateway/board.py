@@ -12,6 +12,8 @@ PUT    /boards/{id}/definition       {text}  the definition replaced, checked wh
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
+DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
 for a state it does not declare; 409 UNREADABLE while its definition no longer reads)."""
@@ -23,7 +25,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, NewBoard
+from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, GroupIssues, IssueGroups, NewBoard
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -67,5 +69,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/clone", response_model=CloneView)
     def make_clone(id: str) -> CloneView:
         return bricks().boards.clone(id, DIRECTOR)
+
+    @r.put("/{id}/groups", response_model=IssueGroups)
+    def set_issue_group(id: str, body: GroupIssues) -> IssueGroups:
+        return bricks().boards.group(id, body, DIRECTOR)
+
+    @r.delete("/{id}/groups/{group}", response_model=IssueGroups)
+    def remove_issue_group(id: str, group: str) -> IssueGroups:
+        return bricks().boards.ungroup(id, group, DIRECTOR)
 
     return r

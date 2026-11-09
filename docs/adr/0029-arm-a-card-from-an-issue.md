@@ -1,0 +1,86 @@
+# ADR 0029 — Armer une carte depuis une issue : le board déclare ses groupes d'issues, la carte garde l'issue d'où elle vient
+
+**Statut** : proposé (2026-11-09), en attente de la confirmation du Directeur. Vient de sa demande : « qu'un board ait la possibilité
+de définir d'aller armer une carte depuis un groupe d'issues […] une nouvelle modale d'armement capable d'aller chercher des issues
+(GitHub) selon des critères définis (assignee, statut, milestone) et de la sélectionner pour en faire une carte qui rentre dans le
+processus ». Revu le même jour avec lui : « on sélectionne une issue à la fois », « le dépôt se définit au niveau de l'instance, les
+filtres se définissent dans le ledger du board », plusieurs groupes, l'assigné au registre.
+
+## Le contexte
+
+En `v5`, une carte ne naît que de la main du Directeur ou d'une session (`debussy card create`, « Nouvelle carte ») : un titre et un
+brief tapés. Le travail d'un Product est pourtant souvent déjà écrit ailleurs, dans les issues de son dépôt. La v4 avait les
+**Entrées** d'un contexte (`intake.groups` dans `contexts/<id>.json` sur `main`) : les issues ouvertes de son dépôt, assignées à
+quelqu'un, rangées en groupes ; un Go en faisait une idée, puis une carte « armée », et une issue déjà lancée n'était pas relancée.
+Le mot **armer** vient de là. Ses critères étaient codés dans le moteur (un projet GitHub, un statut de projet), et l'issue lancée
+n'était retrouvée qu'en relisant le texte des messages.
+
+## Les décisions
+
+**D1. Un board a des groupes d'issues, réglés à l'avance et gardés par le registre, pas par son fichier.** Le dépôt où il pioche est
+défini au niveau de l'instance : c'est le **dépôt du board** (ADR 0017, A6 : le Product de l'instance, ou celui que son fichier
+nomme). Les groupes et leurs filtres sont ceux de la machine, comme le chemin du clone : une table `board_issue_groups`, réglée depuis
+la configuration du board (console), `debussy board group|ungroup` ou `PUT /boards/{id}/groups`, `DELETE /boards/{id}/groups/{g}` ;
+rien n'est commité dans l'instance. Un groupe a un id (un mot), un libellé, et ses filtres, les trois que `gh issue list` sait
+appliquer :
+
+    state      open | closed | all (défaut : open)
+    assignee   un login GitHub, ou @me (celui sous lequel gh est connecté) ; @me par défaut ; vide : n'importe qui
+    milestone  le titre d'un milestone ; vide : n'importe lequel
+
+Un board en a zéro, un ou plusieurs, dans l'ordre où ils ont été posés ; le premier est le défaut. Un `[[issues]]` écrit dans son
+fichier est refusé (clé inconnue). Les filtres, en mots (« ouvertes · assignées à vous (@me) · milestone « v5 » »), sont calculés par
+la brique Board et portés par sa vue (`IssueGroupView.criteria`) : la console et le CLI les montrent sans les recomposer ; le master
+du board les apprend dans son premier message.
+
+**D2. GitHub est lu par `gh`, connecté sur la machine ; Debussy ne garde ni jeton ni issue.** Comme pour le compte Claude Code
+(ADR 0020), l'outil de la machine porte l'identité : `gh issue list --repo <dépôt> --state … [--assignee …] [--milestone …] --json …`,
+100 issues au plus, les plus récentes d'abord (l'ordre de `gh`). La lecture est un verbe à part (`Boards.issues`), faite verrou
+relâché, quand la console ou le CLI la demande, jamais à chaque tic ; rien n'en est gardé au registre. Un `gh` absent ou muet est
+NOT_FOUND (`GITHUB`) ; un `gh` qui répond une erreur (non connecté, dépôt illisible, milestone inconnu) est REFUSED (`GITHUB`, 409,
+sortie 3), avec ce qu'il a dit. `DEBUSSY_GH` nomme l'exécutable (défaut : `gh`).
+
+**D3. Armer, c'est créer une carte depuis une issue d'un groupe de son board.** `Cards.arm(Arm(board, group, issue, type))`
+(`debussy card arm`, `POST /cards/arm`) relit le groupe sur GitHub : l'issue doit y être encore (sinon refusé, `NOT_IN_GROUP` :
+fermée, réassignée ?). Le titre de l'issue devient celui de la carte (sur une ligne, coupé à 120 caractères), son texte devient le
+brief ; la carte naît ensuite comme toute carte de son board (son premier état, le type choisi ou le premier, son orchestrateur
+démarré si son type en donne un), et son journal dit qui l'a créée.
+
+**D4. La carte garde l'issue d'où elle vient, et une issue n'arme qu'une carte non archivée.** Une colonne `cards.issue`
+(`owner/name#12`), fixée à la création comme le board et le type ; vide pour une carte qui n'est pas armée. Armer une issue qui a déjà
+une carte non archivée est refusé (`ARMED`, avec son numéro) ; une fois cette carte archivée, l'issue peut en armer une autre. La vue
+d'une carte porte l'issue et son adresse (`issue`, `issue_url`), et son orchestrateur l'apprend dans son premier message, avec la
+commande pour la lire (`gh issue view`). La lecture d'un groupe dit, pour chaque issue, la carte qu'elle a armée (`Cards.armable`) :
+c'est la brique Carte qui le calcule, au-dessus de Board (ADR 0016).
+
+**D5. Dans la console, on choisit une issue à la fois, et on la voit avant de l'armer** (le Directeur, 2026-11-09, sur prototype :
+« approche B », parmi trois). La configuration du board montre ses groupes en tableau, au-dessus de sa définition (groupe, statuts,
+assigné, milestone), et une ligne de champs en dessous en pose un ou change celui que « Modifier » remplit ; « Retirer » l'enlève. Sur
+la page de ses cartes, « Armer depuis une issue » ouvre une modale à deux volets. À gauche, les groupes (au choix s'il y en a
+plusieurs) et leurs filtres en mots, puis les issues du groupe, lues à l'ouverture (et sur « Relire ») ; une issue déjà armée montre sa
+carte et ne se choisit pas. À droite, l'issue choisie : ses étiquettes, ses assignés, son milestone, son texte, son lien, et un seul
+bouton, « Armer #N ». Le Directeur n'y choisit pas le type : la carte prend le premier type du board (une session peut en nommer un
+autre, `debussy card arm --type`). La page d'une carte armée montre son issue, un lien vers GitHub.
+
+**Question ouverte.** Le Directeur voudrait que le type soit « choisi par l'orchestrateur » ; mais le type est fixé à la création et
+c'est lui qui donne l'orchestrateur (ADR 0022). Il faudrait un type qui change après la création, à trancher dans un amendement de
+l'ADR 0022.
+
+## Ce qui change dans le registre
+
+Une colonne `cards.issue` (l'issue d'où la carte est armée ; vide sinon) et un index sur elle ; une table `board_issue_groups` (le
+board, l'id du groupe, son libellé, ses filtres).
+
+## Options écartées
+
+- **Des filtres tapés dans la modale** plutôt que réglés à l'avance : deux armements du même board ne liraient pas les mêmes issues.
+  Une recherche dans un groupe reviendra si un groupe devient trop grand pour se parcourir.
+- **Les groupes dans le fichier du board** (`[[issues]]`, la première version) : l'assigné est celui de la machine (qui pioche), pas
+  de l'instance ; le Directeur les veut au registre, non commités.
+- **Un jeton GitHub gardé par Debussy** (l'API REST par la bibliothèque standard) : une identité de plus à garder et à renouveler,
+  quand `gh` est déjà là pour les sessions.
+- **Une brique ou une extension « GitHub »** : un seul utilisateur, le board, pour une lecture ; elle viendra avec un deuxième.
+- **L'issue seulement dans le brief** : retrouver la carte d'une issue reviendrait à chercher dans du texte libre, comme la v4.
+- **Le statut d'un projet GitHub** comme critère (la v4) : il demande GraphQL et le scope `read:project` ; le statut ouvert / fermé
+  de l'issue suffit au premier usage. Les étiquettes (`labels`) suivront le même chemin si un board en a besoin.
+- **Fermer ou commenter l'issue depuis Debussy** : rien n'est écrit sur GitHub ; l'orchestrateur le fait s'il le faut, avec `gh`.

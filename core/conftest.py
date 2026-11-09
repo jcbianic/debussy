@@ -11,11 +11,11 @@ import pytest
 
 from debussy import account, instance
 from debussy.agent import Agents
-from debussy.board import BoardFiles, Boards
+from debussy.board import BoardFiles, Boards, Issue, IssueGroup
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
-from debussy.kernel.errors import not_found
+from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
@@ -47,7 +47,9 @@ class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.agents`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
-    `world.claude(...)` sets). `world.store` is the brick's store, only for what `Sessions.trail` cannot show (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
+    `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
+    what it was asked, `world.github_down` why it refuses). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
+    (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()
@@ -70,6 +72,9 @@ class World:
         self.agents = Agents(ledger, self.sessions, clock=clock)
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
+        self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
+        self.github_asked: list[tuple[str, IssueGroup]] = []
+        self.github_down = ""  # why GitHub refuses ("": it answers)
         self.boards = Boards(
             ledger,
             self.sessions,
@@ -81,6 +86,7 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
             cards=commands_on_board,
+            github=self._github,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -123,6 +129,12 @@ class World:
 
     def claude_said(self):
         return json.loads(self._claude_state.read_text())
+
+    def _github(self, repository, group):
+        if self.github_down:
+            raise refused("GITHUB", self.github_down)
+        self.github_asked.append((repository, group))
+        return tuple(self.on_github.get(repository, []))
 
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
