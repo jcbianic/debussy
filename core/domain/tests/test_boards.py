@@ -16,6 +16,8 @@ from debussy.board import (
     IssueGroup,
     MoveView,
     NewBoard,
+    NewType,
+    RetypeView,
     Synced,
     wire,
 )
@@ -272,18 +274,18 @@ instructions = "Fais avancer la carte."
 
 
 def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world):
-    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nlate = 30\n')
-    assert [(s.id, s.end) for s in b.states] == [("a", False), ("z", True)]
+    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nlate = 30\n')
+    assert [(s.id, s.end) for s in b.states] == [("a", ""), ("z", "success")]
     assert (b.activity.first, b.activity.late) == ("awaits", 30)
     assert (world.define("b", TWO).activity.first, world.boards.get("b").board.activity.late) == ("awaits", 0)
 
 
 def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
     world.define(
-        "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nfirst = "failed"\nlate = 30\n'
+        "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nfirst = "failed"\nlate = 30\n'
     )
     rules = world.boards.rules("fin")
-    assert [(s.id, s.end) for s in rules.cards.states] == [("a", False), ("z", True)]  # the card cycle's
+    assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
     assert (rules.activity.first, rules.activity.late) == ("failed", 30)  # the board's, for each of its cycles
     world.define("b", TWO)
     assert (world.boards.rules("b").activity.first, world.boards.rules("b").activity.late) == ("awaits", 0)
@@ -303,7 +305,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     )
     assert t.orchestrator is not None and (t.orchestrator.model, t.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
     plain = world.define("b", TWO).types
-    assert [(y.id, y.label, y.orchestrator) for y in plain] == [("card", "Carte", None)]  # no type declared: the implicit one
+    assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
 
 def test_a_board_judges_a_cards_artifacts_and_decisions(world):
@@ -321,10 +323,10 @@ def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     cards.admit(Facts("framing", {"framing": 2}, {"framing": ("go", 3)}), "build")
 
 
-def test_a_cards_type_is_its_own_or_its_boards_first_once_the_board_no_longer_declares_it(world):
+def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board_no_longer_declares_it(world):
     world.define("b", TWO + '[[types]]\nid = "idea"\n[[types]]\nid = "fix"\nlabel = "Correction"\n')
     cards = world.boards.rules("b").cards
-    assert [cards.type_of(Facts(type=t)).id for t in ("fix", "", "gone")] == ["fix", "idea", "idea"]
+    assert [cards.type_of(Facts(type=t)).id for t in ("fix", "", "gone")] == ["fix", "idea", ""]  # gone: off its type
     assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
@@ -840,3 +842,44 @@ def test_the_master_is_told_the_boards_issue_groups_and_how_to_arm_a_card(world)
     first = world.sessions.get("master-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
     assert "debussy card arm --board b --group <groupe> --issue N" in first
+
+
+def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):
+    world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
+    assert kind_of(lambda: world.boards.rules("nu").cards.type()) == (Kind.REFUSED, "NO_TYPE")
+    told = world.boards.ask_type("nu", NewType(id=" analyse ", label="Analyse", brief="Une question."))
+    assert (told.outcome, told.name) == ("started", "master-nu")
+    assert (
+        "Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)" in world.sessions.get("master-nu").messages[0].body
+    )
+    world.define("b", TWO + '[[types]]\nid = "carte"\n')
+    assert kind_of(lambda: world.boards.ask_type("b", NewType(id="carte"))) == (Kind.REFUSED, "EXISTS")
+    assert kind_of(lambda: world.boards.ask_type("b", NewType(id="Deux mots"))) == (Kind.INVALID, "STATE")
+
+
+def test_a_boards_rules_judge_a_cards_path_type_and_outcome(world):
+    world.define(
+        "b",
+        '[board]\nname = "B"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n'
+        '[[types]]\nid = "carte"\n[[types]]\nid = "vite"\nlabel = "Vite"\nstates = ["done"]\n',
+    )
+    cards = world.boards.rules("b").cards
+    assert (cards.type("vite").states, cards.type("vite").birth, cards.type().birth) == (["done"], "done", "todo")
+    assert cards.retypes(Facts("todo", type="carte")) == [
+        RetypeView(
+            type="vite",
+            label="Vite",
+            refused="une carte « Vite » ne passe pas par todo : depuis todo, une carte peut devenir aucun autre type",
+        )
+    ]
+    assert cards.retype(Facts("done", type="carte"), "vite").id == "vite"
+    assert (cards.outcome("done"), cards.outcome("todo")) == ("success", "")
+    assert (
+        cards.on_path(Facts("todo", type="carte")),
+        cards.on_path(Facts("todo", type="vite")),
+        cards.on_path(Facts("todo", type="x")),
+    ) == (
+        True,
+        False,
+        False,
+    )

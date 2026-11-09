@@ -10,6 +10,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
@@ -25,7 +26,18 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, GroupIssues, IssueGroups, NewBoard
+from debussy.board import (
+    BoardDetail,
+    BoardListing,
+    BoardView,
+    CloneView,
+    Designate,
+    FileView,
+    GroupIssues,
+    IssueGroups,
+    NewBoard,
+    NewType,
+)
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -61,6 +73,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Text) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    @r.post("/{id}/types", response_model=Told)
+    def ask_type(id: str, body: NewType) -> Told:
+        return bricks().boards.ask_type(id, body, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:
