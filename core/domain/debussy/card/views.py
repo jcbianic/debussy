@@ -141,6 +141,21 @@ class Written(View):
     why: str = ""
 
 
+class Comment(BaseModel):
+    """A comment on a capture deposited on a card (its line in the journal)."""
+
+    artifact: int
+    text: str = Field(min_length=1)
+
+
+class Commented(View):
+    """A comment written in the journal, and what telling the card's orchestrator came to (as `Answered`)."""
+
+    text: str
+    told: str = ""
+    why: str = ""
+
+
 class Decide(BaseModel):
     """A decision taken on a card: a decision its board declares, one of its options, and a note (that option may ask for one)."""
 
@@ -177,18 +192,47 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
+class CommentView(View):
+    """A comment on a capture: its text, when and by whom."""
+
+    text: str
+    at: str
+    actor: str
+    actor_name: str
+
+
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with, when and by whom; a questionnaire's questions, each with its last answer."""
+    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
+    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
 
     id: int
     type: str
     label: str
     name: str
+    url: str = ""
     at: str
     actor: str
     actor_name: str = ""
     questions: list[QuestionView] = []
+    plan: bool = False
+    key: str = ""
+    config: str = ""
+    side: str = ""
+    ref: str = ""
+    comments: list[CommentView] = []
+
+
+class ProofView(View):
+    """What a proof plan asks, for one key in one config, and what a version holds of it: the key's label and what to expect of the
+    capture, its config (`axis=value,…`), the last capture of each side (None: missing)."""
+
+    key: str
+    label: str
+    expect: str
+    config: str = ""
+    before: ArtifactView | None = None
+    after: ArtifactView | None = None
 
 
 class DecisionTaken(View):
@@ -213,6 +257,7 @@ class VersionView(View):
     n: int
     deposits: list[ArtifactView]
     decision: DecisionTaken | None = None
+    proofs: list[ProofView] = []  # captures: what the plan in force asks, each with its two sides (a missing side is None)
 
 
 class ArtifactsOfType(View):
@@ -293,6 +338,23 @@ class ArtifactFile(View):
     name: str
 
 
+class LinkState(View):
+    """What GitHub says now of the link deposited at line `id` of a card's journal (`Cards.links`): `state` open, merged or closed, `title`
+    its title, both empty when it cannot be said (not a pull request, no `gh`); `pull` whether the link is a pull request of GitHub, said
+    by the board's rule, `gh` or not."""
+
+    id: int
+    pull: bool = False
+    state: str = ""
+    title: str = ""
+
+
+class CardLinks(View):
+    """The links deposited on a card, each with what GitHub says of it now (`Cards.links`)."""
+
+    links: list[LinkState]
+
+
 class DepositCount(View):
     """A type of artifact the card's type declares, and how many files of it were deposited on the card (0: none yet)."""
 
@@ -317,6 +379,7 @@ class CardActivity(View):
     deposited: list[DepositCount] = []
     progress: str = ""
     progress_at: str = ""
+    turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
 
 
 class CardDetail(View):
@@ -344,6 +407,28 @@ class CardDetail(View):
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
+
+
+class CardChange(View):
+    """A file one of the card's sessions changed (the session's own `ChangeView`, said with its session): its lines added and removed,
+    the run that touched it last, and its diff."""
+
+    session: str
+    session_name: str
+    path: str
+    kind: Literal["edit", "write"]
+    added: int
+    removed: int
+    run: int
+    diff: list[str]
+
+
+class CardDiff(View):
+    """What a card's sessions changed (`Cards.diff`): the files of its agents' sessions, of those it owns directly and of what they
+    delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
+
+    card: int
+    files: list[CardChange] = []
 
 
 class CardListing(View):
@@ -393,10 +478,27 @@ class CardColumn(View):
     count: int = 0  # the cards at its states
 
 
+class TurnsView(View):
+    """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+
+    capacity: int = 0
+    active: list[int] = []
+    queue: list[int] = []
+
+
+class Released(View):
+    """What the engine's pass did for the cards in line: those it started, by number."""
+
+    started: list[int] = []
+
+
 class CardsOnBoard(View):
-    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none)."""
+    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
+    works and who waits for a place, among the cards read."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits

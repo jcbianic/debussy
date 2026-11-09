@@ -1,5 +1,6 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), and its
+// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), its capacity
+// held against its cards (who works, who waits) and set a card at a time, and its
 // acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail). The board's cards page
 // speaks to the gateway only through here; its configuration, through useBoardConfig.
 export function useBoard(id: Ref<string>) {
@@ -12,6 +13,12 @@ export function useBoard(id: Ref<string>) {
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
+  const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [] });
+  const awaiting = computed(() => boardAwaiting(cards.data.value));
+  const inLine = computed(() => boardInLine(cards.data.value));
+  const capacitating = useAct();
+  /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
+  const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -59,7 +66,7 @@ export function useBoard(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return {
-    ready, data, error, columns, strays, count, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType,
   };
 }

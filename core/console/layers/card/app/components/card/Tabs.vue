@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A card's tabs, by category: its types of artifact as its board files them (a count each, a dot when a decision awaits on it or a
-// question is open), then what every card has, its journal. The page says which is open; a click asks for another.
+// question is open), then what every card has: its diff (the files its sessions changed) and its journal. The page says which is open; a click asks for another.
 import type { CardGroup } from "../../utils/cards";
 
-defineProps<{ groups: readonly CardGroup[]; active: string; journal: number }>();
+defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null }>();
+const TAB_ICONS: Record<string, string> = { questionnaire: "i-lucide-list-checks", link: "i-lucide-link" };
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
@@ -17,7 +18,7 @@ const emit = defineEmits<{ select: [id: string] }>();
             type="button" role="tab" class="card-tab" :aria-selected="active === t.type" :data-empty="!t.count || undefined"
             :data-test="`card-tab-${t.type}`" @click="emit('select', t.type)"
           >
-            <UIcon :name="t.form === 'questionnaire' ? 'i-lucide-list-checks' : 'i-lucide-file-text'" />
+            <UIcon :name="TAB_ICONS[t.form] ?? 'i-lucide-file-text'" />
             <span class="card-tab__label">{{ t.label }}</span>
             <span v-if="t.awaited || t.open" class="card-tab__dot" :title="t.awaited ? 'Une décision attend' : `${t.open} question(s) ouverte(s)`" />
             <span class="card-tab__count num">{{ t.count }}</span>
@@ -28,6 +29,11 @@ const emit = defineEmits<{ select: [id: string] }>();
     <div class="card-tabs__group">
       <p class="card-tabs__label">La carte</p>
       <ul role="tablist">
+        <li>
+          <button type="button" role="tab" class="card-tab" :aria-selected="active === 'diff'" :data-empty="!diff || undefined" data-test="card-tab-diff" @click="emit('select', 'diff')">
+            <UIcon name="i-lucide-git-compare" /><span class="card-tab__label">Diff</span><span v-if="diff != null" class="card-tab__count num">{{ diff }}</span>
+          </button>
+        </li>
         <li>
           <button type="button" role="tab" class="card-tab" :aria-selected="active === 'journal'" data-test="card-tab-journal" @click="emit('select', 'journal')">
             <UIcon name="i-lucide-scroll-text" /><span class="card-tab__label">Journal</span><span class="card-tab__count num">{{ journal }}</span>

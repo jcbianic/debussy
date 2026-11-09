@@ -37,11 +37,12 @@ class Debussy:
     instance: instance.Keeper
     account: account.Accounts
 
-    def sweep(self) -> dict[str, session.Swept | board.Synced | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. An agent and a card have none yet."""
+    def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
+        """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
         return {
             "sessions": self.sessions.sweep(),
             "boards": self.boards.sync(),
+            "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "quota": self.account.sample(),
         }
@@ -59,7 +60,7 @@ def build(settings: Settings | None = None) -> Debussy:
         boards=boards,
         cards=card.wire(ledger, s, sessions, agents, boards),
         host=host.wire(ledger, s),
-        instance=instance.wire(s, sessions, agents),
+        instance=instance.wire(ledger, s, sessions, agents),
         account=account.wire(ledger, s, sessions),
     )
 

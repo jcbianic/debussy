@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  accountExpectedSaid, accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, accountTone, quotaPct, quotaResets, quotaSeen, quotaSeries,
+  accountExpectedSaid, accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
   quotaShort, type Account, type AccountQuotaHistory, type AccountQuotaWindow,
 } from "./account.ts";
 
@@ -33,7 +33,7 @@ test("the facts name the plan and the provider, and leave out what Claude Code d
   assert.deepEqual(raw.map((f) => f.value), ["galactic", "elsewhere", "2027-01-01"]);
 });
 
-const win = (o: Partial<AccountQuotaWindow>): AccountQuotaWindow => ({ kind: "seven_day", used: 0.5, resets_at: "", status: "allowed", reset: false, level: "ok", ...o });
+const win = (o: Partial<AccountQuotaWindow>): AccountQuotaWindow => ({ kind: "seven_day", used: 0.5, resets_at: "", status: "allowed", reset: false, level: "ok", target: null, pace: "unknown", ...o });
 const NOW = Date.parse("2026-11-09T10:00:00Z");
 
 test("a window is named short and in words, its share and its level", () => {
@@ -81,4 +81,11 @@ test("the history says its step and since when, or that it holds nothing yet", (
   const h = history({ period: "7d", step: 1800, since: "2026-11-09T08:12:00Z", series: [{ kind: "seven_day", points: [] }] });
   assert.equal(quotaHistoryStatus(h), "Au plus un point toutes les 30 min, depuis le 9 nov., 08:12 (UTC).");
   assert.match(quotaHistoryStatus({ ...h, step: 3600 }), /toutes les heures/);
+});
+
+test("a window is said against its target, and nothing without one", () => {
+  assert.equal(quotaPace(win({ target: 0.5, pace: "above" })), "au-dessus de la cible (cible 50 %)");
+  assert.equal(quotaPace(win({ target: 0.5, pace: "below" })), "en dessous de la cible (cible 50 %)");
+  assert.equal(quotaPace(win({ target: 0.5, pace: "on" })), "dans la cible (cible 50 %)");
+  assert.equal(quotaPace(win({})), "");
 });

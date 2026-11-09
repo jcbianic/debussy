@@ -13,6 +13,7 @@
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
@@ -56,6 +57,7 @@ from debussy.board.views import (
     BoardDetail,
     BoardListing,
     BoardView,
+    CapacityView,
     Checked,
     CloneView,
     FileView,
@@ -67,6 +69,7 @@ from debussy.board.views import (
     NewBoard,
     NewType,
     Pending,
+    SetCapacity,
     Synced,
     Unloaded,
 )
@@ -123,17 +126,20 @@ class Boards:
         remote: Callable[[str], str] = clones.github,
         cards: Callable[[str], str] = lambda board: "",
         github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
+        pulls: Callable[[str], d.Pull | None] | None = None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
         what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
-        root); `github`: the issues of a group in a repository, read on GitHub (default: `github.Gh().issues`, the `gh` of this machine)."""
+        root); `github`: the issues of a group in a repository, read on GitHub
+        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._cards = cards
-        self._github = github or Gh().issues
+        gh = Gh()
+        self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -179,7 +185,7 @@ class Boards:
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id))
+            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id))
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
@@ -226,6 +232,20 @@ class Boards:
             self._store.designate(id, p)
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
+
+    def set_capacity(self, key: str, req: SetCapacity, caller: Caller = DIRECTOR) -> CapacityView:
+        """How many of the board's cards may work at once: 0 lifts the limit. Kept by the ledger, the machine's, not the file's: the
+        Director changes it often, from the board."""
+        del caller  # a setting of this machine, not of the instance's history: nothing keeps who set it
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            self._store.set_capacity(id, req.value)
+        return CapacityView(board=id, capacity=req.value)
+
+    def capacity(self, key: str) -> int:
+        """How many of the board's cards may work at once; 0: no limit. What the Card brick holds its cards to."""
+        with self._lock:
+            return self._store.capacity(self._need(key).id)
 
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
@@ -393,6 +413,19 @@ class Boards:
             board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
         )
 
+    @staticmethod
+    def is_pull(url: str) -> bool:
+        """Whether `url` is a pull request of GitHub (`board.model.is_pull`): a link says it, and the console draws it as one."""
+        return d.is_pull(url)
+
+    def pull(self, url: str) -> d.Pull | None:
+        """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
+        of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
+        try:
+            return self._pulls(url)
+        except DomainError:
+            return None
+
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
         released), else the instance's repository."""
@@ -412,7 +445,10 @@ class Boards:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`: its issue groups, which the ledger keeps)."""
         problem = _problem(b.definition)
-        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product, groups)
+        capacity = self._store.capacity(b.id)
+        if problem:
+            return BoardView.unreadable(b, problem, names, capacity)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""

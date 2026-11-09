@@ -17,8 +17,11 @@ its verbs:
                                 stopped, its agents stay its own
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
                                 state free to change again; the journal says who and why
-  deposit(key, type, file, caller)   a file deposited on the card, of a type its board declares: kept in the media, written in the journal
+  deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
+                                board declares: a file is kept in the media, a link's address stays in its journal line
+  links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
+  comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its orchestrator
   answer(key, req, caller)      an answer to a question of a questionnaire deposited on the card, written in the journal and told to
                                 its orchestrator; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
@@ -27,15 +30,19 @@ its verbs:
   relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
+                                and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
+  sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
+                                place (its capacity, `Boards.capacity`; none: no limit)
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
-                                and what it is doing now (its activity, ADR 0023)
 
 The core gives a state no meaning (`model`): a card's board does, by its rules (`Boards.rules`, its active definition read once a
 verb). A card on a board is born in the board's first state and enters another only when its board admits it (`rules.cards.admit`: a
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
-reads its board's end states and how the board weighs it (`rules.activity`). Its orchestrator works where its board says
+reads its board's end states and how the board weighs it (`rules.activity`). A board's capacity is how many of its cards work at once: a card whose
+orchestrator works holds a place until its end state or its archiving; a card born when the board is full is written whole but its
+orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its orchestrator works where its board says
 (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every line of a journal is written and read
 through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
 decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other bricks wired on the same
@@ -47,12 +54,15 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
     DIRECTOR_ONLY,
     FAILED,
+    ArtifactTypeView,
     Boards,
     CardTypeView,
     DecisionView,
@@ -79,23 +89,31 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     CardActivity,
+    CardChange,
     CardColumn,
     CardDetail,
+    CardDiff,
+    CardLinks,
     CardListing,
     CardsAtState,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     DepositCount,
     JournalLine,
     JournalPage,
+    LinkState,
     NewCard,
     PlacedCard,
+    Released,
+    TurnsView,
     Write,
     Written,
 )
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
@@ -193,22 +211,40 @@ class Cards:
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
-    def deposit(self, key: str, type: str, file: Path, caller: Caller = DIRECTOR) -> ArtifactView:
-        """One file deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file], caller)[0]
+    def deposit(
+        self, key: str, type: str, file: Path | None = None, caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+    ) -> ArtifactView:
+        """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title)[0]
 
-    def deposit_set(self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR) -> list[ArtifactView]:
-        """`files` deposited together on the card as artifacts of `type`, which its board declares: one version of that type. Each is
-        copied into the media (with the lock released), then all are written in the journal, or none. A deposit replaces nothing; the
-        last version of a type is the one the card shows. A questionnaire is read and checked first: its questions go into its line."""
-        if not files:
-            raise invalid("FILE", "aucun fichier à déposer")
+    def deposit_set(
+        self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+    ) -> list[ArtifactView]:
+        """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
+        The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
+        the address), the other forms files. Each file is copied into the media (with the lock released), then all are written in the
+        journal, or none. A deposit replaces nothing; the last version of a type is the one the card shows. A questionnaire is read and
+        checked first: its questions go into its line."""
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
+        if a.form == "link":
+            if files or not url.strip():
+                raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
+            address = _checked_url(url)
+            with self._lock, self._store.transaction():
+                c = self._live(key)
+                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8])
+                e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
+            return j.artifacts([e], Words(types=(a,)), self._names([caller]))
+        if url.strip() or title.strip():
+            raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
+        if not files:
+            raise invalid("FILE", "aucun fichier à déposer")
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        plans, shots = self._captures(a, files)
         names: list[str] = []
         try:
             for f in files:
@@ -217,7 +253,11 @@ class Cards:
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 lines = [
-                    self._store.write(j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token), c.state))
+                    self._store.write(
+                        j.deposit(
+                            c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f)), c.state
+                        )
+                    )
                     for f, n, q in zip(files, names, asked, strict=True)
                 ]
         except BaseException:
@@ -225,6 +265,58 @@ class Cards:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
+        """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
+        is told its plan or its capture, and is checked to be an image. Of another form, nothing."""
+        if a.form != "captures":
+            return {}, {}
+        names = [f.name for f in files]
+        if len(set(names)) < len(names):
+            raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
+        toml = [f for f in files if f.suffix == ".toml"]
+        if len(toml) != 1:
+            raise invalid(
+                "MANIFEST",
+                f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste (le plan et ses captures), et les images",
+            )
+        m = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        by = {f.name: f for f in files}
+        shots = {by[n]: s for n, s in m.shots}
+        for f in shots:
+            if not d.is_image(_head(f)):
+                raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        return {toml[0]: m.plan}, shots
+
+    def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
+        """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
+        orchestrator, unless it commented itself. A comment moves nothing."""
+        text = req.text.strip()
+        if len(text) > d.TEXT_MAX:
+            raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._store.entry(c.id, req.artifact)
+            if e is None or e.kind != "artifact" or j.deposited(e).shot is None:
+                raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {req.artifact}")
+            self._store.write(j.commented(c.id, self._clock(), caller, text, req.artifact, c.state))
+        told, why = self._tell_orchestrator(c, f"Commentaire sur une capture de ta carte {c.id} « {c.title} » ({e.text}) :\n{text}", caller)
+        return Commented(text=text, told=told, why=why)
+
+    def links(self, key: str) -> CardLinks:
+        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
+        GitHub says now of it, read on demand with the lock released (`Boards.pull`): a link it cannot say anything of (not a pull
+        request, no `gh`) comes with no state. The state is not kept: it would go stale."""
+        with self._lock:
+            c = self._need(key)
+            lines = self._store.journal(c.id)
+        deposits = [(e.id or 0, x) for e in lines if e.kind == "artifact" and (x := j.deposited(e)).url]
+        last = {x.type: n for n, x in deposits}
+        links = []
+        for n, x in deposits:
+            p = self._boards.pull(x.url) if last[x.type] == n else None
+            links.append(LinkState(id=n, pull=self._boards.is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+        return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
@@ -296,7 +388,12 @@ class Cards:
             c = self._need(key)
         if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
             return self._agents.tell(AgentTell(name=orchestrator.key, text=text), caller)
-        o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
+        rules = self._boards.rules(c.board) if c.board else None
+        o = rules.cards.orchestration(c.type) if rules else None
+        if rules is not None and (rank := self._line(c.board, rules)[0].rank(c.id)):
+            raise refused(
+                "QUEUED", f"carte {c.id} : elle attend son tour (n° {rank}), son orchestrateur part dès qu'une place se libère sur le board"
+            )
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
@@ -337,7 +434,8 @@ class Cards:
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
-        doing = self._activity(c, journal, sessions, orchestrator, rules, t, awaited, said[-1] if said else None, now)
+        turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
+        doing = self._activity(c, journal, sessions, orchestrator, rules, t, awaited, said[-1] if said else None, now, turn)
         return CardDetail(
             card=CardView.of(c, names),
             activity=doing,
@@ -359,6 +457,24 @@ class Cards:
             waited=j.waited(journal, w),
         )
 
+    def diff(self, key: str) -> CardDiff:
+        """What the card's sessions changed: the files each one's trace says (its agents' sessions, those it owns directly, and what they
+        delegated, at any depth), the oldest session first. Read apart from `get`: a trace reads streams and asks `git`, with the lock released."""
+        with self._lock:
+            c = self._need(key)
+            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
+        found = list(level)
+        while any(s.sub_sessions for s in level):
+            level = self._sessions.find(owners=[f"session:{s.id}" for s in level if s.sub_sessions], archived=None)
+            found += level
+        files = [
+            CardChange(session=s.id, session_name=s.name, **ch.model_dump())
+            for s in sorted({s.id: s for s in found}.values(), key=lambda s: s.started_at)
+            for ch in self._sessions.trace(s.id).changes
+        ]
+        return CardDiff(card=c.id, files=files)
+
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
         with self._lock:
@@ -366,7 +482,9 @@ class Cards:
             e = self._store.entry(c.id, int(n)) if n.isdigit() else None
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
-        path = self._media.path(c.id, j.deposited(e).file)
+        if not (file := j.deposited(e).file):
+            raise not_found("ARTIFACT", f"carte {c.id} : l'artefact {n} est un lien, pas un fichier")
+        path = self._media.path(c.id, file)
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=e.text)
@@ -405,6 +523,7 @@ class Cards:
         are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
         the ledger alone: the console polls it."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
+        capacity = self._boards.capacity(board)
         with self._lock:
             found = self._store.listed(board=board, limit=500)
             total = self._store.counted(board=board)
@@ -418,6 +537,7 @@ class Cards:
         owned = {
             o: sorted([*(s for s in direct if s.owner == o), *agents[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners
         }
+        turns = self._turns(capacity, rules, found, agents)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         placed = {
@@ -433,6 +553,7 @@ class Cards:
                     awaited[c.id],
                     said.get(c.id),
                     now,
+                    turns.rank(c.id),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -458,7 +579,25 @@ class Cards:
             for col in rules.columns
         ]
         strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total)
+        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown)
+
+    def sweep(self) -> Released:
+        """The engine's pass over the cards in line: on each board with a place left, the oldest cards that wait are started, each as the
+        orchestrator its board's rules give it. A refusal (the pause) leaves the card in line for the next pass. Idempotent."""
+        started: list[int] = []
+        with self._lock:
+            boards = self._store.boards()
+        for board in boards:
+            try:
+                rules = self._boards.rules(board)
+            except DomainError:  # a board gone or unreadable: its cards wait for it
+                continue
+            turns, cards = self._line(board, rules)
+            for id in turns.starts:
+                if self._start(cards[id], rules, engine("sweep")):
+                    started.append(id)
+        return Released(started=started)
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that await the Director, on every board, the longest wait first: each board's own reading of its
@@ -521,14 +660,44 @@ class Cards:
         """The orchestrator of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
         its brief; with the lock released, once the card is written. A refusal (the pause) leaves it without a session: the first
         message told to it starts it (`tell`)."""
-        o = rules.cards.orchestration(c.type)
-        if o is None:
-            return
-        cwd = self._boards.workdir(c.board)
+        turns, _ = self._line(c.board, rules)
+        if c.id in turns.starts:
+            self._start(c, rules, caller)
+
+    def _start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
+        """The card's orchestrator started on its brief, in the board's workdir; whether it was (a refusal, the pause, is not)."""
+        orchestrator = self._orchestrator(c.id)  # born by a start the pause refused: no session yet
+        if (o := rules.cards.orchestration(c.type)) is None or (orchestrator is not None and orchestrator.current is not None):
+            return False
         try:
-            self._agents.tell(self._address(c, o, cwd), caller)
+            tell = AgentTell(name=orchestrator.key) if orchestrator else self._address(c, o, self._boards.workdir(c.board))
+            self._agents.tell(tell, caller)
         except DomainError:
-            return
+            return False
+        return True
+
+    def _line(self, board: str, rules: Rules) -> tuple[d.Turns, dict[int, CardEntry]]:
+        """The board's capacity held against all its cards that are not at an end state nor archived: who works, who waits, and those
+        cards by number. A read of the ledger: the pass and a birth ask it."""
+        ends = [s.id for s in rules.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+        agents = self._agents.owned_by([f"card:{c.id}" for c in live])
+        return self._turns(self._boards.capacity(board), rules, live, agents), {c.id: c for c in live}
+
+    @staticmethod
+    def _turns(capacity: int, rules: Rules, cards: Sequence[CardEntry], agents: Mapping[str, Any]) -> d.Turns:
+        """`capacity` held against `cards` (`agents`: those each card owns, by owner): a card at an end state or whose type gives no
+        orchestrator holds no place; one whose orchestrator has a session works; the others wait, the oldest first."""
+        ends = {s.id for s in rules.cards.states if s.end}
+        gives: dict[str, bool] = {}
+        active: list[int] = []
+        waiting: list[int] = []
+        for c in sorted(cards, key=lambda c: c.id):
+            if c.state in ends or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
+                continue
+            (active if agents[f"card:{c.id}"].current() is not None else waiting).append(c.id)
+        return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AgentTell:
@@ -567,6 +736,7 @@ class Cards:
         awaited: Sequence[DecisionView],
         said: Entry | None,
         now: str,
+        turn: int = 0,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023), from its state and its board's end states, the decisions it awaits that the Director
         alone takes, its type's orchestrator, its agents' sessions and their trees, and its journal (its deposits, its last progress):
@@ -586,6 +756,7 @@ class Cards:
             orchestrated=type is not None and type.orchestrator is not None,
             orchestrator=orchestrator.status if orchestrator is not None else "",
             active=active,
+            turn=turn,
         )
         rested = (orchestrator.ended_at or orchestrator.started_at) if orchestrator is not None else ""
         since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": orchestrator.started_at if orchestrator else ""}
@@ -601,6 +772,7 @@ class Cards:
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
             progress=said.text if said is not None else "",
             progress_at=said.at if said is not None else "",
+            turn=turn,
         )
 
     def _facts(self, c: CardEntry, journal: Iterable[Entry]) -> Facts:
@@ -660,6 +832,17 @@ class Cards:
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
+def _head(file: Path) -> bytes:
+    """The first bytes of a file, to tell an image."""
+    if not file.is_file():
+        raise not_found("FILE", f"pas de fichier {file}")
+    try:
+        with file.open("rb") as f:
+            return f.read(12)
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
+
+
 def _text(file: Path) -> str:
     """A questionnaire's file, read as text."""
     try:
@@ -668,6 +851,21 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+URL_MAX = 2000  # the longest address of a link
+
+
+def _checked_url(text: str) -> str:
+    """A link's address, trimmed, or refused: https, no blank in it, `URL_MAX` characters at most."""
+    url = text.strip()
+    try:
+        ok = urlsplit(url).scheme == "https" and bool(urlsplit(url).netloc) and not any(c.isspace() for c in url)
+    except ValueError:
+        ok = False
+    if not ok or len(url) > URL_MAX:
+        raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
+    return url
 
 
 def _party(text: str) -> Caller:

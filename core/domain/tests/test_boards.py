@@ -3,10 +3,12 @@ list, tell (its master), sync (the engine's pass over the files), and what the C
 groups read on GitHub)."""
 
 import pytest
+from pydantic import ValidationError
 
 from debussy.agent import Role
 from debussy.board import (
     AUTHOR_ROLE,
+    CAPACITY_MAX,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
     BoardFiles,
@@ -19,7 +21,9 @@ from debussy.board import (
     MoveView,
     NewBoard,
     NewType,
+    Pull,
     RetypeView,
+    SetCapacity,
     Synced,
     wire,
 )
@@ -860,6 +864,44 @@ def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
 
 
+def test_a_pull_request_of_github_is_told_from_any_other_address(world):
+    assert world.boards.is_pull("https://github.com/acme/app/pull/12/files")
+    assert not any(
+        world.boards.is_pull(u)
+        for u in ("https://github.com/acme/app/issues/12", "https://gitlab.com/a/b/pull/1", "http://github.com/a/b/pull/1")
+    )
+
+
+def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
+    assert gh.pull(url) == Pull("merged", "Le tableau")
+    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
+    assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
+    assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
+
+
+def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
+    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN"}'))
+    for url in ["https://example.org/a/b/pull/1", "https://github.com/acme/app/issues/1", "http://github.com/a/b/pull/1", "-h"]:
+        assert gh.pull(url) is None
+    assert not (tmp_path / "args").exists()
+
+
+def test_a_gh_that_fails_on_a_pull_request_is_refused_and_the_board_says_nothing_of_it(world, tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="pas du json")).pull(url)
+    assert (e.value.kind, e.value.why) == (Kind.REFUSED, f"gh pr view {url} : une réponse illisible")
+    with pytest.raises(DomainError):
+        Gh(str(tmp_path / "nowhere")).pull(url)
+    world.on_pulls[url] = Pull("open", "t")
+    assert world.boards.pull(url) == Pull("open", "t")
+    world.github_down = "gh auth login"
+    assert world.boards.pull(url) is None  # a state GitHub cannot give is no error: a link without a state
+
+
 def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     gh = fake_gh(tmp_path, '[{"number": 1, "title": "Un"}]')
@@ -891,6 +933,31 @@ def test_the_master_is_told_the_boards_issue_groups_and_how_to_arm_a_card(world)
     first = world.sessions.get("master-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
     assert "debussy card arm --board b --group <groupe> --issue N" in first
+
+
+# ---- capacity: how many cards work at once, a setting of the machine kept by the ledger
+
+
+def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lifts_it(world):
+    world.define("b", TWO)
+    assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0  # no limit by default
+    assert world.boards.set_capacity("b", SetCapacity(value=3)).capacity == 3
+    assert world.boards.capacity("b") == 3
+    assert world.boards.get("b").board.capacity == 3 and world.boards.list().boards[0].capacity == 3
+    assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3  # an edited definition leaves it
+    assert not (world.folder / "b.toml").read_text().count("capacity")  # no part of its file: the machine's
+    assert world.boards.set_capacity("b", SetCapacity(value=0)).capacity == 0
+    assert world.boards.capacity("b") == 0
+
+
+def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
+    world.define("b", TWO)
+    for value in (-1, CAPACITY_MAX + 1):  # a request malformed is refused before the brick (the edges make it a 422)
+        with pytest.raises(ValidationError):
+            SetCapacity(value=value)
+    assert kind_of(lambda: world.boards.set_capacity("zz", SetCapacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.capacity("b") == 0
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):

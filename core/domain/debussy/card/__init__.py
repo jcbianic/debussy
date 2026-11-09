@@ -10,18 +10,22 @@ another brick, an extension):
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
-    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023)
+    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # a captures version: its manifest, its images
+    cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
+    cards.diff("12")                               # the files its sessions changed (and what they delegated), each with its diff
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
 
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
@@ -51,20 +55,28 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     CardActivity,
+    CardChange,
     CardColumn,
     CardDetail,
+    CardDiff,
+    CardLinks,
     CardListing,
     CardsAtState,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     DecisionTaken,
     DepositCount,
     JournalLine,
     JournalPage,
+    LinkState,
     NewCard,
     PlacedCard,
+    Released,
+    TurnsView,
     Write,
     Written,
 )
@@ -99,21 +111,29 @@ __all__ = [
     "AwaitingCard",
     "AwaitingCards",
     "CardActivity",
+    "CardChange",
     "CardColumn",
     "CardDetail",
+    "CardDiff",
+    "CardLinks",
     "CardListing",
     "CardView",
     "Cards",
     "CardsAtState",
     "CardsOnBoard",
+    "Comment",
+    "Commented",
     "Decide",
     "Decided",
     "DecisionTaken",
     "DepositCount",
     "JournalLine",
     "JournalPage",
+    "LinkState",
     "NewCard",
     "PlacedCard",
+    "Released",
+    "TurnsView",
     "Write",
     "Written",
     "commands_on_board",

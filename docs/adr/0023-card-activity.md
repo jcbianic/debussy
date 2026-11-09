@@ -28,8 +28,8 @@ carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit
 | `awaits` | elle attend une décision que le Directeur seul prend (`by = "director"`) |
 | `failed` | son orchestrateur est en échec ou perdu (`failed`, `lost`) |
 | `running` | une de ses sessions, ou une session de leurs arbres, démarre ou tourne |
-| `queued` | son orchestrateur est retenu par une gate souple (`held`) |
-| `unstarted` | son type lui donne un orchestrateur, elle n'en a pas (la pause l'a refusé à sa création) |
+| `queued` | son orchestrateur est retenu par une gate souple (`held`), ou le board est plein et elle attend son tour (ADR 0034) |
+| `unstarted` | son type lui donne un orchestrateur, elle n'en a pas, et il y a de la place (la pause l'a refusé à sa création) |
 | `idle` | son orchestrateur se repose, rien n'est attendu, elle n'est pas à un état de fin |
 | `manual` | son type ne lui donne pas d'orchestrateur, et rien n'est attendu : elle avance à la main |
 

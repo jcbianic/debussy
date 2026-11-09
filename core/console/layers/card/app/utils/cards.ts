@@ -17,6 +17,8 @@ export type CardAwaiting = Schemas["AwaitingCard"];
 export type CardMove = Schemas["MoveView"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
+/** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
+export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
 export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
@@ -47,6 +49,11 @@ export type CardAnswer = { artifact: number; question: string; option: string; n
 
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
+/** The tab of what the card's sessions changed. */
+export const CARD_DIFF_TAB = "diff";
+/** What a card's sessions changed: the files, each with its diff, the oldest session first. */
+export type CardDiff = Schemas["CardDiff"];
+export type CardChange = Schemas["CardChange"];
 
 /** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
 export function cardDuration(seconds: number): string {
@@ -78,7 +85,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
@@ -182,6 +189,12 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
 
+/** A changed file's path as it is drawn: its name, and the folder it is in. */
+export function cardFileName(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
+}
+
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
@@ -191,8 +204,21 @@ export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|mark
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
 
+/** Whether a text artifact is a diff, drawn with its additions and removals tinted. */
+export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|diff)$/i.test(a.name);
+
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
 
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
+
+/** The states of a card's links, by the line of the journal each is deposited at. */
+export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
+
+const LINK_STATES = new Map([["open", { label: "Ouverte", tone: "ok" }], ["merged", { label: "Fusionnée", tone: "active" }], ["closed", { label: "Fermée", tone: "bad" }]] as const);
+/** How a pull request's state is said and tinted; none for a state GitHub did not give. */
+export const cardLinkState = (state: string) => LINK_STATES.get(state as "open") ?? null;
+
+/** Where a link points, short: its host and path, without the scheme. */
+export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");

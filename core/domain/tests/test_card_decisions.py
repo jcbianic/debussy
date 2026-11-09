@@ -135,7 +135,11 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     assert first.body.startswith("## Le board") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
     args = auto.agent.launches[0][0].args
     assert args[args.index("--append-system-prompt") + 1] == "Fais avancer la carte."  # what it is: its role
-    assert "`debussy card artifact --id 1 --type <type> --file <chemin>`" in first.body and "Verdict de cadrage" in first.body
+    assert (
+        "`debussy card artifact --id 1 --type <type>`" in first.body
+        and "--url <https://…>" in first.body
+        and "Verdict de cadrage" in first.body
+    )
 
 
 def test_a_board_without_an_orchestrator_gives_none_and_a_card_on_no_board_has_none(auto):

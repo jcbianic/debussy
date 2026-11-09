@@ -7,7 +7,7 @@ POST   /cards                                   {title, brief?, board?, state?} 
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
-                                                 why refused
+                                                 why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
@@ -20,9 +20,11 @@ POST   /cards/{id}/type                         {to}  its type becomes `to`, one
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+POST   /cards/{id}/comments                     {artifact, text}  a comment on a capture of it, told to its orchestrator
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
+GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
 POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
@@ -43,9 +45,13 @@ from debussy.card import (
     ArmableIssues,
     AwaitingCards,
     CardDetail,
+    CardDiff,
+    CardLinks,
     CardListing,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     JournalPage,
@@ -112,6 +118,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def get_card(id: str) -> CardDetail:
         return bricks().cards.get(id)
 
+    @r.get("/{id}/diff", response_model=CardDiff)
+    def diff(id: str) -> CardDiff:
+        return bricks().cards.diff(id)
+
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
         return bricks().cards.set_state(id, body.to, DIRECTOR)
@@ -136,10 +146,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def answer_card(id: str, body: Answer) -> Answered:
         return bricks().cards.answer(id, body, DIRECTOR)
 
+    @r.post("/{id}/comments", response_model=Commented)
+    def comment_card(id: str, body: Comment) -> Commented:
+        return bricks().cards.comment(id, body, DIRECTOR)
+
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
         return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+
+    @r.get("/{id}/links", response_model=CardLinks)
+    def card_links(id: str) -> CardLinks:
+        return bricks().cards.links(id)
 
     @r.post("/{id}/journal", response_model=Written)
     def write_card_journal(id: str, body: Write) -> Written:
