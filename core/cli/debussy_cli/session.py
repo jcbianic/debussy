@@ -38,10 +38,10 @@ from typing import Annotated
 
 import typer
 
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid
 from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, declared, guarded, output
+from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
 app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive.", no_args_is_help=True)
 
@@ -67,13 +67,7 @@ def tell(
     as_json: Json = False,
 ) -> None:
     """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a gate)."""
-    if prompt_file is not None:
-        try:
-            body = prompt_file.read_text(encoding="utf-8", errors="replace")
-        except OSError as e:
-            raise not_found("FILE", f"{prompt_file}: {e.strerror}") from None
-    else:
-        body = " ".join(text or [])
+    body = read_text(prompt_file) if prompt_file is not None else " ".join(text or [])
     fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
     start = Start.model_validate(fields) if create or any(fields.values()) else None
     debussy = wiring.debussy()

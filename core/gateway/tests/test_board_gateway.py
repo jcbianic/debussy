@@ -79,6 +79,13 @@ def test_a_board_whose_definition_no_longer_reads_is_served_with_why_its_cards_w
     assert c.get("/cards/board/b").status_code == 200
 
 
+def test_a_blank_text_to_the_master_is_refused_by_the_brick(world):
+    c = client(world)
+    world.define("b", FLOW)
+    r = c.post("/boards/b/master", json={"text": "  "})
+    assert r.status_code == 422 and r.json()["code"] == "TEXT"
+
+
 def test_errors_map_to_http(world):
     c = client(world)
     assert c.get("/boards/absent").status_code == 404

@@ -19,6 +19,13 @@ def checked_title(text: str, *, required: bool = False) -> str:
     return text
 
 
+def checked_text(text: str) -> str:
+    """A text to tell, as it is, or refused when it is blank (empty or whitespace): every verb that tells owns this rule through here."""
+    if not text.strip():
+        raise invalid("TEXT", "un message vide : donnez un texte")
+    return text
+
+
 def clipped_title(text: str) -> str:
     """A title composed by Debussy (`Master du board <name>`): its whitespace folded to one line, cut to `TITLE_MAX` with an ellipsis."""
     text = " ".join(text.split())

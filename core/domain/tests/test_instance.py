@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from debussy.instance import about
-from debussy.instance.scaffold import init
+from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, VERSION, debussy_version, find, read
 from debussy.kernel.settings import Settings
@@ -124,7 +124,7 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
     assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
-    assert made.files == ["debussy.toml", "pyproject.toml"]
+    assert made.files == ["debussy.toml", "pyproject.toml", ".git"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
     assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
@@ -150,12 +150,45 @@ def test_init_needs_a_name_and_a_product(tmp_path, name, product):
 
 
 def test_a_dev_instance_pins_debussy_s_checkout_and_needs_no_tag(tmp_path):
-    made = init(tmp_path / "dev", "Debussy dev", "jcbianic/debussy", debussy="0.0.0", upstream="u", checkout=Path("/src/debussy"))
+    made = init(tmp_path / "dev", "Debussy dev", "jcbianic/debussy", debussy="0.0.0", upstream="u", home=Path("/src/debussy"), dev=True)
     pin = tomllib.loads((tmp_path / "dev" / "pyproject.toml").read_text())
     assert pin["tool"]["uv"]["sources"]["debussy-cli"] == {"path": "/src/debussy/core/cli", "editable": True}
     assert made.instance.id == "debussy-dev" and "git pull" in (tmp_path / "dev" / "pyproject.toml").read_text()
     assert made.instance.dev is True  # marked in its debussy.toml: it updates by the checkout's commits
     assert init(tmp_path / "prod", "Prod", "acme/app", debussy="0.0.0", upstream="u").instance.dev is False
+
+
+def test_an_instance_is_refused_in_debussy_s_checkout_and_a_dev_one_without_a_checkout(tmp_path):
+    home = tmp_path / "home"
+    (home / "core").mkdir(parents=True)
+    with pytest.raises(DomainError) as e:
+        init(home / "core", "Acme", "acme/shop", debussy="0.0.0", upstream="u", home=home)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "IN_CHECKOUT") and not (home / "core" / FILE).exists()
+    with pytest.raises(DomainError) as e:
+        init(tmp_path / "dev", "Acme", "acme/shop", debussy="0.0.0", upstream="u", dev=True)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_CHECKOUT") and not (tmp_path / "dev").exists()
+    assert in_checkout(home / "core", home) and not in_checkout(tmp_path / "other", home) and not in_checkout(home, None)
+
+
+def test_a_new_or_empty_folder_becomes_a_repository_and_one_that_holds_files_only_when_asked(tmp_path):
+    new = init(tmp_path / "new", "A", "a/b", debussy="0.0.0", upstream="u")
+    assert new.files[-1] == ".git" and (tmp_path / "new" / ".git").is_dir()
+    (tmp_path / "empty").mkdir()
+    assert init(tmp_path / "empty", "A", "a/b", debussy="0.0.0", upstream="u").files[-1] == ".git"
+    (tmp_path / "full").mkdir()
+    (tmp_path / "full" / "a.txt").write_text("x")
+    assert ".git" not in init(tmp_path / "full", "A", "a/b", debussy="0.0.0", upstream="u").files
+    assert not (tmp_path / "full" / ".git").exists()
+    (tmp_path / "asked").mkdir()
+    (tmp_path / "asked" / "a.txt").write_text("x")
+    assert init(tmp_path / "asked", "A", "a/b", debussy="0.0.0", upstream="u", git_init=True).files[-1] == ".git"
+    assert entries(tmp_path / "asked") == 4 and entries(tmp_path / "nowhere") == 0
+
+
+def test_a_folder_already_in_a_repository_is_not_initialised_again(tmp_path):
+    init(tmp_path, "A", "a/b", debussy="0.0.0", upstream="u")
+    (tmp_path / "sub").mkdir()
+    assert ".git" not in init(tmp_path / "sub", "B", "a/b", debussy="0.0.0", upstream="u").files
 
 
 def test_about_says_when_debussy_runs_from_a_checkout():

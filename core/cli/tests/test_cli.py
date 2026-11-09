@@ -66,6 +66,14 @@ def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
     assert r.exit_code == 1 and "FILE" in r.output
 
 
+def test_a_blank_text_is_refused_by_the_brick_and_a_file_that_is_not_text_is_invalid(world, monkeypatch, tmp_path):
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "   ").exit_code == 2
+    f = tmp_path / "bin.md"
+    f.write_bytes(b"\xff\xfe\x00")
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--prompt-file", str(f))
+    assert r.exit_code == 2 and str(f) in r.output
+
+
 def test_tell_with_a_thread_and_a_role_and_list_shows_id_owner_role_and_thread(world, monkeypatch):
     args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "checker", "--owner", "ticket:12")
     assert invoke(world, monkeypatch, *args).exit_code == 0

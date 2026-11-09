@@ -168,6 +168,14 @@ def test_two_messages_in_a_row_start_one_orchestrator(auto):
     assert auto.sessions.list(owner="card:1", archived=None).total == 1
 
 
+def test_a_blank_message_to_the_orchestrator_is_refused(auto):
+    c = new(auto)
+    before = len(auto.sessions.get("card-1").messages)
+    assert kind_of(lambda: auto.cards.tell(c, "")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: auto.cards.tell(c, " \n ")) == (Kind.INVALID, "TEXT")
+    assert len(auto.sessions.get("card-1").messages) == before
+
+
 # ---- artifacts
 
 

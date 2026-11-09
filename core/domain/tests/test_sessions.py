@@ -492,6 +492,14 @@ def test_an_empty_text_is_refused_unless_the_tell_starts_a_session_with_instruct
     assert world.agent.launches[-1][0].prompt == "Tu fais b."
 
 
+def test_a_text_of_whitespace_is_as_empty_as_none(world):
+    assert kind_of(lambda: tell(world, "a", "  \n\t ", START)) == (Kind.INVALID, "TEXT")
+    tell(world, "a", "x", START)
+    assert kind_of(lambda: tell(world, "a", "   ")) == (Kind.INVALID, "TEXT")
+    assert tell(world, "b", "  ", Start(cwd="/w", instructions="Tu fais b.")).outcome == "started"
+    assert world.agent.launches[-1][0].prompt == "Tu fais b."  # the blank text is not said after the instructions
+
+
 def test_a_session_started_without_a_name_gets_a_unique_one(world):
     a = tell(world, "", "un", START)
     b = tell(world, "", "deux", START)
