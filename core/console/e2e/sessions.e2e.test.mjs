@@ -589,7 +589,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
 });
 
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
-  await page.goto(`${BASE}/cards`);   // nobody checked: the gateway did, on its own, at start
+  await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
