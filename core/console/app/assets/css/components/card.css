@@ -131,3 +131,42 @@
 /* CardAwaiting: the header's link to the next card that awaits the Director. */
 .card-awaiting { text-decoration: none; }
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
+
+/* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
+   that says its ref; zoomed by steps (`data-zoom`, per cent); a comment under each side. */
+.card-captures { display: flex; flex-direction: column; gap: 12px; outline: none; }
+.card-captures:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
+.card-captures__bar, .card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-captures__zoom { display: inline-flex; align-items: center; margin-left: auto; }
+.card-captures__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
+.card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.card-key small { margin-left: 4px; color: var(--sk-warn); }
+.card-key[data-complete] small { color: var(--sk-ok); }
+.card-key[aria-pressed="true"], .card-config[aria-pressed="true"] { border-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 55%, var(--sk-raised)); }
+.card-config[data-missing]::after { content: " ·"; color: var(--sk-warn); }
+.card-captures__expect { display: flex; align-items: baseline; gap: 6px; max-width: 78ch; margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.5; }
+.card-captures__expect b { color: var(--sk-ink); }
+.card-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card-shot { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); overflow: hidden; }
+.card-shot__band { display: flex; align-items: baseline; gap: 8px; padding: 5px 10px; color: var(--sk-ink); font-size: 12.5px; }
+.card-shot__band code { font: 500 12px var(--sk-font-mono); overflow-wrap: anywhere; }
+.card-shot[data-side="before"] .card-shot__band { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
+.card-shot[data-side="after"] .card-shot__band { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
+.card-shot__stage { max-height: 70vh; overflow: auto; padding: 8px; }
+.card-shot__stage img { display: block; width: 100%; max-width: none; height: auto; }
+.card-shots[data-zoom="150"] img { width: 150%; }
+.card-shots[data-zoom="200"] img { width: 200%; }
+.card-shots[data-zoom="300"] img { width: 300%; }
+.card-shots[data-zoom="400"] img { width: 400%; }
+.card-shots[data-mode="overlay"] { gap: 0 12px; }
+.card-shots[data-mode="overlay"] .card-shot { border: 0; border-radius: 0; background: none; }
+.card-shots[data-mode="overlay"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
+.card-overlay { grid-column: 1 / -1; display: grid; border: 1px solid var(--sk-line); border-radius: 0 0 var(--sk-radius) var(--sk-radius); background: var(--sk-raised); }
+.card-overlay > * { grid-area: 1 / 1; }
+.card-shots[data-mix="blend"] .card-overlay img[data-side="after"] { opacity: .5; }
+.card-shots[data-mix="before"] .card-overlay img[data-side="after"],
+.card-shots[data-mix="after"] .card-overlay img[data-side="before"] { visibility: hidden; }
+.card-comments { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+.card-comments h3 { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-weight: 600; }
+.card-comments__new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+@media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }

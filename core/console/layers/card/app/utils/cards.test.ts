@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactIsImage, cardArtifactIsMarkdown, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
+import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardZoomed, cardArtifactIsImage, cardArtifactIsMarkdown, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
 import type { CardGroup, CardLine, CardShelf } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -88,7 +88,7 @@ test("a time spent is said short", () => {
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
-  versions: ids.length ? [{ n: 1, decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [] })) }] : [],
+  versions: ids.length ? [{ n: 1, decision: null, proofs: [], deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], plan: false, key: "", config: "", side: "", ref: "", comments: [] })) }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
@@ -113,4 +113,15 @@ test("a type the board refuses says why, and where a card stands is said in word
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "" }), "Vite");
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "pas par doing" }), "Vite — pas par doing");
   assert.deepEqual(["success", "failure", ""].map(cardOutcomeText), ["finie, réussie", "finie, échouée", "en cours"]);
+});
+
+test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {
+  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
+  const proofs = [p("a", "d=m,t=dark", true), p("b", "", false), p("a", "d=x,t=light", false)];
+  const keys = cardCaptureKeys(proofs);
+  assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);
+  assert.equal(cardProofsPaired(proofs), 1);
+  assert.equal(cardConfigText("device=mobile,theme=dark"), "mobile · dark");
+  assert.equal(cardConfigText(""), "sans axe");
+  assert.deepEqual([cardZoomed(100, -1), cardZoomed(100, 1), cardZoomed(400, 1), cardZoomed(300, 0)], [100, 150, 400, 100]);
 });
