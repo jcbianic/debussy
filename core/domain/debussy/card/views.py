@@ -409,6 +409,28 @@ class CardDetail(View):
     waited: int = 0
 
 
+class CardChange(View):
+    """A file one of the card's sessions changed (the session's own `ChangeView`, said with its session): its lines added and removed,
+    the run that touched it last, and its diff."""
+
+    session: str
+    session_name: str
+    path: str
+    kind: Literal["edit", "write"]
+    added: int
+    removed: int
+    run: int
+    diff: list[str]
+
+
+class CardDiff(View):
+    """What a card's sessions changed (`Cards.diff`): the files of its agents' sessions, of those it owns directly and of what they
+    delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
+
+    card: int
+    files: list[CardChange] = []
+
+
 class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page

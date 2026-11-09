@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A type of artifact on a card: its versions, the newest open and the older ones folded, each with its deposits (an image drawn, a
-// text shown as it is once the page has read it, a markdown formatted unless its source is asked for, any file opened; a link as a
+// text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, any file opened; a link as a
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
 // says when a decision awaits on it.
 import type { CardLinkState, CardShelf } from "../../utils/cards";
@@ -30,6 +30,7 @@ const source = ref<Record<number, boolean>>({});
           <template v-else-if="cardArtifactIsText(d)">
             <BaseSegmented v-if="cardArtifactIsMarkdown(d)" :model-value="source[d.id] ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source[d.id] = $event === 'source'" />
             <BaseMarkdown v-if="cardArtifactIsMarkdown(d) && !source[d.id]" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
+            <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <pre v-else class="card-doc">{{ texts[d.id] ?? "…" }}</pre>
           </template>
           <figcaption><a :href="cardArtifactUrl(card, d.id)" target="_blank" rel="noopener" class="card-link">{{ d.name }}</a></figcaption>

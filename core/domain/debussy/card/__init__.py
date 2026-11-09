@@ -22,6 +22,7 @@ another brick, an extension):
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
+    cards.diff("12")                               # the files its sessions changed (and what they delegated), each with its diff
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
@@ -54,8 +55,10 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     CardActivity,
+    CardChange,
     CardColumn,
     CardDetail,
+    CardDiff,
     CardLinks,
     CardListing,
     CardsAtState,
@@ -108,8 +111,10 @@ __all__ = [
     "AwaitingCard",
     "AwaitingCards",
     "CardActivity",
+    "CardChange",
     "CardColumn",
     "CardDetail",
+    "CardDiff",
     "CardLinks",
     "CardListing",
     "CardView",
