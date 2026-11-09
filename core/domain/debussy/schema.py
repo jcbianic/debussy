@@ -34,6 +34,8 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V1,  # 16. agents: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
+    session.SCHEMA_V5,  # 19. sessions.args: what a session's starter adds to each run's command line, never read
+    agent.SCHEMA_V2,  # 20. agents.args: an agent's declared role in Claude Code's words, given to each session it starts
 )
 
 

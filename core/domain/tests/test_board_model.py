@@ -488,12 +488,12 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
         assert e.value.kind == Kind.INVALID and e.value.code == "ID"
 
 
-def test_the_master_is_briefed_on_its_board():
+def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
     text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
-    assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
+    assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS) and "groupes d'issues" not in text
+    assert m.INSTRUCTIONS not in m.brief("b", m.parse(minimal())) and "groupes d'issues" not in text
     armed = m.brief("b", m.parse(minimal()), groups=GROUPS)
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
@@ -501,7 +501,7 @@ def test_the_master_is_briefed_on_its_board():
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
     d = m.parse(GATED)
     text = m.orchestration("auto", d, d.cards.types[0])
-    assert text.startswith("Fais avancer la carte.") and "## Le board « Auto » (`auto`)" in text
+    assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
     assert (
@@ -516,7 +516,7 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = m.parse(minimal(TYPE))
-    assert m.orchestration("b", plain, plain.cards.types[0]).startswith(m.ORCHESTRATION)
+    assert m.ORCHESTRATION not in m.orchestration("b", plain, plain.cards.types[0])
     assert "Pas encore de type de carte : aucune carte ne s'y pose" in m.brief("b", m.parse(minimal()))
 
 

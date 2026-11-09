@@ -1316,7 +1316,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
   const first = await atSession("instance-1");
-  await said("Réponse à : Tu es la session de l'instance « Démo »").waitFor({ timeout: 20000 });
+  await said("Réponse à : L'instance « Démo », c'est son dépôt").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");

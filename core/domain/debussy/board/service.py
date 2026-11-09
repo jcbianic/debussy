@@ -45,7 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import Agents, AgentTell, AgentView, Birth
+from debussy.agent import Agents, AgentTell, AgentView, Birth, Role
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -146,7 +146,12 @@ class Boards:
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
         prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         author = Birth(
-            role=d.AUTHOR_ROLE, owner=f"board:{id}", title=clipped_title(f"Création du board {name}"), cwd=self._cwd, brief=prompt
+            role=d.AUTHOR_ROLE,
+            owner=f"board:{id}",
+            title=clipped_title(f"Création du board {name}"),
+            cwd=self._cwd,
+            brief=prompt,
+            default=Role(d.AUTHOR_ROLE, instructions=d.AUTHORING),
         )
         told = self._agents.tell(AgentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
@@ -181,18 +186,20 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name, model = (x.name, x.master.model) if x else (b.name, "")
+        name = x.name if x else b.name
+        master = x.master if x else d.Master()
+        role = Role(d.MASTER_ROLE, instructions=master.instructions or d.INSTRUCTIONS, model=master.model or None)
         brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        if (master := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
-            return self._agents.tell(AgentTell(name=master.key, text=why + text), caller)
+        if (held := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
+            return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)
         birth = Birth(
             role=d.MASTER_ROLE,
             owner=f"board:{b.id}",
             title=clipped_title(f"Master du board {name}"),
-            model=model,
             cwd=self._cwd,
             brief=brief,
+            default=role,
         )
         return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
 

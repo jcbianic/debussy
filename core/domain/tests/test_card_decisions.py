@@ -120,7 +120,9 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", ORCHESTRATOR_ROLE, o.id)
     assert [s.id for s in d.sessions] == [o.id]
     [first] = auto.sessions.get("card-1").messages
-    assert first.body.startswith("Fais avancer la carte.") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
+    assert first.body.startswith("## Le board") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
+    args = auto.agent.launches[0][0].args
+    assert args[args.index("--append-system-prompt") + 1] == "Fais avancer la carte."  # what it is: its role
     assert "`debussy card artifact --id 1 --type <type> --file <chemin>`" in first.body and "Verdict de cadrage" in first.body
 
 

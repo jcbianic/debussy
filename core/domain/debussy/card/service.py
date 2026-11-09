@@ -539,9 +539,9 @@ class Cards:
             role=ORCHESTRATOR_ROLE,
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
-            model=o.model,
             cwd=cwd,
             brief=d.briefed(c, o.brief),
+            default=o.role,
         )
         return AgentTell(name=d.orchestrator(c.id), text=text, birth=birth)
 

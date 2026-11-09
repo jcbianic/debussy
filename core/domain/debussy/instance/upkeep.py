@@ -35,7 +35,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Agents, AgentTell, Birth
+from debussy.agent import Agents, AgentTell, Birth, Role
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
@@ -76,26 +76,33 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return clipped_title(line or topic or f"L'instance {i.name}")
 
 
-def brief(i: Instance, runtime: Path) -> str:
-    """What the instance's session is told before anything else: what it works on, what to set up, what not to touch, how to restart."""
-    product = i.product or "(aucun : à demander au Directeur)"
-    return f"""Tu es la session de l'instance « {i.name} » de Debussy (rôle `{ROLE}`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message, après cette consigne.
+# The core's roles of the instance's master and of its subjects (ADR 0032): what they are; the instance completes them in its `roles/`.
+MASTERING = (
+    "Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-agents."
+)
+SUBJECT = """Tu es une session de l'instance de Debussy (rôle `instance`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message.
 
-L'instance, c'est son dépôt, le dossier où tu travailles ({i.folder}) :
+Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeur. Tu peux modifier son dépôt, jamais son état, qui ne change que par la commande `debussy`. Committe chaque changement dans le dépôt de l'instance, un message d'une ligne par changement.
+
+Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
+
+
+def brief(i: Instance, runtime: Path) -> str:
+    """What the instance's session is told before anything else, its role saying what it is: what it works on, what to set up, what not
+    to touch, how to restart."""
+    product = i.product or "(aucun : à demander au Directeur)"
+    return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
 - `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `dev` (facultatif : `true` pour une instance de dev, qui fait tourner Debussy depuis son checkout et se met à jour par ses commits{" ; c'est le cas ici" if i.dev else ""}).
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
 
-Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeur.
+Pour la mettre en place :
 1. Lis sa définition (`debussy instance show`) et dis au Directeur ce qui manque ou paraît faux ; ne devine pas ce qu'il n'a pas dit.
 2. Vérifie que le Product est accessible (`gh repo view {i.product or "<owner/name>"}`, ou `git ls-remote https://github.com/{i.product or "<owner/name>"}`) et dis ce qui bloque.
 3. Écris ou complète `README.md` et `CLAUDE.md`.
-4. Committe chaque changement dans le dépôt de l'instance, un message d'une ligne par changement.
 
-Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue.
-
-Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
+Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""
 
 
 class Upkeep:
@@ -130,10 +137,23 @@ class Upkeep:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
         `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
-        master = Birth(role=MASTER, owner=f"instance:{i.id}", title=clipped_title(f"Master de l'instance {i.name}"), cwd=str(i.folder))
+        master = Birth(
+            role=MASTER,
+            owner=f"instance:{i.id}",
+            title=clipped_title(f"Master de l'instance {i.name}"),
+            cwd=str(i.folder),
+            default=Role(MASTER, instructions=MASTERING),
+        )
         owner = self._agents.birth(MASTER, master, caller).key
         told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
-        born = Birth(role=ROLE, owner=owner, title=title(i, text, topic), cwd=str(i.folder), brief=told)
+        born = Birth(
+            role=ROLE,
+            owner=owner,
+            title=title(i, text, topic),
+            cwd=str(i.folder),
+            brief=told,
+            default=Role(ROLE, instructions=SUBJECT),
+        )
         return self._agents.tell(AgentTell(text=text, birth=born), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:

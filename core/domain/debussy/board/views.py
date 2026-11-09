@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from debussy.agent import Role
 from debussy.board import model as d
 from debussy.board.store import BoardEntry
 from debussy.kernel.caller import key, shown
@@ -284,10 +285,10 @@ class Allowed(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its model, and what it is told first before
-    its card. Where it works is the board's `workdir`."""
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role (the core's, completed by the board),
+    and what it is told first before its card. Where it works is the board's `workdir`."""
 
-    model: str = ""
+    role: Role
     brief: str
 
 

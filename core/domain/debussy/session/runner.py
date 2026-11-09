@@ -45,6 +45,7 @@ class Launch:
     cwd: str
     model: str
     effort: str = ""
+    args: tuple[str, ...] = ()  # what the session's starter adds to each run's command line, as it gave it
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,7 @@ class ClaudeLocal:
             "--permission-mode",
             self._permission_mode,
             *(["--effort", launch.effort] if launch.effort else []),
+            *launch.args,
             *which,
         ]
         cfg: dict[str, Any] = {

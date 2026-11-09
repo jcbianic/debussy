@@ -13,24 +13,45 @@ Its interface is this package, and nothing else may be imported from outside the
     agents.list(owner="ticket:7", role="lead")       # the agents not archived, newest first
     agents.owned("ticket:7").current("lead")        # what an owner has through its agents; the current session of the one in a role
 
-    wire(ledger, sessions)    the brick on the ledger, starting its sessions through Session
-    SCHEMA_V1                 its table, an entry of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    Birth(role="lead", default=Role("lead", instructions="Tu mènes."), over=Role("lead", model="opus"))   # its declared role (ADR 0032)
+    parse_role(id, table, where)   a role a table declares (a brick above's file), `Role` and its `Persona`
+
+    wire(ledger, settings, sessions)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
+    SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Agents`), views.py
-(what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+(what crosses the interface), roles.py (a declared role: its grammar, its completion, its words for Claude Code). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
+from debussy.agent.roles import ROLES, Persona, Role
+from debussy.agent.roles import parse as parse_role
 from debussy.agent.service import Agents
-from debussy.agent.store import SCHEMA_V1
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2
 from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned
+from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, sessions: Sessions) -> Agents:
-    """The brick on the ledger, its sessions run by Session."""
-    return Agents(ledger, sessions)
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Agents:
+    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`."""
+    return Agents(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None)
 
 
-__all__ = ["SCHEMA_V1", "AgentDetail", "AgentListing", "AgentTell", "AgentView", "Agents", "Birth", "Owned", "wire"]
+__all__ = [
+    "ROLES",
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "AgentDetail",
+    "AgentListing",
+    "AgentTell",
+    "AgentView",
+    "Agents",
+    "Birth",
+    "Owned",
+    "Persona",
+    "Role",
+    "parse_role",
+    "wire",
+]
