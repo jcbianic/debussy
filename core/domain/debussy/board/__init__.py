@@ -38,7 +38,9 @@ another brick, an extension):
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
-    Issue, IssueGroup                   what the seam that reads GitHub takes and gives (`Boards(github=…)`, a fake in the tests)
+    Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
+    boards.is_pull(url)                 whether a link is a pull request of GitHub
+    boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1…SCHEMA_V3                 its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -70,6 +72,7 @@ from debussy.board.model import (
     Facts,
     Issue,
     IssueGroup,
+    Pull,
     checked_id,
     checked_state,
 )
@@ -120,10 +123,10 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited. `cards`: what a board's master is told of its cards, in the Card brick's words, which the composition root hands it (a
     brick names none above it)."""
-    github = Gh(settings.env.get("DEBUSSY_GH", "gh")).issues
+    gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, agents, None, cards=cards, github=github)
+        return Boards(ledger, sessions, agents, None, cards=cards, github=gh.issues, pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
@@ -134,7 +137,8 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
         cards=cards,
-        github=github,
+        github=gh.issues,
+        pulls=gh.pull,
     )
 
 
@@ -185,6 +189,7 @@ __all__ = [
     "Orchestration",
     "OrchestratorView",
     "Pending",
+    "Pull",
     "RetypeView",
     "Rules",
     "StateView",

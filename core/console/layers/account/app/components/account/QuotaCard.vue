@@ -40,9 +40,10 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
             <svg class="quota-pop__bar" :data-tone="accountTone(w.level)" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
               <rect class="quota-pop__track" width="100" height="6" rx="3" />
               <rect class="quota-pop__fill" :width="w.reset ? 0 : Math.min(100, Math.max(2, w.used * 100))" height="6" rx="3" />
+              <line v-if="w.target != null" class="quota-pop__target" :x1="w.target * 100" :x2="w.target * 100" y1="0" y2="6" />
             </svg>
             <span class="quota-pop__pct num">{{ quotaPct(w) }}</span>
-            <span class="quota-pop__detail">{{ quotaResets(w) }}</span>
+            <span class="quota-pop__detail">{{ quotaResets(w) }}<template v-if="quotaPace(w)"> · {{ quotaPace(w) }}</template></span>
           </li>
         </ul>
         <p class="quota-pop__seen">{{ quotaSeen(quota) }}</p>

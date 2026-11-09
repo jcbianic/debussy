@@ -19,7 +19,9 @@ celle d'une brique sans en être une. Ce que Debussy fait pour l'instance est un
 derrière une seule interface comme une brique (`Keeper`, `wire`, `create`, `about`), que `build.py` câble (`Debussy.instance`) : la
 création d'une instance, ce qui tourne, ses mises à jour, sa session et son redémarrage. Seule la lecture de sa définition reste au
 noyau, parce que `Settings` en tire l'état. *Amendé le 2026-11-08 (le Directeur : « regroupe tout dans debussy/instance ») : les mises à
-jour étaient un fichier, `debussy.update`, câblé à part (`Debussy.updates`).*
+jour étaient un fichier, `debussy.update`, câblé à part (`Debussy.updates`).* *Amendé le 2026-11-09 (le Directeur : « J'aimerai que
+le flag de dev aille dans le ledger ») : le module a une table, une seule, le mode de l'instance sur cette machine (`instance_mode`,
+voir « L'instance de dev ») ; une table ne fait pas une brique, et l'instance reste un module.*
 
 **D2. Chaque instance a son dépôt, hors de celui de Debussy.** `mauricio` et `guildery` deviennent deux dépôts ; celui de Debussy
 ne garde aucune définition d'instance (le dossier `instance/` part quand les deux dépôts existent).
@@ -102,6 +104,29 @@ Livré :
   récent, ce que tirerait « Mettre à jour Debussy ». `UpdateCheck.by` dit ce qu'est une version (`tag` ou `commit`) ; `running` et
   `latest` sont alors des hashes courts, `source` la branche suivie. `instance show`, `update check` et la page Instance (une pastille
   « instance de dev », « 2 commits en retard sur origin/v5 ») le disent, et la console la marque partout : une étiquette « dev » posée sur le logo de la barre latérale, dépliée ou repliée, et `[dev]` devant le titre de l'onglet. Une instance sans la marque se compte toujours en tags.
+  *Amendé le 2026-11-09 (le Directeur : « J'aimerai que le flag de dev aille dans le ledger ça me permettrait par exemple d'avoir
+  une instance mauricio qui pour mes collab sont en mode prod, et pour moi en mode dev ») :* la marque quitte la définition pour le
+  registre. `debussy.toml` est celui du dépôt, le même pour tous ceux qui font tourner l'instance ; être une instance de dev est le
+  choix d'une machine, le **mode** de l'instance sur cette machine : une ligne de la table `instance_mode` de son registre
+  (`instance.SCHEMA_V1`, migration 19), le checkout de Debussy d'où elle tourne ici, et sans ligne, la production. `debussy instance
+  dev [--checkout C]` la met en dev depuis C (par défaut, le checkout d'où tourne ce Debussy ; installé, il faut le nommer),
+  `--off` en production : le Directeur seul (refusé à une session, 3), sans redémarrage (la vérification suivante compte les commits
+  ou les tags, et chaque façon de compter garde sa dernière vérification). `About.dev` le dit, le checkout ou rien (`instance show`,
+  qui ouvre donc le registre, `GET /instance`, la console) ; `Instance.dev` n'est plus. `instance init --dev` épingle toujours le
+  checkout dans le `pyproject.toml` (tant qu'aucun tag n'est publié, l'instance de dev de Debussy en a besoin), et marque le
+  registre de la nouvelle instance. Un `dev = true` resté dans un `debussy.toml` n'est plus lu.
+  *Complété le 2026-11-09 (le Directeur, à « il faut que l'instance puisse être épinglée en tag tout en visant en réalité un clone,
+  en fonction du flag du registre » : « ok ça me va ») :* le mode choisit aussi le code qui tourne. L'épingle reste le tag pour tout
+  le monde ; sur une machine où l'instance est en dev, toute commande `debussy` lancée pour elle (`start` compris) passe la main au
+  checkout que nomme son registre, dans le même processus (`uv run --project <checkout>/core debussy …`, `DEBUSSY_HOME`,
+  `DEBUSSY_INSTANCE` et `DEBUSSY_RUNTIME` posés : même instance, même état), sauf si elle en est déjà le code
+  (`debussy_cli.relay`, appelé par `main` avant tout). Le mode se lit donc sans ouvrir le registre en tant que tel : une lecture
+  seule de sa table, sans migration (`instance.runs_from`), pour que tout Debussy le lise, plus ancien ou plus récent que le
+  registre ; c'est la seule lecture du registre hors de `Ledger`. Un checkout disparu, ou `uv` absent, est dit, et la commande tourne
+  là où elle a été lancée (pour que `debussy instance dev --off` puisse encore défaire le mode). Sans cela, l'épingle et le clone se
+  disputaient le registre : le clone le migrait au-delà de ce que connaît le tag, qui refusait ensuite de l'ouvrir. Le relais ne
+  passe la main que depuis un Debussy qui le contient : jusqu'à la première version publiée qui l'a, on lance depuis le clone
+  (`uv run --project <checkout>/core debussy start` dans le dossier de l'instance).
 - **Le retard vu dès l'ouverture** : la passerelle vérifie seule les versions publiées, à son démarrage puis toutes les 6 h
   (`create_app(update_every=)`), et garde la dernière vérification (`Updates.last`) ; `GET /instance/update` la rend,
   `?fresh=true` en refait une (le bouton « Vérifier »). La console la lit dès l'ouverture et la relit toutes les 5 min : une pastille

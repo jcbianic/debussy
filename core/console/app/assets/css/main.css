@@ -11,6 +11,10 @@
 @import "./theme/scales.css";
 @import "./theme/skins/strip.css";
 @import "./theme/skins/partition.css";
+@import "./theme/skins/orbite.css";
+@import "./theme/skins/estampe.css";
+@import "./theme/skins/contraste.css";
+@import "./theme/skins/clavier.css";
 @import "./theme/bridge.css";
 @import "./theme/base.css";
 

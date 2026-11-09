@@ -1,13 +1,15 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardAnswer, CardChoice, CardDecided, CardDetail, CardJournalPage, CardListing, CardView, CardWrite } from "../utils/cards";
+import type { CardAnswer, CardAwaiting, CardChoice, CardDecided, CardDetail, CardJournalPage, CardListing, CardView, CardWrite } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
 export const useCardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
+  /** The cards that await the Director, on every board, the longest wait first. */
+  awaiting: () => gateway<{ cards: CardAwaiting[] }>("/api/cards/awaiting"),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** A journal at a scope (a card, a board, one of its states, every card): its last lines, oldest first (cardJournalQuery). */
   journal: (query: Record<string, string | number>) => gateway<CardJournalPage>("/api/cards/journal", { query }),
@@ -28,6 +30,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   answer: (id: string, body: CardAnswer) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body }),
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
+  /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */
+  links: (id: string) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`),
   /** A message to its orchestrator; the first one starts it when it has none. */
   tell: (id: string, text: string) => gateway<Schemas["Told"]>(`${at(id)}/orchestrator`, { method: "POST", body: { text } }),
 });

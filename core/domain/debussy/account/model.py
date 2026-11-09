@@ -101,11 +101,26 @@ type Level = Literal["ok", "warn", "bad", "neutral"]  # `neutral`: not known (a 
 LEVELS: tuple[Level, ...] = ("neutral", "ok", "warn", "bad")  # from the least to the worst
 WARN_AT, BAD_AT = 0.75, 0.9  # the share used from which a window is to watch, then bad
 
+type Pace = Literal["below", "on", "above", "unknown"]  # the share used against the target; `unknown`: no target
+
+TOLERANCE = 0.05  # the share a window may stray from its target and still be `on` it
+FIVE_HOURS_S, SEVEN_DAYS_S = 5 * 3600, 7 * 86400
+
+
+def window_length(kind: str) -> int | None:
+    """The seconds a window lasts, from its kind: five_hour, seven_day and its variants (seven_day_opus…); None for a kind not known."""
+    if kind == "five_hour":
+        return FIVE_HOURS_S
+    return SEVEN_DAYS_S if kind.startswith("seven_day") else None
+
 
 class QuotaWindow(View):
     """A window of the account's rate limit: its kind (five_hour, seven_day…), the share used (0 to 1), when it starts again, Claude
     Code's word on it (allowed, allowed_warning, rejected). `reset`: it started again since it was read, so what it holds now is not
-    known. `level`: refused by Claude Code or at BAD_AT and over, bad; warned or at WARN_AT and over, warn; `neutral` when reset."""
+    known. `level`: refused by Claude Code or at BAD_AT and over, bad; warned or at WARN_AT and over, warn; `neutral` when reset.
+    `target`: the share that would be used now if the window were spent evenly from its start to its reset (0 to 1; None when its
+    length or its reset is not known, or when reset). `pace`: the share used against it, within TOLERANCE `on`, otherwise `below` or
+    `above`; `unknown` without a target."""
 
     kind: str
     used: float
@@ -113,6 +128,8 @@ class QuotaWindow(View):
     status: str
     reset: bool = False
     level: Level = "ok"
+    target: float | None = None
+    pace: Pace = "unknown"
 
 
 def window_level(w: QuotaWindow) -> Level:
@@ -121,6 +138,20 @@ def window_level(w: QuotaWindow) -> Level:
     if w.status == "rejected" or w.used >= BAD_AT:
         return "bad"
     return "warn" if w.status == "allowed_warning" or w.used >= WARN_AT else "ok"
+
+
+def window_target(w: QuotaWindow, now: str) -> float | None:
+    """The share of the window that has gone by at `now`, which is the share used if it were spent evenly; None when it cannot be told."""
+    length = window_length(w.kind)
+    if length is None or not w.resets_at or w.reset:
+        return None
+    return min(1.0, max(0.0, 1 - seconds(now, w.resets_at) / length))
+
+
+def window_pace(used: float, target: float | None) -> Pace:
+    if target is None:
+        return "unknown"
+    return "above" if used > target + TOLERANCE else "below" if used < target - TOLERANCE else "on"
 
 
 class Reading(View):
@@ -145,13 +176,17 @@ class Quota(View):
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
-    """The newest of the readings, each window marked `reset` when its reset has passed since, and judged; the quota's level is its
-    worst window's."""
+    """The newest of the readings, each window marked `reset` when its reset has passed since, and judged (its level, its target and its
+    pace); the quota's level is its worst window's."""
     newest = max((r for r in readings if r is not None), key=lambda r: r.seen_at, default=None)
     level: Level = "neutral"
     if newest is not None:
         windows = [w.model_copy(update={"reset": bool(w.resets_at) and w.resets_at <= now}) for w in newest.windows]
-        windows = [w.model_copy(update={"level": window_level(w)}) for w in windows]
+        targets = [window_target(w, now) for w in windows]
+        windows = [
+            w.model_copy(update={"level": window_level(w), "target": t, "pace": window_pace(w.used, t)})
+            for w, t in zip(windows, targets, strict=True)
+        ]
         level = max((w.level for w in windows), key=LEVELS.index, default="neutral")
         newest = newest.model_copy(update={"windows": windows})
     fresh = newest is not None and seconds(newest.seen_at, now) < STALE_S

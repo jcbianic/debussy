@@ -8,6 +8,7 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
+GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
                                                  (board and state), or every card's; actor: only the lines that party wrote
@@ -22,6 +23,7 @@ POST   /cards/{id}/decisions                    {decision, option, note?}  a dec
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
+GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
 POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
@@ -40,7 +42,9 @@ from debussy.card import (
     Answered,
     Arm,
     ArmableIssues,
+    AwaitingCards,
     CardDetail,
+    CardLinks,
     CardListing,
     CardsOnBoard,
     CardView,
@@ -94,6 +98,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def cards_on_board(board: str) -> CardsOnBoard:
         return bricks().cards.on_board(board)
 
+    @r.get("/awaiting", response_model=AwaitingCards)
+    def awaiting_cards() -> AwaitingCards:
+        return bricks().cards.awaiting()
+
     @r.get("/journal", response_model=JournalPage)
     def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
         return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
@@ -134,6 +142,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
         return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+
+    @r.get("/{id}/links", response_model=CardLinks)
+    def card_links(id: str) -> CardLinks:
+        return bricks().cards.links(id)
 
     @r.post("/{id}/journal", response_model=Written)
     def write_card_journal(id: str, body: Write) -> Written:

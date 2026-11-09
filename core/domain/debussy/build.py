@@ -59,7 +59,7 @@ def build(settings: Settings | None = None) -> Debussy:
         boards=boards,
         cards=card.wire(ledger, s, sessions, agents, boards),
         host=host.wire(ledger, s),
-        instance=instance.wire(s, sessions, agents),
+        instance=instance.wire(ledger, s, sessions, agents),
         account=account.wire(ledger, s, sessions),
     )
 

@@ -1,6 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
-from debussy.board import Issue
+from debussy.board import Issue, Pull
 
 AUTO = """
 [board]
@@ -10,6 +10,10 @@ id = "work"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
 [[types.decisions]]
 id = "validation"
 label = "Validation"
@@ -69,6 +73,17 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
+def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
+    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/awaiting").json() == {"cards": []}
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    waits = client.get("/cards/awaiting").json()["cards"]
+    assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
+
+
 def test_a_journal_is_read_at_a_scope(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})
@@ -115,6 +130,18 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
     assert got.headers["content-disposition"].startswith("inline")
     assert client.get("/cards/1/artifacts/99").status_code == 404
+
+
+def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console_carries_no_state(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    url = "https://github.com/acme/produit/pull/12"
+    a = world.cards.deposit("1", "pr", url=url, title="Le tableau")
+    world.on_pulls[url] = Pull("open", "Le tableau")
+    assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "pull": True, "state": "open", "title": "Le tableau"}]}
+    assert client.get("/cards/1").json()["artifacts"][-1]["url"] == url and "state" not in client.get("/cards/1").json()["artifacts"][-1]
+    assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404  # a link is no file
+    assert client.get("/cards/9/links").status_code == 404
 
 
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):

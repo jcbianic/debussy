@@ -2,13 +2,15 @@
 // /instance/product), generated from its contract, and what the Instance page says of them. What waits for the Director (`attention`)
 // and what a restart would change (`changes`) are computed by the domain; here, only words and shapes. Without Vue or Nuxt.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand } from "~/utils/nav";
 import type { Tone } from "~/utils/tone";
 
-/** An instance's definition (its `debussy.toml`); `dev`: a dev instance, which runs Debussy from its checkout. */
+/** An instance's definition (its `debussy.toml`), the same for everyone who runs it. */
 export type Instance = Schemas["Instance"];
-/** What runs: Debussy's version, the checkout it runs from (null: installed), the instance (null: bare), its state, and whether the
- * console may update it (`updatable`). */
+/** What runs: Debussy's version, the checkout it runs from (null: installed), the instance (null: bare), its state, its mode on this
+ * machine (`dev`: the checkout of Debussy a dev instance runs from, null in production; kept in the ledger, not in the definition),
+ * and whether the console may update it (`updatable`). */
 export type About = Schemas["About"];
 /** Debussy's versions above the running one: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch its
  * checkout follows. */
@@ -30,6 +32,10 @@ export type ProductCheck = Schemas["ProductCheck"];
 export type InstanceSession = Schemas["SessionView"];
 /** What starting a session of the instance returns (POST /instance/sessions). */
 export type InstanceTold = Schemas["Told"];
+/** The console's shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read at each ask), or why they do not read. */
+export type InstanceShortcuts = Schemas["Shortcuts"];
+/** A command of the console as a session of the instance is told it, to edit the shortcuts. */
+export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
 
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
@@ -72,13 +78,13 @@ export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
 }
 
 /** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
-export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
+export const instanceTag = (a: About | null | undefined): string | undefined => (a?.dev ? "dev" : undefined);
 
 /** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
  * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
 export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
   if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
-  if (a?.instance?.dev) return a.commit ?? "";
+  if (a?.dev) return a.commit ?? "";
   return a ? `Debussy ${debussyVersion(a)}` : "Debussy";
 }
 
@@ -120,7 +126,7 @@ export const instanceProductUrl = (product: string): string => `https://github.c
 
 /** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (pinned). */
 export function instanceEngine(a: About): string {
-  if (a.instance?.dev) return "instance de dev";
+  if (a.dev) return "instance de dev";
   return a.checkout ? "checkout" : "installé";
 }
 
@@ -133,7 +139,6 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
     { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
     { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
     { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
-    { label: "Instance de dev", value: i.dev ? "oui" : "non", changed: changed.has("dev") },
   ];
 }
 
@@ -190,4 +195,45 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
   const p = u.phase;
   if ((p.state === "asked" || p.state === "going") && p.kind) return { kind: p.kind, phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
+}
+
+/** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0031). */
+export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
+
+/** The Raccourcis page's own command: save what its fields say (⌘S, even in a field). */
+export const SHORTCUTS_COMMANDS: PageCommands = { page: "Raccourcis", list: [
+  { id: "shortcuts.save", label: "Enregistrer les raccourcis", icon: "i-lucide-save", keys: ["meta+s"] },
+] };
+
+/** What a field of the Raccourcis page says for « no shortcut at all »; an empty field, the command's own keys. */
+export const SHORTCUT_NONE = "aucun";
+
+/** The instance's choice as the page's fields say it, by command id: its shortcuts separated by commas, or « aucun ». */
+export const instanceShortcutDraft = (chosen: Readonly<Record<string, readonly string[]>>): Record<string, string> =>
+  Object.fromEntries(Object.entries(chosen).map(([id, keys]) => [id, keys.join(", ") || SHORTCUT_NONE]));
+
+/** The choice the fields say, for the gateway: a field left empty is no choice (the command keeps its own keys). */
+export const instanceShortcutChoice = (draft: Readonly<Record<string, string>>): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(draft).flatMap(([id, text]) => {
+    const t = text.trim();
+    if (!t) return [];
+    return [[id, t.toLowerCase() === SHORTCUT_NONE ? [] : t.split(/\s*,\s*/).filter(Boolean)]];
+  }));
+
+/** Whether the fields say something else than the instance chooses now. */
+export const instanceShortcutsChanged = (draft: Readonly<Record<string, string>>, chosen: Readonly<Record<string, readonly string[]>>): boolean => {
+  const said = (d: Readonly<Record<string, string>>) => JSON.stringify(Object.entries(d).map(([id, t]) => [id, t.trim()]).filter(([, t]) => t).sort());
+  return said(draft) !== said(instanceShortcutDraft(chosen));
+};
+
+/** The console's commands as a session of the instance is told them: their id, label, page and own keys. */
+export const instanceShortcutCommands = (catalogue: readonly CatalogueEntry[]): InstanceConsoleCommand[] =>
+  catalogue.map((e) => ({ id: e.id, label: e.label, page: e.page, keys: [...e.own] }));
+
+/** What the instance chooses, in a line: how many commands, or none (the console's own keys), or why its tables do not read. */
+export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined): string {
+  if (!s) return "";
+  if (s.problem) return `Les tables [shortcuts] ne se lisent pas : la console garde ses touches. ${s.problem}`;
+  const n = Object.keys(s.chosen).length;
+  return n ? `${n} commande${n > 1 ? "s" : ""} aux touches choisies par l'instance` : "Les touches de la console : l'instance n'en choisit aucune";
 }

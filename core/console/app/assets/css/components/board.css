@@ -1,7 +1,7 @@
 /* What belongs to the Board brick alone (layers/board/app/components/board/). The rest of its look comes from the base components
    (base.css). The colours come from the skin's tokens, never from a component. */
 
-/* BoardTable, BoardColumns, BoardRail: a link to a board, a card or a session. */
+/* BoardTable and the instance's boards page: a link to a board or a session. */
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
@@ -10,80 +10,9 @@
 
 /* The boards page: the files of the folder that are no boards. */
 .board-unloaded { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
-.board-unloaded h2, .board-strays h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.board-unloaded h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
 /* BoardAddCard: put a card. */
-
-/* BoardColumns: the columns side by side, sharing the whole width in equal parts (scrolling sideways only when they no longer fit), the
-   states stacked in their column, the cards in their state. */
-.board-columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
-.board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
-.board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
-.board-column__head .num { color: var(--sk-ink2); font-size: 12px; }
-.board-state { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
-.board-state[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
-.board-state[data-refused] { border-color: var(--sk-line2); opacity: .6; }
-.board-state__refused { margin: 0; color: var(--sk-ink2); font-size: 12px; }
-.board-state__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
-.board-state__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
-.board-state__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
-
-/* BoardCard: a card on its board (ADR 0022). Its band, its message and its look follow its activity (`data-activity`), a word of the
-   core, never its state, a word of the instance's board. */
-.board-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 13.5px; cursor: grab; }
-.board-card:active { cursor: grabbing; }
-.board-card__band { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
-.board-card__band b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-.board-card__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
-.board-card__late { padding: 1px 6px; border-radius: 99px; background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.board-card[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
-.board-card[data-late] .board-card__since { font-weight: 700; opacity: 1; }
-.board-card[data-activity="awaits"] .board-card__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
-.board-card[data-activity="failed"] .board-card__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
-.board-card[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
-.board-card[data-activity="running"] .board-card__band { border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); }
-.board-card[data-activity="running"]::after { content: ""; position: absolute; top: 0; left: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--sk-ok) 50%, transparent); animation: board-sweep 1.8s linear infinite; pointer-events: none; }
-.board-card[data-activity="queued"] .board-card__band, .board-card[data-activity="unstarted"] .board-card__band { border-bottom: 1px dashed var(--sk-line2); }
-.board-card[data-activity="idle"] { opacity: .86; }
-.board-card[data-activity="idle"] .board-card__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
-.board-card__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); animation: board-breathe 2s ease-in-out infinite; }
-@keyframes board-sweep { from { transform: translateX(-60%); } to { transform: translateX(260%); } }
-@keyframes board-breathe { 50% { opacity: .35; } }
-.board-card__fold { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: inherit; cursor: pointer; opacity: .7; }
-.board-card__fold:hover, .board-card__fold:focus-visible { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); opacity: 1; }
-.board-card__title { display: -webkit-box; overflow: hidden; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.board-card__message { margin: 0; padding: 5px 9px; border-left: 3px solid var(--sk-line2); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-ink) 5%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.board-card__message small { display: block; margin-top: 2px; color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
-.board-card__message[data-kind="awaits"] { border-left-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human) 14%, transparent); font-weight: 600; }
-.board-card__message[data-kind="failed"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 11%, transparent); }
-.board-card__message[data-kind="progress"] { border-left-color: var(--sk-ok); background: color-mix(in oklab, var(--sk-ok) 9%, transparent); }
-.board-card__message[data-kind="stale"], .board-card__message[data-kind="quiet"] { border-left-style: dashed; color: var(--sk-ink2); }
-.board-card__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
-.board-card__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.board-card__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
-.board-card__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: 99px; color: var(--sk-ink2); font-size: 11px; }
-.board-card__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }
-.board-card__foot { display: flex; margin: 3px -12px -10px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
-.board-card__cell { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 38px; padding: 4px 8px; border: 0; border-left: 1px solid var(--sk-line); border-radius: 0; background: transparent; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.board-card__cell:first-child { border-left: 0; }
-.board-card__cell:hover:not(:disabled), .board-card__cell:focus-visible { background: color-mix(in oklab, var(--sk-ink) 8%, transparent); color: var(--sk-ink); }
-.board-card__cell:disabled { cursor: not-allowed; opacity: .5; }
-.board-card__cell[data-kind="you"] { background: var(--sk-human); color: var(--sk-human-on); }
-.board-card__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
-
-/* BoardCard folded: one line, its title then its signals. */
-.board-card[data-folded] { padding: 4px 4px 4px 10px; }
-.board-card__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
-.board-card__row .board-card__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
-.board-card[data-folded][data-activity="awaits"] .board-card__title { font-weight: 700; }
-.board-card__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
-.board-card__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
-.board-card__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 99px; background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
-.board-card__live .board-card__led { background: var(--sk-raised); }
-@media (prefers-reduced-motion: reduce) { .board-card::after, .board-card__led { animation: none; } }
-
-.board-strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
-.board-strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 
 /* BoardIssueGroups: the board's issue groups, a table above the definition, and the form that adds one, a row of fields. */
 .board-groups { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; }
@@ -111,7 +40,7 @@
 .board-arm__issue .num, .board-arm__preview h3 .num { color: var(--sk-ink2); font-size: 12px; }
 .board-arm__title { font-weight: 600; overflow-wrap: anywhere; }
 .board-arm__card { flex: 0 0 auto; padding-right: 10px; }
-.board-arm__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.board-arm__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .board-arm__preview h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .board-arm__facts { margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .board-arm__body { flex: 1; max-height: 40vh; overflow-y: auto; color: var(--sk-ink); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }

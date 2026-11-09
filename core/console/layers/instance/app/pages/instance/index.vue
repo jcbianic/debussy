@@ -9,10 +9,11 @@ import type { AttentionAct } from "../../utils/instance";
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
+const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
 const journal = useCardJournal(() => ({}), { poll: true });
 const { who, lines, more, older } = journal;
-await Promise.all([ready, upkept.ready, journal.ready]);
+await Promise.all([ready, upkept.ready, journal.ready, keys.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
 useHead({ title: "Instance" });
@@ -43,7 +44,7 @@ async function act(a: AttentionAct) {
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
         <span>Debussy <span class="mono">{{ debussyVersion(about) }}</span> · {{ instanceEngine(about) }}</span>
-        <BasePill v-if="about.instance?.dev" tone="active" data-test="dev">instance de dev</BasePill>
+        <BasePill v-if="about.dev" tone="active" data-test="dev">instance de dev</BasePill>
       </BaseMeta>
     </template>
 
@@ -66,6 +67,7 @@ async function act(a: AttentionAct) {
           <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
+          <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>Journal des cartes</h2></header>
             <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide

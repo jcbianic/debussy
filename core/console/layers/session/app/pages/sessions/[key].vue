@@ -4,9 +4,9 @@
 // the input to write: even archived, a session wakes up), and the session's tree (its root and every sub-session: the sequence of the
 // messages and, beside it, the chosen link word for word, a bottom sheet on a narrow screen). It alone reads and acts; the components
 // present.
-import type { SessionTab } from "../../utils/sessions";
+import { SESSION_COMMANDS, type SessionTab } from "../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "key" }] });
+definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
@@ -44,6 +44,8 @@ const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.val
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+// Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
+useCommands(() => sessionActs(showTab, tab.value === "tree" && pairs.value.length > 1 ? step : undefined));
 const name = computed(() => data.value?.session.name ?? key.value);
 useCrumbName(key, name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });

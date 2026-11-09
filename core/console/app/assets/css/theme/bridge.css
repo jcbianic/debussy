@@ -1,7 +1,7 @@
 /* Bridge to Nuxt UI: the --ui-* read the active skin's tokens, whichever it is. */
 html[data-skin] {
   --ui-radius: var(--sk-radius);
-  --ui-bg: var(--sk-surface);
+  --ui-bg: var(--sk-float);   /* what floats (a popover, a dialog, a menu): opaque, whatever the panels are */
   --ui-bg-muted: var(--sk-sunk);
   --ui-bg-elevated: var(--sk-raised);
   --ui-bg-accented: var(--sk-line);

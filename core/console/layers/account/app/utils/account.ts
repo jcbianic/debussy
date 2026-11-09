@@ -2,6 +2,7 @@
 // history) and what is said of them. The quota's history, its buckets and where a window started again are the brick's; this only
 // words and draws them. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Destination } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
 import { ago, dayTime, shortTime } from "../../../../app/utils/format.ts";
 
@@ -16,6 +17,9 @@ const PLANS: Record<string, string> = { pro: "Claude Pro", max: "Claude Max", te
 const PROVIDERS: Record<string, string> = { firstParty: "Anthropic", bedrock: "Amazon Bedrock", vertex: "Google Vertex AI", foundry: "Microsoft Foundry" };
 
 export interface Fact { label: string; value: string; mono?: boolean }
+
+/** The account's page: its link at the foot of the sidebar, and a place to go (g c, « compte »). */
+export const ACCOUNT_PAGE = { to: "/account", label: "Compte", icon: "i-lucide-user-round", keys: ["g c"] } as const satisfies Destination;
 
 /** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
  * instance expects, a warning. */
@@ -57,6 +61,13 @@ export const quotaLabel = (w: AccountQuotaWindow) => WINDOW_LABELS[w.kind] ?? w.
 
 /** The share used, « 77 % »; a window that started again since it was read is not known: « — ». */
 export const quotaPct = (w: AccountQuotaWindow) => (w.reset ? "—" : `${Math.round(w.used * 100)} %`);
+
+/** Where a window stands against its target, in words (the brick computes the target and the pace); "" when it has none. */
+export function quotaPace(w: AccountQuotaWindow): string {
+  if (w.target == null || w.pace === "unknown") return "";
+  const against = `cible ${Math.round(w.target * 100)} %`;
+  return w.pace === "on" ? `dans la cible (${against})` : `${w.pace === "above" ? "au-dessus" : "en dessous"} de la cible (${against})`;
+}
 
 /** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */
 export const accountTone = (level: AccountQuota["level"]): Tone => level;

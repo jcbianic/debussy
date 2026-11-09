@@ -2,8 +2,8 @@
 // The V2 sidebar (brand, fold, navigation, and at its foot the `foot` slot: the instance, the account, the appearance). Presenter: the entries come from the bricks
 // through the layout, the fold and drawer state too, the brand (whom the console runs for: its name, its logo, Debussy's when it has none
 // or it does not load) and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle` (fold, unfold) and `close`
-// (close the drawer).
-const props = defineProps<{ items: NavItem[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string }>();
+// (close the drawer). `foldKeys`: the shortcut that folds it, as the keymap binds it (app/utils/keys.ts).
+const props = defineProps<{ items: NavItem[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
 defineEmits<{ toggle: []; close: [] }>();
 const broken = ref(false);
 watch(() => props.brand.logo, () => { broken.value = false; });
@@ -20,7 +20,7 @@ watch(() => props.brand.logo, () => { broken.value = false; });
         <span v-if="!collapsed" class="rail__who"><b data-test="brand-name">{{ brand.name }}</b><small>{{ brand.by }}</small></span>
       </NuxtLink>
       <button v-if="narrow" type="button" class="rail__fold" aria-label="Fermer la navigation" @click="$emit('close')"><UIcon name="i-lucide-x" class="icon-l" /></button>
-      <UTooltip v-else :text="collapsed ? 'Déplier la barre' : 'Replier la barre'" :content="{ side: 'right' }" :kbds="['meta', 'B']">
+      <UTooltip v-else :text="collapsed ? 'Déplier la barre' : 'Replier la barre'" :content="{ side: 'right' }" :kbds="foldKeys">
         <button type="button" class="rail__fold" :aria-label="collapsed ? 'Déplier la barre' : 'Replier la barre'" :aria-expanded="!collapsed" @click="$emit('toggle')">
           <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="icon-l" />
         </button>

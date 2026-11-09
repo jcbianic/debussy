@@ -46,12 +46,14 @@ before(async () => {
   instance = join(aside, "demo");
   const upstream = join(aside, "upstream");
   mkdirSync(instance);
-  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
+  // It chooses one shortcut of the console (ADR 0031): « g d » goes to its page, in place of « g i ».
+  writeFileSync(join(instance, "debussy.toml"),
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[shortcuts]\ngo.instance = "g d"\n');
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -706,6 +708,57 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
 });
 
+test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", async () => {
+  const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("[data-test=search]").waitFor();
+  await keys("g", "o");
+  await page.waitForURL(/\/observability\/\w+$/);
+  await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
+  await page.waitForTimeout(1000);   // longer than the wait between two keys
+  assert.match(page.url(), /\/observability\/\w+$/);
+  await keys("g", "d");
+  await page.waitForURL(/\/instance$/);
+  assert.equal(await page.locator("[data-test=instance-shortcuts-said]").innerText(), "1 commande aux touches choisies par l'instance");
+  // the palette: every command with its shortcut, this page's first; the one chosen runs
+  const palette = page.locator("[data-test=palette]");
+  await keys("?");
+  await palette.waitFor();
+  assert.match(await palette.innerText(), /Aller à[\s\S]*Sessions[\s\S]*Démo[\s\S]*Console[\s\S]*Palette/);
+  await page.keyboard.type("Compte");
+  await keys("Enter");
+  await page.waitForURL(/\/account$/);
+  await palette.waitFor({ state: "detached" });
+  await keys("Control+k");   // meta is Ctrl off macOS
+  await palette.waitFor();
+  await keys("Escape");
+  await palette.waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=palette-open] kbd").count(), 2);   // the header's button says ⌘K, and opens it too
+  await page.click("[data-test=palette-open]");
+  await palette.waitFor();
+  await keys("Escape");
+  await palette.waitFor({ state: "detached" });
+  // « / » puts the focus on the page's search, where a key is a letter, not a command; ⌘B folds the sidebar, even there
+  await keys("g", "s");
+  await page.waitForURL(/\/sessions/);
+  const search = page.locator("[data-test=search]");
+  await search.waitFor();   // the address changes before the page is drawn
+  await keys("/");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await keys("g", "o");
+  assert.equal(await search.inputValue(), "go");
+  await search.fill("");
+  await keys("Control+b");
+  await page.waitForSelector(".shell[data-collapsed]");
+  await keys("Control+b");
+  await page.waitForSelector(".shell:not([data-collapsed])");
+  // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
+  await page.goto(`${BASE}/instance/boards/self`);
+  await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor();
+  await keys("u");
+  await page.waitForURL(/\/instance\/boards$/);
+});
+
 // ---- the Card brick
 
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
@@ -825,6 +878,21 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.waitForURL(/\/observability\/cards$/);
 });
 
+test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", async () => {
+  const url = "https://github.com/acme/demo/pull/12";
+  const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
+  assert.equal(deposited.status, 0, deposited.stderr);
+  await page.goto(`${BASE}/boards/self/cards/1?vue=pr`);
+  const row = page.locator("[data-test=card-panel] .card-linkrow");
+  assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
+  await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  const open = row.locator("[data-test=card-link-open]");
+  assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
+  writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked
+  await page.click("[data-test=card-links-refresh]");
+  await row.locator("[data-test=card-link-state]", { hasText: "Fusionnée" }).waitFor();
+});
+
 // ---- the Board brick
 
 const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
@@ -898,8 +966,8 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
 test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
@@ -908,7 +976,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   const measure = () => page.evaluate(() => {
     const row = document.querySelector("[data-test=board-columns]");
     const box = row.getBoundingClientRect();
-    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    const cols = [...row.querySelectorAll(".columns__column")].map((c) => c.getBoundingClientRect());
     return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
       main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
   });
@@ -967,8 +1035,8 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
   await page.click("[data-test=board-open]");
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Tout" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
 test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
@@ -1184,6 +1252,34 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
+test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
+  for (const a of awaiting()) debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");   // a clean list
+  const open = async (title) => {
+    const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
+    const { id } = await r.json();
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+    return id;
+  };
+  const first = await open("Première à décider");
+  const second = await open("Seconde à décider");
+  await page.goto(`${BASE}/boards/livraison/cards/${second}`);
+  const link = page.locator("[data-test=card-awaiting]");
+  await link.waitFor();   // the other one waits: the header counts it and leads to it
+  assert.match(await link.innerText(), /À vous : 1/);
+  assert.equal(await link.getAttribute("href"), `/boards/livraison/cards/${first}`);
+  await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
+  await page.waitForURL(`**/boards/livraison/cards/${first}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
+  assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
+  await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
+  await page.locator("[data-test=card-journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
+  assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
+  assert.deepEqual(awaiting(), []);
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';
@@ -1215,7 +1311,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await page.click("[data-test=board-arm-submit]");
   await boardCard("Le tableau des issues").waitFor();
   assert.equal(await page.locator("[data-test=board-state-framing] [data-test=board-card]").count(), 1);   // born in its board's first state
-  await boardCard("Le tableau des issues").locator("a.board-card__title").click();
+  await boardCard("Le tableau des issues").locator("a.cardtile__title").click();
   await page.waitForURL(/\/boards\/produit\/cards\/\d+$/);
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
@@ -1249,6 +1345,38 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
 });
 
+test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
+  const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  await page.goto(`${BASE}/instance`);
+  await page.click("[data-test=instance-shortcuts-link]");
+  await page.waitForURL(/\/instance\/shortcuts$/);
+  const row = (id) => page.locator(`[data-test="shortcut-${id}"]`);
+  const field = (id) => page.locator(`[data-test="shortcut-field-${id}"]`);
+  assert.match(await row("go.instance").innerText(), /G\s*D\s*instance/);   // the instance's choice, key by key, marked
+  assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);   // a page's command, though not on its page
+  assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
+  // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
+  await field("go.account").fill("g m");
+  await keys("Control+s");
+  await row("go.account").locator(".shortcuts__key", { hasText: "GM" }).waitFor();
+  assert.match(readFileSync(join(instance, "debussy.toml"), "utf8"), /\[shortcuts\]\n"go\.instance" = "g d"\n"go\.account" = "g m"\n$/);
+  await page.locator("h1.page-title").click();   // the focus out of the field
+  await keys("g", "m");
+  await page.waitForURL(/\/account$/);
+  // a mistake is refused, and says why
+  await page.goto(`${BASE}/instance/shortcuts`);
+  await field("go.account").fill("cmd+m");
+  await page.click("[data-test=shortcuts-save]");
+  await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();
+  expected(422);
+  // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
+  await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
+  await page.getByRole("button", { name: "Ouvrir la session" }).click();
+  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);
+  await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
+  await said("g p pour le board produit").first().waitFor();
+});
+
 test("the header's card opens the machine's measures, and leads to its page", async () => {
   await page.click("[data-test=host-card]");
   await page.locator("[data-test=host-pop-cpu] .host-pop__bar").waitFor();
@@ -1266,7 +1394,8 @@ test("Observabilité opens on its tab Machine: the measures now and their histor
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
   assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j" }).click();
+  // In its history: the header's quota card is a button too, its name « 5 h … 7 j … ».
+  await page.locator("[data-test=host-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
@@ -1349,7 +1478,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
   await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
   assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=quota-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();

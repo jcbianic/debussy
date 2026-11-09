@@ -78,7 +78,9 @@ WEEK = {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization"
 def test_quota_has_the_probe_read_it_when_never_read(world, cli):
     world.claude(quota=WEEK)
     r = cli("account", "quota")
-    assert r.exit_code == 0 and r.output.splitlines()[0] == "seven_day 76% warn (allowed_warning) resets 2026-11-09T15:00:00Z"
+    assert (
+        r.exit_code == 0 and r.output.splitlines()[0] == "seven_day 76% warn (allowed_warning) target 83% below resets 2026-11-09T15:00:00Z"
+    )
     assert r.output.splitlines()[1:3] == ["level warn", "read 2026-11-08T10:00:02Z by the probe"]
     assert json.loads(cli("account", "quota", "--json").output)["reading"]["source"] == "probe"
 
