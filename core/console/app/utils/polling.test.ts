@@ -59,6 +59,23 @@ test("a key that changes gives the old timer back and takes the new one", () => 
   assert.deepEqual([f.started, f.stopped, t.count()], [[1000, 1000], [1], 1]);
 });
 
+test("a key's timer ticks a holder still on it: the first holder moving away leaves it to the next", () => {
+  const ticks: Array<() => void> = [];
+  const clock: Clock = { start: (tick) => { ticks.push(tick); return ticks.length; }, stop: () => {} };
+  const t = sharedTimers(clock);
+  const rang: string[] = [];
+  const a = t.follow(() => rang.push("A"), 1000);
+  const b = t.follow(() => rang.push("B"), 1000);
+  a.to("K");
+  b.to("K");
+  a.to("K2");
+  ticks[0]!();   // K's timer
+  ticks[1]!();   // K2's timer
+  assert.deepEqual(rang, ["B", "A"]);
+  b.release();   // K has no holder left
+  assert.equal(t.count(), 1);
+});
+
 test("a key moving onto one that another holds shares its timer", () => {
   const f = fake();
   const t = sharedTimers(f.clock);
