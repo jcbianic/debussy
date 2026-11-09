@@ -187,8 +187,8 @@ def test_annotate_changes_the_title_only_and_logs_it(world):
     d = world.sessions.get("alpha")
     assert d.session.title == "après" and d.runs == runs_before and len(d.messages) == 1
     assert len(world.agent.launches) == 1  # nothing was woken
-    [e] = [e for e in world.store.events(v.id) if e.verb == "annotate"]
-    assert (e.detail, e.actor, e.outcome) == ("après", DIRECTOR, "ok")
+    [e] = [e for e in world.sessions.trail(v.id) if e.verb == "annotate"]
+    assert (e.detail, e.actor, e.outcome) == ("après", "director", "ok")
     assert world.sessions.annotate("alpha", "").title == ""  # empty clears it
     with pytest.raises(DomainError):
         world.sessions.annotate("ghost", "x")
@@ -225,7 +225,13 @@ def test_the_owner_and_the_session_itself_may_annotate_a_stranger_may_not(world)
             world.sessions.annotate("kid", "intrus", who)
         assert e.value.kind == Kind.REFUSED and e.value.code == "NOT_YOURS"
     assert world.sessions.get("kid").session.title == "par le Directeur"
-    assert [e.outcome for e in world.store.events(kid.session) if e.verb == "annotate"] == ["ok", "ok", "ok", "refused", "refused"]
+    assert [e.outcome for e in reversed(world.sessions.trail(kid.session)) if e.verb == "annotate"] == [
+        "ok",
+        "ok",
+        "ok",
+        "refused",
+        "refused",
+    ]
     with pytest.raises(DomainError):  # a child does not retitle her mother
         world.sessions.annotate("mother", "x", session_of(kid))
 

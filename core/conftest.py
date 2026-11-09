@@ -41,7 +41,7 @@ class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
-    `world.claude(...)` sets). `world.store` is the brick's store, for the tests that read the trail; `world.ledger` the one ledger."""
+    `world.claude(...)` sets). `world.store` is the brick's store, only for what `Sessions.trail` cannot show (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()

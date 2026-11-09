@@ -15,6 +15,7 @@ another brick, an extension):
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
+    sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
@@ -71,6 +72,7 @@ from debussy.session.views import (
     Told,
     Trace,
     TracedRun,
+    TrailLine,
     Tree,
     TreeLink,
     TreeLinkStep,
@@ -125,6 +127,7 @@ __all__ = [
     "Told",
     "Trace",
     "TracedRun",
+    "TrailLine",
     "Tree",
     "TreeLink",
     "TreeLinkStep",
