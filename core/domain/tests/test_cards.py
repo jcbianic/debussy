@@ -206,13 +206,19 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ["todo", "done"],
         [],
     )
-    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, which may still go back to where a card is born
-    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n')
+    # `doing` is gone: B is a stray, which may move to any state of the board, whatever its `from`
+    world.define(
+        "flux",
+        '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "review"\nfrom = ["todo"]\n'
+        '[[states]]\nid = "done"\nfrom = ["review"]\n',
+    )
     on = world.cards.on_board("flux")
-    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo"], ["done"]))] and a.id in [
+    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo", "review", "done"], []))] and a.id in [
         p.card.id for p in on.columns[0].lanes[0].cards
     ]
-    assert world.cards.set_state(str(b.id), "todo").state == "todo"
+    assert world.cards.set_state(str(b.id), "done").state == "done"
+    on = world.cards.on_board("flux")  # back on a state of the board: its `from` holds again
+    assert on.strays == [] and offered(on.columns[2].lanes[0].cards[0]) == (["todo"], ["review"])
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 

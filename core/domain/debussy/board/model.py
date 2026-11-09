@@ -32,7 +32,7 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     instructions = "…"
 
 Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
-board was edited) may always go back to the state a card is born in, whatever its `from`.
+board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
 
 There is no condition of entry (`when`) yet: a card carries no artifact, no verdict, no child and no journal line a board could
 declare (ticket #165), so a condition would hold always or never and gate nothing. Conditions come back with the tickets that give a
@@ -142,15 +142,13 @@ def checked_repository(text: str) -> str:
 
 def admit(d: Definition, state: str, to: str) -> None:
     """A card at `state` may enter `to`, or the refusal says why: `to` is not a state of the board, or the card may not come from
-    where it is. A stray (at a state the board does not declare, or none) may always go back to the state a card is born in."""
+    where it is. A stray (at a state the board does not declare, or none) may enter any state of its board: `from` holds only for
+    a card at one of its states."""
     s = d.state(to)
     if s is None:
         raise invalid("STATE", f"le board « {d.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in d.states)}")
-    stray = d.state(state) is None
-    if s.sources is not None and state not in s.sources and not (stray and to == d.start):
-        whence = state or "sans état"
-        back = f" ; hors du board, une carte revient d'abord à {d.start}" if stray else ""
-        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}{back}")
+    if s.sources is not None and state not in s.sources and d.state(state) is not None:
+        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {state}")
 
 
 def moves(d: Definition, state: str) -> tuple[tuple[State, str], ...]:

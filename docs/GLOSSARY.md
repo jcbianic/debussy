@@ -233,8 +233,8 @@ disabled, with its reason.
 _Avoid_: Target, transition
 
 **Stray**:
-A card at a state its board does not declare (or at none), after its board was edited. It may always go back to the state a card is
-born in, whatever that state's `from`.
+A card at a state its board does not declare (or at none), after its board was edited. It may move to any state of its board,
+whatever that state's `from`; once there, the board's `from` holds again.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
