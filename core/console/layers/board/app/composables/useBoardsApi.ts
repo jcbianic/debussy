@@ -2,7 +2,7 @@
 // through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
 // it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardCards, BoardDetail, BoardListing, BoardTold, BoardView } from "../utils/boards";
+import type { BoardCards, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -19,7 +19,8 @@ export const useBoardsApi = () => ({
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */
-  addCard: (id: string, title: string) => $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title, board: id } }),
+  addCard: (id: string, card: NewBoardCard) =>
+    $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id } }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => $fetch<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

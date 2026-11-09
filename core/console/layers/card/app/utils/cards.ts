@@ -12,16 +12,11 @@ export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
 /** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
 export type CardMove = Schemas["MoveView"];
-/** The form to create a card; the gateway receives a `Schemas["NewCard"]` of it (POST /cards). */
-export interface NewCard { title: string; brief: string; board: string; state: string }
+/** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
+export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
 
-export const emptyNewCard = (): NewCard => ({ title: "", brief: "", board: "", state: "" });
-
-/** A non-empty title is enough to create a card; the rest is optional. */
-export const canCreateCard = (f: NewCard) => f.title.trim().length > 0;
-
-/** What the gateway receives: the fields trimmed. */
-export const toCardRequest = (f: NewCard): Schemas["NewCard"] => ({ title: f.title.trim(), brief: f.brief.trim(), board: f.board.trim(), state: f.state.trim() });
+/** A card's page: in its board, or among the cards when it has none. */
+export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
 
 /** A move in the card's menu: its label, and the board's reason when it refuses it. */
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);

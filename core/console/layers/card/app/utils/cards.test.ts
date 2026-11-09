@@ -1,22 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCreateCard, emptyNewCard, cardEntryText, cardMoveText, toCardRequest } from "./cards.ts";
+import { cardEntryText, cardHome, cardMoveText, cardPath } from "./cards.ts";
 
-test("a new-card form starts empty, and each call gives a fresh one", () => {
-  const a = emptyNewCard();
-  assert.deepEqual(a, { title: "", brief: "", board: "", state: "" });
-  a.title = "x";
-  assert.equal(emptyNewCard().title, "");
-});
-
-test("a title is all a card needs", () => {
-  assert.equal(canCreateCard(emptyNewCard()), false);
-  assert.equal(canCreateCard({ ...emptyNewCard(), title: "   " }), false);
-  assert.equal(canCreateCard({ ...emptyNewCard(), title: "Le tableau" }), true);
-});
-
-test("the request is the form, trimmed", () => {
-  assert.deepEqual(toCardRequest({ title: " T ", brief: " b\n", board: " self ", state: " cadrage " }), { title: "T", brief: "b", board: "self", state: "cadrage" });
+test("a card is seen in its board, and among the cards when it has none", () => {
+  assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
+  assert.equal(cardHome({ board: "le flux" }), "/boards/le%20flux");
+  assert.equal(cardPath({ id: 4, board: "" }), "/cards/4");
+  assert.equal(cardHome({ board: "" }), "/cards");
 });
 
 test("a journal line says what happened", () => {

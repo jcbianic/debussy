@@ -3,6 +3,7 @@
 // board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { NavItem } from "~/utils/nav";
 
 
 export type BoardState = Schemas["StateView"];
@@ -29,6 +30,23 @@ export const canCreateBoard = (f: NewBoard) => f.id.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
+
+/** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
+export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
+
+/** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
+export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
+
+/** A card's page on its board: a card is created and seen there. */
+export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
+
+/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). */
+export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>
+  boards.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint: `board ${b.id}` }));
+
+/** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
+export interface NewBoardCard { title: string; brief: string }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "" });
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";

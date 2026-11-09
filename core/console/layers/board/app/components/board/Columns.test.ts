@@ -33,10 +33,10 @@ test("each column shows its count, and its lanes only when it has several or the
   assert.equal(text(find("[data-test=board-lane-review] .board-lane__empty")), "—");
 });
 
-test("a card links to its page, and offers every other state, a refused one off and marked, with its reason", async () => {
+test("a card links to its page in its board, and offers every other state, a refused one off and marked, with its reason", async () => {
   const { findAll } = await mount(Columns, props());
   const [first, second] = findAll("[data-test=board-card]");
-  assert.equal(second!.querySelector("a")!.getAttribute("href"), "/cards/2");
+  assert.equal(second!.querySelector("a")!.getAttribute("href"), "/boards/flux/cards/2");
   const options = [...first!.querySelectorAll("option")].map((o) => [o.getAttribute("value"), o.textContent, o.disabled, o.getAttribute("title")]);
   assert.deepEqual(options, [
     ["", "déplacer vers…", false, null],
