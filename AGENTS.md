@@ -74,8 +74,9 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
 - **A domain rule is computed once, in its brick; the edges show it.** When a word of the glossary needs computing (a link, the
   order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
   that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there.
-- **One rendering per thing.** A party (owner, requester, sender) crosses every view as `x`, its key, and `x_name`, what a person
-  reads (`kernel.caller.key`, `shown`); a new view reuses them.
+- **One rendering per thing.** A party (owner, requester, sender, a journal line's actor) crosses every view as `x`, its key, and
+  `x_name`, what a person reads (`kernel.caller.key`, `shown`; a brick above Session reads the names with `Sessions.names`); a new
+  view reuses them, and the edges show `x_name`. `test_a_party_is_shown_by_its_key_and_its_name_in_every_view` holds it.
 - **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
   (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
   checks, `pnpm gen:gateway` alone serves the editor.

@@ -19,7 +19,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
         <span>n° {{ data.card.id }}</span>
         <span>board {{ data.card.board }}</span>
         <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
-        <span>créée par {{ data.card.requester }}</span>
+        <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
     </template>

@@ -84,6 +84,8 @@ def test_inside_a_session_the_caller_is_that_session(world, monkeypatch):
     t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
     card(world, monkeypatch, "create", "--title", "T", env={"DEBUSSY_SESSION_ID": t.session})
     assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
+    shown = card(world, monkeypatch, "show", "--id", "1").output  # and read by its name, never its id
+    assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
 
 
 def test_json_output(world, monkeypatch):
@@ -151,7 +153,7 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_pat
     assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
-    assert "artifact 3  La démo: demo.gif  by id-0001" in shown and "orchestrator card-1 " in shown
+    assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
     assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
     r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the orchestrator (queued)"

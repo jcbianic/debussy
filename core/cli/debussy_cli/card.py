@@ -80,7 +80,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         kind = f"  type {c.type}" if c.type else ""
         lines = [
             f"{c.id}  « {c.title} »",
-            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester}  created {c.created_at}",
+            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
         ]
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
@@ -95,9 +95,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
-        lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor}" for a in d.artifacts]
+        lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor_name}" for a in d.artifacts]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [f"{e.at}  {e.actor:<20} {e.kind:<8} " + (f"{e.label}: " if e.label else "") + e.text for e in d.journal]
+        lines += [f"{e.at}  {e.actor_name:<20} {e.kind:<8} " + (f"{e.label}: " if e.label else "") + e.text for e in d.journal]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
         return "\n".join(lines)
 

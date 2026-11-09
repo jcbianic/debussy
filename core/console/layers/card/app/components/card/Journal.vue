@@ -9,7 +9,7 @@ defineProps<{ journal: EntryView[] }>();
   <ol class="card-journal" data-test="card-journal">
     <li v-for="e in journal" :key="e.id ?? e.at">
       <time class="num" :datetime="e.at">{{ shortTime(e.at) }}</time>
-      <span><b>{{ e.actor }}</b> {{ cardEntryText(e) }}</span>
+      <span><b>{{ e.actor_name }}</b> {{ cardEntryText(e) }}</span>
     </li>
   </ol>
 </template>

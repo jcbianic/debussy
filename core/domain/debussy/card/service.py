@@ -94,7 +94,7 @@ class Cards:
                 self._store.write(Entry(c.id, at, caller, "state", state))
         if board:
             self._orchestrate(c, caller)
-        return CardView.of(c)
+        return CardView.of(c, self._names([caller]))
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         state = checked_state(to)
@@ -108,7 +108,7 @@ class Cards:
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state))
-            return CardView.of(self._need(key))
+            return self._view(self._need(key))
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
@@ -119,7 +119,7 @@ class Cards:
                 at = self._clock()
                 self._store.archive(c.id, at, at)
                 self._store.write(Entry(c.id, at, caller, "archived", reason.strip()))
-            return CardView.of(self._need(key))
+            return self._view(self._need(key))
 
     def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
@@ -130,7 +130,7 @@ class Cards:
                 at = self._clock()
                 self._store.archive(c.id, None, at)
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip()))
-            return CardView.of(self._need(key))
+            return self._view(self._need(key))
 
     def deposit(self, key: str, type: str, file: Path, caller: Caller = DIRECTOR) -> ArtifactView:
         """`file` deposited on the card as an artifact of `type`, which its board declares: copied into the media (with the lock
@@ -148,7 +148,7 @@ class Cards:
         except BaseException:
             self._media.drop(c.id, name)
             raise
-        return ArtifactView.of(e, a.label)
+        return ArtifactView.of(e, a.label, self._names([caller]))
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board allows it (`Boards.allow`), written in the journal; then told to its orchestrator,
@@ -162,7 +162,7 @@ class Cards:
             note = req.note.strip()
             data = {"decision": ok.decision, "option": ok.option, "note": note, "green": "1" if ok.green else ""}
             e = self._store.write(Entry(c.id, self._clock(), caller, "decision", f"{ok.label} : {ok.option_label}", data=data))
-        taken = DecisionTaken.of(e)
+        taken = DecisionTaken.of(e, self._names([caller]))
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
         told, why = self._tell_orchestrator(c, text + (f"\nNote : {note}" if note else ""), caller)
         return Decided(taken=taken, told=told, why=why)
@@ -180,7 +180,7 @@ class Cards:
             k = self._boards.write(c.board, Facts(state=c.state, type=c.type), req.kind, caller.kind)
             e = self._store.write(Entry(c.id, self._clock(), caller, k.id, text))
         told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label} :\n{text}", caller)
-        return Written(entry=EntryView.of(e, k.label), told=told, why=why)
+        return Written(entry=EntryView.of(e, self._names([caller]), k.label), told=told, why=why)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the card's orchestrator, woken even archived; when it has none, the message starts it, after what it is told
@@ -211,15 +211,16 @@ class Cards:
         t = self._boards.card_type(c.board, c.type if self._known(c) else "") if c.board else None
         kinds = {k.id: k.label for k in t.journal} if t else {}
         artifacts = {a.id: a.label for a in t.artifacts} if t else {}
+        names = self._names([c.requester, *(e.actor for e in journal)])
         return CardDetail(
-            card=CardView.of(c),
-            journal=[EntryView.of(e, kinds.get(e.kind, "")) for e in journal],
+            card=CardView.of(c, names),
+            journal=[EntryView.of(e, names, kinds.get(e.kind, "")) for e in journal],
             sessions=sessions,
             orchestrator=_orchestrator_of(sessions),
             type=t,
             writable=self._boards.writable(c.board, facts, "director") if on else [],
-            artifacts=[ArtifactView.of(e, artifacts.get(e.data["type"], e.data["type"])) for e in journal if e.kind == "artifact"],
-            decisions=[DecisionTaken.of(e) for e in journal if e.kind == "decision"],
+            artifacts=[ArtifactView.of(e, artifacts.get(e.data["type"], e.data["type"]), names) for e in journal if e.kind == "artifact"],
+            decisions=[DecisionTaken.of(e, names) for e in journal if e.kind == "decision"],
             moves=self._boards.moves(c.board, facts) if on else [],
             awaited=self._boards.awaited(c.board, facts) if on else [],
         )
@@ -247,7 +248,8 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived)
-            return CardListing(cards=[CardView.of(c) for c in found], total=total)
+            names = self._names(c.requester for c in found)
+            return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
 
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
@@ -259,10 +261,11 @@ class Cards:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
             weighed = self._store.weighed(c.id for c in found)
+            names = self._names(c.requester for c in found)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         placed = {
             c.id: PlacedCard(
-                card=CardView.of(c), moves=self._boards.moves(b.id, facts[c.id]), awaited=self._boards.awaited(b.id, facts[c.id])
+                card=CardView.of(c, names), moves=self._boards.moves(b.id, facts[c.id]), awaited=self._boards.awaited(b.id, facts[c.id])
             )
             for c in found
         }
@@ -305,6 +308,13 @@ class Cards:
     def _orchestrator(self, card: int) -> SessionView | None:
         with self._lock:
             return _orchestrator_of(self._sessions.list(owner=f"card:{card}", archived=None).sessions)
+
+    def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
+        """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
+        return self._sessions.names(p.ref for p in parties if p.kind == "session")
+
+    def _view(self, c: CardEntry) -> CardView:
+        return CardView.of(c, self._names([c.requester]))
 
     def _facts(self, c: CardEntry, journal: Iterable[Entry]) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal."""

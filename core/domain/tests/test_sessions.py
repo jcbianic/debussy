@@ -247,6 +247,13 @@ def test_archive_takes_it_out_of_the_lists_and_frees_its_name(world):
     assert new.outcome == "started" and new.session != t.session
 
 
+def test_names_reads_sessions_by_their_ids_for_a_brick_that_shows_them(world):
+    a, b = tell(world, "alpha", "x", START), tell(world, "beta", "x", START)
+    world.sessions.archive("alpha")  # archived, it is still read by its name
+    assert world.sessions.names([a.session, b.session, "id-gone"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}
+
+
 def test_an_archived_session_can_always_be_woken(world):
     t = tell(world, "alpha", "x", START)
     settle(world, t)

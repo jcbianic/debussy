@@ -5,8 +5,8 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Body from "./Body.vue";
 
 const detail = (brief: string, more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
-  journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", kind: "created", text: "T", label: "" }],
+  card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
+  journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", actor_name: "director", kind: "created", text: "T", label: "" }],
   sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [],
   ...more,
 });
@@ -22,6 +22,13 @@ test("a card shows what is asked, or that nothing is, and its journal", async ()
   assert.match(find("[data-test=card-journal]")!.textContent!, /a créé la carte « T »/);
   await set({ detail: detail("") });
   assert.equal(find("[data-test=card-brief]"), null);
+});
+
+test("a journal line by a session names it, not its id", async () => {
+  const line = { id: 2, at: "2026-11-08T10:01:00Z", actor: "id-1", actor_name: "card-1", kind: "state", text: "build", label: "" };
+  const { find } = await mount(Body, { detail: detail("", { journal: [...detail("").journal, line] }) });
+  assert.match(find("[data-test=card-journal]")!.textContent!, /card-1 a passé l'état à build/);
+  assert.doesNotMatch(find("[data-test=card-journal]")!.textContent!, /id-1/);
 });
 
 test("a card shows the decisions it awaits, and what the Director chose", async () => {
@@ -43,12 +50,14 @@ test("a card shows the decisions it awaits, and what the Director chose", async 
 });
 
 test("a card on a board shows its artifacts, an image drawn; a card on no board has none", async () => {
-  const demo = { id: 7, type: "demo", label: "La démo", name: "demo.gif", at: "2026-11-09T10:00:00Z", actor: "id-1" };
+  const demo = { id: 7, type: "demo", label: "La démo", name: "demo.gif", at: "2026-11-09T10:00:00Z", actor: "id-1", actor_name: "card-1" };
   const notes = { ...demo, id: 8, type: "framing", label: "Le cadrage", name: "cadrage.md" };
   const { find, findAll, set } = await mount(Body, { detail: detail("", { artifacts: [demo, notes] }) });
   assert.deepEqual(findAll("[data-test=card-artifacts] a").map((a) => a.getAttribute("href")), ["/api/cards/1/artifacts/7", "/api/cards/1/artifacts/8"]);
   assert.equal(findAll("[data-test=card-artifacts] img").length, 1);
   assert.match(find("[data-test=card-artifacts]")!.textContent!, /La démo.*demo\.gif/);
+  assert.match(find("[data-test=card-artifacts]")!.textContent!, /card-1/); // the session that deposited it, by its name
+  assert.doesNotMatch(find("[data-test=card-artifacts]")!.textContent!, /id-1/);
   await set({ detail: detail("", { artifacts: [] }) });
   assert.match(find(".card-section:nth-of-type(2)")!.textContent!, /Rien n'est déposé/);
   await set({ detail: detail("", { card: { ...detail("").card, board: "" } }) });

@@ -57,7 +57,7 @@ def state_line(s: StateView) -> str:
 
 
 def board_text(b: BoardView) -> str:
-    lines = [f"{b.id}  « {b.name} »  by {b.requester}  updated {b.updated_at}"]
+    lines = [f"{b.id}  « {b.name} »  by {b.requester_name}  updated {b.updated_at}"]
     if b.description:
         lines.append(b.description)
     lines += ["states (* where a card is born, ← whence it may come):", *(state_line(s) for s in b.states)]

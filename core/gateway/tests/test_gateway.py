@@ -230,6 +230,7 @@ def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     assert t["links"] == [
         {
             "owner": mother["session"],
+            "owner_name": "lead",
             "session": kid.session,
             "steps": [{"at": brief["at"], "message": brief["id"], "run": None}],
             "down": 1,
