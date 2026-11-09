@@ -3,17 +3,17 @@
 // taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its diff, its journal and
 // its timeline) and the open one (a type's versions, or its questionnaire, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, the decisions it awaits. The page reads and acts; this draws and asks.
-import type { CardAnswer, CardChange, CardChoice, CardDetail, CardJournalWho, CardLine, CardLinkState, CardTimelineView } from "../../utils/cards";
+import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string;
+  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string;
   changes?: readonly CardChange[] | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; older: []; links: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; comment: [c: CardComment]; older: []; links: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -42,6 +42,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             />
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
           <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">

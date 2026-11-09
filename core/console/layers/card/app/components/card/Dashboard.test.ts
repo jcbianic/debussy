@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { CHANGES, detail, PR } from "../../../test/fixtures.ts";
+import { CAPTURES, CHANGES, detail, PR } from "../../../test/fixtures.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -32,6 +32,18 @@ test("an archived card awaits nothing, and a card with no board has no course to
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-test=card-course]"), null);
+});
+
+test("a captures type's tab draws its captures, not its files, and a comment on one is passed on", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
+  assert.ok(find("[data-test=card-captures]"));
+  assert.equal(find("[data-test=card-versions]"), null);
+  const note = find("[data-test=card-comment-before]") as HTMLTextAreaElement;
+  note.value = "Trop sombre.";
+  note.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  (find("[data-test=card-comment-send-before]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.comment, [[{ artifact: 21, text: "Trop sombre." }]]);
 });
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
