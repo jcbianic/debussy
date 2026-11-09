@@ -5,7 +5,6 @@ import time
 
 import pytest
 
-from conftest import LOGGED_IN
 from debussy.account import Account, Expected, wire
 from debussy.account.claude import Answer, Claude
 from debussy.account.model import parse
@@ -155,7 +154,7 @@ def test_no_logout_while_a_session_runs(world):
     world.sessions.tell(Tell(name="alpha", text="au travail", start=Start(cwd=".")))
     with pytest.raises(DomainError) as e:
         world.accounts.logout()
-    assert kind(e) == (Kind.REFUSED, "RUNNING") and world.claude_said()["account"] == LOGGED_IN
+    assert kind(e) == (Kind.REFUSED, "RUNNING") and world.claude_said()["account"]["loggedIn"] is True
 
 
 def test_a_failed_logout_is_not_found(world):

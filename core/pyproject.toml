@@ -152,6 +152,9 @@ allowed_importers = ["debussy.account"]
 # Strict; every function of the three packages is annotated, the tests are checked without annotating each test function.
 [tool.mypy]
 files = ["domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway", "domain/tests", "cli/tests", "gateway/tests", "tests", "conftest.py"]
+# The edges' harnesses (`cli/tests/conftest.py`, `gateway/tests/conftest.py`) share the module name `conftest` with each other and with the
+# root's (no test folder is a package), which mypy refuses; the root's is checked, the two harnesses are held by the tests that use them.
+exclude = ["^cli/tests/conftest\\.py$", "^gateway/tests/conftest\\.py$"]
 python_version = "3.14"
 strict = true
 disallow_untyped_defs = false
