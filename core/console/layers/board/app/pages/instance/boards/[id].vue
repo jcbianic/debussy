@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit (and,
-// when it no longer reads, why, to repair it); in the rail, its facts, its states and their rules, the sessions that configure it (its
-// master, spoken to from here, and its author), its repository and its clone. Its file is read when shown, not on every tick:
-// « Relire le fichier » reads it again. It alone reads and acts; the components present.
+// when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
+// in the rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author),
+// its repository and its clone. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
+// acts; the components present.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
-const { data, error, file, draft, dirty, message, editing, telling, path, cloning } = c;
+const { data, error, file, draft, dirty, message, editing, telling, path, cloning, grouping, groupForm } = c;
 await c.ready;
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
@@ -28,6 +29,10 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     </template>
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
+    <BoardIssueGroups
+      v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
+      @set="c.setGroup" @remove="c.removeGroup"
+    />
     <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="c.save" @reset="c.reset" />
     <template #rail>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="c.tell" />

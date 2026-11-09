@@ -1,0 +1,39 @@
+<script setup lang="ts">
+// A card's tabs, by category: its types of artifact as its board files them (a count each, a dot when a decision awaits on it or a
+// question is open), then what every card has, its journal. The page says which is open; a click asks for another.
+import type { CardGroup } from "../../utils/cards";
+
+defineProps<{ groups: readonly CardGroup[]; active: string; journal: number }>();
+const emit = defineEmits<{ select: [id: string] }>();
+</script>
+
+<template>
+  <nav class="card-tabs" aria-label="Vues de la carte" data-test="card-tabs">
+    <div v-for="(g, i) in groups" :key="g.label || i" class="card-tabs__group">
+      <p class="card-tabs__label">{{ g.label || "Artefacts" }}</p>
+      <ul role="tablist">
+        <li v-for="t in g.types" :key="t.type">
+          <button
+            type="button" role="tab" class="card-tab" :aria-selected="active === t.type" :data-empty="!t.count || undefined"
+            :data-test="`card-tab-${t.type}`" @click="emit('select', t.type)"
+          >
+            <UIcon :name="t.form === 'questionnaire' ? 'i-lucide-list-checks' : 'i-lucide-file-text'" />
+            <span class="card-tab__label">{{ t.label }}</span>
+            <span v-if="t.awaited || t.open" class="card-tab__dot" :title="t.awaited ? 'Une décision attend' : `${t.open} question(s) ouverte(s)`" />
+            <span class="card-tab__count num">{{ t.count }}</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+    <div class="card-tabs__group">
+      <p class="card-tabs__label">La carte</p>
+      <ul role="tablist">
+        <li>
+          <button type="button" role="tab" class="card-tab" :aria-selected="active === 'journal'" data-test="card-tab-journal" @click="emit('select', 'journal')">
+            <UIcon name="i-lucide-scroll-text" /><span class="card-tab__label">Journal</span><span class="card-tab__count num">{{ journal }}</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+</template>

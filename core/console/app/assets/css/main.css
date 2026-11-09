@@ -1,4 +1,4 @@
-/* The theme's entry point, and the only place where the console's look lives: no .vue component carries a <style> or a utility
+/* The theme's entry point, and the only place where the console's look lives: no .vue component carries a \3c style> or a utility
    class, no brick layer (layers/) carries CSS.
      theme/       the tokens: a skin = a file theme/skins/<id>.css (the --sk-* tokens of both modes), its @import below and its
                   entry in app/utils/skins.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
@@ -24,6 +24,7 @@
 @import "./components/page.css";
 @import "./components/base.css";
 @import "./components/session.css";
+@import "./components/agent.css";
 @import "./components/board.css";
 @import "./components/card.css";
 @import "./components/host.css";

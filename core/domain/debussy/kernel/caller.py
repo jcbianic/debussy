@@ -4,9 +4,10 @@ The `director` is the human (the console, a terminal outside any session); a `se
 is its id, so a name freed by archiving never points elsewhere); the `engine` is Debussy itself or an extension (`ref` names which
 entry). A brick records the caller as its *requester* and derives a message's sender from it, never from what the caller claims.
 
-Declared, never proven (ADR 0018): the gateway acts as the director for whoever reaches it, the CLI believes DEBUSSY_SESSION_ID, and a
-session runs as the director's OS user, so it may be anyone. A right that rests on the caller (`NOT_YOURS`, `DIRECTOR_ONLY`) guards an
-honest party against a mistake, never Debussy against a hostile one; no right is written or shown as a security boundary.
+Declared, never proven (ADR 0018): the gateway acts as the director for whoever presents the Director's key (ADR 0027), a file a
+session can read; the CLI believes DEBUSSY_SESSION_ID; and a session runs as the director's OS user, so it may be anyone. A right that
+rests on the caller (`NOT_YOURS`, `DIRECTOR_ONLY`) guards an honest party against a mistake, never Debussy against a hostile one; no
+right is written or shown as a security boundary.
 
 A **party** is anyone a brick shows: a caller, a session's owner, a message's sender. Every brick renders one the same way, `key` (what a
 link follows and a filter matches) and `shown` (what a person reads)."""

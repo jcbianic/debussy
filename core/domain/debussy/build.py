@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, boards=…, cards=…, host=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, agents=…, boards=…, cards=…, host=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, board, card, host, instance, session
+from debussy import account, agent, board, card, host, instance, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.settings import Settings
@@ -24,12 +24,13 @@ from debussy.schema import open_ledger
 
 @dataclass(frozen=True)
 class Debussy:
-    """The bricks, wired on one ledger (`sessions`; `boards` above them: a board owns its master; `cards` above both: a card reads the
-    sessions it owns and asks its board which state it may enter; `host` beside them: the machine they run on; `account` above the
-    sessions: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its
-    versions, its session, its restart)."""
+    """The bricks, wired on one ledger (`sessions`; `agents` above them: a role held for an owner, played by sessions; `boards` above
+    both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `host`
+    beside the sessions: the machine they run on; `account` above them: the Claude Code account they run under, and its quota), and the
+    instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart)."""
 
     sessions: session.Sessions
+    agents: agent.Agents
     boards: board.Boards
     cards: card.Cards
     host: Host
@@ -37,7 +38,7 @@ class Debussy:
     account: account.Accounts
 
     def sweep(self) -> dict[str, session.Swept | board.Synced | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
+        """The engine's pass over every brick, in order. Idempotent. An agent and a card have none yet."""
         return {
             "sessions": self.sessions.sweep(),
             "boards": self.boards.sync(),
@@ -50,13 +51,15 @@ def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
-    boards = board.wire(ledger, s, sessions)
+    agents = agent.wire(ledger, sessions)
+    boards = board.wire(ledger, s, sessions, agents, cards=card.commands_on_board)  # a board's master is told of its cards in Card's words
     return Debussy(
         sessions=sessions,
+        agents=agents,
         boards=boards,
-        cards=card.wire(ledger, s, sessions, boards),
+        cards=card.wire(ledger, s, sessions, agents, boards),
         host=host.wire(ledger, s),
-        instance=instance.wire(s, sessions),
+        instance=instance.wire(s, sessions, agents),
         account=account.wire(ledger, s, sessions),
     )
 

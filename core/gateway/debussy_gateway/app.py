@@ -1,18 +1,22 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
+    /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0027)
     /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
+    /agents/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
     /host…          the Host brick: the machine now, and its history (host.py)
     GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
-not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every `sweep_every`
-seconds) settles runs and delivers what waits, so the console needs no other tick. Another checks Debussy's published versions at
-start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
+The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else, every
+route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
+`STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
+is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
+so the console needs no other tick. Another checks Debussy's published versions at start and then every `update_every` seconds
+(6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
 
 from __future__ import annotations
 
@@ -20,19 +24,23 @@ import asyncio
 import contextlib
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
-from fastapi import FastAPI, Request
+import pydantic
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
+from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
-from debussy_gateway import account, board, card, host, instance, limits, session
+from debussy.kernel.settings import Settings
+from debussy_gateway import account, agent, board, card, director, host, instance, limits, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
     instance.router,
     session.router,
+    agent.router,
     board.router,
     card.router,
     host.router,
@@ -41,7 +49,16 @@ ROUTERS = (
 )  # one per brick, the instance's, the limits' and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
-def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, update_every: float = 6 * 3600) -> FastAPI:
+def create_app(
+    debussy: Debussy | None = None,
+    *,
+    credentials: Credentials | None = None,
+    sweep_every: float = 2.0,
+    update_every: float = 6 * 3600,
+) -> FastAPI:
+    """The gateway. `credentials`: the Director's, which it asks of whoever reaches it (`main` reads them in the runtime); None, it
+    asks nothing, as for the tests that speak to it directly."""
+    key = credentials.key() if credentials else None
     holder: dict[str, Debussy] = {}
 
     def bricks() -> Debussy:  # built on first use, so importing the app opens no file
@@ -75,14 +92,26 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, upda
 
     app = FastAPI(title="debussy gateway", lifespan=lifespan)
 
+    @app.middleware("http")
+    async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        if director.opens(request, key):
+            return await call_next(request)
+        return director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)
+
     @app.exception_handler(DomainError)
     async def refusal(_: Request, e: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
     @app.get("/health")
     def health() -> dict[str, bool]:
         return {"ok": True}
 
+    app.include_router(director.router(credentials))
     for router in ROUTERS:
         app.include_router(router(bricks))
     return app
@@ -91,7 +120,8 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, upda
 def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
+    credentials = Settings.from_env().director
+    uvicorn.run(create_app(credentials=credentials), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+// The shapes a card's presenters are tested with: a card on the board « self » at « À valider », its framing (two versions, the first
+// sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
+import type { CardAwaited, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
+
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], ...more });
+
+export const FRAMING: CardShelf = {
+  type: "framing", label: "Le cadrage", form: "file", count: 2, awaited: false, open: 0,
+  versions: [
+    { n: 1, deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
+    { n: 2, deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
+  ],
+};
+export const DEMO: CardShelf = {
+  type: "demo", label: "La démo", form: "file", count: 2, awaited: true, open: 0,
+  versions: [{ n: 1, deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
+};
+export const QUESTIONS: CardShelf = {
+  type: "questions", label: "Questions", form: "questionnaire", count: 1, awaited: false, open: 1,
+  versions: [{ n: 1, decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+    { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
+      options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }],
+      answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
+    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], answer: null },
+  ] })] }],
+};
+export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
+export const AWAITED: CardAwaited = {
+  id: "validation", label: "Validation", on: ["demo"], by: "director", since: "2026-11-08T10:00:00Z", waiting: 4_320, deposits: DEMO.versions[0]!.deposits,
+  options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
+};
+export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
+  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "" },
+  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED],
+  course: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }, { state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }],
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
+  ...more,
+});

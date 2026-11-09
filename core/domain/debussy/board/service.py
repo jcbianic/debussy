@@ -1,34 +1,29 @@
 """service: `Boards`, the deep module of the Board brick. Its files, its table and its master sit behind its verbs:
 
-  create(req, caller)       a new board asked for: a session (`board:<id>` owns it, role `board-author`) starts in the instance's
+  create(req, caller)       a new board asked for: an agent (`board:<id>` owns it, role `board-author`) starts in the instance's
                             repository, writes `boards/<id>.toml` from the Director's brief, checks it and commits it; the pass
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its clone, the sessions it owns and its master among them; what the
+  get(key)                  a board: its active definition, its clone, its agents' sessions and its master's among them; what the
                             console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
+  ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
+  ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision, from the ledger alone (no
-file, no session; `facts`: what the card gathered from its journal, `model.Facts`), but for what its orchestrator is given:
+and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
-  view(board)               the board as its active definition reads: its states, its columns (`Cards.on_board` places cards by it)
-  first(board)              the state a card of the board is born in
-  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
-  moves(board, facts)       each other state of the board, and why the card may not enter it now (empty: it may), by `admit`
-  card_type(board, type)    a card type of the board ("" the first), or refused: what a new card is
-  artifact(board, facts, a) a type of artifact the card's type declares, or refused
-  write(board, facts, kind, author)   a kind of line the card's journal takes from that author, or refused (`model.allow_write`)
-  writable(board, facts, author)      the kinds of line an author of that kind may write to it
-  allow(board, facts, decision, option, note, director)   a decision the card may be given, or refused (`model.allow`)
-  awaited(board, facts)     the decisions the card awaits (`model.awaited`)
-  orchestration(board, type)  what a card's orchestrator is given (None: its type gives none)
+  rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
+                            card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
+  workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
+  issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -46,29 +41,31 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
+from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
+from debussy.board.github import Gh
+from debussy.board.rules import Rules
 from debussy.board.store import BoardEntry, BoardStore
 from debussy.board.views import (
-    Allowed,
-    ArtifactTypeView,
     BoardDetail,
     BoardListing,
     BoardView,
-    CardTypeView,
     Checked,
     CloneView,
-    DecisionView,
     FileView,
-    JournalKindView,
-    MoveView,
+    GroupIssues,
+    IssueGroups,
+    IssueGroupView,
+    IssueListing,
+    IssueView,
     NewBoard,
-    Orchestration,
+    NewType,
     Pending,
     Synced,
     Unloaded,
@@ -77,8 +74,8 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import clipped_title
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.kernel.text import checked_text, clipped_title
+from debussy.session import Sessions, Told
 
 
 @lru_cache(maxsize=64)
@@ -111,6 +108,7 @@ class Boards:
         self,
         ledger: Ledger,
         sessions: Sessions,
+        agents: Agents,
         files: BoardFiles | None,
         *,
         cwd: str = "",
@@ -118,19 +116,25 @@ class Boards:
         product: str = "",
         clones_at: Path | None = None,
         remote: Callable[[str], str] = clones.github,
+        cards: Callable[[str], str] = lambda board: "",
+        github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
-        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL."""
-        self._store, self._sessions, self._files, self._clock = BoardStore(ledger), sessions, files, clock
+        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
+        what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
+        root); `github`: the issues of a group in a repository, read on GitHub (default: `github.Gh().issues`, the `gh` of this machine)."""
+        self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
+        self._cards = cards
+        self._github = github or Gh().issues
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> Told:
-        """A board asked for: its author session starts in the instance's repository, told what to write. The board exists once its
+        """A board asked for: its author, an agent the board owns, starts in the instance's repository, told what to write. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
@@ -139,10 +143,12 @@ class Boards:
             if self._store.board(id) is not None or on_file:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
-                raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
-        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=clipped_title(f"Création du board {name}"), cwd=self._cwd)
+                raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
         prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        told = self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
+        author = Birth(
+            role=d.AUTHOR_ROLE, owner=f"board:{id}", title=clipped_title(f"Création du board {name}"), cwd=self._cwd, brief=prompt
+        )
+        told = self._agents.tell(AgentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -150,7 +156,7 @@ class Boards:
     @staticmethod
     def check(text: str) -> Checked:
         x = d.parse(text)
-        return Checked(name=x.name, start=x.start, states=[s.id for s in x.states])
+        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
@@ -163,27 +169,42 @@ class Boards:
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product)
+            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id))
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
-        """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
-        message starts it, with the board's instructions and a brief of the board before the message. While the board's definition
+        """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
+        message makes it born, its first session told the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
-        b, master = self._master_of(key)
+        checked_text(text)
+        with self._lock:
+            b = self._need(key)
+            groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
-        if master is None:
-            x = None if problem else _parsed(b.definition)
-            name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
-            start = Start(
-                owner=f"board:{b.id}", role=d.MASTER_ROLE, title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd
-            )
-            try:
-                return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{brief}\n\n---\n\n{text}", start=start), caller)
-            except DomainError as e:  # EXISTS: another message started it between the lookup and the start
-                if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
-                    raise
+        x = None if problem else _parsed(b.definition)
+        name, model = (x.name, x.master.model) if x else (b.name, "")
+        brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        return self._sessions.tell(Tell(name=master.id, text=why + text), caller)
+        if (master := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
+            return self._agents.tell(AgentTell(name=master.key, text=why + text), caller)
+        birth = Birth(
+            role=d.MASTER_ROLE,
+            owner=f"board:{b.id}",
+            title=clipped_title(f"Master du board {name}"),
+            model=model,
+            cwd=self._cwd,
+            brief=brief,
+        )
+        return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
+
+    def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
+        """A card type asked of the board: its master is told to write it in the board's file, with the Director if need be (ADR 0030);
+        the type exists once the pass adopts the file. Refused when the board declares it already."""
+        type = d.checked_state(req.id)
+        with self._lock:
+            b = self._need(key)
+        if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
+            raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
+        return self.tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -194,6 +215,25 @@ class Boards:
             self._store.designate(id, p)
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
+
+    def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
+        """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
+        and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
+        del caller  # the machine's setting, not the instance's history: nothing keeps who set it
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone)
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            self._store.set_group(id, g)
+            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
+
+    def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
+        """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
+        del caller
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            if not self._store.drop_group(id, group.strip()):
+                raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
+            return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
 
     def clone(self, key: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone made where it belongs, if no git clone is there: `git clone` of its repository, with the lock released."""
@@ -245,24 +285,20 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
-        """A board as the ledger keeps it, with its clone and the sessions it owns: cheap enough to poll, its file is `file`'s."""
+        """A board as the ledger keeps it, with its clone and the sessions of its agents: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
-            owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
+            where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
+            direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
+            groups = self._store.groups(b.id)
+        owned = self._agents.owned(f"board:{b.id}")
         return BoardDetail(
-            board=self._view(b, self._names(b)),
+            board=self._view(b, self._names(b), groups),
             definition=b.definition,
             clone=_clone_view(where, designated),
-            master=self._master(owned),
-            sessions=owned,
+            master=owned.current(d.MASTER_ROLE),
+            sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
         )
-
-    def view(self, key: str) -> BoardView:
-        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, nothing started);
-        refused when that definition no longer reads."""
-        with self._lock:
-            b = self._need(key)
-        return BoardView.of(b, _read(b), self._names(b), self._product)
 
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
@@ -295,79 +331,62 @@ class Boards:
                 self._store.counted(query=query),
             )
             pending = [
-                Pending(id=board, session=s.id, session_name=s.name, status=s.status)
-                for s in self._sessions.find(role=d.AUTHOR_ROLE)
-                if (board := s.owner.removeprefix("board:")) not in known
+                Pending(
+                    id=board,
+                    session=a.current.id if a.current else "",
+                    session_name=a.current.name if a.current else a.name,
+                    status=a.current.status if a.current else "held",
+                )
+                for a in self._agents.list(role=d.AUTHOR_ROLE).agents
+                if (board := a.owner.removeprefix("board:")) not in known
             ]
+            groups = {b.id: self._store.groups(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names) for b in found],
+            boards=[self._view(b, names, groups[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
         )
 
-    def first(self, board: str) -> str:
-        """The state a card of `board` is born in; a board still being written by its author session is not there yet, and says so."""
+    def rules(self, board: str) -> Rules:
+        """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
+        on its facts. A board still being written by its author session is not there yet, and says so; refused when its definition
+        no longer reads."""
         with self._lock:
-            b = self._store.board(d.key(board))
-            if b is None and (authors := self._authors(board)):
-                raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
-            return _read(self._need(board)).start
+            if self._store.board(d.key(board)) is None and (authors := self._authors(board)):
+                raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
+            b = self._need(board)
+        return Rules.of(b.id, _read(b))
 
-    def admit(self, board: str, facts: d.Facts, to: str) -> None:
-        d.admit(self._definition(board), facts, to)
-
-    def moves(self, board: str, facts: d.Facts) -> builtins.list[MoveView]:
-        """Each state of `board` but the card's, with why the card may not enter it now (`refused`; empty: it may): what the console
-        offers is what `admit` then lets through."""
-        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(self._definition(board), facts)]
-
-    def card_type(self, board: str, type: str = "") -> CardTypeView:
-        """A card type of `board` ("" its first, the default), or refused: what a new card of it is, and what it carries."""
-        x = self._definition(board)
-        t = x.type(type)
-        if t is None:
-            raise invalid("TYPE", f"le board « {x.name} » n'a pas de type de carte {type!r} : {', '.join(y.id for y in x.types)}")
-        return CardTypeView.of(t)
-
-    def artifact(self, board: str, facts: d.Facts, artifact: str) -> ArtifactTypeView:
-        """A type of artifact the card's type declares, or refused."""
-        t = self._definition(board).type_of(facts)
-        a = t.artifact(artifact)
-        if a is None:
-            known = ", ".join(y.id for y in t.artifacts) or "aucun"
-            raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
-        return ArtifactTypeView(id=a.id, label=a.label)
-
-    def write(self, board: str, facts: d.Facts, kind: str, author: str) -> JournalKindView:
-        """A kind of line the card's journal takes from an author of this kind, or refused (`model.allow_write`)."""
-        k = d.allow_write(self._definition(board), facts, kind, author)
-        return JournalKindView(id=k.id, label=k.label, by=k.by)
-
-    def writable(self, board: str, facts: d.Facts, author: str) -> builtins.list[JournalKindView]:
-        """The kinds of line an author of this kind may write to the card's journal."""
-        found = d.writable(self._definition(board), facts, author)
-        return [JournalKindView(id=k.id, label=k.label, by=k.by) for k in found]
-
-    def allow(self, board: str, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
-        x, o = d.allow(self._definition(board), facts, decision, option, note, director)
-        return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
-
-    def awaited(self, board: str, facts: d.Facts) -> builtins.list[DecisionView]:
-        return [DecisionView.of(x) for x in d.awaited(self._definition(board), facts)]
-
-    def orchestration(self, board: str, type: str = "") -> Orchestration | None:
-        """What a card of `board` and of this type is given as its orchestrator, or None when its type gives none. It works in the
-        board's clone if a git clone is there (checked with the lock released), else in the instance's repository."""
+    def issues(self, board: str, group: str = "") -> IssueListing:
+        """The issues of one of the board's groups ("" its first), in its repository, read on GitHub now with the lock released: a read
+        of its own, done when it is shown, never polled. Refused when the board has no such group or no repository, and when GitHub does
+        not answer (`github`)."""
         with self._lock:
             b = self._need(board)
-            x, where = _read(b), self._clone_path(b.id)
-        t = x.type_of(d.Facts(type=type))
-        if t.orchestrator is None:
-            return None
-        cwd = str(where) if where is not None and clones.present(where) else self._cwd
-        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(b.id, x, t), cwd=cwd)
+            groups = self._store.groups(b.id)
+        x = _read(b)
+        g = next((y for y in groups if y.id == group.strip() or not group.strip()), None)
+        if g is None:
+            known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
+            raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
+        repository = x.repository or self._product
+        if not repository:
+            raise not_found(
+                "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
+            )
+        found = self._github(repository, g)
+        return IssueListing(
+            board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
+        )
+
+    def workdir(self, board: str) -> str:
+        """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
+        released), else the instance's repository."""
+        with self._lock:
+            where = self._clone_path(self._need(board).id)
+        return str(where) if where is not None and clones.present(where) else self._cwd
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -377,23 +396,15 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
-    def _definition(self, board: str) -> d.Definition:
-        with self._lock:
-            return _read(self._need(board))
-
-    def _view(self, b: BoardEntry, names: Mapping[str, str]) -> BoardView:
-        """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`)."""
+    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = ()) -> BoardView:
+        """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
+        `groups`: its issue groups, which the ledger keeps)."""
         problem = _problem(b.definition)
-        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product)
+        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product, groups)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(b.requester.ref for b in boards if b.requester.kind == "session")
-
-    def _master_of(self, key: str) -> tuple[BoardEntry, SessionView | None]:
-        with self._lock:
-            b = self._need(key)
-            return b, self._master(self._owned(b.id))
 
     def _folder(self) -> BoardFiles:
         if self._files is None:
@@ -402,18 +413,9 @@ class Boards:
             )
         return self._files
 
-    def _authors(self, id: str) -> builtins.list[SessionView]:
-        """The sessions writing the board `id`, not archived."""
-        return self._sessions.find(owner=f"board:{id}", role=d.AUTHOR_ROLE)
-
-    def _owned(self, id: str) -> builtins.list[SessionView]:
-        return self._sessions.find(owner=f"board:{id}", archived=None)
-
-    @staticmethod
-    def _master(owned: builtins.list[SessionView]) -> SessionView | None:
-        """The board's master: its session in the role `board-master`, the one not archived first."""
-        masters = sorted((s for s in owned if s.role == d.MASTER_ROLE), key=lambda s: s.archived)
-        return masters[0] if masters else None
+    def _authors(self, id: str) -> builtins.list[AgentView]:
+        """The agents writing the board `id`, not archived."""
+        return self._agents.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).agents
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""

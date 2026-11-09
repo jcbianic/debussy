@@ -5,11 +5,12 @@ gateway serves them as JSON, the console reads them through the types generated 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
-from debussy.card.model import CardEntry, Entry
+from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
+from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -26,18 +27,31 @@ class NewCard(BaseModel):
     type: str = ""  # its card type, one its board declares; default: the board's first
 
 
+class Arm(BaseModel):
+    """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
+    repository, and its card type (default: the board's first)."""
+
+    board: str = Field(min_length=1)
+    group: str = ""
+    issue: int = Field(ge=1)
+    type: str = ""
+
+
 class CardView(View):
     id: int
     title: str
     brief: str = ""
     board: str = ""
     state: str = ""
+    state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
     updated_at: str
     requester: str = "director"
     requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
     type: str = ""  # its card type on its board; empty on no board
+    issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
+    issue_url: str = ""  # where that issue is read on GitHub
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -48,29 +62,68 @@ class CardView(View):
             brief=c.brief,
             board=c.board,
             state=c.state,
+            state_at=c.state_at,
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),
             requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
             type=c.type,
+            issue=c.issue,
+            issue_url=issue_url(c.issue),
         )
 
 
-class EntryView(View):
-    """A line of the journal; `label`: a kind the card's type declares, as it names it (empty for the core's kinds)."""
+class ArmableIssue(View):
+    """An issue of a board's group, and the card not archived armed from it (None: none yet, it may be armed)."""
 
-    id: int | None
+    issue: IssueView
+    card: int | None = None
+
+
+class ArmableIssues(View):
+    """The issues of one of a board's groups, read on GitHub now in the board's repository, the newest first, each with the card armed
+    from it: what a card is armed from."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    issues: list[ArmableIssue]
+
+
+class JournalLine(View):
+    """One line of a card's journal, as a person reads it (`journal.read`): when, who wrote it (`actor`, its key; `actor_name`, what a
+    person reads), what kind, its text (a state's word, a title, the name a file was deposited with, a decision in words, a reason), the
+    card it is about (its number, title and board) and the state the card was at once it was written (`state`, the one a `state` line
+    enters; `state_label`, as its board names it now). An artifact's line has its type and the type's label on the board (its `id`
+    fetches its file); a decision's has its id, its option, whether that option was green, and its note; an answer's, its option and
+    note; a line of a kind its card's type declares (ADR 0022), the kind's label."""
+
+    id: int
     at: str
     actor: str
     actor_name: str
-    kind: str
+    kind: str  # one of the core's kinds, or a kind the card's type declares
     text: str = ""
+    card: int
+    card_title: str
+    board: str = ""
+    state: str = ""
+    state_label: str = ""
+    artifact: str = ""
     label: str = ""
+    decision: str = ""
+    option: str = ""
+    green: bool = False
+    note: str = ""
 
-    @classmethod
-    def of(cls, e: Entry, names: Mapping[str, str], label: str = "") -> EntryView:
-        return cls(id=e.id, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), kind=e.kind, text=e.text, label=label)
+
+class JournalPage(View):
+    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
+    next page is `before` the first line's id)."""
+
+    lines: list[JournalLine]
+    more: bool = False
 
 
 class Write(BaseModel):
@@ -83,7 +136,7 @@ class Write(BaseModel):
 class Written(View):
     """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
 
-    entry: EntryView
+    entry: JournalLine
     told: str = ""
     why: str = ""
 
@@ -96,9 +149,37 @@ class Decide(BaseModel):
     note: str = ""
 
 
+class QuestionOption(View):
+    id: str
+    label: str
+
+
+class AnswerView(View):
+    """The last answer to a question: the option chosen (and its label), the note, when and by whom."""
+
+    option: str = ""
+    label: str = ""
+    note: str = ""
+    at: str
+    actor: str
+    actor_name: str
+
+
+class QuestionView(View):
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open)."""
+
+    id: str
+    text: str
+    context: str = ""
+    options: list[QuestionOption]
+    recommend: str = ""
+    why: str = ""
+    answer: AnswerView | None = None
+
+
 class ArtifactView(View):
-    """A file deposited on a card: its place in the journal (`id`, what fetches it), its type and the type's label on the board, the
-    name it was deposited with, when and by whom."""
+    """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
+    on the board, the name it was deposited with, when and by whom; a questionnaire's questions, each with its last answer."""
 
     id: int
     type: str
@@ -106,18 +187,13 @@ class ArtifactView(View):
     name: str
     at: str
     actor: str
-    actor_name: str
-
-    @classmethod
-    def of(cls, e: Entry, label: str, names: Mapping[str, str]) -> ArtifactView:
-        return cls(
-            id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
-        )
+    actor_name: str = ""
+    questions: list[QuestionView] = []
 
 
 class DecisionTaken(View):
-    """A decision taken on a card, as it was taken: the decision and the option (and in words, as the board named them then), whether
-    that option was green, its note, when and by whom."""
+    """A decision taken on a card, as it was taken (`journal.taken`): the decision and the option (and in words, as the board named them
+    then), whether that option was green, its note, when and by whom."""
 
     id: int
     decision: str
@@ -127,22 +203,78 @@ class DecisionTaken(View):
     note: str = ""
     at: str
     actor: str
-    actor_name: str
+    actor_name: str = ""
 
-    @classmethod
-    def of(cls, e: Entry, names: Mapping[str, str]) -> DecisionTaken:
-        x = e.data
-        return cls(
-            id=e.id or 0,
-            decision=x["decision"],
-            option=x["option"],
-            text=e.text,
-            green=bool(x.get("green")),
-            note=x.get("note", ""),
-            at=e.at,
-            actor=key(e.actor),
-            actor_name=shown(e.actor, names),
-        )
+
+class VersionView(View):
+    """A version of a type of artifact on a card: its deposits since the last decision taken on that type (numbered from 1), and the
+    decision that closed it (None: none yet, it is the current one)."""
+
+    n: int
+    deposits: list[ArtifactView]
+    decision: DecisionTaken | None = None
+
+
+class ArtifactsOfType(View):
+    """A type of artifact its board declares, as the card holds it: its label, its form, how many files were deposited, its versions
+    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are open."""
+
+    type: str
+    label: str
+    form: str = "file"
+    count: int = 0
+    awaited: bool = False
+    open: int = 0
+    versions: list[VersionView] = []
+
+
+class ArtifactGroup(View):
+    """The types of artifact of a category its board declares (`group`; empty: none), in the board's order."""
+
+    label: str = ""
+    types: list[ArtifactsOfType]
+
+
+class Visit(View):
+    entered: str
+    left: str | None = None  # None: the card is there now
+
+
+class CourseStep(View):
+    """A state of the card's board on its course: its visits (read from its journal), the time spent there (to now for the current
+    one), and whether the card is there, was there, or never went."""
+
+    state: str
+    label: str
+    status: Literal["current", "visited", "never"]
+    visits: list[Visit] = []
+    seconds: int = 0
+
+
+class AwaitedView(DecisionView):
+    """A decision the card awaits, since when (the last deposit of what it is taken on), for how long now, and those deposits."""
+
+    since: str = ""
+    waiting: int = 0
+    deposits: list[ArtifactView] = []
+
+
+class Answer(BaseModel):
+    """An answer to a question of a questionnaire deposited on a card (its line in the journal): an option of it, a note, or both."""
+
+    artifact: int
+    question: str = Field(min_length=1)
+    option: str = ""
+    note: str = ""
+
+
+class Answered(View):
+    """An answer written in the journal (`text`: the question and the answer in words), and what telling the card's orchestrator came
+    to (`told`; empty: not told, `why` says why when it was refused)."""
+
+    text: str
+    told: str = ""
+    why: str = ""
 
 
 class Decided(View):
@@ -161,21 +293,57 @@ class ArtifactFile(View):
     name: str
 
 
+class DepositCount(View):
+    """A type of artifact the card's type declares, and how many files of it were deposited on the card (0: none yet)."""
+
+    id: str
+    label: str
+    count: int = 0
+
+
+class CardActivity(View):
+    """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
+    whether it has awaited the Director longer than its board allows (`late`), its orchestrator (its session's id, what a link
+    follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
+    types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
+
+    word: Activity
+    since: str = ""
+    late: bool = False
+    orchestrator: str = ""
+    orchestrator_name: str = ""
+    active: int = 0
+    cost_usd: float = 0.0
+    deposited: list[DepositCount] = []
+    progress: str = ""
+    progress_at: str = ""
+
+
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
-    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits."""
+    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
+    (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
+    on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
+    long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
-    journal: list[EntryView]
+    activity: CardActivity
+    journal: list[JournalLine]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
-    awaited: list[DecisionView] = []
+    awaited: list[AwaitedView] = []
+    course: list[CourseStep] = []
+    since: str = ""
+    groups: list[ArtifactGroup] = []
+    waited: int = 0
 
 
 class CardListing(View):
@@ -184,28 +352,31 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), and the
-    decisions it awaits (what the Director sees on the board without opening the card)."""
+    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
+    decisions it awaits, and what it is doing now (what the Director sees on the board without opening the card)."""
 
     card: CardView
+    activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
+    outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
-class CardLane(View):
-    """A state of the board and the cards at it, newest first."""
+class CardsAtState(View):
+    """A state of the board, in its column, and the cards at it, newest first."""
 
     state: str
     label: str
     start: bool = False
+    fold: bool = False  # its board shows its cards folded to a line by default
     cards: list[PlacedCard]
 
 
 class CardColumn(View):
     id: str
     label: str
-    lanes: list[CardLane]
-    count: int = 0  # the cards in its lanes
+    states: list[CardsAtState]
+    count: int = 0  # the cards at its states
 
 
 class CardsOnBoard(View):

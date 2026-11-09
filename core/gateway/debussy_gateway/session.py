@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -27,7 +27,7 @@ from debussy.session import Archived, Detail, Listing, SessionView, Start, Stopp
 
 
 class Say(BaseModel):
-    text: str = Field(min_length=1)
+    text: str
 
 
 class Annotate(BaseModel):

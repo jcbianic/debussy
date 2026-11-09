@@ -16,7 +16,7 @@ GET  /instance/update?fresh=
                         fresh, one now (the console's « Vérifier »); 404 when Debussy's repository does not answer
 GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
-                        restarting / updating: asked and not done yet, last: how the last restart or update went, paused, product: the
+                        phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused, product: the
                         Product's last check, attention: what waits for the Director, the most pressing first, each with its act}
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare

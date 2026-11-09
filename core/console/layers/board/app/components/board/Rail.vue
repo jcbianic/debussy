@@ -14,6 +14,7 @@ const facts = computed(() => [
   { label: "Naissance", value: board.value.start, mono: true },
   { label: "Créé par", value: board.value.requester_name },
   { label: "Définition", value: shortTime(board.value.updated_at) },
+  ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));
 </script>
@@ -25,7 +26,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <ol v-else class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
-        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
+        <small>{{ s.start ? "une carte y naît · " : "" }}{{ s.end ? (s.end === "success" ? "une carte y a fini, réussie · " : "une carte y a fini, échouée · ") : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
       </li>
     </ol>
   </BaseFold>
@@ -34,7 +35,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       <SessionLink :session="detail.master" />
       <BasePill>{{ detail.master.status }}</BasePill>
     </p>
-    <p v-else class="board-none">Pas encore de master : le premier message le démarre (owner <code>board:{{ board.id }}</code>).</p>
+    <p v-else class="board-none">Pas encore de master : le premier message le fait naître, un agent du board (owner <code>board:{{ board.id }}</code>).</p>
     <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-tell" @submit="$emit('tell')" />
   </BaseFold>
   <BaseFold v-if="others.length" title="Sessions" icon="i-lucide-radar" :count="others.length">

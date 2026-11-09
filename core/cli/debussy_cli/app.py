@@ -5,11 +5,13 @@
     debussy update …      check: the newer versions published; apply: the checkout brought up to date (checkout.py)
     debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
+    debussy agent …       the Agent brick: a role held for an owner, played by sessions (agent.py)
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
+    debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
 Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""
@@ -19,12 +21,12 @@ from __future__ import annotations
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, board, card, checkout, host, instance, session, start, wiring
+from debussy_cli import account, agent, board, card, checkout, director, host, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: start, stop, update, test; a noun per brick (session, board, card, host); the instance; the account.",
+    help="debussy: start, stop, update, test; a noun per brick (session, board, card, host); the instance; the account; the Director.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -34,11 +36,13 @@ app.command()(start.stop)
 app.add_typer(checkout.update_app, name="update")
 app.command()(checkout.test)
 app.add_typer(session.app, name="session")
+app.add_typer(agent.app, name="agent")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
 app.add_typer(host.app, name="host")
 app.add_typer(instance.app, name="instance")
 app.add_typer(account.app, name="account")
+app.add_typer(director.app, name="director")
 
 
 @app.command()

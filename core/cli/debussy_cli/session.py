@@ -11,6 +11,9 @@
     debussy session trace [--name N] [--json]
         what its runs did: where it works, the files changed, the skills, the connectors, the tools, how full the context is, and
         each run's tools; without --name, the declared session
+    debussy session trail [--name N] [--limit N] [--json]
+        the acts on a session, newest first (at, who, verb, how it went, run, detail): every act, a refusal too; at most --limit
+        lines (default 50, 0: all); without --name, the declared session
     debussy session tree [--name N] [--links] [--json]
         the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
         from the owner ↑ messages to her); --links prints each link word for word (the brick makes them); without --name, the
@@ -29,15 +32,16 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from debussy.kernel.errors import invalid, not_found
-from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, Tree, TreeNode
+from debussy.kernel.errors import invalid
+from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, declared, guarded, output
+from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
 app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive.", no_args_is_help=True)
 
@@ -63,13 +67,7 @@ def tell(
     as_json: Json = False,
 ) -> None:
     """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a gate)."""
-    if prompt_file is not None:
-        try:
-            body = prompt_file.read_text(encoding="utf-8", errors="replace")
-        except OSError as e:
-            raise not_found("FILE", f"{prompt_file}: {e.strerror}") from None
-    else:
-        body = " ".join(text or [])
+    body = read_text(prompt_file) if prompt_file is not None else " ".join(text or [])
     fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
     start = Start.model_validate(fields) if create or any(fields.values()) else None
     debussy = wiring.debussy()
@@ -126,17 +124,37 @@ def trace(name: Name = "", as_json: Json = False) -> None:
     def text(t: Trace) -> str:
         w = t.workspace
         lines = [f"workspace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
-        lines += [f"run {r.n} " + (", ".join(c.name for c in r.tools) or "-") for r in t.runs]
+        lines += [f"run {r.n} " + (", ".join(s.tool.name for s in r.steps if s.tool) or "-") for r in t.runs]
         lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
         lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in t.skills]
         lines += [f"connector {k.name} {k.status} x{k.calls}" for k in t.connectors]
         if t.access:
             lines.append(f"access {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
         if t.context:
-            lines.append(f"context {t.context.used}/{t.context.window} ({t.context.used * 100 // max(1, t.context.window)}%)")
+            lines.append(f"context {t.context.used}/{t.context.window} ({round(t.context.share * 100)}%) {t.context.level}")
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
+
+
+@app.command()
+@guarded
+def trail(
+    name: Name = "", limit: Annotated[int, typer.Option(min=0, help="At most N lines (0: all).")] = 50, as_json: Json = False
+) -> None:
+    """The acts on a session, newest first: when, who declared it, the verb, how it went, the run, a detail."""
+    target = name or declared()
+    if not target:
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+    lines = wiring.debussy().sessions.trail(target, limit)
+
+    def text(lines: list[TrailLine]) -> str:
+        return "\n".join(
+            f"{x.at} {x.actor_name} {x.verb} {x.outcome}" + (f" run {x.run[:8]}" if x.run else "") + (f" {x.detail}" if x.detail else "")
+            for x in lines
+        )
+
+    typer.echo(json.dumps([x.model_dump() for x in lines], indent=2) if as_json else text(lines))
 
 
 @app.command("list")
@@ -205,11 +223,10 @@ def tree_text(t: Tree, links: bool) -> str:
         rows.append(
             f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
         )
-    runs = sum(len(s.runs) for s in t.sessions)
-    live = sum(s.status in ("starting", "running") for s in t.sessions)
+    c = t.counts
     rows.append(
-        f"-- {len(t.sessions)} session{'s' if len(t.sessions) > 1 else ''}, {runs} run{'s' if runs > 1 else ''}, "
-        f"${sum(s.cost_usd for s in t.sessions):.2f}, {live} running" + (", partial (bound reached)" if t.partial else "")
+        f"-- {c.sessions} session{'s' if c.sessions > 1 else ''}, {c.runs} run{'s' if c.runs > 1 else ''}, "
+        f"${c.cost_usd:.2f}, {c.running} running" + (", partial (bound reached)" if t.partial else "")
     )
     if links:
         rows += _links(t)

@@ -4,35 +4,72 @@ import { mount } from "../../../../../test/mount.ts";
 import QuotaCard from "./QuotaCard.vue";
 
 const reading = (windows: object[]) => ({ seen_at: "2026-11-09T09:00:00Z", windows, source: "probe", session_name: "" });
-const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false });
+const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false, level: status === "allowed_warning" ? "warn" : "ok" });
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
+const ACCOUNT = { logged_in: true, email: "jean@example.org", organization: "", plan: "max", provider: "", method: "", expires_at: "", expected: NONE, login: null };
+const base = { account: null, leaving: false, failure: "" };
 const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 
-test("it shows each window's share, tinted by its level, and leads to the quota's tab of Observabilité", async () => {
-  const { find, findAll } = await mount(QuotaCard, { quota: { reading: reading([win("five_hour", 0.2), win("seven_day", 0.77, "allowed_warning")]), fresh: true, probed_at: null, problem: "", expected: NONE } });
+test("it shows each window's share, tinted by its level, and is a button, not a link", async () => {
+  const { find, findAll } = await mount(QuotaCard, { ...base, quota: { reading: reading([win("five_hour", 0.2), win("seven_day", 0.77, "allowed_warning")]), level: "warn", fresh: true, probed_at: null, problem: "", expected: NONE } });
   const card = find("[data-test=quota-card]")!;
-  assert.equal(card.getAttribute("href"), "/observability/quota");
+  assert.equal(card.tagName, "BUTTON");
+  assert.equal(card.getAttribute("href"), null);
   assert.equal(card.getAttribute("data-tone"), "warn");
   assert.equal(card.getAttribute("data-stale"), null);
   assert.deepEqual(findAll(".quota-card__value").map((v) => [v.textContent, v.getAttribute("data-tone")]), [["5 h20 %", "ok"], ["7 j77 %", "warn"]]);
 });
 
 test("a stale reading is dimmed; no reading, no card", async () => {
-  const { find, set } = await mount(QuotaCard, { quota: { reading: reading([win("seven_day", 0.5)]), fresh: false, probed_at: null, problem: "", expected: NONE } });
+  const { find, set } = await mount(QuotaCard, { ...base, quota: { reading: reading([win("seven_day", 0.5)]), level: "ok", fresh: false, probed_at: null, problem: "", expected: NONE } });
   assert.equal(find("[data-test=quota-card]")!.getAttribute("data-stale"), "true");
-  await set({ quota: { reading: null, fresh: false, probed_at: null, problem: "", expected: NONE } });
+  await set({ quota: { reading: null, level: "neutral", fresh: false, probed_at: null, problem: "", expected: NONE } });
   assert.equal(find("[data-test=quota-card]"), null);
   await set({ quota: null });
   assert.equal(find("[data-test=quota-card]"), null);
 });
 
 test("another account than the expected one is said, with a reading or without", async () => {
-  const { find, set } = await mount(QuotaCard, { quota: { reading: reading([win("seven_day", 0.5)]), fresh: true, probed_at: null, problem: "", expected: OTHER } });
+  const { find, set } = await mount(QuotaCard, { ...base, quota: { reading: reading([win("seven_day", 0.5)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: OTHER } });
   assert.match(find("[data-test=quota-card-other]")!.textContent!, /autre compte/);
   assert.match(find("[data-test=quota-card]")!.getAttribute("title")!, /connecté à marie@example\.org, mais cette instance attend jean@example\.org/);
-  await set({ quota: { reading: null, fresh: false, probed_at: null, problem: "", expected: OTHER } });
+  await set({ quota: { reading: null, level: "neutral", fresh: false, probed_at: null, problem: "", expected: OTHER } });
   assert.notEqual(find("[data-test=quota-card-other]"), null);
-  await set({ quota: { reading: reading([win("seven_day", 0.5)]), fresh: true, probed_at: null, problem: "", expected: { ...OTHER, differs: false } } });
+  await set({ quota: { reading: reading([win("seven_day", 0.5)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: { ...OTHER, differs: false } } });
   assert.equal(find("[data-test=quota-card-other]"), null);
   assert.match(find("[data-test=quota-card]")!.getAttribute("title")!, /^Quota du compte/);
+});
+
+const mounted = (extra: object = {}) => mount(QuotaCard, { ...base, quota: { reading: reading([win("five_hour", 0.2), win("seven_day", 0.77, "allowed_warning")]), level: "warn", fresh: true, probed_at: null, problem: "", expected: NONE }, ...extra });
+
+test("its popover gives the account, each window's bar and the way to the consumption", async () => {
+  const { find, findAll } = await mounted({ account: ACCOUNT });
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /jean@example\.org/);
+  assert.deepEqual(findAll(".quota-pop__fill").map((f) => f.getAttribute("width")), ["20", "77"]);
+  assert.equal(find("[data-test=quota-pop-seven_day] .quota-pop__bar")!.getAttribute("data-tone"), "warn");
+  assert.equal(find("[data-test=quota-pop-link]")!.getAttribute("href"), "/observability/quota");
+  assert.equal(find("[data-test=quota-pop-account]"), null);
+});
+
+test("it logs out in two steps, and says why it could not", async () => {
+  const { find, emitted, set } = await mounted({ account: ACCOUNT });
+  (find("[data-test=account-logout]") as HTMLElement).click();
+  await set({});
+  const logouts = () => emitted.logout?.length ?? 0;
+  assert.equal(logouts(), 0);
+  (find("[data-test=account-logout-confirm]") as HTMLElement).click();
+  assert.equal(logouts(), 1);
+  await set({ failure: "une session tourne" });
+  assert.match(find("[data-test=quota-pop]")!.textContent!, /une session tourne/);
+});
+
+test("logged out, or not read yet, there is nothing to log out of; another account leads to the Compte page", async () => {
+  const { find, set } = await mounted();
+  assert.equal(find("[data-test=account-logout]"), null);
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /Compte non lu/);
+  await set({ account: { ...ACCOUNT, logged_in: false, email: "" } });
+  assert.match(find("[data-test=quota-pop-who]")!.textContent!, /déconnecté/);
+  await set({ account: ACCOUNT, quota: { reading: reading([win("seven_day", 0.5)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: OTHER } });
+  assert.equal(find("[data-test=quota-pop-account]")!.getAttribute("href"), "/account");
+  assert.match(find("[data-test=quota-pop-other]")!.textContent!, /marie@example\.org/);
 });

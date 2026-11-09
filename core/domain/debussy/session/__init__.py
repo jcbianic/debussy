@@ -8,24 +8,30 @@ another brick, an extension):
 
     from debussy.session import Sessions, Tell, Start
     sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), caller)     # started | resumed | queued | held
+    sessions.tell(Tell(owner="ticket:12", role="reviewer", name="review-12", text="où en es-tu ?", start=Start(instructions="Tu relis…")), caller)
+                               # to the session ticket:12 holds as reviewer; started by this tell, with its start options, if none
+    sessions.held("ticket:12", "reviewer")   # that session (SessionView), the one not archived first, or None
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
+    sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
+    sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
-    FakeAgent                 the runner that runs nothing, for tests: Sessions(open_ledger(":memory:"), FakeAgent())
+    FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent())
     SCHEMA_V1…SCHEMA_V4       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
-to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), fake.py, service.py
+to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
+says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure),
 workspace.py (a folder read with `git`). Refusals are `kernel.errors.DomainError`s.
 
@@ -43,9 +49,11 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.runner import ClaudeLocal, parse_stream
+from debussy.session.model import Effort, SessionStatus
+from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Sessions
 from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.session.stream import parse_stream
 from debussy.session.views import (
     Archived,
     Capacity,
@@ -66,6 +74,7 @@ from debussy.session.views import (
     Told,
     Trace,
     TracedRun,
+    TrailLine,
     Tree,
     TreeLink,
     TreeLinkStep,
@@ -102,6 +111,7 @@ __all__ = [
     "Archived",
     "Capacity",
     "Detail",
+    "Effort",
     "FakeAgent",
     "Listing",
     "MessageView",
@@ -109,6 +119,7 @@ __all__ = [
     "RateWindowView",
     "RunView",
     "SessionLimits",
+    "SessionStatus",
     "SessionView",
     "Sessions",
     "Start",
@@ -120,6 +131,7 @@ __all__ = [
     "Told",
     "Trace",
     "TracedRun",
+    "TrailLine",
     "Tree",
     "TreeLink",
     "TreeLinkStep",

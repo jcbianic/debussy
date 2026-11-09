@@ -1,5 +1,5 @@
 """card: the Card brick. A card carries a piece of work that will be delivered: what is asked, the board it sits on, a state (a word
-the core keeps without understanding it), an append-only journal, and the sessions it owns. The core holds its shape; what its states
+the core keeps without understanding it), an append-only journal, and the agents it owns (its orchestrator). The core holds its shape; what its states
 mean is the board's, declared by the instance (the Board brick).
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
@@ -7,44 +7,59 @@ another brick, an extension):
 
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
+    cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
+    cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
-    cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
+    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
+    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
+    cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
 
-    wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
-                                        starts its orchestrator) and the Board brick (a card's board says which state it may enter,
+    wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
+                                        agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V4                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py
+Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
+folded from it, pure), store.py (its tables), media.py (its artifacts' files), service.py (`Cards`), views.py
 (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
+from debussy.agent import Agents
 from debussy.board import Boards
-from debussy.card.model import ENTRY_KINDS
+from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.card.views import (
+    Answer,
+    Answered,
+    Arm,
+    ArmableIssue,
+    ArmableIssues,
     ArtifactFile,
     ArtifactView,
+    CardActivity,
     CardColumn,
     CardDetail,
-    CardLane,
     CardListing,
+    CardsAtState,
     CardsOnBoard,
     CardView,
     Decide,
     Decided,
     DecisionTaken,
-    EntryView,
+    DepositCount,
+    JournalLine,
+    JournalPage,
     NewCard,
     PlacedCard,
     Write,
@@ -55,34 +70,47 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards) -> Cards:
-    """The brick on the ledger, reading the sessions it owns through the Session brick and its boards' rules through the Board brick,
-    its artifacts kept in the runtime. It reads no variable of its own yet."""
-    return Cards(ledger, sessions, boards, media=settings.runtime / "media" / "cards")
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, boards: Boards) -> Cards:
+    """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards' rules read through the Board brick, the
+    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. It reads no variable of its own yet."""
+    return Cards(ledger, sessions, agents, boards, media=settings.runtime / "media" / "cards")
 
 
 __all__ = [
+    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
+    "SCHEMA_V5",
+    "SCHEMA_V6",
+    "SCHEMA_V7",
+    "Answer",
+    "Answered",
+    "Arm",
+    "ArmableIssue",
+    "ArmableIssues",
     "ArtifactFile",
     "ArtifactView",
+    "CardActivity",
     "CardColumn",
     "CardDetail",
-    "CardLane",
     "CardListing",
     "CardView",
     "Cards",
+    "CardsAtState",
     "CardsOnBoard",
     "Decide",
     "Decided",
     "DecisionTaken",
-    "EntryView",
+    "DepositCount",
+    "JournalLine",
+    "JournalPage",
     "NewCard",
     "PlacedCard",
     "Write",
     "Written",
+    "commands_on_board",
     "wire",
 ]

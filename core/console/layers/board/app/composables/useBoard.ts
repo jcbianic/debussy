@@ -1,13 +1,13 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card, and its acts (put a card on it, move one, speak to its master from the rail). The board's cards page
+// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), and its
+// acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail). The board's cards page
 // speaks to the gateway only through here; its configuration, through useBoardConfig.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
-  const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = useAsyncData(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
+  const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
-  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
@@ -15,18 +15,51 @@ export function useBoard(id: Ref<string>) {
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
+  const relaunching = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
   const message = ref("");
+  const arming = ref(emptyBoardArming());
+  const armOpen = ref(false);
+  const armable = ref<BoardArmable | null>(null);
+  const reading = useAct();
+  const armed = useAct();
+  const newType = ref(emptyNewBoardType());
+  const typing = ref(false);
+  const asking = useAct();
 
   /** Returns true when the card changed state; otherwise the board's refusal is in `moving.failure`. */
   const move = (card: number, to: string) => moving.run(async () => { await api.move(card, to); await refresh(); });
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
+  /** A card's orchestrator asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
+  /** The issues of the form's group, read on GitHub now: when the dialog opens, when its group changes, on « Relire ». A read for a
+   * group the form has left since is dropped. */
+  const readIssues = () => reading.run(async () => {
+    const group = arming.value.group;
+    const found = await api.issues(id.value, group);
+    if (group === arming.value.group) armable.value = found;
+  });
+  watch(armOpen, (opened) => { if (opened) void readIssues(); });
+  watch(() => arming.value.group, () => { armable.value = null; if (armOpen.value) void readIssues(); });
+  /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
+  const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
   /** The message to the board's master, which the first one starts. */
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
 
+  /** The form's type asked of the board's master; the page goes to the master's session, where it writes it with the Director. */
+  const askType = () => asking.run(async () => {
+    const told = await api.askType(id.value, toBoardTypeRequest(newType.value));
+    typing.value = false;
+    newType.value = emptyNewBoardType();
+    await navigateTo(sessionPath({ id: told.session }));
+  });
+
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail, cards]).then(() => undefined);
-  return { ready, data, error, columns, strays, count, moving, move, newCard, open, adding, addCard, message, telling, tell };
+  const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
+  return {
+    ready, data, error, columns, strays, count, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType,
+  };
 }

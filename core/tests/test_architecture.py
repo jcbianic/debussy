@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pydantic import BaseModel
 
 from debussy.kernel.views import View
@@ -70,7 +71,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     sources = set(contract("A brick's pure rules")["source_modules"])
     for brick in bricks():
-        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
+        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree", "stream") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
 
 
@@ -142,32 +143,168 @@ def test_the_page_guard_bites():
     assert pages_read("self._sessions.find(owner='card:1')\nfound = list(x)\nself._store.list()\n") == []
 
 
-# Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its
-# screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`; the tests use a made-up kind (`ticket:12`).
+# A brick names only the bricks below it (ADR 0016), in what its code tells a session too: a brick's prompts never name a command of a
+# brick or a module above it (`debussy card …` in the Board brick): the brick above writes those words, the composition root hands them
+# down (`debussy.card.commands_on_board`, ADR 0017 A9), so they change with the commands they name.
+
+
+def above(brick: str) -> list[str]:
+    """The bricks and modules above `brick` in the layers of the domain."""
+    layers = [[m.strip().removeprefix("debussy.") for m in layer.split("|")] for layer in contract("Layers of the domain")["layers"][2:-1]]
+    at = next(i for i, layer in enumerate(layers) if brick in layer)
+    return [m for layer in layers[:at] for m in layer]
+
+
+def commands_named(brick: str, source: str) -> list[str]:
+    nouns = above(brick)
+    found = re.finditer(rf"\bdebussy ({'|'.join(nouns)})\b", source) if nouns else iter(())
+    return [m.group(0) for m in found]
+
+
+def test_a_brick_names_no_command_of_a_brick_above_it():
+    found = [
+        f"{p.relative_to(CORE)}: {c}"
+        for b in [*bricks(), *MODULES]
+        for p in sorted((DOMAIN / b).rglob("*.py"))
+        for c in commands_named(b, p.read_text(encoding="utf-8"))
+    ]
+    assert not found, "a brick names a command of a brick above it (let the brick above write it):\n" + "\n".join(found)
+
+
+def test_the_command_guard_bites():
+    assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
+    assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
+    assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
+
+
+# Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
+# it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
+# the tests use made-up kinds (`ticket:12`).
 ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
+BELOW_THE_BOARD = ["session", "agent"]
 
 
-def session_files() -> list[Path]:
-    """Every file of the Session brick, in its four places, with its own tests (the edges' test files test every brick and the
-    composition root together: they are not Session's)."""
-    found = [*(DOMAIN / "session").rglob("*.py"), CLI / "session.py", GATEWAY / "session.py"]
-    found += [p for p in (CORE / "console" / "layers" / "session").rglob("*") if p.is_file()]
-    found += [*(CORE / "domain" / "tests").glob("test_session*.py"), CORE / "domain" / "tests" / "test_agent_runner_contract.py"]
-    return [p for p in found if "__pycache__" not in p.parts]
+def brick_files(brick: str) -> list[Path]:
+    """Every file of a brick, in its four places, with its own tests (the edges' test files test every brick and the composition root
+    together: they are not one brick's)."""
+    found = [*(DOMAIN / brick).rglob("*.py"), CLI / f"{brick}.py", GATEWAY / f"{brick}.py"]
+    found += [p for p in (CORE / "console" / "layers" / brick).rglob("*") if p.is_file()]
+    found += [*(CORE / "domain" / "tests").glob(f"test_{brick}s.py"), *(CORE / "domain" / "tests").glob(f"test_{brick}_*.py")]
+    if brick == "session":
+        found.append(CORE / "domain" / "tests" / "test_agent_runner_contract.py")  # Session's runner, whose seam is AgentRunner
+    return [p for p in found if "__pycache__" not in p.parts and p.is_file()]
 
 
-def test_session_names_no_brick_above_it():
-    # A migration already shipped is history, never edited (AGENTS.md): the first one named them, the third undoes it.
+@pytest.mark.parametrize("brick", BELOW_THE_BOARD)
+def test_session_and_agent_name_no_brick_above_them(brick):
+    # A migration already shipped is history, never edited (AGENTS.md): Session's first one named them, its third undoes it.
     shipped = set(importlib.import_module("debussy.session").SCHEMA_V1.splitlines())
     named = [
         f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
-        for p in session_files()
+        for p in brick_files(brick)
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := ABOVE_SESSION.search(line)) and line not in shipped
     ]
-    assert not named, "Session names a brick above it (ADR 0016):\n" + "\n".join(named)
+    assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
+
+
+def test_the_guard_reads_every_file_of_both():
+    assert {p.name for p in brick_files("agent")} >= {"model.py", "store.py", "service.py", "test_agents.py", "agent.py"}
+    assert {p.name for p in brick_files("session")} >= {"test_sessions.py", "test_session_store.py", "test_agent_runner_contract.py"}
 
 
 def test_the_guard_bites():
     assert ABOVE_SESSION.search('owner="card:12"') and ABOVE_SESSION.search("une Carte") and ABOVE_SESSION.search("the Board")
     assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard")
+
+
+# What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
+# and the glossary's Brick entry lists the bricks. A brick added without them fails here, not in a reader's confusion.
+ROOT = CORE.parent
+
+
+def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str, glossary: str, brick_entry: str) -> list[str]:
+    missing = []
+    if f"{name}/" not in docstring:
+        missing.append(f"the docstring of debussy/__init__.py does not name `{name}/`")
+    if f"core/domain/debussy/{name}/" not in agents:
+        missing.append(f"AGENTS.md has no line for `core/domain/debussy/{name}/`")
+    if f"**{name.capitalize()}**:" not in glossary:
+        missing.append(f"docs/GLOSSARY.md has no entry **{name.capitalize()}**")
+    if brick and f"*{name.capitalize()}*" not in brick_entry:
+        missing.append(f"the glossary's entry **Brick** does not name *{name.capitalize()}*")
+    return missing
+
+
+def test_every_brick_and_module_is_named_where_a_reader_looks():
+    docstring = importlib.import_module("debussy").__doc__ or ""
+    agents, glossary = (ROOT / "AGENTS.md").read_text(encoding="utf-8"), (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
+    [brick_entry] = re.findall(r"^\*\*Brick\*\*:\n(.*?)\n\n", glossary, re.DOTALL | re.MULTILINE)
+    missing = [
+        line
+        for name in [*bricks(), *MODULES]
+        for line in where_a_reader_looks(
+            name, brick=name in bricks(), docstring=docstring, agents=agents, glossary=glossary, brick_entry=brick_entry
+        )
+    ]
+    assert not missing, "\n".join(missing)
+
+
+def test_the_reader_guard_bites():
+    full = {
+        "docstring": "    host/  the Host brick",
+        "agents": "core/domain/debussy/host/ ",
+        "glossary": "**Host**:",
+        "brick_entry": "*Host*",
+    }
+    assert where_a_reader_looks("host", brick=True, **full) == []
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "docstring": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "agents": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "glossary": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "brick_entry": "*Session*"})) == 1
+    assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
+
+
+def adr_numbers(names: list[str]) -> list[str]:
+    """The numbers carried by more than one ADR file."""
+    numbers = [n[:4] for n in names]
+    return sorted({n for n in numbers if numbers.count(n) > 1})
+
+
+def test_adr_numbers_are_unique():
+    assert not adr_numbers([p.name for p in (ROOT / "docs" / "adr").glob("*.md")]), "two ADRs carry the same number"
+
+
+def test_the_number_guard_bites():
+    assert adr_numbers(["0015-instance.md", "0015-sub-session.md", "0016-x.md"]) == ["0015"]
+    assert adr_numbers(["0015-instance.md", "0016-x.md"]) == []
+
+
+SKIPPED_FOLDERS = {"node_modules", ".venv", ".nuxt", ".output", "dist", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+SKIPPED_FILES = {"uv.lock", "pnpm-lock.yaml"}
+
+
+def names_of_instances_in(text: str, names: list[str]) -> list[str]:
+    """The instances' names that `text` says, as words, in any case."""
+    return [n for n in names if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
+
+
+def test_the_core_names_no_instance():
+    # ADR 0015: an instance is a repository of its own; Debussy knows it only through its `debussy.toml`.
+    instances = sorted(p.name for p in (ROOT / "instance").iterdir() if p.is_dir())
+    assert instances, "instance/ holds no instance: the guard would hold nothing"
+    found = []
+    for path in CORE.rglob("*"):
+        if not path.is_file() or path.name in SKIPPED_FILES or SKIPPED_FOLDERS & set(path.relative_to(CORE).parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # a binary file
+        found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_instances_in(text, instances)]
+    assert not found, "the core names an instance:\n" + "\n".join(found)
+
+
+def test_the_instance_guard_bites():
+    assert names_of_instances_in("the Acme's brief, GLOBEX", ["acme", "globex"]) == ["acme", "globex"]
+    assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []

@@ -10,13 +10,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Listed, Message, MessageState, RunStatus, SessionStatus
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
 
 
 class Start(BaseModel):
@@ -29,6 +29,7 @@ class Start(BaseModel):
     title: str = ""  # what the session is for, in a few words, for a human: one line, trimmed, `TITLE_MAX` at most (checked by `tell`)
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
+    instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
 
     @field_validator("owner")
     @classmethod
@@ -39,9 +40,23 @@ class Start(BaseModel):
 
 
 class Tell(BaseModel):
-    name: str = ""  # a name, a uuid or a prefix; empty with `start`: the brick names the session
-    text: str = Field(min_length=1)
+    """One message to a session, addressed by `name` (a name, a uuid or a prefix; empty with `start`: the brick names the session) or
+    by `owner` and `role` together: the session that owner holds in that role (`Sessions.held`), started by this tell when there is
+    none, which then needs `start`, and `name` is only a preferred name. Its start options (and instructions) apply only to a session
+    this tell starts. `text` may be empty when, and only when, the tell starts a session with instructions."""
+
+    name: str = ""
+    text: str = ""
     start: Start | None = None
+    owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
+    role: str = ""
+
+    @field_validator("owner")
+    @classmethod
+    def _owner(cls, v: str) -> str:
+        if v:
+            d.parse_owner(v)
+        return v
 
 
 class ToolView(View):
@@ -98,6 +113,32 @@ class MessageView(View):
         return cls(id=m.id, at=m.at, sender=key(m.by), sender_name=shown(m.by, names), body=m.body, state=m.state, run=m.run)
 
 
+class TrailLine(View):
+    """One act on the trail of a session: who declared it (`actor`, its key, and `actor_name`), which verb, on which run, how it went."""
+
+    at: str
+    actor: str
+    actor_name: str
+    verb: str
+    session: str = ""
+    run: str = ""
+    outcome: str  # `ok`, `refused`, `failed`, or the status a run settled in
+    detail: str = ""
+
+    @classmethod
+    def of(cls, e: Event, names: Mapping[str, str]) -> TrailLine:
+        return cls(
+            at=e.at,
+            actor=key(e.actor),
+            actor_name=shown(e.actor, names),
+            verb=e.verb,
+            session=e.session,
+            run=e.run,
+            outcome=e.outcome,
+            detail=e.detail,
+        )
+
+
 class StepView(View):
     kind: str
     text: str
@@ -123,6 +164,8 @@ class SessionView(View):
     runs: int = 0
     pending: int = 0
     sub_sessions: int = 0  # its sub-sessions not archived
+    tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
+    tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
 
@@ -149,6 +192,8 @@ class SessionView(View):
             runs=x.runs,
             pending=x.pending,
             sub_sessions=x.sub_sessions,
+            tree_active=x.tree_active,
+            tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,
         )
@@ -200,18 +245,29 @@ class AccessView(View):
 
 
 class ContextView(View):
+    """How full the context is. `share`: used over the window, from 0 to 1 (beyond the window: 1; no window: 0); `level` judges it
+    (`trace.context_of`)."""
+
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
+    share: float = 0.0
+    level: Literal["ok", "warn", "bad"] = "ok"
+
+
+class TraceStep(View):
+    """One step of a run: something it said on the way (`say`), or a tool it called (`tool`, with what it answered)."""
+
+    say: str = ""
+    tool: ToolView | None = None
 
 
 class TracedRun(View):
-    """What one run did on the way: what it said, and the tools it called (with what they answered)."""
+    """What one run did on the way, in the order it happened: what it said, and the tools it called."""
 
     id: str
     n: int
-    says: list[str]
-    tools: list[ToolView]
+    steps: list[TraceStep]
 
 
 class Trace(View):
@@ -345,6 +401,15 @@ class TreeLink(View):
     results: int
 
 
+class TreeCounts(View):
+    """What the tree holds, in all: its sessions, their runs, what they cost, and those running (starting or running)."""
+
+    sessions: int
+    runs: int
+    running: int
+    cost_usd: float
+
+
 class Tree(View):
     """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it; `links`
     in the tree's order, one per sub-session whose owner is in the tree."""
@@ -354,6 +419,7 @@ class Tree(View):
     sessions: list[TreeNode]
     messages: list[TreeMessage]
     links: list[TreeLink]
+    counts: TreeCounts
     partial: bool = False
 
 

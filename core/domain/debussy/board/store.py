@@ -1,8 +1,9 @@
 """store: the Board brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
-a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists). The file's
-machinery is the kernel's `Ledger`.
+a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
+`board_issue_groups`, a board's issue groups and their filters, set on this machine too (ADR 0029), in the order they were first set.
+The file's machinery is the kernel's `Ledger`.
 
     store.board("self")            # by its id, or None
     store.listed(query="livr")     # by id, a page of them"""
@@ -14,6 +15,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
+from debussy.board.model import IssueGroup
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.sqlite import Ledger
 
@@ -28,6 +30,13 @@ SCHEMA_V1 = """
 
 SCHEMA_V2 = """
     CREATE TABLE board_clones (board TEXT PRIMARY KEY, path TEXT NOT NULL);
+"""
+
+# A board's issue groups: what a card may be armed from, by their filters; the machine's, not the versioned file's (ADR 0029).
+SCHEMA_V3 = """
+    CREATE TABLE board_issue_groups (
+      board TEXT NOT NULL, id TEXT NOT NULL, label TEXT NOT NULL, state TEXT NOT NULL, assignee TEXT NOT NULL DEFAULT '',
+      milestone TEXT NOT NULL DEFAULT '', PRIMARY KEY (board, id));
 """
 
 # What a search looks into: the id and the name.
@@ -87,6 +96,24 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_clones WHERE board=?", (id,))
+
+    def groups(self, board: str) -> list[IssueGroup]:
+        """The board's issue groups, in the order they were first set: the first is the default."""
+        sql = "SELECT id, label, state, assignee, milestone FROM board_issue_groups WHERE board=? ORDER BY rowid"
+        return [IssueGroup(*r) for r in self._db.execute(sql, (board,))]
+
+    def set_group(self, board: str, g: IssueGroup) -> None:
+        """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
+        self._db.execute(
+            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone) VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(board, id) DO UPDATE SET label=excluded.label, state=excluded.state, assignee=excluded.assignee,"
+            " milestone=excluded.milestone",
+            (board, g.id, g.label, g.state, g.assignee, g.milestone),
+        )
+
+    def drop_group(self, board: str, id: str) -> bool:
+        """The board's group `id` removed; False when there was none."""
+        return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
     def ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM boards")}

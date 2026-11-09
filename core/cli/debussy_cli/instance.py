@@ -15,15 +15,13 @@ debussy instance restart
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from debussy.instance import Created, about
+from debussy.instance import Created, about, entries
 from debussy.instance import create as define
-from debussy.kernel.errors import invalid, not_found
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -66,13 +64,11 @@ def init(
 
 
 def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None) -> Created:
-    """A new instance in `folder`, what is missing asked on a terminal; refused in Debussy's checkout, which holds no instance.
+    """A new instance in `folder`, what is missing asked on a terminal (the checkout to run from, the repository of a folder that
+    holds files); the rules are the instance module's.
     `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
     s = wiring.settings()
-    if s.home is not None and folder.is_relative_to(s.home.resolve()):
-        raise invalid("IN_CHECKOUT", f"{folder} is in Debussy's checkout, which holds no instance: create it in a folder of its own")
-    if dev and s.home is None:
-        raise not_found("NO_CHECKOUT", "this Debussy is installed, not checked out: a dev instance runs from a checkout")
+    git_init = False
     if wiring.interactive():
         name = name or typer.prompt("Name of the instance", default=folder.name)
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
@@ -80,19 +76,9 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
             dev = typer.confirm(
                 f"Run Debussy from this checkout ({s.home})? A dev instance: `git pull` there updates it, no tag", default=False
             )
-    fresh = not entries(folder)
-    made = define(folder, name, product, s, dev=bool(dev))
-    in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
-    ask = f"{folder} holds files already: make it a git repository?"
-    if not in_repo and (fresh or (wiring.interactive() and typer.confirm(ask, default=False))):
-        subprocess.run(["git", "init", "-q", str(folder)], check=True)
-        made.files.append(".git")
-    return made
-
-
-def entries(folder: Path) -> int:
-    """How many entries a folder holds (0 when it does not exist)."""
-    return sum(1 for _ in folder.iterdir()) if folder.is_dir() else 0
+        if entries(folder):
+            git_init = typer.confirm(f"{folder} holds files already: make it a git repository?", default=False)
+    return define(folder, name, product, s, dev=bool(dev), git_init=git_init)
 
 
 def said(made: Created) -> None:

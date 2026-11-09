@@ -4,6 +4,7 @@
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
+import { ago, usd } from "../../../../app/utils/format.ts";
 
 
 export type BoardState = Schemas["StateView"];
@@ -18,6 +19,11 @@ export type BoardColumn = Schemas["CardColumn"];
 export type BoardPlaced = Schemas["PlacedCard"];
 /** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
 export type BoardMove = Schemas["MoveView"];
+/** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
+ * work and what they cost, its deposits, its last progress. */
+export type BoardActivity = Schemas["CardActivity"];
+export type BoardActivityWord = BoardActivity["word"];
+
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
 /** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
@@ -64,8 +70,8 @@ export const boardCardPath = (board: string, card: number) => `${boardPath(board
 /** A board's cards by state, in the order of its columns: a segment per state it declares, empty ones included (the board decides which
  * states exist; the console only counts). `progress` is the state's place along the flow, 0 for the first, 100 for the last. */
 export function boardPipeline(cards: BoardCards): PipelineSegment[] {
-  const lanes = cards.columns.flatMap((c) => c.lanes);
-  return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
+  const states = cards.columns.flatMap((c) => c.states);
+  return states.map((s, i) => ({ id: s.state, label: s.label, n: s.cards.length, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
 }
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
@@ -87,17 +93,49 @@ export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+
+/** The form of a card type asked of a board (POST /boards/{id}/types): its master writes it in the board's file (ADR 0030). */
+export interface NewBoardType { id: string; label: string; brief: string }
+export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "" });
+/** An id is enough; its shape is a rule of the board, which the gateway judges. */
+export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
+export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 
+/** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
+export type BoardIssueGroup = Schemas["IssueGroupView"];
+/** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+/** The states a group may filter on, in words. */
+export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
+export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
+/** A group's form filled from the group, to change its label or filters. */
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+/** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
+export type BoardArmable = Schemas["ArmableIssues"];
+export type BoardIssue = Schemas["IssueView"];
+/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
+ * card takes the board's first type. */
+export interface BoardArming { group: string; issue: number }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** What the gateway receives (POST /cards/arm). */
+export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
+/** The issue the form chose, among those read (null: none chosen, or not read). */
+export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): BoardIssue | null =>
+  armable?.issues.find((x) => x.issue.number === f.issue)?.issue ?? null;
+/** The form's group: the one it names, or the board's first. */
+export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
+  groups.find((g) => g.id === f.group) ?? groups[0];
+/** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
+export function boardIssueFacts(i: BoardIssue): string {
+  return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
+    .filter(Boolean).join(" · ");
+}
+
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
-
-/** Does the card have at least one move its board admits? */
-export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
-
-/** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
-export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
 export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>
@@ -125,3 +163,52 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
 /** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
+
+/** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
+ * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * or open the card. */
+const ACTIVITIES: Record<BoardActivityWord, { label: string; icon: string; act: "decide" | "relaunch" | "start" | "open" }> = {
+  done: { label: "", icon: "i-lucide-circle-check", act: "open" },
+  awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
+  failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
+  running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
+  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
+  unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
+  idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
+  manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
+};
+export const boardActivity = (word: BoardActivityWord) => ACTIVITIES[word];
+
+/** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
+export function boardSpan(start: string, end: string | null, now: number): string {
+  const from = Date.parse(start);
+  const to = end === null ? now : Date.parse(end);
+  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
+  const s = Math.max(0, Math.round((to - from) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  return s < 86_400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} j`;
+}
+
+/** Since when the card does what its band says: « depuis 12 min »; a card that is done, « il y a 2 j ». */
+export const boardSince = (a: BoardActivity, now: number) => (a.word === "done" ? ago(a.since, now) : `depuis ${boardSpan(a.since, null, now)}`);
+
+/** The card's time, from its creation to its end state, or until now. */
+export const boardTime = (p: BoardPlaced, now: number) => boardSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now);
+
+/** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
+export const boardCost = (a: BoardActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
+
+export type BoardMessage = { kind: "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
+ * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+export function boardMessage(p: BoardPlaced, now: number): BoardMessage | null {
+  const a = p.activity;
+  const say = (kind: BoardMessage["kind"], text: string, when = ""): BoardMessage => ({ kind, text, when });
+  if (a.word === "awaits") return say("awaits", boardAwaitedText(p));
+  if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
+  if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
+  return p.awaited.length ? say("quiet", boardAwaitedText(p)) : null;
+}
