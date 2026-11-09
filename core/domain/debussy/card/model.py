@@ -285,3 +285,13 @@ def briefed(c: CardEntry, board: str) -> str:
             " ramène la carte où il faut et refais ce qu'il faut.",
         ]
     )
+
+
+def commands_on_board(board: str) -> str:
+    """What a session that watches a board is told of its cards, in the Card brick's words: how to list them, read one and where it
+    may go, and move one (`debussy card`). The Board brick, below, names no card command: the composition root hands it this."""
+    return (
+        f"Ses cartes : `debussy card list --board {board}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
+        "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; écrire au journal d'une carte, d'un genre que son "
+        'type déclare : `debussy card write --id N --kind <genre> "…"`.'
+    )

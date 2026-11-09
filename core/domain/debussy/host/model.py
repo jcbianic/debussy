@@ -51,6 +51,11 @@ class Reading:
     disk_used: int | None = None
     disk_free: int | None = None  # what a user may still write
 
+    @property
+    def mem_used(self) -> int | None:
+        """The memory in use: the total minus what is available; None when either could not be read."""
+        return self.mem_total - self.mem_available if self.mem_total is not None and self.mem_available is not None else None
+
 
 @dataclass(frozen=True)
 class Measure:
@@ -70,8 +75,8 @@ def shares(r: Reading) -> dict[MeasureKey, float]:
     cpu = [x for x in (100 * r.load / r.cores if r.load is not None and r.cores else None, r.cpu_wait) if x is not None]
     if cpu:
         out["cpu"] = max(cpu)
-    if r.mem_total and r.mem_available is not None:
-        out["mem"] = 100 * (r.mem_total - r.mem_available) / r.mem_total
+    if r.mem_total and r.mem_used is not None:
+        out["mem"] = 100 * r.mem_used / r.mem_total
     if r.swap_total and r.swap_used is not None:
         out["swap"] = 100 * r.swap_used / r.swap_total
     if r.disk_used is not None and r.disk_free is not None and r.disk_used + r.disk_free:

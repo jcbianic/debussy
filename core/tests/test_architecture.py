@@ -142,6 +142,40 @@ def test_the_page_guard_bites():
     assert pages_read("self._sessions.find(owner='card:1')\nfound = list(x)\nself._store.list()\n") == []
 
 
+# A brick names only the bricks below it (ADR 0016), in what its code tells a session too: a brick's prompts never name a command of a
+# brick or a module above it (`debussy card …` in the Board brick): the brick above writes those words, the composition root hands them
+# down (`debussy.card.commands_on_board`, ADR 0017 A9), so they change with the commands they name.
+
+
+def above(brick: str) -> list[str]:
+    """The bricks and modules above `brick` in the layers of the domain."""
+    layers = [[m.strip().removeprefix("debussy.") for m in layer.split("|")] for layer in contract("Layers of the domain")["layers"][2:-1]]
+    at = next(i for i, layer in enumerate(layers) if brick in layer)
+    return [m for layer in layers[:at] for m in layer]
+
+
+def commands_named(brick: str, source: str) -> list[str]:
+    nouns = above(brick)
+    found = re.finditer(rf"\bdebussy ({'|'.join(nouns)})\b", source) if nouns else iter(())
+    return [m.group(0) for m in found]
+
+
+def test_a_brick_names_no_command_of_a_brick_above_it():
+    found = [
+        f"{p.relative_to(CORE)}: {c}"
+        for b in [*bricks(), *MODULES]
+        for p in sorted((DOMAIN / b).rglob("*.py"))
+        for c in commands_named(b, p.read_text(encoding="utf-8"))
+    ]
+    assert not found, "a brick names a command of a brick above it (let the brick above write it):\n" + "\n".join(found)
+
+
+def test_the_command_guard_bites():
+    assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
+    assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
+    assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
+
+
 # Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its
 # screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`; the tests use a made-up kind (`ticket:12`).
 ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)

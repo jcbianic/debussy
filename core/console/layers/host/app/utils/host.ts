@@ -37,7 +37,7 @@ export const hostPct = (pct: number): string => `${Math.round(pct)} %`;
 /** The numbers behind a measure, in words: what a person checks the share against. */
 export function hostDetail(v: HostView, key: HostKey): string {
   if (key === "cpu") return `charge ${dec(v.load ?? 0, 2)} / ${v.cores} cœurs${v.cpu_wait !== null ? ` · attente ${dec(v.cpu_wait)} %` : ""}`;
-  if (key === "mem" && v.mem_total !== null && v.mem_available !== null) return `${gib(v.mem_total - v.mem_available)} / ${gib(v.mem_total)}`;
+  if (key === "mem" && v.mem_total !== null && v.mem_used !== null) return `${gib(v.mem_used)} / ${gib(v.mem_total)}`;
   if (key === "swap" && v.swap_total !== null && v.swap_used !== null) return `${gib(v.swap_used)} / ${gib(v.swap_total)}`;
   if (key === "disk" && v.disk_used !== null && v.disk_free !== null) return `${gib(v.disk_free)} libres`;
   return "";

@@ -15,7 +15,7 @@ const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: st
 // lead (Director) -> impl-a -> rev; lead -> impl-b; a sister speaks, the Director speaks to lead, a stranger speaks to lead. The links
 // are those the brick would make (core/domain/debussy/session/tree.py): the console does not make them again.
 const tree: Tree = {
-  root: "lead", focus: "rev", partial: false,
+  root: "lead", focus: "rev", partial: false, counts: { sessions: 4, runs: 4, running: 1, cost_usd: 0 },
   sessions: [
     node({ id: "lead", name: "lead", role: "conductor", title: "Pilote", status: "running", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] }),
     node({ id: "ia", name: "impl-a", role: "builder", title: "Partie A", owner: "lead", owner_name: "lead", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(10), cost_usd: 0.5, result: "A est faite\nplus bas" }] }),
@@ -207,7 +207,7 @@ test("between two rows a time is placed in proportion", () => {
 });
 
 test("a tree with no event still has a layout", () => {
-  const t: Tree = { root: "s", focus: "s", partial: false, messages: [], links: [], sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] })] };
+  const t: Tree = { root: "s", focus: "s", partial: false, counts: { sessions: 1, runs: 1, running: 1, cost_usd: 0 }, messages: [], links: [], sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] })] };
   const l = sequence(t, buildPairs(t));
   assert.equal(l.arrows.length, 0);
   assert.equal(l.columns.length, 2);

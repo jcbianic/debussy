@@ -33,7 +33,7 @@ folded from it, pure), store.py (its tables), media.py (its artifacts' files), s
 from __future__ import annotations
 
 from debussy.board import Boards
-from debussy.card.model import ACTIVITIES, ENTRY_KINDS
+from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
 from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.card.views import (
@@ -101,5 +101,6 @@ __all__ = [
     "PlacedCard",
     "Write",
     "Written",
+    "commands_on_board",
     "wire",
 ]
