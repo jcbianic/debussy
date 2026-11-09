@@ -33,7 +33,8 @@ test("a card on a board shows its orchestrator, or that it has none, and is told
   assert.match(find(".card-none")!.textContent!, /Pas d'orchestrateur/);
   const orchestrator = { id: "s1", name: "card-1", status: "idle" } as unknown as CardDetail["orchestrator"];
   await set({ detail: { ...detail(null, "flux"), orchestrator }, message: "Où en es-tu ?" });
-  assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/card-1");
+  assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/s1"); // by its id, never its name
+  assert.equal(find("[data-test=card-orchestrator] a")!.textContent, "card-1");
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
 });

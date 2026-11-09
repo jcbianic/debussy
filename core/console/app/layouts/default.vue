@@ -8,7 +8,8 @@ const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives o
 
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
-const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));
+const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
+const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value));
 
 const { skin, skins } = useSkin();
 const { mode, modes } = useMode();

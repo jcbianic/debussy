@@ -185,6 +185,3 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
   }
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }
-
-/** The path of a session's page, where its conversation is held. */
-export const instanceSessionPath = (name: string): string => `/sessions/${encodeURIComponent(name)}`;

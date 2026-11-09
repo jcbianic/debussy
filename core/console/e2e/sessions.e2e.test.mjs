@@ -82,7 +82,14 @@ after(async () => {
 
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
-const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+/** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
+async function atSession(name) {
+  const { session } = await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json();
+  await page.waitForURL(`**/sessions/${session.id}`);
+  return session.id;
+}
+// The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
+const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 // A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
@@ -119,8 +126,10 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("nav.crumbs").innerText(), /Sessions[\s\S]*demo/);   // reached by its id, shown by its name
+  assert.equal(await page.title(), "demo · Debussy");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -222,7 +231,7 @@ test("the rail filters the table by a status, and the headers sort it", async ()
 
 test("a message sent from the detail page is answered by a new run", async () => {
   await row("demo").locator("a").click();
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
@@ -339,7 +348,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
 
 test("an archived session is woken by a message, and stays archived", async () => {
   await row("demo").locator("a").click();
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await page.fill("[data-test=message]", "réveille-toi");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
@@ -494,8 +503,9 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
+  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("nav.crumbs").innerText(), /session-[0-9a-f]+/);   // and the name the brick gave it
   assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
@@ -508,7 +518,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.fill("[data-test=name]", "mere");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL("**/sessions/mere");
+  await atSession("mere");
   await tab("Arbre").click();   // the tree is a tab of the page, from its header
   await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
   assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
@@ -788,7 +798,7 @@ test("asking for a board starts its author session in the instance's repository,
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await page.waitForURL("**/sessions/author-flux");
+  await atSession("author-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: the author writes it
   await page.goto(`${BASE}/instance/boards`);
@@ -904,7 +914,7 @@ test("the board's master is started by a first message from the rail of its conf
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
   await page.locator("[data-test=board-master] a").click();
-  await page.waitForURL("**/sessions/master-flux");
+  await atSession("master-flux");
   await said("Où en est le flux ?").first().waitFor();
 });
 
@@ -1021,13 +1031,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
-  await page.waitForURL(/\/sessions\/instance$/);
+  const first = await atSession("instance");
   await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second session
-  await page.waitForURL(/\/sessions\/(?!instance$)[^/]+$/);
+  await page.waitForURL((url) => /^\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(first));   // another session, by its id
   await said("Écris le README.").first().waitFor();
   await page.goto(`${BASE}/instance`);
   const rows = page.locator("[data-test=instance-session-row]");

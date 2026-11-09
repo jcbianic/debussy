@@ -42,7 +42,7 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
   </BaseFold>
   <BaseFold v-if="card.board" title="Orchestrateur" icon="i-lucide-route">
     <p v-if="detail.orchestrator" class="card-orchestrator" data-test="card-orchestrator">
-      <NuxtLink :to="`/sessions/${encodeURIComponent(detail.orchestrator.name)}`" class="card-link">{{ detail.orchestrator.name }}</NuxtLink>
+      <SessionLink :session="detail.orchestrator" />
       <BasePill>{{ detail.orchestrator.status }}</BasePill>
     </p>
     <p v-else class="card-none">Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</p>
@@ -58,9 +58,8 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
   <BaseFold title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">
     <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
       <li v-for="s in detail.sessions" :key="s.id">
-        <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="card-link">{{ s.name }}</NuxtLink>
+        <SessionLink :session="s" />
         <BasePill>{{ s.status }}</BasePill>
-        <small v-if="s.archived">archivée</small>
       </li>
     </ul>
     <p v-else class="card-none">Aucune session ne lui appartient (owner <code>card:{{ card.id }}</code>).</p>

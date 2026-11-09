@@ -24,7 +24,7 @@ async function act(a: AttentionAct) {
   if (a === "restart") await upkept.restart();
   else if (a === "update") await upkept.apply();
   else if (a === "start") await upkept.start();
-  else if (a === "open" && broken) await navigateTo(instanceSessionPath(broken.name));
+  else if (a === "open" && broken) await navigateTo(sessionPath(broken));
   else if (a === "check") await upkept.checkProduct();
 }
 </script>

@@ -3,7 +3,7 @@
 // update it (the Director alone), check the Product, change its icon. A restart or an update is followed (`transition`): asked, then
 // going on while the gateway and the console no longer answer (the reads fail, silently), then back: what runs is read again, its name
 // and version may have changed.
-import { instanceSessionPath, nextInstanceTransition, type Transition } from "../utils/instance";
+import { nextInstanceTransition, type Transition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
@@ -22,7 +22,7 @@ export function useInstanceUpkeep() {
 
   const draft = ref("");
   const opening = useAct();
-  const start = () => opening.run(async () => { const t = await api.start(draft.value); draft.value = ""; await navigateTo(instanceSessionPath(t.name)); });
+  const start = () => opening.run(async () => { const t = await api.start(draft.value); draft.value = ""; await navigateTo(sessionPath({ id: t.session })); });
   const again = useAct();
   const restart = () => again.run(async () => { await api.restart(); await poll(); });
   const upgrade = useAct();

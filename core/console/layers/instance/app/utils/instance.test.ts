@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag,
+  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceHint, instanceLastRestart, instanceTitle,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
@@ -151,11 +151,6 @@ test("the steps of a transition, and its title", () => {
   assert.equal(instanceTransitionTitle({ kind: "restart", phase: "asked" }), "Redémarrage de Debussy");
   assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }), "Debussy est revenu après sa mise à jour");
   assert.equal(instanceTransitionTitle({ kind: "restart", phase: "back" }), "Debussy est revenu");
-});
-
-test("the instance's session is reached by its page", () => {
-  assert.equal(instanceSessionPath("instance"), "/sessions/instance");
-  assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
 });
 
 test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
