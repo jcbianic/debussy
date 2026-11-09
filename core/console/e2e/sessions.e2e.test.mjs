@@ -46,7 +46,9 @@ before(async () => {
   instance = join(aside, "demo");
   const upstream = join(aside, "upstream");
   mkdirSync(instance);
-  writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
+  // It chooses one shortcut of the console (ADR 0024): « g d » goes to its page, in place of « g i ».
+  writeFileSync(join(instance, "debussy.toml"),
+    '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[shortcuts]\ngo.instance = "g d"\n');
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
@@ -703,6 +705,52 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.equal(await page.locator("[data-test=attention-unreachable]").count(), 0);   // the Product, checked as the page opened, answers
   assert.match(await page.locator("[data-test=rail-repo]").innerText(), /Id\s+demo[\s\S]*…\/debussy-e2e-aside-\w+\/demo/);
   assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
+});
+
+test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", async () => {
+  const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("[data-test=search]").waitFor();
+  await keys("g", "o");
+  await page.waitForURL(/\/observability\/\w+$/);
+  await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
+  await page.waitForTimeout(1000);   // longer than the wait between two keys
+  assert.match(page.url(), /\/observability\/\w+$/);
+  await keys("g", "d");
+  await page.waitForURL(/\/instance$/);
+  assert.match(await page.locator("[data-test=definition]").innerText(), /Raccourcis\s+go\.instance g d/);
+  // the palette: every command with its shortcut, this page's first; the one chosen runs
+  const palette = page.locator("[data-test=palette]");
+  await keys("?");
+  await palette.waitFor();
+  assert.match(await palette.innerText(), /Aller à[\s\S]*Sessions[\s\S]*Démo[\s\S]*Console[\s\S]*Palette/);
+  await page.keyboard.type("Compte");
+  await keys("Enter");
+  await page.waitForURL(/\/account$/);
+  await palette.waitFor({ state: "detached" });
+  await keys("Control+k");   // meta is Ctrl off macOS
+  await palette.waitFor();
+  await keys("Escape");
+  await palette.waitFor({ state: "detached" });
+  // « / » puts the focus on the page's search, where a key is a letter, not a command; ⌘B folds the sidebar, even there
+  await keys("g", "s");
+  await page.waitForURL(/\/sessions/);
+  const search = page.locator("[data-test=search]");
+  await search.waitFor();   // the address changes before the page is drawn
+  await keys("/");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await keys("g", "o");
+  assert.equal(await search.inputValue(), "go");
+  await search.fill("");
+  await keys("Control+b");
+  await page.waitForSelector(".shell[data-collapsed]");
+  await keys("Control+b");
+  await page.waitForSelector(".shell:not([data-collapsed])");
+  // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
+  await page.goto(`${BASE}/instance/boards/self`);
+  await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor();
+  await keys("u");
+  await page.waitForURL(/\/instance\/boards$/);
 });
 
 // ---- the Card brick

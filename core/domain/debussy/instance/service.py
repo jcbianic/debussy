@@ -14,6 +14,11 @@ it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, it
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     start(text, caller) a new session of the instance, its first message the brief and the text
+    shortcuts()         the console's shortcuts the instance chooses, as its file says them now (read at each ask: no restart)
+    set_shortcuts(chosen)
+                        the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
+    start_shortcuts(text, commands, caller)
+                        a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
     restart(caller)     ask the `debussy start` that runs to restart
     update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
                         Director's alone; refused to an installed Debussy, which an update moves to another published version"""
@@ -26,8 +31,10 @@ from pathlib import Path
 from pydantic import computed_field
 
 from debussy.instance import icon as icons
+from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
 from debussy.instance.product import ProductCheck, reach, remote_head
+from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.update import UpdateCheck, Updates, head, run_git
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -58,6 +65,11 @@ def about(
     instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None, *, git: Callable[..., str] = run_git
 ) -> About:
     return About(debussy=debussy_version(), checkout=checkout, commit=head(checkout, git=git), instance=instance, runtime=runtime)
+
+
+def chosen_shortcuts(instance: Instance | None) -> Shortcuts:
+    """The console's shortcuts the instance chooses, as its file says them now; none when Debussy runs bare."""
+    return keys.read(instance.folder) if instance is not None else Shortcuts()
 
 
 class Keeper:
@@ -140,6 +152,16 @@ class Keeper:
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)
+
+    def shortcuts(self) -> Shortcuts:
+        return chosen_shortcuts(self.definition)
+
+    def set_shortcuts(self, chosen: dict[str, list[str]]) -> Shortcuts:
+        return keys.write(self._need().folder, chosen)
+
+    def start_shortcuts(self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR) -> Told:
+        subject = keys.brief(commands, keys.read(self._need().folder))
+        return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier")
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

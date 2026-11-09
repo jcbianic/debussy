@@ -50,6 +50,13 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Shortcut**:
+A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
+show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`
+(`[shortcuts]`, by the command's id), which apply at once, without a restart. The palette lists those of the moment, the Raccourcis page
+every one, and edits the instance's choice (ADR 0028). French: *raccourci*.
+_Avoid_: Hotkey, keybinding
+
 **Ledger**:
 The single record Debussy keeps of what happened in every brick, and the authority on it. A brick owns its share; the shares may
 refer to one another. French: *registre*.

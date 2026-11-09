@@ -2,6 +2,7 @@
 // history) and what is said of them. The quota's history, its buckets and where a window started again are the brick's; this only
 // words and draws them. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Destination } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
 import { ago, dayTime, shortTime } from "../../../../app/utils/format.ts";
 
@@ -16,6 +17,9 @@ const PLANS: Record<string, string> = { pro: "Claude Pro", max: "Claude Max", te
 const PROVIDERS: Record<string, string> = { firstParty: "Anthropic", bedrock: "Amazon Bedrock", vertex: "Google Vertex AI", foundry: "Microsoft Foundry" };
 
 export interface Fact { label: string; value: string; mono?: boolean }
+
+/** The account's page: its link at the foot of the sidebar, and a place to go (g c, « compte »). */
+export const ACCOUNT_PAGE = { to: "/account", label: "Compte", icon: "i-lucide-user-round", keys: ["g c"] } as const satisfies Destination;
 
 /** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
  * instance expects, a warning. */

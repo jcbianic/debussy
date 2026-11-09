@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
-  sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
+  sessionCommands, sessionPageCommands, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
 
 test("statusTone groups the statuses by what they mean", () => {
@@ -122,4 +122,25 @@ test("a session's page opens on its conversation; `?view=tree` opens it on its t
 test("the tree's tab is always offered, and counts the sessions once there are sub-sessions", () => {
   assert.deepEqual(sessionTabs(1).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
   assert.deepEqual(sessionTabs(3).map((t) => t.label), ["Conversation", "Arbre · 3"]);
+});
+
+test("a session's page has a command per tab (c, a) and, in the tree, the next and the previous link (j, k)", () => {
+  const did: unknown[] = [];
+  const cs = sessionCommands(sessionTabs(3), (t) => did.push(t));
+  assert.deepEqual(cs.map((c) => [c.id, c.label, c.group, c.keys]), [["session.chat", "Conversation", "page", ["c"]], ["session.tree", "Arbre · 3", "page", ["a"]]]);
+  cs[1]!.run();
+  const steps = sessionCommands(sessionTabs(1), () => undefined, (by) => did.push(by));
+  assert.deepEqual(steps.slice(2).map((c) => [c.id, c.keys]), [["session.link.next", ["j"]], ["session.link.previous", ["k"]]]);
+  steps[2]!.run(); steps[3]!.run();
+  assert.deepEqual(did, ["tree", 1, -1]);
+});
+
+test("the sessions' table has the next page (n) and the previous one (p) as commands, when there is one", () => {
+  const shown: number[] = [];
+  assert.deepEqual(sessionPageCommands(1, 1, () => undefined), []);
+  assert.deepEqual(sessionPageCommands(1, 3, () => undefined).map((c) => [c.id, c.keys]), [["sessions.page.next", ["n"]]]);
+  const both = sessionPageCommands(2, 3, (p) => shown.push(p));
+  assert.deepEqual(both.map((c) => c.id), ["sessions.page.next", "sessions.page.previous"]);
+  both.forEach((c) => c.run());
+  assert.deepEqual(shown, [3, 1]);
 });

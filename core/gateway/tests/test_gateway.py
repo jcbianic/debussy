@@ -188,7 +188,26 @@ def test_the_console_asks_a_restart_and_a_definition_that_does_not_read_is_a_422
     assert demo.post("/instance/restart").status_code == 422 and demo.get("/instance/upkeep").json()["problem"]
 
 
+def test_the_console_reads_writes_and_has_a_session_edit_the_instance_s_shortcuts(demo, demo_folder):
+    assert demo.get("/instance/shortcuts").json() == {"chosen": {}, "problem": ""}
+    r = demo.put("/instance/shortcuts", json={"chosen": {"go.instance": ["G D"], "palette": []}})
+    assert r.status_code == 200 and r.json() == {"chosen": {"go.instance": ["g d"], "palette": []}, "problem": ""}
+    assert demo.get("/instance/shortcuts").json()["chosen"] == {"go.instance": ["g d"], "palette": []}  # at once, no restart
+    assert demo.put("/instance/shortcuts", json={"chosen": {"palette": ["cmd+k"]}}).status_code == 422
+    assert demo.put("/instance/shortcuts", json={"chosen": {"a": ["g s"], "b": ["g s"]}}).status_code == 422
+    assert demo.put("/instance/shortcuts", json={"chosen": {}}).json()["chosen"] == {}  # no table left
+    (demo_folder / "debussy.toml").write_text('shortcuts.palette = "?"\n' + (demo_folder / "debussy.toml").read_text())
+    assert demo.put("/instance/shortcuts", json={"chosen": {}}).status_code == 409  # chosen elsewhere than in a table
+    commands = [{"id": "go.sessions", "label": "Sessions", "keys": ["g s"]}, {"id": "session.tree", "label": "Arbre", "page": "Session"}]
+    told = demo.post("/instance/shortcuts/sessions", json={"text": "g p pour le produit", "commands": commands})
+    assert told.status_code == 200 and told.json()["outcome"] == "started"
+    assert demo.get("/instance/upkeep").json()["sessions"][0]["title"] == "g p pour le produit"
+
+
 def test_bare_there_is_no_instance_to_keep(client):
+    assert client.get("/instance/shortcuts").json() == {"chosen": {}, "problem": ""}  # the console's own keys
+    assert client.put("/instance/shortcuts", json={"chosen": {}}).status_code == 404
+    assert client.post("/instance/shortcuts/sessions", json={"text": "x", "commands": []}).status_code == 404
     assert client.post("/instance/sessions", json={"text": "x"}).status_code == 404
     assert client.post("/instance/restart").status_code == 404
     assert client.post("/instance/update").status_code == 404
