@@ -109,6 +109,17 @@
 .card-options { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 700px) { .card-decision__act { grid-template-columns: minmax(0, 1fr); } }
 
+/* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
+.card-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; }
+.card-foot > .card-ask { position: static; }
+.card-tickets { display: flex; flex-direction: column; gap: 10px; }
+.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-human-bg) 50%, var(--sk-raised)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-raised); box-shadow: none; }
+.card-ticket__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
+.card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
+.card-ticket__text { max-height: 40vh; overflow: auto; font-size: 13.5px; }
+.card-ticket__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+
 /* CardJournal: by day, the newest first; a line per fact (its hour, its icon, who and what, the state the card was at), the Director's
    lines tinted as a person's, a decision's note quoted. In a rail, the state goes under the line. */
 .card-journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }

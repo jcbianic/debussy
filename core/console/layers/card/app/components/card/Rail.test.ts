@@ -41,7 +41,7 @@ test("a card on a board shows its orchestrator, or that it has none, and is told
 });
 
 test("the kinds the Director may write are offered, and a line is written from the rail", async () => {
-  const kinds = [{ id: "answer", label: "Réponse", by: "director", answers: "" }, { id: "phase", label: "Phase", by: "", answers: "" }];
+  const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }, { id: "phase", label: "Phase", by: "", answers: "" }];
   const lines: unknown[] = [];
   const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
   assert.equal(find("[data-test=card-line]"), null); // nothing it may write

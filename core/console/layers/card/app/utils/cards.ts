@@ -27,8 +27,8 @@ export type CardOption = Schemas["OptionView"];
 export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
-/** A line the Director writes to the journal. */
-export type CardWrite = { kind: string; text: string };
+/** A line the Director writes to the journal; an answer names the line it answers (`to`: its place in the journal). */
+export type CardWrite = { kind: string; text: string; to?: number };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
@@ -37,6 +37,11 @@ export const CARDS_LIST = "/observability/cards";
 
 /** A decision the card awaits, since when, and the deposits it is taken on. */
 export type CardAwaited = Schemas["AwaitedView"];
+/** A line of the card's journal that waits for its answer (its type says which kind answers which), and the kinds the Director may
+ *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
+export type CardWaiting = Schemas["AwaitedLine"];
+/** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
+export type CardReply = { kind: string; to: number; text: string };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
 /** A category of artifacts (its board's `group`) and its types. */
