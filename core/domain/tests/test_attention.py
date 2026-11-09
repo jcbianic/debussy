@@ -121,6 +121,7 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
         f"La session de l'instance {told.name} s'est arrêtée en erreur",
         "L'instance Démo",
     )
+    assert (a.session, a.session_name) == (told.session, told.name)
     again = world.sessions.tell(Tell(name=told.session, text="encore"))
     world.agent.vanish(again.run)
     world.sessions.sweep()

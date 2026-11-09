@@ -20,11 +20,11 @@ const busyAct = computed<AttentionAct | "">(() =>
   restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : checkingProduct.value ? "check" : "");
 
 async function act(a: AttentionAct) {
-  const broken = upkeep.value?.sessions?.find((s) => s.status === "failed" || s.status === "lost");
+  const opened = upkeep.value?.attention?.find((x) => x.act === "open")?.session;
   if (a === "restart") await upkept.restart();
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
-  else if (a === "open" && broken) await navigateTo(sessionPath(broken));
+  else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
   else if (a === "check") await upkept.checkProduct();
 }
 </script>

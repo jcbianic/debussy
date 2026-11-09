@@ -1,18 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changeTotals, contextShare, contextTone, splitPath } from "./insight.ts";
+import { changeTotals, contextTone, splitPath } from "./insight.ts";
 
-test("the context share is capped at one and zero when the window is unknown", () => {
-  assert.equal(contextShare({ used: 50_000, window: 200_000, model: "" }), 0.25);
-  assert.equal(contextShare({ used: 300_000, window: 200_000, model: "" }), 1);
-  assert.equal(contextShare({ used: 10, window: 0, model: "" }), 0);
-});
-
-test("the context tone warns from 70 % and alarms from 85 %", () => {
-  assert.equal(contextTone(0.69), "ok");
-  assert.equal(contextTone(0.7), "warn");
-  assert.equal(contextTone(0.849), "warn");
-  assert.equal(contextTone(0.85), "bad");
+test("the context's level is the tone of its name", () => {
+  assert.deepEqual((["ok", "warn", "bad"] as const).map(contextTone), ["ok", "warn", "bad"]);
 });
 
 test("the changes add up in files, lines added and lines removed", () => {

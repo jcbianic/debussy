@@ -219,9 +219,14 @@ class AccessView(View):
 
 
 class ContextView(View):
+    """How full the context is. `share`: used over the window, from 0 to 1 (beyond the window: 1; no window: 0); `level` judges it
+    (`trace.context_of`)."""
+
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
+    share: float = 0.0
+    level: Literal["ok", "warn", "bad"] = "ok"
 
 
 class TracedRun(View):
@@ -364,6 +369,15 @@ class TreeLink(View):
     results: int
 
 
+class TreeCounts(View):
+    """What the tree holds, in all: its sessions, their runs, what they cost, and those running (starting or running)."""
+
+    sessions: int
+    runs: int
+    running: int
+    cost_usd: float
+
+
 class Tree(View):
     """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it; `links`
     in the tree's order, one per sub-session whose owner is in the tree."""
@@ -373,6 +387,7 @@ class Tree(View):
     sessions: list[TreeNode]
     messages: list[TreeMessage]
     links: list[TreeLink]
+    counts: TreeCounts
     partial: bool = False
 
 
