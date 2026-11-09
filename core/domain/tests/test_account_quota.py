@@ -10,8 +10,7 @@ from debussy.account import Quota, QuotaSampled, wire
 from debussy.account.model import STALE_S, Sample, history, probe_due, quota_of, seconds
 from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
-from debussy.session import Start, Tell
-from debussy.session.model import RateWindow
+from debussy.session import RateWindowView, Start, Tell
 
 WEEK = {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.76, "resetsAt": 1794236400}  # 2026-11-09T15:00:00Z
 
@@ -46,7 +45,7 @@ def test_never_read_is_an_empty_stale_quota(accounts):
 
 def test_a_run_s_reading_is_the_quota(world, accounts, clock):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("seven_day", 0.5, "2026-11-12T00:00:00Z", "allowed"))
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.5, resets_at="2026-11-12T00:00:00Z", status="allowed"))
     world.sessions.sweep()
     clock.at = "2026-11-08T10:10:00Z"
     q = accounts.quota()
@@ -56,7 +55,7 @@ def test_a_run_s_reading_is_the_quota(world, accounts, clock):
 
 def test_a_window_whose_reset_has_passed_is_marked_reset(world, accounts, clock):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("five_hour", 0.9, "2026-11-08T12:00:00Z", "allowed_warning"))
+    world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.9, resets_at="2026-11-08T12:00:00Z", status="allowed_warning"))
     world.sessions.sweep()
     clock.at = "2026-11-08T13:00:00Z"
     q = accounts.quota()
@@ -111,7 +110,7 @@ def test_the_newest_reading_wins_a_run_s_or_the_probe_s(world, accounts, clock):
     world.claude(quota=WEEK)
     accounts.probe()  # 2026-11-09T09:00
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("seven_day", 0.8, "2026-11-09T15:00:00Z", "allowed_warning"))
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.8, resets_at="2026-11-09T15:00:00Z", status="allowed_warning"))
     world.sessions.sweep()  # the world's runs read on 2026-11-08: older
     reading = accounts.quota().reading
     assert reading is not None and reading.source == "probe"
@@ -178,7 +177,7 @@ def test_the_pass_keeps_the_newest_reading_once_and_one_per_slot_of_5_minutes(wo
 
 def test_the_pass_keeps_what_the_runs_read(world, accounts, clock):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("five_hour", 0.2, "2026-11-08T14:00:00Z", "allowed"))
+    world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-08T14:00:00Z", status="allowed"))
     world.debussy.sweep()  # the world's pass: Session reads the run, the account keeps what it read
     assert accounts.sample() == QuotaSampled()
     clock.at = "2026-11-08T11:00:00Z"

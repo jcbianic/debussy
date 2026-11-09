@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, Field
 
 from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
-from debussy.card.model import CardEntry, Entry
+from debussy.card.model import Activity, CardEntry, Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -32,6 +32,7 @@ class CardView(View):
     brief: str = ""
     board: str = ""
     state: str = ""
+    state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
     updated_at: str
     requester: str = "director"
@@ -48,6 +49,7 @@ class CardView(View):
             brief=c.brief,
             board=c.board,
             state=c.state,
+            state_at=c.state_at,
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),
@@ -161,12 +163,39 @@ class ArtifactFile(View):
     name: str
 
 
+class DepositCount(View):
+    """A type of artifact the card's type declares, and how many files of it were deposited on the card (0: none yet)."""
+
+    id: str
+    label: str
+    count: int = 0
+
+
+class CardActivity(View):
+    """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
+    whether it has awaited the Director longer than its board allows (`late`), its orchestrator (its session's id, what a link
+    follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
+    types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
+
+    word: Activity
+    since: str = ""
+    late: bool = False
+    orchestrator: str = ""
+    orchestrator_name: str = ""
+    active: int = 0
+    cost_usd: float = 0.0
+    deposited: list[DepositCount] = []
+    progress: str = ""
+    progress_at: str = ""
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
     artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits."""
+    (empty on no board: any word is a state) and the decisions it awaits; and what it is doing now."""
 
     card: CardView
+    activity: CardActivity
     journal: list[EntryView]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
@@ -184,10 +213,11 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), and the
-    decisions it awaits (what the Director sees on the board without opening the card)."""
+    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
+    decisions it awaits, and what it is doing now (what the Director sees on the board without opening the card)."""
 
     card: CardView
+    activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
 

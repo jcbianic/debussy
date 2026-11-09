@@ -9,19 +9,39 @@ from pathlib import Path
 
 import pytest
 
-from debussy.session import FakeAgent
+from debussy.session import FakeAgent, RateWindowView
 from debussy.session.runner import AgentRunner, ClaudeLocal, Events, Launch, Ref
+from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
-# A stand-in for `claude -p`: it says one step, then waits until the test lets it end (a file named after the run) and prints its
-# result, the text of that file.
+# A stand-in for `claude -p`: it sets up, calls a tool, edits a file, reports its context and the account's rate limits, says one
+# step, then waits until the test lets it end (a file named after the run) and prints its result, the text of that file.
 STUB = """import json, os, sys, time
 sys.stdin.read()
-print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}}), flush=True)
+def out(event):
+    print(json.dumps(event), flush=True)
+out({"type": "system", "subtype": "init", "permissionMode": "plan", "model": "sonnet-x", "tools": ["Read"], "mcp_servers": [{"name": "github", "status": "connected"}]})
+out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/w/a.py"}}]}})
+out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "42 lignes"}]}})
+out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t2", "name": "Edit", "input": {"file_path": "/w/a.py", "old_string": "x", "new_string": "y"}}]}})
+out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2", "content": ""}]}})
+out({"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000}}})
+out({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.2, "resetsAt": 1794236400, "status": "allowed"}}}})
+out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
 gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_RUN_ID"])
 while not os.path.exists(gate):
     time.sleep(0.02)
-print(json.dumps({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num_turns": 1, "is_error": False}))
+out({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "modelUsage": {"m": {"contextWindow": 200000}}})
 """
+
+# What a run of that stand-in leaves, on either adapter once it has ended.
+TRACE = RunTrace(
+    says=("je travaille",),
+    calls=(Call("Read", "/w/a.py", "42 lignes", True, ""), Call("Edit", "/w/a.py", "", True, "")),
+    edits=(Edit("/w/a.py", "x", "y"),),
+    init=Init("plan", "sonnet-x", ("Read",), (("github", "connected"),)),
+    usage=Usage(1000, 200_000),
+)
+FIVE_HOUR = RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-09T15:00:00Z", status="allowed")
 
 
 @dataclass
@@ -29,7 +49,17 @@ class Fake:
     runner: FakeAgent
 
     def started(self, ref: Ref) -> None:
-        self.runner.say(ref.run, "je travaille")
+        run = ref.run
+        self.runner.init(run, mode="plan", model="sonnet-x", tools=("Read",), servers=(("github", "connected"),))
+        self.runner.call(run, "Read", "/w/a.py", output="42 lignes")
+        self.runner.edit(run, "/w/a.py", "x", "y")
+        self.runner.usage(run, used=1000, window=200_000)
+        self.runner.rate_limits(run, FIVE_HOUR)
+        self.runner.say(run, "je travaille")
+
+    def transcript(self, ref: Ref) -> str:
+        self.runner.transcript(ref.run, "/cd/projects/p/s-1.jsonl")
+        return "/cd/projects/p/s-1.jsonl"
 
     def end(self, ref: Ref, result: str) -> None:
         self.runner.finish(ref.run, result=result, cost=0.01)
@@ -49,6 +79,12 @@ class Local:
                 return
             time.sleep(0.02)
         raise AssertionError("the run said nothing")
+
+    def transcript(self, ref: Ref) -> str:
+        path = self.runner._claude_dir / "projects" / "p" / f"{ref.session}.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}\n")
+        return str(path)
 
     def end(self, ref: Ref, result: str) -> None:
         (self.gates / ref.run).write_text(result)
@@ -84,7 +120,7 @@ def test_a_launched_run_is_alive_and_says_its_steps(adapter):
     ref = runner.launch(launch("r-1"))
     adapter.started(ref)
     ev = runner.observe(ref, steps=1)
-    assert ev.alive and ev.exit_code is None and [s.text for s in ev.steps] == ["je travaille"]
+    assert ev.alive and ev.exit_code is None and [(s.kind, s.text) for s in ev.steps] == [("say", "je travaille")]
     assert runner.observe(ref).steps == ()
     adapter.end(ref, "fini")
     adapter.until_ended(ref)
@@ -126,3 +162,32 @@ def test_a_killed_run_is_gone_with_no_exit_code(adapter):
 def test_a_run_never_started_reads_as_gone(adapter):
     ev = adapter.runner.observe(Ref("ghost"))
     assert (ev.alive, ev.exit_code, ev.steps) == (False, None, ())
+
+
+def test_a_run_leaves_the_same_trace_and_steps(adapter):
+    ref = adapter.runner.launch(launch("r-1"))
+    adapter.started(ref)
+    adapter.end(ref, "fini")
+    ev = adapter.until_ended(ref)
+    assert ev.trace == TRACE
+    steps = adapter.runner.observe(ref, steps=9).steps
+    assert [s.kind for s in steps] == ["tool", "tool", "say"]
+    assert [s.text.split(" ")[0] for s in steps[:2]] == ["Read", "Edit"] and steps[2].text == "je travaille"
+
+
+def test_a_run_reports_the_rate_limits_it_saw(adapter):
+    ref = adapter.runner.launch(launch("r-1"))
+    adapter.started(ref)
+    summary = adapter.runner.observe(ref).summary
+    assert [(w.kind, w.used, w.resets_at, w.status) for w in summary.rate_limits] == [("five_hour", 0.2, "2026-11-09T15:00:00Z", "allowed")]
+    adapter.end(ref, "fini")
+    adapter.until_ended(ref)
+
+
+def test_an_ended_run_gives_the_transcript_of_its_session(adapter):
+    ref = adapter.runner.launch(launch("r-1"))
+    adapter.started(ref)
+    assert adapter.runner.observe(ref).transcript is None
+    path = adapter.transcript(ref)
+    adapter.end(ref, "fini")
+    assert adapter.until_ended(ref).transcript == path

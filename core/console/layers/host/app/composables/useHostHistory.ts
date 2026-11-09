@@ -4,9 +4,6 @@ import type { HostPeriod } from "../utils/host";
 
 export function useHostHistory(period: Ref<HostPeriod>) {
   const api = useHostApi();
-  const asyncData = useAsyncData(computed(() => `host:history:${period.value}`), () => api.history(period.value), { watch: [period] });
-  const { data: history, error, refresh } = asyncData;
-  usePolling(refresh, { key: "host:history", ms: 300_000 });
-  const ready = asyncData.then(() => undefined);
+  const { ready, data: history, error } = usePolledRead(() => `host:history:${period.value}`, () => api.history(period.value), { watch: [period], ms: 300_000 });
   return { ready, history, error };
 }

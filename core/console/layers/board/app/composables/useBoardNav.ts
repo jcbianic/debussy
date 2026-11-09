@@ -5,11 +5,10 @@
 export function useBoardNav(): ComputedRef<NavItem[]> {
   const { boards } = useBoardList();
   const api = useBoardsApi();
-  const { data: cards, refresh } = useAsyncData(
+  const { data: cards } = usePolledRead(
     () => `boards-pipelines:${boards.value.map((b) => b.id).join(",")}`,
     async () => Object.fromEntries((await Promise.all(boards.value.map(async (b) => [b.id, await api.cards(b.id).catch(() => null)] as const))).filter(([, c]) => c)) as Record<string, BoardCards>,
-    { watch: [boards], default: () => ({}) },
+    { watch: [boards], default: () => ({} as Record<string, BoardCards>) },
   );
-  usePolling(refresh, { key: "board-pipelines" });
   return computed(() => boardNavItems(boards.value, cards.value));
 }

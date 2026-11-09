@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardFile } from "../../utils/boards.ts";
 import Definition from "./Definition.vue";
@@ -21,4 +22,49 @@ test("the draft is saved once edited", async () => {
   await set({ dirty: true });
   find("[data-test=board-editor]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.save, [[]]);
+});
+
+// A board's grammar is the Board brick's: the module docstring of core/domain/debussy/board/model.py, an indented example after "is this
+// module's:". The hint sums it up in French, a table per entry (its line and the indented lines under it); the tests below hold it to that
+// reference, table by table, key by key.
+const doc = readFileSync(new URL("../../../../../../domain/debussy/board/model.py", import.meta.url), "utf8").split('"""')[1]!;
+const grammar = new Map<string, Set<string>>();
+let table = "";
+for (const line of doc.split("is this module's:")[1]!.split(/\n(?=\S)/)[0]!.split("\n")) {
+  const head = /^ {4}(\[\[?[\w.]+\]\]?)/.exec(line)?.[1];
+  const key = /^ {4}(\w+) =/.exec(line)?.[1];
+  if (head) grammar.set((table = head), grammar.get(head) ?? new Set());
+  else if (key) grammar.get(table)!.add(key);
+}
+const conditions = [...doc.matchAll(/`\{ (\w+) = "<\w+>" \}`/g)].map((m) => m[1]!);
+
+async function hint() {
+  const entries = new Map<string, string>();
+  let at = "";
+  for (const line of (await mount(Definition, props())).find(".board-grammar pre")!.textContent!.split("\n")) {
+    if (line.startsWith("[")) entries.set((at = line.split(" ")[0]!), line);
+    else if (at && line.startsWith(" ")) entries.set(at, `${entries.get(at)!}\n${line}`);
+    else at = "";
+  }
+  return entries;
+}
+
+test("the reference is read: its tables, their keys, the forms of a condition", () => {
+  assert.ok(grammar.size >= 9, [...grammar.keys()].join(" "));
+  assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "end"]);
+  assert.deepEqual(conditions, ["artifact", "decision"]);
+});
+
+test("the hint gives every table of the grammar, with its keys, and no other", async () => {
+  const entries = await hint();
+  for (const [table, keys] of grammar) {
+    assert.ok(entries.has(table), `${table} is missing`);
+    for (const key of keys) assert.match(entries.get(table)!, new RegExp(`\\b${key}\\b`), `${table}: ${key}`);
+  }
+  assert.deepEqual([...entries.keys()].filter((t) => !grammar.has(t)), []);
+});
+
+test("the hint gives both forms of a condition", async () => {
+  const states = (await hint()).get("[[states]]")!;
+  for (const c of conditions) assert.ok(states.includes(`{ ${c} =`), c);
 });

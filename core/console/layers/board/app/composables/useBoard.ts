@@ -3,11 +3,10 @@
 // speaks to the gateway only through here; its configuration, through useBoardConfig.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
-  const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = useAsyncData(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
+  const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
-  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
@@ -27,6 +26,6 @@ export function useBoard(id: Ref<string>) {
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail, cards]).then(() => undefined);
+  const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return { ready, data, error, columns, strays, count, moving, move, newCard, open, adding, addCard, message, telling, tell };
 }
