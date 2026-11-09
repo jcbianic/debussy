@@ -26,7 +26,7 @@
 
 /* What a card awaits, its artifacts, its orchestrator */
 .card-decisions { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.card-decision { display: flex; flex-direction: column; gap: 8px; max-width: 72ch; padding: 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-decision { display: flex; flex-direction: column; gap: 8px; max-width: 72ch; padding: 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .card-decision-title { margin: 0; font-size: 14px; }
 .card-decision-title small { color: var(--sk-ink2); font-size: 12px; }
 .card-options { display: flex; flex-wrap: wrap; gap: 8px; }

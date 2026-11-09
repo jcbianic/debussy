@@ -7,6 +7,12 @@ html[data-skin="partition"] {
   --sk-density: 1.2;
   --sk-title-weight: 500;
   --sk-title-tracking: -0.005em;
+  /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
+     panel's elevation and glass, the accent's fill and its glow. */
+  --sk-stroke: 1px; --sk-round: 99px;
+  --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .1em; --sk-title-size: 26px; --sk-title-case: none;
+  --sk-float: var(--sk-surface); --sk-backdrop: var(--sk-ground); --sk-elevation: none; --sk-glass: none;
+  --sk-accent-fill: var(--sk-accent); --sk-glow: none;
 
   --sk-ground: #f3f4f8; --sk-surface: #fbfbfd; --sk-sunk: #e8eaf1; --sk-raised: #ffffff;
   --sk-ink: #1b2236; --sk-ink2: #4b5470; --sk-ink3: #5f6884;

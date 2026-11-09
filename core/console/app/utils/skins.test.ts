@@ -17,13 +17,28 @@ function skinModes(id: string) {
   return { light, dark, both: { light, dark: { ...light, ...dark } } };
 }
 
-/** WCAG's contrast ratio of two #rrggbb colours. */
-function contrast(a: string, b: string) {
-  const luminance = (hex: string) => {
-    const [r = 0, g = 0, bl = 0] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+type Rgba = [number, number, number, number];
+
+/** A colour as a skin writes it: #rrggbb, or rgb(r g b / a), which may be translucent. */
+function rgba(value: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1];
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(1) as Rgba;
+  const [, r = "", g = "", b = "", a = "1"] = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[/,]\s*([\d.]+))?\s*\)$/.exec(value) ?? [];
+  assert.ok(r, `not a colour: ${value}`);
+  return [Number(r), Number(g), Number(b), Number(a)];
+}
+
+/** What is seen of a colour laid over an opaque one. */
+const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
+
+/** WCAG's contrast ratio of a colour on another, both laid over the ground (a translucent panel shows the ground through it). */
+function contrast(fg: string, bg: string, ground: string) {
+  const luminance = ([r, g, b]: Rgba) => {
+    const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
   };
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  const seenBg = over(rgba(bg), rgba(ground));
+  const [hi, lo] = [luminance(over(rgba(fg), seenBg)), luminance(seenBg)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -33,14 +48,15 @@ test("every skin has an id and a label, and the default is one of them", () => {
   assert.ok(isSkin(DEFAULT_SKIN));
 });
 
-test("every skin is imported by the theme and declares the default skin's tokens, in both modes", () => {
+test("every skin is imported by the theme and declares the default skin's tokens; its dark mode redraws at least its colours", () => {
   const main = css("main.css");
   const reference = skinModes(DEFAULT_SKIN);
   for (const { id } of SKINS) {
     assert.ok(main.includes(`@import "./theme/skins/${id}.css";`), `${id}: imported by main.css`);
     const skin = skinModes(id);
     assert.deepEqual(Object.keys(skin.light).sort(), Object.keys(reference.light).sort(), `${id}: its light mode`);
-    assert.deepEqual(Object.keys(skin.dark).sort(), Object.keys(reference.dark).sort(), `${id}: its dark mode`);
+    for (const token of Object.keys(reference.dark)) assert.ok(token in skin.dark, `${id}: its dark mode redraws ${token}`);
+    for (const token of Object.keys(skin.dark)) assert.ok(token in skin.light, `${id}: ${token}, in its dark mode only`);
   }
 });
 
@@ -55,12 +71,17 @@ const MARKS = [
   ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
 ];
 
-/** Asserts that every pair reads at `least` at least, in both modes of the skin. */
+/** Asserts that every pair reads at `least` at least, in both modes of the skin; what is drawn on the accent reads on each colour
+ *  of its fill, a gradient's too. */
 function assertReads(id: string, pairs: string[][], least: number) {
   for (const [mode, tokens] of Object.entries(skinModes(id).both)) {
-    for (const [fg = "", bg = ""] of pairs) {
-      const ratio = contrast(tokens[`--sk-${fg}`] ?? "", tokens[`--sk-${bg}`] ?? "");
-      assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} is ${ratio.toFixed(2)}, under ${least}`);
+    const token = (name: string) => tokens[`--sk-${name}`] ?? "";
+    const fill = token("accent-fill") === "var(--sk-accent)" ? [token("accent")] : token("accent-fill").match(/#[0-9a-f]{6}/gi) ?? [];
+    assert.ok(fill.length, `${id} (${mode}): the accent's fill has a colour`);
+    const drawn = [...pairs.map(([fg = "", bg = ""]) => [fg, token(fg), bg, token(bg)]), ...fill.map((c) => ["on-accent", token("on-accent"), "accent-fill", c])];
+    for (const [fg, fgColour = "", bg, bgColour = ""] of drawn) {
+      const ratio = contrast(fgColour, bgColour, token("ground"));
+      assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} (${bgColour}) is ${ratio.toFixed(2)}, under ${least}`);
     }
   }
 }
