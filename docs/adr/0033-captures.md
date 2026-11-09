@@ -1,4 +1,4 @@
-# ADR 0032 — Les captures : la grammaire d'un artefact de preuves d'écran
+# ADR 0033 — Les captures : la grammaire d'un artefact de preuves d'écran
 
 **Statut** : proposé (2026-11-09), en attente de la confirmation du Directeur. Vient de la carte 16 : « un artefact est versionné, défini
 par une clef, une config et un statut (avant / après) […] chaque clef aura une explication sur ce qu'il faut attendre de la capture […]

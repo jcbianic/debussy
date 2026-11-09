@@ -305,7 +305,7 @@ French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
 **Captures**:
-An artifact type whose form is `captures` (ADR 0032): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
+An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
 The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
 **keys** (each with what to expect of its capture, `expect`, and the **configs** it is asked in, one value per axis) and a **shot** per
 image: its key, its config, its **side** (`before` or `after`) and its **ref** (the commit or branch it was taken from). The brick pairs
