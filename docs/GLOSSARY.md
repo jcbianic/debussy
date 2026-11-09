@@ -69,6 +69,12 @@ The repository an instance moves forward (`owner/name`, `product` in its `debuss
 One per instance. It is not the instance's own repository, which holds its definition and configuration.
 _Avoid_: Target, project, codebase
 
+**Account**:
+The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
+keeps it; Debussy keeps nothing of it, shows it (logged in or not, who, on which plan) and asks Claude Code to log in or out, the
+Director's act alone. Not a brick: it has no table (ADR 0020).
+_Avoid_: User, login, profile
+
 **Data**:
 What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it
 is lost, Debussy starts again with a gap in its memory.
@@ -184,7 +190,7 @@ _Avoid_: Pool, saturation, slots
 **Host**:
 The machine a running Debussy runs on, as its brick holds it: its **measures** read now, and their history, a **reading** every
 5 minutes kept 31 days (a hole where Debussy was stopped, never a zero). It names no brick: the runs going on it are Session's
-(its capacity) (ADR 0019).
+(its capacity) (ADR 0020).
 _Avoid_: Server, node, machine (in code)
 
 **Reading**:

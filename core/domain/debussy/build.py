@@ -5,6 +5,7 @@ Debussy builds a brick.
     debussy = build()        # Debussy(sessions=…, boards=…, cards=…, host=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
+    debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
@@ -14,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import board, card, host, instance, session
+from debussy import account, board, card, host, instance, session
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
@@ -24,13 +25,14 @@ from debussy.schema import open_ledger
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `boards` above them: a board owns its master; `cards` above both: a card reads the
     sessions it owns and asks its board which state it may enter; `host` beside them: the machine they run on), and the instance they run for (`debussy.instance`: what runs, its
-    versions, its session, its restart)."""
+    versions, its session, its restart), and the Claude Code account the sessions run under (`debussy.account`)."""
 
     sessions: session.Sessions
     boards: board.Boards
     cards: card.Cards
     host: Host
     instance: instance.Keeper
+    account: account.Accounts
 
     def sweep(self) -> dict[str, session.Swept | board.Synced | Sampled]:
         """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
@@ -48,6 +50,7 @@ def build(settings: Settings | None = None) -> Debussy:
         cards=card.wire(ledger, s, sessions, boards),
         host=host.wire(ledger, s),
         instance=instance.wire(s, sessions),
+        account=account.wire(s, sessions),
     )
 
 
