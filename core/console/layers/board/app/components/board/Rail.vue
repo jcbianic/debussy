@@ -18,8 +18,8 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
 </script>
 
 <template>
-  <BaseFold title="Board"><BaseFacts :facts="facts" data-test="board-facts" /></BaseFold>
-  <BaseFold title="États" :count="board.states.length">
+  <BaseFold title="Board" icon="i-lucide-kanban"><BaseFacts :facts="facts" data-test="board-facts" /></BaseFold>
+  <BaseFold title="États" icon="i-lucide-columns-3" :count="board.states.length">
     <ol class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
@@ -27,7 +27,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       </li>
     </ol>
   </BaseFold>
-  <BaseFold title="Master">
+  <BaseFold title="Master" icon="i-lucide-crown">
     <p v-if="detail.master" class="board-master" data-test="board-master">
       <NuxtLink :to="`/sessions/${encodeURIComponent(detail.master.name)}`" class="board-link">{{ detail.master.name }}</NuxtLink>
       <BasePill>{{ detail.master.status }}</BasePill>
@@ -35,7 +35,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <p v-else class="board-none">Pas encore de master : le premier message le démarre (owner <code>board:{{ board.id }}</code>).</p>
     <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" placeholder="Où en est le board ?" data-test="board-tell" @submit="$emit('tell')" />
   </BaseFold>
-  <BaseFold v-if="others.length" title="Sessions" :count="others.length">
+  <BaseFold v-if="others.length" title="Sessions" icon="i-lucide-radar" :count="others.length">
     <ul class="board-sessions" data-test="board-sessions">
       <li v-for="s in others" :key="s.id">
         <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="board-link">{{ s.name }}</NuxtLink>

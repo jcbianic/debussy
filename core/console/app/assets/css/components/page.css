@@ -6,13 +6,25 @@
 .page-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }
 .page-title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); overflow-wrap: anywhere; }
 
-/* A page that has a rail: it moves up, and its rail goes right with the title; under 1100 px, a panel that slides in from the right. */
+/* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button
+   and an icon per section (AppPageRail), and gives its width back to the content; under 1100 px, a panel that slides in from the right. */
 .page[data-rail] { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; padding-top: 16px; padding-bottom: 24px; }
 .page__main { min-width: 0; }
 .page__rail { position: sticky; top: 68px; max-height: calc(100dvh - 84px); overflow-y: auto; padding: 8px 14px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 .page__rail-head { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: -8px -14px 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
 .page__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .page__close:hover { background: var(--sk-sunk); }
+.page__gutter { display: none; }
+@media (width > 1100px) {
+  .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 42px; }
+  .page[data-folded] .page__rail { padding: 2px; overflow: hidden auto; scrollbar-width: none; }
+  .page[data-folded] .page__rail > :not(.page__rail-head, .page__gutter), .page[data-folded] .page__rail-head b { display: none; }
+  .page[data-folded] .page__rail-head { position: static; justify-content: center; margin: 0; padding: 0; border: 0; }
+  .page[data-folded] .page__gutter { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--sk-line); }
+  .page[data-folded] .page__gutter:empty { display: none; }
+  .page[data-folded] .page__gutter .page__close { color: var(--sk-ink2); }
+  .page[data-folded] .page__gutter .page__close:hover { color: var(--sk-ink); }
+}
 .page__scrim { position: fixed; inset: 0; z-index: 49; background: var(--sk-scrim); }
 @media (max-width: 1100px) {
   .page[data-rail] { grid-template-columns: minmax(0, 1fr); }

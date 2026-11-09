@@ -13,7 +13,7 @@ const facts = computed(() => [
 </script>
 
 <template>
-  <BaseFold title="Dépôt">
+  <BaseFold title="Dépôt" icon="i-lucide-git-branch">
     <BaseFacts :facts="facts" data-test="board-repository" />
     <p class="board-none" data-test="board-clone">{{ boardCloneText(clone) }}</p>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-clone-error">{{ failure }}</BaseNotice>

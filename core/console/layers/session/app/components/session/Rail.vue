@@ -45,12 +45,12 @@ const totals = computed(() => changeTotals(changes.value));
     <SessionActions :session="session" :busy="busy" @stop="$emit('stop')" @archive="$emit('archive')" />
     <span class="rail-tools__fold"><button type="button" @click="setAll(false)">Tout replier</button><button type="button" @click="setAll(true)">Tout déplier</button></span>
   </div>
-  <BaseFold v-model:open="open.env" title="Environnement"><BaseFacts :facts="environment" data-test="env" /></BaseFold>
-  <BaseFold v-if="trace?.context" v-model:open="open.context" title="Contexte"><SessionContext :context="trace.context" /></BaseFold>
-  <BaseFold v-model:open="open.metrics" title="Métriques"><BaseTiles :tiles="metrics" data-test="metrics" /></BaseFold>
-  <BaseFold v-if="trace?.access" v-model:open="open.access" title="Permissions"><SessionAccess :access="trace.access" /></BaseFold>
-  <BaseFold v-if="skills.length" v-model:open="open.skills" title="Skills" :count="skills.length"><SessionSkills :skills="skills" /></BaseFold>
-  <BaseFold v-if="finished" v-model:open="open.result" title="Résultat" :count="`run ${finished.n}`"><p class="rail-result" data-test="result">{{ finished.result }}</p></BaseFold>
-  <BaseFold v-if="changes.length" v-model:open="open.changes" title="Modifications" :count="`${totals.files} · +${totals.added} −${totals.removed}`"><SessionChanges :changes="changes" /></BaseFold>
-  <BaseFold v-if="connectors.length" v-model:open="open.connectors" title="Connecteurs" :count="`${connectors.filter((c) => c.calls).length}/${connectors.length}`"><SessionConnectors :connectors="connectors" /></BaseFold>
+  <BaseFold v-model:open="open.env" title="Environnement" icon="i-lucide-folder-git-2"><BaseFacts :facts="environment" data-test="env" /></BaseFold>
+  <BaseFold v-if="trace?.context" v-model:open="open.context" title="Contexte" icon="i-lucide-brain"><SessionContext :context="trace.context" /></BaseFold>
+  <BaseFold v-model:open="open.metrics" title="Métriques" icon="i-lucide-chart-column"><BaseTiles :tiles="metrics" data-test="metrics" /></BaseFold>
+  <BaseFold v-if="trace?.access" v-model:open="open.access" title="Permissions" icon="i-lucide-shield"><SessionAccess :access="trace.access" /></BaseFold>
+  <BaseFold v-if="skills.length" v-model:open="open.skills" title="Skills" icon="i-lucide-sparkles" :count="skills.length"><SessionSkills :skills="skills" /></BaseFold>
+  <BaseFold v-if="finished" v-model:open="open.result" title="Résultat" icon="i-lucide-flag" :count="`run ${finished.n}`"><p class="rail-result" data-test="result">{{ finished.result }}</p></BaseFold>
+  <BaseFold v-if="changes.length" v-model:open="open.changes" title="Modifications" icon="i-lucide-file-diff" :count="`${totals.files} · +${totals.added} −${totals.removed}`"><SessionChanges :changes="changes" /></BaseFold>
+  <BaseFold v-if="connectors.length" v-model:open="open.connectors" title="Connecteurs" icon="i-lucide-plug" :count="`${connectors.filter((c) => c.calls).length}/${connectors.length}`"><SessionConnectors :connectors="connectors" /></BaseFold>
 </template>
