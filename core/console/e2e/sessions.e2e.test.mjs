@@ -658,7 +658,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
   assert.match(await crumbs().innerText(), /self\s+1/);
@@ -968,6 +968,10 @@ label = "En revue"
 id = "delivered"
 label = "Livrée"
 when = { decision = "validation" }
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
 [types.orchestrator]
 instructions = "Fais avancer la carte."
 `;
@@ -988,6 +992,10 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
+  assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
+  await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
+  await page.click("button:has-text('Écrire : Réponse')");
+  await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.locator("[data-test=card-artifacts] img").waitFor();
   assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
