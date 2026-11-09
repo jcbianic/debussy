@@ -5,8 +5,7 @@ import json
 
 from typer.testing import CliRunner
 
-from debussy.session import Start, Tell
-from debussy.session.model import RateWindow
+from debussy.session import RateWindowView, Start, Tell
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -103,7 +102,7 @@ def test_quota_from_a_run_never_read_and_a_failed_probe(world, monkeypatch):
     r = account(world, monkeypatch, "quota")
     assert r.output.splitlines()[0].startswith("quota - (never read") and "probe failed" in r.output
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("five_hour", 0.5, "2026-11-08T09:00:00Z", "allowed"))
+    world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.5, resets_at="2026-11-08T09:00:00Z", status="allowed"))
     world.sessions.sweep()
     r = account(world, monkeypatch, "quota", "--fresh")
     assert "five_hour 50% (allowed) resets 2026-11-08T09:00:00Z (reset since)" in r.output and "by the session alpha" in r.output
@@ -112,7 +111,7 @@ def test_quota_from_a_run_never_read_and_a_failed_probe(world, monkeypatch):
 def test_quota_history_prints_each_window_s_points(world, monkeypatch):
     assert account(world, monkeypatch, "quota-history").output == "24h: no reading kept yet\n"
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
-    world.agent.rate_limits(run, RateWindow("five_hour", 0.5, "2026-11-08T12:00:00Z", "allowed"))
+    world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.5, resets_at="2026-11-08T12:00:00Z", status="allowed"))
     world.debussy.sweep()
     r = account(world, monkeypatch, "quota-history", "--period", "7d")
     lines = r.output.splitlines()
