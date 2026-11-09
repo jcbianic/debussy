@@ -129,7 +129,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("nav.crumbs").innerText(), /Sessions[\s\S]*demo/);   // reached by its id, shown by its name
-  assert.equal(await page.title(), "demo · Debussy");
+  assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -142,13 +142,13 @@ test("a session's page has two tabs in its header: the conversation, and the tre
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
   await tab("Arbre").click();
-  await page.waitForURL("**/sessions/demo?view=tree");
+  await page.waitForURL(/\/sessions\/[^/?]+\?view=tree$/);   // by its id
   await page.locator("[data-test=tree-empty]").waitFor();
   assert.equal(await page.locator("[data-test=chat]").count(), 0);
   await page.reload();   // the tab lives in the URL
   await page.locator("[data-test=tree-empty]").waitFor();
   await tab("Conversation").click();
-  await page.waitForURL("**/sessions/demo");
+  await page.waitForURL(/\/sessions\/[^/?]+$/);
   await said("Réponse à : bonjour la session").waitFor();
 });
 

@@ -43,7 +43,7 @@ onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 const name = computed(() => data.value?.session.name ?? key.value);
 useCrumbName(key, name);   // reached by its id, it is shown by its name
-useHead({ title: computed(() => `${name.value} · Debussy`) });
+useHead({ title: computed(() => name.value) });
 </script>
 
 <template>
