@@ -38,3 +38,13 @@ test("no pipeline, no bar", async () => {
   const { find } = await mount(RailLink, { item, path: "/", collapsed: false });
   assert.equal(find("[data-test=nav-instance-pipeline]"), null);
 });
+
+test("a tint draws the icon on a tile of that colour; without one, the icon alone", async () => {
+  const { find, set } = await mount(RailLink, { item: { ...item, icon: "i-lucide-rocket", tint: "teal" }, path: "/", collapsed: false });
+  const mark = find("[data-test=nav-instance-mark]")!;
+  assert.equal(mark.getAttribute("data-tint"), "teal");
+  assert.equal(mark.querySelector("[data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
+  await set({ item: { ...item, icon: "i-lucide-rocket" } });
+  assert.equal(find("[data-test=nav-instance-mark]"), null);
+  assert.equal(find("[data-test=nav-instance] > [data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
+});

@@ -48,6 +48,10 @@ export function boardCloneText(c: BoardClone): string {
   return `${c.designated ? "chemin désigné" : "celui de Debussy, dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
 }
 
+/** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
+ * colour (`color`, a tint of the skins; empty: none), its look, which tells it apart at a glance. */
+export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
+
 /** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
@@ -64,13 +68,14 @@ export function boardPipeline(cards: BoardCards): PipelineSegment[] {
   return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
 }
 
-/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). A board whose
- * cards are read (`cards`, by board id) shows how many, and how they are spread; one whose definition no longer reads says so. */
+/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
+ * look (its icon, on a tile of its colour when it has one). A board whose cards are read (`cards`, by board id) shows how many, and
+ * how they are spread; one whose definition no longer reads says so. */
 export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
   boards.map((b) => {
     const read = cards[b.id];
     const hint = read ? `${read.total} carte(s)` : b.problem ? "définition illisible" : `board ${b.id}`;
-    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint,
+    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(read && { pipeline: boardPipeline(read) }) };
   });
 

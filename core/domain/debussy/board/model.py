@@ -3,14 +3,17 @@
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
-that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), and the instructions of its **master**, the
-session it owns that watches over it as a whole. The core keeps no meaning of its own: a board
-is declared by the instance, in a file of its repository (`boards/<id>.toml`), whose grammar is this module's:
+that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
+icon and a colour, to tell it apart at a glance), and the instructions of its **master**, the session it owns that watches over it as a
+whole. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+whose grammar is this module's:
 
     [board]
     name = "Livraison"                  # required: what the console shows
     description = "…"                   # optional
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
+    icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
+    color = "teal"                      # optional: its colour, one of COLORS (default: none)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -87,6 +90,20 @@ ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns,
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision")  # the kinds the Card brick writes itself
+
+# A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
+# skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+ICONS = (
+    *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
+    *("lightbulb", "sparkles", "puzzle", "gem"),
+    *("code", "bug", "wrench", "hammer", "git-pull-request", "server", "database", "cloud", "layers", "shield", "lock"),
+    *("flask-conical", "microscope", "search", "compass", "map", "globe"),
+    *("book-open", "file-text", "feather", "pen-tool", "palette", "image"),
+    *("users", "heart", "star", "megaphone", "message-circle", "headphones", "inbox"),
+    *("calendar", "chart-line", "coins", "briefcase", "scale", "leaf", "music"),
+)
+DEFAULT_ICON = ICONS[0]
+COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
@@ -220,6 +237,8 @@ class Definition:
     master: Master = field(default_factory=Master)
     repository: str = ""  # owner/name; empty: the instance's Product
     types: tuple[CardType, ...] = (IMPLICIT,)
+    icon: str = DEFAULT_ICON
+    color: str = ""  # empty: none
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -411,6 +430,9 @@ def starter(name: str) -> str:
 [board]
 name = {q(name)}
 description = ""
+# Son allure, pour le repérer d'un coup d'œil : une icône et une couleur, chacune parmi celles que Debussy connaît.
+icon = "kanban"
+color = "blue"
 
 # Les états d'une carte, dans l'ordre ; une carte naît dans le premier (ou celui qui porte `start = true`).
 # `from` : les états d'où l'on peut venir (sans : de partout).
@@ -457,12 +479,14 @@ class _Reader:
                 )
         self.keys(data, "", {"board", "states", "columns", "types", "master"})
         head = self.table(data.get("board"), "board")
-        self.keys(head, "board", {"name", "description", "repository"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
         if repository and not REPOSITORY.fullmatch(repository):
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
+        icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
+        color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         types = tuple(self.card_type(x, f"types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), "types"))) or (IMPLICIT,)
         self.unique([x.id for x in types], "types")
         self.artifact_ids = {a.id for x in types for a in x.artifacts}
@@ -484,7 +508,7 @@ class _Reader:
         columns = self.columns(data.get("columns"), states)
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
-        return Definition(name, states, start, columns, description, master, repository, types)
+        return Definition(name, states, start, columns, description, master, repository, types, icon, color)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
@@ -650,6 +674,11 @@ class _Reader:
             raise self.bad(at, f"{LABEL_MAX} caractères au plus")
         return label
 
+    def among(self, value: Any, at: str, known: tuple[str, ...], what: str) -> str:
+        if value not in known:
+            raise self.bad(at, f"{what} parmi {', '.join(known)}, pas {value!r}")
+        return str(value)
+
     def word(self, value: Any, at: str) -> str:
         if not isinstance(value, str) or not WORD.fullmatch(value):
             raise self.bad(at, f"un mot est attendu (minuscules, chiffres, _ -, 40 au plus), pas {value!r}")
@@ -778,8 +807,8 @@ def _grammar() -> str:
 
 def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
     """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
-    repository, when it is not the instance's Product), the grammar (this module's) with the starter as an example, how to check the
-    file, and to commit it."""
+    repository, when it is not the instance's Product), its look to choose, the grammar (this module's) with the starter as an example,
+    how to check the file, and to commit it."""
     path = f"boards/{id}.toml"
     return "\n".join(
         [
@@ -791,6 +820,11 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             f'Son dépôt : `{repository}` ; écris `repository = "{repository}"` dans `[board]`.'
             if repository
             else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
+            "",
+            "Donne-lui une allure dans `[board]`, une icône (`icon`) et une couleur (`color`) qui disent ce qu'il fait et le distinguent des"
+            " autres boards de l'instance (les fichiers de `boards/`) : le Directeur le repère d'un coup d'œil dans la console.",
+            f"Les icônes : {', '.join(ICONS)}.",
+            f"Les couleurs : {', '.join(COLORS)}.",
             "",
             "## La grammaire d'un board (TOML)",
             _grammar(),
