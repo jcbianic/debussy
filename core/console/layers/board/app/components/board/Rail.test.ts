@@ -10,7 +10,7 @@ const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"]
   board: {
     id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: "todo",
     states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }], columns: [], types: [],
-    master: { model: "", instructions: "" }, repository: "", product: false,
+    master: { model: "", instructions: "" }, repository: "", product: false, icon: "kanban", color: "",
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
 });
