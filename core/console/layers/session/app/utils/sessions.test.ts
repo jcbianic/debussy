@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, statusTone, subSessionsQuery,
-  toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
+  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionTab, sessionTabQuery,
+  sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
 
 test("statusTone groups the statuses by what they mean", () => {
@@ -103,4 +103,18 @@ test("flat, a sub-session says whose sub-session it is", () => {
   assert.equal(ownerSession({ owner: "id-alpha", owner_name: "alpha" }), "alpha");  // a session: by its id, shown by its name
   assert.equal(ownerSession({ owner: "ticket:12", owner_name: "ticket:12" }), "");  // something of another brick
   assert.equal(ownerSession({ owner: "director", owner_name: "director" }), "");
+});
+
+test("a session's page opens on its conversation; `?view=tree` opens it on its tree, and only that goes into the URL", () => {
+  assert.equal(sessionTab({}), "chat");
+  assert.equal(sessionTab({ view: "tree" }), "tree");
+  assert.equal(sessionTab({ view: ["tree"] }), "tree");
+  assert.equal(sessionTab({ view: "dag" }), "chat");  // an odd value is the conversation
+  assert.deepEqual(sessionTabQuery("chat"), {});
+  assert.deepEqual(sessionTabQuery("tree"), { view: "tree" });
+});
+
+test("the tree's tab is always offered, and counts the sessions once there are sub-sessions", () => {
+  assert.deepEqual(sessionTabs(1).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
+  assert.deepEqual(sessionTabs(3).map((t) => t.label), ["Conversation", "Arbre · 3"]);
 });

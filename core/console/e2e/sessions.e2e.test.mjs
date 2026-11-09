@@ -83,6 +83,8 @@ const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
+// A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
+const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -117,6 +119,20 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
+});
+
+test("a session's page has two tabs in its header: the conversation, and the tree, which says so while there is no sub-session", async () => {
+  assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
+  assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
+  await tab("Arbre").click();
+  await page.waitForURL("**/sessions/demo?view=tree");
+  await page.locator("[data-test=tree-empty]").waitFor();
+  assert.equal(await page.locator("[data-test=chat]").count(), 0);
+  await page.reload();   // the tab lives in the URL
+  await page.locator("[data-test=tree-empty]").waitFor();
+  await tab("Conversation").click();
+  await page.waitForURL("**/sessions/demo");
+  await said("Réponse à : bonjour la session").waitFor();
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
@@ -481,8 +497,9 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL("**/sessions/mere");
+  await tab("Arbre").click();   // the tree is a tab of the page, from its header
   await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
-  await page.locator(".fold__head", { hasText: "Arbre" }).waitFor();
+  assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
   assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
   const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
   assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
@@ -503,7 +520,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
 
 test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
   await page.setViewportSize({ width: 600, height: 800 });
-  await page.goto(`${BASE}/sessions/mere`);
+  await page.goto(`${BASE}/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
   assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
   await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
@@ -524,6 +541,7 @@ test("the title is edited from the page header and the tree shows the new one", 
   await page.fill("[data-test=title-input]", "Partie A, revue");
   await page.click("[data-test=title-save]");
   await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Partie A, revue");
+  await tab("Arbre").click();   // a sub-session's tree is its root's
   await page.locator("[data-test=tree]").waitFor();
   assert.match(await page.locator("[data-test=sequence]").textContent(), /Partie A, revue/);
   await page.click("[data-test=title-edit]");
