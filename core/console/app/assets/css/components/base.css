@@ -24,6 +24,7 @@
 .pill[data-tone="warn"] { color: var(--sk-warn); }
 .pill[data-tone="bad"] { color: var(--sk-bad); }
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
+.pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }

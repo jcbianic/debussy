@@ -156,6 +156,15 @@ Livré :
     quand il prend un redémarrage ou une mise à jour, `failed` quand une étape échoue, `settled` une fois tout relancé ;
     `UpkeepState.last`) ; un échec reste dans ce qui attend jusqu'au suivant qui passe.
 
+- **La page Instance, un poste de contrôle**. Elle répond d'abord à « qu'est-ce qui m'attend ? » : en tête, l'instance (son icône, son
+  nom, sa version, son Product en lien, le Debussy qui la fait tourner et d'où) ; puis ce qui attend le Directeur, chaque chose avec son
+  acte (redémarrer et mettre à jour se confirment d'un second clic) ; puis des panneaux : la définition (les champs qu'un redémarrage
+  changerait marqués, et le redémarrage), Debussy (la frise des versions, la dernière vérification, le dernier redémarrage, la mise à
+  jour), les sessions de l'instance (une ligne par session, qui mène à sa page, et « Nouvelle session », qui l'ouvre) et ses boards. Le
+  rail garde le dépôt, le moteur et l'état. Un redémarrage ou une mise à jour se suit sur la page (demandé ; en cours tant que la
+  passerelle et la console ne répondent plus ; revenu), puis dit ce qu'il a donné. Le Product est vérifié à l'ouverture de la page,
+  jamais en boucle ; l'icône remplace la boîte dans la barre latérale (`NavItem.image`), qui revient si elle ne se charge pas.
+
 À suivre, dans l'ordre :
 1. Démarrer la session de l'instance juste après `init`, et lui donner l'accès au Product (aujourd'hui elle le vérifie et dit ce qui
    bloque).

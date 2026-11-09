@@ -1,19 +1,87 @@
-/* What belongs to the instance alone (layers/instance/app/components/instance/); the rest comes from the base components (base.css). */
+/* What belongs to the instance alone (layers/instance/app/components/instance/); the rest comes from the base components (base.css).
+   The Instance page, a control room: what waits for the Director, then panels of one shape; the rail keeps the details. */
 
-/* InstanceUpdatePanel: under the facts of what runs, the button, the verdict and its source. */
-.instance-updates { display: grid; gap: 12px; margin-top: 24px; }
+/* The page: its column, its panels (two columns while they fit; the sessions and the boards take the whole width). */
+.instance-page { display: grid; gap: 16px; }
+.instance-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.instance-panel--wide { grid-column: 1 / -1; }
 
-/* The Instance page: what is said of the definition (a restart, a file that does not read, a change) above the facts. */
-.page__main > .notice + .facts, .page__main > .notice + .notice { margin-top: 12px; }
+/* The title: the instance's icon (InstanceLogo), then its name. */
+.instance-title { display: inline-flex; align-items: center; gap: 12px; }
+.instance-logo { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 8px; overflow: hidden; background: var(--sk-accent); color: var(--sk-on-accent); font: 700 18px/1 var(--sk-font-display); }
+.instance-logo img { width: 100%; height: 100%; object-fit: contain; background: var(--sk-raised); }
 
-/* InstanceSessionPanel: the instance's session, under the facts. */
-.instance-section { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
-.instance-section h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.instance-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
+/* InstanceAttention: what waits for the Director, a line per thing, a tinted band on the left, its act on the right. */
+.instance-attention { border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.instance-attention__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sk-line); }
+.instance-attention__head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.instance-attention ul { margin: 0; padding: 0; list-style: none; }
+.instance-attention__none { margin: 0; padding: 12px 14px; color: var(--sk-ink2); font-size: 13.5px; }
+.instance-attention__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-left: 3px solid var(--sk-info); }
+.instance-attention__row + .instance-attention__row { border-top: 1px solid var(--sk-line); }
+.instance-attention__row[data-tone="warn"] { border-left-color: var(--sk-warn); }
+.instance-attention__row[data-tone="bad"] { border-left-color: var(--sk-bad); }
+.instance-attention__text { display: grid; gap: 2px; flex: 1 1 280px; min-width: 0; }
+.instance-attention__text b { font-size: 14px; font-weight: 600; }
+.instance-attention__text span { color: var(--sk-ink2); font-size: 12.5px; overflow-wrap: anywhere; }
+.instance-attention__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The panels (definition, Debussy, sessions, boards): a head (its name, its state), its content, its acts at the bottom. */
+.instance-panel { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.instance-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.instance-panel__head h2 { margin: 0; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.instance-panel__text { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.instance-panel__hint { margin: 0; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.5; }
+.instance-panel__hint[data-tone="bad"] { color: var(--sk-bad); }
+.instance-panel__hint[data-tone="ok"] { color: var(--sk-ok); }
+.instance-panel__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
+.instance-panel .facts dd[data-changed]::after { content: " · modifié"; color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
+
+/* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
+.instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }
+.instance-track li { display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; position: relative; text-align: center; overflow-wrap: anywhere; }
+.instance-track li + li::before { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: var(--sk-line2); }
+.instance-track__dot { width: 12px; height: 12px; border: 2px solid var(--sk-warn); border-radius: 50%; background: var(--sk-surface); position: relative; z-index: 1; }
+.instance-track li[data-at="running"] .instance-track__dot { border-color: var(--sk-accent); background: var(--sk-accent); }
+.instance-track li[data-at="skipped"] { color: var(--sk-ink3); }
+.instance-track li[data-at="skipped"] .instance-track__dot { border-style: dashed; border-color: var(--sk-line2); }
+
+/* InstanceSessions: a row per session of the instance, a link to its page, its status on the right. */
+.instance-sessions { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.instance-sessions li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.instance-sessions li + li { border-top: 1px solid var(--sk-line); }
+.instance-sessions__link { display: grid; gap: 2px; flex: 1; min-width: 0; color: var(--sk-ink); text-decoration: none; }
+.instance-sessions__link b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.instance-sessions__link:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.instance-sessions__meta { color: var(--sk-ink2); font-size: 12px; }
 .instance-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .instance-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.meta .instance-link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-weight: 500; }
 
-/* InstanceRestart: the header's button, then its confirmation. */
+/* InstanceTransition: a restart or an update, its steps as pills. */
+.instance-transition { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--sk-accent); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.instance-transition[data-phase="back"] { border-color: var(--sk-ok); }
+.instance-transition__head { display: flex; align-items: center; gap: 8px; }
+.instance-transition__head [data-spin] { animation: instance-spin 1.2s linear infinite; }
+.instance-transition__close { margin-left: auto; padding: 2px; border: 0; background: none; color: var(--sk-ink2); cursor: pointer; }
+.instance-transition__outcome { margin: 0; font-size: 13.5px; }
+.instance-transition__outcome[data-tone="bad"] { color: var(--sk-bad); }
+.instance-transition__outcome[data-tone="ok"] { color: var(--sk-ok); }
+.instance-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.instance-steps li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: 99px; color: var(--sk-ink2); }
+.instance-steps li[data-state="done"] { border-color: var(--sk-ok); color: var(--sk-ok); }
+.instance-steps li[data-state="now"] { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+@keyframes instance-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .instance-transition__head [data-spin] { animation: none; } }
+
+/* InstancePath: a short path, and its button to copy it. */
+.instance-path { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.instance-path .mono { overflow-wrap: anywhere; }
+.instance-path__copy { flex: none; padding: 2px; border: 0; background: none; color: var(--sk-ink3); cursor: pointer; }
+.instance-path__copy:hover { color: var(--sk-ink); }
+
+/* InstanceRestart: the Definition panel's button, then its confirmation. */
 .instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* InstanceUpdatePill: in the header, the pill « Debussy x.y.z disponible », a link to the Instance page. */
