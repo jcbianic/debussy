@@ -202,10 +202,10 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, the types of artifact its cards carry, and the **roles**
-its sessions take (each a word, who owns it, a card or the board, and the states of a card in which it is expected: the card's orchestrator,
-the board's **master**). The core starts no session: it refuses a session whose role the board of its owner does not declare, and reads
-which roles a card lacks. A card sits on one board, fixed when it is
+are grouped in **columns**, the types of artifact its cards carry, and the
+**roles** its sessions are expected to take: it names them, says who owns each (a card or the board) and in which states of a card it is
+expected (the card's orchestrator, the board's **master**). What a role is, its instructions and the permissions injected into a
+session when it starts, is not the board's (the *Agent* brick, to come). Every board groups its states in columns so that it stays readable. A card sits on one board, fixed when it is
 created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
