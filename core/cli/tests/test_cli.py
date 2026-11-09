@@ -621,9 +621,18 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = cli("instance", "show")
     assert r.exit_code == 0 and "instance acme (Acme) 0.1.0" in r.output and "icon logo.svg" in r.output
-    assert "state /st/debussy/acme" in r.output
+    assert "state /st/debussy/acme" in r.output and "shortcuts - (the console's own)" in r.output
     j = json.loads(cli("instance", "show", "--json").output)
     assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
+    with (tmp_path / "debussy.toml").open("a") as f:
+        f.write('[shortcuts]\npalette = ["meta+k", "?"]\ngo.account = false\n')
+    assert "shortcuts palette=meta+k|?, go.account=none" in cli("instance", "show").output
+    with (tmp_path / "debussy.toml").open("a") as f:
+        f.write('search = "cmd+k"\n')
+    r = cli("instance", "show")
+    assert (
+        r.exit_code == 0 and "shortcuts unreadable (debussy.toml : shortcuts.search" in r.output and "the console keeps its own" in r.output
+    )
 
 
 def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_path, cli):
