@@ -1061,7 +1061,8 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   await page.waitForURL(/\/observability\/quota$/);
   assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
-  await page.locator("[data-test=quota-history] svg [data-series=seven_day]").waitFor();   // the gateway's pass kept what the runs read
+  // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
+  await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
   assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
   await page.getByRole("button", { name: "7 j" }).click();
   await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
