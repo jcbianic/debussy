@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // A restart or an update, followed from the page: its steps (asked, going on while the gateway and the console do not answer, back),
 // then, back, how it went; it is then closed.
-import type { Restarted, Transition } from "../../utils/instance";
+import type { Phase, Transition } from "../../utils/instance";
 
-const props = defineProps<{ transition: Transition; last: Restarted | null; now: number }>();
+const props = defineProps<{ transition: Transition; phase: Phase | null; now: number }>();
 defineEmits<{ dismiss: [] }>();
-const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.last, (iso) => ago(iso, props.now)) : null));
+const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.now)) : null));
 </script>
 
 <template>

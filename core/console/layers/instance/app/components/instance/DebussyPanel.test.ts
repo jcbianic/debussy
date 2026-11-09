@@ -7,7 +7,7 @@ import DebussyPanel from "./DebussyPanel.vue";
 const NOW = Date.parse("2026-11-08T12:00:00Z");
 const behind: UpdateCheck = { by: "tag", running: "0.1.0", latest: "0.2.0", behind: ["0.2.0"], up_to_date: false, source: "/up", checked_at: "2026-11-08T10:00:00Z" };
 const props = (o: Record<string, unknown> = {}) => ({
-  update: behind, checking: false, checkError: "", last: null, now: NOW, updatable: true, applying: false, updating: false, applyError: "", ...o,
+  update: behind, checking: false, checkError: "", phase: null, now: NOW, updatable: true, applying: false, updating: false, applyError: "", ...o,
 });
 
 test("the track of versions, the verdict and when it was checked", async () => {
@@ -19,8 +19,8 @@ test("the track of versions, the verdict and when it was checked", async () => {
 });
 
 test("how the last restart went", async () => {
-  const last = { kind: "update", asked_at: "2026-11-08T11:58:00Z", done_at: "2026-11-08T11:59:30Z", ok: false, why: "not a fast-forward", debussy: "0.1.0" };
-  const { find } = await mount(DebussyPanel, props({ last }));
+  const phase = { state: "failed", kind: "update", asked_at: "2026-11-08T11:58:00Z", done_at: "2026-11-08T11:59:30Z", why: "not a fast-forward", debussy: "0.1.0" };
+  const { find } = await mount(DebussyPanel, props({ phase }));
   assert.equal(find("[data-test=last-restart]")!.textContent, "Mise à jour échouée à l'instant : not a fast-forward");
   assert.equal(find("[data-test=last-restart]")!.getAttribute("data-tone"), "bad");
 });

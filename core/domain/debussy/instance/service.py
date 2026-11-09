@@ -96,7 +96,7 @@ class Keeper:
             problem=st.problem,
             changed=st.changes,
             sessions=st.sessions,
-            last=st.last,
+            cycle=st.phase,
             paused=st.paused,
             update=self._updates.last,
             product=self._product,
