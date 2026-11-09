@@ -170,7 +170,7 @@ class Upkeep:
     def state(self) -> UpkeepState:
         rt = self._runtime
         st = UpkeepState(
-            sessions=self._sessions.list(role=ROLE, limit=SHOWN).sessions,
+            sessions=self._sessions.find(role=ROLE, limit=SHOWN),
             restarting=restart_file(rt).is_file(),
             updating=update_file(rt).is_file(),
             last=last_restart(rt),
@@ -188,7 +188,12 @@ class Upkeep:
         i, text = self._need(), text.strip()
         first = brief(i, self._runtime) + (f"\n\n---\n\n{text}" if text else "")
         start = Start(cwd=str(i.folder), role=ROLE, title=title(i, text), owner="director")
-        return self._sessions.tell(Tell(name=self._free_name(), text=first, start=start), caller)
+        try:
+            return self._sessions.tell(Tell(name=NAME, text=first, start=start), caller)
+        except DomainError as e:  # EXISTS: a session not archived holds the name, the brick names the new one
+            if e.code != "EXISTS":
+                raise
+        return self._sessions.tell(Tell(text=first, start=start), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()
@@ -222,8 +227,3 @@ class Upkeep:
             return self._sessions.get(ref).session.role == ROLE
         except DomainError:
             return False
-
-    def _free_name(self) -> str:
-        """NAME, unless a session not archived holds it (then the brick names the new one)."""
-        held = self._sessions.list(query=NAME).sessions
-        return "" if any(s.name == NAME for s in held) else NAME

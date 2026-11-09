@@ -4,7 +4,9 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks
   get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
   trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
-  list(status=, owner=, …)   the sessions, with the capacity (live runs, the cap, what waits)
+  list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
+  find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
+  capacity()                 the runs going, the cap, what waits, the pause
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
@@ -28,6 +30,7 @@ and a verb called under it could not release it before its launch or its kill.""
 
 from __future__ import annotations
 
+import builtins
 import json
 import time
 from collections.abc import Callable, Iterable
@@ -227,7 +230,7 @@ class Sessions:
         session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
-        paused = self._paused()
+        capacity = self.capacity()
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
@@ -250,7 +253,7 @@ class Sessions:
             at = self._clock()
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
-                capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused),
+                capacity=capacity,
                 total=self._store.counted(**narrowed),
                 summary=Summary(
                     statuses=self._store.by_status(),
@@ -258,6 +261,23 @@ class Sessions:
                     spent_week=self._store.spent(_before(at, 7)),
                 ),
             )
+
+    def find(self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0) -> builtins.list[SessionView]:
+        """The sessions a brick above asks for, newest first: those `owner` names (`<kind>:<ref>`, `session:<name>`), in `role`, not
+        archived by default (`archived=None`: all), `limit` of them (0: all). The sessions alone: no count, no capacity, no summary,
+        which are the console's page (`list`)."""
+        if limit < 0:
+            raise invalid("PAGE", f"page invalide : limit compte des sessions, pas {limit}")
+        with self._lock:
+            narrowed = self._owner(owner) if owner else None
+            return [SessionView.of(x) for x in self._store.listed(owner=narrowed, role=role, archived=archived, limit=limit)]
+
+    def capacity(self) -> Capacity:
+        """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
+        lock: a file)."""
+        paused = self._paused()
+        with self._lock:
+            return Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused)
 
     def rate_limits(self) -> RateLimits | None:
         """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""

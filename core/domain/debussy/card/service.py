@@ -206,7 +206,7 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal = self._store.journal(c.id)
-            sessions = self._sessions.list(owner=f"card:{c.id}", archived=None).sessions
+            sessions = self._sessions.find(owner=f"card:{c.id}", archived=None)
         facts, on = self._facts(c, journal), c.board and c.archived_at is None
         t = self._boards.card_type(c.board, c.type if self._known(c) else "") if c.board else None
         kinds = {k.id: k.label for k in t.journal} if t else {}
@@ -307,7 +307,7 @@ class Cards:
 
     def _orchestrator(self, card: int) -> SessionView | None:
         with self._lock:
-            return _orchestrator_of(self._sessions.list(owner=f"card:{card}", archived=None).sessions)
+            return _orchestrator_of(self._sessions.find(owner=f"card:{card}", archived=None))
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
