@@ -1,7 +1,7 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
     debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a new board asked for, in an instance only: its author session starts in the instance's repository, writes
+        a new board asked for, in an instance only: its author, an agent of the board, starts in the instance's repository, writes
         `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Its repository is the
         instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `creating <id>: <outcome> <session> run <n>`
@@ -18,7 +18,7 @@
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
     debussy board tell --id ID (--prompt-file F | TEXT…)
-        say TEXT to the board's master, the session the board owns (`board:<id>`, role board-master); the first message starts it
+        say TEXT to the board's master, the agent the board owns (`board:<id>`, role board-master); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board clone --id ID [--json]
@@ -103,7 +103,7 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: Debussy's, in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Ask for a board: a session writes its file in the instance's repository."""
+    """Ask for a board: its author, an agent of the board, writes its file in the instance's repository."""
     brief = _read(brief_file) if brief_file else brief
     req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
@@ -187,7 +187,7 @@ def tell(
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master; the first message starts it."""
+    """Say something to the board's master, an agent the board owns; the first message makes it born."""
     body = _read(prompt_file) if prompt_file else " ".join(text or [])
     if not body.strip():
         raise invalid("TEXT", "say something: TEXT… or --prompt-file")

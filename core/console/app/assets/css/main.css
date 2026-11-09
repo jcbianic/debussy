@@ -20,6 +20,7 @@
 @import "./components/page.css";
 @import "./components/base.css";
 @import "./components/session.css";
+@import "./components/agent.css";
 @import "./components/board.css";
 @import "./components/card.css";
 @import "./components/host.css";
