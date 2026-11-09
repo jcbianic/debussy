@@ -1,9 +1,10 @@
-// The board's master as its panel draws it: its read and its trace, through the Session brick's routes, and the conversation built from
-// both by the Session layer's own rule (`buildChat`). Read while the panel is open only (`open`): its read again and again, its trace
-// while a run goes and when a run starts or ends.
+// The board's master as its panel draws it: whether the panel is open, its read and its trace, through the Session brick's routes, and
+// the conversation built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again
+// and again, its trace while a run goes and when a run starts or ends.
 /** `id`: the master's session id ("": none yet). */
-export function useBoardMaster(id: Ref<string>, open: Ref<boolean>) {
+export function useBoardMaster(id: Ref<string>) {
   const api = useBoardsApi();
+  const open = ref(false);
   const shown = computed(() => (open.value ? id.value : ""));
   const detail = usePolledRead(() => `board-master-${shown.value}`, () => (shown.value ? api.master(shown.value) : Promise.resolve(null)), {
     watch: [shown], when: () => !!shown.value,
@@ -19,5 +20,5 @@ export function useBoardMaster(id: Ref<string>, open: Ref<boolean>) {
   const chat = computed(() => (detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
-  return { chat, refresh };
+  return { open, chat, refresh };
 }

@@ -25,6 +25,7 @@
 .host-card__value small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 500; }
 .host-card__value[data-tone="warn"] { color: var(--sk-warn); }
 .host-card__value[data-tone="bad"] { color: var(--sk-bad); }
+@media (width < 700px) { .host-card__value { display: none; } }
 
 /* The card's popover (outside the header: Nuxt UI mounts it at the root): a row per measure, its bar tinted by its level. */
 .host-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }

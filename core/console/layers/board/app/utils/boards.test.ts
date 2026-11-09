@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardLine, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardLineText, boardMasterLabel, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import { boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
 const BOARD: BoardView = {
@@ -198,8 +198,7 @@ test("a board's page shows its cards unless the URL asks for its journal, which 
   assert.deepEqual(boardTabQuery("journal"), { view: "journal" });
 });
 
-test("a master's card says « Master » for one board and the board's name among several; its tooltip says what a click does", () => {
-  assert.deepEqual([boardMasterLabel({ name: "Flux" }, 1), boardMasterLabel({ name: "Flux" }, 2)], ["Master", "Flux"]);
+test("a master's pill says in its tooltip what a click does", () => {
   assert.equal(boardMasterText({ name: "Flux" }, { name: "master-flux" }), "Parler au master du board Flux (master-flux)");
   assert.equal(boardMasterText({ name: "Flux" }, null), "Démarrer le master du board Flux");
 });

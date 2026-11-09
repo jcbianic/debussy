@@ -20,7 +20,6 @@ const { host } = useHost();   // the header's card: the machine at a glance, its
 const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
 const leave = () => logout().then(() => reloadQuota());   // the header's card: the account's quota, read again by the probe when it is stale
-const talk = useBoardTalk();   // the header's cards: each board's master, whose conversation opens in a panel from any page
 // The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -48,7 +47,6 @@ useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ 
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
-          <BoardMasterCard v-for="c in talk.cards.value" :key="c.board.id" :board="c.board" :master="c.master" :label="c.label" @open="talk.talking.value = c.board.id" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
@@ -57,7 +55,5 @@ useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ 
       </AppHeader>
       <main id="main" class="shell__main"><slot /></main>
     </div>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="talk.message.value" :board="talk.board.value" :master="talk.master.value" :chat="talk.chat.value"
-                 :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell" />
   </div>
 </template>

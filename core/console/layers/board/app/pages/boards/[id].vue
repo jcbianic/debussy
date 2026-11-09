@@ -2,11 +2,11 @@
 // Orchestrator: a board, its cards; the page its entry in the sidebar opens. Two views, chosen in its header and kept in the URL: its
 // cards in columns that share the whole width, a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, to move them, to relaunch one and to
-// fold them to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. In the
-// rail, which folds to give its width back to the columns, its facts, its states and their rules, its master (spoken to from here, and
-// from the header's card, on any page), its sessions, and its cards' journal (their lines, all of them or those written at one of its
-// states). A board whose definition no longer reads is still opened: why, in place of its cards, which wait for it to be repaired, and
-// its master to help. Its configuration is a page of the instance. It alone reads and acts; the components present.
+// fold them to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its
+// master has its pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back
+// to the columns, its facts, its states and their rules, its master (spoken to from here too), its sessions, and its cards' journal
+// (their lines, all of them or those written at one of its states). A board whose definition no longer reads is still opened: why, in
+// place of its cards, which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the components present.
 import type { BoardTab } from "../../utils/boards";
 
 definePageMeta({ crumbs: [{ param: "id" }] });
@@ -23,6 +23,9 @@ const at = ref("");
 const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
 const { who, lines, more, older } = journal;
 const now = useNow();
+// Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
+const talk = useBoardMaster(computed(() => data.value?.master?.id ?? ""));
+const tell = async () => { if (await b.tell()) await talk.refresh(); };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -37,6 +40,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseMeta>
     </template>
     <template #actions>
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
       <BoardArm
@@ -61,13 +65,15 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BoardColumns>
     </template>
     <template #rail>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="b.tell" />
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" :board="data.board" :master="data.master ?? null" :chat="talk.chat.value" :now="now"
+                 :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

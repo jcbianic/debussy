@@ -1,8 +1,8 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
 // the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), and its acts (put a card on it, arm one from an issue, move one, relaunch one,
-// speak to its master from the rail, note its journal). The board's cards page speaks to the gateway only through here; its
-// configuration, through useBoardConfig; talking to its master from the header, through useBoardTalk.
+// speak to its master from the rail or its panel, note its journal). The board's cards page speaks to the gateway only through here;
+// its configuration, through useBoardConfig; the master's conversation, through useBoardMaster.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });

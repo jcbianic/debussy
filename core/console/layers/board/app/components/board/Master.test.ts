@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardMasters, BoardView } from "../../utils/boards.ts";
+import type { BoardMaster, BoardView } from "../../utils/boards.ts";
 import Master from "./Master.vue";
 
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
-const master = { id: "s1", name: "master-flux", status: "done", pending: 0 } as BoardMasters[string];
+const master = { id: "s1", name: "master-flux", status: "done", pending: 0 } as BoardMaster;
 const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "" };
 
 test("without a master, the panel says the first message makes it born, and sends it", async () => {

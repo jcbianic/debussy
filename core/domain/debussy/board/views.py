@@ -425,15 +425,10 @@ class Pending(View):
 
 
 class BoardListing(View):
-    """The boards, a page of them by id, how many match, the files that are no board yet, those being created, and the masters: the
-    current session of each board's master by the board's id, for the boards that have one (what the console shows in its header,
-    from any page)."""
-
     boards: list[BoardView]  # the page asked for, by id
     total: int = 0  # how many boards match, whatever the page
     unloaded: list[Unloaded] = []
     pending: list[Pending] = []
-    masters: dict[str, SessionView] = {}
 
 
 class Checked(View):

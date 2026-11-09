@@ -26,8 +26,8 @@ export type BoardActivityWord = BoardActivity["word"];
 
 /** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
 export type BoardLine = Schemas["BoardLineView"];
-/** The current session of each board's master, by the board's id (those that have one): what the header shows from any page. */
-export type BoardMasters = BoardListing["masters"];
+/** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
+export type BoardMaster = Schemas["SessionView"];
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
@@ -244,10 +244,7 @@ export function boardTab(query: RouteQuery): BoardTab {
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
 export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
 
-/** What the header's card says of a board's master: « Master » when the instance has one board, the board's name among several. */
-export const boardMasterLabel = (b: Pick<BoardView, "name">, boards: number): string => (boards > 1 ? b.name : "Master");
-
-/** Where the master is, in words, for the card's tooltip and the panel's description. */
+/** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
 

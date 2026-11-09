@@ -990,13 +990,12 @@ test("the board's master is started by a first message from the rail of its conf
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("each board's master has its card in the header, on any page: its panel shows the talk and tells it", async () => {
-  await page.goto(`${BASE}/sessions`);   // not a board's page
-  const card = page.locator("[data-test=board-master-flux]");
-  await card.locator("[data-test=status]").waitFor();   // its master, started from the rail above
-  assert.match(await card.innerText(), /Le flux/);   // several boards: each card carries its board's name
-  await page.locator("[data-test=board-master-self]", { hasText: "à démarrer" }).waitFor();   // another board's: its first message not yet told
-  await card.click();
+test("a board's master has its pill in its page's header, not the app's: its panel shows the talk and tells it", async () => {
+  await page.goto(`${BASE}/boards/flux`);
+  const pill = page.locator("[data-test=board-master-pill]");
+  await pill.locator("[data-test=status]").waitFor();   // its master, started from the rail of its configuration above
+  assert.equal(await page.locator("header.topbar [data-test=board-master-pill]").count(), 0);   // the app's header carries none
+  await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
@@ -1005,21 +1004,10 @@ test("each board's master has its card in the header, on any page: its panel sho
   await panel.locator("[data-test=board-master-page]").waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-});
-
-test("the header's cards make room for one another by the header's width: at a laptop's, the breadcrumbs stay, the masters' cards keep their words and nothing overflows", async () => {
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await page.goto(`${BASE}/boards/flux`);
-  const card = page.locator("[data-test=board-master-flux]");
-  await card.locator("[data-test=status]").waitFor();
-  await crumbs().locator("[aria-current=page]").waitFor();   // the breadcrumbs are not crushed
-  assert.match(await card.innerText(), /Le flux/);
-  assert.equal(await page.locator(".host-card__value").first().isVisible(), false);   // the machine's card keeps its icon and its dot
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await page.setViewportSize({ width: 390, height: 800 });   // a phone: the master's card keeps its mark, the aside's button its place
-  await page.waitForFunction(() => document.querySelector("[data-test=board-master-flux] [data-test=status]") === null || getComputedStyle(document.querySelector("[data-test=board-master-flux] [data-test=status]")).display === "none");
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/boards/flux`);   // its configuration has the pill too
+  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
+  await page.locator("[data-test=board-master-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
 test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {

@@ -178,14 +178,14 @@ d'un module au-dessus d'elle.
 
 *Proposé, à confirmer par le Directeur.*
 
-**A10. Le master a sa carte dans l'en-tête de la console, sur toutes les pages, et son panneau est la conversation avec lui.** Le
-Directeur : « le board master un peu plus visible, avec un peu d'espace dans le header, pour pouvoir ouvrir les discussions avec lui ».
-Le header de l'application (celui qui porte la machine, le quota et la version) montre, pour chaque board défini, une carte du master :
-la marque du board, « Master » (le nom du board quand l'instance en a plusieurs), le statut de sa session et ce qui l'attend, ou « à
-démarrer » ; un clic ouvre un panneau où se lit la conversation, dessinée par les composants de la couche Session (une session ne se
-montre que par eux), avec de quoi lui parler en dessous (le premier message le fait naître, par le board) et un lien vers sa page. La
-liste des boards (`GET /boards`, que la barre latérale lit déjà) porte le master de chacun (`masters`, par id de board) : une seule
-lecture. Le panneau ne lit la session que tant qu'il est ouvert. Le rail du board garde son champ « Dire au master ».
+**A10. Le master a sa pastille dans l'en-tête de la page du board, et son panneau est la conversation avec lui.** Le Directeur : « le
+board master un peu plus visible, avec un peu d'espace dans le header, pour pouvoir ouvrir les discussions avec lui », puis, à la
+question de l'endroit : « header de la page du board » — pas celui de l'application, déjà chargé (la machine, le quota, la version) et
+commun à toutes les pages. La page du board (ses cartes, sa configuration) porte donc, en premier de ses actions, la pastille de son
+master : une couronne, « Master », le statut de sa session et ce qui l'attend, ou « à démarrer » ; un clic ouvre un panneau où se lit
+la conversation, dessinée par les composants de la couche Session (une session ne se montre que par eux), avec de quoi lui parler en
+dessous (le premier message le fait naître, par le board) et un lien vers sa page. Le master est celui que la lecture du board porte
+déjà (`BoardDetail.master`) : le panneau ne lit sa session que tant qu'il est ouvert. Le rail du board garde son champ « Dire au master ».
 
 **A11. Un board a un journal.** Comme celui d'une carte, c'est la liste ordonnée, en ajout seul, de ce qui lui est arrivé, chaque ligne
 typée et signée par qui l'a déclarée (`board_journal`, une table de la brique Board). Le core écrit quatre genres : `created` quand la

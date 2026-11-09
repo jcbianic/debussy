@@ -9,7 +9,7 @@
                             what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
-  list(query=)              the boards, by id, those being created, their masters, and the files of the folder that are no board yet (and why)
+  list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
@@ -349,8 +349,7 @@ class Boards:
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
         `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
-        registers them); `unloaded`: the files of the folder that are no board (yet), and why; `masters`: the current session of each
-        board's master, by board, for those that have one (the console's header shows them from any page)."""
+        registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._lock:
@@ -370,19 +369,12 @@ class Boards:
                 if (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
-            masters = {
-                a.owner.removeprefix("board:"): a.current
-                for a in sorted(self._agents.list(role=d.MASTER_ROLE, archived=None).agents, key=lambda a: (not a.archived, a.born_at))
-                # an archived master is still the board's, woken by a message: the one not archived, then the newest, wins
-                if a.current is not None and a.owner.startswith("board:")
-            }
         names = self._names(*found)
         return BoardListing(
             boards=[self._view(b, names, groups[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
-            masters=masters,
         )
 
     def rules(self, board: str) -> Rules:
