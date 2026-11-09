@@ -97,9 +97,11 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
-  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
+  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
+  await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
+  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -589,7 +591,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
 });
 
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
-  await page.goto(`${BASE}/cards`);   // nobody checked: the gateway did, on its own, at start
+  await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
@@ -1088,16 +1090,24 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
-test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
   await page.goto(`${BASE}/sessions`);
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
   await card.click();
-  await page.waitForURL(/\/account$/);
+  await page.waitForURL(/\/observability\/quota$/);
+  assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
+  await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
+  assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
+  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
+  await page.goto(`${BASE}/account`);   // the Compte page shows it too
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

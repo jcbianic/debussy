@@ -6,6 +6,8 @@
     logout(caller)          log Claude Code out; refused while a session runs, since its next turn would fail
     quota()                 the quota as Debussy last read it (`model.Quota`): cheap, the console may read it again and again
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
+    history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
+    sample()                the engine's pass: the newest reading kept, one per slot of 5 minutes
 
 The login under way lives in this object, in the process that started it (the gateway for the console, the command for a terminal):
 it is the `claude auth login` that waits for its code. Logging in and out is the Director's act: refused to a session (ADR 0018: a
@@ -17,7 +19,7 @@ import threading
 from collections.abc import Callable
 
 from debussy.account.claude import Claude, Prompt
-from debussy.account.model import Account, Login, Method, Quota, parse
+from debussy.account.model import Account, Login, Method, Quota, QuotaHistory, QuotaSampled, parse
 from debussy.account.quota import Quotas
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
@@ -78,6 +80,12 @@ class Accounts:
 
     def probe(self, force: bool = False) -> Quota:
         return self._quotas.probe(force)
+
+    def history(self, period: str) -> QuotaHistory:
+        return self._quotas.history(period)
+
+    def sample(self) -> QuotaSampled:
+        return self._quotas.sample()
 
     # ------------------------------------------------------------------------------------------------------------------ internals
 

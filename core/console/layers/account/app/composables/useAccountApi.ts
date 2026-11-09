@@ -1,5 +1,5 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
-import type { Account, AccountLogin, AccountMethod, AccountQuota } from "../utils/account";
+import type { Account, AccountLogin, AccountMethod, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
 export const useAccountApi = () => ({
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
@@ -14,4 +14,6 @@ export const useAccountApi = () => ({
   /** A person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds), at most once per 30 min;
    * `force`: now. */
   probe: (force = false) => $fetch<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force } }),
+  /** The quota over the period, as the engine's pass kept it: the ledger, cheap. */
+  history: (period: AccountQuotaPeriod) => $fetch<AccountQuotaHistory>("/api/account/quota/history", { query: { period } }),
 });
