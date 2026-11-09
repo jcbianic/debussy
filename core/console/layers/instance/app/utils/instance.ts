@@ -70,7 +70,7 @@ export interface InstanceTold { outcome: "started" | "resumed" | "queued" | "hel
 /** What the page says of the definition: nothing when the file says what runs, otherwise what is happening or what is to be done. */
 export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "info"; text: string } | null {
   if (!u) return null;
-  if (u.updating) return { tone: "info", text: "Mise à jour demandée : Debussy tire son dépôt, se resynchronise et repart sur le nouveau code ; la console revient dans une minute ou deux." };
+  if (u.updating) return { tone: "info", text: "Mise à jour demandée : Debussy tire son dépôt et prépare la nouvelle version pendant qu'il tourne, puis repart sur le nouveau code ; la console ne s'interrompt qu'une seconde environ." };
   if (u.restarting) return { tone: "info", text: "Redémarrage demandé : la passerelle et la console reviennent dans quelques secondes." };
   if (u.problem) return { tone: "bad", text: `debussy.toml ne se lit pas : ${u.problem}` };
   if (u.changed) return { tone: "info", text: "La définition a changé depuis le démarrage : redémarrez pour l'appliquer." };
