@@ -1,0 +1,143 @@
+"""The one harness of the CLI's tests (a pytest plugin, loaded by the root `conftest.py`: a `conftest.py` of its own would clash with the root's
+for mypy): `cli` runs a command on the bricks of the `world`, and `verb`, `installed_verb` and `bare` run the
+verbs of no brick on a faked stack.
+
+The CLI's tests check its translation (the words and options reach the right brick verb as the caller `DEBUSSY_SESSION_ID` declares or
+the Director, the view is printed as text and as `--json`, each kind of refusal has its exit code), not what a brick does: that is the
+bricks' own tests (`domain/tests/`)."""
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+import pytest
+from typer.testing import CliRunner, Result
+
+from debussy.kernel import settings as kernel_settings
+from debussy.kernel.settings import Settings
+from debussy.session import Start, Tell, Told
+from debussy_cli import app as debussy
+from debussy_cli import stack, wiring
+
+run = CliRunner()
+
+if TYPE_CHECKING:
+    from conftest import World
+
+
+@pytest.fixture
+def cli(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Result]:
+    """`cli("session", "tell", ...)`: the command on the world's bricks, no session declared unless `env` says so, `tty` whether a person
+    answers (`input`)."""
+
+    def invoke(*args: str, env: dict[str, str] | None = None, input: str | None = None, tty: bool = False) -> Result:
+        monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+        monkeypatch.setattr(wiring, "interactive", lambda: tty)
+        monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+        for k, v in (env or {}).items():
+            monkeypatch.setenv(k, v)
+        return run.invoke(debussy.app, list(args), input=input)
+
+    return invoke
+
+
+@pytest.fixture
+def spawn(world: World) -> Callable[..., Told]:
+    """A session started by the Director, through the brick: `spawn("alpha", cwd="/w")`."""
+
+    def start(name: str = "alpha", text: str = "x", **start_options) -> Told:
+        return world.sessions.tell(Tell(name=name, text=text, start=Start(**start_options)))
+
+    return start
+
+
+class FakeStack:
+    """`waits`: what each `wait` does before it returns, in turn (a function of `until`); by default it returns `died` at once."""
+
+    def __init__(self, died=None, fail=None, waits=()):
+        self.calls, self.died, self.fail, self.waits = [], died, fail, list(waits)
+
+    def run(self, steps, logged=True):
+        self.calls.append(("run" if logged else "run, to the terminal", [s.name for s in steps]))
+        if self.fail and not logged:
+            raise stack.StartError(self.fail)
+
+    def up(self, services):
+        self.calls.append(("up", [s.name for s in services]))
+        if self.fail:
+            raise stack.StartError(self.fail)
+
+    def wait(self, until=lambda: False):
+        self.calls.append(("wait",))
+        if self.waits:
+            return self.waits.pop(0)(until)
+        return self.died
+
+    def down(self):
+        self.calls.append(("down",))
+
+
+@pytest.fixture(name="FakeStack")
+def fake_stack_class() -> type[FakeStack]:
+    return FakeStack
+
+
+@pytest.fixture
+def verb(monkeypatch, tmp_path) -> Callable[..., Result]:
+    """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
+    and `up` the pid of a running `debussy start` (None: nothing up): `verb(fake, "stop")`."""
+
+    def invoke(fake: FakeStack, *args: str, up: int | None = None) -> Result:
+        demo = tmp_path / "demo"
+        demo.mkdir(exist_ok=True)
+        (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
+        env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+        monkeypatch.setattr(wiring, "stack", lambda s: fake)
+        monkeypatch.setattr(stack, "running", lambda s: up)
+        return run.invoke(debussy.app, list(args))
+
+    return invoke
+
+
+@pytest.fixture
+def start_cmd(verb) -> Callable[..., Result]:
+    """`debussy start` as `verb` runs it: `start_cmd(fake, "--dev")`."""
+    return lambda fake, *args, up=None: verb(fake, "start", *args, up=up)
+
+
+@pytest.fixture
+def installed_verb(monkeypatch, tmp_path) -> Callable[..., Result]:
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/acme`, its state in `tmp_path/state`."""
+
+    def invoke(fake: FakeStack, *args: str) -> Result:
+        folder = tmp_path / "acme"
+        folder.mkdir(exist_ok=True)
+        (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+        monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
+        env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "state")}
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+        monkeypatch.setattr(wiring, "stack", lambda s: fake)
+        monkeypatch.setattr(stack, "running", lambda s: None)
+        return run.invoke(debussy.app, list(args))
+
+    return invoke
+
+
+@pytest.fixture
+def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
+    """A verb run in `here` (default: an empty `tmp_path/work`) where no instance is defined, Debussy's checkout in `tmp_path/home`, the
+    state under `tmp_path/state`; `tty`: a person answers (`input`)."""
+
+    def invoke(*args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
+        home, here = tmp_path / "home", here or tmp_path / "work"
+        home.mkdir(exist_ok=True)
+        here.mkdir(parents=True, exist_ok=True)
+        monkeypatch.chdir(here)
+        env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+        monkeypatch.setattr(wiring, "interactive", lambda: tty)
+        monkeypatch.setattr(wiring, "stack", lambda s: FakeStack())
+        monkeypatch.setattr(stack, "running", lambda s: None)
+        return run.invoke(debussy.app, list(args), input=input)
+
+    return invoke
