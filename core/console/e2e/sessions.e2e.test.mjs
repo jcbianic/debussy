@@ -1305,7 +1305,10 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
-  await card.click();
+  await card.click();   // a popover: the account, the windows, the way to the consumption
+  await page.locator("[data-test=quota-pop-seven_day]").waitFor();
+  assert.match(await page.locator("[data-test=quota-pop-who]").innerText(), /@/);
+  await page.click("[data-test=quota-pop-link]");
   await page.waitForURL(/\/observability\/quota$/);
   assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
