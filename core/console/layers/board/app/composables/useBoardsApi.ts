@@ -22,9 +22,11 @@ export const useBoardsApi = () => ({
   clone: (id: string) => $fetch<BoardClone>(`${at(id)}/clone`, { method: "POST" }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
-  /** A card put on the board: it is born in its first state. */
+  /** A card type asked of the board: its author session is told to write it in the board's file. */
+  askType: (id: string, body: Schemas["NewType"]) => $fetch<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
+  /** A card put on the board, of the type chosen (empty: the board's first): it is born at the first state of its type's path. */
   addCard: (id: string, card: NewBoardCard) =>
-    $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id } }),
+    $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => $fetch<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

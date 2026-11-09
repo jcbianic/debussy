@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardEntryText, cardHome, cardMoveText, cardPath } from "./cards.ts";
+import { cardEntryText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
@@ -20,4 +20,10 @@ test("a journal line says what happened", () => {
 test("a move on the card's board reads as its label, with the board's reason when it is refused", () => {
   assert.equal(cardMoveText({ state: "doing", label: "En cours", refused: "" }), "En cours");
   assert.equal(cardMoveText({ state: "done", label: "Fait", refused: "pas depuis todo" }), "Fait — pas depuis todo");
+});
+
+test("a type the board refuses says why, and where a card stands is said in words", () => {
+  assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "" }), "Vite");
+  assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "pas par doing" }), "Vite — pas par doing");
+  assert.deepEqual((["success", "failure", ""] as const).map(cardOutcomeText), ["finie, réussie", "finie, échouée", "en cours"]);
 });

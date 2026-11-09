@@ -7,6 +7,8 @@ import type { NavItem } from "~/utils/nav";
 
 
 export type BoardState = Schemas["StateView"];
+/** A card type of the board: its path among the states (a card is born in its first), and the states where its cards finish. */
+export type BoardType = Schemas["TypeView"];
 export type BoardView = Schemas["BoardView"];
 export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
@@ -62,8 +64,18 @@ export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>
   boards.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint: `board ${b.id}` }));
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
-export interface NewBoardCard { title: string; brief: string }
-export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "" });
+export interface NewBoardCard { title: string; brief: string; type: string }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+
+/** The form of a card type asked of a board (POST /boards/{id}/types): its author session writes it in the board's file. */
+export interface NewBoardType { id: string; label: string; brief: string }
+export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "" });
+/** An id is enough; its shape is a rule of the board, which the gateway judges. */
+export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
+export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
+
+/** A card type's label among the board's types; its id when the board no longer declares it, "" for none. */
+export const boardTypeLabel = (types: BoardType[], id: string): string => types.find((t) => t.id === id)?.label ?? id;
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";

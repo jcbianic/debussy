@@ -5,7 +5,7 @@
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, archive } = useCard(id);
+const { ready, data, error, busy, failure, setState, setType, archive } = useCard(id);
 await ready;
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
@@ -18,6 +18,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
         <span>board {{ data.card.board }}</span>
+        <span data-test="card-type">type {{ data.card.type || "aucun" }}</span>
         <span>créée par {{ data.card.requester }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
@@ -25,7 +26,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
     <template #actions><CardState :state="data.card.state" /></template>
     <CardBody :detail="data" />
     <template #rail>
-      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" />
+      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @type="setType" @archive="archive" />
     </template>
   </AppPage>
   <AppPage v-else>

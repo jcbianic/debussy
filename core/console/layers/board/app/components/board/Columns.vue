@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
 // board. A card is moved by dragging it onto another state, or through its « déplacer vers » menu; a state the board refuses it is greyed
-// out in the menu, and does not take it when it is dragged there: it says why. The cards whose state is not the board's are apart.
-import type { BoardColumn, BoardPlaced } from "../../utils/boards";
+// out in the menu, and does not take it when it is dragged there: it says why. Each card says its type. The cards off their type's path
+// (or whose type the board no longer declares) are apart.
+import type { BoardColumn, BoardPlaced, BoardType } from "../../utils/boards";
 
-defineProps<{ columns: BoardColumn[]; strays: BoardPlaced[]; busy: boolean }>();
+defineProps<{ columns: BoardColumn[]; strays: BoardPlaced[]; types: BoardType[]; busy: boolean }>();
 const emit = defineEmits<{ move: [card: number, to: string] }>();
 const over = ref("");
 const dragged = ref<BoardPlaced | null>(null);
@@ -38,7 +39,7 @@ function pick(e: Event, p: BoardPlaced) {
         <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)" @dragend="dragged = null">
           <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
           <div class="board-card__foot">
-            <span class="num">n° {{ p.card.id }}</span>
+            <span class="num">n° {{ p.card.id }} · <span data-test="board-card-type">{{ boardTypeLabel(types, p.card.type) }}</span></span>
             <select class="board-move" :disabled="busy || !boardCanMove(p)" :aria-label="`Déplacer la carte ${p.card.id}`" data-test="board-move" @change="pick($event, p)">
               <option value="">déplacer vers…</option>
               <option v-for="m in p.moves" :key="m.state" :value="m.state" :disabled="!!m.refused" :title="m.refused || undefined">{{ boardMoveText(m) }}</option>
@@ -50,12 +51,12 @@ function pick(e: Event, p: BoardPlaced) {
     </section>
   </div>
   <section v-if="strays.length" class="board-strays" data-test="board-strays">
-    <h2>Hors du board</h2>
-    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers un de ses états, au moins celui où une carte naît.</p>
-    <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null">
+    <h2>Hors de leur chemin</h2>
+    <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : renvoyez-les à la naissance de leur type, ou donnez-leur un type depuis leur page.</p>
+    <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" data-test="board-stray" @dragstart="drag($event, p)" @dragend="dragged = null">
       <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
       <div class="board-card__foot">
-        <span class="num">{{ p.card.state || "sans état" }}</span>
+        <span class="num">{{ p.card.state || "sans état" }} · {{ boardTypeLabel(types, p.card.type) || "sans type" }}</span>
         <select class="board-move" :disabled="busy || !boardCanMove(p)" :aria-label="`Déplacer la carte ${p.card.id}`" @change="pick($event, p)">
           <option value="">déplacer vers…</option>
           <option v-for="m in p.moves" :key="m.state" :value="m.state" :disabled="!!m.refused" :title="m.refused || undefined">{{ boardMoveText(m) }}</option>

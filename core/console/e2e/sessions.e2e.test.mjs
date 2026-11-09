@@ -553,7 +553,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+type carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);   // created, its type, its first state
   await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
   assert.match(await crumbs().innerText(), /self\s+1/);
@@ -760,6 +760,46 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
   expected(422);
+});
+
+test("a board with several card types: a card is put on it of the type chosen, and its type changes from its page", async () => {
+  writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
+    + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\noutcome = "success"\n'
+    + '[[types]]\nid = "rapide"\nlabel = "Rapide"\nstates = ["todo", "done"]\n'
+    + '[[types]]\nid = "conception"\nlabel = "Avec conception"\nstates = ["todo", "conception", "done"]\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "deux" }).waitFor();
+  await page.goto(`${BASE}/boards/deux`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
+  await page.selectOption("[data-test=board-new-card-type]", "conception");
+  await page.click("button:has-text('Poser')");
+  const placed = page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte à concevoir" });
+  await placed.locator("[data-test=board-card-type]", { hasText: "Avec conception" }).waitFor();
+  await placed.locator("a").click();
+  await page.locator("[data-test=card-type]", { hasText: "type conception" }).waitFor();
+  await page.selectOption("[data-test=card-retype]", "rapide");
+  await page.click("[data-test=card-retype-submit]");
+  await page.locator("[data-test=card-type]", { hasText: "type rapide" }).waitFor();
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a donné à la carte le type rapide/);
+  await page.selectOption("[data-test=card-move]", "done");
+  await page.click("[data-test=card-state-submit]");
+  await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
+});
+
+test("a board without a card type takes no card: it asks for one, of its author session", async () => {
+  writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "nu" }).waitFor();
+  await page.goto(`${BASE}/boards/nu`);
+  await page.locator("[data-test=board-no-type]").waitFor();
+  assert.equal(await page.locator("[data-test=board-new-card]").count(), 0);
+  await page.click("[data-test=board-new-type]");
+  await page.fill("[data-test=board-new-type-id]", "carte");
+  await page.fill("[data-test=board-new-type-brief]", "De todo à todo.");
+  await page.click("button:has-text('Demander')");
+  await page.waitForURL("**/sessions/author-nu");
+  await said("De todo à todo.").first().waitFor();
 });
 
 test("an unknown board says so, on its cards and on its configuration", async () => {

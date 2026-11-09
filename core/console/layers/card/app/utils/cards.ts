@@ -21,6 +21,12 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
 /** A move in the card's menu: its label, and the board's reason when it refuses it. */
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
 
+/** A type in the card's menu: its label, and the board's reason when it refuses it. */
+export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
+
+/** Where a card stands, in words: finished and how, or in progress. */
+export const cardOutcomeText = (o: CardDetail["outcome"]): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
+
 /** A journal line in words. */
 export function cardEntryText(e: EntryView): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;

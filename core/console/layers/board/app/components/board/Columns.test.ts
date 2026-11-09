@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardColumn, BoardMove, BoardPlaced } from "../../utils/boards.ts";
+import type { BoardColumn, BoardMove, BoardPlaced, BoardType } from "../../utils/boards.ts";
 import Columns from "./Columns.vue";
 
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
@@ -20,7 +20,8 @@ const COLUMNS: BoardColumn[] = [
     { state: "review", label: "En revue", start: false, cards: [] },
   ] },
 ];
-const props = (more = {}) => ({ columns: COLUMNS, strays: [], busy: false, ...more });
+const TYPES: BoardType[] = [{ id: "carte", label: "Carte", description: "", states: ["todo", "doing", "review"], birth: "todo", sources: {}, success: ["review"], failure: [] }];
+const props = (more = {}) => ({ columns: COLUMNS, strays: [], types: TYPES, busy: false, ...more });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
 
@@ -89,5 +90,11 @@ test("cards at a state the board does not declare are set apart, with their stat
   assert.equal(find("[data-test=board-strays]"), null);
   await set({ strays: [placed(3, "gone", [move("todo")]), placed(4, "", [move("todo")])] });
   const strays = [...find("[data-test=board-strays]")!.querySelectorAll(".board-card .num")].map(text);
-  assert.deepEqual(strays, ["gone", "sans état"]);
+  assert.deepEqual(strays, ["gone · Carte", "sans état · Carte"]);
+});
+
+test("each card says its type, and the cards off their path are apart with theirs", async () => {
+  const { findAll, find } = await mount(Columns, props({ strays: [placed(3, "gone", [move("todo")])] }));
+  assert.deepEqual(findAll("[data-test=board-card-type]").map((e) => e.textContent), ["Carte", "Carte"]);
+  assert.match(text(find("[data-test=board-stray]"))!, /gone · Carte/);
 });

@@ -12,6 +12,8 @@ export const useCardsApi = () => ({
   create: (body: Schemas["NewCard"]) => $fetch<CardView>("/api/cards", { method: "POST", body }),
   /** The state becomes `to`, a word; the journal says who and when. */
   setState: (id: string, to: string) => $fetch<CardView>(`${at(id)}/state`, { method: "POST", body: { to } }),
+  /** The card's type becomes `to`, if its board admits it from where the card is; otherwise the gateway says why (409). */
+  setType: (id: string, to: string) => $fetch<CardView>(`${at(id)}/type`, { method: "POST", body: { to } }),
   /** Out of the lists and off its board, kept with its journal, which says who archived it and why. */
   archive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
 });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardDetail, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardOutcomeText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardOutcomeText, boardRefusal, boardSources, boardTypeLabel, canAskBoardType, canCreateBoard, emptyNewBoard, emptyNewBoardType, toBoardRequest, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, outcome: "" });
 const BOARD: BoardView = {
@@ -53,7 +53,7 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -63,4 +63,12 @@ test("a board's repository and its clone, in words", () => {
   assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false }), "chemin désigné — pas encore cloné");
   assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true }), "celui de Debussy, dans le runtime de l'instance — cloné");
   assert.equal(boardCloneText({ path: "", designated: false, present: false }), "nulle part : désignez un chemin");
+});
+
+test("a type asked for needs an id, is sent trimmed, and a card's type is said by its label", () => {
+  assert.equal(canAskBoardType(emptyNewBoardType()), false);
+  assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
+  const types = [{ id: "rapide", label: "Rapide", description: "", states: ["todo"], birth: "todo", sources: {}, success: ["todo"], failure: [] }];
+  assert.deepEqual([boardTypeLabel(types, "rapide"), boardTypeLabel(types, "gone"), boardTypeLabel(types, "")], ["Rapide", "gone", ""]);
+  assert.equal(emptyNewBoardCard().type, "");
 });
