@@ -45,6 +45,19 @@ def test_the_master_is_told_through_its_board_as_the_director(client, world):
     assert client.get("/boards/b").json()["master"]["name"] == "master-b"
 
 
+def test_the_journal_is_read_with_the_board_and_the_director_notes_in_it(client, world):
+    world.define("b", FLOW)
+    client.post("/boards/b/master", json={"text": "Où en est-on ?"})
+    noted = client.post("/boards/b/journal", json={"text": "Vu."})
+    line = noted.json()
+    assert noted.status_code == 201 and (line["kind"], line["actor_name"], line["text"]) == ("note", "director", "Vu.")
+    journal = client.get("/boards/b").json()["journal"]
+    assert [(x["kind"], x["text"]) for x in journal] == [("created", "Flux"), ("told", "Où en est-on ?"), ("note", "Vu.")]
+    assert client.post("/boards/b/journal", json={"text": ""}).status_code == 422
+    assert client.post("/boards/b/journal", json={"text": "  "}).json()["code"] == "TEXT"
+    assert client.post("/boards/absent/journal", json={"text": "x"}).status_code == 404
+
+
 def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client, world, tmp_path):
     assert client.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
     world.remote("acme/produit")

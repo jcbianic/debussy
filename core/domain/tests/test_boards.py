@@ -1,9 +1,10 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, file,
-list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir, issues: its issue
-groups read on GitHub)."""
+list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
+issues: its issue groups read on GitHub)."""
 
 import pytest
 
+from debussy import board as board_brick
 from debussy.board import (
     AUTHOR_ROLE,
     MASTER_ROLE,
@@ -23,12 +24,15 @@ from debussy.board import (
 )
 from debussy.board.github import Gh
 from debussy.board.model import starter
+from debussy.board.store import BoardStore
 from debussy.card import commands_on_board
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import TITLE_MAX
-from debussy.schema import open_ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
@@ -479,6 +483,91 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     world.boards.edit("b", TWO)
     world.boards.tell("b", "Merci.")
     assert world.sessions.get("master-b").messages[-1].body == "Merci."  # it reads again: the message alone
+
+
+# ---- its journal
+
+
+def journal(world, id):
+    return [(x.actor, x.actor_name, x.kind, x.text) for x in world.boards.get(id).journal]
+
+
+def test_a_boards_journal_begins_with_the_pass_that_registered_it(world):
+    world.define("b", TWO)
+    [line] = world.boards.get("b").journal
+    assert (line.actor, line.actor_name, line.kind, line.text, line.id > 0) == ("engine:sweep", "engine:sweep", "created", "Deux", True)
+
+
+def test_each_definition_adopted_is_a_line_signed_by_who_adopted_it_with_the_states_it_gained_and_lost(world):
+    world.define("b", starter("b"))
+    world.boards.edit("b", TWO, Caller("director"))
+    world.boards.edit("b", TWO)  # the same text again: nothing adopted, no line
+    assert kind_of(lambda: world.boards.edit("b", "[board]\n")) == (Kind.INVALID, "DEFINITION")  # a mistake: no line either
+    (world.folder / "b.toml").write_text(TWO.replace('"Deux"', '"Deux bis"'))  # by hand: the pass adopts it
+    world.boards.sync()
+    assert journal(world, "b")[1:] == [
+        ("director", "director", "defined", "-doing"),
+        ("engine:sweep", "engine:sweep", "defined", ""),  # its states stayed: its name changed
+    ]
+    world.boards.edit("b", starter("b").replace('id = "done"', 'id = "shipped"').replace('"done"', '"shipped"'))
+    assert journal(world, "b")[-1][2:] == ("defined", "+doing +shipped -done")
+
+
+def test_what_is_told_to_the_master_is_a_line_of_the_journal_signed_by_who_told_it(world):
+    world.define("b", TWO)
+    world.boards.tell("b", "Où en est-on ?")  # it starts the master: the line keeps the message, not the brief before it
+    world.boards.tell("b", "Et la revue ?", Caller("session", "s1"))
+    assert journal(world, "b")[1:] == [("director", "director", "told", "Où en est-on ?"), ("s1", "s1", "told", "Et la revue ?")]
+
+
+def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_master_is_shown_by_its_name(world):
+    world.define("b", TWO)
+    world.boards.tell("b", "Veille.")
+    master = world.sessions.get("master-b").session.id
+    line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", master))
+    assert (line.actor, line.actor_name, line.kind, line.text) == (master, "master-b", "note", "Deux cartes attendent la revue.")
+    world.boards.note("b", "Vu.")
+    world.boards.note("b", "D'ailleurs.", Caller("session", "s9"))  # a session the board does not own: shown by its id
+    assert journal(world, "b")[-3:] == [
+        (master, "master-b", "note", "Deux cartes attendent la revue."),
+        ("director", "director", "note", "Vu."),
+        ("s9", "s9", "note", "D'ailleurs."),
+    ]
+    assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)
+
+
+def test_a_card_type_asked_of_the_master_is_a_short_line_of_the_journal_not_the_whole_prompt(world):
+    world.define("b", TWO)
+    world.boards.ask_type("b", NewType(id="analyse", brief="Des analyses, en trois temps."))
+    assert journal(world, "b")[-1] == ("director", "director", "told", "un type de carte « analyse » à écrire dans le board")
+    assert "analyse" in world.sessions.get("master-b").messages[-1].body  # the master was told the whole of it
+
+
+def test_an_empty_note_or_a_note_to_no_board_is_refused_and_writes_nothing(world):
+    world.define("b", TWO)
+    assert kind_of(lambda: world.boards.note("b", " \n")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: world.boards.note("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert [x.kind for x in world.boards.get("b").journal] == ["created"]
+
+
+def test_the_master_is_told_how_to_write_the_boards_journal(world):
+    world.define("b", TWO)
+    world.boards.tell("b", "Veille.")
+    assert 'note-le à son journal : `debussy board note --id b "…"`' in world.sessions.get("master-b").messages[0].body
+
+
+def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V4)])
+    old.db.execute(
+        "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind, requester_ref) "
+        "VALUES ('b', 'Deux', ?, '2026-11-01T10:00:00Z', 't', 'engine', 'sweep')",
+        (TWO,),
+    )
+    del old
+    [line] = BoardStore(open_ledger(path)).journal("b")
+    assert (line.at, line.actor, line.kind, line.text) == ("2026-11-01T10:00:00Z", Caller("engine", "sweep"), "created", "Deux")
 
 
 # ---- the ledger's lock guards its connection, nothing else

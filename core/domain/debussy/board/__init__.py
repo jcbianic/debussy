@@ -4,8 +4,9 @@ kinds, an orchestrator), the repository its cards move forward (the instance's P
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
-this machine (Debussy's, in the instance's runtime, when none is), and its **issue groups**, the issues of its repository on GitHub,
-by their filters, that a card may be armed from (both this machine's, never in the file). Boards live in an instance only.
+this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
+by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
+each line signed. Boards live in an instance only.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
@@ -16,8 +17,9 @@ another brick, an extension):
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
-    boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
+    boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
+    boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
@@ -41,7 +43,7 @@ another brick, an extension):
     Issue, IssueGroup                   what the seam that reads GitHub takes and gives (`Boards(github=…)`, a fake in the tests)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V3                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V4                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -75,13 +77,14 @@ from debussy.board.model import (
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.board.views import (
     ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
     BoardLimits,
+    BoardLineView,
     BoardListing,
     BoardView,
     CardTypeView,
@@ -146,17 +149,20 @@ __all__ = [
     "DIRECTOR_ONLY",
     "FAILED",
     "ICONS",
+    "LINE_KINDS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
     "BoardLimits",
+    "BoardLineView",
     "BoardListing",
     "BoardView",
     "Boards",

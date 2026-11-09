@@ -261,8 +261,9 @@ kind it answers waits, among what waits for whoever may answer it, until a line 
 of the same shape, its kinds declared by its lane type.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
-that state of the board, the **instance's** every card's line. A board is to have lines of its own too: what its agents learn
-from one card to the next, the only memory they share (ADR 0028).
+that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
+its agents share (ADR 0028): it registered, each definition adopted (the states it gained and lost), each message told to its master,
+and the **notes** its master or the Director write in it.
 _Avoid_: Log, history, card log
 
 **State**:
@@ -421,7 +422,7 @@ _Avoid_: Stage, lane, swimlane
 
 **Master**:
 The agent a board owns (`board:<id>`, role `board-master`) to watch over it as a whole, started by the first message told to it,
-with the instructions of the board's file. French: *master du board*.
+with the instructions of the board's file; what it sees or decides, it notes in the board's journal. French: *master du board*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 ### Lanes
